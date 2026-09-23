@@ -1,6 +1,6 @@
 # Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
 
-> **Status:** Draft **v0.14** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.15** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 23 September 2026  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + sanity check handoff  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
@@ -25,16 +25,18 @@
 | 8 | Sumber kebenaran | **Dokumen ini (versi header)** · Overview mengikuti · PDF/chat lama yang bentrok = diabaikan |
 | 9 | Titik masuk sistem | Berkas kredit **sudah disetujui di luar sistem** → lalu **diinput** ke aplikasi |
 | 10 | Analisa kredit | **Tidak ada di MVP** |
-| 11 | Otorisasi | **Ada di MVP**. Untuk saat ini **hanya dropping kredit** yang wajib otorisasi. Jenis lain = **menyusul** (lihat §12.6 F). Wajib **snapshot/histori otorisasi**. Alur = **penunjukan 1 tukang otor** + popup realtime + Inbox/Outbox. Katalog → **§5.6 + §12.6** |
-| 11a | Otorisasi — Tolak | Status kredit → **`DITOLAK`** (label UI: **Tolak**). Nomor kontrak **tidak** digenerate. Kredit **terkunci total** — **tidak** boleh edit, **tidak** boleh ajukan ulang pada kredit yang sama. Pengaju harus **buat kredit draft baru** (nasabah lama boleh dipakai ulang). Identitas kredit ditolak (No. Referensi Internal) **tidak** di-recycle. Snapshot penolakan tetap tersimpan |
-| 11b | Otorisasi — catatan | **Wajib jika Tolak**; **opsional jika Setuju** |
-| 11c | Otorisasi — penunjukan & akses | Saat Ajukan Dropping: pengaju **wajib pilih tepat 1** tukang otor (dropdown). Kandidat = user yang SA beri **HAK OTORISASI** untuk jenis terkait (MVP: `DROPPING_KREDIT`) — **bukan** dari kepemilikan menu. Menu **Otorisasi** hanya untuk **melihat** Inbox/Outbox/histori. Self-authorize **boleh**. Assignee boleh diganti selama request masih `MENUNGGU` |
-| 11d | Otorisasi — menu vs hak | **Menu** (assignment SA) dan **HAK OTORISASI** (assignment SA) **terpisah**. Menu = navigasi/lihat. Hak = boleh dipilih sebagai tukang otor. Tidak saling mewajibkan (kurangi dependency) |
-| 11e | Otorisasi — popup & multi-pending | Assignee yang online: popup detail di **Dashboard** realtime. Offline (merah di dropdown): popup **setelah login**. Tombol **X** = tutup tanpa putusan; buka lagi via Inbox atau relogin. Multi-pending: **satu window stack** → list pilih dulu → double-click buka detail satu-per-satu |
-| 11f | Otorisasi — edit saat menunggu | Selama `MENUNGGU`: pengaju boleh **edit data kredit** dan/atau **ganti tukang otor**. Otor selalu lihat **data terbaru**. Ganti assignee: popup lama assignee **hilang realtime** + aksi Setuju/Tolak **diblok backend**; popup muncul di assignee baru (jika online) |
-| 11g | Otorisasi — cabut hak | SA **tidak boleh** mencabut HAK OTORISASI suatu jenis dari user jika masih ada request `MENUNGGU` yang ditunjuk ke user itu. Selesaikan (Setuju/Tolak) atau pengaju ganti assignee dulu |
-| 11h | Otorisasi — assignee nonaktif/hapus | Request **boleh menggantung**. Tidak ada otor otomatis. Pengaju **wajib ganti tukang otor** lewat edit request |
-| 12 | Akses | **Menu-based** (tanpa RBAC role/permission) + **HAK OTORISASI** terpisah (checklist per jenis otor, SA). User bawaan **Security Administrator** punya **semua menu** + semua hak otor; mengalokasikan menu & hak ke user lain. SA **tidak boleh dinonaktifkan / dihapus** |
+| 11 | Otorisasi | **Ada di MVP**. Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`** (overlimit setoran), **`OTOR_REVERSAL`** (spesial — detail flow menyusul). Wajib **snapshot/histori**. Alur bersama: window pilih tukang otor (kompak) + **Minta Otorisasi** dan/atau **otor langsung di meja** + popup/Inbox di sisi assignee. Katalog → **§5.6 + §12.6 + §12.8** |
+| 11a | Otorisasi — tiga putusan | Di **login tukang otor** (popup/Inbox): selalu **3 tombol** — **Setuju** / **Tolak** / **Revisi**. Setiap aksi putusan minta **password login** tukang otor. **Setuju** → keterangan **opsional**. **Tolak** & **Revisi** → keterangan **wajib**. Di window pengaju (teller/dropping): untuk otor segera hanya tombol **Setuju** (+ password assignee); Tolak/Revisi **tidak** di window itu |
+| 11b | Otorisasi — efek putusan (umum) | **Setuju** / **Tolak** = **terminal** untuk request itu (setoran: posting selesai atau batal finish; dropping Tolak → kredit `DITOLAK` terkunci). **Revisi** = form pengaju **tetap terbuka** (data lama); tampil **Keterangan Otorisasi** terakhir saja; boleh edit & ajukan ulang. Tutup window otor setelah Setuju/Tolak → window input posting/drop **ikut tutup**. Tutup setelah Revisi → window input **tetap buka** |
+| 11c | Otorisasi — window pilih tukang otor | Layout kompak (jangan terlalu besar) agar bisa **disejajarkan kiri–kanan** dengan window input posting / drop kredit (cek ulang data saat otor di meja). Isi: **Dropdown** assignee → tombol **Minta Otorisasi** → blok **Otorisasi langsung** (password + **Setuju**) → **Status** (Disetujui/Ditolak/Revisi) → **Keterangan** (baca). Boleh hanya otor langsung, hanya minta remote, atau keduanya |
+| 11d | Otorisasi — Minta Otorisasi vs langsung | **Minta Otorisasi** = pilih nama + tekan kirim → buat request `MENUNGGU` → popup Dashboard assignee. **Otor langsung** = pilih assignee di dropdown + isi **password login** assignee + **Setuju** → disetujui di meja; keterangan **kosong**; popup assignee (jika ada) **hilang**. Race: putusan **assignee menang** → window pengaju tampil status, tombol Setuju **diblok**; window pengaju **tidak** auto-tutup |
+| 11e | Otorisasi — kandidat dropdown | **Dropping:** user aktif ber-**HAK** `DROPPING_KREDIT` (tanpa cek limit). **Setoran overlimit / (nanti) reversal:** HAK `OTOR_TELLER` / `OTOR_REVERSAL` **dan** limit jenis terkait ≥ nominal. Limit kurang → **tidak muncul**. Nol kandidat → dropdown kosong. Online = putih; offline = merah (tetap bisa dipilih). Self-authorize **boleh** jika lolos filter (overlimit praktis jarang/mustahil karena limit pengaju kurang) |
+| 11f | Otorisasi — cabut / edit sebelum putusan | Pengaju tutup window otor **sebelum** putusan → request & popup assignee **hilang**; form input tetap buka → edit → pilih otor lagi. **Bukan** ganti assignee sambil request hidup. Setelah Revisi / cabut: tombol Minta Otorisasi & Setuju langsung **aktif lagi** setelah data diubah (filter HAK/limit diulang) |
+| 11g | Otorisasi — menu vs hak vs limit | **Menu** (navigasi), **HAK OTORISASI** (boleh jadi tukang otor per jenis), **Setting Limit User** (limit teller + limit reversal) = **tiga sumbu terpisah**. Menu Teller = boleh input. Limit = gate nominal / filter kandidat otor teller. Dropping **tidak** memakai limit |
+| 11h | Otorisasi — cabut hak & assignee nonaktif | SA **tidak boleh** cabut HAK jenis X dari user jika masih ada `MENUNGGU` ditunjuk ke user itu. Assignee nonaktif: request boleh gantung; pengaju cabut (tutup window) / ajukan ulang dengan assignee lain. Tidak ada otor otomatis |
+| 11i | Otorisasi — detail di sisi tukang otor | Pixel/layout lengkap 3-tombol **akan diperjelas lagi**. Yang sudah pasti: **semua detail input** (setoran teller **atau** data drop kredit) harus **jelas terbaca** agar otor bisa cek ulang sebelum putusan |
+| 11j | Otorisasi — Keterangan Otorisasi (UI draft) | Format tampil (hanya **putusan terakhir**): `Keterangan Otorisasi : {Nama} {Aksi} {teks}` — contoh: `Alfredo Revisi Tidak menggunakan sepatu`. Setelah setoran Setuju: “Disetujui oleh…” + keterangan di **detail histori setoran** saja |
+| 12 | Akses | **Menu-based** (tanpa RBAC) + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`) + **Setting Limit User** (limit teller, limit reversal; SA juga diisi). SA punya semua menu + semua hak; **tidak boleh** nonaktif/hapus |
 | 13 | Collection | **Ada di MVP** — layar kerja JTO / DPD / PTP (bukan laporan PDF) |
 | 14 | Accounting | **Arah MVP ada** (COA / jurnal / GL) — **tanpa laporan keuangan / generate PDF** untuk sekarang |
 | 15 | Menu Laporan & home dashboard angka | **Fitur** laporan + **KPI/angka di home** = **ditunda** (termasuk PDF laporan). **Slot sidebar** Laporan / Notifikasi / Log Aktivitas / Bantuan **boleh tampil** ala mockup sebagai **“Segera hadir”** (bukan fitur jalan) |
@@ -68,10 +70,11 @@
 | 41 | Kardinalitas inti | **1 nasabah : banyak kredit**. **1 kredit : banyak agunan**. (Setiap kredit wajib tepat satu nasabah; setiap agunan wajib tepat satu kredit.) |
 | 42 | Teller MVP (Phase 4A) | **Cash saja**. Transfer/bank = sesi pembukuan/neraca. Menu **Teller** sendiri (bukan lewat Jadwal Angsuran). Fitur sekarang: **setoran cash + lihat saldo kontrak**. Auto debet / EOD = **sesi berikutnya** (wajib masuk pembukuan). Katalog → **§5.8 A + §12.8** |
 | 42a | Saldo | **Per kontrak kredit** (`loan_contract`), bukan per data nasabah. Nama arah: **saldo kontrak** (setoran masuk ke saldo kontrak yang dipilih) |
-| 42b | Alur setoran | Pilih **nasabah** → dropdown **kontrak milik nasabah** → pilih satu → isi **nominal** + **tanggal**. Nominal berapa pun boleh (mengisi saldo). Validasi keras / slip print teller = **nanti** (catat saja) |
-| 42c | Reversal setoran | Teller yang sama boleh ajukan; **butuh otorisasi** (jenis & alur = diskusi berikutnya). **Tidak diblok** meski saldo sudah terpakai auto debet → saldo boleh **negatif**. Overlimit teller + detail otorisasi reversal = **setelah** teller basic non-otorisasi + menu SA |
-| 42d | COA teller | Event setoran/reversal arah pakai **COA placeholder** dulu; mapping nyata + transfer bank saat diskusi pembukuan/neraca |
-| 42e | Pelunasan dipercepat | **Ditunda** (menu berikutnya) |
+| 42b | Alur setoran | Pilih **nasabah** → dropdown **kontrak milik nasabah** → pilih satu → isi **nominal** + **tanggal**. Jika **tidak overlimit** → POST langsung (saldo naik). Jika **overlimit** (atau limit kosong) → window otor (§0 no.11c–11d); saldo naik **saat Setuju**. Validasi keras / slip print = **nanti** |
+| 42c | Overlimit & limit user | **Setting Limit User** (SA): per user isi **limit teller** + **limit reversal** (SA juga diisi). Limit **kosong** + punya menu Teller → boleh input, **semua wajib otor**. Nominal ≤ limit → POST tanpa otor. Nominal > limit → wajib otor. Kandidat otor teller = HAK `OTOR_TELLER` + limit teller ≥ nominal |
+| 42d | Reversal setoran | Pola otor **sama arah** dengan overlimit setoran (HAK `OTOR_REVERSAL` + limit reversal); **detail flow spesial = diskusi berikutnya**. Saldo boleh **negatif**. Tidak diblok meski dana sudah terpakai auto debet |
+| 42e | COA teller | Event setoran/reversal arah pakai **COA placeholder** dulu; mapping nyata + transfer bank saat diskusi pembukuan/neraca |
+| 42f | Pelunasan dipercepat | **Ditunda** (menu berikutnya) |
 
 ### Catatan ruang lingkup “laporan” & slot mockup
 
@@ -101,7 +104,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 
 1. **Loan Engine** — pokok, bunga flat, angsuran, outstanding, jatuh tempo, DPD, alokasi bayar, reversal  
 2. **Accounting Engine** — event → jurnal → GL (tanpa paket laporan PDF di MVP ini)  
-3. **Otorisasi** — HAK OTORISASI (SA) + penunjukan assignee + menu Inbox/Outbox + popup + snapshot (bukan RBAC; bukan modul audit trail penuh)
+3. **Otorisasi** — HAK OTORISASI (SA) + Setting Limit User + window pilih otor (minta / langsung) + password + Setuju/Tolak/Revisi + Inbox/Outbox + snapshot (bukan RBAC; bukan modul audit trail penuh)
 
 ---
 
@@ -144,11 +147,11 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 | Area | Isi |
 |------|-----|
 | Master data dasar | **Satu pusat** (seed); produk, parameter, bank/kas. Multi-cabang = belakangan |
-| User & menu | User bawaan **Security Administrator** (semua menu + semua HAK OTORISASI); alokasi **menu** dan **hak otorisasi** ke user lain; SA tidak bisa nonaktif/hapus |
+| User & menu | User bawaan **Security Administrator** (semua menu + semua HAK OTORISASI); alokasi **menu**, **hak otorisasi**, dan **limit user** ke user lain; SA tidak bisa nonaktif/hapus |
 | Nasabah | Input & lihat data nasabah **Perorangan** (wizard Step 1–4; field longgar — validasi keras menyusul) |
 | Kredit/kontrak | Input kontrak **kendaraan + flat** yang sudah disetujui luar sistem + **Keterangan**; **wajib link nasabah** |
 | Kendaraan/agunan | Rekam data §12.3; **wajib terkait tepat satu kredit**; **1 kredit : banyak agunan**; **bukan** gate dropping; boleh diinput **nanti** setelah kredit ada |
-| Otorisasi | Submenu **Otorisasi** (Inbox/Outbox) + **HAK OTORISASI** (SA) + popup Dashboard + **snapshot**; **hanya dropping** untuk saat ini; penunjukan 1 assignee |
+| Otorisasi | Submenu **Otorisasi** (Inbox/Outbox) + **HAK** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`) + **Limit User** + window pilih otor (kompak) + popup + **Setuju/Tolak/Revisi** + password + snapshot |
 | Jadwal | Generate & lihat angsuran **flat** |
 | Payment | Penerimaan, alokasi, reversal |
 | Collection | Layar kerja **JTO, DPD, PTP** |
@@ -199,22 +202,32 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 - Bank / kas / rekening perusahaan  
 
 Multi-cabang = update berikutnya (§0 no.36).
-### 5.2 User & akses berbasis menu (bukan RBAC) + hak otorisasi
+### 5.2 User & akses berbasis menu (bukan RBAC) + hak otorisasi + limit
 
 - Saat sistem siap pakai: ada **1 user bawaan = Security Administrator** (`admin` / `Admin@123` di dev — §0 no.39)  
-- SA memiliki **semua menu assignable** aktif + **semua HAK OTORISASI** (jenis MVP: `DROPPING_KREDIT`)  
+- SA memiliki **semua menu assignable** aktif + **semua HAK OTORISASI** + boleh mengatur **limit** semua user (termasuk diri sendiri)  
 - SA membuat user lain dan:
   - **Mengaktifkan menu** (checklist) per user — navigasi / melihat layar  
   - **Memberi HAK OTORISASI** per jenis (checklist terpisah) — siapa boleh **dipilih** sebagai tukang otor  
-- Rekomendasi UI: form User (profil + checklist **menu** + checklist **hak otorisasi**); item sidebar Setting dapat menunjuk layar yang sama / tab terpisah  
+  - **Setting Limit User** — isi **limit teller** dan **limit reversal** per user (termasuk SA)  
+- Jenis HAK MVP: `DROPPING_KREDIT` | `OTOR_TELLER` | `OTOR_REVERSAL`  
+- Rekomendasi UI: form User (profil + checklist **menu** + checklist **hak otorisasi** + **limit**); atau layar Setting terpisah untuk limit — asal SA yang mengatur  
 - SA **tidak boleh dinonaktifkan** dan **tidak boleh dihapus**  
 - Tidak ada role/permission klasik  
-- **Menu Otorisasi** ≠ hak memutus. Menu = Inbox / Outbox / buka detail. **Memutus (Setuju/Tolak)** hanya jika user itu adalah **assignee** request yang `MENUNGGU` **dan** masih punya HAK OTORISASI jenis terkait  
-- Setelah login: landing **Dashboard** (notebook kosong + **popup otor** bila ada pending sebagai assignee). Pengaturan menu awal favorit = menyusul  
+- **Menu Otorisasi** ≠ hak memutus. Menu = Inbox / Outbox / buka detail. **Memutus** hanya assignee request `MENUNGGU` (+ password) **atau** otor langsung di window pengaju dengan password assignee  
+- Setelah login: landing **Dashboard** (notebook kosong + **popup otor** bila ada pending sebagai assignee)
 
-Contoh: User A → menu Nasabah, Kredit, Dropping (pengaju). User B → HAK OTORISASI dropping + (opsional) menu Otorisasi. A menunjuk B saat ajukan; hanya B yang boleh Setuju/Tolak request itu.
+**Limit vs menu Teller**
 
-**Cabut HAK OTORISASI:** diblok jika masih ada request `MENUNGGU` dengan `assignee_user_id` = user tersebut (untuk jenis yang dicabut). Selesaikan atau ganti assignee dulu.
+| Kondisi | Efek |
+|---------|------|
+| Punya menu Teller | Boleh masuk layar & input setoran (/ nanti reversal) |
+| Limit teller **kosong** | Input boleh; **setiap** nominal wajib otor |
+| Limit teller terisi; nominal ≤ limit | **POST langsung** (tanpa otor) |
+| Limit teller terisi; nominal > limit | Wajib otor (`OTOR_TELLER` + filter limit kandidat) |
+| Limit reversal | Gate sama untuk reversal (detail flow spesial menyusul) |
+
+**Cabut HAK OTORISASI:** diblok jika masih ada request `MENUNGGU` dengan `assignee_user_id` = user tersebut (untuk jenis yang dicabut). Selesaikan atau pengaju cabut request (tutup window otor) dulu.
 
 ### 5.3 Nasabah
 
@@ -281,96 +294,93 @@ DRAFT_INPUT → MENUNGGU_OTORISASI_DROPPING → ACTIVE → PAID_OFF
 Label UI status kredit: Draft input → Menunggu otorisasi dropping → **Setuju / Aktif** → Lunas; atau **Tolak**.  
 **Tidak ada** state `DROPPED` / `DISBURSED` terpisah — Setuju = go-live ke `ACTIVE`. Tolak = `DITOLAK` (kunci total; buat kredit baru jika mau lanjut).
 
-### 5.6 Otorisasi (MVP) — dropping kredit
+### 5.6 Otorisasi (MVP) — model bersama + dropping + overlimit teller
 
-Satu-satunya transaksi wajib otorisasi di MVP: **dropping kredit**.  
-Jenis lain = **DITUNDA / menyusul** (daftar singkat §12.6 F).  
-Ini **bukan** modul Audit Trail; audit trail penuh = paling akhir.
+Ini **bukan** modul Audit Trail; audit trail penuh = paling akhir.  
+Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`**. **`OTOR_REVERSAL`** = HAK + limit sudah ada; **flow spesial menyusul**.
 
-#### Prinsip (terkunci v0.12)
+#### Prinsip bersama (terkunci v0.15)
 
-1. **Satu assignee** per request (`MENUNGGU`) — dipilih pengaju saat Ajukan Dropping.  
-2. **Kandidat dropdown** = user ber-**HAK OTORISASI** jenis `DROPPING_KREDIT` (setelan SA). Menu tidak menentukan kandidat.  
-3. **Online** (session aktif sekarang) = bg putih di dropdown; **offline tapi kandidat** = warna merah (tetap bisa dipilih).  
-4. **Self-authorize boleh** (pilih diri sendiri jika punya hak).  
-5. **Menu Otorisasi** = Inbox (sebagai assignee) + Outbox (sebagai pengaju) + akses detail/histori. Bukan “antrian terbuka semua orang”.  
-6. **Popup Dashboard** realtime untuk assignee; multi-pending → stack list → buka satu-per-satu.  
-7. Selama `MENUNGGU`: data kredit & assignee **boleh diubah** pengaju; setelah Setuju/Tolak: **kunci**.
+1. **Window pilih tukang otor** (kompak, bisa disejajarkan kiri–kanan dengan form input) — dipakai dropping **dan** setoran overlimit.  
+2. Dua jalur di window yang sama: **Minta Otorisasi** (remote) dan/atau **Otorisasi langsung** (password assignee + Setuju di meja).  
+3. Di **login tukang otor**: **Setuju / Tolak / Revisi** + password login diri; detail data transaksi **harus jelas** (layout pixel diperjelas kemudian — §0 no.11i).  
+4. Di window pengaju: otor segera = **hanya Setuju** (+ password); tanpa Tolak/Revisi.  
+5. **Password** = password **login** user (bukan PIN terpisah).  
+6. Snapshot/histori putusan **wajib**.  
+7. Menu **Otorisasi** = Inbox + Outbox + akses detail (bukan antrian terbuka semua orang).
 
-#### Siapa yang akses
-
-| Aktor | Akses |
-|-------|--------|
-| Pengaju (menu Kredit / Dropping) | Ajukan Dropping + pilih 1 tukang otor; edit data/assignee selama `MENUNGGU`; lihat status di form kredit; **Outbox** (jika punya menu Otorisasi) |
-| Tukang otor (assignee) | **Popup** Dashboard + **Inbox**; Setuju / Tolak / X (tutup); hanya untuk request yang ditunjuk ke dirinya |
-| User lain (bukan assignee) | **Tidak** boleh Setuju/Tolak request itu (diblok API), meski punya HAK / menu |
-| SA | Semua menu + semua hak; boleh self-authorize; mengatur HAK OTORISASI |
-
-#### Alur flow (bukan pixel UI)
+#### Layout window pilih tukang otor (flow, bukan pixel)
 
 ```
-[Kredit] DRAFT_INPUT → centang checklist → Ajukan Dropping
-        → pilih tepat 1 tukang otor (dropdown kandidat HAK OTORISASI)
-        → status kredit MENUNGGU_OTORISASI_DROPPING
-        → buat otorisasi_request
-             (jenis=DROPPING_KREDIT, status=MENUNGGU, assignee=user dipilih)
+[ Dropdown assignee ]     ← filter HAK (+ limit untuk teller)
+[ Minta Otorisasi ]       ← buat MENUNGGU + popup Dashboard assignee
+
+Otorisasi langsung
+[ password login assignee ]  [ Setuju ]
+
+Status:     (kosong | Disetujui | Ditolak | Revisi)
+Keterangan: (teks dari otor jika ada; otor langsung Setuju → keterangan kosong)
+```
+
+**Catatan UX:** window **jangan terlalu besar** — pengaju harus bisa melihat form posting / drop kredit di samping untuk cek ulang saat otor di meja.
+
+#### Putusan & tutup window
+
+| Event | Window otor pengaju | Window input (posting / drop) |
+|-------|---------------------|-------------------------------|
+| Assignee Setuju/Tolak (remote) | Tetap buka; label status; **Setuju diblok** | Belum tutup |
+| Setuju langsung di meja | Label Disetujui; Setuju diblok; keterangan kosong | Belum tutup |
+| Pengaju **tutup** otor setelah Setuju/Tolak | Tutup | **Ikut tutup** |
+| **Revisi** | Label + keterangan wajib | **Tetap buka** |
+| Tutup otor setelah Revisi | Tutup | **Tetap buka** (edit ulang) |
+| Tutup otor **sebelum** putusan | Tutup; request/popup hilang | Tetap buka |
+| Race bersamaan | **Assignee menang** | Window pengaju tampil status; tidak auto-tutup |
+
+Setelah Revisi / cabut: Minta Otorisasi & Setuju langsung **aktif lagi** setelah data diubah.
+
+**Keterangan Otorisasi** (draft, hanya terakhir):  
+`Keterangan Otorisasi : {Nama} {Aksi} {teks}`  
+Contoh: `Alfredo Revisi Tidak menggunakan sepatu`.
+
+#### A. Dropping kredit
+
+- Kandidat = HAK `DROPPING_KREDIT` saja (**tanpa** limit). Self-authorize **boleh**.  
+- Online putih / offline merah.  
+- **Setuju** → no. kontrak + jadwal + `ACTIVE` (sama v0.12).  
+- **Tolak** → kredit `DITOLAK` terminal; buat kredit draft baru (nasabah lama OK).  
+- **Revisi** → request selesai sebagai revisi; status kredit kembali **editable** (`DRAFT_INPUT`); tampil Keterangan Otorisasi; ajukan ulang = request baru.
+
+```
+[Kredit] DRAFT_INPUT → Ajukan Dropping → window pilih tukang otor
+        → (Minta Otorisasi dan/atau Setuju langsung)
+        → MENUNGGU_OTORISASI_DROPPING jika remote pending
                     │
-         ┌──────────┴──────────┐
-         ▼                     ▼
-  Assignee ONLINE         Assignee OFFLINE
-  → popup Dashboard       → popup setelah login
-     segera (realtime)
-                    │
-                    ▼
-        [Popup / Inbox] review data terbaru
-        → Setuju (+ catatan opsional)
-        → Tolak  (+ catatan WAJIB)
-        → X = tutup saja (tetap MENUNGGU; buka lagi Inbox / relogin)
-                    │
-         ┌──────────┴──────────┐
-         ▼                     ▼
-      SETUJU                 TOLAK
-  • no. kontrak            • status kredit → DITOLAK
-    XXXX/KRD/YYYY            (label UI: Tolak)
-  • jadwal flat §13        • no. kontrak tidak digenerate
-  • status → ACTIVE        • jadwal tidak terbentuk
-    (label: Setuju/Aktif)  • kredit terkunci total
-  • request → DISETUJUI    • tidak edit / tidak ajukan ulang
-  • snapshot + hilang      • buat kredit draft BARU
-    dari Inbox menunggu      (nasabah lama OK)
-                           • request → DITOLAK + snapshot
-                           • No. Ref Internal ditolak tidak di-recycle;
-                             Setuju kredit baru = sequence no. kontrak berikutnya
+         ┌──────────┼──────────┐
+         ▼          ▼          ▼
+      SETUJU      TOLAK      REVISI
+   ACTIVE+jadwal  DITOLAK    DRAFT_INPUT
+   +kontrak       terminal   + keterangan otor
 ```
 
-#### Ganti assignee / edit halfway (saat `MENUNGGU`)
+#### B. Setoran overlimit (`OTOR_TELLER`)
 
 ```
-Pengaju edit assignee A → B
-  → backend: assignee_user_id = B; hanya B boleh Setuju/Tolak
-  → popup A: hilang realtime (atau disable + block API jika masih terbuka)
-  → popup B: muncul realtime jika B online; jika offline → saat B login
-Pengaju edit data kredit (plafon, dll.)
-  → request tetap sama; detail otor selalu data TERBARU (bukan snapshot sampai putusan)
+Isi form setoran
+  ├─ tidak overlimit → POST langsung (saldo naik sekarang)
+  └─ overlimit / limit kosong → window pilih tukang otor
+        → Setuju (langsung atau remote) → POST + saldo naik
+        → Tolak → finish, tidak posting
+        → Revisi → form tetap; Keterangan Otorisasi; input ulang
 ```
 
-#### Status request (`otorisasi_requests`)
+Kandidat = HAK `OTOR_TELLER` **dan** limit teller ≥ nominal.  
+Histori “Disetujui oleh…” setelah sukses → **detail histori setoran** saja.
 
-| Status request | Arti |
-|----------------|------|
-| `MENUNGGU` | Menunggu putusan assignee |
-| `DISETUJUI` | Putusan Setuju; efek dropping jalan |
-| `DITOLAK` | Putusan Tolak; kredit → `DITOLAK` (terminal) |
+#### C. Reversal — `DITUNDA` (spesial)
 
-Status **kredit/kontrak** (`loan_contracts`):
+HAK `OTOR_REVERSAL` + limit reversal sudah di model akses. **Alur layar / aturan khusus = diskusi berikutnya.**
 
-```
-DRAFT_INPUT → MENUNGGU_OTORISASI_DROPPING → ACTIVE → PAID_OFF
-                                           ↘ DITOLAK
-```
-
-**Katalog field lengkap (Inbox/Outbox, popup, detail, aksi, snapshot, efek, hak) → §12.6.**  
-**Katalog jadwal angsuran → §12.7.**
+**Katalog penuh → §12.6** (dropping + window bersama). **Teller overlimit → §12.8.**
 
 ### 5.7 Jadwal angsuran (flat)
 
@@ -395,15 +405,15 @@ Pemisahan tegas:
 #### A. Setoran cash + lihat saldo (Phase 4A — `TERKUNCI` arah)
 
 - **Cash saja.** Transfer / bank / potong rekening = sesi pembukuan.  
-- Menu **Teller** sendiri — **bukan** lewat Jadwal Angsuran (teller belum tentu punya menu Jadwal).  
-- **Saldo kontrak** = bound ke `loan_contract` (bukan saldo global per nasabah).  
-- Alur UI: pilih **nasabah** → dropdown **kontrak milik nasabah** (arah: status `ACTIVE`) → pilih satu → **nominal** + **tanggal** → simpan setoran → saldo kontrak naik.  
-- Nominal **berapa pun** boleh (tampung di saldo).  
-- Lihat **saldo berjalan** + histori setoran (ringkas) di layar Teller.  
-- Pembayaran **tidak dihapus**; koreksi lewat **reversal** (lapisan C).  
-- **Validasi keras / slip print teller** = **nanti** (catat di §12.8).  
-- COA: arah event `TELLER_DEPOSIT` pakai **placeholder** sampai sesi pembukuan.  
-- Katalog field → **§12.8**.
+- Menu **Teller** sendiri — **bukan** lewat Jadwal Angsuran.  
+- **Saldo kontrak** = bound ke `loan_contract`.  
+- Alur UI: pilih **nasabah** → dropdown **kontrak** → **nominal** + **tanggal**.  
+  - Tidak overlimit → simpan → `POSTED` + saldo naik **sekarang**.  
+  - Overlimit / limit kosong → window otor (§5.6); saldo naik **saat Setuju**.  
+- Lihat **saldo berjalan** + histori setoran (ringkas; detail histori tampil info otor jika ada).  
+- Pembayaran **tidak dihapus**; koreksi lewat **reversal** (lapisan C — flow spesial menyusul).  
+- **Validasi keras / slip print** = **nanti**.  
+- COA: placeholder `TELLER_DEPOSIT`. Katalog → **§12.8**.
 
 #### B. Auto debet / EOD — `DITUNDA` (note wajib)
 
@@ -417,12 +427,11 @@ Arah aturan (sudah dicatat, belum dikatalog penuh):
 - Saldo tidak cukup → **potong sebagian** (`PARTIAL`) — mempengaruhi akumulasi denda ke depan.  
 - Event arah: `AUTO_DEBIT` / EOD batch → jurnal (Phase 6+).
 
-#### C. Reversal setoran — note (detail + otorisasi menyusul)
+#### C. Reversal setoran — note (flow spesial menyusul)
 
-- Diajukan teller (boleh teller yang sama).  
-- **Wajib otorisasi** (jenis HAK / assignee = diskusi berikutnya).  
-- **Tidak diblok** meskipun dana sudah terpakai auto debet → **saldo boleh negatif**.  
-- Overlimit teller = dibahas **setelah** teller basic non-otorisasi + menu SA.
+- HAK `OTOR_REVERSAL` + **limit reversal** sudah di model akses (§5.2).  
+- Pola otor umum (window / 3 tombol) **arah sama** overlimit teller; **aturan bisnis spesial = diskusi berikutnya**.  
+- **Tidak diblok** meskipun dana sudah terpakai auto debet → **saldo boleh negatif**.
 
 #### D. Di luar sekarang
 
@@ -478,10 +487,13 @@ Tidak termasuk di MVP sekarang: neraca/laba-rugi/arus kas sebagai **laporan PDF*
 ## 6. Struktur database (skema logis MVP)
 
 ```
-auth_access/   users, user_menus, user_hak_otorisasi
+auth_access/   users, user_menus, user_hak_otorisasi, user_limits
                (tanpa roles/permissions; tanpa audit_logs di MVP awal)
                flag/proteksi: user Security Administrator tidak bisa nonaktif/hapus
-               user_hak_otorisasi: (user_id, jenis_otorisasi) — MVP: DROPPING_KREDIT
+               user_hak_otorisasi: (user_id, jenis_otorisasi)
+                 — DROPPING_KREDIT | OTOR_TELLER | OTOR_REVERSAL
+               user_limits: (user_id; limit_teller; limit_reversal)
+                 — kosong = selalu otor untuk jenis terkait; SA juga diisi
                cabut hak diblok jika masih ada otorisasi_requests MENUNGGU
                  dengan assignee_user_id = user & jenis sama
 
@@ -500,30 +512,33 @@ loan/          loan_contracts
                   debtor_id wajib untuk alur dropping;
                   nomor_kontrak kosong sampai Setuju — sequence GLOBAL per tahun;
                   No. Referensi Internal unik; kredit DITOLAK tidak di-recycle;
-                  tanggal_mulai_jt_pertama untuk generate)
-               installment_schedules
+                  tanggal_mulai_jt_pertama untuk generate;
+                  last_otor_keterangan ringkas opsional setelah Revisi)
+
+installment_schedules
                  (loan_contract_id; no_angsuran; tgl_jatuh_tempo; pokok; bunga; total;
                   denda; status FUTURE|DUE|PARTIAL|PAID|OVERDUE — generate penuh saat Setuju)
 
 otorisasi/     otorisasi_requests
-                 (jenis=DROPPING_KREDIT MVP;
-                  status MENUNGGU|DISETUJUI|DITOLAK;
-                  link loan_contract; user_pengaju_id; assignee_user_id;
-                  waktu ajukan; waktu ganti assignee terakhir)
+                 (jenis=DROPPING_KREDIT | OTOR_TELLER | OTOR_REVERSAL;
+                  status MENUNGGU|DISETUJUI|DITOLAK|REVISI|DIBATALKAN;
+                  link loan_contract dan/atau teller_deposit;
+                  user_pengaju_id; assignee_user_id;
+                  waktu ajukan; jalur: REMOTE dan/atau MEJA)
                otorisasi_snapshots
-                 (salinan putusan: plafon, tenor, bunga, angsuran, nasabah ringkas,
-                  agunan ringkas jika sudah ter-link (opsional), no. kontrak,
-                  user pengaju, user otorisasi (=assignee yang memutus),
-                  waktu putusan, keputusan, catatan)
+                 (salinan putusan + keputusan SETUJU|TOLAK|REVISI;
+                  user pengaju, user otorisasi, waktu, catatan;
+                  untuk setoran: nominal, kontrak, nasabah ringkas)
 
 payment/       contract_balances
                  (loan_contract_id UNIQUE; saldo_berjalan — boleh negatif setelah reversal)
                teller_deposits
                  (loan_contract_id; debtor_id; nominal; tanggal_setor; user_teller_id;
-                  status POSTED|REVERSED; cara_bayar=CASH MVP)
+                  status DRAFT|MENUNGGU_OTOR|POSTED|DITOLAK|REVERSED; cara_bayar=CASH MVP;
+                  otor_disetujui_oleh + catatan opsional untuk histori)
                teller_deposit_reversals
-                 (deposit_id; nominal; alasan; status MENUNGGU_OTOR|DISETUJUI|DITOLAK;
-                  — otorisasi menyusul; efek: saldo boleh negatif)
+                 (deposit_id; nominal; alasan; status — flow spesial menyusul;
+                  efek: saldo boleh negatif)
                auto_debit_runs / auto_debit_allocations  — DITUNDA (EOD + pembukuan)
                  (arah: potong saldo → installment; pokok→bunga→denda; OVERDUE lalu DUE)
 
@@ -537,38 +552,39 @@ accounting/    chart_of_accounts, accounting_events, journal_rules,
 
 ---
 
-## 7. Struktur menu & IA (mockup MotoKredit) — v0.12
+## 7. Struktur menu & IA (mockup MotoKredit) — v0.15
 
 Semua detail menu **ada di dokumen ini** (bukan file MD terpisah). Overview hanya meringkas.
 
 ### 7.1 Prinsip
 
-- **Dashboard** = notebook kosong (welcome + quote); area KPI/chart/tabel mockup = **tidak dibangun**. **Phase 3:** popup otorisasi pending di Dashboard (lihat §5.6 / §12.6 C).  
+- **Dashboard** = notebook kosong (welcome + quote); area KPI/chart/tabel mockup = **tidak dibangun**. Popup otorisasi pending di Dashboard (lihat §5.6 / §12.6).  
 - **Menu-based access:** item hanya jalan jika diaktifkan untuk user (kecuali Dashboard sebagai landing semua user login).  
-- **HAK OTORISASI:** terpisah dari menu — diatur di Setting / User (§5.2).  
+- **HAK OTORISASI** + **Limit User:** terpisah dari menu — diatur di Setting / User (§5.2).  
 - Slot **Laporan / Notifikasi / Bantuan / Log Aktivitas** = **“Segera hadir”** dulu.  
-- Setelah login → **Dashboard** (default; + popup otor bila ada pending assignee). Pengaturan menu awal favorit = menyusul.
+- Setelah login → **Dashboard** (default; + popup otor bila ada pending assignee).
 
 ### 7.2 Pohon sidebar (label mockup)
 
 ```
 DASHBOARD              ← notebook kosong (landing default)
 SETTING
-  ├── User             ← buat/edit user + checklist menu + checklist HAK OTORISASI
-  └── Aktifkan Menu    ← boleh alias ke layar User (tab/fokus checklist menu)
+  ├── User             ← buat/edit user + checklist menu + HAK OTORISASI + limit teller/reversal
+  ├── Aktifkan Menu    ← boleh alias ke layar User (tab/fokus checklist menu)
+  └── Limit User       ← boleh tab/alias di User: limit_teller + limit_reversal (SA juga)
 MASTER
   ├── Pusat            ← seed satu entitas (read/edit ringan)
   ├── Produk
   ├── Parameter
   └── Bank & Kas
-TELLER                 ← Setoran cash + lihat saldo kontrak — Phase 4A
-                          (reversal+otor, auto debet/EOD = menyusul)
+TELLER                 ← Setoran cash + saldo + overlimit otor — Phase 4A
+                          (reversal flow spesial, auto debet/EOD = menyusul)
 PROSES PINJAM
   ├── Nasabah          ← Phase 2
   ├── Kredit           ← Phase 3 (wajib pilih nasabah)
-  ├── Dropping         ← ajukan / pantau — Phase 3
+  ├── Dropping         ← ajukan / pantau + window otor — Phase 3
   ├── Otorisasi        ← Inbox + Outbox + detail putusan — Phase 3
-                          (popup otor di Dashboard; hak memutus = HAK OTORISASI + assignee)
+                          (popup otor di Dashboard; 3 tombol Setuju/Tolak/Revisi)
   ├── Agunan           ← Phase 3 (setelah kredit ada; bukan syarat drop)
   └── Jadwal Angsuran  ← lihat jadwal ACTIVE (generate Setuju; bukan layar teller)
 PEMBUKUAN
@@ -592,8 +608,9 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Label UI (mockup / sidebar) | Modul bisnis | Phase fitur | `menu_code` (arah) | Keterangan |
 |-----------------------------|--------------|-------------|--------------------|------------|
 | Dashboard | Shell landing | 1 | `DASHBOARD` | Selalu tersedia setelah login; tanpa KPI |
-| Setting / User | User admin | 1 | `SETTING_USER` | + checklist menu + **HAK OTORISASI** |
+| Setting / User | User admin | 1 | `SETTING_USER` | + checklist menu + **HAK OTORISASI** + limit |
 | Setting / Aktifkan Menu | Alokasi menu | 1 | `SETTING_MENU` | Boleh sama layar dengan User (tab menu) |
+| Setting / Limit User | Limit teller/reversal | 1 | `SETTING_LIMIT_USER` | Boleh tab di User; SA juga diisi |
 | Master / Pusat | Org unit | 1 | `MASTER_PUSAT` | Seed satu pusat |
 | Master / Produk | Produk | 1 | `MASTER_PRODUK` | |
 | Master / Parameter | Parameter | 1 | `MASTER_PARAMETER` | Seed bunga default, denda, alokasi |
@@ -636,11 +653,11 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 
 | Phase | Nama | Cakupan inti | Smoke test (arah) |
 |-------|------|--------------|-------------------|
-| **1** | Foundation | Monorepo Spring+React+AntD; login mockup; session cookie; seed SA; User + menu + **HAK OTORISASI**; Master pusat/produk/parameter/bank-kas; shell + **Dashboard kosong** (+ hook popup otor nanti Phase 3); slot Segera hadir | SA tidak bisa dihapus/nonaktif; user tanpa menu X tidak buka X (API+UI); landing = Dashboard kosong |
+| **1** | Foundation | Monorepo Spring+React+AntD; login mockup; session cookie; seed SA; User + menu + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`) + **Limit User**; Master pusat/produk/parameter/bank-kas; shell + **Dashboard kosong** (+ hook popup otor); slot Segera hadir | SA tidak bisa dihapus/nonaktif; user tanpa menu X tidak buka X; limit tersimpan; landing = Dashboard kosong |
 | **2** | Nasabah | CRUD nasabah Perorangan wizard §12.1 (**tanpa** agunan/kredit) | Simpan & cari nasabah |
-| **3** | Kredit + Otorisasi + Agunan | Input kredit **wajib pilih nasabah**; preview jadwal; Ajukan Dropping + **pilih 1 tukang otor** (HAK OTORISASI); popup/Inbox/Outbox; Setuju/Tolak + snapshot; Setuju → no. kontrak + jadwal + `ACTIVE`; Tolak → `DITOLAK` (kunci; kredit baru). **Agunan:** CRUD §12.3. **Bukan** payment/GL | Tanpa Setuju tidak aktif; Setuju → kontrak+jadwal+`ACTIVE`; Tolak → `DITOLAK`+snapshot+tidak ajukan ulang; ganti assignee realtime; drop tanpa agunan OK; agunan wajib pilih 1 kredit |
-| **4A** | Teller basic | Menu Teller: **setoran cash** + **lihat saldo kontrak** (nasabah→kontrak→nominal+tanggal). **Tanpa** auto debet/EOD; **tanpa** reversal berotor (menyusul). COA placeholder | Setoran naikkan saldo kontrak; histori setoran terlihat; cash only |
-| **4B** | Auto debet / EOD + reversal otor | EOD potong saldo→jadwal (OVERDUE→DUE; pokok→bunga→denda; partial OK); reversal setoran + otorisasi; overlimit teller. **Wajib** dengan pembukuan/neraca | Saldo terpotong benar; FUTURE tidak dipotong; saldo boleh negatif setelah reverse |
+| **3** | Kredit + Otorisasi + Agunan | Input kredit **wajib pilih nasabah**; preview jadwal; Ajukan Dropping + **window pilih tukang otor** (Minta Otorisasi / otor langsung + password); popup/Inbox **Setuju/Tolak/Revisi**; Setuju → no. kontrak + jadwal + `ACTIVE`; Tolak → `DITOLAK`; Revisi → draft + Keterangan Otorisasi. **Agunan:** CRUD §12.3 | Setuju/Tolak/Revisi + password; window kompak; drop tanpa agunan OK |
+| **4A** | Teller + overlimit | Menu Teller: setoran cash + saldo; **overlimit** pakai window otor + HAK `OTOR_TELLER` + limit. COA placeholder. Reversal flow spesial = belum | Tanpa overlimit → POST langsung; overlimit → Setuju baru saldo naik |
+| **4B** | Auto debet / EOD + reversal | EOD potong saldo→jadwal; **reversal** (flow spesial) + otor. **Wajib** dengan pembukuan/neraca | Saldo terpotong benar; FUTURE tidak dipotong; saldo boleh negatif setelah reverse |
 | **5** | Collection | Layar JTO, DPD, PTP | Daftar & PTP sesuai data |
 | **6** | Accounting (Pembukuan) | Event `LOAN_DISBURSED`, `TELLER_DEPOSIT`, `AUTO_DEBIT`, … → jurnal → GL (**tanpa PDF**). Transfer/bank + COA nyata | Jurnal terbentuk pada happy path |
 | **Kemudian** | Validasi field + multi-cabang | Hard-wajib field; cabang tambahan | Menyusul |
@@ -667,18 +684,19 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Field Badan Usaha (di luar MVP)  
 - Hard-block / hard-wajib field (termasuk LTV > 90%) — fase validasi setelah UI  
 - Maker–checker / larangan self-authorize (self-authorize **tetap boleh** di MVP)  
-- Jenis otorisasi selain dropping (§12.6 F)  
-- Detail pixel popup / warna dropdown (flow dikunci §5.6 + §12.6; polish UI belakangan)  
+- **Flow spesial reversal** setoran (HAK + limit sudah ada; detail layar menyusul)  
+- Detail pixel panel 3-tombol di login tukang otor (data transaksi **wajib jelas** — §0 no.11i; diperjelas kemudian)  
 - Payment langsung alokasi ke jadwal tanpa saldo (model usang)  
 - Auto debet / EOD penuh + jurnal (Phase 4B + pembukuan)  
-- Reversal setoran + otorisasi detail / overlimit teller (setelah 4A + menu SA)  
 - Validasi keras / slip print teller  
 - Collection detail alokasi (Phase 5)  
 - Mapping jurnal `LOAN_DISBURSED` penuh (Phase 6)  
 - Multi-cabang & nomor kontrak per cabang  
 - Pengaturan “menu awal favorit” per user  
 
-**Sudah dikunci v0.14:** Teller Phase 4A = setoran cash → **saldo kontrak**; alur nasabah→kontrak→nominal+tanggal; auto debet/EOD ditunda (note aturan OVERDUE→DUE, pokok→bunga→denda, partial, no FUTURE); reversal boleh negatif + perlu otor (diskusi); COA placeholder.
+**Sudah dikunci v0.15:** otorisasi bersama — window pilih tukang otor (Minta Otorisasi + otor langsung + password login); 3 tombol Setuju/Tolak/Revisi; HAK `OTOR_TELLER`/`OTOR_REVERSAL` + Setting Limit User; overlimit setoran; dropping + Revisi; race assignee menang; window kompak sejajar form.
+
+**Sudah dikunci v0.14:** Teller Phase 4A = setoran cash → **saldo kontrak**; alur nasabah→kontrak→nominal+tanggal; auto debet/EOD ditunda (note aturan OVERDUE→DUE, pokok→bunga→denda, partial, no FUTURE); reversal boleh negatif; COA placeholder.
 
 **Sudah dikunci v0.13:** tanggal JT jadwal = hari anniversary + **clamp / pukul mundur ke akhir bulan** (contoh 29 Feb→28 Feb; 31 Jan→28 Feb→31 Mar→30 Apr); alokasi ke jadwal = **pokok → bunga → denda** di auto debet (§0 no.31a–31b).
 
@@ -701,17 +719,17 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 ## 11. Langkah kerja segera
 
-1. Baca §14 sanity check (**v0.14**).  
-2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.14.  
-3. **Coding Phase 1 hanya setelah diminta eksplisit** — scaffold ikut §7–§8 (termasuk seed HAK OTORISASI).  
+1. Baca §14 sanity check (**v0.15**).  
+2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.15.  
+3. **Coding Phase 1 hanya setelah diminta eksplisit** — scaffold ikut §7–§8 (termasuk seed HAK OTORISASI + Limit User).  
 4. Phase 2 = **Nasabah saja**.  
-5. Phase 3 = Kredit + Otorisasi (assignee + popup/Inbox/Outbox) + Agunan.  
-6. Phase 4A = Teller setoran cash + saldo kontrak (**bukan** EOD dulu).  
+5. Phase 3 = Kredit + Otorisasi (window otor + Setuju/Tolak/Revisi + password) + Agunan.  
+6. Phase 4A = Teller setoran + saldo + **overlimit otor**.  
 7. Jangan hard-wajibkan field; jangan bangun KPI home / fitur Laporan.
 
 ---
 
-## 12. Katalog field form (draft v0.14)
+## 12. Katalog field form (draft v0.15)
 
 > **Sifat:** drafting untuk diskusi. Bukan tiket implementasi.  
 > **Tag status:** `MVP` = masuk potongan form sekarang · `DITUNDA` = tetap dicatat, tidak dibangun dulu · `TERKUNCI` = keputusan tidak diganti  
@@ -729,12 +747,12 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 | Status setelah Setuju | Langsung **`ACTIVE`** (UI: **Aktif**); tanpa `DROPPED`/`DISBURSED` |
 | Preview jadwal | Di form Kredit: hitung flat **read-only, tidak persist**; baris nyata saat Setuju |
 | Tanggal JT | Hari anniversary + **clamp akhir bulan** (§12.7 C); bukan pukul maju |
-| Teller 4A | Setoran **cash** → **saldo kontrak**; nasabah→kontrak→nominal+tanggal (§12.8) |
+| Teller 4A | Setoran **cash** → **saldo kontrak**; overlimit → window otor (§12.8) |
 | Auto debet / EOD | **DITUNDA** — OVERDUE→DUE; pokok→bunga→denda; partial; no FUTURE; wajib + pembukuan |
 | Jadwal angsuran | Katalog **§12.7**; generate = side-effect Setuju (akhir Phase 3); lihat di menu Jadwal (bukan teller) |
 | Menu input | Di bawah **Proses Pinjam** (§7): Nasabah / Kredit / Agunan terpisah. Kredit: **wajib pilih nasabah**. Agunan: **wajib pilih satu kredit** (boleh nanti) |
 | Dropping | Syarat: **nasabah + data kredit** (+ checklist operasional). **Agunan bukan syarat** |
-| Otorisasi | Hanya **dropping kredit**; submenu Proses Pinjam; katalog → **§12.6** |
+| Otorisasi | Dropping + overlimit teller; window bersama + 3 tombol; katalog → **§12.6 / §12.8** |
 | Integrasi | Tidak ada OCR, SLIK, Bank API, **GPS** di MVP |
 | Wilayah | Belum master BPS; field hierarki ada sebagai input sederhana (2 step) |
 | Agunan | Katalog **§12.3**; **1 kredit : banyak agunan** (bukan N:N); foto tanpa GPS |
@@ -900,20 +918,20 @@ Bukan Segment 1–5 aplikasi bank umum. Form ini mencatat **kontrak yang sudah d
 | Checklist: data nasabah sudah lengkap | Checkbox | Operasional; bukan analisa | `MVP` |
 | Checklist: plafon dan jangka waktu sesuai putusan | Checkbox | — | `MVP` |
 | Checklist: dokumen pendukung tersedia | Checkbox | — | `MVP` |
-| Gate **Ajukan Dropping** | UX rule | Tombol **Ajukan Dropping**: butuh nasabah ter-link + checklist (bila dipakai) + **pilih 1 tukang otor** (HAK OTORISASI). **Tidak** butuh agunan. **Simpan draft** longgar. Hard-validasi field lain = menyusul (§0 no.35) | `TERKUNCI` |
+| Gate **Ajukan Dropping** | UX rule | Tombol **Ajukan Dropping**: butuh nasabah ter-link + checklist (bila dipakai) + **window pilih tukang otor** (HAK `DROPPING_KREDIT`). **Tidak** butuh agunan. **Simpan draft** longgar. Hard-validasi field lain = menyusul (§0 no.35) | `TERKUNCI` |
 
 #### E. Alur setelah simpan
 
 ```
 Simpan DRAFT_INPUT  (tanpa nomor kontrak; wajib arah: link nasabah; preview jadwal flat — tidak persist)
     → Ajukan Dropping (nasabah + checklist operasional; **agunan tidak wajib**)
-      → wajib pilih tepat 1 tukang otor (dropdown HAK OTORISASI DROPPING_KREDIT)
-      → satu request MENUNGGU saja per kredit
+      → window pilih tukang otor (HAK DROPPING_KREDIT; kompak, sejajar form)
+      → Minta Otorisasi dan/atau otor langsung (password + Setuju)
+      → satu request MENUNGGU saja per kredit (jika remote)
       → MENUNGGU_OTORISASI_DROPPING
-      → popup ke assignee (realtime jika online; setelah login jika offline)
-    → Selama MENUNGGU: pengaju boleh edit data kredit dan/atau ganti assignee
-         (otor selalu data terbaru; popup pindah ke assignee baru)
-    → Assignee: Setuju / Tolak / X tutup (+ snapshot saat putusan)  ← detail §12.6
+      → popup ke assignee jika Minta Otorisasi (realtime jika online)
+    → Sebelum putusan: tutup window otor = cabut request; form tetap → edit → pilih otor lagi
+    → Assignee: Setuju / Tolak / Revisi (+ password + snapshot)  ← detail §12.6
     → Jika Setuju (satu transaksi):
          • generate nomor kontrak XXXX/KRD/YYYY (global per tahun; sequence next)
          • generate seluruh jadwal flat (§12.7 + §13); denda baris = 0
@@ -928,6 +946,10 @@ Simpan DRAFT_INPUT  (tanpa nomor kontrak; wajib arah: link nasabah; preview jadw
          • buat kredit draft BARU (nasabah lama boleh dipakai ulang)
          • No. Referensi Internal kredit ditolak tidak di-recycle
          • snapshot penolakan tetap tersimpan
+    → Jika Revisi:
+         • request → REVISI; kredit kembali DRAFT_INPUT (editable)
+         • tampil Keterangan Otorisasi (putusan terakhir saja)
+         • ajukan ulang = request otor baru
     → Agunan: input kapan saja (sebelum atau sesudah drop) selama kredit sudah ada
       (agunan pada kredit DITOLAK tetap histori; kredit baru butuh agunan sendiri bila perlu)
 ```
@@ -1012,13 +1034,13 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 | 6 | Checklist | §12.2 D sebagai gate UX dropping; field lain longgar |
 | 7 | Urutan kerja | **Nasabah → Kredit** (wajib) di awal → dropping. **Agunan boleh nanti**, wajib pilih satu kredit |
 | 8 | Otorisasi Tolak | Status kredit → **`DITOLAK`** (UI: Tolak); terkunci total; **buat kredit draft baru** (nasabah lama OK); snapshot penolakan tetap; No. Ref Internal tidak di-recycle; no. kontrak hanya saat Setuju (sequence next untuk kredit baru) |
-| 9 | Catatan otorisasi | **Wajib jika Tolak**; opsional jika Setuju |
-| 10 | Otorisasi — assignee & menu | Wajib **1** tukang otor (HAK OTORISASI). Menu Otorisasi = Inbox/Outbox (lihat). Putusan hanya assignee. Self-authorize boleh. Edit data/assignee selama `MENUNGGU` |
+| 9 | Catatan otorisasi | **Setuju** opsional; **Tolak** & **Revisi** wajib. Otor langsung di meja → keterangan kosong |
+| 10 | Otorisasi — window & putusan | Window pilih tukang otor (Minta Otorisasi / otor langsung + password). Sisi assignee: Setuju/Tolak/**Revisi** + password. Self-authorize boleh. Cabut = tutup window sebelum putusan |
 | 11 | Status setelah Setuju | Langsung **`ACTIVE`** (UI: **Setuju** / **Aktif**); tanpa `DROPPED`/`DISBURSED` |
 | 12 | Preview jadwal | Hitung flat read-only di form Kredit; **tidak persist** sampai Setuju |
 | 12a | Tanggal JT jadwal | Hari anniversary dari JT pertama; **clamp / pukul mundur ke akhir bulan** jika hari tidak ada (bukan pukul maju). Contoh: 29 Feb 2028 → 28 Feb 2029; 31 Jan 2026 → 28 Feb → 31 Mar → 30 Apr |
 | 12b | Alokasi ke jadwal | Di **auto debet/EOD** (bukan saat setor): **pokok → bunga → denda**; OVERDUE→DUE; no FUTURE; partial OK |
-| 12c | Teller Phase 4A | Cash → saldo **per kontrak**; alur nasabah→kontrak→nominal+tanggal; lihat saldo. EOD & reversal+otor menyusul |
+| 12c | Teller Phase 4A | Cash → saldo **per kontrak**; overlimit → otor `OTOR_TELLER` + limit; EOD & reversal flow spesial menyusul |
 | 13 | Pembulatan Rupiah | Half-up ke Rupiah terdekat; koreksi pokok di baris terakhir (§13.4) |
 | 14 | Admin / provisi | Tidak mengubah rumus angsuran flat §13 |
 | 15 | Relasi agunan | Wajib pilih **satu** kredit; **1 kredit : banyak agunan** (bukan N:N) |
@@ -1026,11 +1048,11 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 | 17 | Cabang | Satu pusat MVP |
 | 18 | Repo / auth / UI | Monorepo; **session cookie**; React+Vite+Ant Design; brand **MotoKredit**; IA §7 |
 | 19 | Validasi field | Hard-wajib **menyusul** setelah UI |
-| 20 | Landing | Dashboard notebook kosong (+ popup otor Phase 3); slot Laporan/Notifikasi/Bantuan/Log = Segera hadir |
+| 20 | Landing | Dashboard notebook kosong (+ popup otor); slot Laporan/Notifikasi/Bantuan/Log = Segera hadir |
 | 21 | Relasi nasabah–kredit | **1 nasabah : banyak kredit**; setiap kredit wajib tepat satu nasabah |
-| 22 | HAK OTORISASI vs menu | Terpisah. Menu = lihat. Hak = kandidat tukang otor. Cabut hak diblok jika masih ada `MENUNGGU` atas nama user |
-| 23 | Popup & multi-pending | Realtime Dashboard; X = tutup; multi = stack list → double-click detail; ganti assignee → popup pindah + block API lama |
-| 24 | Assignee nonaktif/hapus | Request menggantung; pengaju ganti tukang otor |
+| 22 | HAK vs menu vs limit | Terpisah. Menu = lihat. Hak = kandidat otor. Limit = gate teller/reversal. Dropping tanpa limit |
+| 23 | Popup & race | Realtime Dashboard; race = assignee menang; window pengaju tampil status, Setuju diblok |
+| 24 | Cabut / Revisi | Tutup window sebelum putusan → request hilang. Revisi → form tetap; keterangan terakhir saja |
 
 ### 12.5 Masih bisa dibahas nanti (bukan blocker)
 
@@ -1043,163 +1065,119 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 - Validasi keras / slip print teller  
 - Overlimit teller  
 - (Dulu N:N) apakah suatu saat perlu satu agunan untuk banyak kredit — **bukan MVP**  
-- Jenis otorisasi tambahan (reversal setoran, …) — **diskusi berikutnya**  
+- Flow spesial **reversal** setoran (HAK + limit sudah ada) — **diskusi berikutnya**  
+- Pixel panel 3-tombol assignee (data wajib jelas) — diperjelas kemudian  
 - Auto debet / EOD penuh (wajib dengan pembukuan/neraca)  
 
 ---
 
-### 12.6 Otorisasi dropping kredit (katalog penuh MVP — v0.12)
+### 12.6 Otorisasi — katalog penuh (v0.15)
 
-Menu **Otorisasi** (di bawah **Proses Pinjam**, §7) + **popup Dashboard** + **HAK OTORISASI** (Setting / User).  
-Fokus MVP = **dropping saja**. Bukan modul Audit Trail. Snapshot/histori putusan **wajib**.  
-**Visual pixel UI = belakangan**; bagian ini mengunci **flow & aturan**.
+Menu **Otorisasi** (Proses Pinjam, §7) + **popup Dashboard** + **HAK OTORISASI** + **Limit User** (Setting).  
+Jenis aktif: **dropping** + **overlimit teller**. Reversal = HAK/limit ada; **flow spesial menyusul**.  
+Bukan modul Audit Trail. Snapshot/histori putusan **wajib**.  
+**Pixel UI panel assignee diperjelas kemudian** — yang pasti: **semua detail input** (kredit/setoran) harus terbaca jelas oleh otor (§0 no.11i).
 
-#### 0. Dua sumbu akses (terpisah — `TERKUNCI`)
+#### 0. Tiga sumbu akses (`TERKUNCI`)
 
-| Sumbu | Disetel oleh SA | Fungsi |
-|-------|-----------------|--------|
-| **Menu** `OTORISASI` | Checklist menu user | Buka layar **Inbox** + **Outbox** + histori putusan |
-| **HAK OTORISASI** jenis `DROPPING_KREDIT` | Checklist hak (bukan menu) | Muncul di **dropdown tukang otor** saat Ajukan Dropping; syarat agar boleh dipilih sebagai assignee |
+| Sumbu | Disetel SA | Fungsi |
+|-------|------------|--------|
+| **Menu** `OTORISASI` | Checklist menu | Inbox + Outbox + histori |
+| **HAK OTORISASI** | Checklist per jenis | `DROPPING_KREDIT` \| `OTOR_TELLER` \| `OTOR_REVERSAL` — syarat kandidat dropdown |
+| **Limit User** | `limit_teller`, `limit_reversal` | Gate nominal + filter kandidat teller/reversal. **Dropping tidak memakai limit.** SA juga diisi |
 
 Aturan:
 
-- Punya menu **tanpa** hak → bisa lihat Inbox/Outbox (kosong untuk putusan), **tidak** muncul sebagai kandidat otor.  
-- Punya hak **tanpa** menu → bisa dipilih sebagai assignee; menerima **popup di Dashboard**; Setuju/Tolak dari popup. Inbox penuh butuh menu.  
-- **Putusan Setuju/Tolak** (API): hanya jika `assignee_user_id` = user login **dan** request `MENUNGGU` **dan** (arah) user masih punya HAK jenis itu.  
-- **Self-authorize boleh** jika pengaju punya HAK OTORISASI.  
-- **Cabut hak:** SA tidak boleh mencabut HAK jenis X dari user U jika masih ada `otorisasi_requests` status `MENUNGGU` dengan `assignee_user_id = U` dan `jenis = X`. Pesan UI contoh: “Masih ada permintaan otorisasi menunggu atas nama user ini. Selesaikan atau ganti tukang otor terlebih dahulu.”
+- Putusan remote: assignee + request `MENUNGGU` + password login assignee.  
+- Putusan meja: password login assignee di window pengaju + tombol **Setuju** saja.  
+- **Self-authorize boleh** jika lolos filter HAK (+ limit bila relevan).  
+- **Cabut hak:** diblok jika masih ada `MENUNGGU` untuk jenis itu atas nama user.
 
-#### A. Saat Ajukan Dropping — pilih tukang otor
+#### A. Window pilih tukang otor (pengaju — dropping & teller)
 
-| Field / aturan | Keterangan | Status |
-|----------------|------------|--------|
-| Dropdown tukang otor | **Wajib** tepat **1** orang | `TERKUNCI` |
-| Isi dropdown | Semua user aktif yang punya **HAK OTORISASI** `DROPPING_KREDIT` | `TERKUNCI` |
-| Online (session aktif sekarang) | Tampil; **bg putih** (arah visual) | `MVP` |
-| Offline (kandidat, tidak ada session aktif) | Tetap tampil; **warna beda (arah: merah)** = offline | `MVP` |
-| Bukan kandidat | **Tidak** muncul di dropdown | `TERKUNCI` |
-| Setelah pilih + submit | Buat `otorisasi_requests` + set `assignee_user_id` + status kredit `MENUNGGU_OTORISASI_DROPPING` | `TERKUNCI` |
-| Ganti assignee halfway | Boleh selama `MENUNGGU`; lihat §12.6 G | `TERKUNCI` |
+**UX:** window **kompak** — bisa disejajarkan kiri–kanan dengan form input posting / drop kredit agar data bisa dicek saat otor di meja.
 
-#### B. Inbox & Outbox (menu Otorisasi)
+| Elemen | Aturan | Status |
+|--------|--------|--------|
+| Dropdown assignee | Filter per jenis (lihat A1/A2) | `TERKUNCI` |
+| Online / offline | Putih / merah; offline tetap bisa dipilih | `MVP` |
+| **Minta Otorisasi** | Setelah pilih nama + tekan → `MENUNGGU` + popup Dashboard assignee | `TERKUNCI` |
+| Otorisasi langsung | Password login assignee + **Setuju** → disetujui di meja; keterangan **kosong**; popup assignee hilang jika ada | `TERKUNCI` |
+| Status | Label: Disetujui / Ditolak / Revisi | `TERKUNCI` |
+| Keterangan | Baca teks dari otor (jika ada) | `TERKUNCI` |
+| Tombol di window ini | **Hanya Setuju** (langsung). Tolak/Revisi **tidak** di sini | `TERKUNCI` |
+| Jalur | Boleh hanya langsung, hanya remote, atau keduanya | `TERKUNCI` |
 
-Kedua tab **selalu ada** di menu Otorisasi (untuk user yang punya menu). Isi difilter per peran:
+**A1 — Dropping:** kandidat = HAK `DROPPING_KREDIT` (tanpa limit).  
+**A2 — Setoran overlimit:** kandidat = HAK `OTOR_TELLER` **dan** `limit_teller ≥ nominal`. Limit kurang → tidak muncul. Nol kandidat → dropdown kosong.
 
-| Tab | Isi | Siapa melihat item |
-|-----|-----|-------------------|
-| **Inbox** | Request yang **ditunjuk ke saya** (`assignee_user_id` = saya) | Tukang otor — filter default `MENUNGGU`; boleh lihat histori DISETUJUI/DITOLAK milik saya |
-| **Outbox** | Request yang **saya ajukan** (`user_pengaju_id` = saya) | Pengaju — pantau status + assignee |
+#### B. Tutup window & race
 
-Kolom list (ringkas, sama arah untuk Inbox/Outbox):
+| Skenario | Efek | Status |
+|----------|------|--------|
+| Tutup sebelum putusan | Request & popup assignee **hilang**; form input tetap | `TERKUNCI` |
+| Tutup setelah Setuju/Tolak | Window input **ikut tutup** | `TERKUNCI` |
+| Tutup setelah Revisi | Window input **tetap buka** | `TERKUNCI` |
+| Race meja vs assignee | **Assignee menang**; window pengaju tampil status; Setuju diblok; tidak auto-tutup | `TERKUNCI` |
+| Setelah Revisi / cabut | Minta Otorisasi & Setuju langsung aktif lagi setelah data diubah | `TERKUNCI` |
 
-| Kolom UI | Sumber | Status |
-|----------|--------|--------|
-| No. Referensi Internal | Kredit | `MVP` |
-| Nama Nasabah | Nasabah | `MVP` |
-| NIK (ringkas) | Nasabah | `MVP` |
-| Merk / Tipe kendaraan | Agunan (opsional) | `MVP` |
-| Plafon / Tenor / Angsuran | Kredit | `MVP` |
-| LTV (%) | Kredit | `MVP` |
-| Diajukan oleh | Request | `MVP` |
-| Tukang otor (assignee) | Request | `MVP` |
-| Waktu ajukan | Request | `MVP` |
-| Status request | `MENUNGGU` \| `DISETUJUI` \| `DITOLAK` | `TERKUNCI` |
-| Aksi | Buka detail | `MVP` |
+#### C. Inbox / Outbox / popup Dashboard
 
-Pesan Inbox kosong (contoh): “Tidak ada permintaan otorisasi di inbox Anda.”  
-Pesan Outbox kosong (contoh): “Belum ada pengajuan otorisasi dari Anda.”
+Sama arah v0.12: Inbox = ditunjuk ke saya; Outbox = saya ajukan; popup realtime; multi-pending = stack list → buka satu-satu; **X** = tutup tanpa putusan (tetap `MENUNGGU` jika remote masih hidup).
 
-#### C. Popup Dashboard & multi-pending
+#### D. Panel putusan di login tukang otor
 
-| Aturan | Keterangan | Status |
-|--------|------------|--------|
-| Kapan muncul | Assignee **online** saat request dibuat/ diganti ke dia → popup **langsung realtime**. Assignee offline → popup **setelah login** (semua pending miliknya) | `TERKUNCI` |
-| Isi popup | Ringkas detail yang akan diotor (sama sumber §12.6 D) + Setuju / Tolak / **X** | `MVP` |
-| Tombol **X** | Tutup **tanpa** putusan; status tetap `MENUNGGU`; buka lagi via **Inbox** atau **relogin** | `TERKUNCI` |
-| Multi-pending | **Satu window stack**: tampilkan **list** semua pending assignee → user **double-click / pilih** satu → buka detail putusan satu-per-satu | `TERKUNCI` |
-| Transport realtime | Arah: WebSocket atau polling pendek (pilih saat coding) — wajib efek “langsung” di Dashboard | `MVP` |
+| Aturan | Status |
+|--------|--------|
+| Tombol: **Setuju** / **Tolak** / **Revisi** | `TERKUNCI` |
+| Setiap aksi → minta **password login** diri | `TERKUNCI` |
+| Setuju: keterangan **opsional**. Tolak & Revisi: keterangan **wajib** | `TERKUNCI` |
+| Tampilkan **semua detail input** transaksi (kredit lengkap / setoran lengkap) — read-only; layout pixel **diperjelas kemudian** | `TERKUNCI` arah |
+| Otor tidak mengedit data di panel ini | `TERKUNCI` |
 
-#### D. Layar / panel detail putusan — data di-review (read-only untuk otor)
+#### E. Keterangan Otorisasi (UI draft)
 
-| Blok | Field yang ditampilkan | Status |
-|------|------------------------|--------|
-| Nasabah | Nama lengkap, NIK, No. HP, alamat domisili ringkas | `MVP` |
-| Kendaraan / agunan | Jika ter-link: ringkas multi; jika belum: “Belum ada agunan” (bukan penghalang Setuju) | `MVP` |
-| Parameter kredit | Produk, harga, DP, plafon, tenor, bunga flat % p.a., angsuran sistem, biaya, tanggal mulai | `MVP` |
-| LTV (%) | Read-only jika ada agunan; peringatan > 90% | `MVP` |
-| Rekening pencairan | Bank, no. rek, nama pemilik | `MVP` |
-| Checklist pra-dropping | Status centang saat ajukan / update terakhir | `MVP` |
-| Keterangan kredit | Dari form kredit (**data terbaru**) | `MVP` |
-| Meta | No. ref internal, cabang, AO, pengaju, assignee, waktu ajukan | `MVP` |
-| Nomor kontrak | Kosong sampai Setuju | `TERKUNCI` |
+Hanya **putusan terakhir**:  
+`Keterangan Otorisasi : {Nama} {Aksi} {teks}`  
+Contoh: `Alfredo Revisi Tidak menggunakan sepatu`.
 
-Otor **tidak** mengedit data kredit di sini. Koreksi = pengaju edit selama `MENUNGGU`, atau setelah Tolak = buat kredit baru.
+Setelah setoran Setuju: info otor di **detail histori setoran** saja.
 
-#### E. Aksi putusan
+#### F. Snapshot — WAJIB saat putusan
 
-| Field / aksi | Aturan | Status |
-|--------------|--------|--------|
-| Setuju | Catatan **opsional**. Hanya assignee. Backend tolak jika bukan assignee / sudah diganti / sudah putus | `TERKUNCI` |
-| Tolak | Catatan **wajib** (max ~500). Hanya assignee | `TERKUNCI` |
-| X / tutup | Tanpa putusan | `TERKUNCI` |
-| Konfirmasi | Dialog ID sebelum simpan putusan | `MVP` |
+Tulis `otorisasi_snapshots` untuk Setuju / Tolak / Revisi (immutable). Minimal: request, identitas transaksi, pengaju, otor, waktu, `keputusan` (`SETUJU`\|`TOLAK`\|`REVISI`), catatan (wajib jika TOLAK/REVISI).
 
-Pesan validasi Tolak tanpa catatan: “Catatan otorisasi wajib diisi jika menolak dropping.”  
-Pesan jika bukan assignee lagi: “Anda bukan tukang otor untuk permintaan ini (mungkin diganti). Tidak dapat memutus.”
-
-#### F. Snapshot fields — WAJIB saat putusan
-
-Setiap Setuju **atau** Tolak menulis satu baris `otorisasi_snapshots` (immutable). Minimal:
-
-| Field snapshot | Keterangan | Status |
-|----------------|------------|--------|
-| `request_id` | Link request | `MVP` |
-| `loan_contract_id` / No. Ref Internal | Identitas kredit | `MVP` |
-| `nomor_kontrak` | Tolak: kosong. Setuju: `XXXX/KRD/YYYY` digenerate dalam transaksi yang sama | `TERKUNCI` |
-| Nasabah / kendaraan / plafon / tenor / bunga / angsuran / LTV / checklist | Salinan **saat putusan** (setelah edit terakhir) | `MVP` |
-| `user_pengaju_id` + nama | — | `MVP` |
-| `user_otorisasi_id` + nama | Assignee yang memutus | `MVP` |
-| `waktu_putusan` | Timestamp | `MVP` |
-| `keputusan` | `SETUJU` \| `TOLAK` | `TERKUNCI` |
-| `catatan_otorisasi` | Wajib terisi jika TOLAK | `TERKUNCI` |
-
-Histori: dari Inbox/Outbox (Detail Putusan / Histori) atau pantau Dropping di Kredit (read-only).
-
-#### G. Edit selama `MENUNGGU` & ganti assignee
-
-| Skenario | Aturan | Status |
-|----------|--------|--------|
-| Edit data kredit | Boleh. Request tetap `MENUNGGU`. Detail otor = **data terbaru** | `TERKUNCI` |
-| Ganti assignee A→B | Boleh. `assignee_user_id` = B. Hanya B boleh Setuju/Tolak | `TERKUNCI` |
-| Efek ke A | Popup A **hilang realtime**; jika A masih buka form lama → API Setuju/Tolak **403/block** | `TERKUNCI` |
-| Efek ke B | Popup muncul realtime jika B online; jika offline → saat login | `TERKUNCI` |
-| Setelah Setuju atau Tolak | Data kredit **kunci**; tidak edit; tidak ganti assignee; tidak ajukan ulang pada kredit itu | `TERKUNCI` |
-
-#### H. Efek putusan
+#### G. Efek putusan — dropping
 
 | Putusan | Efek | Status |
 |---------|------|--------|
-| **Setuju** | Satu transaksi: (1) generate no. kontrak `XXXX/KRD/YYYY` (sequence global tahun); (2) generate seluruh jadwal flat; denda=0; (3) status kredit → **`ACTIVE`** (UI: Setuju/Aktif); (4) request → `DISETUJUI`; (5) snapshot + no. kontrak; (6) hilang dari Inbox menunggu. Bukan bagian: payment, Collection, GL `LOAN_DISBURSED` | `TERKUNCI` |
-| **Tolak** | (1) status kredit → **`DITOLAK`** (UI: Tolak) — **terminal**; (2) no. kontrak tidak digenerate; (3) jadwal tidak ada; (4) request → `DITOLAK`; (5) snapshot; (6) hilang dari Inbox menunggu; (7) **tidak** edit / **tidak** Ajukan Dropping ulang; (8) pengaju buat **kredit draft baru**; nasabah lama boleh dipakai ulang (**1 nasabah : banyak kredit**); (9) No. Ref Internal kredit ditolak **tidak** di-recycle; kredit baru yang Setuju memakai **sequence nomor kontrak berikutnya** | `TERKUNCI` |
+| **Setuju** | No. kontrak + jadwal + `ACTIVE`; request `DISETUJUI`; snapshot | `TERKUNCI` |
+| **Tolak** | Kredit `DITOLAK` terminal; buat kredit draft baru; snapshot | `TERKUNCI` |
+| **Revisi** | Request `REVISI`; kredit kembali `DRAFT_INPUT` (editable); tampil Keterangan Otorisasi; ajukan ulang = request baru | `TERKUNCI` |
 
-Satu kredit hanya **satu** request `MENUNGGU` pada satu waktu. Pesan ajukan ganda: “Masih ada permintaan otorisasi yang menunggu.”
+#### H. Efek putusan — setoran overlimit
 
-#### I. Assignee nonaktif / dihapus
+| Putusan | Efek | Status |
+|---------|------|--------|
+| **Setuju** | `POSTED` + saldo kontrak naik **saat itu**; histori “Disetujui oleh…” | `TERKUNCI` |
+| **Tolak** | Tidak posting; finish | `TERKUNCI` |
+| **Revisi** | Form setoran tetap; Keterangan Otorisasi; input ulang | `TERKUNCI` |
+| Tanpa overlimit | POST langsung; tanpa window otor | `TERKUNCI` |
+| Limit teller kosong | Semua nominal wajib otor | `TERKUNCI` |
 
-Request **menggantung** (`MENUNGGU`). Tidak ada auto-reassign. Pengaju **mengganti tukang otor** lewat edit. Biarkan gantung sampai diganti atau (opsional operasional) SA bantu lewat ganti assignee jika punya akses edit — MVP: tanggung jawab pengaju.
+#### I. Status request
 
-#### J. Jenis otorisasi lain — DITUNDA / menyusul
+`MENUNGGU` | `DISETUJUI` | `DITOLAK` | `REVISI` | `DIBATALKAN` (pengaju tutup sebelum putusan)
+
+#### J. Jenis lain
 
 | Jenis | Status | Keterangan |
 |-------|--------|------------|
-| Dropping kredit | `MVP` / `TERKUNCI` | Satu-satunya **aktif** sekarang; HAK = `DROPPING_KREDIT` |
-| Reversal setoran teller | `DITUNDA` / note | Phase 4B; butuh otorisasi; saldo boleh negatif; detail = diskusi berikutnya |
-| Overlimit teller | `DITUNDA` | Setelah teller basic + menu SA |
-| Auto debet / EOD | `DITUNDA` | Bukan jenis otor; job sistem — sesi + pembukuan |
-| Koreksi / override angsuran | `DITUNDA` | — |
-| Perubahan data kontrak aktif | `DITUNDA` | — |
-| Write-off / pelunasan khusus | `DITUNDA` | — |
-| Maker–checker / larangan self-authorize | `DITUNDA` | Self-authorize **tetap boleh** MVP |
+| Dropping kredit | `TERKUNCI` | HAK `DROPPING_KREDIT`; tanpa limit |
+| Overlimit teller | `TERKUNCI` | HAK `OTOR_TELLER` + limit teller |
+| Reversal setoran | `DITUNDA` spesial | HAK `OTOR_REVERSAL` + limit reversal; **flow layar menyusul** |
+| Auto debet / EOD | `DITUNDA` | Bukan jenis otor |
+| Koreksi kontrak / write-off | `DITUNDA` | — |
 
 ---
 
@@ -1283,7 +1261,7 @@ untuk k = 1..n:
 
 ---
 
-### 12.8 Teller — setoran cash & saldo kontrak (katalog Phase 4A — v0.14)
+### 12.8 Teller — setoran cash, saldo & overlimit (katalog Phase 4A — v0.15)
 
 Menu **Teller** (sidebar level utama, §7). **Bukan** submenu Proses Pinjam / Jadwal.
 
@@ -1291,50 +1269,50 @@ Menu **Teller** (sidebar level utama, §7). **Bukan** submenu Proses Pinjam / Ja
 
 | Fitur | Status | Catatan |
 |-------|--------|---------|
-| Setoran **cash** | `MVP` / `TERKUNCI` arah | Isi **saldo kontrak** |
-| Lihat saldo kontrak + histori setoran | `MVP` | — |
+| Setoran **cash** | `TERKUNCI` | Isi **saldo kontrak** |
+| Lihat saldo + histori (detail otor jika ada) | `MVP` | — |
+| Overlimit + window otor | `TERKUNCI` | §5.6 / §12.6; HAK `OTOR_TELLER` + limit |
 | Transfer / bank | `DITUNDA` | Sesi pembukuan / neraca |
 | Auto debet / EOD | `DITUNDA` | §5.8 B; wajib masuk pembukuan |
-| Reversal setoran + otorisasi | `DITUNDA` | Setelah 4A; saldo boleh negatif |
-| Overlimit teller | `DITUNDA` | Setelah 4A + menu SA |
-| Validasi keras / slip print | `DITUNDA` | Catat: paket validasi teller nanti |
-| Pelunasan dipercepat | `DITUNDA` | Menu berikutnya |
+| Reversal setoran | `DITUNDA` spesial | HAK + limit ada; flow layar menyusul |
+| Validasi keras / slip print | `DITUNDA` | — |
+| Pelunasan dipercepat | `DITUNDA` | — |
 
 #### B. Alur setoran (UI)
 
 ```
-Pilih nasabah
-  → dropdown kontrak milik nasabah (arah: ACTIVE)
-  → pilih tepat 1 kontrak
-  → isi nominal (berapa pun) + tanggal setor
-  → simpan → teller_deposits POSTED + naikkan contract_balances.saldo_berjalan
+Pilih nasabah → kontrak → nominal + tanggal
+  ├─ nominal ≤ limit teller (limit terisi) → POST langsung + saldo naik
+  └─ overlimit ATAU limit kosong
+        → window pilih tukang otor (kompak, sejajar form)
+        → Setuju → POSTED + saldo naik
+        → Tolak → finish tanpa posting
+        → Revisi → form tetap + Keterangan Otorisasi
 ```
 
 | Field / langkah | Aturan | Status |
 |-----------------|--------|--------|
-| Nasabah | Lookup wajib dulu | `TERKUNCI` |
-| Kontrak | Dropdown dari kredit nasabah; bound saldo ke kontrak ini | `TERKUNCI` |
-| Nominal | > 0; berapa pun boleh | `MVP` |
-| Tanggal setor | Date | `MVP` |
+| Nasabah / kontrak | Lookup → dropdown ACTIVE | `TERKUNCI` |
+| Nominal / tanggal | > 0; date | `MVP` |
 | Cara bayar | **CASH** saja di 4A | `TERKUNCI` |
-| User teller | Dari session login | `MVP` |
-| COA / jurnal | Placeholder event `TELLER_DEPOSIT` | `MVP` arah |
+| Gate limit | §5.2 / §0 no.42c | `TERKUNCI` |
+| COA | Placeholder `TELLER_DEPOSIT` | `MVP` arah |
 
 #### C. Saldo kontrak
 
 | Aturan | Isi | Status |
 |--------|-----|--------|
 | Granularitas | **1 saldo per `loan_contract`** | `TERKUNCI` |
-| Naik | Setoran POSTED | `TERKUNCI` |
-| Turun (nanti) | Auto debet / EOD | `DITUNDA` |
-| Turun (nanti) | Reversal disetujui | `DITUNDA` — boleh jadi **negatif** |
-| Bukan | Saldo global per nasabah | `TERKUNCI` |
+| Naik | Setoran POSTED (langsung atau setelah Setuju otor) | `TERKUNCI` |
+| Turun (nanti) | Auto debet / EOD; reversal disetujui (boleh negatif) | `DITUNDA` |
 
 #### D. Pesan UI (contoh Bahasa Indonesia)
 
 - Saldo: “Saldo kontrak: Rp …”  
 - Sukses setor: “Setoran berhasil. Saldo kontrak diperbarui.”  
-- Tanpa kontrak aktif: “Nasabah ini belum memiliki kontrak aktif.”
+- Overlimit: “Nominal melebihi limit teller. Pilih tukang otor.”  
+- Tanpa kandidat otor: “Tidak ada tukang otor dengan limit mencukupi.”  
+- Keterangan Otorisasi (draft): “Keterangan Otorisasi : {Nama} {Aksi} {teks}”
 
 ---
 
@@ -1414,75 +1392,60 @@ Perilaku:
 
 ---
 
-## 14. Sanity check draft v0.14 (siap handoff dokumen)
+## 14. Sanity check draft v0.15 (siap handoff dokumen)
 
-Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.14 koheren** untuk otorisasi + jadwal clamp + **teller setoran→saldo kontrak (4A)** — EOD/auto debet & reversal+otor **ditunda tertulis** — **coding belum mulai** sampai diminta.
+Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.15 koheren** untuk otorisasi bersama (window + password + Setuju/Tolak/Revisi) + Limit User + overlimit teller + dropping — reverse flow spesial & EOD **ditunda tertulis** — **coding belum mulai** sampai diminta.
 
 ### 14.1 Yang sudah koheren
 
 | Area | Cek |
 |------|-----|
-| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi (assignee) → jadwal → bayar → collection → accounting. Agunan paralel/boleh nanti. |
+| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi → jadwal → teller/saldo → collection → accounting. Agunan paralel/boleh nanti. |
 | Produk | Kendaraan + flat p.a. + tenor bulan. |
 | Nasabah | Perorangan, wizard 4 step; **1 nasabah : banyak kredit**. |
 | Agunan | §12.3; **1 kredit : banyak agunan**; tanpa GPS; bukan syarat dropping. |
-| Otorisasi | HAK OTORISASI ≠ menu; 1 assignee; popup + Inbox/Outbox; Tolak → `DITOLAK` terminal + kredit baru; Setuju → `ACTIVE` + jadwal + no. kontrak; edit/ganti assignee selama `MENUNGGU`. |
+| Otorisasi | Window pilih tukang otor (Minta Otorisasi / otor langsung + password); assignee: Setuju/Tolak/**Revisi** + password; HAK ≠ menu; Limit User untuk teller; dropping tanpa limit; race assignee menang; window kompak sejajar form. |
 | Jadwal tanggal | Hari anniversary JT pertama + **clamp akhir bulan** (§12.7 C). |
-| Teller 4A | Cash → **saldo kontrak**; nasabah→kontrak→nominal+tanggal; bukan alokasi langsung ke jadwal. |
+| Teller 4A | Cash → **saldo kontrak**; overlimit → otor; saldo naik saat Setuju (atau langsung jika dalam limit). |
 | Auto debet | Note: OVERDUE→DUE; pokok→bunga→denda; partial; no FUTURE; **sesi + pembukuan**. |
-| Nomor kontrak | Global per tahun `XXXX/KRD/YYYY` saat Setuju saja; kredit ditolak tidak memakai nomor kontrak; sequence next untuk kredit baru. |
+| Nomor kontrak | Global per tahun `XXXX/KRD/YYYY` saat Setuju saja. |
 | Stack / UI | Satu pusat; monorepo; session cookie; Ant Design; MotoKredit; §7; Dashboard + popup otor. |
-| Phase | 1 foundation (+ hak otor) → 2 nasabah → 3 kredit+otorisasi+agunan → 4–6. |
+| Phase | 1 foundation (+ hak + limit) → 2 nasabah → 3 kredit+otorisasi+agunan → 4A teller+overlimit → 4B EOD+reversal → … |
 
 ### 14.2 Utang ringan (non-blocker)
 
 | No | Temuan | Saran |
 |----|--------|-------|
-| 1 | Step 1 vs Step 2 alamat / HP-email dobel | Satukan sumber di UI nanti |
-| 2 | ~~N:N agunan / “1 nasabah = 1 kredit”~~ | **Selesai v0.11** |
-| 3 | ~~IA mockup vs §7 lama~~ | **Selesai v0.11** |
-| 4 | ~~Antrian terbuka semua pemegang menu; Tolak→DRAFT~~ | **Selesai v0.12** → assignee + `DITOLAK` |
-| 5 | Denda 0,5%/hari agresif | Tetap; bisa parameter master |
+| 1 | Pixel panel 3-tombol di login tukang otor | Data transaksi **wajib jelas**; diperjelas kemudian (§0 no.11i) |
+| 2 | Flow spesial reversal | Menyusul (HAK + limit sudah ada) |
+| 3 | EOD + pembukuan | Phase 4B+ |
+| 4 | Hard-validasi field | Fase setelah UI |
+| 5 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
 | 6 | Self-authorize diizinkan | Maker–checker = DITUNDA |
-| 7 | Hard-validasi field | Fase setelah UI |
-| 8 | Pelunasan dipercepat | Sengaja belum |
-| 9 | Pixel popup / warna dropdown | Flow dikunci; polish UI belakangan |
-| 10 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
-| 11 | ~~Tanggal JT “hari sama / EOM” ambigu vs pukul maju~~ | **Selesai v0.13** → clamp / pukul mundur ke akhir bulan |
-| 12 | Katalog payment UI penuh | ~~Diganti~~ **§12.8** setoran 4A; EOD/reversal menyusul |
-| 13 | Jenis otorisasi di luar dropping | Diskusi berikutnya (reversal setoran dulu) |
 
 ### 14.3 Happy-path yang harus jalan (smoke ujung-ke-ujung)
 
 ```
-SA login → Dashboard kosong → buat user + aktifkan menu + beri HAK OTORISASI DROPPING_KREDIT
-→ [Phase 2] input nasabah Perorangan
-→ [Phase 3] input kredit (wajib pilih nasabah; isi P/n/r + Tanggal Mulai/JT pertama)
-     → preview jadwal flat (tidak persist)
-→ checklist → Ajukan Dropping + pilih 1 tukang otor   ← TANPA wajib agunan
-→ assignee (online) dapat popup / (offline) setelah login
-→ assignee Setuju
-→ nomor kontrak XXXX/KRD/YYYY + ACTIVE + jadwal n baris + snapshot
-→ (sebelum atau sesudah drop) input agunan: pilih **satu** kredit + §12.3 + foto
-→ overview kredit: nasabah + daftar agunan (+ LTV jika ada)
-→ (cabang uji) Tolak wajib catatan → DITOLAK (kunci) → buat kredit draft baru (nasabah lama OK)
-→ (cabang uji) ganti assignee halfway → popup pindah; API assignee lama diblok
-→ [Phase 4A] Teller: setoran cash → saldo kontrak (lihat saldo)
-→ [Phase 4B / pembukuan] auto debet EOD + reversal+otor (menyusul)
-→ [Phase 5] Collection JTO/DPD/PTP
-→ [Phase 6] Pembukuan jurnal LOAN_DISBURSED & TELLER_DEPOSIT / AUTO_DEBIT
+SA login → buat user + menu + HAK (DROPPING_KREDIT, OTOR_TELLER) + isi Limit User
+→ [Phase 2] nasabah
+→ [Phase 3] kredit → Ajukan Dropping → window otor (Minta Otorisasi dan/atau Setuju langsung + password)
+→ Setuju → ACTIVE + no. kontrak + jadwal
+   (cabang: Tolak → DITOLAK; Revisi → DRAFT + Keterangan Otorisasi)
+→ [Phase 4A] Teller setor ≤ limit → saldo naik langsung
+→ Teller setor > limit → window otor → Setuju → saldo naik
+→ [Phase 4B+] EOD + reversal flow spesial (menyusul)
 ```
 
 ### 14.4 Rekomendasi untuk agent berikutnya
 
-1. Sumber kebenaran: **dokumen ini (v0.14)** + overview sync. PDF/chat / antrian-otor lama / “bayar langsung ke jadwal” = diabaikan.  
+1. Sumber kebenaran: **dokumen ini (v0.15)** + overview sync.  
 2. **Jangan code** sampai user minta scaffold Phase 1 eksplisit.  
-3. Phase 1: §7–§8 — login, session, SA, menu, **HAK OTORISASI**, master, Dashboard.  
+3. Phase 1: §7–§8 — login, session, SA, menu, **HAK OTORISASI**, **Limit User**, master, Dashboard.  
 4. Phase 2: **Nasabah saja**.  
-5. Phase 3: Kredit + Otorisasi (assignee, popup, Inbox/Outbox) + Agunan.  
-6. Phase 4A: Teller setoran cash + saldo kontrak — **bukan** EOD, **bukan** payment langsung ke jadwal.  
-7. Jangan bangun KPI home / fitur Laporan / GPS / hard-validasi / EOD di Phase 4A.  
-8. Jangan buat file MD menu terpisah — detail tetap di blueprint §7 / §12.8.
+5. Phase 3: Kredit + Otorisasi (window + 3 tombol + password) + Agunan.  
+6. Phase 4A: Teller + overlimit — **bukan** EOD.  
+7. Jangan bangun KPI home / fitur Laporan / GPS / hard-validasi.  
+8. Jangan buat file MD menu terpisah.
 
 ---
 
@@ -1505,3 +1468,4 @@ SA login → Dashboard kosong → buat user + aktifkan menu + beri HAK OTORISASI
 | 0.12 | 2026-09-23 | **Otorisasi assignee model:** HAK OTORISASI terpisah dari menu; pilih 1 tukang otor; popup Dashboard realtime + Inbox/Outbox; multi-pending stack; edit/ganti assignee selama MENUNGGU; Tolak → `DITOLAK` terminal + kredit draft baru (nasabah lama OK); Setuju → `ACTIVE`; cabut hak diblok jika masih nyangkut; sync §0/§5.2/§5.6/§6/§7/§8/§12.2/§12.4/§12.6/§14 + overview |
 | 0.13 | 2026-09-23 | **Jadwal tanggal + catatan alokasi:** §12.7 C = hari anniversary + **clamp / pukul mundur ke akhir bulan** (contoh 29 Feb 2028→28 Feb 2029; 31 Jan→28 Feb→31 Mar→30 Apr); §0 no.31a–31b + §5.8 + §13.3: alokasi bayar **pokok → bunga → denda** (ganti arah lama denda→bunga→pokok); sync overview |
 | 0.14 | 2026-09-23 | **Teller setoran→saldo kontrak:** Phase **4A** cash + lihat saldo (§5.8 A + §12.8); saldo **per kontrak**; alur nasabah→kontrak→nominal+tanggal; auto debet/EOD **DITUNDA** (note OVERDUE→DUE, no FUTURE, partial, pokok→bunga→denda) wajib + pembukuan; reversal boleh negatif + perlu otor (diskusi); COA placeholder; pelunasan dipercepat ditunda; sync overview |
+| 0.15 | 2026-09-23 | **Otorisasi v2 + limit + overlimit:** window pilih tukang otor (Minta Otorisasi + otor langsung + password login); 3 tombol Setuju/Tolak/**Revisi**; HAK `OTOR_TELLER`/`OTOR_REVERSAL` + Setting Limit User; overlimit setoran; dropping tanpa limit; race assignee menang; window **kompak** sejajar form input; detail panel assignee diperjelas kemudian (data wajib jelas); reversal flow spesial menyusul; sync §0/§5.2/§5.6/§5.8/§6/§7/§8/§12.6/§12.8/§14 + overview |
