@@ -1,6 +1,6 @@
 # Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
 
-> **Status:** Draft **v0.12** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.13** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 23 September 2026  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + sanity check handoff  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
@@ -54,6 +54,8 @@
 | 29 | LTV (Loan-to-Value) | Hitung bila ada agunan ter-link: `Plafon / Σ Nilai Taksasi agunan × 100%` (arah). **Peringatan** jika > 90% — **bukan** hard-block. Tanpa agunan → LTV kosong/tidak dihitung. Hard-validasi menyusul |
 | 30 | Status setelah Setuju / Tolak | **Setuju** → status kredit **`ACTIVE`** (label UI: **Setuju** / **Aktif** operasional). **Tolak** → status kredit **`DITOLAK`** (label UI: **Tolak**) — terminal untuk kredit itu. **Tidak** memakai `DROPPED` / `DISBURSED`. “Pencairan/dropping” = momen Setuju + event accounting Phase 6 |
 | 31 | Preview jadwal di form Kredit | **MVP:** preview hitung flat (pokok/bunga/total + tanggal dari JT pertama) — **read-only, tidak persist**. Baris `installment_schedules` nyata hanya saat **Setuju** |
+| 31a | Tanggal jatuh tempo jadwal | **Hari anniversary** dari Tanggal Mulai / JT pertama + **clamp ke akhir bulan** (bukan pukul maju). Hari acuan tetap dari tanggal mulai; jika hari itu tidak ada di bulan target → **hari terakhir bulan itu**. Contoh & algoritma → **§12.7 C** |
+| 31b | Alokasi pembayaran (catatan) | Urutan pemotongan per baris: **pokok → bunga → denda**; sisa uang (jika ada) lanjut ke **baris berikutnya** dengan urutan sama. Detail UI/aturan Phase 4 → **§5.8** (katalog penuh dibahas saat payment). **Mengganti** arah lama “denda → bunga → pokok” |
 | 32 | Pembulatan Rupiah | **Half-up ke Rupiah terdekat** untuk pokok, bunga, angsuran, denda. Selisih sisa tenor diluruskan di **baris terakhir** (pokok). Lihat **§13.4** |
 | 33 | Admin / provisi | Field form tetap ada; **tidak mengubah** rumus angsuran flat §13 (biaya terpisah dari angsuran) |
 | 34 | Accounting `LOAN_DISBURSED` | Arah **Phase 6** saja. Phase 3/4: opsional stub/catatan event — **jangan** bangun GL penuh |
@@ -367,7 +369,7 @@ DRAFT_INPUT → MENUNGGU_OTORISASI_DROPPING → ACTIVE → PAID_OFF
 ### 5.7 Jadwal angsuran (flat)
 
 - Generate jadwal **saat otorisasi dropping Setuju** (satu transaksi dengan nomor kontrak + status `ACTIVE`)  
-- Sumber tanggal: field kredit **“Tanggal Mulai / Jatuh Tempo pertama”** → baris 1 = tanggal itu; baris berikutnya = +1 bulan kalender (lihat §12.7 C)  
+- Sumber tanggal: field kredit **“Tanggal Mulai / Jatuh Tempo pertama”** → baris 1 = tanggal itu; baris berikutnya = +1 bulan kalender dengan **hari anniversary + clamp ke akhir bulan** (lihat §12.7 C) — **bukan** pukul maju ke bulan berikutnya  
 - Setiap baris: no. angsuran, tanggal jatuh tempo, pokok, bunga, total, **denda awal = 0**, status awal `FUTURE` atau `DUE`  
 - Rumus pokok/bunga/denda → **§13**; pembulatan → **§13.4**  
 - Status angsuran: `FUTURE | DUE | PARTIAL | PAID | OVERDUE`  
@@ -378,7 +380,7 @@ DRAFT_INPUT → MENUNGGU_OTORISASI_DROPPING → ACTIVE → PAID_OFF
 
 - **Phase 4** (setelah jadwal ada). Bukan bagian side-effect Setuju  
 - Pembayaran **tidak dihapus**; koreksi lewat **reversal**  
-- Alokasi (urutan via parameter), contoh: **denda → bunga → pokok**  
+- Alokasi per baris (terkunci arah §0 no.31b): **pokok → bunga → denda**; sisa nominal lanjut ke **baris berikutnya** (urutan sama). Katalog UI/aturan penuh dibahas saat sesi payment  
 - Denda dihitung per baris jadwal sampai baris tersebut lunas (lihat §13)
 
 ### 5.9 Collection (layar kerja, bukan laporan PDF)
@@ -613,6 +615,8 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Multi-cabang & nomor kontrak per cabang  
 - Pengaturan “menu awal favorit” per user  
 
+**Sudah dikunci v0.13:** tanggal JT jadwal = hari anniversary + **clamp / pukul mundur ke akhir bulan** (contoh 29 Feb→28 Feb; 31 Jan→28 Feb→31 Mar→30 Apr); alokasi bayar catatan = **pokok → bunga → denda** (§0 no.31a–31b).
+
 **Sudah dikunci v0.12:** otorisasi = penunjukan 1 assignee + HAK OTORISASI (terpisah dari menu) + popup/Inbox/Outbox; Tolak → `DITOLAK` terminal + kredit draft baru; Setuju → `ACTIVE`; edit/ganti assignee selama `MENUNGGU`.
 
 **Sudah dikunci v0.11:** IA mockup §7; session cookie + Ant Design + MotoKredit; Dashboard kosong; Phase 2 = Nasabah; Phase 3 = Kredit+Otorisasi+Agunan; kardinalitas **1 nasabah : banyak kredit**, **1 kredit : banyak agunan** (bukan N:N); dropping tanpa agunan; satu pusat; monorepo; tanpa GPS; validasi longgar.
@@ -632,8 +636,8 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 ## 11. Langkah kerja segera
 
-1. Baca §14 sanity check (**v0.12**).  
-2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.12.  
+1. Baca §14 sanity check (**v0.13**).  
+2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.13.  
 3. **Coding Phase 1 hanya setelah diminta eksplisit** — scaffold ikut §7–§8 (termasuk seed HAK OTORISASI).  
 4. Phase 2 = **Nasabah saja**.  
 5. Phase 3 = Kredit + Otorisasi (assignee + popup/Inbox/Outbox) + Agunan.  
@@ -641,7 +645,7 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 ---
 
-## 12. Katalog field form (draft v0.12)
+## 12. Katalog field form (draft v0.13)
 
 > **Sifat:** drafting untuk diskusi. Bukan tiket implementasi.  
 > **Tag status:** `MVP` = masuk potongan form sekarang · `DITUNDA` = tetap dicatat, tidak dibangun dulu · `TERKUNCI` = keputusan tidak diganti  
@@ -658,6 +662,8 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 | Nomor kontrak | Pola `XXXX/KRD/YYYY` — **global per tahun**; keluar saat **dropping otorisasi berhasil (Setuju)** |
 | Status setelah Setuju | Langsung **`ACTIVE`** (UI: **Aktif**); tanpa `DROPPED`/`DISBURSED` |
 | Preview jadwal | Di form Kredit: hitung flat **read-only, tidak persist**; baris nyata saat Setuju |
+| Tanggal JT | Hari anniversary + **clamp akhir bulan** (§12.7 C); bukan pukul maju |
+| Alokasi bayar | **Pokok → bunga → denda** per baris; sisa ke baris berikutnya (§0 no.31b) — katalog payment Phase 4 |
 | Jadwal angsuran | Katalog **§12.7**; generate = side-effect Setuju (akhir Phase 3); lihat/bayar = Phase 4 |
 | Menu input | Di bawah **Proses Pinjam** (§7): Nasabah / Kredit / Agunan terpisah. Kredit: **wajib pilih nasabah**. Agunan: **wajib pilih satu kredit** (boleh nanti) |
 | Dropping | Syarat: **nasabah + data kredit** (+ checklist operasional). **Agunan bukan syarat** |
@@ -795,7 +801,7 @@ Bukan Segment 1–5 aplikasi bank umum. Form ini mencatat **kontrak yang sudah d
 | Biaya Provisi | Currency / % | Opsional sesuai produk; **tidak mengubah** rumus angsuran flat §13 | `MVP` |
 | Tanggal Pengajuan / Input | Date | — | `MVP` |
 | Target Pencairan | Date | — | `MVP` |
-| Tanggal Mulai / Jatuh Tempo pertama | Date | **Wajib** sebelum Ajukan Dropping. Sumber generate: baris 1 = tanggal ini; baris `k` = +`(k−1)` bulan (lihat §12.7 C) | `TERKUNCI` |
+| Tanggal Mulai / Jatuh Tempo pertama | Date | **Wajib** sebelum Ajukan Dropping. Sumber generate: baris 1 = tanggal ini; baris `k` = +`(k−1)` bulan dengan **hari anniversary + clamp akhir bulan** (lihat §12.7 C) | `TERKUNCI` |
 | Cabang Pengajuan | Dropdown | Master cabang | `MVP` |
 | Marketing / AO | Lookup user | User yang punya akses operasional | `MVP` |
 | Skema Kredit (Reguler/Musiman/Balon) | — | — | **Dibuang** (tidak dipakai) |
@@ -943,6 +949,8 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 | 10 | Otorisasi — assignee & menu | Wajib **1** tukang otor (HAK OTORISASI). Menu Otorisasi = Inbox/Outbox (lihat). Putusan hanya assignee. Self-authorize boleh. Edit data/assignee selama `MENUNGGU` |
 | 11 | Status setelah Setuju | Langsung **`ACTIVE`** (UI: **Setuju** / **Aktif**); tanpa `DROPPED`/`DISBURSED` |
 | 12 | Preview jadwal | Hitung flat read-only di form Kredit; **tidak persist** sampai Setuju |
+| 12a | Tanggal JT jadwal | Hari anniversary dari JT pertama; **clamp / pukul mundur ke akhir bulan** jika hari tidak ada (bukan pukul maju). Contoh: 29 Feb 2028 → 28 Feb 2029; 31 Jan 2026 → 28 Feb → 31 Mar → 30 Apr |
+| 12b | Alokasi bayar (catatan) | **Pokok → bunga → denda** per baris; sisa ke baris berikutnya. Detail Phase 4. Mengganti arah lama denda→bunga→pokok |
 | 13 | Pembulatan Rupiah | Half-up ke Rupiah terdekat; koreksi pokok di baris terakhir (§13.4) |
 | 14 | Admin / provisi | Tidak mengubah rumus angsuran flat §13 |
 | 15 | Relasi agunan | Wajib pilih **satu** kredit; **1 kredit : banyak agunan** (bukan N:N) |
@@ -1162,12 +1170,32 @@ Label UI status baris (Bahasa Indonesia): Akan datang | Jatuh tempo | Sebagian |
 | Aturan | Isi | Status |
 |--------|-----|--------|
 | Sumber tanggal | Field kredit **Tanggal Mulai / Jatuh Tempo pertama** wajib terisi sebelum Ajukan Dropping | `TERKUNCI` |
+| Hari acuan (`D`) | Ambil **hari kalender** dari Tanggal Mulai / JT pertama (contoh: 31 dari 31 Jan; 29 dari 29 Feb). Acuan **tetap** untuk seluruh tenor — tidak “nyangkut” ke hari clamp setelah Februari | `TERKUNCI` |
 | Baris 1 | `tgl_jatuh_tempo = Tanggal Mulai / JT pertama` | `TERKUNCI` |
-| Baris k (2…n) | `tgl_jatuh_tempo = JT pertama + (k − 1) bulan kalender` (hari yang sama; jika tidak valid di bulan target → hari terakhir bulan itu) | `MVP` |
+| Baris k (2…n) | Bulan target = bulan JT pertama + `(k − 1)`. Coba pasang hari `D` di bulan itu. Jika hari `D` **tidak ada** di bulan target → **clamp / pukul mundur** ke **hari terakhir** bulan itu. **Bukan** pukul maju ke bulan berikutnya | `TERKUNCI` |
 | Denda awal | Semua baris **0** | `TERKUNCI` |
 | Status awal | Jika `tgl_jatuh_tempo > hari_ini` → `FUTURE`; jika `tgl_jatuh_tempo ≤ hari_ini` → `DUE`. **Belum** `PAID` / `PARTIAL`. `OVERDUE` muncul kemudian saat hari berjalan & belum lunas (Phase 4) | `TERKUNCI` |
 | Persist | Hanya saat **Setuju**; preview form Kredit tidak menulis tabel ini | `TERKUNCI` |
 | Idempoten | Setuju dua kali / regenerate ulang untuk kontrak yang sama **tidak** diizinkan di MVP | `MVP` |
+
+**Contoh clamp (hari acuan tetap):**
+
+| Mulai / JT pertama | Baris berikutnya (urutan) | Catatan |
+|--------------------|---------------------------|---------|
+| **29 Feb 2028** | … → **28 Feb 2029** (dst.) | 2029 bukan tahun kabisat → tidak ada 29 → clamp ke 28 |
+| **31 Jan 2026** | **28 Feb 2026** → **31 Mar 2026** → **30 Apr 2026** → … | Feb tidak punya 31 → 28; Mar punya 31 → 31; Apr tidak punya 31 → 30 |
+
+Pseudocode arah implementasi:
+
+```
+D = day(tanggal_mulai_jt_pertama)
+untuk k = 1..n:
+  target = tanggal_mulai_jt_pertama + (k-1) bulan  // geser bulan/tahun saja
+  jika D > last_day(bulan target):
+    tgl_jt[k] = last_day(bulan target)   // clamp / pukul mundur
+  else:
+    tgl_jt[k] = date(tahun, bulan, D)
+```
 
 #### D. Di luar katalog ini (cross-ref singkat)
 
@@ -1240,7 +1268,7 @@ Perilaku:
 | Otorisasi dropping **Setuju** | Nomor kontrak + status `ACTIVE` + generate seluruh baris jadwal (pokok/bunga/tanggal/denda=0/status FUTURE\|DUE) | 3 |
 | Preview di form Kredit | Hitung tampilan saja; **tidak** tulis `installment_schedules` | 3 |
 | Tiap hari / saat tampil tagihan / saat bayar | Hitung ulang denda baris overdue yang belum lunas | 4+ |
-| Pembayaran | Alokasi: denda → bunga → pokok (arah parameter) | 4 |
+| Pembayaran | Alokasi per baris: **pokok → bunga → denda**; sisa → baris berikutnya (§0 no.31b) | 4 |
 | `LOAN_DISBURSED` → jurnal | Arah accounting | 6 |
 
 ### 13.4 Pembulatan Rupiah (`TERKUNCI` v0.9)
@@ -1254,9 +1282,9 @@ Perilaku:
 
 ---
 
-## 14. Sanity check draft v0.12 (siap handoff dokumen)
+## 14. Sanity check draft v0.13 (siap handoff dokumen)
 
-Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.12 koheren** untuk alur otorisasi assignee + Inbox/Outbox — **coding belum mulai** sampai diminta.
+Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.13 koheren** untuk otorisasi assignee + jadwal (clamp akhir bulan) + catatan alokasi bayar — **coding belum mulai** sampai diminta.
 
 ### 14.1 Yang sudah koheren
 
@@ -1267,6 +1295,8 @@ Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.12 koheren**
 | Nasabah | Perorangan, wizard 4 step; **1 nasabah : banyak kredit**. |
 | Agunan | §12.3; **1 kredit : banyak agunan**; tanpa GPS; bukan syarat dropping. |
 | Otorisasi | HAK OTORISASI ≠ menu; 1 assignee; popup + Inbox/Outbox; Tolak → `DITOLAK` terminal + kredit baru; Setuju → `ACTIVE` + jadwal + no. kontrak; edit/ganti assignee selama `MENUNGGU`. |
+| Jadwal tanggal | Hari anniversary JT pertama + **clamp akhir bulan** (§12.7 C). |
+| Alokasi bayar | Catatan: **pokok → bunga → denda** per baris; sisa ke baris berikutnya (katalog payment menyusul). |
 | Nomor kontrak | Global per tahun `XXXX/KRD/YYYY` saat Setuju saja; kredit ditolak tidak memakai nomor kontrak; sequence next untuk kredit baru. |
 | Stack / UI | Satu pusat; monorepo; session cookie; Ant Design; MotoKredit; §7; Dashboard + popup otor. |
 | Phase | 1 foundation (+ hak otor) → 2 nasabah → 3 kredit+otorisasi+agunan → 4–6. |
@@ -1285,6 +1315,8 @@ Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.12 koheren**
 | 8 | Pelunasan dipercepat | Sengaja belum |
 | 9 | Pixel popup / warna dropdown | Flow dikunci; polish UI belakangan |
 | 10 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
+| 11 | ~~Tanggal JT “hari sama / EOM” ambigu vs pukul maju~~ | **Selesai v0.13** → clamp / pukul mundur ke akhir bulan |
+| 12 | Katalog payment UI penuh | Dibahas sesi berikutnya (alokasi arah sudah §0 no.31b) |
 
 ### 14.3 Happy-path yang harus jalan (smoke ujung-ke-ujung)
 
@@ -1308,7 +1340,7 @@ SA login → Dashboard kosong → buat user + aktifkan menu + beri HAK OTORISASI
 
 ### 14.4 Rekomendasi untuk agent berikutnya
 
-1. Sumber kebenaran: **dokumen ini (v0.12)** + overview sync. PDF/chat / antrian-otor lama = diabaikan.  
+1. Sumber kebenaran: **dokumen ini (v0.13)** + overview sync. PDF/chat / antrian-otor lama = diabaikan.  
 2. **Jangan code** sampai user minta scaffold Phase 1 eksplisit.  
 3. Phase 1: §7–§8 — login, session, SA, menu, **HAK OTORISASI**, master, Dashboard.  
 4. Phase 2: **Nasabah saja**.  
@@ -1335,3 +1367,4 @@ SA login → Dashboard kosong → buat user + aktifkan menu + beri HAK OTORISASI
 | 0.10 | 2026-09-22 | **Revisi ruang lingkup agunan & fondasi:** dropping = nasabah+kredit saja; agunan §12.3 baru; N:N multi-link; tanpa GPS; satu pusat; monorepo; sync §0–§14 |
 | 0.11 | 2026-09-22 | **IA mockup MotoKredit + koherensi sebelum coding:** §7 rewrite; session cookie + Ant Design; Dashboard kosong; Phase 2 = Nasabah; Phase 3 = Kredit+Otorisasi+Agunan; **1 nasabah : banyak kredit**; **1 kredit : banyak agunan** (bukan N:N); satu MD tersegmentasi; coding belum; sync overview |
 | 0.12 | 2026-09-23 | **Otorisasi assignee model:** HAK OTORISASI terpisah dari menu; pilih 1 tukang otor; popup Dashboard realtime + Inbox/Outbox; multi-pending stack; edit/ganti assignee selama MENUNGGU; Tolak → `DITOLAK` terminal + kredit draft baru (nasabah lama OK); Setuju → `ACTIVE`; cabut hak diblok jika masih nyangkut; sync §0/§5.2/§5.6/§6/§7/§8/§12.2/§12.4/§12.6/§14 + overview |
+| 0.13 | 2026-09-23 | **Jadwal tanggal + catatan alokasi:** §12.7 C = hari anniversary + **clamp / pukul mundur ke akhir bulan** (contoh 29 Feb 2028→28 Feb 2029; 31 Jan→28 Feb→31 Mar→30 Apr); §0 no.31a–31b + §5.8 + §13.3: alokasi bayar **pokok → bunga → denda** (ganti arah lama denda→bunga→pokok); sync overview |

@@ -1,9 +1,9 @@
 # Overview MVP — Big Picture & Status
 
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
-> **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.12**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
+> **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.13**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** centang phase yang sudah selesai; perbaiki baris “salah arah” jika agent/chat lama menyimpang.  
-> **Update terakhir:** 23 September 2026 (sync v0.12 — otorisasi assignee)
+> **Update terakhir:** 23 September 2026 (sync v0.13 — clamp JT + alokasi pokok→bunga→denda)
 
 ---
 
@@ -11,7 +11,7 @@
 
 | Item | Status |
 |------|--------|
-| Blueprint detail **v0.12** | ✅ Dikunci (dokumen) — otorisasi assignee + HAK OTORISASI |
+| Blueprint detail **v0.13** | ✅ Dikunci (dokumen) — clamp JT + catatan alokasi bayar |
 | PDF blueprint | ⚠️ Masih versi lama — regenerate hanya jika diminta |
 | Coding / scaffold | ❌ **Belum mulai** (sengaja — dokumen dulu) |
 | **Phase aktif berikutnya** | **Phase 1 — Foundation** (setelah diminta code) |
@@ -20,7 +20,7 @@
 
 ## Brand & stack (ingat singkat)
 
-| Item | Keputusan v0.12 |
+| Item | Keputusan v0.13 |
 |------|-----------------|
 | Brand UI | **MotoKredit** |
 | Monorepo | Spring Boot (**Maven**) + React (**Vite** + **Ant Design**) + PostgreSQL |
@@ -53,10 +53,12 @@
        │
        ▼
   ⑤ AKTIF (Setuju) + NO. KONTRAK + JADWAL FLAT
+     (JT = hari anniversary + clamp akhir bulan)
      atau DITOLAK (Tolak) → buat kredit draft baru
        │
        ▼
   ⑥ BAYAR / ALOKASI / REVERSAL (Teller)
+     alokasi: pokok → bunga → denda → baris berikutnya
        │
        ├──► ⑦ COLLECTION (JTO / DPD / PTP)
        └──► ⑧ PEMBUKUAN (event → jurnal → GL)
@@ -75,6 +77,10 @@
 - Selama menunggu: boleh edit data & ganti otor. Setelah Setuju/Tolak: kunci.  
 - Tolak → kredit baru (nasabah lama OK). Detail → blueprint **§5.6 + §12.6**.
 
+**Jadwal & bayar (ingat):**  
+- JT = hari anniversary Tanggal Mulai + **clamp / pukul mundur ke akhir bulan** (bukan pukul maju). Contoh: 31 Jan → 28 Feb → 31 Mar → 30 Apr. Detail → **§12.7 C**.  
+- Alokasi (catatan Phase 4): **pokok → bunga → denda**; sisa ke baris berikutnya.
+
 **Relasi (terkunci):**
 - **1 nasabah : banyak kredit**
 - **1 kredit : banyak agunan** (setiap agunan milik tepat satu kredit; bukan N:N)
@@ -87,7 +93,7 @@ Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda
 
 | Phase | Nama | Status | Inti (satu kalimat) |
 |-------|------|--------|---------------------|
-| — | Blueprint + keputusan **v0.12** | ✅ | Otorisasi assignee + HAK OTORISASI dikunci (dokumen) |
+| — | Blueprint + keputusan **v0.13** | ✅ | Clamp JT + alokasi pokok→bunga→denda (dokumen) |
 | **1** | Foundation | ❌ | Monorepo, login, SA, menu + **HAK OTORISASI**, master, Dashboard |
 | **2** | Nasabah | ❌ | CRUD nasabah saja (**tanpa** agunan) |
 | **3** | Kredit + Otorisasi + Agunan | ❌ | Kredit+drop+assignee/popup/Inbox; Tolak=`DITOLAK`; agunan bukan gate |
@@ -133,6 +139,8 @@ Setting / User: checklist menu **dan** HAK OTORISASI.
 |-----------|-----------------|
 | Nasabah Perorangan | Analisa kredit, Badan Usaha |
 | Kredit flat + otorisasi dropping (**assignee + HAK**) | RBAC, maker–checker ketat / larangan self-authorize |
+| Jadwal flat — JT clamp akhir bulan | Pukul maju ke bulan berikutnya jika hari tidak ada |
+| Alokasi bayar **pokok → bunga → denda** | Arah lama denda → bunga → pokok |
 | Agunan — **1 kredit : banyak agunan** (boleh nanti) | GPS; N:N multi-link agunan; agunan wajib sebelum drop |
 | Jadwal flat, bayar (Teller), collection | **Fitur** Laporan, dashboard angka, PDF |
 | Pembukuan COA/jurnal/GL | Audit Trail modul (paling akhir) |
@@ -150,20 +158,23 @@ Setting / User: checklist menu **dan** HAK OTORISASI.
 4. **Agunan** = wajib pilih **satu** kredit; **1 kredit : banyak agunan**; boleh nanti.  
 5. **No. kontrak** `XXXX/KRD/YYYY` global per tahun — saat **Setuju** saja.  
 6. **Setuju** = `ACTIVE` + jadwal. **Tolak** = `DITOLAK` (kunci; kredit draft baru).  
+6a. **JT jadwal** = anniversary + clamp akhir bulan. **Alokasi** = pokok → bunga → denda.  
 7. **Monorepo** + session cookie + Ant Design + **MotoKredit**.  
 8. **Tanpa GPS**; foto upload biasa.  
 9. **Jangan hard-wajibkan field** sampai fase validasi.  
-10. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.12**.
+10. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.13**.
 
 ---
 
 ## Salah arah / versi lama (jangan diikuti)
 
-| ❌ Salah / usang | ✅ Yang benar (v0.12) |
+| ❌ Salah / usang | ✅ Yang benar (v0.13) |
 |------------------|----------------------|
 | Antrian otor = semua pemegang menu Otorisasi | Hanya **assignee** yang memutus; menu = Inbox/Outbox |
 | Hak otor = punya menu Otorisasi | Hak = **HAK OTORISASI** (SA), terpisah dari menu |
 | Tolak → kembali `DRAFT_INPUT` + ajukan ulang | Tolak → **`DITOLAK`** terminal; **buat kredit baru** |
+| JT “pukul maju” jika hari tidak ada | **Clamp / pukul mundur** ke **akhir bulan** (§12.7 C) |
+| Alokasi denda → bunga → pokok | **Pokok → bunga → denda** (lalu baris berikutnya) |
 | Agunan wajib sebelum dropping | Dropping tanpa wajib agunan |
 | N:N / tambah link agunan ke banyak kredit | **1 kredit : banyak agunan** |
 | “1 nasabah = 1 kredit saja” | **1 nasabah : banyak kredit** |
@@ -175,7 +186,7 @@ Setting / User: checklist menu **dan** HAK OTORISASI.
 | Payment/GL di Phase 3 | Phase 4–6 |
 | Bangun fitur Laporan / KPI sekarang | Slot Segera hadir; fitur ditunda |
 | MD menu terpisah wajib | **Satu** blueprint tersegmentasi |
-| PDF / chat / scaffold prematur sebagai sumber | Sumber = `.md` **v0.12** |
+| PDF / chat / scaffold prematur sebagai sumber | Sumber = `.md` **v0.13** |
 | Coding sudah jalan | Coding **belum** mulai |
 
 ---
@@ -202,5 +213,6 @@ akhir     Isi Laporan / Log / KPI
 | 2026-09-22 | File dibuat (v0.10). Coding belum. |
 | 2026-09-22 | **Sync v0.11:** IA mockup, kardinalitas, Phase 2=Nasabah, stack session/AntD, Segera hadir, coding tetap belum. |
 | 2026-09-23 | **Sync v0.12:** otorisasi = 1 assignee + HAK OTORISASI ≠ menu; popup/Inbox/Outbox; Tolak=`DITOLAK`+kredit baru; Setuju=`ACTIVE`; edit/ganti otor selama menunggu. Coding tetap belum. |
+| 2026-09-23 | **Sync v0.13:** JT jadwal = anniversary + clamp akhir bulan; alokasi bayar catatan = pokok→bunga→denda. Coding tetap belum. |
 
 *(Tambah baris di sini setiap phase selesai atau keputusan berubah.)*
