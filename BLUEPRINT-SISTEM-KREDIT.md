@@ -1,6 +1,6 @@
 # Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
 
-> **Status:** Draft **v0.15** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.16** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 23 September 2026  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + sanity check handoff  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
@@ -25,16 +25,16 @@
 | 8 | Sumber kebenaran | **Dokumen ini (versi header)** · Overview mengikuti · PDF/chat lama yang bentrok = diabaikan |
 | 9 | Titik masuk sistem | Berkas kredit **sudah disetujui di luar sistem** → lalu **diinput** ke aplikasi |
 | 10 | Analisa kredit | **Tidak ada di MVP** |
-| 11 | Otorisasi | **Ada di MVP**. Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`** (overlimit setoran), **`OTOR_REVERSAL`** (spesial — detail flow menyusul). Wajib **snapshot/histori**. Alur bersama: window pilih tukang otor (kompak) + **Minta Otorisasi** dan/atau **otor langsung di meja** + popup/Inbox di sisi assignee. Katalog → **§5.6 + §12.6 + §12.8** |
+| 11 | Otorisasi | **Ada di MVP**. Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`** (overlimit setoran), **`OTOR_REVERSAL`** (overlimit reversal). Wajib **snapshot/histori**. Alur bersama: window pilih tukang otor (kompak) + **Minta Otorisasi** dan/atau **otor langsung di meja** + popup/Inbox di sisi assignee. Katalog → **§5.6 + §12.6 + §12.8** |
 | 11a | Otorisasi — tiga putusan | Di **login tukang otor** (popup/Inbox): selalu **3 tombol** — **Setuju** / **Tolak** / **Revisi**. Setiap aksi putusan minta **password login** tukang otor. **Setuju** → keterangan **opsional**. **Tolak** & **Revisi** → keterangan **wajib**. Di window pengaju (teller/dropping): untuk otor segera hanya tombol **Setuju** (+ password assignee); Tolak/Revisi **tidak** di window itu |
 | 11b | Otorisasi — efek putusan (umum) | **Setuju** / **Tolak** = **terminal** untuk request itu (setoran: posting selesai atau batal finish; dropping Tolak → kredit `DITOLAK` terkunci). **Revisi** = form pengaju **tetap terbuka** (data lama); tampil **Keterangan Otorisasi** terakhir saja; boleh edit & ajukan ulang. Tutup window otor setelah Setuju/Tolak → window input posting/drop **ikut tutup**. Tutup setelah Revisi → window input **tetap buka** |
 | 11c | Otorisasi — window pilih tukang otor | Layout kompak (jangan terlalu besar) agar bisa **disejajarkan kiri–kanan** dengan window input posting / drop kredit (cek ulang data saat otor di meja). Isi: **Dropdown** assignee → tombol **Minta Otorisasi** → blok **Otorisasi langsung** (password + **Setuju**) → **Status** (Disetujui/Ditolak/Revisi) → **Keterangan** (baca). Boleh hanya otor langsung, hanya minta remote, atau keduanya |
 | 11d | Otorisasi — Minta Otorisasi vs langsung | **Minta Otorisasi** = pilih nama + tekan kirim → buat request `MENUNGGU` → popup Dashboard assignee. **Otor langsung** = pilih assignee di dropdown + isi **password login** assignee + **Setuju** → disetujui di meja; keterangan **kosong**; popup assignee (jika ada) **hilang**. Race: putusan **assignee menang** → window pengaju tampil status, tombol Setuju **diblok**; window pengaju **tidak** auto-tutup |
-| 11e | Otorisasi — kandidat dropdown | **Dropping:** user aktif ber-**HAK** `DROPPING_KREDIT` (tanpa cek limit). **Setoran overlimit / (nanti) reversal:** HAK `OTOR_TELLER` / `OTOR_REVERSAL` **dan** limit jenis terkait ≥ nominal. Limit kurang → **tidak muncul**. Nol kandidat → dropdown kosong. Online = putih; offline = merah (tetap bisa dipilih). Self-authorize **boleh** jika lolos filter (overlimit praktis jarang/mustahil karena limit pengaju kurang) |
+| 11e | Otorisasi — kandidat dropdown | **Dropping:** user aktif ber-**HAK** `DROPPING_KREDIT` (tanpa cek limit). **Setoran / reversal overlimit:** HAK `OTOR_TELLER` / `OTOR_REVERSAL` **dan** limit jenis terkait ≥ nominal. Limit kurang → **tidak muncul**. Nol kandidat → dropdown kosong. Online = putih; offline = merah (tetap bisa dipilih). Self-authorize **boleh** jika lolos filter (overlimit praktis jarang/mustahil karena limit pengaju kurang) |
 | 11f | Otorisasi — cabut / edit sebelum putusan | Pengaju tutup window otor **sebelum** putusan → request & popup assignee **hilang**; form input tetap buka → edit → pilih otor lagi. **Bukan** ganti assignee sambil request hidup. Setelah Revisi / cabut: tombol Minta Otorisasi & Setuju langsung **aktif lagi** setelah data diubah (filter HAK/limit diulang) |
-| 11g | Otorisasi — menu vs hak vs limit | **Menu** (navigasi), **HAK OTORISASI** (boleh jadi tukang otor per jenis), **Setting Limit User** (limit teller + limit reversal) = **tiga sumbu terpisah**. Menu Teller = boleh input. Limit = gate nominal / filter kandidat otor teller. Dropping **tidak** memakai limit |
+| 11g | Otorisasi — menu vs hak vs limit | **Menu** (navigasi), **HAK OTORISASI** (boleh jadi tukang otor per jenis), **Setting Limit User** (limit teller + limit reversal) = **tiga sumbu terpisah**. Menu **`TELLER_SETORAN`** / **`TELLER_REVERSAL`** = boleh input masing-masing (bisa diaktifkan terpisah). Limit = gate nominal / filter kandidat otor. Dropping **tidak** memakai limit |
 | 11h | Otorisasi — cabut hak & assignee nonaktif | SA **tidak boleh** cabut HAK jenis X dari user jika masih ada `MENUNGGU` ditunjuk ke user itu. Assignee nonaktif: request boleh gantung; pengaju cabut (tutup window) / ajukan ulang dengan assignee lain. Tidak ada otor otomatis |
-| 11i | Otorisasi — detail di sisi tukang otor | Pixel/layout lengkap 3-tombol **akan diperjelas lagi**. Yang sudah pasti: **semua detail input** (setoran teller **atau** data drop kredit) harus **jelas terbaca** agar otor bisa cek ulang sebelum putusan |
+| 11i | Otorisasi — detail di sisi tukang otor | Pixel/layout lengkap 3-tombol **akan diperjelas lagi**. Yang sudah pasti: **semua detail input** (setoran / reversal teller **atau** data drop kredit) harus **jelas terbaca** agar otor bisa cek ulang sebelum putusan |
 | 11j | Otorisasi — Keterangan Otorisasi (UI draft) | Format tampil (hanya **putusan terakhir**): `Keterangan Otorisasi : {Nama} {Aksi} {teks}` — contoh: `Alfredo Revisi Tidak menggunakan sepatu`. Setelah setoran Setuju: “Disetujui oleh…” + keterangan di **detail histori setoran** saja |
 | 12 | Akses | **Menu-based** (tanpa RBAC) + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`) + **Setting Limit User** (limit teller, limit reversal; SA juga diisi). SA punya semua menu + semua hak; **tidak boleh** nonaktif/hapus |
 | 13 | Collection | **Ada di MVP** — layar kerja JTO / DPD / PTP (bukan laporan PDF) |
@@ -68,11 +68,11 @@
 | 39 | Seed SA (dev) | Username **`admin`** / password **`Admin@123`** (ganti di production). SA = semua menu assignable; tidak bisa nonaktif/hapus |
 | 40 | IA / struktur menu | Sidebar **mengikuti mockup** (§7). Mapping label mockup → modul bisnis **terkunci di §7** (satu dokumen, tersegmentasi — **bukan** MD menu terpisah) |
 | 41 | Kardinalitas inti | **1 nasabah : banyak kredit**. **1 kredit : banyak agunan**. (Setiap kredit wajib tepat satu nasabah; setiap agunan wajib tepat satu kredit.) |
-| 42 | Teller MVP (Phase 4A) | **Cash saja**. Transfer/bank = sesi pembukuan/neraca. Menu **Teller** sendiri (bukan lewat Jadwal Angsuran). Fitur sekarang: **setoran cash + lihat saldo kontrak**. Auto debet / EOD = **sesi berikutnya** (wajib masuk pembukuan). Katalog → **§5.8 A + §12.8** |
+| 42 | Teller MVP (Phase 4A) | **Cash saja**. Transfer/bank = sesi pembukuan/neraca. Grup **Teller** di sidebar: submenu **Setoran** + **Reversal** (`menu_code` terpisah). Fitur: **setoran cash + lihat saldo** + **reversal setoran**. Auto debet / EOD = **sesi berikutnya** (wajib masuk pembukuan). Katalog → **§5.8 + §12.8** |
 | 42a | Saldo | **Per kontrak kredit** (`loan_contract`), bukan per data nasabah. Nama arah: **saldo kontrak** (setoran masuk ke saldo kontrak yang dipilih) |
 | 42b | Alur setoran | Pilih **nasabah** → dropdown **kontrak milik nasabah** → pilih satu → isi **nominal** + **tanggal**. Jika **tidak overlimit** → POST langsung (saldo naik). Jika **overlimit** (atau limit kosong) → window otor (§0 no.11c–11d); saldo naik **saat Setuju**. Validasi keras / slip print = **nanti** |
-| 42c | Overlimit & limit user | **Setting Limit User** (SA): per user isi **limit teller** + **limit reversal** (SA juga diisi). Limit **kosong** + punya menu Teller → boleh input, **semua wajib otor**. Nominal ≤ limit → POST tanpa otor. Nominal > limit → wajib otor. Kandidat otor teller = HAK `OTOR_TELLER` + limit teller ≥ nominal |
-| 42d | Reversal setoran | Pola otor **sama arah** dengan overlimit setoran (HAK `OTOR_REVERSAL` + limit reversal); **detail flow spesial = diskusi berikutnya**. Saldo boleh **negatif**. Tidak diblok meski dana sudah terpakai auto debet |
+| 42c | Overlimit & limit user | **Setting Limit User** (SA): per user isi **limit teller** + **limit reversal** (SA juga diisi). Limit **kosong** + punya menu terkait → boleh input, **semua wajib otor**. Nominal ≤ limit → POST/reverse tanpa otor. Nominal > limit → wajib otor. Kandidat: HAK `OTOR_TELLER`/`OTOR_REVERSAL` + limit jenis ≥ nominal |
+| 42d | Reversal setoran | **Hanya** batalkan setoran `POSTED`. List = setoran **milik user login**, `tanggal_setor` = **tanggal sistem server hari ini**, belum pernah `REVERSED`. Reverse **penuh** saja; **alasan wajib**. Dalam `limit_reversal` → langsung; overlimit/limit kosong → window otor (`OTOR_REVERSAL`) — pola Setuju/Tolak/Revisi sama overlimit. Satu setoran **sekali** reverse. Saldo boleh **negatif**. Tidak diblok meski dana sudah terpakai auto debet. Katalog → **§5.8 C + §12.8 E** |
 | 42e | COA teller | Event setoran/reversal arah pakai **COA placeholder** dulu; mapping nyata + transfer bank saat diskusi pembukuan/neraca |
 | 42f | Pelunasan dipercepat | **Ditunda** (menu berikutnya) |
 
@@ -221,11 +221,14 @@ Multi-cabang = update berikutnya (§0 no.36).
 
 | Kondisi | Efek |
 |---------|------|
-| Punya menu Teller | Boleh masuk layar & input setoran (/ nanti reversal) |
-| Limit teller **kosong** | Input boleh; **setiap** nominal wajib otor |
+| Punya menu `TELLER_SETORAN` | Boleh masuk layar & input setoran |
+| Punya menu `TELLER_REVERSAL` | Boleh masuk layar reversal (terpisah dari setoran) |
+| Limit teller **kosong** | Input setoran boleh; **setiap** nominal wajib otor |
 | Limit teller terisi; nominal ≤ limit | **POST langsung** (tanpa otor) |
 | Limit teller terisi; nominal > limit | Wajib otor (`OTOR_TELLER` + filter limit kandidat) |
-| Limit reversal | Gate sama untuk reversal (detail flow spesial menyusul) |
+| Limit reversal **kosong** | Input reverse boleh; **setiap** nominal wajib otor |
+| Limit reversal terisi; nominal ≤ limit | **Reverse langsung** (tanpa otor) |
+| Limit reversal terisi; nominal > limit | Wajib otor (`OTOR_REVERSAL` + filter limit kandidat) |
 
 **Cabut HAK OTORISASI:** diblok jika masih ada request `MENUNGGU` dengan `assignee_user_id` = user tersebut (untuk jenis yang dicabut). Selesaikan atau pengaju cabut request (tutup window otor) dulu.
 
@@ -294,14 +297,14 @@ DRAFT_INPUT → MENUNGGU_OTORISASI_DROPPING → ACTIVE → PAID_OFF
 Label UI status kredit: Draft input → Menunggu otorisasi dropping → **Setuju / Aktif** → Lunas; atau **Tolak**.  
 **Tidak ada** state `DROPPED` / `DISBURSED` terpisah — Setuju = go-live ke `ACTIVE`. Tolak = `DITOLAK` (kunci total; buat kredit baru jika mau lanjut).
 
-### 5.6 Otorisasi (MVP) — model bersama + dropping + overlimit teller
+### 5.6 Otorisasi (MVP) — model bersama + dropping + overlimit teller/reversal
 
 Ini **bukan** modul Audit Trail; audit trail penuh = paling akhir.  
-Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`**. **`OTOR_REVERSAL`** = HAK + limit sudah ada; **flow spesial menyusul**.
+Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`**, **`OTOR_REVERSAL`**.
 
-#### Prinsip bersama (terkunci v0.15)
+#### Prinsip bersama (terkunci v0.15 / v0.16)
 
-1. **Window pilih tukang otor** (kompak, bisa disejajarkan kiri–kanan dengan form input) — dipakai dropping **dan** setoran overlimit.  
+1. **Window pilih tukang otor** (kompak, bisa disejajarkan kiri–kanan dengan form input) — dipakai dropping, setoran overlimit, **dan** reversal overlimit.  
 2. Dua jalur di window yang sama: **Minta Otorisasi** (remote) dan/atau **Otorisasi langsung** (password assignee + Setuju di meja).  
 3. Di **login tukang otor**: **Setuju / Tolak / Revisi** + password login diri; detail data transaksi **harus jelas** (layout pixel diperjelas kemudian — §0 no.11i).  
 4. Di window pengaju: otor segera = **hanya Setuju** (+ password); tanpa Tolak/Revisi.  
@@ -312,7 +315,7 @@ Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`**. **`OTOR_REVERSAL`** = HAK
 #### Layout window pilih tukang otor (flow, bukan pixel)
 
 ```
-[ Dropdown assignee ]     ← filter HAK (+ limit untuk teller)
+[ Dropdown assignee ]     ← filter HAK (+ limit untuk teller/reversal)
 [ Minta Otorisasi ]       ← buat MENUNGGU + popup Dashboard assignee
 
 Otorisasi langsung
@@ -376,11 +379,31 @@ Isi form setoran
 Kandidat = HAK `OTOR_TELLER` **dan** limit teller ≥ nominal.  
 Histori “Disetujui oleh…” setelah sukses → **detail histori setoran** saja.
 
-#### C. Reversal — `DITUNDA` (spesial)
+#### C. Reversal setoran (`OTOR_REVERSAL`) — terkunci v0.16
 
-HAK `OTOR_REVERSAL` + limit reversal sudah di model akses. **Alur layar / aturan khusus = diskusi berikutnya.**
+Hanya membatalkan setoran yang sudah **`POSTED`**. Bukan input nominal baru.
 
-**Katalog penuh → §12.6** (dropping + window bersama). **Teller overlimit → §12.8.**
+```
+Menu Teller → Reversal
+  → list setoran eligible:
+       status POSTED
+       + user_teller = user login
+       + tanggal_setor = tanggal sistem server hari ini
+       + belum REVERSED / tidak ada reverse MENUNGGU
+  → pilih 1 + isi alasan (wajib) — reverse penuh (nominal = nominal setoran)
+  ├─ nominal ≤ limit_reversal (limit terisi) → langsung REVERSED + saldo turun
+  └─ overlimit ATAU limit_reversal kosong
+        → window pilih tukang otor (sama §5.6)
+        → Setuju → REVERSED + saldo turun
+        → Tolak → finish; setoran tetap POSTED
+        → Revisi → form/pilihan tetap; Keterangan Otorisasi; ajukan ulang
+```
+
+Kandidat = HAK `OTOR_REVERSAL` **dan** limit reversal ≥ nominal.  
+Lewat hari (`tanggal_setor` ≠ hari server) → **tidak muncul** di list; tidak bisa reverse.  
+Satu setoran **sekali** reverse saja. Saldo boleh **negatif**.
+
+**Katalog penuh → §12.6** (dropping + window bersama). **Teller setoran/overlimit/reversal → §12.8.**
 
 ### 5.7 Jadwal angsuran (flat)
 
@@ -392,26 +415,26 @@ HAK `OTOR_REVERSAL` + limit reversal sudah di model akses. **Alur layar / aturan
 - **Phase 3:** generate saja (side-effect Setuju). **Lihat jadwal** = menu Jadwal. **Setoran** = Phase **4A** (Teller). **Auto debet** = Phase **4B** + pembukuan  
 - Katalog field lengkap → **§12.7**
 
-### 5.8 Payment / Teller (setoran → saldo kontrak → auto debet)
+### 5.8 Payment / Teller (setoran → saldo kontrak → reversal → auto debet)
 
 Pemisahan tegas:
 
 | Lapisan | Siapa | Kapan | Efek |
 |---------|-------|-------|------|
-| **A. Setoran teller** | Menu **Teller** | Phase **4A** (sekarang di dokumen) | Cash masuk → **naikkan saldo kontrak** |
+| **A. Setoran teller** | Menu **Teller → Setoran** | Phase **4A** | Cash masuk → **naikkan saldo kontrak** |
 | **B. Auto debet / EOD** | Job sistem | **Sesi berikutnya** (+ pembukuan/neraca) | Potong saldo → baris jadwal |
-| **C. Reversal setoran** | Teller + **otorisasi** | Setelah teller basic; detail otor = diskusi berikutnya | Kurangi saldo (boleh **negatif**) |
+| **C. Reversal setoran** | Menu **Teller → Reversal** + otor bila overlimit | Phase **4A** | Batalkan `POSTED` hari ini → **kurangi saldo** (boleh **negatif**) |
 
 #### A. Setoran cash + lihat saldo (Phase 4A — `TERKUNCI` arah)
 
 - **Cash saja.** Transfer / bank / potong rekening = sesi pembukuan.  
-- Menu **Teller** sendiri — **bukan** lewat Jadwal Angsuran.  
+- Submenu **Setoran** (`TELLER_SETORAN`) — **bukan** lewat Jadwal Angsuran.  
 - **Saldo kontrak** = bound ke `loan_contract`.  
 - Alur UI: pilih **nasabah** → dropdown **kontrak** → **nominal** + **tanggal**.  
   - Tidak overlimit → simpan → `POSTED` + saldo naik **sekarang**.  
   - Overlimit / limit kosong → window otor (§5.6); saldo naik **saat Setuju**.  
 - Lihat **saldo berjalan** + histori setoran (ringkas; detail histori tampil info otor jika ada).  
-- Pembayaran **tidak dihapus**; koreksi lewat **reversal** (lapisan C — flow spesial menyusul).  
+- Pembayaran **tidak dihapus**; koreksi lewat **reversal** (lapisan C).  
 - **Validasi keras / slip print** = **nanti**.  
 - COA: placeholder `TELLER_DEPOSIT`. Katalog → **§12.8**.
 
@@ -427,15 +450,27 @@ Arah aturan (sudah dicatat, belum dikatalog penuh):
 - Saldo tidak cukup → **potong sebagian** (`PARTIAL`) — mempengaruhi akumulasi denda ke depan.  
 - Event arah: `AUTO_DEBIT` / EOD batch → jurnal (Phase 6+).
 
-#### C. Reversal setoran — note (flow spesial menyusul)
+#### C. Reversal setoran (Phase 4A — `TERKUNCI` v0.16)
 
-- HAK `OTOR_REVERSAL` + **limit reversal** sudah di model akses (§5.2).  
-- Pola otor umum (window / 3 tombol) **arah sama** overlimit teller; **aturan bisnis spesial = diskusi berikutnya**.  
-- **Tidak diblok** meskipun dana sudah terpakai auto debet → **saldo boleh negatif**.
+- Submenu **Reversal** (`TELLER_REVERSAL`) — **aktifkan terpisah** dari Setoran.  
+- **Hanya** cancel setoran `POSTED` (bukan hapus baris histori).  
+- List eligible saat buka menu:  
+  - `user_teller_id` = user login  
+  - `tanggal_setor` = **tanggal sistem server** hari ini  
+  - status `POSTED`  
+  - belum pernah di-reverse / tidak ada request reverse `MENUNGGU`  
+- **Reverse penuh** saja (nominal = nominal setoran asli).  
+- **Alasan wajib**.  
+- Gate limit sama setoran: dalam `limit_reversal` → langsung; overlimit / limit kosong → window otor `OTOR_REVERSAL` (pola Setuju/Tolak/Revisi sama §5.6 B).  
+- **Setuju** (atau langsung dalam limit) → deposit `REVERSED` + saldo kontrak **turun** (boleh negatif) + event `TELLER_DEPOSIT_REVERSED` (COA placeholder).  
+- **Tolak** → finish; deposit tetap `POSTED`.  
+- **Revisi** → form tetap; Keterangan Otorisasi; boleh ubah alasan & ajukan ulang.  
+- Satu setoran **sekali** reverse. Lewat hari → tidak bisa.  
+- **Tidak diblok** meskipun dana sudah terpakai auto debet.
 
 #### D. Di luar sekarang
 
-- Pelunasan dipercepat — ditunda (§0 no.42e).  
+- Pelunasan dipercepat — ditunda (§0 no.42f).  
 - Alokasi langsung setoran ke jadwal tanpa saldo — **bukan** model MVP (usang).
 
 ### 5.9 Collection (layar kerja, bukan laporan PDF)
@@ -537,8 +572,11 @@ payment/       contract_balances
                   status DRAFT|MENUNGGU_OTOR|POSTED|DITOLAK|REVERSED; cara_bayar=CASH MVP;
                   otor_disetujui_oleh + catatan opsional untuk histori)
                teller_deposit_reversals
-                 (deposit_id; nominal; alasan; status — flow spesial menyusul;
-                  efek: saldo boleh negatif)
+                 (deposit_id UNIQUE untuk reverse sukses — satu setoran sekali;
+                  nominal = nominal deposit (penuh); alasan wajib;
+                  user_pengaju_id; status DRAFT|MENUNGGU_OTOR|POSTED|DITOLAK|DIBATALKAN;
+                  efek Setuju/langsung: deposit → REVERSED; saldo turun — boleh negatif;
+                  link otorisasi_requests jenis OTOR_REVERSAL)
                auto_debit_runs / auto_debit_allocations  — DITUNDA (EOD + pembukuan)
                  (arah: potong saldo → installment; pokok→bunga→denda; OVERDUE lalu DUE)
 
@@ -552,7 +590,7 @@ accounting/    chart_of_accounts, accounting_events, journal_rules,
 
 ---
 
-## 7. Struktur menu & IA (mockup MotoKredit) — v0.15
+## 7. Struktur menu & IA (mockup MotoKredit) — v0.16
 
 Semua detail menu **ada di dokumen ini** (bukan file MD terpisah). Overview hanya meringkas.
 
@@ -577,8 +615,9 @@ MASTER
   ├── Produk
   ├── Parameter
   └── Bank & Kas
-TELLER                 ← Setoran cash + saldo + overlimit otor — Phase 4A
-                          (reversal flow spesial, auto debet/EOD = menyusul)
+TELLER
+  ├── Setoran              ← cash + saldo + overlimit otor — Phase 4A (`TELLER_SETORAN`)
+  └── Reversal             ← cancel POSTED hari ini + otor overlimit — Phase 4A (`TELLER_REVERSAL`)
 PROSES PINJAM
   ├── Nasabah          ← Phase 2
   ├── Kredit           ← Phase 3 (wajib pilih nasabah)
@@ -615,7 +654,8 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Master / Produk | Produk | 1 | `MASTER_PRODUK` | |
 | Master / Parameter | Parameter | 1 | `MASTER_PARAMETER` | Seed bunga default, denda, alokasi |
 | Master / Bank & Kas | Bank + kas | 1 | `MASTER_BANK_KAS` | |
-| Teller | Setoran cash + saldo kontrak | 4A | `TELLER` | Cash only; bukan lewat Jadwal. Reversal+otor & EOD menyusul |
+| Teller / Setoran | Setoran cash + saldo kontrak | 4A | `TELLER_SETORAN` | Cash only; bukan lewat Jadwal. Bisa aktif terpisah dari Reversal |
+| Teller / Reversal | Reverse setoran POSTED hari ini | 4A | `TELLER_REVERSAL` | Hanya milik user login; alasan wajib; overlimit → `OTOR_REVERSAL` |
 | Proses Pinjam / Nasabah | Nasabah | 2 | `NASABAH` | |
 | Proses Pinjam / Kredit | Kredit | 3 | `KREDIT` | Wajib pilih nasabah |
 | Proses Pinjam / Dropping | Ajukan dropping | 3 | `DROPPING` | |
@@ -656,8 +696,8 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 | **1** | Foundation | Monorepo Spring+React+AntD; login mockup; session cookie; seed SA; User + menu + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`) + **Limit User**; Master pusat/produk/parameter/bank-kas; shell + **Dashboard kosong** (+ hook popup otor); slot Segera hadir | SA tidak bisa dihapus/nonaktif; user tanpa menu X tidak buka X; limit tersimpan; landing = Dashboard kosong |
 | **2** | Nasabah | CRUD nasabah Perorangan wizard §12.1 (**tanpa** agunan/kredit) | Simpan & cari nasabah |
 | **3** | Kredit + Otorisasi + Agunan | Input kredit **wajib pilih nasabah**; preview jadwal; Ajukan Dropping + **window pilih tukang otor** (Minta Otorisasi / otor langsung + password); popup/Inbox **Setuju/Tolak/Revisi**; Setuju → no. kontrak + jadwal + `ACTIVE`; Tolak → `DITOLAK`; Revisi → draft + Keterangan Otorisasi. **Agunan:** CRUD §12.3 | Setuju/Tolak/Revisi + password; window kompak; drop tanpa agunan OK |
-| **4A** | Teller + overlimit | Menu Teller: setoran cash + saldo; **overlimit** pakai window otor + HAK `OTOR_TELLER` + limit. COA placeholder. Reversal flow spesial = belum | Tanpa overlimit → POST langsung; overlimit → Setuju baru saldo naik |
-| **4B** | Auto debet / EOD + reversal | EOD potong saldo→jadwal; **reversal** (flow spesial) + otor. **Wajib** dengan pembukuan/neraca | Saldo terpotong benar; FUTURE tidak dipotong; saldo boleh negatif setelah reverse |
+| **4A** | Teller + overlimit + reversal | Submenu **Setoran** (`TELLER_SETORAN`): cash + saldo + overlimit `OTOR_TELLER`. Submenu **Reversal** (`TELLER_REVERSAL`): list POSTED hari ini milik login → reverse penuh + alasan; overlimit `OTOR_REVERSAL`. COA placeholder. | Setoran/reversal dalam limit → langsung; overlimit → Setuju baru efek saldo |
+| **4B** | Auto debet / EOD | EOD potong saldo→jadwal. **Wajib** dengan pembukuan/neraca | Saldo terpotong benar; FUTURE tidak dipotong |
 | **5** | Collection | Layar JTO, DPD, PTP | Daftar & PTP sesuai data |
 | **6** | Accounting (Pembukuan) | Event `LOAN_DISBURSED`, `TELLER_DEPOSIT`, `AUTO_DEBIT`, … → jurnal → GL (**tanpa PDF**). Transfer/bank + COA nyata | Jurnal terbentuk pada happy path |
 | **Kemudian** | Validasi field + multi-cabang | Hard-wajib field; cabang tambahan | Menyusul |
@@ -684,7 +724,6 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Field Badan Usaha (di luar MVP)  
 - Hard-block / hard-wajib field (termasuk LTV > 90%) — fase validasi setelah UI  
 - Maker–checker / larangan self-authorize (self-authorize **tetap boleh** di MVP)  
-- **Flow spesial reversal** setoran (HAK + limit sudah ada; detail layar menyusul)  
 - Detail pixel panel 3-tombol di login tukang otor (data transaksi **wajib jelas** — §0 no.11i; diperjelas kemudian)  
 - Payment langsung alokasi ke jadwal tanpa saldo (model usang)  
 - Auto debet / EOD penuh + jurnal (Phase 4B + pembukuan)  
@@ -693,6 +732,8 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Mapping jurnal `LOAN_DISBURSED` penuh (Phase 6)  
 - Multi-cabang & nomor kontrak per cabang  
 - Pengaturan “menu awal favorit” per user  
+
+**Sudah dikunci v0.16:** **Reversal setoran** — submenu `TELLER_REVERSAL` (terpisah dari Setoran); list POSTED milik login + `tanggal_setor` = hari server; reverse penuh + alasan wajib; gate `limit_reversal` + HAK `OTOR_REVERSAL`; pola otor sama overlimit; sekali reverse; saldo boleh negatif; Phase 4A (EOD tetap 4B).
 
 **Sudah dikunci v0.15:** otorisasi bersama — window pilih tukang otor (Minta Otorisasi + otor langsung + password login); 3 tombol Setuju/Tolak/Revisi; HAK `OTOR_TELLER`/`OTOR_REVERSAL` + Setting Limit User; overlimit setoran; dropping + Revisi; race assignee menang; window kompak sejajar form.
 
@@ -704,7 +745,7 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 
 **Sudah dikunci v0.11:** IA mockup §7; session cookie + Ant Design + MotoKredit; Dashboard kosong; Phase 2 = Nasabah; Phase 3 = Kredit+Otorisasi+Agunan; kardinalitas **1 nasabah : banyak kredit**, **1 kredit : banyak agunan** (bukan N:N); dropping tanpa agunan; satu pusat; monorepo; tanpa GPS; validasi longgar.
 
-**Sudah dirinci:** field nasabah (§12.1), kredit (§12.2), agunan (§12.3), otorisasi (§5.6 + §12.6), jadwal (§5.7 + §12.7), teller setoran (§5.8 A + §12.8), rumus (§13), menu (§7).
+**Sudah dirinci:** field nasabah (§12.1), kredit (§12.2), agunan (§12.3), otorisasi (§5.6 + §12.6), jadwal (§5.7 + §12.7), teller setoran + reversal (§5.8 + §12.8), rumus (§13), menu (§7).
 
 ---
 
@@ -719,17 +760,17 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 ## 11. Langkah kerja segera
 
-1. Baca §14 sanity check (**v0.15**).  
-2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.15.  
+1. Baca §14 sanity check (**v0.16**).  
+2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.16.  
 3. **Coding Phase 1 hanya setelah diminta eksplisit** — scaffold ikut §7–§8 (termasuk seed HAK OTORISASI + Limit User).  
 4. Phase 2 = **Nasabah saja**.  
 5. Phase 3 = Kredit + Otorisasi (window otor + Setuju/Tolak/Revisi + password) + Agunan.  
-6. Phase 4A = Teller setoran + saldo + **overlimit otor**.  
+6. Phase 4A = Teller **Setoran** + **Reversal** + overlimit otor.  
 7. Jangan hard-wajibkan field; jangan bangun KPI home / fitur Laporan.
 
 ---
 
-## 12. Katalog field form (draft v0.15)
+## 12. Katalog field form (draft v0.16)
 
 > **Sifat:** drafting untuk diskusi. Bukan tiket implementasi.  
 > **Tag status:** `MVP` = masuk potongan form sekarang · `DITUNDA` = tetap dicatat, tidak dibangun dulu · `TERKUNCI` = keputusan tidak diganti  
@@ -747,12 +788,12 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 | Status setelah Setuju | Langsung **`ACTIVE`** (UI: **Aktif**); tanpa `DROPPED`/`DISBURSED` |
 | Preview jadwal | Di form Kredit: hitung flat **read-only, tidak persist**; baris nyata saat Setuju |
 | Tanggal JT | Hari anniversary + **clamp akhir bulan** (§12.7 C); bukan pukul maju |
-| Teller 4A | Setoran **cash** → **saldo kontrak**; overlimit → window otor (§12.8) |
+| Teller 4A | Setoran **cash** → **saldo kontrak**; **Reversal** POSTED hari ini; overlimit → window otor (§12.8) |
 | Auto debet / EOD | **DITUNDA** — OVERDUE→DUE; pokok→bunga→denda; partial; no FUTURE; wajib + pembukuan |
 | Jadwal angsuran | Katalog **§12.7**; generate = side-effect Setuju (akhir Phase 3); lihat di menu Jadwal (bukan teller) |
 | Menu input | Di bawah **Proses Pinjam** (§7): Nasabah / Kredit / Agunan terpisah. Kredit: **wajib pilih nasabah**. Agunan: **wajib pilih satu kredit** (boleh nanti) |
 | Dropping | Syarat: **nasabah + data kredit** (+ checklist operasional). **Agunan bukan syarat** |
-| Otorisasi | Dropping + overlimit teller; window bersama + 3 tombol; katalog → **§12.6 / §12.8** |
+| Otorisasi | Dropping + overlimit teller + overlimit reversal; window bersama + 3 tombol; katalog → **§12.6 / §12.8** |
 | Integrasi | Tidak ada OCR, SLIK, Bank API, **GPS** di MVP |
 | Wilayah | Belum master BPS; field hierarki ada sebagai input sederhana (2 step) |
 | Agunan | Katalog **§12.3**; **1 kredit : banyak agunan** (bukan N:N); foto tanpa GPS |
@@ -1040,7 +1081,7 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 | 12 | Preview jadwal | Hitung flat read-only di form Kredit; **tidak persist** sampai Setuju |
 | 12a | Tanggal JT jadwal | Hari anniversary dari JT pertama; **clamp / pukul mundur ke akhir bulan** jika hari tidak ada (bukan pukul maju). Contoh: 29 Feb 2028 → 28 Feb 2029; 31 Jan 2026 → 28 Feb → 31 Mar → 30 Apr |
 | 12b | Alokasi ke jadwal | Di **auto debet/EOD** (bukan saat setor): **pokok → bunga → denda**; OVERDUE→DUE; no FUTURE; partial OK |
-| 12c | Teller Phase 4A | Cash → saldo **per kontrak**; overlimit → otor `OTOR_TELLER` + limit; EOD & reversal flow spesial menyusul |
+| 12c | Teller Phase 4A | Cash → saldo **per kontrak**; overlimit → otor `OTOR_TELLER` + limit; **reversal** submenu terpisah (§12.8 E); EOD menyusul |
 | 13 | Pembulatan Rupiah | Half-up ke Rupiah terdekat; koreksi pokok di baris terakhir (§13.4) |
 | 14 | Admin / provisi | Tidak mengubah rumus angsuran flat §13 |
 | 15 | Relasi agunan | Wajib pilih **satu** kredit; **1 kredit : banyak agunan** (bukan N:N) |
@@ -1063,20 +1104,18 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 - Multi-cabang & nomor kontrak per cabang  
 - Pengaturan menu awal favorit  
 - Validasi keras / slip print teller  
-- Overlimit teller  
 - (Dulu N:N) apakah suatu saat perlu satu agunan untuk banyak kredit — **bukan MVP**  
-- Flow spesial **reversal** setoran (HAK + limit sudah ada) — **diskusi berikutnya**  
 - Pixel panel 3-tombol assignee (data wajib jelas) — diperjelas kemudian  
 - Auto debet / EOD penuh (wajib dengan pembukuan/neraca)  
 
 ---
 
-### 12.6 Otorisasi — katalog penuh (v0.15)
+### 12.6 Otorisasi — katalog penuh (v0.16)
 
 Menu **Otorisasi** (Proses Pinjam, §7) + **popup Dashboard** + **HAK OTORISASI** + **Limit User** (Setting).  
-Jenis aktif: **dropping** + **overlimit teller**. Reversal = HAK/limit ada; **flow spesial menyusul**.  
+Jenis aktif: **dropping** + **overlimit teller** + **overlimit reversal**.  
 Bukan modul Audit Trail. Snapshot/histori putusan **wajib**.  
-**Pixel UI panel assignee diperjelas kemudian** — yang pasti: **semua detail input** (kredit/setoran) harus terbaca jelas oleh otor (§0 no.11i).
+**Pixel UI panel assignee diperjelas kemudian** — yang pasti: **semua detail input** (kredit/setoran/reversal) harus terbaca jelas oleh otor (§0 no.11i).
 
 #### 0. Tiga sumbu akses (`TERKUNCI`)
 
@@ -1093,9 +1132,9 @@ Aturan:
 - **Self-authorize boleh** jika lolos filter HAK (+ limit bila relevan).  
 - **Cabut hak:** diblok jika masih ada `MENUNGGU` untuk jenis itu atas nama user.
 
-#### A. Window pilih tukang otor (pengaju — dropping & teller)
+#### A. Window pilih tukang otor (pengaju — dropping, teller, reversal)
 
-**UX:** window **kompak** — bisa disejajarkan kiri–kanan dengan form input posting / drop kredit agar data bisa dicek saat otor di meja.
+**UX:** window **kompak** — bisa disejajarkan kiri–kanan dengan form input posting / drop / reverse agar data bisa dicek saat otor di meja.
 
 | Elemen | Aturan | Status |
 |--------|--------|--------|
@@ -1109,7 +1148,8 @@ Aturan:
 | Jalur | Boleh hanya langsung, hanya remote, atau keduanya | `TERKUNCI` |
 
 **A1 — Dropping:** kandidat = HAK `DROPPING_KREDIT` (tanpa limit).  
-**A2 — Setoran overlimit:** kandidat = HAK `OTOR_TELLER` **dan** `limit_teller ≥ nominal`. Limit kurang → tidak muncul. Nol kandidat → dropdown kosong.
+**A2 — Setoran overlimit:** kandidat = HAK `OTOR_TELLER` **dan** `limit_teller ≥ nominal`. Limit kurang → tidak muncul. Nol kandidat → dropdown kosong.  
+**A3 — Reversal overlimit:** kandidat = HAK `OTOR_REVERSAL` **dan** `limit_reversal ≥ nominal`. Limit kurang → tidak muncul. Nol kandidat → dropdown kosong.
 
 #### B. Tutup window & race
 
@@ -1132,7 +1172,7 @@ Sama arah v0.12: Inbox = ditunjuk ke saya; Outbox = saya ajukan; popup realtime;
 | Tombol: **Setuju** / **Tolak** / **Revisi** | `TERKUNCI` |
 | Setiap aksi → minta **password login** diri | `TERKUNCI` |
 | Setuju: keterangan **opsional**. Tolak & Revisi: keterangan **wajib** | `TERKUNCI` |
-| Tampilkan **semua detail input** transaksi (kredit lengkap / setoran lengkap) — read-only; layout pixel **diperjelas kemudian** | `TERKUNCI` arah |
+| Tampilkan **semua detail input** transaksi (kredit lengkap / setoran lengkap / reversal + setoran asal) — read-only; layout pixel **diperjelas kemudian** | `TERKUNCI` arah |
 | Otor tidak mengedit data di panel ini | `TERKUNCI` |
 
 #### E. Keterangan Otorisasi (UI draft)
@@ -1141,7 +1181,7 @@ Hanya **putusan terakhir**:
 `Keterangan Otorisasi : {Nama} {Aksi} {teks}`  
 Contoh: `Alfredo Revisi Tidak menggunakan sepatu`.
 
-Setelah setoran Setuju: info otor di **detail histori setoran** saja.
+Setelah setoran / reversal Setuju: info otor di **detail histori** terkait saja.
 
 #### F. Snapshot — WAJIB saat putusan
 
@@ -1165,6 +1205,16 @@ Tulis `otorisasi_snapshots` untuk Setuju / Tolak / Revisi (immutable). Minimal: 
 | Tanpa overlimit | POST langsung; tanpa window otor | `TERKUNCI` |
 | Limit teller kosong | Semua nominal wajib otor | `TERKUNCI` |
 
+#### H2. Efek putusan — reversal overlimit
+
+| Putusan | Efek | Status |
+|---------|------|--------|
+| **Setuju** | Deposit → `REVERSED`; saldo kontrak turun **saat itu** (boleh negatif) | `TERKUNCI` |
+| **Tolak** | Finish; deposit tetap `POSTED` | `TERKUNCI` |
+| **Revisi** | Form/pilihan reverse tetap; Keterangan Otorisasi; boleh ubah alasan & ajukan ulang | `TERKUNCI` |
+| Tanpa overlimit | Reverse langsung; tanpa window otor | `TERKUNCI` |
+| Limit reversal kosong | Semua nominal wajib otor | `TERKUNCI` |
+
 #### I. Status request
 
 `MENUNGGU` | `DISETUJUI` | `DITOLAK` | `REVISI` | `DIBATALKAN` (pengaju tutup sebelum putusan)
@@ -1175,7 +1225,7 @@ Tulis `otorisasi_snapshots` untuk Setuju / Tolak / Revisi (immutable). Minimal: 
 |-------|--------|------------|
 | Dropping kredit | `TERKUNCI` | HAK `DROPPING_KREDIT`; tanpa limit |
 | Overlimit teller | `TERKUNCI` | HAK `OTOR_TELLER` + limit teller |
-| Reversal setoran | `DITUNDA` spesial | HAK `OTOR_REVERSAL` + limit reversal; **flow layar menyusul** |
+| Reversal setoran | `TERKUNCI` | HAK `OTOR_REVERSAL` + limit reversal; §5.8 C / §12.8 E |
 | Auto debet / EOD | `DITUNDA` | Bukan jenis otor |
 | Koreksi kontrak / write-off | `DITUNDA` | — |
 
@@ -1261,9 +1311,9 @@ untuk k = 1..n:
 
 ---
 
-### 12.8 Teller — setoran cash, saldo & overlimit (katalog Phase 4A — v0.15)
+### 12.8 Teller — setoran, saldo, overlimit & reversal (katalog Phase 4A — v0.16)
 
-Menu **Teller** (sidebar level utama, §7). **Bukan** submenu Proses Pinjam / Jadwal.
+Grup sidebar **Teller** (§7): submenu **Setoran** (`TELLER_SETORAN`) + **Reversal** (`TELLER_REVERSAL`) — **bisa diaktifkan terpisah**. Bukan submenu Proses Pinjam / Jadwal.
 
 #### A. Ruang lingkup 4A vs menyusul
 
@@ -1271,10 +1321,10 @@ Menu **Teller** (sidebar level utama, §7). **Bukan** submenu Proses Pinjam / Ja
 |-------|--------|---------|
 | Setoran **cash** | `TERKUNCI` | Isi **saldo kontrak** |
 | Lihat saldo + histori (detail otor jika ada) | `MVP` | — |
-| Overlimit + window otor | `TERKUNCI` | §5.6 / §12.6; HAK `OTOR_TELLER` + limit |
+| Overlimit setoran + window otor | `TERKUNCI` | §5.6 / §12.6; HAK `OTOR_TELLER` + limit |
+| **Reversal** setoran | `TERKUNCI` | §5.8 C; submenu terpisah; HAK `OTOR_REVERSAL` + limit |
 | Transfer / bank | `DITUNDA` | Sesi pembukuan / neraca |
 | Auto debet / EOD | `DITUNDA` | §5.8 B; wajib masuk pembukuan |
-| Reversal setoran | `DITUNDA` spesial | HAK + limit ada; flow layar menyusul |
 | Validasi keras / slip print | `DITUNDA` | — |
 | Pelunasan dipercepat | `DITUNDA` | — |
 
@@ -1304,15 +1354,50 @@ Pilih nasabah → kontrak → nominal + tanggal
 |--------|-----|--------|
 | Granularitas | **1 saldo per `loan_contract`** | `TERKUNCI` |
 | Naik | Setoran POSTED (langsung atau setelah Setuju otor) | `TERKUNCI` |
-| Turun (nanti) | Auto debet / EOD; reversal disetujui (boleh negatif) | `DITUNDA` |
+| Turun | Reversal sukses (boleh negatif); auto debet/EOD (menyusul) | `TERKUNCI` naik/turun reverse; EOD `DITUNDA` |
 
-#### D. Pesan UI (contoh Bahasa Indonesia)
+#### D. Pesan UI setoran (contoh Bahasa Indonesia)
 
 - Saldo: “Saldo kontrak: Rp …”  
 - Sukses setor: “Setoran berhasil. Saldo kontrak diperbarui.”  
 - Overlimit: “Nominal melebihi limit teller. Pilih tukang otor.”  
 - Tanpa kandidat otor: “Tidak ada tukang otor dengan limit mencukupi.”  
 - Keterangan Otorisasi (draft): “Keterangan Otorisasi : {Nama} {Aksi} {teks}”
+
+#### E. Reversal setoran (UI — `TERKUNCI` v0.16)
+
+```
+Teller → Reversal
+  → list: POSTED + user login + tanggal_setor = hari server + belum REVERSED
+  → pilih 1 + alasan (wajib) — reverse penuh
+  ├─ nominal ≤ limit_reversal (limit terisi) → langsung REVERSED + saldo turun
+  └─ overlimit ATAU limit_reversal kosong
+        → window pilih tukang otor
+        → Setuju → REVERSED + saldo turun
+        → Tolak → finish; tetap POSTED
+        → Revisi → form tetap + Keterangan Otorisasi
+```
+
+| Aturan | Isi | Status |
+|--------|-----|--------|
+| Menu | `TELLER_REVERSAL` — aktif terpisah dari Setoran | `TERKUNCI` |
+| Eligible | `POSTED`; `user_teller_id` = login; `tanggal_setor` = tanggal **sistem server** hari ini | `TERKUNCI` |
+| Lewat hari | Tidak muncul / tidak bisa reverse | `TERKUNCI` |
+| Nominal | **Penuh** (= nominal setoran); partial **tidak** | `TERKUNCI` |
+| Alasan | **Wajib** | `TERKUNCI` |
+| Frekuensi | Satu setoran **sekali** reverse | `TERKUNCI` |
+| Gate limit | Sama pola setoran; HAK `OTOR_REVERSAL` + `limit_reversal` | `TERKUNCI` |
+| Saldo | Turun saat sukses; **boleh negatif**; tidak diblok meski sudah auto debet | `TERKUNCI` |
+| COA | Placeholder `TELLER_DEPOSIT_REVERSED` | `MVP` arah |
+
+**Pesan UI reversal (contoh Bahasa Indonesia):**
+
+- List kosong: “Tidak ada setoran hari ini yang dapat di-reversal.”  
+- Alasan kosong: “Alasan reversal wajib diisi.”  
+- Sukses: “Reversal berhasil. Saldo kontrak diperbarui.”  
+- Overlimit: “Nominal melebihi limit reversal. Pilih tukang otor.”  
+- Sudah reverse: “Setoran ini sudah di-reversal.”  
+- Lewat hari: “Reversal hanya untuk setoran tanggal hari ini.”
 
 ---
 
@@ -1378,7 +1463,7 @@ Perilaku:
 | Setoran teller cash | Naikkan **saldo kontrak**; **tidak** potong jadwal | 4A |
 | Auto debet / EOD | Potong saldo → baris OVERDUE lalu DUE; per baris pokok→bunga→denda; partial OK; **jangan** FUTURE | 4B+ / pembukuan |
 | Tiap hari / saat auto debet | Hitung ulang denda baris overdue yang belum lunas | 4B+ |
-| Reversal setoran (setelah otor) | Kurangi saldo (boleh negatif) | 4B |
+| Reversal setoran (langsung / setelah otor) | Kurangi saldo (boleh negatif) | 4A |
 | `LOAN_DISBURSED` / `TELLER_DEPOSIT` / `AUTO_DEBIT` → jurnal | Arah accounting | 6 |
 
 ### 13.4 Pembulatan Rupiah (`TERKUNCI` v0.9)
@@ -1392,58 +1477,60 @@ Perilaku:
 
 ---
 
-## 14. Sanity check draft v0.15 (siap handoff dokumen)
+## 14. Sanity check draft v0.16 (siap handoff dokumen)
 
-Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.15 koheren** untuk otorisasi bersama (window + password + Setuju/Tolak/Revisi) + Limit User + overlimit teller + dropping — reverse flow spesial & EOD **ditunda tertulis** — **coding belum mulai** sampai diminta.
+Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.16 koheren** untuk otorisasi bersama + Limit User + overlimit teller + **reversal setoran** + dropping — EOD **ditunda tertulis** — **coding belum mulai** sampai diminta.
 
 ### 14.1 Yang sudah koheren
 
 | Area | Cek |
 |------|-----|
-| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi → jadwal → teller/saldo → collection → accounting. Agunan paralel/boleh nanti. |
+| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi → jadwal → teller/saldo/reversal → collection → accounting. Agunan paralel/boleh nanti. |
 | Produk | Kendaraan + flat p.a. + tenor bulan. |
 | Nasabah | Perorangan, wizard 4 step; **1 nasabah : banyak kredit**. |
 | Agunan | §12.3; **1 kredit : banyak agunan**; tanpa GPS; bukan syarat dropping. |
-| Otorisasi | Window pilih tukang otor (Minta Otorisasi / otor langsung + password); assignee: Setuju/Tolak/**Revisi** + password; HAK ≠ menu; Limit User untuk teller; dropping tanpa limit; race assignee menang; window kompak sejajar form. |
+| Otorisasi | Window pilih tukang otor (Minta Otorisasi / otor langsung + password); assignee: Setuju/Tolak/**Revisi** + password; HAK ≠ menu; Limit User untuk teller **dan** reversal; dropping tanpa limit; race assignee menang; window kompak sejajar form. |
 | Jadwal tanggal | Hari anniversary JT pertama + **clamp akhir bulan** (§12.7 C). |
-| Teller 4A | Cash → **saldo kontrak**; overlimit → otor; saldo naik saat Setuju (atau langsung jika dalam limit). |
+| Teller 4A | Cash → **saldo kontrak**; overlimit → otor; **Reversal** submenu terpisah (hari ini / milik login / penuh / alasan wajib). |
 | Auto debet | Note: OVERDUE→DUE; pokok→bunga→denda; partial; no FUTURE; **sesi + pembukuan**. |
 | Nomor kontrak | Global per tahun `XXXX/KRD/YYYY` saat Setuju saja. |
 | Stack / UI | Satu pusat; monorepo; session cookie; Ant Design; MotoKredit; §7; Dashboard + popup otor. |
-| Phase | 1 foundation (+ hak + limit) → 2 nasabah → 3 kredit+otorisasi+agunan → 4A teller+overlimit → 4B EOD+reversal → … |
+| Phase | 1 foundation (+ hak + limit) → 2 nasabah → 3 kredit+otorisasi+agunan → 4A teller+setoran+reversal → 4B EOD → … |
 
 ### 14.2 Utang ringan (non-blocker)
 
 | No | Temuan | Saran |
 |----|--------|-------|
 | 1 | Pixel panel 3-tombol di login tukang otor | Data transaksi **wajib jelas**; diperjelas kemudian (§0 no.11i) |
-| 2 | Flow spesial reversal | Menyusul (HAK + limit sudah ada) |
-| 3 | EOD + pembukuan | Phase 4B+ |
-| 4 | Hard-validasi field | Fase setelah UI |
-| 5 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
-| 6 | Self-authorize diizinkan | Maker–checker = DITUNDA |
+| 2 | EOD + pembukuan | Phase 4B+ |
+| 3 | Hard-validasi field | Fase setelah UI |
+| 4 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
+| 5 | Self-authorize diizinkan | Maker–checker = DITUNDA |
 
 ### 14.3 Happy-path yang harus jalan (smoke ujung-ke-ujung)
 
 ```
-SA login → buat user + menu + HAK (DROPPING_KREDIT, OTOR_TELLER) + isi Limit User
+SA login → buat user + menu (TELLER_SETORAN, TELLER_REVERSAL, …) + HAK + isi Limit User
 → [Phase 2] nasabah
 → [Phase 3] kredit → Ajukan Dropping → window otor (Minta Otorisasi dan/atau Setuju langsung + password)
 → Setuju → ACTIVE + no. kontrak + jadwal
    (cabang: Tolak → DITOLAK; Revisi → DRAFT + Keterangan Otorisasi)
 → [Phase 4A] Teller setor ≤ limit → saldo naik langsung
 → Teller setor > limit → window otor → Setuju → saldo naik
-→ [Phase 4B+] EOD + reversal flow spesial (menyusul)
+→ Teller → Reversal (list hari ini milik login) + alasan
+   → dalam limit → REVERSED + saldo turun
+   → overlimit → window otor OTOR_REVERSAL → Setuju → REVERSED
+→ [Phase 4B+] EOD (menyusul + pembukuan)
 ```
 
 ### 14.4 Rekomendasi untuk agent berikutnya
 
-1. Sumber kebenaran: **dokumen ini (v0.15)** + overview sync.  
+1. Sumber kebenaran: **dokumen ini (v0.16)** + overview sync.  
 2. **Jangan code** sampai user minta scaffold Phase 1 eksplisit.  
-3. Phase 1: §7–§8 — login, session, SA, menu, **HAK OTORISASI**, **Limit User**, master, Dashboard.  
+3. Phase 1: §7–§8 — login, session, SA, menu (`TELLER_SETORAN` / `TELLER_REVERSAL`), **HAK OTORISASI**, **Limit User**, master, Dashboard.  
 4. Phase 2: **Nasabah saja**.  
 5. Phase 3: Kredit + Otorisasi (window + 3 tombol + password) + Agunan.  
-6. Phase 4A: Teller + overlimit — **bukan** EOD.  
+6. Phase 4A: Teller Setoran + Reversal + overlimit — **bukan** EOD.  
 7. Jangan bangun KPI home / fitur Laporan / GPS / hard-validasi.  
 8. Jangan buat file MD menu terpisah.
 
@@ -1469,3 +1556,4 @@ SA login → buat user + menu + HAK (DROPPING_KREDIT, OTOR_TELLER) + isi Limit U
 | 0.13 | 2026-09-23 | **Jadwal tanggal + catatan alokasi:** §12.7 C = hari anniversary + **clamp / pukul mundur ke akhir bulan** (contoh 29 Feb 2028→28 Feb 2029; 31 Jan→28 Feb→31 Mar→30 Apr); §0 no.31a–31b + §5.8 + §13.3: alokasi bayar **pokok → bunga → denda** (ganti arah lama denda→bunga→pokok); sync overview |
 | 0.14 | 2026-09-23 | **Teller setoran→saldo kontrak:** Phase **4A** cash + lihat saldo (§5.8 A + §12.8); saldo **per kontrak**; alur nasabah→kontrak→nominal+tanggal; auto debet/EOD **DITUNDA** (note OVERDUE→DUE, no FUTURE, partial, pokok→bunga→denda) wajib + pembukuan; reversal boleh negatif + perlu otor (diskusi); COA placeholder; pelunasan dipercepat ditunda; sync overview |
 | 0.15 | 2026-09-23 | **Otorisasi v2 + limit + overlimit:** window pilih tukang otor (Minta Otorisasi + otor langsung + password login); 3 tombol Setuju/Tolak/**Revisi**; HAK `OTOR_TELLER`/`OTOR_REVERSAL` + Setting Limit User; overlimit setoran; dropping tanpa limit; race assignee menang; window **kompak** sejajar form input; detail panel assignee diperjelas kemudian (data wajib jelas); reversal flow spesial menyusul; sync §0/§5.2/§5.6/§5.8/§6/§7/§8/§12.6/§12.8/§14 + overview |
+| 0.16 | 2026-09-23 | **Reversal setoran terkunci:** submenu `TELLER_REVERSAL` (aktif terpisah dari `TELLER_SETORAN`); list = POSTED milik login + `tanggal_setor` = hari **server**; reverse **penuh** + **alasan wajib**; gate `limit_reversal` + HAK `OTOR_REVERSAL` (pola otor sama overlimit); sekali reverse; saldo boleh negatif; masuk Phase **4A** (EOD tetap 4B); sync §0/§5.2/§5.6/§5.8/§6/§7/§8/§9/§12.6/§12.8/§13/§14 + overview |
