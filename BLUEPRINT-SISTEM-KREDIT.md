@@ -1,7 +1,7 @@
 # Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
 
-> **Status:** Draft **v0.18** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 23 September 2026  
+> **Status:** Draft **v0.19** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 24 September 2026  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + sanity check handoff  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
@@ -47,7 +47,7 @@
 | 20 | Form kredit | **Input kontrak kendaraan** pasca-putusan (bukan aplikasi bank umum). Bunga **selalu flat**, tidak bisa diganti. Fasilitas kredit umum (Multiguna/Modal Kerja/Investasi) **tidak dipakai** |
 | 21 | Master wilayah | **Menyusul**. MVP: alamat bertingkat sebagai input (teks / dropdown sederhana), belum master BPS penuh |
 | 22 | Nomor kontrak | Pola **`XXXX/{KODE}/YYYY`** (contoh `0001/KRD/2026`). `XXXX` = sequence **global per tahun** (bukan per cabang); `{KODE}` = kode tengah dari **SA → Pengaturan Penomoran** (default seed `KRD`; **hanya** bagian tengah yang bisa diubah SA); `YYYY` = tahun kalender server saat Setuju. Digenerate **hanya** saat **Setuju**. Kredit **`DITOLAK`** tidak mendapat nomor kontrak; kredit draft **baru** yang kemudian Setuju memakai **sequence berikutnya**. No. Referensi Internal kredit ditolak tetap unik & tidak di-recycle. **Kunci edit `{KODE}`:** begitu **sudah pernah** ada ≥1 nomor kontrak ter-generate, kode tengah **tidak bisa diubah lagi** |
-| 22a | Rekening kredit | Nomor **rekening kredit internal** pola **`{PREFIX}{YYYYY}`** (contoh `Akumama00001`). `{PREFIX}` = bebas (teks/angka; **tidak** dibatasi panjang digit) dari **SA → Pengaturan Penomoran**; `{YYYYY}` = sequence **global seumur hidup** 5 digit (`00001`, `00002`, …) — **tidak** bisa diubah SA. Digenerate **bersamaan** nomor kontrak saat **Setuju**. **1 kredit : 1 rekening kredit**. Kredit `DITOLAK` **tidak** mendapat rekening. **Kunci edit `{PREFIX}`:** sama seperti kode tengah — terkunci setelah ≥1 rekening kredit pernah digenerate |
+| 22a | Rekening kredit | Nomor **rekening kredit internal** pola **`{PREFIX}{YYYYY}`** (contoh `012345`). `{PREFIX}` = **hanya digit** `0–9` (leading zero **boleh**; **tidak** dibatasi panjang) dari **SA → Pengaturan Penomoran** (seed default `01`); huruf/spasi/simbol **ditolak**; `{YYYYY}` = sequence **global seumur hidup** 5 digit (`00001`, `00002`, …) — **tidak** bisa diubah SA. Digenerate **bersamaan** nomor kontrak saat **Setuju**. **1 kredit : 1 rekening kredit**. Kredit `DITOLAK` **tidak** mendapat rekening. **Kunci edit `{PREFIX}`:** sama seperti kode tengah — terkunci setelah ≥1 rekening kredit pernah digenerate |
 | 22b | Pengaturan Penomoran (SA) | Menu **Setting → Penomoran** (`SETTING_PENOMORAN`). SA mengatur: (1) **kode tengah** nomor kontrak; (2) **prefix** rekening kredit. Sequence `XXXX` / `YYYYY` sistem — bukan input SA. Field terkunci menampilkan alasan (sudah ada nomor terpakai) |
 | 23 | Alamat nasabah | Tetap **2 step** (Step 1 ringkas + Step 2 lengkap); field hierarki kota/kabupaten/kecamatan/kelurahan sesuai §12.1 |
 | 24 | Checklist pra-dropping | Sesuai usulan §12.2 D (3 checkbox operasional). Dipakai sebagai gate UX **Ajukan Dropping** bila diaktifkan; **simpan draft** selalu longgar. **Validasi field keras = menyusul** setelah UI selesai (§0 no.35) |
@@ -213,12 +213,12 @@ Layar **Setting → Penomoran** (`SETTING_PENOMORAN`) — hanya SA / user ber-me
 | Parameter | Format hasil | Bisa diubah SA? | Kunci |
 |-----------|--------------|-----------------|-------|
 | Kode tengah nomor kontrak | `XXXX/{KODE}/YYYY` | **Ya** — hanya `{KODE}` | Terkunci setelah ≥1 nomor kontrak pernah digenerate |
-| Prefix rekening kredit | `{PREFIX}{YYYYY}` | **Ya** — hanya `{PREFIX}` (bebas teks) | Terkunci setelah ≥1 rekening kredit pernah digenerate |
+| Prefix rekening kredit | `{PREFIX}{YYYYY}` | **Ya** — hanya `{PREFIX}` (**digit `0–9` saja**; leading zero boleh; tanpa batas panjang) | Terkunci setelah ≥1 rekening kredit pernah digenerate |
 | Sequence `XXXX` | 4 digit per tahun | **Tidak** (sistem) | — |
 | Sequence `YYYYY` | 5 digit global | **Tidak** (sistem) | — |
 
-Seed default (dev): kode tengah = `KRD`; prefix rekening = `RK` (boleh diganti SA sebelum nomor pertama terpakai).  
-UI: field terkunci = read-only + pesan Bahasa Indonesia, mis. “Tidak dapat diubah karena sudah ada nomor yang terpakai.”
+Seed default (dev): kode tengah = `KRD` (tetap bebas teks); prefix rekening = `01` (boleh diganti SA sebelum nomor pertama terpakai — tetap **hanya digit**).
+UI: field terkunci = read-only + pesan Bahasa Indonesia, mis. “Tidak dapat diubah karena sudah ada nomor yang terpakai.” Input prefix non-digit → ditolak + pesan validasi Bahasa Indonesia.
 
 ### 5.2 User & akses berbasis menu (bukan RBAC) + hak otorisasi + limit
 
@@ -755,6 +755,8 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Multi-cabang & nomor kontrak per cabang  
 - Pengaturan “menu awal favorit” per user  
 
+**Sudah dikunci v0.19:** **Prefix rekening kredit = digit saja** — di SA → Penomoran, `{PREFIX}` hanya `0–9` (leading zero boleh; tanpa batas panjang); seed `01`; contoh nomor `012345`; `{KODE}` kontrak tetap bebas teks.
+
 **Sudah dikunci v0.18:** **Form setoran teller** — field: rekening kredit + nominal + metode **`TUNAI`\|`TRANSFER`** (wajib) + **keterangan wajib** + tanggal setor **auto hari server** (read-only); alur limit/overlimit **sama**; COA bank/kas nyata tetap Phase 6.
 
 **Sudah dikunci v0.17:** **Penomoran SA** + **rekening kredit** — Setting → Penomoran (`SETTING_PENOMORAN`); kontrak `XXXX/{KODE}/YYYY`; rekening `{PREFIX}{YYYYY}` 1:1; generate saat Setuju; teller lookup rekening; kunci edit setelah nomor pertama terpakai.
@@ -786,8 +788,8 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 ## 11. Langkah kerja segera
 
-1. Baca §14 sanity check (**v0.18**).  
-2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.18.  
+1. Baca §14 sanity check (**v0.19**).
+2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.19.
 3. **Coding Phase 1 hanya setelah diminta eksplisit** — scaffold ikut §7–§8 (termasuk seed HAK OTORISASI + Limit User + Penomoran).  
 4. Phase 2 = **Nasabah saja**.  
 5. Phase 3 = Kredit + Otorisasi (window otor + Setuju/Tolak/Revisi + password) + Agunan; Setuju → no. kontrak + rekening kredit.  
@@ -796,7 +798,7 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 ---
 
-## 12. Katalog field form (draft v0.18)
+## 12. Katalog field form (draft v0.19)
 
 > **Sifat:** drafting untuk diskusi. Bukan tiket implementasi.  
 > **Tag status:** `MVP` = masuk potongan form sekarang · `DITUNDA` = tetap dicatat, tidak dibangun dulu · `TERKUNCI` = keputusan tidak diganti  
@@ -811,8 +813,8 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 | Form kredit | **Kontrak kendaraan** setelah putusan luar — **bukan** aplikasi bank umum |
 | Bunga | **Selalu flat** — input **% per tahun (p.a.)**; tenor **bulan**; angsuran hitung sistem |
 | Nomor kontrak | Pola `XXXX/{KODE}/YYYY` — **global per tahun**; `{KODE}` dari Penomoran; keluar saat **Setuju** |
-| Rekening kredit | Pola `{PREFIX}{YYYYY}` — 1:1 dengan kontrak; keluar saat **Setuju**; teller pakai nomor ini |
-| Penomoran SA | Setting → Penomoran; kunci edit setelah nomor pertama terpakai (§12.9) |
+| Rekening kredit | Pola `{PREFIX}{YYYYY}` — `{PREFIX}` **digit saja**; 1:1 dengan kontrak; keluar saat **Setuju**; teller pakai nomor ini |
+| Penomoran SA | Setting → Penomoran; `{PREFIX}` hanya digit; kunci edit setelah nomor pertama terpakai (§12.9) |
 | Status setelah Setuju | Langsung **`ACTIVE`** (UI: **Aktif**); tanpa `DROPPED`/`DISBURSED` |
 | Preview jadwal | Di form Kredit: hitung flat **read-only, tidak persist**; baris nyata saat Setuju |
 | Tanggal JT | Hari anniversary + **clamp akhir bulan** (§12.7 C); bukan pukul maju |
@@ -942,7 +944,7 @@ Bukan Segment 1–5 aplikasi bank umum. Form ini mencatat **kontrak yang sudah d
 | Field | Tipe UI | Aturan | Status |
 |-------|---------|--------|--------|
 | Nomor Kontrak / No. Kredit | Read-only | Pola **`XXXX/{KODE}/YYYY`** — `{KODE}` dari Penomoran; sequence **global per tahun**. **Belum ada** saat draft / menunggu otorisasi. Diisi otomatis saat **otorisasi dropping disetujui** | `TERKUNCI` |
-| Nomor Rekening Kredit | Read-only | Pola **`{PREFIX}{YYYYY}`** — `{PREFIX}` dari Penomoran; `YYYYY` sequence global 5 digit. **Belum ada** sampai Setuju. **1 kredit : 1 rekening**. Dipakai teller setoran/reversal | `TERKUNCI` |
+| Nomor Rekening Kredit | Read-only | Pola **`{PREFIX}{YYYYY}`** — `{PREFIX}` dari Penomoran (**digit `0–9` saja**; seed `01`; contoh `012345`); `YYYYY` sequence global 5 digit. **Belum ada** sampai Setuju. **1 kredit : 1 rekening**. Dipakai teller setoran/reversal | `TERKUNCI` |
 | Produk Kredit | Dropdown | Produk pembiayaan **kendaraan** (master produk); bukan Multiguna/MK/Investasi bank | `MVP` |
 | Tujuan Penggunaan | Dropdown / text | Mis. Pembelian kendaraan; opsional | `MVP` |
 | Harga Kendaraan | Currency | — | `MVP` |
@@ -1100,8 +1102,8 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 | No | Topik | Keputusan |
 |----|--------|-----------|
 | 1 | Nomor kontrak | Pola **`XXXX/{KODE}/YYYY`**; `{KODE}` dari Penomoran; **global per tahun**; keluar saat **Setuju** |
-| 1a | Rekening kredit | Pola **`{PREFIX}{YYYYY}`**; 1:1 kontrak; keluar saat **Setuju**; teller lookup pakai nomor ini |
-| 1b | Pengaturan Penomoran | SA: ubah hanya `{KODE}` & `{PREFIX}`; terkunci setelah nomor pertama terpakai (§12.9) |
+| 1a | Rekening kredit | Pola **`{PREFIX}{YYYYY}`**; `{PREFIX}` **digit saja**; 1:1 kontrak; keluar saat **Setuju**; teller lookup pakai nomor ini |
+| 1b | Pengaturan Penomoran | SA: ubah hanya `{KODE}` (bebas) & `{PREFIX}` (**digit saja**); terkunci setelah nomor pertama terpakai (§12.9) |
 | 2 | Bunga | Flat; input **% per tahun**; tenor **bulan** (6, 7, 8, …) |
 | 3 | Angsuran | Hitung sistem (§13); override dinamis setelah MVP |
 | 4 | Alamat | Tetap **2 step**, field lengkap sesuai §12.1 |
@@ -1450,7 +1452,7 @@ Teller → Reversal
 
 ---
 
-### 12.9 Pengaturan Penomoran (SA) — katalog v0.17
+### 12.9 Pengaturan Penomoran (SA) — katalog v0.19
 
 Menu **Setting → Penomoran** (`SETTING_PENOMORAN`). Hanya mengatur **template** nomor; sequence dipegang sistem.
 
@@ -1458,10 +1460,10 @@ Menu **Setting → Penomoran** (`SETTING_PENOMORAN`). Hanya mengatur **template*
 
 | Field | Tipe UI | Aturan | Status |
 |-------|---------|--------|--------|
-| Kode tengah nomor kontrak | Text | Isi `{KODE}` pada pola `XXXX/{KODE}/YYYY`. Default seed `KRD`. **Hanya** bagian tengah yang editable | `TERKUNCI` |
+| Kode tengah nomor kontrak | Text | Isi `{KODE}` pada pola `XXXX/{KODE}/YYYY`. Default seed `KRD`. **Hanya** bagian tengah yang editable; **tetap bebas** teks | `TERKUNCI` |
 | Preview nomor kontrak | Read-only | Contoh: `0001/{KODE}/2026` | `MVP` |
-| Prefix rekening kredit | Text | Isi `{PREFIX}` pada pola `{PREFIX}{YYYYY}`. Bebas teks (contoh `Akumama`, `RK`). **Tidak** limit panjang digit | `TERKUNCI` |
-| Preview rekening kredit | Read-only | Contoh: `{PREFIX}00001` | `MVP` |
+| Prefix rekening kredit | Text / numeric | Isi `{PREFIX}` pada pola `{PREFIX}{YYYYY}`. **Hanya digit** `0–9` (contoh seed `01`; leading zero **boleh**). **Tidak** limit panjang. Huruf/spasi/simbol → ditolak + pesan Bahasa Indonesia | `TERKUNCI` |
+| Preview rekening kredit | Read-only | Contoh: `012345` | `MVP` |
 | Sequence kontrak / rekening | Hidden / info | `XXXX` per tahun & `YYYYY` global — **bukan** input SA | `TERKUNCI` |
 
 #### B. Aturan kunci edit
@@ -1562,9 +1564,9 @@ Perilaku:
 
 ---
 
-## 14. Sanity check draft v0.18 (siap handoff dokumen)
+## 14. Sanity check draft v0.19 (siap handoff dokumen)
 
-Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.18 koheren** untuk otorisasi + Limit User + overlimit + reversal + **penomoran SA** + **rekening kredit** + **form setoran (TUNAI/TRANSFER + keterangan)** + dropping — EOD **ditunda tertulis** — **coding belum mulai** sampai diminta.
+Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.19 koheren** untuk otorisasi + Limit User + overlimit + reversal + **penomoran SA** (`{PREFIX}` digit saja) + **rekening kredit** + **form setoran (TUNAI/TRANSFER + keterangan)** + dropping — EOD **ditunda tertulis** — **coding belum mulai** sampai diminta.
 
 ### 14.1 Yang sudah koheren
 
@@ -1576,9 +1578,9 @@ Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.18 koheren**
 | Agunan | §12.3; **1 kredit : banyak agunan**; tanpa GPS; bukan syarat dropping. |
 | Otorisasi | Window pilih tukang otor (Minta Otorisasi / otor langsung + password); assignee: Setuju/Tolak/**Revisi** + password; HAK ≠ menu; Limit User untuk teller **dan** reversal; dropping tanpa limit; race assignee menang; window kompak sejajar form. |
 | Jadwal tanggal | Hari anniversary JT pertama + **clamp akhir bulan** (§12.7 C). |
-| Penomoran | SA → Penomoran: `{KODE}` kontrak + `{PREFIX}` rekening; kunci setelah nomor pertama terpakai (§12.9). |
+| Penomoran | SA → Penomoran: `{KODE}` kontrak (bebas) + `{PREFIX}` rekening (**digit saja**, seed `01`); kunci setelah nomor pertama terpakai (§12.9). |
 | Nomor kontrak | `XXXX/{KODE}/YYYY` global per tahun saat Setuju saja. |
-| Rekening kredit | `{PREFIX}{YYYYY}` 1:1 kontrak saat Setuju; teller lookup pakai nomor ini. |
+| Rekening kredit | `{PREFIX}{YYYYY}` (contoh `012345`) 1:1 kontrak saat Setuju; teller lookup pakai nomor ini. |
 | Teller 4A | Lookup rekening → nominal + **TUNAI/TRANSFER** + **keterangan wajib** + tanggal auto → saldo; overlimit → otor; **Reversal** submenu terpisah (hari ini / milik login / penuh / alasan wajib). |
 | Auto debet | Note: OVERDUE→DUE; pokok→bunga→denda; partial; no FUTURE; **sesi + pembukuan**. |
 | Stack / UI | Satu pusat; monorepo; session cookie; Ant Design; MotoKredit; §7; Dashboard + popup otor. |
@@ -1593,7 +1595,7 @@ Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.18 koheren**
 | 3 | Hard-validasi field | Fase setelah UI |
 | 4 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
 | 5 | Self-authorize diizinkan | Maker–checker = DITUNDA |
-| 6 | Karakter set / panjang max `{KODE}` & `{PREFIX}` | Boleh dikunci tipis saat coding Phase 1 (mis. tanpa spasi) |
+| 6 | Karakter set / panjang max `{KODE}` | `{PREFIX}` sudah terkunci: **digit saja**, tanpa batas panjang. `{KODE}` masih boleh dikunci tipis saat coding Phase 1 (mis. tanpa spasi) |
 
 ### 14.3 Happy-path yang harus jalan (smoke ujung-ke-ujung)
 
@@ -1615,7 +1617,7 @@ SA login → Setting Penomoran (opsional ubah KODE/PREFIX sebelum nomor pertama)
 
 ### 14.4 Rekomendasi untuk agent berikutnya
 
-1. Sumber kebenaran: **dokumen ini (v0.18)** + overview sync.  
+1. Sumber kebenaran: **dokumen ini (v0.19)** + overview sync.  
 2. **Jangan code** sampai user minta scaffold Phase 1 eksplisit.  
 3. Phase 1: §7–§8 — login, session, SA, menu (`TELLER_SETORAN` / `TELLER_REVERSAL` / `SETTING_PENOMORAN`), **HAK OTORISASI**, **Limit User**, **Penomoran**, master, Dashboard.  
 4. Phase 2: **Nasabah saja**.  
@@ -1649,3 +1651,4 @@ SA login → Setting Penomoran (opsional ubah KODE/PREFIX sebelum nomor pertama)
 | 0.16 | 2026-09-23 | **Reversal setoran terkunci:** submenu `TELLER_REVERSAL` (aktif terpisah dari `TELLER_SETORAN`); list = POSTED milik login + `tanggal_setor` = hari **server**; reverse **penuh** + **alasan wajib**; gate `limit_reversal` + HAK `OTOR_REVERSAL` (pola otor sama overlimit); sekali reverse; saldo boleh negatif; masuk Phase **4A** (EOD tetap 4B); sync §0/§5.2/§5.6/§5.8/§6/§7/§8/§9/§12.6/§12.8/§13/§14 + overview |
 | 0.17 | 2026-09-23 | **Penomoran + rekening kredit:** nomor kontrak `XXXX/{KODE}/YYYY` — `{KODE}` editable di **Setting → Penomoran** (kunci setelah nomor pertama); rekening kredit `{PREFIX}{YYYYY}` (prefix bebas, `YYYYY` global 00001…; 1:1 kontrak; generate saat Setuju); teller setoran/reversal lookup **no. rekening kredit**; bedakan dari rekening pencairan bank; §0 no.22–22b + §5.1a + §12.9; sync §5/§7/§8/§12/§13/§14 + overview |
 | 0.18 | 2026-09-23 | **Form setoran teller:** field = rekening kredit + nominal + metode **`TUNAI`\|`TRANSFER`** (wajib) + **keterangan wajib** + tanggal setor **auto hari server** (read-only); alur limit/overlimit **sama**; COA bank/kas nyata tetap Phase 6; sync §0/§5.8/§6/§7/§8/§11/§12.0/§12.4/§12.8 + overview |
+| 0.19 | 2026-09-24 | **Prefix rekening kredit = digit saja:** SA → Penomoran `{PREFIX}` hanya `0–9` (leading zero boleh; tanpa batas panjang); seed `01`; contoh `012345`; `{KODE}` kontrak tetap bebas; sync §0 no.22a / §5.1a / §12.9 / §14 + overview |

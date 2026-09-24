@@ -1,9 +1,9 @@
 # Overview MVP — Big Picture & Status
 
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
-> **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.18**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
+> **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.19**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** centang phase yang sudah selesai; perbaiki baris “salah arah” jika agent/chat lama menyimpang.  
-> **Update terakhir:** 23 September 2026 (sync v0.18 — form setoran TUNAI/TRANSFER + keterangan)
+> **Update terakhir:** 24 September 2026 (sync v0.19 — prefix rekening kredit digit saja)
 
 ---
 
@@ -11,7 +11,7 @@
 
 | Item | Status |
 |------|--------|
-| Blueprint detail **v0.18** | ✅ Dikunci (dokumen) — otorisasi + limit + reversal + penomoran + rekening kredit + **form setoran** |
+| Blueprint detail **v0.19** | ✅ Dikunci (dokumen) — otorisasi + limit + reversal + penomoran + rekening kredit + form setoran + **prefix digit** |
 | PDF blueprint | ⚠️ Masih versi lama — regenerate hanya jika diminta |
 | Coding / scaffold | ❌ **Belum mulai** (sengaja — dokumen dulu) |
 | **Phase aktif berikutnya** | **Phase 1 — Foundation** (setelah diminta code) |
@@ -20,7 +20,7 @@
 
 ## Brand & stack (ingat singkat)
 
-| Item | Keputusan v0.18 |
+| Item | Keputusan v0.19 |
 |------|-----------------|
 | Brand UI | **MotoKredit** |
 | Monorepo | Spring Boot (**Maven**) + React (**Vite** + **Ant Design**) + PostgreSQL |
@@ -30,7 +30,7 @@
 | Menu | Mapping mockup → modul di blueprint **§7** |
 | Hak otorisasi | Checklist SA: `DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL` |
 | Limit User | `limit_teller` + `limit_reversal` (SA juga diisi); dropping **tanpa** limit |
-| Penomoran | Setting → Penomoran: `{KODE}` kontrak + `{PREFIX}` rekening (kunci setelah nomor pertama) |
+| Penomoran | Setting → Penomoran: `{KODE}` bebas + `{PREFIX}` **digit saja** (seed `01`; kunci setelah nomor pertama) |
 | Teller menu | `TELLER_SETORAN` + `TELLER_REVERSAL` (aktif **terpisah**); lookup **rekening kredit** |
 | Slot Laporan / Notifikasi / Bantuan / Log | **“Segera hadir”** |
 
@@ -112,7 +112,7 @@ Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda
 
 | Phase | Nama | Status | Inti (satu kalimat) |
 |-------|------|--------|---------------------|
-| — | Blueprint + keputusan **v0.18** | ✅ | Form setoran TUNAI/TRANSFER + keterangan (dokumen) |
+| — | Blueprint + keputusan **v0.19** | ✅ | Prefix rekening = digit saja; seed `01` (dokumen) |
 | **1** | Foundation | ❌ | Monorepo, login, SA, menu + HAK + Limit + **Penomoran**, master, Dashboard |
 | **2** | Nasabah | ❌ | CRUD nasabah saja (**tanpa** agunan) |
 | **3** | Kredit + Otorisasi + Agunan | ❌ | Window otor + Setuju → kontrak + rekening + jadwal; Tolak=`DITOLAK` |
@@ -133,7 +133,7 @@ Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda
 - [ ] Login mockup (session cookie); tanpa SSO / tanpa selector bahasa
 - [ ] Seed Security Administrator (semua menu + semua HAK; tidak bisa nonaktif/hapus)
 - [ ] User + checklist **menu** (termasuk `TELLER_SETORAN` / `TELLER_REVERSAL` / `SETTING_PENOMORAN`) + **HAK OTORISASI** + **Limit User**
-- [ ] **Penomoran:** seed kode tengah `KRD` + prefix `RK`; kunci setelah nomor pertama
+- [ ] **Penomoran:** seed kode tengah `KRD` + prefix `01` (**digit saja**); kunci setelah nomor pertama
 - [ ] Seed satu pusat + produk / parameter / bank-kas
 - [ ] Shell mockup + **Dashboard notebook kosong** (tanpa KPI; hook popup otor)
 - [ ] Menu sesuai blueprint §7; slot Laporan/dll = Segera hadir
@@ -163,7 +163,7 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 | Kredit kendaraan + flat | Badan Usaha; GPS |
 | Dropping + otorisasi (window + 3 tombol + password) | RBAC; larangan self-authorize |
 | Limit User + overlimit teller / reversal | — |
-| Penomoran SA (`{KODE}` + `{PREFIX}`) | Ubah kode/prefix setelah nomor terpakai |
+| Penomoran SA (`{KODE}` bebas + `{PREFIX}` digit) | Ubah kode/prefix setelah nomor terpakai; prefix huruf |
 | No. kontrak + rekening kredit saat Setuju | — |
 | Jadwal flat — JT clamp akhir bulan | Pukul maju ke bulan berikutnya jika hari tidak ada |
 | Teller **TUNAI/TRANSFER** via **rekening kredit** → saldo (4A) | Bayar langsung ke jadwal tanpa saldo; COA bank nyata (Phase 6) |
@@ -185,20 +185,20 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 4. **Nasabah–kredit** = **1 nasabah : banyak kredit**.  
 5. **Agunan** = wajib pilih **satu** kredit; **1 kredit : banyak agunan**; boleh nanti.  
 6. **No. kontrak** `XXXX/{KODE}/YYYY` — `{KODE}` dari Penomoran; saat **Setuju** saja.  
-6a. **Rekening kredit** `{PREFIX}{YYYYY}` — 1:1 kontrak; saat **Setuju**; teller pakai nomor ini.  
+6a. **Rekening kredit** `{PREFIX}{YYYYY}` — `{PREFIX}` **digit saja** (seed `01`; contoh `012345`); 1:1 kontrak; saat **Setuju**; teller pakai nomor ini.  
 6b. **Penomoran** terkunci setelah nomor pertama terpakai.  
 7. **Setuju** = `ACTIVE` + jadwal + nomor. **Tolak** = `DITOLAK`. **Revisi** = draft + keterangan.  
 7a. **JT jadwal** = anniversary + clamp akhir bulan.  
 7b. **Teller 4A** = lookup rekening + metode + keterangan + Setoran + Reversal; overlimit → otor; EOD = menyusul.  
 8. **Monorepo** + session cookie + Ant Design + **MotoKredit**.  
 9. **Tanpa GPS**; foto upload biasa.  
-10. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.18**.
+10. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.19**.
 
 ---
 
 ## Salah arah / versi lama (jangan diikuti)
 
-| ❌ Salah / usang | ✅ Yang benar (v0.18) |
+| ❌ Salah / usang | ✅ Yang benar (v0.19) |
 |------------------|----------------------|
 | Antrian otor = semua pemegang menu Otorisasi | Hanya **assignee** / otor langsung di meja |
 | Hak otor = punya menu Otorisasi | Hak = **HAK OTORISASI** (SA), terpisah dari menu |
@@ -211,6 +211,7 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 | Teller: nasabah → dropdown kontrak | Teller: lookup **nomor rekening kredit** |
 | Teller 4A cash only | Metode **TUNAI** atau **TRANSFER** (wajib) + **keterangan wajib**; tanggal auto hari server |
 | Nomor kontrak hardcode `KRD` selamanya | `{KODE}` dari **Setting → Penomoran** (kunci setelah terpakai) |
+| Prefix rekening bebas teks (`Akumama`, `RK`) | `{PREFIX}` **hanya digit** `0–9` (seed `01`; contoh `012345`) |
 | Tidak ada rekening kredit internal | `{PREFIX}{YYYYY}` 1:1 saat Setuju |
 | Rekening pencairan = rekening kredit | **Beda** — pencairan = bank nasabah; kredit = nomor internal |
 | Alokasi denda → bunga → pokok | Di EOD: **pokok → bunga → denda** (OVERDUE→DUE; no FUTURE) |
@@ -230,7 +231,7 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 | Payment/GL di Phase 3 | Phase 4–6 |
 | Bangun fitur Laporan / KPI sekarang | Slot Segera hadir; fitur ditunda |
 | MD menu terpisah wajib | **Satu** blueprint tersegmentasi |
-| PDF / chat / scaffold prematur sebagai sumber | Sumber = `.md` **v0.18** |
+| PDF / chat / scaffold prematur sebagai sumber | Sumber = `.md` **v0.19** |
 | Coding sudah jalan | Coding **belum** mulai |
 
 ---
@@ -265,5 +266,6 @@ akhir      Isi Laporan / Log / KPI
 | 2026-09-23 | **Sync v0.16:** reversal terkunci — submenu terpisah; hari ini (server); milik login; penuh; alasan wajib; limit/otor sama pola setoran; Phase 4A. Coding tetap belum. |
 | 2026-09-23 | **Sync v0.17:** penomoran SA (`{KODE}` + `{PREFIX}`); rekening kredit 1:1 saat Setuju; teller lookup rekening; kunci edit setelah nomor pertama. Coding tetap belum. |
 | 2026-09-23 | **Sync v0.18:** form setoran = rekening + nominal + TUNAI/TRANSFER + keterangan wajib + tanggal auto; alur limit sama; COA nyata tetap Phase 6. Coding tetap belum. |
+| 2026-09-24 | **Sync v0.19:** `{PREFIX}` rekening kredit = **digit saja** (seed `01`; contoh `012345`; leading zero boleh; tanpa batas panjang); `{KODE}` tetap bebas. Coding tetap belum. |
 
 *(Tambah baris di sini setiap phase selesai atau keputusan berubah.)*
