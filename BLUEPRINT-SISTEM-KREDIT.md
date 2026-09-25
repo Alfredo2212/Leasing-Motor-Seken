@@ -1,8 +1,8 @@
 # Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
 
-> **Status:** Draft **v0.27** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.28** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 25 September 2026  
-> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + sanity check handoff  
+> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit** (folder repo boleh Alfredo)  
@@ -87,25 +87,27 @@
 | 49 | Histori Pengaturan | **Note saja** — banyak setting; sebagian kelak per-nasabah vs global. Modul histori pengaturan = **bahas terakhir**. Master kolek & Pengaturan JTO saat ini = **global langsung** |
 | 50 | COA — struktur & seed | Kode **6 digit**. **5 root terkunci** (kode + nama): `100000 ASET`, `200000 KEWAJIBAN`, `300000 MODAL`, `400000 PENDAPATAN`, `500000 BEBAN`. Seed **hanya** 5 root; L2–L5 dibuat user di **Master → Chart of Account**. Hierarki **selalu 5 level**; buat **berurutan** (tidak loncat). **Hanya level 5 (leaf, `…01`–`…99`)** postable & boleh dipilih di Master Teller / Master Kredit. Katalog → **§5.10 + §12.13** |
 | 50a | COA — hapus & edit | COA yang **sudah pernah terpakai** (jurnal **atau** mapping Master) → **tidak bisa hapus** dan **tidak ada nonaktif** (permanen). Belum terpakai → **boleh hapus**. Setelah create: **kode** tidak bisa diubah; **nama + keterangan** boleh diedit kapan saja (termasuk setelah terpakai) |
-| 50b | COA — amortisasi (flag saja) | Di **parent** (bukan leaf): checkbox **Amortisasi**. Jika dicentang → **semua anak** mewarisi flag amortisasi. **Cara hitung/flow amortisasi = sesi nanti** (bukan blocker COA) |
+| 50b | COA — amortisasi | Di **parent** (bukan leaf): checkbox **Amortisasi**. Jika dicentang → **semua anak** mewarisi flag. **Tidak** ada checkbox amortisasi di Master Kredit — mode amor biaya = **ditentukan COA** yang dipilih. Flow hitung biaya → **§0 no.54 / §5.12 / §12.15 H / §13.7** (`TERKUNCI` v0.28) |
 | 50c | COA — Dr/Cr & mapping | **Tidak** ada aturan “root 1 selalu Debet / 2–4 Kredit / 5 Debet” di jurnal. Sisi Debet/Kredit = **Master mapping** (Master Teller, Master Kredit, …). Contoh dropping: sumber dana (leaf Aset, mis. kas khasanah) **Kredit**; lawan **kredit yang diberikan** (leaf Aset piutang) **Debet** — pasangan dipilih di Master Kredit |
 | 50d | COA — pengakuan bunga & biaya | Bunga yang terbayar → **Pendapatan** (leaf di bawah `400000`) via mapping pelunasan / auto debet. **Tidak** ada bunga ditangguhkan di MVP. **Biaya kredit** (provisi/admin/… dinamis) = pasangan Dr/Cr di **Master Kredit** (§0 no.52) — bukan seed leaf wajib |
 | 50e | Neraca EOD “klop” | Syarat lulus arah: **`Σ Aset = Σ Kewajiban + Σ Modal`** (Modal mencakup efek laba berjalan dari pendapatan−beban sesuai aturan closing yang dipakai layar neraca). Detail layar cek neraca di EOD = Phase 6 / sesi EOD. Leaf PPKA **tidak** di-seed — user buat di Master COA lalu mapping di **Master Kredit** (§0 no.52e); jurnal PPKA memengaruhi Aset (contra) + P/L |
 | 50f | COA — hak & menu | CRUD struktur COA **hanya** lewat menu **Master → Chart of Account** (`MASTER_COA`). Bukan di Setting User. Pembukuan → COA (mockup lama) = **alias lihat** / redirect ke Master, atau diganti fokus Jurnal/GL di Phase 6 |
-| 50g | Master mapping | **Master Teller** (`MASTER_TELLER`) + **Master Kredit** (`MASTER_KREDIT`) — mapping biaya v0.26 + **PPKA 3 leaf v0.27**. Katalog → **§12.14 / §12.15** |
+| 50g | Master mapping | **Master Teller** (`MASTER_TELLER`) + **Master Kredit** (`MASTER_KREDIT`) — mapping biaya v0.26 + **PPKA 3 leaf v0.27** + **amortisasi biaya v0.28**. Katalog → **§12.14 / §12.15** |
 | 51 | Master Teller — ruang lingkup | Menu **Master → Master Teller**. **Per user:** pilih user dulu → set pasangan **COA Debet + COA Kredit** (leaf saja) per jenis transaksi. UI = **satu tabel kompak** (§12.14 C). Tidak ada seed leaf; user bentuk COA di `MASTER_COA` lalu pilih di sini |
 | 51a | Master Teller — baris mapping | **Wajib terisi (fix):** (1) Setoran Tunai Dr+Cr · (2) Setoran Transfer Dr+Cr · (3–6) Pelunasan Dipercepat: **Pokok**, **Bunga**, **Penalty**, **Denda** — masing-masing Dr+Cr. **Reversal:** bukan baris setting — **mirror** mapping Setoran (metode sama dengan setoran yang di-reverse) |
 | 51b | Auto jurnal (umum) | **Ya — otomatis.** Saat transaksi sukses (setoran POST / reversal / pelunasan Setuju / biaya drop, …): sistem baca mapping Master → buat jurnal **Dr = nominal, Cr = nominal** pada leaf yang dipilih. Operator **tidak** isi jurnal manual. Nominal = dari input/hitung transaksi. Sisi Dr/Cr **bebas** (siapa pilih leaf mana = kebijakan user) |
 | 51c | Gate COA belum diatur | Jika mapping yang dibutuhkan **kosong / tidak lengkap** untuk user (teller), jenis biaya (kredit), atau **3 leaf PPKA** → **blok** transaksi / EOD terkait. Pesan UI: **“COA Belum diatur”** (boleh tambah konteks singkat) |
 | 51d | Saldo titipan vs COA | Operasional: nasabah hanya **saldo titipan** per norek. Semua uang nasabah “sangkut” di situ. COA **titipan** = leaf yang user pilih di sisi mapping (biasanya Kredit setoran / Debet reversal) — **bukan** akun terpisah per nasabah |
 | 51e | Siapa boleh ubah Master Teller | User ber-menu `MASTER_TELLER` (arah: SA). Mengubah mapping user lain **boleh**. Mapping yang sudah pernah dipakai jurnal → COA leaf tetap “terpakai” (aturan hapus COA §0 no.50a) |
-| 52 | Master Kredit — ruang lingkup | Menu **Master → Master Kredit**. **Satu set global** (bukan per user / per produk). v0.26 = jenis biaya dinamis + Dr/Cr. **v0.27** = + **blok mapping PPKA fix (3 leaf)**. **Ditunda:** sumber dana dropping (multi-pilih kas/giro/… di form); lawan “kredit yang diberikan” / hybrid aset |
-| 52a | Master Kredit — jenis biaya | Daftar **bisa ditambah**: nama bebas (contoh Provisi / Administrasi / Transaksi / …) + **COA Debet** + **COA Kredit** (leaf). Hapus hanya jika jenis **belum pernah** dipakai di kredit/transaksi. Nama boleh diedit |
-| 52b | Master Kredit — jurnal biaya | Saat **Setuju dropping**: untuk tiap jenis biaya yang ada di form kredit dengan **nominal > 0** → auto jurnal dari mapping global jenis itu + nominal field. Mapping kosong → **blok Setuju** / ajukan drop: **“COA Belum diatur”** |
-| 52c | Master Kredit — UI | Tabel global biaya + **blok Mapping PPKA (fix)** di layar yang sama (§12.15). Kompak satu layar |
+| 52 | Master Kredit — ruang lingkup | Menu **Master → Master Kredit**. **Satu set global** (bukan per user / per produk). v0.26 = jenis biaya dinamis + Dr/Cr. **v0.27** = + **blok mapping PPKA fix (3 leaf)**. **v0.28** = + **Pair 2 amortisasi** bila Pair 1 menyentuh leaf amor. **Ditunda:** sumber dana dropping (multi-pilih kas/giro/… di form); lawan “kredit yang diberikan” / hybrid aset |
+| 52a | Master Kredit — jenis biaya | Daftar **bisa ditambah**: nama bebas (contoh Provisi / Administrasi / Transaksi / …) + **Pair 1: COA Debet + COA Kredit** (leaf). **Tanpa** checkbox amortisasi di baris biaya. Jika **persis satu** sisi Pair 1 = leaf `is_amortisasi` → wajib isi **Pair 2** (Dr+Cr pengakuan per step). Jika **nol** sisi amor → Pair 2 **tidak** muncul (biaya langsung diakui). Jika **keduanya** amor → **tolak simpan**. Hapus hanya jika jenis **belum pernah** dipakai. Nama boleh diedit. Katalog → **§12.15** |
+| 52b | Master Kredit — jurnal biaya | Saat **Setuju dropping**: tiap jenis biaya form dengan nominal **> 0** → jurnal **Pair 1** penuh. Mapping Pair 1 (atau Pair 2 jika mode amor) kosong → **blok**: **“COA Belum diatur”**. Jika Pair 1 mengurangi **saldo titipan** rekening kredit (sisi yang mapping ke leaf titipan / Cr titipan) dan `saldo_titipan < nominal` → **blok drop** + peringatan saldo tidak cukup. Step Pair 2 **tidak** di tanggal drop — mulai JTO baris 1 (bulan depan) |
+| 52c | Master Kredit — UI | Tabel global biaya (Pair 1; Pair 2 muncul kondisional) + **blok Mapping PPKA (fix)** di layar yang sama (§12.15). Kompak satu layar |
 | 52d | Master Kredit — ditunda (non-fix) | (1) Pilih sumber dana dropping (kas khasanah / kas teller / giro / multi COA). (2) Mapping fix “kredit yang diberikan” / piutang vs hybrid. (3) Mapping `AUTO_DEBIT` P/B/D — Phase 6 / sesi menyusul |
 | 52e | Master Kredit — mapping PPKA (Opsi A) | **Tiga dropdown leaf fix** (bukan jenis biaya dinamis): (1) **COA Aset Pencadangan PPKA** · (2) **COA Beban Pencadangan PPKA** · (3) **COA Pendapatan Pemulihan PPKA**. Ketiganya wajib sebelum drop Setuju / EOD PPKA. Engine: target naik → Dr (2) / Cr (1); target turun → Dr (1) / Cr (3). Katalog → **§12.15 G** |
+| 52f | Master Kredit — mapping live | Engine amortisasi / peubahan mode **selalu baca Master Kredit terbaru** (bukan snapshot Setuju untuk COA Pair 1/2). Jika di tengah tenor jenis biaya **berhenti mode amor** sementara `sisa_belum_diamor > 0` → **akui sisa sekaligus** (satu jurnal) agar `Σ jurnal amors + sisa = nominal_awal` tepat. Pelunasan dipercepat: sisa belum diamor diakui sekaligus saat Setuju + jurnal Pair 2 |
 | 53 | PPKA (pencadangan) | **Terkunci v0.27** — dibentuk saat **Setuju drop**; dihitung ulang tiap **EOD** (setelah auto debet + update KOL); jurnal **hanya jika delta ≠ 0**; pelunasan dipercepat Setuju → sesuaikan **segera**. Gate COA: **“COA Belum diatur”**. KOL 3–5 tanpa Σ taksasi → EOD gagal: **“Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan”**. Satu kontrak gagal → **seluruh EOD gagal**. Rumus → **§13.6**; flow → **§5.11** |
+| 54 | Amortisasi biaya kredit | **Terkunci v0.28** — mode dari **flag COA** saja; Pair 1 (drop) + Pair 2 (per JTO); max **1 tingkat**; trigger = **tanggal JTO baris jadwal** di EOD (**bukan** lunas pembayaran / bakidebet); libur: jurnal tetap bertanggal JTO (multi-close Jumat tetap membentuk jurnal Sabtu); pembagi = **tenor**; half-up; step terakhir = sisa; mulai amor = JTO baris 1 (bulan depan). Rumus → **§13.7**; flow → **§5.12**; UI → **§12.15 H** |
 
 ### Catatan ruang lingkup “laporan” & slot mockup
 
@@ -233,7 +235,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 - Bank / kas / rekening perusahaan  
 - **Chart of Account (COA)** — pohon akun 5 level; seed 5 root; CRUD di **Master → Chart of Account** (§5.10 / §12.13)  
 - **Master Teller** — mapping COA Debet/Kredit **per user** untuk setoran / pelunasan (§12.14)  
-- **Master Kredit** — mapping COA Debet/Kredit **global** untuk jenis biaya kredit dinamis (§12.15)  
+- **Master Kredit** — mapping COA Debet/Kredit **global** untuk jenis biaya kredit dinamis + Pair 2 amortisasi + PPKA (§12.15)  
 - **Penomoran** — dikelola di **Setting → Penomoran** (bukan Master): kode tengah nomor kontrak + prefix rekening kredit (lihat §0 no.22–22b; katalog §12.9)
 
 Multi-cabang = update berikutnya (§0 no.36).
@@ -537,28 +539,37 @@ EOD tutup tanggal D:
         — urutan P/B/D = master kolek untuk **KOL kontrak saat ini**
           (KOL dari MAX hari_tunggak **sebelum** langkah 2; belum pour/accrue hari ini)
         — memakai denda **yang sudah ada** di baris
-  (2) HARI TUNGGAK + DENDA
+  (2) AMORTISASI BIAYA KREDIT — §5.12 / §13.7
+        — **tidak** tergantung pembayaran / bakidebet / status PAID baris
+        — untuk tiap kontrak ACTIVE + jenis biaya mode amor dengan sisa > 0:
+            · jika mapping Master **masih** mode amor **dan** D = tgl_jto baris ke-k
+              yang belum pernah dapat step amor → jurnal Pair 2 (nominal step k)
+            · jika mapping Master **sudah non-amor** tapi sisa > 0
+              → jurnal **sisa sekaligus** (penutup) agar total = nominal_awal
+        — JTO jatuh hari libur: jurnal tetap bertanggal **D = tgl_jto**
+          (multi-close Jumat+Sabtu+Minggu: EOD Sabtu tetap buat jurnal tanggal Sabtu)
+  (3) HARI TUNGGAK + DENDA
         — per baris (row-by-row): +1 tunggak / +1 tunggak libur / pour + accrue
           menurut mode JTO + apakah D hari libur — §5.8 B5 / §13.2
         — jika baris jadi PAID di (1) dan masih di wadah libur → skip pour;
           reset hari_tunggak_libur=0; hari_tunggak tetap 0; denda tidak realisasi
-  (3) UPDATE STATUS WAKTU + KOL KONTRAK
+  (4) UPDATE STATUS WAKTU + KOL KONTRAK
         — BEFOREDUE / DUE / OVERDUE (§5.8 B6)
         — KOL kontrak = band MECE dari MAX(hari_tunggak) antar baris belum lunas
-  (4) PPKA (pencadangan) — §5.11 / §13.6
+  (5) PPKA (pencadangan) — §5.11 / §13.6
         — hitung target vs saldo_ppka_tercatat per kontrak ACTIVE
         — jurnal AUTO hanya jika |delta| > 0 (setelah round half-up)
         — gate: mapping 3 leaf PPKA kosong → EOD **gagal** (“COA Belum diatur”)
         — gate: KOL 3–5 tanpa Σ nilai taksasi → EOD **gagal**
           (**“Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan”**)
         — satu kontrak gagal → **seluruh EOD gagal**; tanggal sistem **tidak** maju
-  (5) SNAPSHOT ANGSURAN  — state tiap baris setelah (1)+(2)+(3) (+ PPKA saldo) (§13.2 E)
-  (6) MAJU TANGGAL SISTEM — D → D+1
+  (6) SNAPSHOT ANGSURAN  — state tiap baris setelah (1)…(5) (§13.2 E)
+  (7) MAJU TANGGAL SISTEM — D → D+1
 ```
 
 **Contoh JTO 28 Feb 2026 (hari kerja, mode apa pun):**  
 - Siang 28 Feb: `hari_tunggak = 0`; denda = **0**; status waktu `DUE`; auto debet **boleh**.  
-- EOD tutup 28 Feb: (1) auto debet → (2) `hari_tunggak = 1` + accrue **1×** delta → (3) `OVERDUE` + KOL sesuai band → (4) PPKA → (5) snapshot → (6) sistem = 1 Mar.
+- EOD tutup 28 Feb: (1) auto debet → (2) amortisasi biaya bila JTO baris = 28 Feb → (3) `hari_tunggak = 1` + accrue **1×** delta → (4) `OVERDUE` + KOL → (5) PPKA → (6) snapshot → (7) sistem = 1 Mar.
 
 ##### B3. Aturan auto debet
 
@@ -728,7 +739,7 @@ Event arah (dibangun penuh di **Phase 6**):
 - `TELLER_DEPOSIT` — mapping **Master Teller** user login + metode `TUNAI`\|`TRANSFER`  
 - `TELLER_DEPOSIT_REVERSED` — **mirror** pasangan setoran asal (Dr↔Cr), nominal sama  
 - `EARLY_PAYOFF` / pelunasan — **4 pasangan** (Pokok / Bunga / Penalty / Denda) × nominal komponen masing-masing + event **`PPKA_ADJUST`** jika perlu muntahkan  
-- `LOAN_FEE` / biaya drop — mapping **Master Kredit** per jenis biaya (nominal field)  
+- `LOAN_FEE` / biaya drop — mapping **Master Kredit** Pair 1 (nominal penuh); step Pair 2 = `LOAN_FEE_AMORT` (arah) per JTO (§5.12)  
 - `LOAN_DISBURSED` — **ditunda** mapping sumber dana + piutang (§0 no.52d)  
 - `PPKA_FORM` / `PPKA_ADJUST` — mapping **3 leaf PPKA** Master Kredit (§0 no.52e / §5.11)  
 - `AUTO_DEBIT` — potong titipan → pokok / bunga / denda (**mapping menyusul** Phase 6)  
@@ -779,7 +790,7 @@ Contoh isi user (bukan seed wajib):
 | Nonaktif | **Tidak ada** — yang terpakai permanen; yang belum → hapus saja |
 | Edit kode | **Tidak** setelah create |
 | Edit nama / keterangan | **Boleh** kapan saja |
-| Amortisasi | Checkbox di **parent**; anak mewarisi; flow hitung = sesi nanti |
+| Amortisasi | Checkbox di **parent**; anak mewarisi; **flow biaya kredit terkunci v0.28** (§5.12 / §12.15 H) |
 | Dr/Cr di jurnal | Dari **Master mapping**, bukan sifat root |
 
 #### C. Neraca EOD
@@ -821,7 +832,7 @@ Tidak termasuk di MVP sekarang: neraca/laba-rugi/arus kas sebagai **laporan PDF*
 | Momen | Perilaku |
 |-------|----------|
 | **Setuju dropping** | Bentuk PPKA awal: `target = round_half_up(plafon × %KOL1 / 100)` (KOL awal = 1). Jurnal **tambah** jika target > 0. Mapping 3 leaf kosong → **blok Setuju**: **“COA Belum diatur”** |
-| **Tiap EOD** (langkah 4, setelah auto debet + update KOL) | Hitung ulang semua kontrak `ACTIVE`. Jurnal **hanya jika** `|delta| > 0`. `delta = 0` → **tidak** buat jurnal |
+| **Tiap EOD** (langkah 5, setelah auto debet + amortisasi biaya + update KOL) | Hitung ulang semua kontrak `ACTIVE`. Jurnal **hanya jika** `|delta| > 0`. `delta = 0` → **tidak** buat jurnal |
 | **Pelunasan dipercepat Setuju** | Langsung (tanpa EOD): `target = 0` → muntahkan sisa `saldo_ppka_tercatat` jika > 0 |
 | Setoran teller ke titipan | **Tidak** hitung PPKA (pokok belum potong) |
 
@@ -852,7 +863,49 @@ Setelah jurnal sukses: `saldo_ppka_tercatat ← target_ppka`.
 
 Detail + contoh angka → **§13.6**.
 
-### 5.12 Ditunda — Audit Trail & Laporan
+### 5.12 Amortisasi biaya kredit (`TERKUNCI` v0.28)
+
+> Mode amortisasi **hanya** dari flag COA (parent → anak). Master Kredit **tidak** punya checkbox amortisasi. Mapping & UI → **§12.15 H**. Rumus → **§13.7**.
+
+#### A. Pair mapping
+
+| Pair | Kapan | Isi | Aturan COA |
+|------|-------|-----|------------|
+| **Pair 1** | **Setuju drop** — nominal penuh | COA Debet + COA Kredit | **0** sisi amor = biaya langsung (selesai). **Persis 1** sisi leaf `is_amortisasi` = mode amor → wajib Pair 2. **2** sisi amor = **tolak** |
+| **Pair 2** | Tiap **EOD** saat `D = tgl_jto` baris ke-k (step k) | COA Debet + COA Kredit pengakuan per step | Max **1 tingkat**. Boleh memakai **ulang** leaf amor yang sama dari Pair 1 (contoh Pair 1: X–Y, Pair 2: Y–Z dengan Y = amor). Sisi lain Pair 2 = **non-amor**. **Tidak** boleh leaf amor **baru/berbeda** |
+
+Contoh arah (user bebas Dr/Cr):
+
+| Kasus | Pair 1 (drop) | Pair 2 (per JTO) |
+|-------|---------------|------------------|
+| Pendapatan ditangguhkan (provisi) | Dr (non-amor, mis. beban/titipan) · Cr **Biaya Provisi Amor** | Dr **Biaya Provisi Amor** · Cr Pendapatan Provisi |
+| Beban ditangguhkan | Dr **Biaya XXX Amor** · Cr Titipan (non-amor) | Dr Beban · Cr **Biaya XXX Amor** |
+
+#### B. Trigger & jadwal
+
+| Aturan | Isi |
+|--------|-----|
+| Pemicu step | **Tanggal JTO** baris jadwal angsuran (`tgl_jto` baris k) lewat **EOD** tanggal itu — **bukan** lunas pembayaran / clear pokok-bunga-denda / pengurangan bakidebet |
+| Mulai | Jurnal Pair 1 saat **Setuju drop** (hari ini). Step Pair 2 **pertama** = JTO **baris 1** (jadwal / amortisasi mulai **bulan depan**) — **tidak** ada step amor di tanggal drop |
+| Jumlah step | = **tenor** (`n` bulan) — satu step per baris jadwal |
+| Hari libur | Jika JTO = Sabtu libur: jurnal amor **tetap** tanggal Sabtu. Multi-close Jumat→Sabtu→Minggu di hari Jumat: EOD Sabtu tetap membentuk jurnal bertanggal Sabtu |
+| Independen | Beberapa jenis biaya di kontrak yang sama boleh campur amor / non-amor; COA **tidak** saling terkait |
+
+#### C. Mapping live & peubahan Master
+
+- Engine **selalu baca Master Kredit terbaru** (COA Pair 1/2 + apakah masih mode amor).  
+- Jika di tengah jalan jenis biaya **berhenti mode amor** (`sisa_belum_diamor > 0`): pada EOD berikutnya → **satu jurnal penutup** = sisa, supaya `Σ step + penutup = nominal_awal` (tepat, termasuk setelah half-up).  
+- **Pelunasan dipercepat Setuju:** sisa belum diamor diakui **sekaligus** + jurnal Pair 2 (live) di momen yang sama (bersama muntahkan PPKA).
+
+#### D. Gate saldo titipan
+
+Jika Pair 1 pada Setuju drop **mengurangi** saldo titipan rekening kredit itu dan `saldo_titipan < nominal_biaya` → **blok** Setuju/drop. Pesan arah: **“Saldo titipan tidak mencukupi untuk biaya kredit.”** (+ boleh sebut jenis/nominal).
+
+#### E. Penyimpanan arah (implementasi)
+
+Per jenis biaya per kontrak: `nominal_awal`, `tenor`, `jumlah_step_sudah`, `sisa_belum_diamor`, `baris_jto_terakhir_amor` (anti dobel). COA step = live Master saat EOD.
+
+### 5.13 Ditunda — Audit Trail & Laporan
 
 | Ditunda | Keterangan |
 |---------|------------|
@@ -887,8 +940,11 @@ master/        organization_unit / pusat (seed satu pusat — bukan multi-cabang
                kolektibilitas_bands      — Phase 4B (§12.12): KOL1..KOL5 tetap; hari_min/hari_max MECE;
                                            ppka_pct; urutan_pemotongan P/B/D per KOL (global)
                master_teller_coa_maps    — Phase 6 (§12.14): per user; mapping_code; coa_debit/credit leaf
-               master_kredit_coa_maps    — Phase 6 (§12.15): jenis biaya dinamis + Dr/Cr
+               master_kredit_coa_maps    — Phase 6 (§12.15): jenis biaya dinamis + Pair 1 Dr/Cr
+                                           + Pair 2 Dr/Cr (nullable; wajib jika mode amor)
                master_kredit_ppka_coa    — Phase 6 / v0.27 (§12.15 G): singleton global;
+               loan_fee_amort_states     — Phase 6 / v0.28 (§5.12): per kontrak × jenis biaya;
+                                           nominal_awal; tenor; step_sudah; sisa; last_jto_row
                                            coa_aset_pencadangan_id; coa_beban_pencadangan_id;
                                            coa_pendapatan_pemulihan_id (ketiga leaf)
 
@@ -1118,9 +1174,10 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Peringatan nasabah bermasalah (fitur tambahan)  
 - Penanganan **sisa titipan** setelah `PAID_OFF` (refund / jurnal) — note §5.8 D  
 - Pixel UI breakdown pelunasan (layout jadwal) — diperjelas kemudian  
-- **Amortisasi** — flag parent sudah ada; flow hitung = sesi nanti  
 
-**Sudah dikunci v0.27:** **PPKA (pencadangan)** — bentuk saat Setuju drop; EOD langkah (4) setelah KOL; `target` vs `saldo_ppka_tercatat`; jurnal hanya delta ≠ 0; KOL1–2 = baki×%; KOL3–5 = (baki−ΣT×80%)×% atau muntahkan jika haircut ≥ baki; pelunasan muntahkan segera; Master Kredit **3 leaf fix** (Opsi A); gate **“COA Belum diatur”** + pesan taksasi; seluruh EOD gagal jika satu kontrak gagal. Katalog §5.11 / §12.15 G / §13.6.
+**Sudah dikunci v0.28:** **Amortisasi biaya kredit** — mode dari flag COA saja; Pair 1 (drop) + Pair 2 (per JTO); max 1 tingkat (boleh ulang leaf amor Y: X–Y / Y–Z); trigger = tanggal JTO di EOD (**bukan** lunas bayar); libur tetap jurnal bertanggal JTO; mulai amor bulan depan; half-up + step terakhir = sisa; mapping **live**; stop amor / pelunasan → akui sisa; gate titipan. Katalog §5.12 / §12.15 H / §13.7.
+
+**Sudah dikunci v0.27:** **PPKA (pencadangan)** — bentuk saat Setuju drop; EOD langkah (5) setelah KOL; `target` vs `saldo_ppka_tercatat`; jurnal hanya delta ≠ 0; KOL1–2 = baki×%; KOL3–5 = (baki−ΣT×80%)×% atau muntahkan jika haircut ≥ baki; pelunasan muntahkan segera; Master Kredit **3 leaf fix** (Opsi A); gate **“COA Belum diatur”** + pesan taksasi; seluruh EOD gagal jika satu kontrak gagal. Katalog §5.11 / §12.15 G / §13.6.
 
 **Sudah dikunci v0.26:** **Master Teller** (per user; setoran TUNAI/TRANSFER + pelunasan P/B/Penalty/Denda; reversal = mirror; auto jurnal; gate “COA Belum diatur”) + **Master Kredit** (global; jenis biaya dinamis + Dr/Cr; sumber dana drop ditunda; **+ PPKA mapping di v0.27**). Katalog §12.14 / §12.15.
 
@@ -2079,7 +2136,7 @@ Menu **Master → Chart of Account** (`MASTER_COA`). Satu-satunya tempat **CRUD 
 | Level | 1…5; root = 1; leaf = 5 | `TERKUNCI` |
 | Parent | Wajib untuk level ≥ 2; harus level = current−1 | `TERKUNCI` |
 | Is header / leaf | Level 1–4 = header (tidak postable); level 5 = leaf (postable) | `TERKUNCI` |
-| ☐ Amortisasi | Hanya di **parent** (arah: level 2–4); jika true → semua anak mewarisi | `TERKUNCI` flag; flow = nanti |
+| ☐ Amortisasi | Hanya di **parent** (arah: level 2–4); jika true → semua anak mewarisi | `TERKUNCI` flag; flow biaya = **§5.12 / §12.15 H** v0.28 |
 | Terpakai | Set `true` permanen saat pertama kali masuk jurnal **atau** mapping Master | `TERKUNCI` |
 
 #### B. Root seed (wajib ada)
@@ -2128,7 +2185,7 @@ Mapping Debet/Kredit **bukan** di layar ini → **Master Teller** (§12.14) / **
 #### F. Belum di layar ini
 
 - Saldo berjalan per COA (itu GL / neraca Phase 6)  
-- Flow amortisasi (flag parent sudah ada; hitung = sesi nanti)  
+- (Flow amortisasi biaya kredit → **Master Kredit** §12.15 H / engine §5.12 — bukan di layar COA)  
 
 ---
 
@@ -2219,21 +2276,25 @@ Unique `(user_id, mapping_code)`.
 
 ---
 
-### 12.15 Master → Master Kredit — katalog v0.26 + PPKA v0.27
+### 12.15 Master → Master Kredit — katalog v0.26 + PPKA v0.27 + amortisasi v0.28
 
-Menu **Master → Master Kredit** (`MASTER_KREDIT`). Mapping COA **global** untuk **jenis biaya kredit** (dinamis) + **blok Mapping PPKA fix (3 leaf)**.
+Menu **Master → Master Kredit** (`MASTER_KREDIT`). Mapping COA **global** untuk **jenis biaya kredit** (dinamis + Pair 2 amortisasi) + **blok Mapping PPKA fix (3 leaf)**.
 
 #### A. Model
 
 | Aturan | Isi | Status |
 |--------|-----|--------|
 | Granularitas | **Satu set global** (bukan per user / per produk) | `TERKUNCI` |
-| Isi | (1) Daftar jenis biaya: **nama** + **COA Debet** + **COA Kredit** (leaf); (2) **Mapping PPKA** 3 leaf fix | `TERKUNCI` |
+| Isi | (1) Daftar jenis biaya: nama + Pair 1 Dr/Cr (+ Pair 2 jika mode amor); (2) **Mapping PPKA** 3 leaf fix | `TERKUNCI` v0.28 |
 | Tambah | User boleh **Tambah biaya** — nama bebas | `TERKUNCI` |
 | Hapus | Hanya jika jenis **belum pernah** dipakai di kredit/transaksi | `TERKUNCI` |
 | Seed | **Tidak** wajib seed jenis; contoh Provisi/Admin/Transaksi = user buat sendiri | `TERKUNCI` |
-| Auto jurnal biaya | Saat **Setuju dropping**, tiap biaya form dengan nominal **> 0** → jurnal dari mapping jenis itu | `TERKUNCI` |
-| Gate biaya | Jenis terpakai di form + mapping Dr/Cr kosong → blok **“COA Belum diatur”** | `TERKUNCI` |
+| Mode amor | **Tanpa** checkbox di baris biaya — ditentukan **flag COA** Pair 1 | `TERKUNCI` v0.28 |
+| Auto jurnal Pair 1 | Saat **Setuju dropping**, tiap biaya form nominal **> 0** → jurnal Pair 1 penuh | `TERKUNCI` |
+| Auto jurnal Pair 2 | EOD tanggal = JTO baris ke-k → step amortisasi (§5.12) | `TERKUNCI` v0.28 |
+| Mapping | **Live** — EOD/pelunasan baca Master terbaru (§0 no.52f) | `TERKUNCI` v0.28 |
+| Gate biaya | Mapping Pair 1 (dan Pair 2 jika amor) kosong → **“COA Belum diatur”** | `TERKUNCI` |
+| Gate titipan | Pair 1 kurangi titipan & saldo kurang → blok + **“Saldo titipan tidak mencukupi untuk biaya kredit.”** | `TERKUNCI` v0.28 |
 | Gate PPKA | Ketiga leaf PPKA kosong/parsial → blok Setuju drop / EOD: **“COA Belum diatur”** | `TERKUNCI` v0.27 |
 
 #### B. Field per jenis biaya
@@ -2241,22 +2302,29 @@ Menu **Master → Master Kredit** (`MASTER_KREDIT`). Mapping COA **global** untu
 | Field | Aturan | Status |
 |-------|--------|--------|
 | Nama | Wajib; unik (case-insensitive arah) | `TERKUNCI` |
-| COA Debet | Leaf; wajib sebelum transaksi memakai jenis ini | `TERKUNCI` |
-| COA Kredit | Leaf; wajib sebelum transaksi memakai jenis ini | `TERKUNCI` |
+| Pair 1 — COA Debet | Leaf; wajib | `TERKUNCI` |
+| Pair 1 — COA Kredit | Leaf; wajib | `TERKUNCI` |
+| Pair 2 — COA Debet | Leaf; **wajib jika** Pair 1 punya persis 1 sisi amor | `TERKUNCI` v0.28 |
+| Pair 2 — COA Kredit | Leaf; **wajib jika** mode amor | `TERKUNCI` v0.28 |
+| Validasi Pair 1 | 0 amor OK; 1 amor → tampil Pair 2; 2 amor → **tolak simpan** | `TERKUNCI` v0.28 |
+| Validasi Pair 2 | Max 1 tingkat: boleh **ulang** leaf amor yang sama dari Pair 1; sisi lain **non-amor**; tolak leaf amor **berbeda** | `TERKUNCI` v0.28 |
 | Terpakai | `true` permanen setelah pertama kali masuk jurnal **atau** tersimpan di form kredit ter-post | `TERKUNCI` arah |
 
 #### C. UI (kompak — terkunci arah)
 
 ```
 Master Kredit (global)
-─────────────────────────────────────────────
-Nama biaya              COA Debet        COA Kredit      Aksi
-─────────────────────────────────────────────────────────────
-Provisi                 [ leaf ▼ ]       [ leaf ▼ ]      [Hapus]
-Administrasi            [ leaf ▼ ]       [ leaf ▼ ]      [Hapus]
+─────────────────────────────────────────────────────────────────────────
+Nama biaya     Pair 1 Debet      Pair 1 Kredit     Aksi
+─────────────────────────────────────────────────────────────────────────
+Provisi        [ leaf ▼ ]        [ leaf ▼ amor ]   [Hapus]
+  └─ Pair 2 (pengakuan per JTO) — muncul karena Pair 1 Kredit = amortisasi
+               Debet [ Biaya Provisi Amor ▼ ]   Kredit [ Pendapatan Provisi ▼ ]
+Administrasi   [ leaf ▼ ]        [ leaf ▼ ]        [Hapus]
+               (tanpa Pair 2 — kedua sisi non-amor)
 [+ Tambah biaya]
 
-── Mapping PPKA (fix) ──────────────────────────────────────
+── Mapping PPKA (fix) ──────────────────────────────────────────────────
 COA Aset Pencadangan PPKA        [ leaf ▼ ]
 COA Beban Pencadangan PPKA       [ leaf ▼ ]
 COA Pendapatan Pemulihan PPKA    [ leaf ▼ ]
@@ -2272,7 +2340,7 @@ COA Pendapatan Pemulihan PPKA    [ leaf ▼ ]
 - Form kredit / dropping memakai daftar jenis dari Master Kredit (pilih jenis + isi nominal).  
 - Field admin/provisi lama (§0 no.33) → **arah:** diganti/diperluas jadi baris dinamis dari master ini (detail binding form = saat coding Phase 3/6; rumus angsuran tetap tidak berubah).  
 - Nominal 0 / jenis tidak dipilih → tidak jurnal.  
-- **Setuju drop** juga gate **3 leaf PPKA** lengkap + membentuk PPKA awal (§5.11).
+- **Setuju drop** juga gate **3 leaf PPKA** lengkap + membentuk PPKA awal (§5.11) + jurnal Pair 1 biaya + cek saldo titipan bila applicable.
 
 #### E. Ditunda (bukan di layar fix)
 
@@ -2286,7 +2354,10 @@ COA Pendapatan Pemulihan PPKA    [ leaf ▼ ]
 
 - Sukses simpan: “Master Kredit berhasil disimpan.”  
 - Hapus terpakai: “Jenis biaya sudah pernah dipakai, tidak dapat dihapus.”  
-- Gate: **“COA Belum diatur”**
+- Gate COA: **“COA Belum diatur”**  
+- Pair 1 dua sisi amor: “Hanya satu COA amortisasi yang diizinkan per jenis biaya.” (arah)  
+- Pair 2 leaf amor berbeda: “Amortisasi maksimal satu tingkat.” (arah)  
+- Saldo titipan kurang: **“Saldo titipan tidak mencukupi untuk biaya kredit.”**
 
 #### G. Mapping PPKA — Opsi A (`TERKUNCI` v0.27)
 
@@ -2305,6 +2376,18 @@ COA Pendapatan Pemulihan PPKA    [ leaf ▼ ]
 
 Simpan Master Kredit: ketiga leaf PPKA **boleh** masih kosong (draft), tetapi **Setuju drop** dan **EOD** wajib lengkap. Leaf yang dipilih → flag terpakai COA permanen saat pertama jurnal/mapping tersimpan (ikuti aturan §0 no.50a).
 
+#### H. Amortisasi biaya — Pair 1 / Pair 2 (`TERKUNCI` v0.28)
+
+Flow engine → **§5.12**. Rumus → **§13.7**.
+
+| Topik | Aturan |
+|-------|--------|
+| Siapa menguasai mode | **Flag COA** saja (parent Master COA) |
+| Pair 1 | Jurnal penuh saat Setuju drop |
+| Pair 2 | Muncul di UI hanya jika Pair 1 punya 1 sisi amor; jurnal per JTO |
+| Contoh X–Y / Y–Z | Pair 1: X (non) + Y (amor); Pair 2: Y (amor sama) + Z (non) |
+| Live Master | Ubah mapping → EOD berikutnya ikut; stop amor → akui sisa sekaligus (total tetap `nominal_awal`) |
+| Bukan trigger | Lunas pembayaran baris / clear P+B+D / bakidebet — **jangan** dipakai |
 ---
 
 ## 13. Rumus flat & denda (flat v0.6; pembulatan v0.9; denda v0.22)
@@ -2559,31 +2642,72 @@ Asumsi: KOL1=1%, KOL2=2%, KOL3=5%. Plafon awal 100.000.000.
 
 Ikuti **§13.4** half-up ke Rupiah penuh pada `target` (dan nominal jurnal = `|delta|` setelah itu).
 
+### 13.7 Amortisasi biaya kredit — rumus (`TERKUNCI` v0.28)
+
+Flow → **§5.12**. Mapping → **§12.15 H**.
+
+#### A. Variabel
+
+| Simbol | Arti |
+|--------|------|
+| `F` | `nominal_awal` biaya pada kontrak (saat Setuju drop) |
+| `n` | Tenor kontrak (bulan) = jumlah step |
+| `k` | Indeks step 1…n (mengikuti baris jadwal ke-k) |
+| `step_k` | Nominal jurnal Pair 2 pada step k |
+| `sudah` | `Σ step_1…step_{k−1}` (setelah half-up masing-masing) |
+| `sisa` | `F − sudah` |
+
+#### B. Nominal per step
+
+```
+jika k < n:
+    step_k = round_half_up(F / n)
+jika k = n:          // atau jurnal penutup (stop amor / pelunasan)
+    step_k = F − Σ step_1…step_{n−1}
+             // = sisa agar total tepat F (boleh beda dari round(F/n))
+```
+
+**Contoh:** `F = 1.000.000`, `n = 12`  
+`round_half_up(1.000.000/12) = 83.333` → 11× = 916.663 → step ke-12 = **83.337**.
+
+#### C. Kapan dihitung
+
+| Momen | Nominal |
+|-------|---------|
+| Setuju drop | Pair 1 = **F** penuh (bukan step) |
+| EOD `D = tgl_jto` baris k (masih mode amor) | Pair 2 = `step_k` |
+| Master jadi non-amor / pelunasan Setuju | Pair 2 = **sisa** sekaligus |
+
+#### D. Pembulatan
+
+Half-up ke Rupiah penuh (§13.4). **Invariant:** `Σ semua jurnal Pair 2 (step + penutup) = F` tepat.
+
 ---
 
-## 14. Sanity check draft v0.27 (siap handoff dokumen)
+## 14. Sanity check draft v0.28 (siap handoff dokumen)
 
-Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.27 koheren** untuk otorisasi + limit + reversal + penomoran + rekening + setoran + auto debet + JTO/libur/kolek + pelunasan + **COA master** + **Master Teller / Master Kredit** + **PPKA (flow + rumus + mapping 3 leaf)** — **sumber dana drop / AUTO_DEBIT mapping / UI EOD multi-close / detail UI Collection JTO** menyusul — **coding belum mulai** sampai diminta.
+Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.28 koheren** untuk otorisasi + limit + reversal + penomoran + rekening + setoran + auto debet + JTO/libur/kolek + pelunasan + **COA master** + **Master Teller / Master Kredit** + **PPKA** + **amortisasi biaya kredit** — **sumber dana drop / AUTO_DEBIT mapping / UI EOD multi-close / detail UI Collection JTO** menyusul — **coding belum mulai** sampai diminta.
 
 ### 14.1 Yang sudah koheren
 
 | Area | Cek |
 |------|-----|
-| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi → jadwal → teller/**saldo titipan**/reversal/**pelunasan** → EOD(auto debet+tunggak+denda+kolek+**PPKA**) → collection → accounting. Agunan paralel/boleh nanti. |
+| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi → jadwal → teller/**saldo titipan**/reversal/**pelunasan** → EOD(auto debet+**amortisasi biaya**+tunggak+denda+kolek+**PPKA**) → collection → accounting. Agunan paralel/boleh nanti. |
 | Produk | Kendaraan + flat p.a. + tenor bulan. |
 | Nasabah | Perorangan, wizard 4 step; **1 nasabah : banyak kredit**. |
 | Agunan | §12.3; **1 kredit : banyak agunan**; tanpa GPS; bukan syarat dropping; **Σ taksasi** dipakai PPKA KOL 3–5. |
 | Otorisasi | Window pilih tukang otor; Setuju/Tolak/**Revisi**; HAK ≠ menu; Limit User; dropping & **pelunasan** tanpa limit. |
 | Jadwal tanggal | Hari anniversary JT pertama + **clamp akhir bulan** (§12.7 C). |
 | Penomoran | `{KODE}` bebas + `{PREFIX}` **digit saja** (seed `01`); kunci setelah nomor pertama. |
-| Teller 4A | Lookup rekening → TUNAI/TRANSFER + keterangan + tanggal **sistem** → **saldo titipan**; Reversal tanggal sistem; **Pelunasan dipercepat** + muntahkan PPKA. |
-| Auto debet / tunggak / denda / kolek | EOD: auto debet (urutan **KOL**) → tunggak/pour/denda → update KOL; mode JTO + hari libur; snapshot thresh/mode saja; §5.8 B / §12.10–12.12 / §13.2. |
-| **PPKA** | §5.11 / §13.6; mapping 3 leaf Master Kredit; EOD langkah (4); gate COA + taksasi KOL3–5; jurnal hanya delta ≠ 0 |
-| Pelunasan | Master global mode+penalty; selalu otor; Setuju → `PAID_OFF` langsung + PPKA; rumus `n`/`N` **terkunci** §13.5 |
-| COA + mapping | Struktur §12.13; **Master Teller** per user §12.14; **Master Kredit** biaya + **PPKA** §12.15; auto jurnal; gate **“COA Belum diatur”** |
+| Teller 4A | Lookup rekening → TUNAI/TRANSFER + keterangan + tanggal **sistem** → **saldo titipan**; Reversal tanggal sistem; **Pelunasan dipercepat** + muntahkan PPKA + sisa amor. |
+| Auto debet / tunggak / denda / kolek | EOD: auto debet (urutan **KOL**) → **amortisasi biaya (JTO)** → tunggak/pour/denda → update KOL; mode JTO + hari libur; snapshot thresh/mode saja; §5.8 B / §12.10–12.12 / §13.2. |
+| **Amortisasi biaya** | §5.12 / §12.15 H / §13.7; Pair 1+2; trigger JTO; live Master; max 1 tingkat |
+| **PPKA** | §5.11 / §13.6; mapping 3 leaf Master Kredit; EOD langkah (5); gate COA + taksasi KOL3–5; jurnal hanya delta ≠ 0 |
+| Pelunasan | Master global mode+penalty; selalu otor; Setuju → `PAID_OFF` langsung + PPKA + sisa amor; rumus `n`/`N` **terkunci** §13.5 |
+| COA + mapping | Struktur §12.13; **Master Teller** per user §12.14; **Master Kredit** biaya + Pair 2 amor + **PPKA** §12.15; auto jurnal; gate **“COA Belum diatur”** |
 | Tanggal sistem | EOD manual; multi-close; gagal = tanggal tetap; aturan libur terkunci; UI beruntun menyusul. |
 | Stack / UI | Satu pusat; monorepo; session cookie; Ant Design; MotoKredit; §7. |
-| Phase | 1→2→3→4A→4B (EOD+tunggak+kolek+PPKA)→5 Collection→6; sumber dana drop & UI EOD menyusul. |
+| Phase | 1→2→3→4A→4B (EOD+amor+tunggak+kolek+PPKA)→5 Collection→6; sumber dana drop & UI EOD menyusul. |
 
 ### 14.2 Utang ringan (non-blocker)
 
@@ -2592,7 +2716,6 @@ Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.27 koheren**
 | 1 | Pixel panel 3-tombol di login tukang otor | Diperjelas kemudian (§0 no.11i) |
 | 2 | UI EOD multi-close beruntun (1 klik + progress per hari) | Sesi EOD (§0 no.43) |
 | 3a | Sumber dana dropping + piutang/hybrid + `AUTO_DEBIT` mapping | §0 no.52d — sesi berikutnya |
-| 3b | Flow **amortisasi** (flag parent sudah ada) | Sesi amortisasi nanti |
 | 4 | Detail flow UI layar Collection JTO | Menyusul Phase 5 |
 | 5 | Histori Pengaturan | Note terakhir (§0 no.49) |
 | 6 | Binding form kredit ↔ jenis biaya Master Kredit (pixel) | Saat coding Phase 3/6 |
@@ -2609,24 +2732,27 @@ SA login → Setting Penomoran + Master Parameter
    → Pengaturan Auto Debet + Pengaturan JTO + Hari Libur + Kolektibilitas
    → Pengaturan Pelunasan Dipercepat (mode + penalty %)
 → buat user + menu + HAK + Limit User
+→ Master COA (flag amortisasi parent) + Master Teller + Master Kredit (biaya ± Pair 2 + PPKA)
 → [Phase 2] nasabah
 → [Phase 3] kredit → Dropping → Setuju
-   → ACTIVE + no. kontrak + rekening + jadwal + snapshot thresh/mode + KOL=1 + PPKA awal
+   → ACTIVE + no. kontrak + rekening + jadwal + snapshot thresh/mode + KOL=1
+   → PPKA awal + jurnal Pair 1 biaya (amor mulai JTO baris 1)
 → [Phase 4A] Teller setoran → saldo titipan naik; reversal OK
-→ [Phase 4A] Pelunasan dipercepat (bila saldo cukup) → otor → PAID_OFF + muntahkan PPKA
+→ [Phase 4A] Pelunasan dipercepat (bila saldo cukup) → otor → PAID_OFF + muntahkan PPKA + sisa amor
 → [Phase 4B] EOD tutup tanggal D
-   → auto debet (urutan KOL) → tunggak/pour/denda → update KOL → PPKA → snapshot → D+1
+   → auto debet → amortisasi biaya (jika D=JTO) → tunggak/pour/denda → update KOL → PPKA → snapshot → D+1
 ```
 
 ### 14.4 Rekomendasi untuk agent berikutnya
 
-1. Sumber kebenaran: **dokumen ini (v0.27)** + overview sync.  
+1. Sumber kebenaran: **dokumen ini (v0.28)** + overview sync.  
 2. **Jangan code** sampai user minta scaffold Phase 1 eksplisit.  
-3. Phase 1–4A tetap; Phase 4B ikut §5.8 B / §12.10–12.12 / §13.2 + **PPKA §5.11/§13.6**; Phase 6 COA + mapping ikut §5.10 / §12.13–12.15.  
+3. Phase 1–4A tetap; Phase 4B ikut §5.8 B / §12.10–12.12 / §13.2 + **PPKA §5.11/§13.6** + **amortisasi §5.12/§13.7**; Phase 6 COA + mapping ikut §5.10 / §12.13–12.15.  
 4. Sesi dokumen berikutnya: **sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping** — atau UI Collection JTO.  
 5. Coding Phase 1 (saat diminta): seed HAK pelunasan + menu terkait + slot menu `MASTER_TELLER` / `MASTER_KREDIT`; **jangan** bangun pohon COA penuh di Phase 1 (seed root COA = Phase 6 / saat `MASTER_COA`).  
 6. Jangan bangun KPI home / fitur Laporan / GPS / hard-validasi.  
 7. Jangan buat file MD menu terpisah.  
+8. **Jangan** mengaitkan amortisasi biaya ke lunas pembayaran baris — trigger = **JTO** saja.  
 
 ---
 
@@ -2662,3 +2788,4 @@ SA login → Setting Penomoran + Master Parameter
 | 0.25 | 2026-09-25 | **COA / Chart of Account:** root `100000 ASET`…`500000 BEBAN` terkunci; 5 level wajib; hanya leaf postable; seed hanya root; hapus hanya belum terpakai; nama+ket boleh edit; amortisasi = flag parent; Dr/Cr di Master mapping (bukan sifat root); neraca `A=K+M`; UI tree 2 panel; menu `MASTER_COA`; §0 no.50–50g / §5.10 / §7 / §12.13 / §14 + overview. **Master Teller/Kredit** menyusul |
 | 0.26 | 2026-09-25 | **Master Teller + Master Kredit:** Teller **per user** (Setoran TUNAI/TRANSFER + Pelunasan Pokok/Bunga/Penalty/Denda; Reversal = mirror); Kredit **global** jenis biaya dinamis + Dr/Cr; auto jurnal; gate **“COA Belum diatur”**; sumber dana drop / piutang hybrid ditunda; menu `MASTER_TELLER` / `MASTER_KREDIT`; §0 no.51–52d / §5.10 / §7 / §12.14–12.15 / §14 + overview |
 | 0.27 | 2026-09-25 | **PPKA (pencadangan) terkunci:** bentuk saat Setuju drop; EOD langkah (4) setelah KOL; `target` vs `saldo_ppka_tercatat`; jurnal hanya delta ≠ 0; KOL1–2 = baki×%; KOL3–5 = (baki−ΣT×80%)×% atau target 0 jika haircut ≥ baki; Σ taksasi semua agunan; pelunasan muntahkan segera; Master Kredit **3 leaf fix** (Opsi A); gate COA generik + pesan taksasi; EOD gagal global; half-up; §0 no.52e–53 / §5.8 B / §5.11 / §12.12 / §12.15 G / §13.6 / §14 + overview |
+| 0.28 | 2026-09-25 | **Amortisasi biaya kredit terkunci:** mode dari flag COA saja (tanpa checkbox Master Kredit); Pair 1 drop + Pair 2 per JTO; max 1 tingkat (X–Y / Y–Z); trigger = tanggal JTO EOD (**bukan** lunas bayar); libur tetap jurnal bertanggal JTO; mulai amor bulan depan; half-up + step terakhir = sisa; mapping **live** (stop amor → akui sisa; total = F); pelunasan akui sisa; gate titipan; EOD langkah (2) amor lalu renumber PPKA jadi (5); §0 no.50b/52a–52f/54 / §5.8 B2 / §5.12 / §12.13 / §12.15 H / §13.7 / §14 + overview |
