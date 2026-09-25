@@ -1,8 +1,8 @@
 # Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
 
-> **Status:** Draft **v0.21** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 24 September 2026  
-> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + sanity check handoff  
+> **Status:** Draft **v0.22** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 25 September 2026  
+> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + sanity check handoff  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit** (folder repo boleh Alfredo)  
@@ -37,7 +37,7 @@
 | 11i | Otorisasi — detail di sisi tukang otor | Pixel/layout lengkap 3-tombol **akan diperjelas lagi**. Yang sudah pasti: **semua detail input** (setoran / reversal teller **atau** data drop kredit) harus **jelas terbaca** agar otor bisa cek ulang sebelum putusan |
 | 11j | Otorisasi — Keterangan Otorisasi (UI draft) | Format tampil (hanya **putusan terakhir**): `Keterangan Otorisasi : {Nama} {Aksi} {teks}` — contoh: `Alfredo Revisi Tidak menggunakan sepatu`. Setelah setoran Setuju: “Disetujui oleh…” + keterangan di **detail histori setoran** saja |
 | 12 | Akses | **Menu-based** (tanpa RBAC) + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`) + **Setting Limit User** (limit teller, limit reversal; SA juga diisi). SA punya semua menu + semua hak; **tidak boleh** nonaktif/hapus |
-| 13 | Collection | **Ada di MVP** — layar kerja JTO / DPD / PTP (bukan laporan PDF) |
+| 13 | Collection | **Ada di MVP** — layar kerja **JTO / Kolek / PTP** (bukan laporan PDF). Engine hari tunggak + kolek = **Phase 4B**; layar Collection = **Phase 5**. Detail UI flow JTO menyusul setelah § ini. Peringatan nasabah bermasalah = **nanti** |
 | 14 | Accounting | **Arah MVP ada** (COA / jurnal / GL) — **tanpa laporan keuangan / generate PDF** untuk sekarang |
 | 15 | Menu Laporan & home dashboard angka | **Fitur** laporan + **KPI/angka di home** = **ditunda** (termasuk PDF laporan). **Slot sidebar** Laporan / Notifikasi / Log Aktivitas / Bantuan **boleh tampil** ala mockup sebagai **“Segera hadir”** (bukan fitur jalan) |
 | 16 | Audit Trail (modul) | **Paling akhir** — ditunda. Snapshot otorisasi **tetap ada**. Slot menu Log Aktivitas = Segera hadir dulu |
@@ -54,12 +54,12 @@
 | 25 | Urutan kerja input | **Wajib di awal:** **Nasabah** → **Kredit** (saat input kredit: **pilih nasabah mana**). Lalu **Dropping/otorisasi**. **Agunan boleh nanti** (sebelum atau sesudah drop), tapi saat input: **pilih kredit mana**. Overview kredit menampilkan nasabah + daftar agunan |
 | 26 | Field / relasi agunan | Katalog **§12.3**. **Bukan** syarat dropping. Kardinalitas: **1 kredit : banyak agunan** (setiap agunan milik tepat satu kredit — **bukan** N:N). Agunan tidak boleh tanpa kredit |
 | 27 | Rumus flat | Lihat **§13**. Pokok = plafon/tenor; bunga/bulan = plafon × (% p.a.) / 12 |
-| 28 | Denda | **% per hari** (`thresh_denda`, seed **0,5%**) dari **dasar** sesuai **mode denda** (3 opsi SA); tiap EOD **akumulasi** (tambah delta 1 hari): `denda += round(dasar × thresh/100)` — **bukan** timpa `× hari_telat`. Dasar dihitung **setelah** auto debet. Hari JTO: denda **0** (auto debet boleh). Accrue mulai setelah EOD hari JTO. Stop generate sesuai mode; sisa denda tetap bisa dipotong. Snapshot `%` + mode di rekening saat Setuju. **Snapshot angsuran post-EOD** (per baris) untuk preview backdate. Lihat **§13.2–13.3 + §5.8 B** |
+| 28 | Denda | **% per hari** (`thresh_denda`, seed **0,5%**) dari **dasar** sesuai **mode denda** (3 opsi SA); tiap EOD **akumulasi** (tambah delta): `denda += n × round(dasar × thresh/100)` — **bukan** timpa. `n` biasanya **1**; saat **pour** mode wadah libur `n = 1 + hari_tunggak_libur`. Dasar **setelah** auto debet. Hari JTO (`hari_tunggak = 0`): denda **0** (auto debet boleh). Stop generate sesuai mode; sisa denda tetap bisa dipotong. Snapshot **`%` + mode** di rekening saat Setuju (**bukan** urutan P/B/D). Snapshot angsuran post-EOD. Lihat **§13.2–13.3 + §5.8 B** |
 | 29 | LTV (Loan-to-Value) | Hitung bila ada agunan ter-link: `Plafon / Σ Nilai Taksasi agunan × 100%` (arah). **Peringatan** jika > 90% — **bukan** hard-block. Tanpa agunan → LTV kosong/tidak dihitung. Hard-validasi menyusul |
 | 30 | Status setelah Setuju / Tolak | **Setuju** → status kredit **`ACTIVE`** (label UI: **Setuju** / **Aktif** operasional). **Tolak** → status kredit **`DITOLAK`** (label UI: **Tolak**) — terminal untuk kredit itu. **Tidak** memakai `DROPPED` / `DISBURSED`. “Pencairan/dropping” = momen Setuju + event accounting Phase 6 |
 | 31 | Preview jadwal di form Kredit | **MVP:** preview hitung flat (pokok/bunga/total + tanggal dari JT pertama) — **read-only, tidak persist**. Baris `installment_schedules` nyata hanya saat **Setuju** |
 | 31a | Tanggal jatuh tempo jadwal | **Hari anniversary** dari Tanggal Mulai / JT pertama + **clamp ke akhir bulan** (bukan pukul maju). Hari acuan tetap dari tanggal mulai; jika hari itu tidak ada di bulan target → **hari terakhir bulan itu**. Contoh & algoritma → **§12.7 C** |
-| 31b | Alokasi ke jadwal (auto debet) | Bukan saat setor teller. Auto debet = **satu langkah di dalam EOD** (bukan menu/job terpisah; **tidak ada** auto debet manual). Sumber = **saldo titipan**. Prioritas baris: **OVERDUE → DUE tanggal sistem**. **Jangan** potong `FUTURE`. Urutan komponen per baris = **snapshot** kombinasi P/B/D saat Setuju (bukan hardcode P→B→D). Saldo kurang → `PARTIAL`. Katalog → **§5.8 B** |
+| 31b | Alokasi ke jadwal (auto debet) | Bukan saat setor teller. Auto debet = **satu langkah di dalam EOD**. Sumber = **saldo titipan**. Prioritas baris: **OVERDUE → DUE**. **Jangan** potong `BEFOREDUE`. Urutan komponen P/B/D = **master kolek global** menurut **KOL kontrak saat ini** (bukan snapshot Setuju; ubah master → EOD berikutnya langsung memakai). Saldo kurang → `PARTIAL`. Katalog → **§5.8 B + §12.12** |
 | 32 | Pembulatan Rupiah | **Half-up ke Rupiah terdekat** untuk pokok, bunga, angsuran, denda. Selisih sisa tenor diluruskan di **baris terakhir** (pokok). Lihat **§13.4** |
 | 33 | Admin / provisi | Field form tetap ada; **tidak mengubah** rumus angsuran flat §13 (biaya terpisah dari angsuran) |
 | 34 | Accounting `LOAN_DISBURSED` | Arah **Phase 6** saja. Phase 3/4: opsional stub/catatan event — **jangan** bangun GL penuh |
@@ -77,8 +77,13 @@
 | 42d | Reversal setoran | **Hanya** batalkan setoran `POSTED`. List = setoran **milik user login**, `tanggal_setor` = **tanggal sistem** hari ini, belum pernah `REVERSED`. Reverse **penuh** saja; **alasan wajib**. Dalam `limit_reversal` → langsung; overlimit/limit kosong → window otor (`OTOR_REVERSAL`) — pola Setuju/Tolak/Revisi sama overlimit. Satu setoran **sekali** reverse. Saldo titipan boleh **negatif**. Tidak diblok meski dana sudah terpakai auto debet. Katalog → **§5.8 C + §12.8 E** |
 | 42e | COA teller | Event setoran/reversal arah pakai **COA placeholder** dulu; pemetaan COA tunai vs transfer bank nyata saat diskusi pembukuan/neraca (metode sudah tercatat di setoran sejak 4A) |
 | 42f | Pelunasan dipercepat | **Ditunda** (menu berikutnya) |
-| 43 | Tanggal sistem & EOD | Operasional memakai **tanggal sistem** (bisnis), **bukan** ikut kalender server mentah. **EOD selalu manual** oleh user (tidak ada jam terjadwal / auto-scheduler). Satu proses EOD = tutup **satu** tanggal sistem; sukses → tanggal sistem **+1**. Gagal / belum EOD → tanggal **tetap**; user **wajib** EOD tanggal tertunda dulu sebelum transaksi lain. Boleh **beberapa kali EOD berurutan** di hari kalender yang sama (contoh Jumat tutup 25→26, 26→27, 27→28 untuk lewati sabtu-minggu). **Hari libur** master = sesi EOD berikutnya (bukan Phase 4B aturan auto debet). Auto debet = **salah satu langkah** di dalam EOD. Katalog → **§5.8 B** |
-| 44 | Pengaturan Auto Debet (SA) | Menu **Master → Parameter → Pengaturan Auto Debet**. Global untuk kontrak **baru**: (1) urutan alokasi P/B/D (dropdown semua kombinasi), (2) `% thresh_denda`, (3) mode denda (3 opsi). Saat **Setuju** dropping: **freeze/snapshot** urutan + `%` + mode ke **rekening kredit / kontrak**. Ubah setting tengah jalan **tidak** mengubah kontrak lama. **Tidak ada** mode auto/manual auto debet (semua lewat EOD). Katalog → **§12.10** |
+| 43 | Tanggal sistem & EOD | Operasional memakai **tanggal sistem** (bisnis). **EOD selalu manual**. Satu proses EOD = tutup **satu** tanggal sistem; sukses → `D+1`. Gagal → tanggal tetap. Multi-close boleh (contoh Jumat tutup beruntun). **Note UI (bahas sesi EOD):** satu klik EOD di Jumat bisa **auto jalankan beruntun** Jumat–Sabtu–Minggu dengan progress **satu hari per satu hari** + rinci jelas — **belum** dikunci detail UI. Aturan **hari libur + hari tunggak + mode JTO** = **§5.8 B / §12.11** (Phase 4B). Auto debet = langkah di dalam EOD |
+| 44 | Pengaturan Auto Debet (SA) | Menu **Master → Parameter → Pengaturan Auto Debet**. Global untuk kontrak **baru**: (1) `% thresh_denda`, (2) mode denda (3 opsi). **Urutan P/B/D pindah ke master kolek** (§0 no.47) — **bukan** lagi di sini. Saat **Setuju**: **freeze/snapshot** hanya `%` + mode ke rekening/kontrak. Ubah thresh/mode Master **tidak** mengubah kontrak lama. Katalog → **§12.10** |
+| 45 | Pengaturan JTO (SA) | Menu **Master → Parameter → Pengaturan JTO**. **Global** (nasabah lama & baru ikut setting aktif). Dua mode saling eksklusif: **`HITUNG_LIBUR_NORMAL`** vs **`WADAH_TUNGGAK_LIBUR`**. Ganti mode **diblok** jika masih ada baris `hari_tunggak_libur > 0` (pesan §12.11). Katalog → **§12.11** |
+| 46 | Master hari libur (SA) | Tiga lapisan: (1) **libur fix** mingguan (mis. Sabtu+Minggu / Sabtu saja / Jumat+Sabtu+Minggu); (2) **libur tambahan** per tanggal kalender; (3) **hari masuk override** (tanggal yang biasanya libur fix jadi hari kerja). Dipakai untuk mode JTO + accrue. Katalog → **§12.11** |
+| 47 | Kolektibilitas (KOL 1–5) | Master **global** (lama & baru). **5 baris tetap** (tidak bisa hapus). Band hari tunggak **MECE** menutup `0…∞`; simpan ditolak jika ada gap/overlap. Per KOL: batas hari + **PPKA %** + **urutan pemotongan P/B/D**. **KOL kontrak** = dari **MAX `hari_tunggak`** antar baris angsuran (bukan dari `hari_tunggak_libur`). Urutan potong auto debet = KOL kontrak **saat langkah auto debet** (langsung ikut master). **Rumus/flow PPKA** = sesi berikutnya. Katalog → **§12.12** |
+| 48 | Hari tunggak | Field per baris: **`hari_tunggak`** (real) + **`hari_tunggak_libur`** (wadah). Bukan lagi nama `hari_telat`. +1 setelah EOD (aturan mode/libur §5.8 B5). Status waktu backend: **`BEFOREDUE` \| `DUE` \| `OVERDUE`** (+ `PARTIAL` \| `PAID` pelunasan) — **tidak** wajib di UI Collection. Lihat **§5.8 B5 + §13.2** |
+| 49 | Histori Pengaturan | **Note saja** — banyak setting; sebagian kelak per-nasabah vs global. Modul histori pengaturan = **bahas terakhir**. Master kolek & Pengaturan JTO saat ini = **global langsung** |
 
 ### Catatan ruang lingkup “laporan” & slot mockup
 
@@ -86,7 +91,7 @@ Untuk sekarang yang penting sistem **bisa jalan** (transaksi operasional).
 
 - **Fitur ditunda:** generate **PDF laporan**, **KPI/angka di home**, modul **Audit Trail** penuh.  
 - **Slot UI mockup** (Laporan, Notifikasi, Log Aktivitas, Bantuan): boleh ada di sidebar → isi **“Segera hadir”**.  
-- **Tetap ada (fitur):** layar operasional Collection (JTO/DPD/PTP) dan layar kerja accounting (COA/jurnal/GL) tanpa “laporan PDF”.  
+- **Tetap ada (fitur):** layar operasional Collection (JTO/Kolek/PTP) dan layar kerja accounting (COA/jurnal/GL) tanpa “laporan PDF”.  
 - **Dashboard:** shell + welcome saja (notebook kosong) — **bukan** dashboard angka.
 
 ---
@@ -99,14 +104,14 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 2. Input **agunan kendaraan** (rekam data + foto) — **boleh nanti / sebelum/sesudah drop**, wajib terkait **tepat satu** kredit; **1 kredit : banyak agunan**  
 3. **Otorisasi** dropping + **snapshot/histori**  
 4. **Jadwal angsuran flat** → **pembayaran + alokasi** → **reversal**  
-5. **Collection** — layar JTO / DPD / PTP  
+5. **Collection** — layar JTO / Kolek / PTP  
 6. **Accounting** — event → jurnal → GL (bertahap; **tanpa laporan PDF**)  
 
 **Ditunda:** modul Audit Trail (paling akhir), **fitur** Laporan/PDF, home dashboard **angka**, multi-cabang, hard-validasi field, GPS. Slot menu mockup terkait boleh “Segera hadir”.
 
 ### Tiga mesin (versi MVP)
 
-1. **Loan Engine** — pokok, bunga flat, angsuran, outstanding, jatuh tempo, DPD, alokasi bayar, reversal  
+1. **Loan Engine** — pokok, bunga flat, angsuran, outstanding, jatuh tempo, **hari tunggak / kolek**, alokasi bayar, reversal  
 2. **Accounting Engine** — event → jurnal → GL (tanpa paket laporan PDF di MVP ini)  
 3. **Otorisasi** — HAK OTORISASI (SA) + Setting Limit User + window pilih otor (minta / langsung) + password + Setuju/Tolak/Revisi + Inbox/Outbox + snapshot (bukan RBAC; bukan modul audit trail penuh)
 
@@ -135,7 +140,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
          ▼
   PEMBAYARAN + ALOKASI / REVERSAL
          ├──► ACCOUNTING EVENT → JURNAL → GL (bertahap)
-         └──► COLLECTION — JTO / DPD / PTP
+         └──► COLLECTION — JTO / Kolek / PTP
 ```
 
 **Syarat dropping:** nasabah + data kredit (+ checklist operasional bila dipakai). **Agunan bukan syarat dropping.**
@@ -158,7 +163,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 | Otorisasi | Submenu **Otorisasi** (Inbox/Outbox) + **HAK** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`) + **Limit User** + window pilih otor (kompak) + popup + **Setuju/Tolak/Revisi** + password + snapshot |
 | Jadwal | Generate & lihat angsuran **flat** |
 | Payment | Penerimaan, alokasi, reversal |
-| Collection | Layar kerja **JTO, DPD, PTP** |
+| Collection | Layar kerja **JTO, Kolek, PTP** |
 | Accounting | COA, jurnal, GL (arah otomatis; **tanpa laporan PDF**) |
 
 ### Tidak masuk MVP (sekarang)
@@ -430,10 +435,10 @@ Satu setoran **sekali** reverse saja. Saldo boleh **negatif**.
 
 - Generate jadwal **saat otorisasi dropping Setuju** (satu transaksi dengan nomor kontrak + **rekening kredit** + status `ACTIVE`)  
 - Sumber tanggal: field kredit **“Tanggal Mulai / Jatuh Tempo pertama”** → baris 1 = tanggal itu; baris berikutnya = +1 bulan kalender dengan **hari anniversary + clamp ke akhir bulan** (lihat §12.7 C) — **bukan** pukul maju ke bulan berikutnya  
-- Setiap baris: no. angsuran, tanggal jatuh tempo, pokok, bunga, total, **denda awal = 0**, status awal `FUTURE` atau `DUE`  
+- Setiap baris: no. angsuran, tanggal jatuh tempo, pokok, bunga, total, **denda awal = 0**, **`hari_tunggak = 0`**, **`hari_tunggak_libur = 0`**, status awal `BEFOREDUE` atau `DUE`  
 - Rumus pokok/bunga/denda → **§13**; pembulatan → **§13.4**  
-- Status angsuran: `FUTURE | DUE | PARTIAL | PAID | OVERDUE`  
-- **Phase 3:** generate saja (side-effect Setuju). **Lihat jadwal** = menu Jadwal. **Setoran** = Phase **4A** (Teller). **Auto debet** = langkah EOD Phase **4B** (+ pembukuan)  
+- Status angsuran (backend): `BEFOREDUE | DUE | OVERDUE | PARTIAL | PAID` — label waktu **tidak wajib** di UI Collection  
+- **Phase 3:** generate saja (side-effect Setuju). **Lihat jadwal** = menu Jadwal. **Setoran** = Phase **4A** (Teller). **Auto debet + hari tunggak + kolek** = langkah EOD Phase **4B**  
 - Katalog field lengkap → **§12.7**
 
 ### 5.8 Payment / Teller (setoran → saldo titipan → reversal → auto debet di EOD)
@@ -459,10 +464,11 @@ Pemisahan tegas:
 - **Validasi keras / slip print** = **nanti**.  
 - COA: placeholder `TELLER_DEPOSIT`. Katalog → **§12.8**.
 
-#### B. Auto debet di dalam EOD + denda — draft **v0.21** (`TERKUNCI` aturan; UI EOD penuh menyusul)
+#### B. Auto debet di dalam EOD + hari tunggak + denda + kolek — draft **v0.22** (`TERKUNCI` aturan; UI EOD multi-close menyusul)
 
 > **Bukan** Phase 4A. **Tidak ada** auto debet manual / jadwal jam. Auto debet **hanya** berjalan sebagai **satu fungsi/langkah** saat user menjalankan proses **EOD**.  
-> EOD kelak punya banyak langkah lain; **hari libur** + orkestrasi EOD penuh = **sesi dokumen berikutnya**. Phase 4B mengunci **aturan auto debet + denda + parameter + snapshot** + konsep tanggal sistem minimal di bawah.
+> Phase 4B mengunci: **tanggal sistem**, **auto debet**, **hari libur**, **Pengaturan JTO**, **hari tunggak / pour**, **accrue denda**, **assignment KOL**, **snapshot angsuran**.  
+> **UI EOD beruntun (1 klik → multi tanggal)** = note sesi EOD — lihat §0 no.43. **PPKA flow** = sesi berikutnya.
 
 ##### B1. Tanggal sistem & cara EOD dijalankan
 
@@ -473,57 +479,119 @@ Pemisahan tegas:
 | Satu EOD | Menutup **satu** tanggal sistem `D` |
 | Sukses | Tanggal sistem menjadi `D + 1` hari kalender |
 | Gagal / belum dijalankan | Tanggal sistem **tetap `D`**; user **wajib** EOD untuk `D` dulu sebelum transaksi operasional lain |
-| Multi-close | Di hari kalender yang sama, user boleh EOD berulang (contoh Jumat: tutup 25→26, 26→27, 27→28) agar siap hari kerja berikutnya |
-| Hari libur | Master hari libur = **belum** di Phase 4B; dibahas bersama sesi EOD penuh |
+| Multi-close | Di hari kalender yang sama, user boleh EOD berulang. **Note UI (nanti):** 1 klik di Jumat bisa auto-EOD Jumat+Sabtu+Minggu dengan progress per hari |
+| Hari libur | Master **§12.11** — memengaruhi **+1 hari tunggak** vs **hari tunggak libur** menurut mode JTO |
 | Catch-up otomatis | **Tidak** — tidak ada lompat tanggal tanpa EOD per tanggal |
 
 ##### B2. Urutan langkah di satu EOD (tanggal `D` yang ditutup)
 
 ```
 EOD tutup tanggal D:
-  (1) AUTO DEBET         — potong saldo titipan → baris eligible memakai denda **yang sudah ada** di pagi/awal D
-  (2) ACCRUE DENDA       — **tambah** delta 1 hari ke denda_baris (bukan timpa); dasar = sisa setelah langkah (1) — lihat §13.2
-  (3) SNAPSHOT ANGSURAN  — simpan state tiap baris jadwal setelah (1)+(2) (lihat §13.2 E)
-  (4) MAJU TANGGAL SISTEM — D → D+1
-  (… langkah EOD lain menyusul di sesi EOD)
+  (1) AUTO DEBET
+        — potong saldo titipan → baris eligible
+        — urutan P/B/D = master kolek untuk **KOL kontrak saat ini**
+          (KOL dari MAX hari_tunggak **sebelum** langkah 2; belum pour/accrue hari ini)
+        — memakai denda **yang sudah ada** di baris
+  (2) HARI TUNGGAK + DENDA
+        — per baris (row-by-row): +1 tunggak / +1 tunggak libur / pour + accrue
+          menurut mode JTO + apakah D hari libur — §5.8 B5 / §13.2
+        — jika baris jadi PAID di (1) dan masih di wadah libur → skip pour;
+          reset hari_tunggak_libur=0; hari_tunggak tetap 0; denda tidak realisasi
+  (3) UPDATE STATUS WAKTU + KOL KONTRAK
+        — BEFOREDUE / DUE / OVERDUE (§5.8 B6)
+        — KOL kontrak = band MECE dari MAX(hari_tunggak) antar baris belum lunas
+  (4) SNAPSHOT ANGSURAN  — state tiap baris setelah (1)+(2)+(3) (§13.2 E)
+  (5) MAJU TANGGAL SISTEM — D → D+1
+  (… langkah EOD lain / PPKA menyusul)
 ```
 
-**Contoh JTO 28 Feb 2026:**  
-- Siang 28 Feb (tanggal sistem = 28 Feb): denda baris = **0**; auto debet **boleh** (potong P/B sesuai urutan snapshot).  
-- EOD tutup 28 Feb: (1) auto debet dengan denda masih 0 → (2) accrue denda +1 hari (persiapan 1 Mar) → (3) snapshot angsuran → (4) tanggal sistem = 1 Mar.  
-- 1 Mar: denda sudah terisi; EOD berikutnya **menambah** delta lagi (akumulasi), bukan menimpa total.
+**Contoh JTO 28 Feb 2026 (hari kerja, mode apa pun):**  
+- Siang 28 Feb: `hari_tunggak = 0`; denda = **0**; status waktu `DUE`; auto debet **boleh**.  
+- EOD tutup 28 Feb: (1) auto debet → (2) `hari_tunggak = 1` + accrue **1×** delta → (3) `OVERDUE` + KOL sesuai band → (4) snapshot → (5) sistem = 1 Mar.
 
 ##### B3. Aturan auto debet
 
 - Sumber dana = **saldo titipan** rekening kredit.  
-- Prioritas baris: **OVERDUE** dulu → **DUE** pada tanggal sistem `D`. **Jangan** potong `FUTURE`.  
-- Urutan komponen dalam satu baris = **snapshot** di kontrak/rekening (salah satu dari 6 kombinasi P/B/D). Seed default arah: **P → B → D** (boleh diubah SA sebelum drop berikutnya).  
+- Prioritas baris: **OVERDUE** dulu → **DUE** pada tanggal sistem `D`. **Jangan** potong `BEFOREDUE`.  
+- Urutan komponen dalam satu baris = **urutan pemotongan KOL kontrak** dari **master kolek global** (§12.12) — **bukan** snapshot Setuju.  
+- Saat kontrak pindah KOL (setelah langkah 2–3 EOD sebelumnya / EOD ini setelah update), **EOD berikutnya** memakai urutan KOL baru. Di **EOD yang sama**, langkah (1) masih memakai KOL **sebelum** update tunggak hari itu.  
 - Sisa saldo titipan → baris eligible berikutnya.  
 - Saldo tidak cukup → **potong sebagian** (`PARTIAL`).  
-- Jika **P sisa = 0 dan B sisa = 0** tetapi masih ada **sisa denda**: generate denda baru **stop**; auto debet **tetap** boleh melunasi sisa denda sesuai urutan alokasi.  
+- Jika **P sisa = 0 dan B sisa = 0** tetapi masih ada **sisa denda**: generate denda baru **stop**; auto debet **tetap** boleh melunasi sisa denda sesuai urutan.  
 - Event arah: `AUTO_DEBIT` → jurnal (Phase 6+).
 
-##### B4. Parameter global vs snapshot
+##### B4. Parameter: apa yang di-snapshot vs global langsung
 
-| Item | Global (Master → Parameter → Pengaturan Auto Debet) | Snapshot saat Setuju |
-|------|------------------------------------------------------|----------------------|
-| Urutan alokasi P/B/D | Dropdown **satu** pilihan untuk setting aktif | **Freeze** ke rekening/kontrak |
-| `% thresh_denda` | Angka (seed **0,5**) | **Freeze** |
-| Mode denda (3 opsi) | Dropdown **satu** pilihan | **Freeze** |
-| Mode auto/manual auto debet | — | **Tidak ada** (selalu lewat EOD) |
-| Jam EOD | — | **Tidak ada** |
+| Item | Di mana | Perilaku |
+|------|---------|----------|
+| `% thresh_denda` + mode denda | Master → Pengaturan Auto Debet | **Snapshot** saat Setuju; kontrak lama tidak ikut ubah Master |
+| Urutan alokasi P/B/D | **Master kolek** (per KOL) | **Global langsung** — EOD memakai setting aktif menurut KOL kontrak |
+| Mode JTO (2 opsi) | Master → Pengaturan JTO | **Global langsung**; ganti mode **diblok** jika ada `hari_tunggak_libur > 0` |
+| Band KOL + PPKA % | Master kolek | **Global langsung**; PPKA **% tersimpan**; **flow hitung PPKA = sesi berikutnya** |
+| Hari libur | Master hari libur | Global; memengaruhi EOD berikutnya |
 
-Ubah pengaturan di Master **hanya** memengaruhi dropping/**Setuju berikutnya**. Kontrak lama tetap memakai snapshot masing-masing.
+##### B5. Hari tunggak, hari libur, mode JTO (`TERKUNCI` v0.22)
 
-##### B5. Tiga mode denda (nama UI)
+**Field per baris angsuran:**
+
+| Field | Arti |
+|-------|------|
+| `hari_tunggak` | Hari tunggak **real** — dasar KOL & display |
+| `hari_tunggak_libur` | Wadah sementara (hanya mode `WADAH_TUNGGAK_LIBUR`) |
+
+**Kapan +1 (setelah EOD menutup tanggal `D`, per baris belum `PAID` yang sudah lewat/jatuh tempo untuk accrue):**
+
+Aturan inti: **perhitungan +1 terjadi di EOD tanggal terkait** (termasuk EOD hari JTO → `hari_tunggak` atau wadah menjadi 1 untuk dipakai keesokan harinya).
+
+| Kondisi baris saat langkah (2) | Efek |
+|--------------------------------|------|
+| Belum jatuh tempo untuk accrue (masih `BEFOREDUE` / belum hari JTO selesai) | Tidak + tunggak |
+| `hari_tunggak > 0` (sudah tunggak real) | **Selalu** `hari_tunggak += 1` (abaikan apakah `D` libur). Accrue denda **1×** delta (jika belum stop mode) |
+| `hari_tunggak = 0` **dan** `D` **bukan** libur (hari kerja) **dan** baris eligible accrue (hari JTO / sudah due) | Lihat mode: |
+| → mode `HITUNG_LIBUR_NORMAL` | `hari_tunggak += 1`; accrue **1×** delta |
+| → mode `WADAH_TUNGGAK_LIBUR` **tanpa** sisa wadah (`hari_tunggak_libur = 0`) | `hari_tunggak += 1`; accrue **1×** delta |
+| → mode `WADAH_TUNGGAK_LIBUR` **dengan** `hari_tunggak_libur > 0` (**hari kerja pertama / pour**) | **Pour:** `hari_tunggak = 1 + hari_tunggak_libur`; `hari_tunggak_libur = 0`; accrue **`n ×` delta** dengan `n = 1 + libur_sebelum_reset` (akumulasi, bukan overwrite). Biasanya denda lama = 0 |
+| `hari_tunggak = 0` **dan** `D` **adalah** libur | Lihat mode: |
+| → `HITUNG_LIBUR_NORMAL` | `hari_tunggak += 1`; accrue **1×** delta (libur dihitung seperti hari biasa) |
+| → `WADAH_TUNGGAK_LIBUR` | `hari_tunggak` **tetap 0**; `hari_tunggak_libur += 1`; **tidak** accrue denda |
+| Setelah auto debet baris **`PAID`** dan masih `hari_tunggak_libur > 0` | **Skip pour**; `hari_tunggak_libur = 0`; `hari_tunggak` tetap **0**; **denda tidak realisasi** |
+
+**Mode `WADAH_TUNGGAK_LIBUR` hanya relevan sementara `hari_tunggak == 0`** (kasus tipikal: tanggal JTO jatuh libur, atau masih dalam rangkaian libur setelah JTO). Setelah `hari_tunggak > 0`, EOD libur berikutnya = +1 real saja.
+
+**Contoh row-by-row** (EOD di hari libur yang juga JTO baris 2):  
+- Baris 1: `hari_tunggak = 31` → menjadi **32** (real).  
+- Baris 2: `hari_tunggak = 0` → tetap **0**, `hari_tunggak_libur = 1`.
+
+**Contoh pour** (JTO 25–26 libur, 27 kerja; mode wadah):  
+- EOD 25: libur=1, tunggak=0, denda=0  
+- EOD 26: libur=2, tunggak=0, denda=0  
+- Pagi 27: tunggak masih 0  
+- EOD 27: auto debet dulu (KOL masih dari tunggak 0) → pour `tunggak = 1+2 = 3`, libur=0, denda += **3×** delta  
+
+**Ganti mode JTO di SA:** jika masih ada baris mana pun `hari_tunggak_libur > 0` → **tolak simpan** dengan pesan:  
+「Masih ada hari tunggak libur tidak dapat melakukan pergantian mode JTO, silahkan coba lagi setelah eod hari kerja」
+
+##### B6. Status waktu baris (backend only)
+
+| Status | Kapan |
+|--------|-------|
+| `BEFOREDUE` | `tgl_jatuh_tempo > tanggal_sistem` |
+| `DUE` | Awal hari JTO (`tgl_jatuh_tempo = tanggal_sistem`) dan belum lunas / belum overdue |
+| `OVERDUE` | Setelah EOD: `hari_tunggak ≥ 1` dan belum `PAID` |
+| `PARTIAL` | Ada pembayaran sebagian (P/B/D belum nol semua sesuai aturan lunas baris) |
+| `PAID` | Baris lunas |
+
+`BEFOREDUE` / `DUE` / `OVERDUE` **tidak wajib** ditampilkan di frontend Collection; **hari tunggak** + **KOL** sudah cukup untuk UI. Enum tetap di backend untuk prioritas auto debet & query.
+
+##### B7. Tiga mode denda (nama UI) — tidak berubah
 
 | Kode | Nama UI | Dasar denda saat masih accrue | Kapan stop generate (nilai denda tidak naik lagi) |
 |------|---------|-------------------------------|--------------------------------------------------|
-| `SISA_PB` | **Denda tergantung sisa pokok + bunga** | `sisa_P + sisa_B` (contoh sisa 22.500 + 1.000 → dasar 23.500) | `sisa_P + sisa_B = 0` |
-| `FULL_SAMPAI_SALAH_SATU_NOL` | **Denda full sampai pokok/bunga 0** | **P awal baris + B awal baris** (tetap, mis. 1.000.000 + B_awal) | **P sisa = 0 ATAU B sisa = 0** |
+| `SISA_PB` | **Denda tergantung sisa pokok + bunga** | `sisa_P + sisa_B` | `sisa_P + sisa_B = 0` |
+| `FULL_SAMPAI_SALAH_SATU_NOL` | **Denda full sampai pokok/bunga 0** | **P awal baris + B awal baris** (tetap) | **P sisa = 0 ATAU B sisa = 0** |
 | `FULL_SAMPAI_KEDUANYA_NOL` | **Denda full sampai pokok & bunga 0** | **P awal + B awal** baris | **P sisa = 0 DAN B sisa = 0** |
 
-Rumus akumulasi tiap EOD (selama belum stop): lihat **§13.2**.
+Rumus akumulasi tiap EOD: **§13.2**.
 
 #### C. Reversal setoran (Phase 4A — `TERKUNCI` v0.16)
 
@@ -548,16 +616,21 @@ Rumus akumulasi tiap EOD (selama belum stop): lihat **§13.2**.
 - Pelunasan dipercepat — ditunda (§0 no.42f).  
 - Alokasi langsung setoran ke jadwal tanpa saldo titipan — **bukan** model MVP (usang).  
 - Auto debet lepas dari EOD / tombol manual — **ditolak**.  
-- Master hari libur + langkah EOD non–auto-debet — **sesi EOD berikutnya**.
+- **UI** EOD multi-close beruntun (1 klik + progress per hari) — note sesi EOD (§0 no.43); **aturan** hari libur/tunggak sudah di §5.8 B5.  
+- Flow hitung **PPKA** (pencadangan) — sesi berikutnya (field % sudah di master kolek).  
+- Histori Pengaturan — note terakhir (§0 no.49).  
+- Peringatan nasabah bermasalah — nanti.
 
-### 5.9 Collection (layar kerja, bukan laporan PDF)
+### 5.9 Collection (layar kerja, bukan laporan PDF) — arah v0.22
 
-- **Phase 5** — layar JTO / DPD / PTP  
-- **JTO** — daftar jatuh tempo  
-- **DPD** — bucket keterlambatan  
-- **PTP** — janji bayar (tanggal, jumlah, hasil, tindak lanjut)  
+- **Phase 5** — layar operasional (engine tunggak/kolek = **Phase 4B**).  
+- **JTO** — pantau jatuh tempo / hari tunggak; scope inti: pastikan **hari tunggak** + **KOL kontrak** + denda konsisten dengan EOD. **Detail flow UI JTO = menyusul** (sesi berikutnya setelah PPKA / atau setelah § ini dikunci).  
+- **Kolek** — tampilan **per kontrak**; KOL = band dari **MAX `hari_tunggak`** antar baris jadwal/laporan angsuran. Drill-down → jadwal angsuran (nanti disebut laporan angsuran setelah berjalan).  
+- **PTP** — janji bayar (tanggal, jumlah, hasil, tindak lanjut) — tetap di scope MVP; detail state machine menyusul.  
+- Bukan generate PDF / aging report (itu slot Laporan, ditunda).  
+- Peringatan nasabah bermasalah = **fitur tambahan nanti**.
 
-Layar ini **tetap tampil** di menu Collection. Bukan generate PDF.
+Layar ini **tetap tampil** di menu Collection.
 
 ### 5.10 Accounting (tanpa laporan PDF)
 
@@ -610,7 +683,11 @@ auth_access/   users, user_menus, user_hak_otorisasi, user_limits
                  dengan assignee_user_id = user & jenis sama
 
 master/        organization_unit / pusat (seed satu pusat — bukan multi-cabang MVP),
-               products, parameters, banks, cash_accounts
+               products, parameters, banks, cash_accounts,
+               holiday_settings          — Phase 4B (§12.11): libur fix mingguan + libur tambahan + override masuk
+               jto_settings              — Phase 4B (§12.11): mode HITUNG_LIBUR_NORMAL | WADAH_TUNGGAK_LIBUR (global)
+               kolektibilitas_bands      — Phase 4B (§12.12): KOL1..KOL5 tetap; hari_min/hari_max MECE;
+                                           ppka_pct; urutan_pemotongan P/B/D per KOL (global)
 
 customer/      debtors (Perorangan; wizard field sesuai §12.1; tanpa badan usaha di MVP)
 
@@ -625,11 +702,13 @@ loan/          loan_contracts
                   nomor_kontrak kosong sampai Setuju — sequence GLOBAL per tahun;
                   No. Referensi Internal unik; kredit DITOLAK tidak di-recycle;
                   tanggal_mulai_jt_pertama untuk generate;
+                  kol_saat_ini 1..5 — dari MAX hari_tunggak; update di EOD;
                   last_otor_keterangan ringkas opsional setelah Revisi)
 
 installment_schedules
                  (loan_contract_id; no_angsuran; tgl_jatuh_tempo; pokok; bunga; total;
-                  denda; status FUTURE|DUE|PARTIAL|PAID|OVERDUE — generate penuh saat Setuju)
+                  denda; hari_tunggak; hari_tunggak_libur;
+                  status BEFOREDUE|DUE|OVERDUE|PARTIAL|PAID — generate penuh saat Setuju)
 
 otorisasi/     otorisasi_requests
                  (jenis=DROPPING_KREDIT | OTOR_TELLER | OTOR_REVERSAL;
@@ -644,7 +723,8 @@ otorisasi/     otorisasi_requests
 
 payment/       contract_balances
                  (loan_contract_id UNIQUE; saldo_titipan / saldo_berjalan — boleh negatif setelah reversal;
-                  snapshot saat Setuju: urutan_alokasi_pbd, thresh_denda_pct, mode_denda)
+                  snapshot saat Setuju: thresh_denda_pct, mode_denda
+                  — **tanpa** urutan_alokasi_pbd; urutan potong dari master kolek)
                teller_deposits
                  (loan_contract_id; debtor_id; nominal; tanggal_setor=auto tanggal sistem;
                   metode_pembayaran TUNAI|TRANSFER wajib; keterangan wajib;
@@ -657,12 +737,12 @@ payment/       contract_balances
                   efek Setuju/langsung: deposit → REVERSED; saldo turun — boleh negatif;
                   link otorisasi_requests jenis OTOR_REVERSAL)
                auto_debit_runs / auto_debit_allocations  — Phase 4B (langkah EOD)
-                 (potong saldo_titipan → installment; urutan = snapshot P/B/D; OVERDUE lalu DUE;
-                  accrue denda §13.2; no FUTURE)
+                 (potong saldo_titipan → installment; urutan = master kolek by KOL kontrak;
+                  OVERDUE lalu DUE; accrue/pour §13.2; no BEFOREDUE)
                installment_eod_snapshots                 — Phase 4B (langkah EOD)
                  (eod_run_id; loan_contract_id; installment_id; tanggal_sistem_ditutup;
-                  salinan sisa_P, sisa_B, denda, status, hari_telat, … — setelah auto debet + accrue;
-                  tujuan: preview backdate angsuran bila dibutuhkan — §13.2 E)
+                  salinan sisa_P, sisa_B, denda, status, hari_tunggak, hari_tunggak_libur, …
+                  — setelah auto debet + tunggak/denda; tujuan: preview backdate — §13.2 E)
                system_business_date / eod_runs             — arah EOD (tanggal sistem; tutup manual per tanggal)
 
 collection/    collection_notes, promises_to_pay
@@ -700,6 +780,8 @@ MASTER
   ├── Pusat            ← seed satu entitas (read/edit ringan)
   ├── Produk
   ├── Parameter        ← bunga default + **Pengaturan Auto Debet** (§12.10)
+  │                      + **Pengaturan JTO** + **Hari Libur** (§12.11)
+  │                      + **Kolektibilitas** (§12.12)
   └── Bank & Kas
 TELLER
   ├── Setoran              ← TUNAI/TRANSFER + keterangan + **saldo titipan** + overlimit otor — Phase 4A (`TELLER_SETORAN`)
@@ -716,9 +798,9 @@ PEMBUKUAN
   ├── COA
   ├── Jurnal
   └── GL               ← Phase 6
-COLLECTION             ← JTO / DPD / PTP — Phase 5
+COLLECTION             ← JTO / Kolek / PTP — Phase 5 (engine 4B)
   ├── JTO
-  ├── DPD
+  ├── Kolek
   └── PTP
 LAPORAN                ← Segera hadir (fitur ditunda)
 NOTIFIKASI             ← Segera hadir
@@ -739,7 +821,7 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Setting / Penomoran | Kode tengah kontrak + prefix rekening | 1 | `SETTING_PENOMORAN` | Terkunci setelah nomor pertama terpakai (§12.9) |
 | Master / Pusat | Org unit | 1 | `MASTER_PUSAT` | Seed satu pusat |
 | Master / Produk | Produk | 1 | `MASTER_PRODUK` | |
-| Master / Parameter | Parameter + **Pengaturan Auto Debet** | 1 / 4B | `MASTER_PARAMETER` | Seed bunga; layar **Pengaturan Auto Debet** (urutan P/B/D, thresh denda, mode denda) — §12.10 |
+| Master / Parameter | Parameter + Auto Debet + **JTO** + **Hari Libur** + **Kolek** | 1 / 4B | `MASTER_PARAMETER` | Seed bunga; Auto Debet (thresh+mode); Pengaturan JTO; Hari Libur; Kolektibilitas KOL1–5 — §12.10–12.12 |
 | Master / Bank & Kas | Bank + kas | 1 | `MASTER_BANK_KAS` | |
 | Teller / Setoran | Setoran tunai/transfer + **saldo titipan** via rekening kredit | 4A | `TELLER_SETORAN` | Lookup **no. rekening kredit**; metode TUNAI\|TRANSFER + keterangan wajib; tanggal auto **tanggal sistem**; bukan lewat Jadwal. Bisa aktif terpisah dari Reversal |
 | Teller / Reversal | Reverse setoran POSTED tanggal sistem hari ini | 4A | `TELLER_REVERSAL` | Hanya milik user login; alasan wajib; overlimit → `OTOR_REVERSAL`; saldo titipan |
@@ -750,7 +832,7 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Proses Pinjam / Agunan | Agunan | 3 | `AGUNAN` | Wajib pilih **satu** kredit; 1 kredit : banyak agunan |
 | Proses Pinjam / Jadwal | Jadwal angsuran | 3–4 | `JADWAL` | Generate di Setuju; lihat jadwal — **bukan** layar setor teller |
 | Pembukuan /* | Accounting | 6 | `PEMBUKUAN_*` | Placeholder sampai Phase 6 |
-| Collection /* | Collection | 5 | `COLLECTION_*` | |
+| Collection /* | Collection | 5 | `COLLECTION_*` | JTO / Kolek / PTP — layar kerja |
 | Laporan | — | akhir | `LAPORAN` | Segera hadir |
 | Notifikasi | — | — | `NOTIFIKASI` | Segera hadir |
 | Bantuan | — | — | `BANTUAN` | Segera hadir |
@@ -784,10 +866,10 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 | **2** | Nasabah | CRUD nasabah Perorangan wizard §12.1 (**tanpa** agunan/kredit) | Simpan & cari nasabah |
 | **3** | Kredit + Otorisasi + Agunan | Input kredit **wajib pilih nasabah**; preview jadwal; Ajukan Dropping + **window pilih tukang otor** (Minta Otorisasi / otor langsung + password); popup/Inbox **Setuju/Tolak/Revisi**; Setuju → no. kontrak + **rekening kredit** + jadwal + `ACTIVE`; Tolak → `DITOLAK`; Revisi → draft + Keterangan Otorisasi. **Agunan:** CRUD §12.3 | Setuju/Tolak/Revisi + password; window kompak; drop tanpa agunan OK; nomor + rekening terbentuk |
 | **4A** | Teller + overlimit + reversal | Submenu **Setoran** (`TELLER_SETORAN`): lookup **rekening kredit** + nominal + metode **TUNAI\|TRANSFER** + keterangan wajib + tanggal auto **tanggal sistem** + **saldo titipan** + overlimit `OTOR_TELLER`. Submenu **Reversal** (`TELLER_REVERSAL`): list POSTED tanggal sistem hari ini milik login → reverse penuh + alasan; overlimit `OTOR_REVERSAL`. COA placeholder. | Setoran/reversal dalam limit → langsung; overlimit → Setuju baru efek saldo titipan |
-| **4B** | Auto debet + denda (di EOD) | **Pengaturan Auto Debet** (Master→Parameter); snapshot urutan/thresh/mode saat Setuju; langkah **auto debet** + **accrue denda (akumulasi)** + **snapshot angsuran** di dalam EOD; konsep tanggal sistem + EOD manual (multi-close). Hari libur & langkah EOD lain = sesi berikutnya. Jurnal penuh Phase 6. | FUTURE tidak dipotong; JTO hari-H denda 0 lalu accrue setelah EOD; denda **tambah** delta (bukan timpa × hari_telat); snapshot post-EOD untuk preview backdate; snapshot kontrak tidak ikut ubah setting global |
-| **5** | Collection | Layar JTO, DPD, PTP | Daftar & PTP sesuai data |
-| **6** | Accounting (Pembukuan) | Event `LOAN_DISBURSED`, `TELLER_DEPOSIT`, `AUTO_DEBIT`, … → jurnal → GL (**tanpa PDF**). COA tunai vs transfer **nyata** (metode sudah ada di setoran 4A) | Jurnal terbentuk pada happy path |
-| **Kemudian** | Validasi field + multi-cabang + **EOD penuh** (hari libur, langkah non–auto-debet) | Hard-wajib field; cabang tambahan; master hari libur | Menyusul |
+| **4B** | Auto debet + tunggak + denda + kolek (di EOD) | Pengaturan Auto Debet (thresh+mode + snapshot Setuju); **Pengaturan JTO**; **Hari Libur**; **Master Kolek** (band MECE + PPKA% + urutan potong); langkah EOD: auto debet (urutan dari KOL) → tunggak/pour/denda → update KOL → snapshot → maju tanggal | BEFOREDUE tidak dipotong; JTO hari-H tunggak 0 lalu +1 di EOD; mode wadah libur; denda akumulasi n×delta; KOL dari MAX hari_tunggak; urutan potong global dari kolek |
+| **5** | Collection | Layar JTO / Kolek / PTP | List kontrak + KOL + hari tunggak sesuai data 4B |
+| **6** | Accounting (Pembukuan) | Event `LOAN_DISBURSED`, `TELLER_DEPOSIT`, `AUTO_DEBIT`, … → jurnal → GL (**tanpa PDF**). COA tunai vs transfer **nyata** (metode sudah ada di setoran 4A). **PPKA** jurnal menyusul setelah flow dikunci | Jurnal terbentuk pada happy path |
+| **Kemudian** | Validasi field + multi-cabang + **UI EOD penuh** (multi-close beruntun) | Hard-wajib field; cabang tambahan; UI progress EOD | Menyusul |
 | **Terakhir** | Audit Trail + Laporan/PDF + KPI | Isi slot yang selama ini Segera hadir | Menyusul |
 
 ### Definition of Done per phase
@@ -814,17 +896,22 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Detail pixel panel 3-tombol di login tukang otor (data transaksi **wajib jelas** — §0 no.11i; diperjelas kemudian)  
 - Payment langsung alokasi ke jadwal tanpa saldo titipan (model usang)  
 - Auto debet lepas EOD / manual (ditolak v0.20)  
-- Master hari libur + langkah EOD non–auto-debet (sesi EOD berikutnya)  
+- **UI** EOD multi-close beruntun + progress per hari (aturan libur/tunggak sudah v0.22; UI note §0 no.43)  
+- Flow hitung & jurnal **PPKA** (field % di master kolek sudah ada)  
+- Histori Pengaturan (§0 no.49)  
 - Mapping jurnal `AUTO_DEBIT` penuh (Phase 6)  
 - Validasi keras / slip print teller  
-- Collection detail alokasi (Phase 5)  
+- Detail flow UI layar Collection JTO (Phase 5 — menyusul)  
 - Mapping jurnal `LOAN_DISBURSED` penuh (Phase 6)  
 - Multi-cabang & nomor kontrak per cabang  
 - Pengaturan “menu awal favorit” per user  
+- Peringatan nasabah bermasalah (fitur tambahan)  
 
-**Sudah dikunci v0.20:** **Auto debet + denda + EOD minimal** — auto debet = langkah di dalam EOD (tanpa manual/jam); saldo **titipan**; urutan P/B/D + thresh + mode denda di Master→Parameter→Pengaturan Auto Debet + **snapshot** saat Setuju; 3 mode denda; JTO hari-H denda 0; tanggal sistem + EOD manual multi-close; hari libur menyusul. **Unlock** hardcode P→B→D (jadi configurable + freeze). *(Rumus denda “timpa × hari_telat” diganti v0.21 → akumulasi delta.)*
+**Sudah dikunci v0.22:** **JTO + hari libur + hari tunggak + kolek** — `hari_tunggak` / `hari_tunggak_libur`; 2 mode JTO global; master hari libur (fix/tambahan/override); KOL1–5 MECE + PPKA% + urutan potong **sumber kebenaran auto debet**; Auto Debet snapshot hanya thresh+mode; status `BEFOREDUE|DUE|OVERDUE`; EOD: auto debet → tunggak/pour/denda → KOL; blok ganti mode jika masih wadah libur. **PPKA flow** menyusul.
 
-**Sudah dikunci v0.21:** **Denda = akumulasi harian (bukan timpa)** — `denda_baris += round(dasar × thresh/100)` tiap EOD setelah auto debet; dasar dari sisa aktual (mode `SISA_PB`) atau P/B awal (mode full). **Snapshot angsuran post-EOD** per baris (`installment_eod_snapshots`) agar bisa **preview backdate** jadwal bila dibutuhkan.
+**Sudah dikunci v0.21:** **Denda = akumulasi harian (bukan timpa)** — `denda_baris += round(dasar × thresh/100)` tiap EOD setelah auto debet; dasar dari sisa aktual (mode `SISA_PB`) atau P/B awal (mode full). **Snapshot angsuran post-EOD** per baris (`installment_eod_snapshots`) agar bisa **preview backdate** jadwal bila dibutuhkan. *(Urutan P/B/D snapshot diganti v0.22 → master kolek.)*
+
+**Sudah dikunci v0.20:** **Auto debet + denda + EOD minimal** — auto debet = langkah di dalam EOD (tanpa manual/jam); saldo **titipan**; thresh + mode denda di Master→Parameter→Pengaturan Auto Debet + **snapshot** saat Setuju; 3 mode denda; JTO hari-H denda 0; tanggal sistem + EOD manual multi-close. *(Urutan P/B/D di Auto Debet diganti v0.22 → kolek; hari libur dikunci v0.22.)*
 
 **Sudah dikunci v0.19:** **Prefix rekening kredit = digit saja** — di SA → Penomoran, `{PREFIX}` hanya `0–9` (leading zero boleh; tanpa batas panjang); seed `01`; contoh nomor `012345`; `{KODE}` kontrak tetap bebas teks.
 
@@ -844,7 +931,7 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 
 **Sudah dikunci v0.11:** IA mockup §7; session cookie + Ant Design + MotoKredit; Dashboard kosong; Phase 2 = Nasabah; Phase 3 = Kredit+Otorisasi+Agunan; kardinalitas **1 nasabah : banyak kredit**, **1 kredit : banyak agunan** (bukan N:N); dropping tanpa agunan; satu pusat; monorepo; tanpa GPS; validasi longgar.
 
-**Sudah dirinci:** field nasabah (§12.1), kredit (§12.2), agunan (§12.3), otorisasi (§5.6 + §12.6), jadwal (§5.7 + §12.7), teller setoran + reversal (§5.8 + §12.8), penomoran (§12.9), **pengaturan auto debet (§12.10)**, rumus (§13), menu (§7).
+**Sudah dirinci:** field nasabah (§12.1), kredit (§12.2), agunan (§12.3), otorisasi (§5.6 + §12.6), jadwal (§5.7 + §12.7), teller setoran + reversal (§5.8 + §12.8), penomoran (§12.9), **auto debet (§12.10)**, **JTO+hari libur (§12.11)**, **kolek (§12.12)**, rumus (§13), menu (§7).
 
 ---
 
@@ -859,18 +946,18 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 ## 11. Langkah kerja segera
 
-1. Baca §14 sanity check (**v0.21**).
-2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.21.
+1. Baca §14 sanity check (**v0.22**).
+2. Sync `OVERVIEW-MVP-STATUS.md` ke v0.22.
 3. **Coding Phase 1 hanya setelah diminta eksplisit** — scaffold ikut §7–§8 (termasuk seed HAK OTORISASI + Limit User + Penomoran).  
 4. Phase 2 = **Nasabah saja**.  
 5. Phase 3 = Kredit + Otorisasi (window otor + Setuju/Tolak/Revisi + password) + Agunan; Setuju → no. kontrak + rekening kredit.  
 6. Phase 4A = Teller **Setoran** (lookup rekening + metode + keterangan) + **Reversal** + overlimit otor.  
-7. Phase 4B = Pengaturan Auto Debet + aturan auto debet/denda di EOD (tanggal sistem).  
+7. Phase 4B = Auto Debet (thresh+mode) + JTO/libur + kolek + aturan EOD (tunggak/denda).  
 8. Jangan hard-wajibkan field; jangan bangun KPI home / fitur Laporan.
 
 ---
 
-## 12. Katalog field form (draft v0.21)
+## 12. Katalog field form (draft v0.22)
 
 > **Sifat:** drafting untuk diskusi. Bukan tiket implementasi.  
 > **Tag status:** `MVP` = masuk potongan form sekarang · `DITUNDA` = tetap dicatat, tidak dibangun dulu · `TERKUNCI` = keputusan tidak diganti  
@@ -891,7 +978,7 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 | Preview jadwal | Di form Kredit: hitung flat **read-only, tidak persist**; baris nyata saat Setuju |
 | Tanggal JT | Hari anniversary + **clamp akhir bulan** (§12.7 C); bukan pukul maju |
 | Teller 4A | Lookup **rekening kredit** → setoran **TUNAI/TRANSFER** + keterangan wajib + tanggal auto → **saldo**; **Reversal** POSTED hari ini; overlimit → window otor (§12.8) |
-| Auto debet / EOD | **v0.21 aturan** — langkah EOD; accrue denda akumulasi; snapshot angsuran post-EOD; snapshot P/B/D kontrak; 3 mode denda; saldo titipan; tanggal sistem; hari libur menyusul |
+| Auto debet / EOD | **v0.22 aturan** — langkah EOD; hari tunggak + mode JTO + hari libur; kolek MECE; urutan potong dari KOL; snapshot thresh/mode denda; accrue/pour; snapshot angsuran post-EOD |
 | Jadwal angsuran | Katalog **§12.7**; generate = side-effect Setuju (akhir Phase 3); lihat di menu Jadwal (bukan teller) |
 | Menu input | Di bawah **Proses Pinjam** (§7): Nasabah / Kredit / Agunan terpisah. Kredit: **wajib pilih nasabah**. Agunan: **wajib pilih satu kredit** (boleh nanti) |
 | Dropping | Syarat: **nasabah + data kredit** (+ checklist operasional). **Agunan bukan syarat** |
@@ -1188,7 +1275,7 @@ Form / menu **Agunan** di bawah Proses Pinjam. **Rekam data saja** — admin yan
 | 11 | Status setelah Setuju | Langsung **`ACTIVE`** (UI: **Setuju** / **Aktif**); tanpa `DROPPED`/`DISBURSED` |
 | 12 | Preview jadwal | Hitung flat read-only di form Kredit; **tidak persist** sampai Setuju |
 | 12a | Tanggal JT jadwal | Hari anniversary dari JT pertama; **clamp / pukul mundur ke akhir bulan** jika hari tidak ada (bukan pukul maju). Contoh: 29 Feb 2028 → 28 Feb 2029; 31 Jan 2026 → 28 Feb → 31 Mar → 30 Apr |
-| 12b | Alokasi ke jadwal | Di **auto debet (langkah EOD)** (bukan saat setor): urutan = **snapshot** P/B/D; OVERDUE→DUE; no FUTURE; partial OK |
+| 12b | Alokasi ke jadwal | Di **auto debet (langkah EOD)** (bukan saat setor): urutan = **master kolek** by KOL; OVERDUE→DUE; no BEFOREDUE; partial OK |
 | 12c | Teller Phase 4A | Lookup **rekening kredit** → **TUNAI/TRANSFER** + keterangan wajib + tanggal auto → saldo **per kontrak**; overlimit → otor `OTOR_TELLER` + limit; **reversal** submenu terpisah (§12.8 E); EOD menyusul |
 | 13 | Pembulatan Rupiah | Half-up ke Rupiah terdekat; koreksi pokok di baris terakhir (§13.4) |
 | 14 | Admin / provisi | Tidak mengubah rumus angsuran flat §13 |
@@ -1335,7 +1422,7 @@ Tulis `otorisasi_snapshots` untuk Setuju / Tolak / Revisi (immutable). Minimal: 
 | Dropping kredit | `TERKUNCI` | HAK `DROPPING_KREDIT`; tanpa limit |
 | Overlimit teller | `TERKUNCI` | HAK `OTOR_TELLER` + limit teller |
 | Reversal setoran | `TERKUNCI` | HAK `OTOR_REVERSAL` + limit reversal; §5.8 C / §12.8 E |
-| Auto debet / EOD | `TERKUNCI` aturan v0.21 | Bukan jenis otor; langkah EOD |
+| Auto debet / EOD | `TERKUNCI` aturan v0.22 | Bukan jenis otor; langkah EOD + tunggak + kolek |
 | Koreksi kontrak / write-off | `DITUNDA` | — |
 
 ---
@@ -1372,10 +1459,12 @@ Pesan UI jika dibuka sebelum Setuju (contoh): “Jadwal angsuran belum tersedia.
 | Pokok | Currency | Flat §13 + pembulatan §13.4; baris terakhir boleh disesuaikan agar Σ pokok = plafon | `TERKUNCI` |
 | Bunga | Currency | Flat §13 + pembulatan §13.4 | `TERKUNCI` |
 | Total | Currency | `pokok + bunga` (setelah pembulatan komponen) | `TERKUNCI` |
-| Denda | Currency | Saat generate = **0**. Dihitung ulang nanti jika overdue (§13.2) — Phase 4+ | `TERKUNCI` |
-| Status baris | Enum | `FUTURE` \| `DUE` \| `PARTIAL` \| `PAID` \| `OVERDUE` | `TERKUNCI` |
+| Denda | Currency | Saat generate = **0**. Accrue di EOD (§13.2) — Phase 4B | `TERKUNCI` |
+| Hari tunggak | Integer | Generate = **0**. Update di EOD (§5.8 B5) | `TERKUNCI` |
+| Hari tunggak libur | Integer | Generate = **0**. Wadah mode `WADAH_TUNGGAK_LIBUR` saja | `TERKUNCI` |
+| Status baris | Enum | `BEFOREDUE` \| `DUE` \| `OVERDUE` \| `PARTIAL` \| `PAID` | `TERKUNCI` |
 
-Label UI status baris (Bahasa Indonesia): Akan datang | Jatuh tempo | Sebagian | Lunas | Terlambat.
+Label UI status waktu (opsional; Collection boleh tidak tampilkan): Belum jatuh tempo | Jatuh tempo | Terlambat. Pelunasan: Sebagian | Lunas.
 
 #### C. Aturan generate tanggal & status awal
 
@@ -1386,7 +1475,7 @@ Label UI status baris (Bahasa Indonesia): Akan datang | Jatuh tempo | Sebagian |
 | Baris 1 | `tgl_jatuh_tempo = Tanggal Mulai / JT pertama` | `TERKUNCI` |
 | Baris k (2…n) | Bulan target = bulan JT pertama + `(k − 1)`. Coba pasang hari `D` di bulan itu. Jika hari `D` **tidak ada** di bulan target → **clamp / pukul mundur** ke **hari terakhir** bulan itu. **Bukan** pukul maju ke bulan berikutnya | `TERKUNCI` |
 | Denda awal | Semua baris **0** | `TERKUNCI` |
-| Status awal | Jika `tgl_jatuh_tempo > hari_ini` → `FUTURE`; jika `tgl_jatuh_tempo ≤ hari_ini` → `DUE`. **Belum** `PAID` / `PARTIAL`. `OVERDUE` muncul kemudian saat hari berjalan & belum lunas (Phase 4) | `TERKUNCI` |
+| Status awal | Jika `tgl_jatuh_tempo > tanggal_sistem` → `BEFOREDUE`; jika `tgl_jatuh_tempo = tanggal_sistem` → `DUE`. **Belum** `PAID` / `PARTIAL`. `OVERDUE` setelah EOD jika `hari_tunggak ≥ 1` (§5.8 B6) | `TERKUNCI` |
 | Persist | Hanya saat **Setuju**; preview form Kredit tidak menulis tabel ini | `TERKUNCI` |
 | Idempoten | Setuju dua kali / regenerate ulang untuk kontrak yang sama **tidak** diizinkan di MVP | `MVP` |
 
@@ -1414,10 +1503,12 @@ untuk k = 1..n:
 | Topik | Phase | Catatan |
 |-------|-------|---------|
 | Penerimaan / setoran teller | 4A | §5.8 A + §12.8 |
-| Auto debet / EOD | 4B+ | §5.8 B — langkah EOD + snapshot |
-| Accrue denda di EOD | 4B+ | §13.2–13.3 (akumulasi + snapshot angsuran) |
-| Pengaturan Auto Debet | 4B | §12.10 |
-| Collection JTO/DPD/PTP | 5 | §5.9 |
+| Auto debet / EOD | 4B+ | §5.8 B — langkah EOD + tunggak + kolek + snapshot |
+| Accrue denda / pour di EOD | 4B+ | §13.2–13.3 (akumulasi + wadah libur) |
+| Pengaturan Auto Debet | 4B | §12.10 (thresh + mode saja) |
+| Pengaturan JTO + Hari Libur | 4B | §12.11 |
+| Master Kolektibilitas | 4B | §12.12 |
+| Collection JTO/Kolek/PTP | 5 | §5.9 |
 | Event `LOAN_DISBURSED` → jurnal | 6 | §5.10; bukan syarat Setuju |
 
 ---
@@ -1438,7 +1529,7 @@ Grup sidebar **Teller** (§7): submenu **Setoran** (`TELLER_SETORAN`) + **Revers
 | Overlimit setoran + window otor | `TERKUNCI` | §5.6 / §12.6; HAK `OTOR_TELLER` + limit |
 | **Reversal** setoran | `TERKUNCI` | §5.8 C; submenu terpisah; HAK `OTOR_REVERSAL` + limit |
 | Mapping COA tunai vs bank | `DITUNDA` | Phase 6 pembukuan (metode sudah tercatat di 4A) |
-| Auto debet (langkah EOD) + denda | `TERKUNCI` aturan | §5.8 B / §12.10 / §13.2 — UI EOD penuh + hari libur menyusul |
+| Auto debet (langkah EOD) + tunggak + denda + kolek | `TERKUNCI` aturan | §5.8 B / §12.10–12.12 / §13.2 — UI EOD multi-close menyusul |
 | Validasi keras / slip print | `DITUNDA` | — |
 | Pelunasan dipercepat | `DITUNDA` | — |
 
@@ -1559,22 +1650,22 @@ Satu transaksi atomik:
 1. Ambil `{KODE}` & `{PREFIX}` aktif dari parameter penomoran  
 2. `XXXX` = next sequence tahun berjalan → nomor kontrak `XXXX/{KODE}/YYYY`  
 3. `YYYYY` = next sequence global → rekening kredit `{PREFIX}{YYYYY}`  
-4. Ambil setting aktif **Pengaturan Auto Debet** → **snapshot** ke kontrak/rekening: `urutan_alokasi_pbd`, `thresh_denda_pct`, `mode_denda` (§12.10)  
-5. Persist nomor + snapshot + generate jadwal + status `ACTIVE`
+4. Ambil setting aktif **Pengaturan Auto Debet** → **snapshot** ke kontrak/rekening: `thresh_denda_pct`, `mode_denda` (§12.10) — **tanpa** urutan P/B/D  
+5. Persist nomor + snapshot + generate jadwal (`hari_tunggak=0`, `hari_tunggak_libur=0`) + status `ACTIVE` + **KOL awal = 1** (MAX tunggak 0)
 
 ---
 
-### 12.10 Pengaturan Auto Debet (SA) — katalog v0.21
+### 12.10 Pengaturan Auto Debet (SA) — katalog v0.22
 
 Menu **Master → Parameter → Pengaturan Auto Debet** (bagian dari `MASTER_PARAMETER` / sub-layar Parameter).
 
-> Hanya **mengatur default** untuk kontrak baru. **Tidak** menjalankan auto debet. Auto debet hanya lewat **EOD** (§5.8 B).
+> Hanya **mengatur default denda** untuk kontrak baru. **Tidak** menjalankan auto debet. Auto debet hanya lewat **EOD** (§5.8 B).  
+> **Urutan P/B/D** → **Master Kolektibilitas** (§12.12) — bukan di layar ini.
 
-#### A. Field layar (dropdown + simpan — satu pilihan global)
+#### A. Field layar
 
 | Field | Tipe UI | Aturan | Status |
 |-------|---------|--------|--------|
-| Urutan alokasi | Dropdown | **Enam** kombinasi: `P-B-D`, `P-D-B`, `B-P-D`, `B-D-P`, `D-P-B`, `D-B-P`. Seed default **`P-B-D`** | `TERKUNCI` |
 | % thresh denda | Number | Persen per hari. Seed **`0,5`**. Dipakai di rumus §13.2 | `TERKUNCI` |
 | Mode denda | Dropdown | Tiga opsi di bawah (pilih **satu** untuk setting aktif) | `TERKUNCI` |
 
@@ -1588,20 +1679,114 @@ Menu **Master → Parameter → Pengaturan Auto Debet** (bagian dari `MASTER_PAR
 
 | Aturan | Isi |
 |--------|-----|
-| Saat Setuju | Copy ketiga field ke **rekening kredit / kontrak** |
+| Saat Setuju | Copy **thresh + mode** ke **rekening kredit / kontrak** |
 | Ubah setting Master | **Tidak** mengubah kontrak `ACTIVE` yang sudah ada |
 | Dropping berikutnya | Mengikuti setting Master yang baru |
-| Yang di-freeze | Urutan P/B/D + `% thresh` + mode denda |
-| Yang **tidak** ada | Mode auto/manual auto debet; jam EOD (EOD selalu manual user) |
+| Yang di-freeze | `% thresh` + mode denda |
+| Yang **tidak** ada di sini | Urutan P/B/D (→ kolek); mode auto/manual; jam EOD |
 
 #### C. Pesan UI (contoh)
 
 - Sukses simpan: “Pengaturan auto debet disimpan. Berlaku untuk kredit yang disetujui setelah ini.”  
-- Info: “Kontrak yang sudah aktif tetap memakai pengaturan yang di-snapshot saat Setuju.”
+- Info: “Urutan pemotongan pokok/bunga/denda diatur di Master Kolektibilitas.”  
+- Info: “Kontrak yang sudah aktif tetap memakai thresh/mode yang di-snapshot saat Setuju.”
 
 ---
 
-## 13. Rumus flat & denda (flat v0.6; pembulatan v0.9; denda v0.21)
+### 12.11 Pengaturan JTO & Hari Libur (SA) — katalog v0.22
+
+Menu **Master → Parameter** — sub-layar **Pengaturan JTO** + **Hari Libur**. **Global** (langsung memengaruhi semua kontrak).
+
+#### A. Pengaturan JTO — mode
+
+| Field | Tipe | Aturan | Status |
+|-------|------|--------|--------|
+| Mode JTO | Radio / dropdown **satu** pilihan | `HITUNG_LIBUR_NORMAL` **atau** `WADAH_TUNGGAK_LIBUR` | `TERKUNCI` |
+
+| Kode | Nama UI (arah) | Perilaku ringkas |
+|------|----------------|------------------|
+| `HITUNG_LIBUR_NORMAL` | Hitung tunggak di hari libur | EOD di tanggal libur: `hari_tunggak += 1` + denda 1× (jika eligible) |
+| `WADAH_TUNGGAK_LIBUR` | Wadah hari tunggak libur | Selama `hari_tunggak = 0` dan EOD libur: isi `hari_tunggak_libur`; denda belum. Hari kerja pertama: **pour** + denda `n×` — §5.8 B5 |
+
+**Ganti mode:** jika ∃ baris `hari_tunggak_libur > 0` → **tolak** dengan pesan:  
+「Masih ada hari tunggak libur tidak dapat melakukan pergantian mode JTO, silahkan coba lagi setelah eod hari kerja」
+
+#### B. Master hari libur — tiga lapisan
+
+| Lapisan | Isi | Contoh |
+|---------|-----|--------|
+| **Libur fix** | Pola mingguan tetap | Sabtu+Minggu; atau Sabtu saja; atau Jumat+Sabtu+Minggu |
+| **Libur tambahan** | Tanggal kalender nominal | 01-03-2026, 03-09-2026 = libur |
+| **Hari masuk override** | Tanggal yang biasanya libur fix → **hari kerja** | 08-08-2026 (Sabtu) tetap masuk |
+
+**Resolusi apakah tanggal `D` libur:**
+
+```
+jika D ada di hari_masuk_override → BUKAN libur
+else jika D cocok libur_fix ATAU D ada di libur_tambahan → LIBUR
+else → BUKAN libur
+```
+
+#### C. Pesan UI (contoh)
+
+- Sukses mode JTO: “Pengaturan JTO disimpan.”  
+- Blok ganti mode: pesan di atas (Bahasa Indonesia).  
+- Sukses hari libur: “Pengaturan hari libur disimpan.”
+
+---
+
+### 12.12 Master Kolektibilitas (KOL 1–5) — katalog v0.22
+
+Menu **Master → Parameter → Kolektibilitas** (atau sub-layar Parameter). **Global langsung** (nasabah lama & baru).
+
+#### A. Struktur — 5 baris tetap
+
+| Field per KOL | Aturan | Status |
+|---------------|--------|--------|
+| Nomor KOL | **1…5 tetap** — **tidak** bisa hapus/tambah baris | `TERKUNCI` |
+| Batas hari (min–max atau IF/ELIF) | Band **MECE**: setiap bilangan `0…∞` tepat satu KOL | `TERKUNCI` |
+| PPKA % | Persen pencadangan per KOL — **disimpan**; **cara hitung/flow = sesi berikutnya** | `TERKUNCI` field |
+| Urutan pemotongan | Salah satu 6 kombinasi `P-B-D` … `D-B-P` — **sumber kebenaran** auto debet untuk kontrak di KOL ini | `TERKUNCI` |
+
+**Seed default (MECE):**
+
+| KOL | Hari tunggak (real) | PPKA % (seed arah) | Urutan potong (seed) |
+|-----|---------------------|--------------------|----------------------|
+| 1 | 0 – 30 | (isi SA) | `P-B-D` |
+| 2 | 31 – 90 | (isi SA) | `P-B-D` |
+| 3 | 91 – 180 | (isi SA) | `P-B-D` |
+| 4 | 181 – 360 | (isi SA) | `P-B-D` |
+| 5 | ≥ 361 | (isi SA) | `P-B-D` |
+
+Evaluasi: **IF / ELIF / ELSE** berurutan (mis. cek KOL1 dulu, lalu 2, …) — yang penting hasilnya **saling eksklusif & menutup 0…∞**.
+
+#### B. Validasi simpan
+
+Jika kombinasi batas menyisakan **gap** atau **overlap**:
+
+> 「Maaf kombinasi hari kolek tidak dapat menyisakan jumlah hari yang kosong」  
+> (arah: tolak juga jika overlap — pesan boleh diperjelas saat UI)
+
+#### C. Assignment KOL kontrak
+
+```
+hari_max = MAX(hari_tunggak) atas baris angsuran kontrak yang relevan
+           (abaikan hari_tunggak_libur; baris PAID tidak menentukan)
+KOL_kontrak = band MECE yang memuat hari_max
+```
+
+- Dihitung/di-update di **langkah (3) EOD** (§5.8 B2).  
+- UI Collection: **per kontrak** (+ drill ke jadwal / laporan angsuran).  
+- Auto debet langkah (1) memakai **KOL sebelum** update tunggak EOD yang sama.
+
+#### D. Pesan UI (contoh)
+
+- Sukses: “Pengaturan kolektibilitas disimpan. Berlaku segera untuk semua kontrak.”  
+- Gap/overlap: pesan validasi di atas.
+
+---
+
+## 13. Rumus flat & denda (flat v0.6; pembulatan v0.9; denda v0.22)
 
 Notasi:
 
@@ -1632,25 +1817,33 @@ Setiap baris jadwal punya: tanggal jatuh tempo, `pokok`, `bunga`, `total = pokok
 
 Admin/provisi **tidak** masuk rumus di atas (keputusan §0 no.33).
 
-### 13.2 Denda keterlambatan (v0.21)
+### 13.2 Denda keterlambatan & hari tunggak (v0.22)
 
-Untuk **setiap baris** angsuran. Dipakai **`thresh_denda`** dan **`mode_denda`** dari **snapshot** kontrak (bukan setting Master saat ini).
+Untuk **setiap baris** angsuran. Dipakai **`thresh_denda`** dan **`mode_denda`** dari **snapshot** kontrak (bukan setting Master saat ini).  
+Field: **`hari_tunggak`**, **`hari_tunggak_libur`** (bukan `hari_telat`).
 
 #### A. Kapan denda masih 0 vs mulai naik
 
-| Tanggal sistem | Baris JTO = 28 Feb 2026 (contoh) | Denda |
-|----------------|----------------------------------|-------|
-| 28 Feb (hari JTO) | Belum lewat untuk accrue | **0** — auto debet **boleh** potong P/B |
-| Setelah EOD tutup 28 Feb → sistem = 1 Mar | Accrue pertama | `hari_telat = 1` → **tambah** delta 1 hari |
-| 2 Mar (setelah EOD 1 Mar) | Belum bayar | `hari_telat = 2` → **tambah** delta lagi (akumulasi) |
+| Situasi | `hari_tunggak` | Denda |
+|---------|----------------|-------|
+| Hari JTO (sebelum EOD) | 0 | **0** — auto debet **boleh** |
+| EOD hari JTO (hari kerja / mode normal) | → 1 | Accrue **1×** delta |
+| EOD libur + mode `WADAH_TUNGGAK_LIBUR` + tunggak masih 0 | tetap 0; libur +1 | **Tidak** accrue |
+| EOD pour (hari kerja pertama setelah wadah) | → `1 + libur` | Accrue **`n ×` delta**, `n = 1 + libur` (lalu libur reset 0) |
+| EOD berikutnya selama tunggak > 0 | +1 | Accrue **1×** delta (meski tanggal libur) |
 
 ```
-hari_telat = max(0, tanggal_sistem − tanggal_jatuh_tempo)
+# Bukan rumus denda:
+# denda ≠ dasar × thresh × hari_tunggak   (timpa — DITOLAK)
+
+# Yang dipakai: akumulasi per EOD
+delta = round_half_up( dasar × thresh/100 )
+denda_baris += n * delta    # n=1 biasa; n=1+libur saat pour
 ```
 
-Pada **hari JTO** (`tanggal_sistem = JTO`): `hari_telat = 0` → denda **0**.  
-EOD yang menutup hari JTO men-**accrue** denda **+1 hari** (persiapan hari berikutnya) sebelum tanggal sistem maju (§5.8 B2).  
-`hari_telat` dipakai untuk status/display & syarat boleh accrue (`≥ 1`); **bukan** pengali total di rumus denda.
+`hari_tunggak` dipakai untuk **KOL**, status `OVERDUE`, display; **bukan** pengali total overwrite.
+
+Detail cabang mode/libur / skip pour jika PAID → **§5.8 B5**.
 
 #### B. Dasar denda menurut mode (snapshot)
 
@@ -1670,53 +1863,51 @@ Selama **belum** stop:
 
 ```
 delta_denda = round_half_up( dasar_denda × (thresh_denda / 100) )
-denda_baris = denda_baris + delta_denda
+denda_baris = denda_baris + (n × delta_denda)
 ```
 
-- **Akumulasi** = nilai `denda` di **baris yang sama** ditambah delta 1 hari (bukan baris jadwal baru; **bukan** diganti/timpa oleh `dasar × thresh × hari_telat`).  
-- Sisa denda setelah auto debet **tetap**; EOD hanya menambah delta di atas sisa itu.  
-- Mode full dengan dasar tetap: hasil jangka panjang setara “+X per hari”; mode `SISA_PB` harus akumulasi karena dasar bisa berubah setelah pembayaran.
+- **Akumulasi** = nilai `denda` di **baris yang sama** ditambah (bukan baris jadwal baru; **bukan** diganti oleh `dasar × thresh × hari_tunggak`).  
+- Saat pour: `n = 1 + hari_tunggak_libur` (sebelum reset); denda lama biasanya **0** karena wadah hanya terisi saat `hari_tunggak` masih 0.  
+- Sisa denda setelah auto debet **tetap**; EOD hanya menambah di atas sisa itu.  
 
 **Contoh Mode `SISA_PB`** (ilustrasi angka bulat; thresh sedemikian hingga delta = 10% dasar):
 
 | Langkah EOD | sisa_P | sisa_B | denda | Keterangan |
 |-------------|--------|--------|-------|------------|
-| Accrue #1 (dasar 10.000) | 5.000 | 5.000 | **1.000** | +1000 |
-| Auto debet potong 5.000 (urutan P→B→D) | **0** | 5.000 | **1.000** | denda belum terpotong |
-| Accrue #2 (dasar 5.000) | 0 | 5.000 | **1.500** | +500 di atas sisa denda |
-
-*(Mode full, dasar tetap, tanpa potong denda: 0 → 10 → 20 … sama seperti “+10/hari”, tetap lewat **tambah**, bukan timpa.)*
+| Accrue #1 (dasar 10.000, n=1) | 5.000 | 5.000 | **1.000** | +1000 |
+| Auto debet potong 5.000 (urutan dari KOL) | **0** | 5.000 | **1.000** | denda belum terpotong |
+| Accrue #2 (dasar 5.000, n=1) | 0 | 5.000 | **1.500** | +500 di atas sisa denda |
 
 Setelah **stop** sesuai mode: `denda_baris` **tidak naik** lagi; sisa denda **tetap ditagihkan** lewat auto debet.
 
 #### D. Perilaku lain
 
 - Denda **per baris** (bukan digabung semua tenor).  
-- Beberapa baris overdue → masing-masing punya denda sendiri.  
-- Saat **generate** jadwal (Setuju): denda semua baris = **0**.  
+- Beberapa baris overdue → masing-masing punya denda / `hari_tunggak` sendiri.  
+- Saat **generate** jadwal (Setuju): denda = **0**; `hari_tunggak` = **0**; `hari_tunggak_libur` = **0**.  
 - Pembulatan → **§13.4**.
 
 #### E. Snapshot angsuran post-EOD (preview backdate)
 
-**Note:** Setelah auto debet + accrue denda di satu EOD, sistem **wajib** menyimpan **snapshot tiap baris** jadwal angsuran yang relevan (`installment_eod_snapshots`) terikat `eod_run` + `tanggal_sistem` yang ditutup.
+**Note:** Setelah auto debet + update tunggak/denda di satu EOD, sistem **wajib** menyimpan **snapshot tiap baris** (`installment_eod_snapshots`) terikat `eod_run` + `tanggal_sistem` yang ditutup.
 
-Tujuan: bisa **preview / lihat kembali** posisi angsuran (sisa P/B/D, status, hari telat, …) pada tanggal bisnis masa lalu (**backdate view**) bila dibutuhkan — tanpa harus “menghitung ulang” dari nol atau mengandalkan state live saja.
+Tujuan: **preview / backdate view** posisi angsuran (sisa P/B/D, status, `hari_tunggak`, `hari_tunggak_libur`, …).
 
-- Snapshot = **salinan state setelah langkah (1)+(2)** EOD (§5.8 B2), **sebelum** maju tanggal.  
-- Tidak mengganti baris live `installment_schedules`; baris live tetap sumber operasional hari berjalan.  
-- UI preview backdate = arah Phase 4B+ (detail layar menyusul); **aturan simpan snapshot terkunci** di sini.
+- Snapshot = **salinan state setelah langkah (1)+(2)+(3)** EOD (§5.8 B2), **sebelum** maju tanggal.  
+- Tidak mengganti baris live `installment_schedules`.  
+- UI preview backdate = arah Phase 4B+; **aturan simpan snapshot terkunci**.
 
 ### 13.3 Kapan dihitung / di-generate
 
 | Event | Efek | Phase |
 |-------|------|-------|
-| Otorisasi dropping **Setuju** | Nomor kontrak + **rekening kredit** + **snapshot** auto debet + status `ACTIVE` + generate seluruh baris jadwal (pokok/bunga/tanggal/denda=0/status FUTURE\|DUE) | 3 |
+| Otorisasi dropping **Setuju** | Nomor kontrak + **rekening kredit** + **snapshot** thresh/mode denda + status `ACTIVE` + generate jadwal (denda=0, tunggak=0, status BEFOREDUE\|DUE) + KOL=1 | 3 |
 | Preview di form Kredit | Hitung tampilan saja; **tidak** tulis `installment_schedules` | 3 |
-| Setoran teller (TUNAI/TRANSFER) | Naikkan **saldo titipan** (lookup no. rekening); **tidak** potong jadwal | 4A |
-| **EOD** tutup tanggal `D` | (1) **Auto debet** saldo titipan → OVERDUE lalu DUE; urutan = snapshot P/B/D; partial OK; **jangan** FUTURE → (2) **Accrue denda** (+delta 1 hari, §13.2 C) → (3) **Snapshot angsuran** (§13.2 E) → (4) tanggal sistem `D → D+1` | 4B+ |
+| Setoran teller (TUNAI/TRANSFER) | Naikkan **saldo titipan**; **tidak** potong jadwal | 4A |
+| **EOD** tutup tanggal `D` | (1) auto debet (urutan = KOL kontrak) → (2) tunggak/pour/denda → (3) status + KOL → (4) snapshot → (5) `D→D+1` | 4B+ |
 | Reversal setoran | Kurangi saldo titipan (boleh negatif) | 4A |
 | `LOAN_DISBURSED` / `TELLER_DEPOSIT` / `AUTO_DEBIT` → jurnal | Arah accounting | 6 |
-| Master hari libur / langkah EOD lain | Sesi EOD berikutnya | Kemudian |
+| PPKA (pencadangan) | Field % di master kolek; **flow hitung menyusul** | 4B/6 menyusul |
 
 ### 13.4 Pembulatan Rupiah (`TERKUNCI` v0.9)
 
@@ -1729,15 +1920,15 @@ Tujuan: bisa **preview / lihat kembali** posisi angsuran (sisa P/B/D, status, ha
 
 ---
 
-## 14. Sanity check draft v0.21 (siap handoff dokumen)
+## 14. Sanity check draft v0.22 (siap handoff dokumen)
 
-Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.21 koheren** untuk otorisasi + limit + reversal + penomoran + rekening + setoran + **aturan auto debet/denda/EOD minimal** + **saldo titipan** + **denda akumulasi** + **snapshot angsuran post-EOD** — UI EOD penuh & hari libur **menyusul tertulis** — **coding belum mulai** sampai diminta.
+Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.22 koheren** untuk otorisasi + limit + reversal + penomoran + rekening + setoran + **auto debet + hari tunggak/libur/mode JTO + kolek + denda akumulasi/pour** + **saldo titipan** + **snapshot angsuran post-EOD** — **UI EOD multi-close** & **flow PPKA** & **detail UI Collection JTO** menyusul — **coding belum mulai** sampai diminta.
 
 ### 14.1 Yang sudah koheren
 
 | Area | Cek |
 |------|-----|
-| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi → jadwal → teller/**saldo titipan**/reversal → EOD(auto debet+denda) → collection → accounting. Agunan paralel/boleh nanti. |
+| Lingkup | Putusan luar → nasabah → kredit → dropping + otorisasi → jadwal → teller/**saldo titipan**/reversal → EOD(auto debet+tunggak+denda+kolek) → collection → accounting. Agunan paralel/boleh nanti. |
 | Produk | Kendaraan + flat p.a. + tenor bulan. |
 | Nasabah | Perorangan, wizard 4 step; **1 nasabah : banyak kredit**. |
 | Agunan | §12.3; **1 kredit : banyak agunan**; tanpa GPS; bukan syarat dropping. |
@@ -1745,43 +1936,47 @@ Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.21 koheren**
 | Jadwal tanggal | Hari anniversary JT pertama + **clamp akhir bulan** (§12.7 C). |
 | Penomoran | `{KODE}` bebas + `{PREFIX}` **digit saja** (seed `01`); kunci setelah nomor pertama. |
 | Teller 4A | Lookup rekening → TUNAI/TRANSFER + keterangan + tanggal **sistem** → **saldo titipan**; Reversal tanggal sistem. |
-| Auto debet / denda | Langkah **di dalam EOD** (tanpa manual/jam); snapshot urutan P/B/D + thresh + 3 mode; JTO denda 0; **accrue akumulasi** (bukan timpa); snapshot angsuran post-EOD (preview backdate); §5.8 B / §12.10 / §13.2. |
-| Tanggal sistem | EOD manual; multi-close; gagal = tanggal tetap; hari libur menyusul. |
+| Auto debet / tunggak / denda / kolek | EOD: auto debet (urutan **KOL**) → tunggak/pour/denda → update KOL; mode JTO + hari libur; snapshot thresh/mode saja; §5.8 B / §12.10–12.12 / §13.2. |
+| Tanggal sistem | EOD manual; multi-close; gagal = tanggal tetap; aturan libur terkunci; UI beruntun menyusul. |
 | Stack / UI | Satu pusat; monorepo; session cookie; Ant Design; MotoKredit; §7. |
-| Phase | 1→2→3→4A→4B (auto debet+denda+EOD minimal)→5→6; EOD penuh/hari libur kemudian. |
+| Phase | 1→2→3→4A→4B (EOD+tunggak+kolek)→5 Collection→6; PPKA flow & UI EOD menyusul. |
 
 ### 14.2 Utang ringan (non-blocker)
 
 | No | Temuan | Saran |
 |----|--------|-------|
 | 1 | Pixel panel 3-tombol di login tukang otor | Diperjelas kemudian (§0 no.11i) |
-| 2 | UI proses EOD + master hari libur + langkah EOD non–auto-debet | Sesi EOD berikutnya |
-| 3 | Jurnal `AUTO_DEBIT` / pembukuan penuh | Phase 6 |
-| 4 | Hard-validasi field | Fase setelah UI |
-| 5 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
-| 6 | Self-authorize diizinkan | Maker–checker = DITUNDA |
+| 2 | UI EOD multi-close beruntun (1 klik + progress per hari) | Sesi EOD (§0 no.43) |
+| 3 | Flow hitung & jurnal **PPKA** | Sesi berikutnya (field % sudah di kolek) |
+| 4 | Detail flow UI layar Collection JTO | Menyusul Phase 5 |
+| 5 | Histori Pengaturan | Note terakhir (§0 no.49) |
+| 6 | Jurnal `AUTO_DEBIT` / pembukuan penuh | Phase 6 |
+| 7 | Hard-validasi field | Fase setelah UI |
+| 8 | WebSocket vs polling popup | Pilih saat coding Phase 3 |
+| 9 | Self-authorize diizinkan | Maker–checker = DITUNDA |
 
 ### 14.3 Happy-path yang harus jalan (smoke ujung-ke-ujung)
 
 ```
-SA login → Setting Penomoran + Master Parameter → Pengaturan Auto Debet
+SA login → Setting Penomoran + Master Parameter
+   → Pengaturan Auto Debet + Pengaturan JTO + Hari Libur + Kolektibilitas
 → buat user + menu + HAK + Limit User
 → [Phase 2] nasabah
 → [Phase 3] kredit → Dropping → Setuju
-   → ACTIVE + no. kontrak + rekening + jadwal + snapshot auto debet
+   → ACTIVE + no. kontrak + rekening + jadwal + snapshot thresh/mode + KOL=1
 → [Phase 4A] Teller setoran → saldo titipan naik; reversal OK
 → [Phase 4B] EOD tutup tanggal D
-   → auto debet (snapshot P/B/D) → accrue denda (+delta) → snapshot angsuran → tanggal sistem D+1
+   → auto debet (urutan KOL) → tunggak/pour/denda → update KOL → snapshot → D+1
 ```
 
 ### 14.4 Rekomendasi untuk agent berikutnya
 
-1. Sumber kebenaran: **dokumen ini (v0.21)** + overview sync.  
+1. Sumber kebenaran: **dokumen ini (v0.22)** + overview sync.  
 2. **Jangan code** sampai user minta scaffold Phase 1 eksplisit.  
-3. Phase 1–4A tetap seperti sebelumnya; Phase 4B ikut §5.8 B / §12.10 / §13.2.  
-4. Jangan bangun KPI home / fitur Laporan / GPS / hard-validasi.  
-5. Jangan buat file MD menu terpisah.  
-6. Sesi berikutnya (bila diminta): EOD penuh + hari libur — **bukan** mengunci ulang aturan auto debet tanpa diskusi.
+3. Phase 1–4A tetap; Phase 4B ikut §5.8 B / §12.10–12.12 / §13.2.  
+4. Sesi berikutnya yang diminta user: **PPKA** (lalu flow UI JTO).  
+5. Jangan bangun KPI home / fitur Laporan / GPS / hard-validasi.  
+6. Jangan buat file MD menu terpisah.  
 
 ---
 
@@ -1809,5 +2004,6 @@ SA login → Setting Penomoran + Master Parameter → Pengaturan Auto Debet
 | 0.17 | 2026-09-23 | **Penomoran + rekening kredit**; sync overview |
 | 0.18 | 2026-09-23 | **Form setoran teller** TUNAI/TRANSFER + keterangan; sync overview |
 | 0.19 | 2026-09-24 | **Prefix rekening kredit = digit saja**; sync overview |
-| 0.20 | 2026-09-24 | **Auto debet + denda + EOD minimal:** auto debet = langkah EOD (tanpa manual/jam); **saldo titipan**; Master→Parameter→Pengaturan Auto Debet (urutan P/B/D, thresh, 3 mode) + **snapshot** saat Setuju; denda JTO=0 lalu accrue; recalc timpa *(dikoreksi v0.21)*; tanggal sistem + EOD manual multi-close; hari libur menyusul; unlock hardcode P→B→D; §0/§5.8 B/§7/§8/§12.8–12.10/§13.2–13.3/§14 + overview |
-| 0.21 | 2026-09-24 | **Koreksi denda + snapshot angsuran:** rumus denda = **akumulasi** `denda += round(dasar × thresh/100)` (bukan timpa `× hari_telat`); dasar setelah auto debet; contoh Mode `SISA_PB`; langkah EOD + **snapshot angsuran post-EOD** (`installment_eod_snapshots`) untuk **preview backdate**; §0 no.28 / §5.8 B2 / §6 / §8 / §13.2–13.3 / §14 + overview |
+| 0.20 | 2026-09-24 | **Auto debet + denda + EOD minimal:** auto debet = langkah EOD; **saldo titipan**; Auto Debet (urutan P/B/D, thresh, 3 mode) + snapshot; tanggal sistem + multi-close; *(urutan → kolek di v0.22; hari libur dikunci v0.22)* |
+| 0.21 | 2026-09-24 | **Koreksi denda + snapshot angsuran:** akumulasi `denda += delta` (bukan timpa × hari_telat); snapshot angsuran post-EOD; sync overview |
+| 0.22 | 2026-09-25 | **JTO + hari libur + hari tunggak + kolek:** `hari_tunggak`/`hari_tunggak_libur`; 2 mode JTO global; master hari libur; KOL1–5 MECE + PPKA% + urutan potong = sumber auto debet; Auto Debet snapshot hanya thresh+mode; `BEFOREDUE`; EOD auto debet→tunggak/pour→KOL; blok ganti mode jika wadah libur; §0/§5.8–5.9/§6–§9/§12.7/§12.10–12.12/§13/§14 + overview. **PPKA flow** & UI Collection JTO menyusul |
