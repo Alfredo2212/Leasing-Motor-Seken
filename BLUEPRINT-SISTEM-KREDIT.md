@@ -1,8 +1,8 @@
 # Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
 
-> **Status:** Draft **v0.24** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.25** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 25 September 2026  
-> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + **pelunasan dipercepat** + sanity check handoff  
+> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + sanity check handoff  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit** (folder repo boleh Alfredo)  
@@ -38,7 +38,7 @@
 | 11j | Otorisasi — Keterangan Otorisasi (UI draft) | Format tampil (hanya **putusan terakhir**): `Keterangan Otorisasi : {Nama} {Aksi} {teks}` — contoh: `Alfredo Revisi Tidak menggunakan sepatu`. Setelah setoran Setuju: “Disetujui oleh…” + keterangan di **detail histori setoran** saja |
 | 12 | Akses | **Menu-based** (tanpa RBAC) + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`, `OTOR_PELUNASAN_DIPERCEPAT`) + **Setting Limit User** (limit teller, limit reversal; SA juga diisi). SA punya semua menu + semua hak; **tidak boleh** nonaktif/hapus |
 | 13 | Collection | **Ada di MVP** — layar kerja **JTO / Kolek / PTP** (bukan laporan PDF). Engine hari tunggak + kolek = **Phase 4B**; layar Collection = **Phase 5**. Detail UI flow JTO menyusul setelah § ini. Peringatan nasabah bermasalah = **nanti** |
-| 14 | Accounting | **Arah MVP ada** (COA / jurnal / GL) — **tanpa laporan keuangan / generate PDF** untuk sekarang |
+| 14 | Accounting | **Arah MVP ada** (COA / jurnal / GL) — **tanpa laporan keuangan / generate PDF** untuk sekarang. **COA master** = §0 no.50 + **§5.10 / §12.13** |
 | 15 | Menu Laporan & home dashboard angka | **Fitur** laporan + **KPI/angka di home** = **ditunda** (termasuk PDF laporan). **Slot sidebar** Laporan / Notifikasi / Log Aktivitas / Bantuan **boleh tampil** ala mockup sebagai **“Segera hadir”** (bukan fitur jalan) |
 | 16 | Audit Trail (modul) | **Paling akhir** — ditunda. Snapshot otorisasi **tetap ada**. Slot menu Log Aktivitas = Segera hadir dulu |
 | 17 | Integrasi eksternal | **Tidak di MVP:** OCR, Dukcapil, credit bureau/SLIK, WhatsApp API, payment gateway, Bank API, native mobile, **GPS / geolocation** (foto agunan = upload biasa tanpa metadata lokasi) |
@@ -75,7 +75,7 @@
 | 42b | Alur setoran | Lookup **nomor rekening kredit** → tampil ringkas nasabah/kontrak → isi **nominal** + **metode pembayaran** (`TUNAI` \| `TRANSFER`, **wajib**) + **keterangan** (**wajib**) + **tanggal setor** = **auto tanggal sistem** (read-only; = tanggal bisnis, bukan kalender server mentah — lihat §0 no.43). Jika **tidak overlimit** → POST langsung (saldo titipan naik). Jika **overlimit** (atau limit kosong) → window otor (§0 no.11c–11d); saldo naik **saat Setuju**. Validasi keras / slip print = **nanti**. **Reversal** juga mengacu setoran pada **rekening kredit** yang sama |
 | 42c | Overlimit & limit user | **Setting Limit User** (SA): per user isi **limit teller** + **limit reversal** (SA juga diisi). Limit **kosong** + punya menu terkait → boleh input, **semua wajib otor**. Nominal ≤ limit → POST/reverse tanpa otor. Nominal > limit → wajib otor. Kandidat: HAK `OTOR_TELLER`/`OTOR_REVERSAL` + limit jenis ≥ nominal |
 | 42d | Reversal setoran | **Hanya** batalkan setoran `POSTED`. List = setoran **milik user login**, `tanggal_setor` = **tanggal sistem** hari ini, belum pernah `REVERSED`. Reverse **penuh** saja; **alasan wajib**. Dalam `limit_reversal` → langsung; overlimit/limit kosong → window otor (`OTOR_REVERSAL`) — pola Setuju/Tolak/Revisi sama overlimit. Satu setoran **sekali** reverse. Saldo titipan boleh **negatif**. Tidak diblok meski dana sudah terpakai auto debet. Katalog → **§5.8 C + §12.8 E** |
-| 42e | COA teller | Event setoran/reversal arah pakai **COA placeholder** dulu; pemetaan COA tunai vs transfer bank nyata saat diskusi pembukuan/neraca (metode sudah tercatat di setoran sejak 4A) |
+| 42e | COA teller | **Tidak** ada COA default seed di luar 5 root. Mapping Debet/Kredit setoran (TUNAI/TRANSFER) = **Master Teller** (per user) — draft menyusul. Metode TUNAI\|TRANSFER tetap tercatat di setoran sejak 4A |
 | 42f | Pelunasan dipercepat | **Terkunci rumus v0.24** — menu **Teller → Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`). Mode bunga (3 opsi) + **penalty %** default di **Master → Parameter** (**global**, kontrak lama & baru ikut setting aktif). UI: lookup norek → jadwal penuh → hitung otomatis → tombol Lunaskan → **selalu** window otor (`OTOR_PELUNASAN_DIPERCEPAT`, tanpa limit). Setuju → potong titipan **langsung**, semua baris belum `PAID` → `PAID`, kontrak → `PAID_OFF` (**tanpa** tunggu EOD). **Tidak ada** reversal pelunasan. Katalog → **§5.8 D + §12.8 F + §13.5** |
 | 42g | Pelunasan — rumus ringkas | **Angsuran** = pokok + bunga (tanpa denda). **Dasar penalty** = Σ sisa angsuran terhitung (pokok+bunga per mode). **Total bayar** = `dasar + penalty + Σ denda` (`penalty = round(dasar × pct/100)`). Label UI: **penalty**. Default **1%**; di layar **boleh diubah** → auto-recalc. Mode 3: `n = max(0, tgl_sistem − tgl_jto_cutoff − 1)` (contoh 15→26 = **10**); `N = tgl_jto_berikutnya − tgl_jto_cutoff`; bunga periode = `round(bunga × n/N)`. Syarat: `saldo_titipan ≥ total`. Sisa titipan setelah lunas **tetap di rekening** (note nanti). Setelah `PAID_OFF`: setoran/reversal → **“Kredit sudah lunas”** |
 | 43 | Tanggal sistem & EOD | Operasional memakai **tanggal sistem** (bisnis). **EOD selalu manual**. Satu proses EOD = tutup **satu** tanggal sistem; sukses → `D+1`. Gagal → tanggal tetap. Multi-close boleh (contoh Jumat tutup beruntun). **Note UI (bahas sesi EOD):** satu klik EOD di Jumat bisa **auto jalankan beruntun** Jumat–Sabtu–Minggu dengan progress **satu hari per satu hari** + rinci jelas — **belum** dikunci detail UI. Aturan **hari libur + hari tunggak + mode JTO** = **§5.8 B / §12.11** (Phase 4B). Auto debet = langkah di dalam EOD |
@@ -85,6 +85,14 @@
 | 47 | Kolektibilitas (KOL 1–5) | Master **global** (lama & baru). **5 baris tetap** (tidak bisa hapus). Band hari tunggak **MECE** menutup `0…∞`; simpan ditolak jika ada gap/overlap. Per KOL: batas hari + **PPKA %** + **urutan pemotongan P/B/D**. **KOL kontrak** = dari **MAX `hari_tunggak`** antar baris angsuran (bukan dari `hari_tunggak_libur`). Urutan potong auto debet = KOL kontrak **saat langkah auto debet** (langsung ikut master). **Rumus/flow PPKA** = sesi berikutnya. Katalog → **§12.12** |
 | 48 | Hari tunggak | Field per baris: **`hari_tunggak`** (real) + **`hari_tunggak_libur`** (wadah). Bukan lagi nama `hari_telat`. +1 setelah EOD (aturan mode/libur §5.8 B5). Status waktu backend: **`BEFOREDUE` \| `DUE` \| `OVERDUE`** (+ `PARTIAL` \| `PAID` pelunasan) — **tidak** wajib di UI Collection. Lihat **§5.8 B5 + §13.2** |
 | 49 | Histori Pengaturan | **Note saja** — banyak setting; sebagian kelak per-nasabah vs global. Modul histori pengaturan = **bahas terakhir**. Master kolek & Pengaturan JTO saat ini = **global langsung** |
+| 50 | COA — struktur & seed | Kode **6 digit**. **5 root terkunci** (kode + nama): `100000 ASET`, `200000 KEWAJIBAN`, `300000 MODAL`, `400000 PENDAPATAN`, `500000 BEBAN`. Seed **hanya** 5 root; L2–L5 dibuat user di **Master → Chart of Account**. Hierarki **selalu 5 level**; buat **berurutan** (tidak loncat). **Hanya level 5 (leaf, `…01`–`…99`)** postable & boleh dipilih di Master Teller / Master Kredit. Katalog → **§5.10 + §12.13** |
+| 50a | COA — hapus & edit | COA yang **sudah pernah terpakai** (jurnal **atau** mapping Master) → **tidak bisa hapus** dan **tidak ada nonaktif** (permanen). Belum terpakai → **boleh hapus**. Setelah create: **kode** tidak bisa diubah; **nama + keterangan** boleh diedit kapan saja (termasuk setelah terpakai) |
+| 50b | COA — amortisasi (flag saja) | Di **parent** (bukan leaf): checkbox **Amortisasi**. Jika dicentang → **semua anak** mewarisi flag amortisasi. **Cara hitung/flow amortisasi = sesi nanti** (bukan blocker COA) |
+| 50c | COA — Dr/Cr & mapping | **Tidak** ada aturan “root 1 selalu Debet / 2–4 Kredit / 5 Debet” di jurnal. Sisi Debet/Kredit = **Master mapping** (Master Teller, Master Kredit, …). Contoh dropping: sumber dana (leaf Aset, mis. kas khasanah) **Kredit**; lawan **kredit yang diberikan** (leaf Aset piutang) **Debet** — pasangan dipilih di Master Kredit |
+| 50d | COA — pengakuan bunga | Bunga yang terbayar → **Pendapatan** (leaf di bawah `400000`). **Tidak** ada bunga ditangguhkan di MVP. Biaya admin / provisi / amortisasi biaya = **sesi nanti** |
+| 50e | Neraca EOD “klop” | Syarat lulus arah: **`Σ Aset = Σ Kewajiban + Σ Modal`** (Modal mencakup efek laba berjalan dari pendapatan−beban sesuai aturan closing yang dipakai layar neraca). Detail layar cek neraca di EOD = Phase 6 / sesi EOD. **PPKA belum** masuk pohon COA (sesi PPKA) |
+| 50f | COA — hak & menu | CRUD struktur COA **hanya** lewat menu **Master → Chart of Account** (`MASTER_COA`). Bukan di Setting User. Pembukuan → COA (mockup lama) = **alias lihat** / redirect ke Master, atau diganti fokus Jurnal/GL di Phase 6 |
+| 50g | Master mapping (arah berikutnya) | **Master Teller** — mapping COA per user / jenis transaksi teller (berapa COA per user = diatur di sini). **Master Kredit** — mapping dropping (sumber dana Aset hybrid + lawan piutang) & event kredit lain. **Belum** dikunci field-by-field di v0.25 — sesi dokumen berikutnya |
 
 ### Catatan ruang lingkup “laporan” & slot mockup
 
@@ -210,9 +218,12 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 - Produk  
 - Parameter sistem (bunga default, urutan alokasi, denda — sesuai kebutuhan)  
 - Bank / kas / rekening perusahaan  
+- **Chart of Account (COA)** — pohon akun 5 level; seed 5 root; CRUD di **Master → Chart of Account** (§5.10 / §12.13)  
 - **Penomoran** — dikelola di **Setting → Penomoran** (bukan Master): kode tengah nomor kontrak + prefix rekening kredit (lihat §0 no.22–22b; katalog §12.9)
 
 Multi-cabang = update berikutnya (§0 no.36).
+
+**Arah Master berikutnya (belum katalog penuh):** Master Teller (mapping COA teller per user); Master Kredit (mapping dropping & event kredit).
 
 ### 5.1a Pengaturan Penomoran (SA)
 
@@ -674,31 +685,87 @@ Menu **Teller → Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`) — not
 
 Layar ini **tetap tampil** di menu Collection.
 
-### 5.10 Accounting (tanpa laporan PDF)
+### 5.10 Accounting (tanpa laporan PDF) — COA v0.25
 
 ```
-Transaksi → Accounting Event → Journal Rule → Journal Entry → GL
+Transaksi → Accounting Event → Journal Rule (Master mapping) → Journal Entry → GL
 ```
 
 Event arah (dibangun penuh di **Phase 6**):
 
-- `LOAN_DISBURSED` / dropping — **arah Phase 6**; Phase 3 boleh stub/catatan saja, **jangan** bangun GL penuh  
-- `TELLER_DEPOSIT` / `TELLER_DEPOSIT_REVERSED` — arah Phase 4A+; **COA placeholder** dulu  
-- `AUTO_DEBIT` — dihasilkan langkah auto debet di dalam EOD (Phase 4B+); jurnal Phase 6  
-- `PAYMENT_RECEIVED` — arah legacy/alias alokasi jadwal; di MVP diganti alur setoran→**saldo titipan**→auto debet  
+- `LOAN_DISBURSED` / dropping — pasangan COA dari **Master Kredit** (sumber dana leaf Aset **Kredit**; kredit yang diberikan / piutang leaf Aset **Debet**)  
+- `TELLER_DEPOSIT` / `TELLER_DEPOSIT_REVERSED` — pasangan dari **Master Teller** (per user; TUNAI vs TRANSFER)  
+- `AUTO_DEBIT` — potong titipan → pokok / bunga / denda (mapping Phase 6 + Master terkait)  
+- `PAYMENT_RECEIVED` — arah legacy; MVP = setoran→**saldo titipan**→auto debet  
 - `PAYMENT_REVERSED`  
 
-**Kerangka COA (draft):**
+#### A. Pohon COA (TERKUNCI arah)
+
+| Level | Pola kode (6 digit) | Peran | Boleh dipilih di mapping? |
+|-------|---------------------|-------|---------------------------|
+| 1 (root) | `X00000` | Header terkunci | **Tidak** |
+| 2 | `XX0000` | Header | **Tidak** |
+| 3 | `XXX000` | Header | **Tidak** |
+| 4 | `XXXX00` | Header (boleh centang **Amortisasi**) | **Tidak** |
+| 5 (leaf) | `XXXXYY` (`YY` = `01`…`99`) | **Postable** | **Ya** |
+
+**Root seed (kode + nama terkunci — tidak boleh ubah/hapus):**
 
 ```
-1xxx ASET        — Kas, Bank, Piutang pembiayaan, …
-2xxx LIABILITAS  — …
-3xxx EKUITAS     — …
-4xxx PENDAPATAN  — Bunga, admin, denda, …
-5xxx BEBAN       — …
+100000  ASET
+200000  KEWAJIBAN
+300000  MODAL
+400000  PENDAPATAN
+500000  BEBAN
 ```
 
-Tidak termasuk di MVP sekarang: neraca/laba-rugi/arus kas sebagai **laporan PDF**, trial balance cetak, dll. Layar GL/jurnal untuk operasional boleh ada.
+Contoh isi user (bukan seed wajib):
+
+```
+100000  ASET
+ └── 110000  KAS
+      └── 111000  KAS TELLER
+           └── 111100  KAS TELLER
+                ├── 111101  KAS TELLER 1     ← leaf
+                └── 111102  KAS TELLER 2     ← leaf
+```
+
+- Seed **hanya** 5 root; L2–L5 dibuat sendiri di Master COA.  
+- Buat **berurutan** (parent harus ada dulu).  
+- **Tidak** ada COA default lain (kas teller, bank, titipan, piutang, …) — user bentuk + mapping.  
+- **PPKA / cadangan** belum masuk pohon (sesi PPKA).  
+- Bunga terbayar → pendapatan (`4…`); **tanpa** bunga ditangguhkan. Admin/provisi menyusul.
+
+#### B. Aturan data
+
+| Aturan | Isi |
+|--------|-----|
+| Hapus | Hanya jika **belum pernah** dipakai jurnal **atau** mapping Master |
+| Nonaktif | **Tidak ada** — yang terpakai permanen; yang belum → hapus saja |
+| Edit kode | **Tidak** setelah create |
+| Edit nama / keterangan | **Boleh** kapan saja |
+| Amortisasi | Checkbox di **parent**; anak mewarisi; flow hitung = sesi nanti |
+| Dr/Cr di jurnal | Dari **Master mapping**, bukan sifat root |
+
+#### C. Neraca EOD
+
+Arah cek klop: **`Σ Aset = Σ Kewajiban + Σ Modal`**. Gagal → EOD ditolak / tanggal sistem tidak maju (detail gate EOD Phase 6).
+
+#### D. UI Master → Chart of Account (arah)
+
+Layout **dua panel**:
+
+- **Kiri:** pohon Ant Design Tree (expand/collapse) + cari kode/nama.  
+- **Kanan:** detail node + form (kode, nama, level, parent path, keterangan, ☐ Amortisasi bila parent).  
+
+Badge: **Terkunci** (root) · **Header** (L2–L4) · **Leaf** (L5) · **Terpakai** (tidak bisa hapus).  
+Aksi: **Tambah Anak** (hanya jika level parent &lt; 5) · **Simpan** · **Hapus** (disabled + pesan jika terpakai).  
+Path breadcrumb: `100000 → 110000 → … → 111101`.  
+Kode anak: usulan otomatis slot `01`…`99` kosong di bawah parent L4.  
+
+Katalog field → **§12.13**.
+
+Tidak termasuk di MVP sekarang: neraca/laba-rugi/arus kas sebagai **laporan PDF**, trial balance cetak. Layar GL/jurnal operasional + **cek neraca di EOD** (bukan PDF) = arah Phase 6.
 
 ### 5.11 Ditunda — Audit Trail & Laporan
 
@@ -726,10 +793,15 @@ auth_access/   users, user_menus, user_hak_otorisasi, user_limits
 
 master/        organization_unit / pusat (seed satu pusat — bukan multi-cabang MVP),
                products, parameters, banks, cash_accounts,
+               chart_of_accounts         — Phase 6 (§12.13): kode 6 digit; level 1..5;
+                                           parent_id; nama; keterangan; is_root_locked;
+                                           is_amortisasi (parent); used_flag (setelah jurnal/mapping);
+                                           seed hanya 5 root ASET/KEWAJIBAN/MODAL/PENDAPATAN/BEBAN
                holiday_settings          — Phase 4B (§12.11): libur fix mingguan + libur tambahan + override masuk
                jto_settings              — Phase 4B (§12.11): mode HITUNG_LIBUR_NORMAL | WADAH_TUNGGAK_LIBUR (global)
                kolektibilitas_bands      — Phase 4B (§12.12): KOL1..KOL5 tetap; hari_min/hari_max MECE;
                                            ppka_pct; urutan_pemotongan P/B/D per KOL (global)
+               — arah: master_teller_coa_maps, master_kredit_coa_maps (sesi berikutnya)
 
 customer/      debtors (Perorangan; wizard field sesuai §12.1; tanpa badan usaha di MVP)
 
@@ -825,7 +897,8 @@ MASTER
   │                      + **Pengaturan Pelunasan Dipercepat** (§12.8 F / §13.5) — mode bunga + penalty % default
   │                      + **Pengaturan JTO** + **Hari Libur** (§12.11)
   │                      + **Kolektibilitas** (§12.12)
-  └── Bank & Kas
+  ├── Bank & Kas
+  └── Chart of Account ← pohon COA 5 level; seed 5 root; CRUD (§12.13) — Phase 6
 TELLER
   ├── Setoran              ← TUNAI/TRANSFER + keterangan + **saldo titipan** + overlimit otor — Phase 4A (`TELLER_SETORAN`)
   ├── Reversal             ← cancel POSTED tanggal sistem hari ini + otor overlimit — Phase 4A (`TELLER_REVERSAL`)
@@ -839,7 +912,7 @@ PROSES PINJAM
   ├── Agunan           ← Phase 3 (setelah kredit ada; bukan syarat drop)
   └── Jadwal Angsuran  ← lihat jadwal ACTIVE (generate Setuju; bukan layar teller)
 PEMBUKUAN
-  ├── COA
+  ├── COA              ← alias/redirect ke Master → Chart of Account (struktur) — Phase 6
   ├── Jurnal
   └── GL               ← Phase 6
 COLLECTION             ← JTO / Kolek / PTP — Phase 5 (engine 4B)
@@ -867,6 +940,7 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Master / Produk | Produk | 1 | `MASTER_PRODUK` | |
 | Master / Parameter | Parameter + Auto Debet + **JTO** + **Hari Libur** + **Kolek** | 1 / 4B | `MASTER_PARAMETER` | Seed bunga; Auto Debet (thresh+mode); Pengaturan JTO; Hari Libur; Kolektibilitas KOL1–5 — §12.10–12.12 |
 | Master / Bank & Kas | Bank + kas | 1 | `MASTER_BANK_KAS` | |
+| Master / Chart of Account | Pohon COA 5 level | 6 | `MASTER_COA` | Seed 5 root; hanya leaf postable; §12.13 |
 | Teller / Setoran | Setoran tunai/transfer + **saldo titipan** via rekening kredit | 4A | `TELLER_SETORAN` | Lookup **no. rekening kredit**; metode TUNAI\|TRANSFER + keterangan wajib; tanggal auto **tanggal sistem**; bukan lewat Jadwal. Bisa aktif terpisah dari Reversal |
 | Teller / Reversal | Reverse setoran POSTED tanggal sistem hari ini | 4A | `TELLER_REVERSAL` | Hanya milik user login; alasan wajib; overlimit → `OTOR_REVERSAL`; saldo titipan |
 | Teller / Pelunasan Dipercepat | Hitung + lunaskan sisa angsuran (mode Master + penalty) | 4A arah | `TELLER_PELUNASAN_DIPERCEPAT` | Lookup norek; **selalu** otor `OTOR_PELUNASAN_DIPERCEPAT`; Setuju → `PAID_OFF` langsung; §12.8 F / §13.5 |
@@ -876,7 +950,8 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Proses Pinjam / Otorisasi | Otorisasi dropping | 3 | `OTORISASI` | Inbox (assignee) + Outbox (pengaju); putusan hanya jika assignee |
 | Proses Pinjam / Agunan | Agunan | 3 | `AGUNAN` | Wajib pilih **satu** kredit; 1 kredit : banyak agunan |
 | Proses Pinjam / Jadwal | Jadwal angsuran | 3–4 | `JADWAL` | Generate di Setuju; lihat jadwal — **bukan** layar setor teller |
-| Pembukuan /* | Accounting | 6 | `PEMBUKUAN_*` | Placeholder sampai Phase 6 |
+| Pembukuan / COA | Alias struktur COA | 6 | `PEMBUKUAN_COA` | Redirect/alias ke `MASTER_COA` |
+| Pembukuan / Jurnal · GL | Accounting | 6 | `PEMBUKUAN_*` | Jurnal + GL + cek neraca EOD |
 | Collection /* | Collection | 5 | `COLLECTION_*` | JTO / Kolek / PTP — layar kerja |
 | Laporan | — | akhir | `LAPORAN` | Segera hadir |
 | Notifikasi | — | — | `NOTIFIKASI` | Segera hadir |
@@ -913,7 +988,7 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 | **4A** | Teller + overlimit + reversal + pelunasan | Submenu **Setoran** (`TELLER_SETORAN`): lookup **rekening kredit** + nominal + metode **TUNAI\|TRANSFER** + keterangan wajib + tanggal auto **tanggal sistem** + **saldo titipan** + overlimit `OTOR_TELLER`. Submenu **Reversal** (`TELLER_REVERSAL`): list POSTED tanggal sistem hari ini milik login → reverse penuh + alasan; overlimit `OTOR_REVERSAL`. Submenu **Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`): hitung + **selalu** otor `OTOR_PELUNASAN_DIPERCEPAT` → `PAID_OFF` langsung (§12.8 F / §13.5). COA placeholder. | Setoran/reversal dalam limit → langsung; overlimit → Setuju baru efek saldo titipan; pelunasan → Setuju potong titipan + lunas |
 | **4B** | Auto debet + tunggak + denda + kolek (di EOD) | Pengaturan Auto Debet (thresh+mode + snapshot Setuju); **Pengaturan JTO**; **Hari Libur**; **Master Kolek** (band MECE + PPKA% + urutan potong); langkah EOD: auto debet (urutan dari KOL) → tunggak/pour/denda → update KOL → snapshot → maju tanggal | BEFOREDUE tidak dipotong; JTO hari-H tunggak 0 lalu +1 di EOD; mode wadah libur; denda akumulasi n×delta; KOL dari MAX hari_tunggak; urutan potong global dari kolek |
 | **5** | Collection | Layar JTO / Kolek / PTP | List kontrak + KOL + hari tunggak sesuai data 4B |
-| **6** | Accounting (Pembukuan) | Event `LOAN_DISBURSED`, `TELLER_DEPOSIT`, `AUTO_DEBIT`, … → jurnal → GL (**tanpa PDF**). COA tunai vs transfer **nyata** (metode sudah ada di setoran 4A). **PPKA** jurnal menyusul setelah flow dikunci | Jurnal terbentuk pada happy path |
+| **6** | Accounting (Pembukuan) | **Master → Chart of Account** (pohon 5 level, seed 5 root); Master Teller / Master Kredit mapping (setelah dikunci); Event → jurnal → GL (**tanpa PDF**); cek neraca EOD `Aset = Kewajiban + Modal`. **PPKA** jurnal menyusul | Seed 5 root; leaf saja di mapping; hapus diblok jika terpakai; jurnal happy path; neraca klop |
 | **Kemudian** | Validasi field + multi-cabang + **UI EOD penuh** (multi-close beruntun) | Hard-wajib field; cabang tambahan; UI progress EOD | Menyusul |
 | **Terakhir** | Audit Trail + Laporan/PDF + KPI | Isi slot yang selama ini Segera hadir | Menyusul |
 
@@ -929,7 +1004,6 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 
 ## 9. Yang sengaja belum dirinci
 
-- Mapping jurnal final & COA leaf  
 - Wireframe pixel-perfect di luar mockup yang sudah ada  
 - OpenAPI  
 - Spesifikasi generate PDF laporan (fase akhir)  
@@ -941,17 +1015,22 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Payment langsung alokasi ke jadwal tanpa saldo titipan (model usang)  
 - Auto debet lepas EOD / manual (ditolak v0.20)  
 - **UI** EOD multi-close beruntun + progress per hari (aturan libur/tunggak sudah v0.22; UI note §0 no.43)  
-- Flow hitung & jurnal **PPKA** (field % di master kolek sudah ada)  
+- Flow hitung & jurnal **PPKA** (field % di master kolek sudah ada; **belum** masuk pohon COA)  
 - Histori Pengaturan (§0 no.49)  
+- **Master Teller** + **Master Kredit** — katalog field mapping Dr/Cr (sesi dokumen berikutnya setelah COA v0.25)  
 - Mapping jurnal `AUTO_DEBIT` / pelunasan penuh (Phase 6)  
 - Validasi keras / slip print teller  
 - Detail flow UI layar Collection JTO (Phase 5 — menyusul)  
-- Mapping jurnal `LOAN_DISBURSED` penuh (Phase 6)  
+- Mapping jurnal `LOAN_DISBURSED` penuh (Phase 6) — arah pasangan sudah di §0 no.50c  
 - Multi-cabang & nomor kontrak per cabang  
 - Pengaturan “menu awal favorit” per user  
 - Peringatan nasabah bermasalah (fitur tambahan)  
 - Penanganan **sisa titipan** setelah `PAID_OFF` (refund / jurnal) — note §5.8 D  
 - Pixel UI breakdown pelunasan (layout jadwal) — diperjelas kemudian  
+- **Amortisasi** — flag parent sudah ada; flow hitung = sesi nanti  
+- Biaya admin / provisi / bunga ditangguhkan biaya — sesi nanti  
+
+**Sudah dikunci v0.25:** **COA / Chart of Account** — 5 root terkunci (`ASET`…`BEBAN`); 5 level wajib; hanya leaf postable; seed hanya root; hapus hanya jika belum terpakai; UI tree 2 panel; Dr/Cr di Master mapping (bukan sifat root); neraca `A=K+M`; amortisasi = flag saja; menu `MASTER_COA`. Master Teller/Kredit menyusul.
 
 **Sudah dikunci v0.24:** **Pelunasan dipercepat rumus penuh** — `n = max(0, tgl_sistem − tgl_jto − 1)` (**10** pada contoh 15→26); `N = tgl_jto_berikutnya − tgl_jto_cutoff`; mode 1/2/3 + penalty; menu/HAK/alur Setuju `PAID_OFF`. Pixel UI & sisa titipan tetap note.
 
@@ -981,7 +1060,7 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 
 **Sudah dikunci v0.11:** IA mockup §7; session cookie + Ant Design + MotoKredit; Dashboard kosong; Phase 2 = Nasabah; Phase 3 = Kredit+Otorisasi+Agunan; kardinalitas **1 nasabah : banyak kredit**, **1 kredit : banyak agunan** (bukan N:N); dropping tanpa agunan; satu pusat; monorepo; tanpa GPS; validasi longgar.
 
-**Sudah dirinci:** field nasabah (§12.1), kredit (§12.2), agunan (§12.3), otorisasi (§5.6 + §12.6), jadwal (§5.7 + §12.7), teller setoran + reversal (§5.8 + §12.8), penomoran (§12.9), **auto debet (§12.10)**, **JTO+hari libur (§12.11)**, **kolek (§12.12)**, rumus (§13), menu (§7).
+**Sudah dirinci:** field nasabah (§12.1), kredit (§12.2), agunan (§12.3), otorisasi (§5.6 + §12.6), jadwal (§5.7 + §12.7), teller setoran + reversal (§5.8 + §12.8), penomoran (§12.9), **auto debet (§12.10)**, **JTO+hari libur (§12.11)**, **kolek (§12.12)**, **COA (§12.13)**, rumus (§13), menu (§7).
 
 ---
 
@@ -1891,6 +1970,74 @@ KOL_kontrak = band MECE yang memuat hari_max
 
 ---
 
+### 12.13 Master → Chart of Account (COA) — katalog v0.25
+
+Menu **Master → Chart of Account** (`MASTER_COA`). Satu-satunya tempat **CRUD struktur** COA.
+
+#### A. Field per akun
+
+| Field | Aturan | Status |
+|-------|--------|--------|
+| Kode | **6 digit**; unik; setelah create **tidak** bisa diubah | `TERKUNCI` |
+| Nama | Wajib isi arah; root **nama terkunci**; non-root boleh edit kapan saja | `TERKUNCI` aturan |
+| Keterangan | Deskripsi fungsi akun; boleh edit kapan saja | `TERKUNCI` arah |
+| Level | 1…5; root = 1; leaf = 5 | `TERKUNCI` |
+| Parent | Wajib untuk level ≥ 2; harus level = current−1 | `TERKUNCI` |
+| Is header / leaf | Level 1–4 = header (tidak postable); level 5 = leaf (postable) | `TERKUNCI` |
+| ☐ Amortisasi | Hanya di **parent** (arah: level 2–4); jika true → semua anak mewarisi | `TERKUNCI` flag; flow = nanti |
+| Terpakai | Set `true` permanen saat pertama kali masuk jurnal **atau** mapping Master | `TERKUNCI` |
+
+#### B. Root seed (wajib ada)
+
+| Kode | Nama | Keterangan (arah) |
+|------|------|-------------------|
+| `100000` | ASET | Harta perusahaan (kas, bank, piutang, …) — isi L2–L5 oleh user |
+| `200000` | KEWAJIBAN | Kewajiban / titipan / hutang — isi oleh user |
+| `300000` | MODAL | Ekuitas pemilik — isi oleh user |
+| `400000` | PENDAPATAN | Pendapatan bunga, denda, penalty, … — isi oleh user |
+| `500000` | BEBAN | Beban operasional & terkait — isi oleh user |
+
+Root: **tidak** bisa hapus, **tidak** bisa ubah kode/nama, **tidak** centang amortisasi di root bila membingungkan — amortisasi mulai parent di bawah root.
+
+#### C. UI (dua panel)
+
+| Elemen | Perilaku | Status |
+|--------|----------|--------|
+| Panel kiri — Tree | Expand/collapse; klik = pilih; cari kode/nama | `TERKUNCI` arah |
+| Panel kanan — Detail | Form field di atas; path breadcrumb parent | `TERKUNCI` arah |
+| Tambah Anak | Aktif jika level parent &lt; 5; kode usulan slot kosong `01`…`99` di bawah L4 | `TERKUNCI` |
+| Hapus | Disabled jika terpakai — pesan: **“COA sudah pernah dipakai, tidak dapat dihapus”** | `TERKUNCI` |
+| Badge | Terkunci / Header / Leaf / Terpakai | `TERKUNCI` arah |
+| Picker di Master lain | Hanya tampilkan **leaf** (level 5) | `TERKUNCI` |
+
+#### D. Contoh pembuatan (bukan seed)
+
+```
+100000 ASET
+  110000 KAS
+    111000 KAS TELLER
+      111100 KAS TELLER
+        111101 KAS TELLER 1
+        111102 KAS TELLER 2
+```
+
+Mapping Debet/Kredit **bukan** di layar ini → **Master Teller** / **Master Kredit** (sesi berikutnya).
+
+#### E. Pesan UI (Bahasa Indonesia — arah)
+
+- Sukses tambah: “COA berhasil ditambahkan.”  
+- Loncat level: “Buat akun induk terlebih dahulu secara berurutan.”  
+- Hapus terpakai: “COA sudah pernah dipakai, tidak dapat dihapus.”  
+- Slot `YY` penuh: “Nomor anak 01–99 pada induk ini sudah penuh.”
+
+#### F. Belum di layar ini
+
+- Master Teller / Master Kredit  
+- Saldo berjalan per COA (itu GL / neraca Phase 6)  
+- Flow amortisasi & PPKA  
+
+---
+
 ## 13. Rumus flat & denda (flat v0.6; pembulatan v0.9; denda v0.22)
 
 Notasi:
@@ -2075,9 +2222,9 @@ Jika tidak ada baris JTO berikutnya (tenor habis di cutoff): tidak ada baris pro
 
 ---
 
-## 14. Sanity check draft v0.24 (siap handoff dokumen)
+## 14. Sanity check draft v0.25 (siap handoff dokumen)
 
-Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.24 koheren** untuk otorisasi + limit + reversal + penomoran + rekening + setoran + **auto debet + hari tunggak/libur/mode JTO + kolek + denda akumulasi/pour** + **saldo titipan** + **snapshot angsuran post-EOD** + **pelunasan dipercepat (rumus terkunci)** — **UI EOD multi-close** & **flow PPKA** & **detail UI Collection JTO** & pixel pelunasan menyusul — **coding belum mulai** sampai diminta.
+Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.25 koheren** untuk otorisasi + limit + reversal + penomoran + rekening + setoran + auto debet + JTO/libur/kolek + pelunasan + **COA master (struktur/UI/seed/aturan hapus)** — **Master Teller/Kredit mapping**, **UI EOD multi-close**, **flow PPKA**, **detail UI Collection JTO** & pixel pelunasan menyusul — **coding belum mulai** sampai diminta.
 
 ### 14.1 Yang sudah koheren
 
@@ -2103,7 +2250,9 @@ Ringkasan uji konsistensi **dokumen** sebelum coding. **Verdict: v0.24 koheren**
 |----|--------|-------|
 | 1 | Pixel panel 3-tombol di login tukang otor | Diperjelas kemudian (§0 no.11i) |
 | 2 | UI EOD multi-close beruntun (1 klik + progress per hari) | Sesi EOD (§0 no.43) |
-| 3 | Flow hitung & jurnal **PPKA** | Sesi berikutnya (field % sudah di kolek) |
+| 3 | Flow hitung & jurnal **PPKA** | Sesi PPKA (field % sudah di kolek; belum di pohon COA) |
+| 3a | **Master Teller** + **Master Kredit** (mapping Dr/Cr) | Sesi dokumen berikutnya (setelah COA v0.25) |
+| 3b | Flow **amortisasi** (flag parent sudah ada) | Sesi amortisasi nanti |
 | 4 | Detail flow UI layar Collection JTO | Menyusul Phase 5 |
 | 5 | Histori Pengaturan | Note terakhir (§0 no.49) |
 | 6 | Jurnal `AUTO_DEBIT` / pembukuan penuh | Phase 6 |
@@ -2131,11 +2280,11 @@ SA login → Setting Penomoran + Master Parameter
 
 ### 14.4 Rekomendasi untuk agent berikutnya
 
-1. Sumber kebenaran: **dokumen ini (v0.24)** + overview sync.  
+1. Sumber kebenaran: **dokumen ini (v0.25)** + overview sync.  
 2. **Jangan code** sampai user minta scaffold Phase 1 eksplisit.  
-3. Phase 1–4A tetap (termasuk menu/HAK pelunasan); Phase 4B ikut §5.8 B / §12.10–12.12 / §13.2.  
-4. Sesi dokumen berikutnya: **PPKA** / UI Collection JTO (pelunasan rumus sudah terkunci).  
-5. Coding Phase 1 (saat diminta): seed HAK `OTOR_PELUNASAN_DIPERCEPAT` + menu `TELLER_PELUNASAN_DIPERCEPAT`.  
+3. Phase 1–4A tetap; Phase 4B ikut §5.8 B / §12.10–12.12 / §13.2; Phase 6 COA ikut §5.10 / §12.13.  
+4. Sesi dokumen berikutnya: **Master Teller + Master Kredit** (mapping COA). Lalu PPKA / UI Collection JTO.  
+5. Coding Phase 1 (saat diminta): seed HAK pelunasan + menu terkait; **jangan** bangun pohon COA penuh di Phase 1 (seed root COA = Phase 6 / saat `MASTER_COA`).  
 6. Jangan bangun KPI home / fitur Laporan / GPS / hard-validasi.  
 7. Jangan buat file MD menu terpisah.  
 
@@ -2170,3 +2319,4 @@ SA login → Setting Penomoran + Master Parameter
 | 0.22 | 2026-09-25 | **JTO + hari libur + hari tunggak + kolek:** `hari_tunggak`/`hari_tunggak_libur`; 2 mode JTO global; master hari libur; KOL1–5 MECE + PPKA% + urutan potong = sumber auto debet; Auto Debet snapshot hanya thresh+mode; `BEFOREDUE`; EOD auto debet→tunggak/pour→KOL; blok ganti mode jika wadah libur; §0/§5.8–5.9/§6–§9/§12.7/§12.10–12.12/§13/§14 + overview. **PPKA flow** & UI Collection JTO menyusul |
 | 0.23 | 2026-09-25 | **Pelunasan dipercepat (arah/note):** menu Teller `TELLER_PELUNASAN_DIPERCEPAT`; HAK `OTOR_PELUNASAN_DIPERCEPAT` (selalu otor, tanpa limit); Master global mode bunga 1/2/3 + penalty % default; label **penalty**; UI override %; rumus §13.5; Setuju langsung `PAID_OFF` + potong titipan; blok “Kredit sudah lunas”; tanpa reversal; OPEN `n` 10 vs 11; sync §0/§5/§7/§8/§9/§12.6/§12.8 F/§13.5/§14 + overview |
 | 0.24 | 2026-09-25 | **Kunci rumus pelunasan:** `n = max(0, tgl_sistem − tgl_jto − 1)` (contoh 15→26 = **10**); `N = tgl_jto_berikutnya − tgl_jto_cutoff`; §13.5 `TERKUNCI`; sync overview |
+| 0.25 | 2026-09-25 | **COA / Chart of Account:** root `100000 ASET`…`500000 BEBAN` terkunci; 5 level wajib; hanya leaf postable; seed hanya root; hapus hanya belum terpakai; nama+ket boleh edit; amortisasi = flag parent; Dr/Cr di Master mapping (bukan sifat root); neraca `A=K+M`; UI tree 2 panel; menu `MASTER_COA`; §0 no.50–50g / §5.10 / §7 / §12.13 / §14 + overview. **Master Teller/Kredit** menyusul |

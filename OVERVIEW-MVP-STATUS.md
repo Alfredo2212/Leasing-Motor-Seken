@@ -1,9 +1,9 @@
 # Overview MVP — Big Picture & Status
 
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
-> **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.24**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
+> **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.25**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** centang phase yang sudah selesai; perbaiki baris “salah arah” jika agent/chat lama menyimpang.  
-> **Update terakhir:** 25 September 2026 (sync v0.24 — rumus pelunasan `n`/`N` terkunci)
+> **Update terakhir:** 25 September 2026 (sync v0.25 — COA / Chart of Account terkunci arah)
 
 ---
 
@@ -11,11 +11,11 @@
 
 | Item | Status |
 |------|--------|
-| Blueprint detail **v0.24** | ✅ Dikunci — pelunasan rumus penuh (`n=10` formula; `N`=JTO→JTO) |
+| Blueprint detail **v0.25** | ✅ Dikunci — COA master (struktur/UI/seed); pelunasan `n`/`N` tetap |
 | PDF blueprint | ⚠️ Masih versi lama — regenerate hanya jika diminta |
 | Coding / scaffold | ❌ **Belum mulai** (sengaja — dokumen dulu) |
 | **Phase aktif berikutnya** | **Phase 1 — Foundation** (setelah diminta code) |
-| **Sesi dokumen berikutnya** | **PPKA** (lalu flow UI Collection JTO) |
+| **Sesi dokumen berikutnya** | **Master Teller + Master Kredit** (mapping COA Dr/Cr) — lalu PPKA / UI Collection JTO |
 
 ---
 
@@ -36,6 +36,7 @@
 | Auto debet | **Master → Parameter → Pengaturan Auto Debet** (thresh + mode); jalan hanya di **EOD** |
 | Kolek / JTO / Libur | Master Parameter: **Kolektibilitas**, **Pengaturan JTO**, **Hari Libur** |
 | Pelunasan | Master Parameter: **Pengaturan Pelunasan Dipercepat** (mode bunga + penalty % default) — **global** |
+| COA | **Master → Chart of Account** (`MASTER_COA`): 5 root terkunci; 5 level; hanya leaf; seed hanya root — §12.13 |
 | Saldo | Nama UI: **saldo titipan** (per rekening kredit / kontrak) |
 | Slot Laporan / Notifikasi / Bantuan / Log | **“Segera hadir”** |
 
@@ -90,7 +91,7 @@
      (5) tanggal sistem D → D+1
        │
        ├──► ⑦ COLLECTION (JTO / Kolek / PTP)
-       └──► ⑧ PEMBUKUAN (event → jurnal → GL; PPKA menyusul)
+       └──► ⑧ PEMBUKUAN (COA master → Master Teller/Kredit mapping → jurnal → GL; PPKA menyusul)
 ```
 
 **Syarat dropping:** nasabah + data kredit + window pilih tukang otor. **Bukan** syarat: agunan.
@@ -131,14 +132,14 @@ Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda
 
 | Phase | Nama | Status | Inti (satu kalimat) |
 |-------|------|--------|---------------------|
-| — | Blueprint + keputusan **v0.24** | ✅ | Pelunasan rumus terkunci (`n`/`N`); pixel UI & sisa titipan = note |
+| — | Blueprint + keputusan **v0.25** | ✅ | COA master terkunci; pelunasan `n`/`N`; pixel UI & sisa titipan = note |
 | **1** | Foundation | ❌ | Monorepo, login, SA, menu + HAK (+pelunasan) + Limit + **Penomoran**, master, Dashboard |
 | **2** | Nasabah | ❌ | CRUD nasabah saja (**tanpa** agunan) |
 | **3** | Kredit + Otorisasi + Agunan | ❌ | Window otor + Setuju → kontrak + rekening + jadwal + snapshot thresh/mode; Tolak=`DITOLAK` |
 | **4A** | Teller + overlimit + reversal + pelunasan | ❌ | Lookup rekening + Setoran + Reversal + **Pelunasan Dipercepat** + saldo titipan |
 | **4B** | Auto debet + tunggak + kolek (EOD) | ❌ | Auto Debet + JTO + Hari Libur + Kolek + engine EOD |
 | **5** | Collection | ❌ | Layar JTO / Kolek / PTP |
-| **6** | Accounting (Pembukuan) | ❌ | Event → jurnal → GL (tanpa PDF); **PPKA** menyusul |
+| **6** | Accounting (Pembukuan) | ❌ | Master COA + mapping Teller/Kredit + event → jurnal → GL (tanpa PDF); neraca A=K+M; **PPKA** menyusul |
 | **Kemudian** | Validasi + multi-cabang + **UI EOD** beruntun | ⏸ | Hard-wajib; cabang; slip print; UI multi-close |
 | **Terakhir** | Audit / Laporan / KPI | ⏸ | Isi slot yang Segera hadir |
 
@@ -165,7 +166,7 @@ Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda
 
 ```
 Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
-  (Pusat | Produk | Parameter←Auto Debet + JTO + Hari Libur + Kolek + Pelunasan Dipercepat | Bank & Kas)
+  (Pusat | Produk | Parameter←Auto Debet + JTO + Hari Libur + Kolek + Pelunasan Dipercepat | Bank & Kas | Chart of Account)
 | Teller (Setoran | Reversal | Pelunasan Dipercepat) | Proses Pinjam
   (Nasabah, Kredit, Dropping, Otorisasi←Inbox/Outbox, Agunan, Jadwal)
 | Pembukuan | Collection (JTO | Kolek | PTP) | Laporan* | Notifikasi* | Bantuan* | Log*
@@ -195,6 +196,7 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 | Tanggal sistem + EOD manual multi-close | UI EOD 1-klik beruntun (note) |
 | Agunan — **1 kredit : banyak agunan** (boleh nanti) | GPS; N:N; agunan wajib sebelum drop |
 | Collection JTO/Kolek/PTP, pembukuan COA/jurnal/GL | **Fitur** Laporan, dashboard angka, PDF; Audit Trail akhir |
+| Master COA (5 root, 5 level, leaf only) | Seed COA leaf default; PPKA di pohon sekarang; soft-nonaktif COA terpakai |
 | Satu pusat; Dashboard + popup otor | Multi-cabang |
 | Validasi field longgar dulu | Hard-wajib; slip print teller (nanti) |
 | Slot menu Segera hadir | Fitur di balik slot itu |
@@ -218,9 +220,10 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 7d. **Urutan P/B/D** = master kolek global (bukan snapshot Auto Debet).  
 7e. **`hari_tunggak` / `hari_tunggak_libur`**; 2 mode JTO; hari libur 3 lapisan.  
 7f. **Pelunasan dipercepat** = Master global mode+penalty; selalu otor; Setuju → `PAID_OFF` langsung; mode 3 `n=max(0,tgl−jto−1)`, `N=jto_berikut−jto`; §12.8 F / §13.5.  
+7g. **COA** = Master → Chart of Account; root ASET…BEBAN terkunci; 5 level; hanya leaf; Dr/Cr di Master Teller/Kredit (menyusul); neraca EOD `A=K+M`.  
 8. **Monorepo** + session cookie + Ant Design + **MotoKredit**.  
 9. **Tanpa GPS**; foto upload biasa.  
-10. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.24**.
+10. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.25**.
 
 ---
 
@@ -264,7 +267,7 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** dokumen **v0.24** (pelunasan rumus terkunci); sesi berikutnya = **PPKA**. **Jangan code** sampai diminta.
+**Sekarang:** dokumen **v0.25** (COA master terkunci); sesi berikutnya = **Master Teller + Master Kredit**. **Jangan code** sampai diminta.
 
 ---
 
@@ -277,3 +280,4 @@ Terakhir   Audit / Laporan / KPI
 | 2026-09-25 | **Sync v0.22:** JTO + hari libur + hari tunggak + kolek |
 | 2026-09-25 | **Sync v0.23:** pelunasan dipercepat arah/note + HAK/menu |
 | 2026-09-25 | **Sync v0.24:** kunci `n=10` formula + `N`=JTO→JTO berikutnya |
+| 2026-09-25 | **Sync v0.25:** COA Chart of Account (5 root, 5 level, leaf only, UI tree); sesi berikutnya Master Teller/Kredit |
