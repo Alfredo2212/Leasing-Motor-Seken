@@ -12,7 +12,7 @@
 | Item | Status |
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
-| PDF blueprint | ⚠️ Masih versi lama — regenerate hanya jika diminta |
+| PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
 | Coding / scaffold | ❌ **Belum mulai** (sengaja — dokumen dulu) |
 | **Phase aktif berikutnya** | **Phase 1 — Foundation** (setelah diminta code) |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
