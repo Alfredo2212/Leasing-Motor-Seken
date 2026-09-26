@@ -1,0 +1,46 @@
+# Env & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Java / Maven
+backend/target/
+**/target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+.mvn/wrapper/maven-wrapper.jar
+
+# Node / frontend
+frontend/node_modules/
+**/node_modules/
+frontend/dist/
+**/dist/
+*.tsbuildinfo
+.npm
+.pnpm-store/
+
+# IDE / editor
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs & temp
+*.log
+logs/
+tmp/
+temp/
+.cache/
+
+# Docker
+docker-data/
+
+# OS
+Thumbs.db
