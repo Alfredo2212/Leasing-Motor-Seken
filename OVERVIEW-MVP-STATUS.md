@@ -2,8 +2,8 @@
 
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
-> **Cara pakai:** centang phase yang sudah selesai; perbaiki baris “salah arah” jika agent/chat lama menyimpang.  
-> **Update terakhir:** 25 September 2026 (sync v0.28 — amortisasi biaya kredit terkunci)
+> **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
+> **Update terakhir:** 26 September 2026 (pecahan Module → Section → Phase + aturan UI skeleton + siap mesin)
 
 ---
 
@@ -13,9 +13,107 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ❌ **Belum mulai** (sengaja — dokumen dulu) |
-| **Phase aktif berikutnya** | **Phase 1 — Foundation** (setelah diminta code) |
+| Coding / scaffold | ❌ **Belum mulai** |
+| **Aktif berikutnya** | **Module 1 — Foundation → Section 1.1 Scaffold & Infra** |
+| **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
+
+---
+
+## NOTE PENTING — Aturan implementasi (wajib dibaca sebelum generate prompt)
+
+### Hierarki kerja
+
+```
+MODULE  →  domain besar (Foundation, Nasabah, …)
+  └── SECTION  →  unit permintaan coding (satu sesi / satu prompt batch)
+        └── PHASE  →  slice coding terkecil; 1 phase = 1 smoke; jangan campur
+```
+
+| Level | Siapa minta | Isi | Selesai bila |
+|-------|-------------|-----|--------------|
+| **Module** | jarang (peta) | banyak Section | semua Section ✅ |
+| **Section** | **user minta per Section** | beberapa Phase berurutan | semua Phase di dalamnya ✅ + smoke Section |
+| **Phase** | agent kerjakan **satu per satu** | domain + DB + UI skeleton minimal | smoke Phase lulus |
+
+**Aturan keras:**
+1. **Jangan campur** Module / Section / Phase. Satu Phase selesai + smoke → baru Phase berikutnya.
+2. **Jangan code** sebelum user minta (biasanya: “kerjakan Section X.Y”).
+3. Prompt per Section harus menyebut: daftar Phase di dalamnya, smoke tiap Phase, **UI = skeleton saja**, DB benar.
+4. Terlalu banyak sekaligus = mudah hancur. Lebih baik Phase kecil + smoke.
+
+### UI = kerangka uji saja (JANGAN campur polish)
+
+| ✅ Boleh sekarang `[domain]` | ❌ Jangan sekarang (nanti `[UI polish]`) |
+|------------------------------|------------------------------------------|
+| Form input + submit + list/table polos | Pixel-perfect, mockup detail, animasi |
+| Ant Design **default** (Form, Table, Button, Modal) | Layout branding, CSS custom, polish |
+| Pesan sukses/error singkat (Bahasa Indonesia) | Empty state fancy, dashboard cantik |
+| Cukup untuk smoke / manual test flow | “Hajar UI”, redesign, ikut mockup penuh |
+
+- Label **`[domain]`** = kerja sekarang (API + DB + UI skeleton).  
+- Label **`[UI polish]`** = **module/section terpisah nanti** — jangan campur ke Phase domain.  
+- Shell/login boleh wireframe agar bisa login & buka menu; **bukan** pixel mockup.
+
+### Smoke test (wajib tiap Phase)
+
+Setiap Phase harus punya **smoke checklist singkat** (3–8 poin) yang bisa dijalankan manual atau script ringan:
+- App/API hidup; endpoint kunci 200/4xx yang benar
+- Data tersimpan / terbaca dari PostgreSQL
+- Hak akses: yang tidak berhak = diblok
+- UI skeleton: bisa input + submit + lihat hasil
+
+**Section selesai** hanya jika semua Phase di dalamnya smoke lulus.
+
+### Database — baik dan benar sejak awal
+
+- Schema lewat **migrasi** (Flyway/Liquibase) — jangan andalkan `ddl-auto=update` untuk “produksi lokal”.
+- Naming konsisten (`snake_case` kolom; PK/FK jelas; index untuk lookup sering).
+- Seed terpisah & idempotent (dev SA, pusat, root COA, penomoran, parameter).
+- Relasi sesuai blueprint: **1 nasabah : banyak kredit**; **1 kredit : banyak agunan**; **1 kredit : 1 rekening : 1 saldo titipan**.
+- Constraint yang sudah dikunci di blueprint (status enum, unique nomor, dll.) ikut dari Phase yang relevan — jangan “nanti saja” kalau sudah tahu aturan.
+- Detail field/rumus → blueprint **v0.28**, bukan ditebak di chat.
+
+---
+
+## Siapkan mesin lokal (sebelum Module 1)
+
+**Bukan hanya PostgreSQL.** Install / siapkan ini dulu:
+
+| # | Tool | Versi arah | Wajib? | Catatan |
+|---|------|------------|--------|---------|
+| 1 | **Git** | apa saja modern | ✅ | Repo sudah ada |
+| 2 | **JDK (Java)** | **17** atau **21** (LTS) | ✅ | Spring Boot backend |
+| 3 | **Maven** | 3.9+ | ✅ | Atau pakai Maven Wrapper (`mvnw`) setelah scaffold |
+| 4 | **Node.js** | **20 LTS** (atau 22 LTS) | ✅ | Frontend Vite + React |
+| 5 | **npm** / pnpm | ikut Node | ✅ | npm default OK |
+| 6 | **Docker Desktop** | terbaru | ✅ **disarankan** | Jalankan PostgreSQL via Compose (paling rapi) |
+| 7 | **PostgreSQL** | **16** (atau 15+) | ✅ | Via Docker Compose **atau** install native |
+| 8 | IDE | IntelliJ / VS Code / Cursor | ✅ | Cursor sudah dipakai |
+| 9 | **curl** / Postman / Insomnia | — | ⚪ opsional | Smoke API tanpa UI |
+| 10 | DBeaver / pgAdmin | — | ⚪ opsional | Cek tabel & seed |
+
+**Rekomendasi cepat (macOS):**
+```bash
+# Cek versi (setelah install)
+java -version          # 17 atau 21
+mvn -v                 # atau nanti ./mvnw
+node -v                # v20+
+npm -v
+docker -v
+docker compose version
+```
+
+- Kalau pakai **Docker Compose untuk Postgres saja** → app (Spring + Vite) jalan di host.  
+- Jangan install Nginx/HTTPS dulu (arah deploy belakangan).  
+- Port tipikal nanti: Postgres `5432`, API `8080`, Vite `5173` (boleh beda asal dicatat di README saat scaffold).
+
+**Checklist siap code Module 1:**
+- [ ] JDK 17/21 OK
+- [ ] Node 20+ OK
+- [ ] Docker Desktop jalan **atau** Postgres native listen di `5432`
+- [ ] Git OK
+- [ ] Sudah baca NOTE PENTING di atas
 
 ---
 
@@ -24,9 +122,9 @@
 | Item | Keputusan v0.28 |
 |------|-----------------|
 | Brand UI | **MotoKredit** |
-| Monorepo | Spring Boot (**Maven**) + React (**Vite** + **Ant Design**) + PostgreSQL |
+| Monorepo | Spring Boot (**Maven**) + React (**Vite** + **Ant Design** + **TypeScript**) + PostgreSQL |
 | Auth | **Session cookie** |
-| Login / shell | Ikuti **mockup**; Dashboard = **notebook kosong** (+ popup otor) |
+| Login / shell | Ikuti **mockup** nanti `[UI polish]`; sekarang skeleton + Dashboard notebook kosong |
 | Seed SA (dev) | `admin` / `Admin@123` |
 | Menu | Mapping mockup → modul di blueprint **§7** |
 | Hak otorisasi | Checklist SA: `DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`, `OTOR_PELUNASAN_DIPERCEPAT` |
@@ -76,21 +174,21 @@
      atau Revisi → draft + Keterangan Otorisasi
        │
        ▼
-  ⑥ TELLER — SETORAN (TUNAI/TRANSFER) → SALDO TITIPAN   ← Phase 4A
+  ⑥ TELLER — SETORAN (TUNAI/TRANSFER) → SALDO TITIPAN   ← Module 4A
      (± overlimit → window otor + limit teller)
        │
-       ├──► ⑥a REVERSAL (submenu terpisah)     ← Phase 4A
+       ├──► ⑥a REVERSAL (submenu terpisah)     ← Module 4A
        │      list POSTED tanggal sistem hari ini milik login
        │      reverse penuh + alasan wajib
        │      ± overlimit → OTOR_REVERSAL
        │
-       ├──► ⑥c PELUNASAN DIPERCEPAT (submenu)  ← Phase 4A v0.24
+       ├──► ⑥c PELUNASAN DIPERCEPAT (submenu)  ← Module 4A
        │      lookup norek → jadwal + hitung (mode Master + penalty)
        │      selalu otor OTOR_PELUNASAN_DIPERCEPAT
        │      Setuju → potong titipan + PAID_OFF + **muntahkan PPKA + sisa amor segera**
        │
        ▼
-  ⑥b EOD (manual user) — AUTO DEBET + AMORTISASI BIAYA + TUNGGAK/DENDA + KOL + PPKA + SNAPSHOT  ← Phase 4B
+  ⑥b EOD (manual user) — AUTO DEBET + AMORTISASI BIAYA + TUNGGAK/DENDA + KOL + PPKA + SNAPSHOT  ← Module 4B
      (1) potong saldo titipan → OVERDUE → DUE; urutan = **KOL kontrak**; no BEFOREDUE
      (2) **amortisasi biaya** — jika D = tgl_jto baris; **bukan** lunas bayar; live Master
      (3) hari_tunggak / pour libur + accrue denda (n× delta)
@@ -107,28 +205,8 @@
 
 **Status kredit:**  
 `DRAFT_INPUT` → `MENUNGGU_OTORISASI_DROPPING` → `ACTIVE` → `PAID_OFF`  
-                      ↘ `DITOLAK` (terminal)  
-                      ↘ Revisi → kembali `DRAFT_INPUT`
-
-**Otorisasi (ingat — v0.24):**  
-- Window **kompak** (sejajar form input): Dropdown → **Minta Otorisasi** → password + **Setuju** langsung → Status + Keterangan.  
-- Sisi assignee (login): **Setuju / Tolak / Revisi** + password login; detail data transaksi **wajib jelas** (pixel diperjelas kemudian).  
-- Dropping / pelunasan: HAK saja (tanpa limit). Teller overlimit: HAK `OTOR_TELLER` + limit ≥ nominal. Reversal overlimit: HAK `OTOR_REVERSAL` + limit ≥ nominal.  
-- Race: assignee menang. Tutup window setelah Setuju/Tolak → form ikut tutup; setelah Revisi → form tetap.  
-- Detail → blueprint **§5.6 + §12.6 + §12.8**.
-
-**Jadwal, teller, EOD (ingat — v0.28):**  
-- JT = hari anniversary Tanggal Mulai + **clamp / pukul mundur ke akhir bulan**. Detail → **§12.7 C**.  
-- Teller **4A:** lookup rekening → nominal + TUNAI/TRANSFER + keterangan + tanggal **sistem** → **saldo titipan**.  
-- **Reversal 4A:** list `POSTED` tanggal sistem hari ini milik login; reverse penuh + alasan wajib.  
-- **Pelunasan 4A:** Master mode+penalty; selalu otor; Setuju → `PAID_OFF` langsung + **muntahkan PPKA + sisa amor**; mode 3: `n = max(0, tgl−jto−1)`, `N = jto_berikut−jto`; setelah lunas setoran/reversal gagal “Kredit sudah lunas”.  
-- Auto debet = **langkah di dalam EOD**; urutan P/B/D dari **master kolek** (global); thresh+mode denda = **snapshot** Setuju.  
-- **Amortisasi biaya** = langkah EOD (2) pada tanggal **JTO** (**bukan** lunas bayar); Pair 1 di drop; Pair 2 per step; mapping **live**; detail → **§5.12 / §13.7**.  
-- **PPKA** = langkah EOD (5) setelah KOL; satu kontrak gagal (COA / taksasi KOL3–5) → **seluruh EOD gagal**. Detail → **§5.11 / §13.6**.  
-- Field: **`hari_tunggak`**, **`hari_tunggak_libur`**; status backend `BEFOREDUE|DUE|OVERDUE` (+ `PARTIAL|PAID`).  
-- Mode JTO + master hari libur → **§12.11**. KOL1–5 MECE → **§12.12**.  
-- Tanggal sistem: gagal EOD → tanggal tetap; multi-close OK. **UI** 1-klik beruntun = note sesi EOD.  
-- Jadwal Angsuran ≠ layar teller.
+                    ↘ `DITOLAK` (terminal)  
+                    ↘ Revisi → kembali `DRAFT_INPUT`
 
 **Relasi (terkunci):**
 - **1 nasabah : banyak kredit**
@@ -137,39 +215,207 @@
 
 ---
 
-## Progress per phase
+## Progress — Module → Section → Phase
 
-Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda
+Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda  
+Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan campur
 
-| Phase | Nama | Status | Inti (satu kalimat) |
-|-------|------|--------|---------------------|
-| — | Blueprint + keputusan **v0.28** | ✅ | Amortisasi biaya terkunci; PPKA v0.27; Master Teller/Kredit + COA; pelunasan `n`/`N`; pixel UI & sisa titipan = note |
-| **1** | Foundation | ❌ | Monorepo, login, SA, menu + HAK (+pelunasan) + Limit + **Penomoran**, master, Dashboard |
-| **2** | Nasabah | ❌ | CRUD nasabah saja (**tanpa** agunan) |
-| **3** | Kredit + Otorisasi + Agunan | ❌ | Window otor + Setuju → kontrak + rekening + jadwal + snapshot + **PPKA awal** + **Pair 1 biaya**; Tolak=`DITOLAK` |
-| **4A** | Teller + overlimit + reversal + pelunasan | ❌ | Lookup rekening + Setoran + Reversal + **Pelunasan Dipercepat** (+ muntahkan PPKA + sisa amor) + saldo titipan |
-| **4B** | Auto debet + amortisasi + tunggak + kolek + PPKA (EOD) | ❌ | Auto Debet + **amortisasi biaya (JTO)** + JTO/Libur + Kolek + **PPKA** + engine EOD |
-| **5** | Collection | ❌ | Layar JTO / Kolek / PTP |
-| **6** | Accounting (Pembukuan) | ❌ | Master COA + Master Teller/Kredit (**+ Pair 2 amor + PPKA 3 leaf**) + jurnal **AUTO** → GL; neraca A=K+M; sumber dana drop menyusul |
-| **Kemudian** | Validasi + multi-cabang + **UI EOD** beruntun | ⏸ | Hard-wajib; cabang; slip print; UI multi-close |
-| **Terakhir** | Audit / Laporan / KPI | ⏸ | Isi slot yang Segera hadir |
+### Ringkas per Module
 
-**Aturan:** satu phase selesai + smoke lulus → baru lanjut. Jangan campur phase. **Jangan code sebelum diminta.**
+| Module | Nama | Status | Inti |
+|--------|------|--------|------|
+| — | Blueprint **v0.28** | ✅ | Keputusan terkunci |
+| **1** | Foundation | ❌ | Scaffold, auth, akses, setting, master seed |
+| **2** | Nasabah | ❌ | CRUD Perorangan saja (**tanpa** agunan) |
+| **3** | Kredit + Otorisasi + Agunan | ❌ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
+| **4A** | Teller | ❌ | Setoran + overlimit + reversal + pelunasan → saldo titipan |
+| **4B** | EOD | ❌ | Auto debet + amor JTO + tunggak/kolek + PPKA + snapshot + D+1 |
+| **5** | Collection | ❌ | JTO / Kolek / PTP |
+| **6** | Accounting | ❌ | COA penuh + Master Teller/Kredit + jurnal AUTO → GL |
+| **U** | UI polish (global) | ⏸ | Hajar UI sesuai mockup — **setelah** domain stabil |
+| **Kemudian** | Validasi + multi-cabang + UI EOD beruntun | ⏸ | — |
+| **Terakhir** | Audit / Laporan / KPI | ⏸ | Slot Segera hadir |
 
 ---
 
-## Checklist cepat Phase 1 (nanti, saat coding)
+### MODULE 1 — Foundation `[domain]` ❌
 
-- [ ] Monorepo Spring Boot + React (Ant Design) + PostgreSQL (Compose)
-- [ ] Login mockup (session cookie); tanpa SSO / tanpa selector bahasa
-- [ ] Seed Security Administrator (semua menu + semua HAK; tidak bisa nonaktif/hapus)
-- [ ] User + checklist **menu** (termasuk `TELLER_*` / `SETTING_PENOMORAN` / `MASTER_COA` / `MASTER_TELLER` / `MASTER_KREDIT`) + **HAK OTORISASI** + **Limit User**
-- [ ] **Penomoran:** seed kode tengah `KRD` + prefix `01` (**digit saja**); kunci setelah nomor pertama
-- [ ] Seed satu pusat + produk / parameter / bank-kas (+ layar Pelunasan Dipercepat di Parameter)
-- [ ] Shell mockup + **Dashboard notebook kosong** (tanpa KPI; hook popup otor)
-- [ ] Menu sesuai blueprint §7; slot Laporan/dll = Segera hadir
-- [ ] UI Bahasa Indonesia
-- [ ] Smoke: SA aman; user tanpa menu X tidak bisa buka X; cabut hak diblok jika ada otor nyangkut
+**Cara minta:** mis. *“Kerjakan Section 1.1”* → agent kerjakan Phase di dalamnya satu per satu + smoke.
+
+#### Section 1.1 — Scaffold & Infra ❌
+| Phase | Isi | Smoke (minimal) |
+|-------|-----|-----------------|
+| **1.1.1** | Monorepo `backend/` + `frontend/` + `docker-compose.yml` (Postgres) | Compose up → DB accept koneksi |
+| **1.1.2** | Spring Boot skeleton + health; Vite+React+AntD+TS skeleton | `GET /actuator/health` (atau `/api/health`) OK; FE buka halaman kosong |
+| **1.1.3** | Migrasi DB awal (Flyway/Liquibase) + koneksi app→Postgres | App start bersih; tabel migrasi ada |
+
+#### Section 1.2 — Auth & Shell ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **1.2.1** | Session cookie login/logout + seed SA `admin`/`Admin@123` | Login OK; logout; salah password ditolak |
+| **1.2.2** | Shell skeleton (sidebar menu stub) + Dashboard notebook kosong | Setelah login masuk shell; Dashboard kosong tanpa KPI |
+
+#### Section 1.3 — Akses (Menu / HAK / Limit) ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **1.3.1** | User CRUD skeleton + **Aktifkan Menu** (termasuk `TELLER_*`, `SETTING_PENOMORAN`, `MASTER_COA`, `MASTER_TELLER`, `MASTER_KREDIT`) | User tanpa menu X tidak bisa buka X |
+| **1.3.2** | **HAK OTORISASI** + **Limit User** (`limit_teller`, `limit_reversal`) | SA punya semua HAK; field limit tersimpan |
+| **1.3.3** | Aturan SA aman (tidak nonaktif/hapus) + cabut hak diblok jika otor nyangkut (hook/stub siap) | SA tidak bisa dihapus; smoke menu/hak |
+
+#### Section 1.4 — Setting & Master seed ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **1.4.1** | **Penomoran** seed `KRD` + prefix `01` (digit); kunci setelah nomor pertama (flag/aturan) | Baca/ubah seed sebelum terkunci |
+| **1.4.2** | Master **Pusat** (1 seed) + **Produk** + **Bank & Kas** — CRUD skeleton | List/create/edit dasar OK |
+| **1.4.3** | Master **Parameter**: Auto Debet, JTO, Hari Libur, Kolek, Pelunasan Dipercepat — seed + form skeleton | Nilai seed terbaca; simpan ubah |
+| **1.4.4** | **COA** seed 5 root + menu **Master Teller / Master Kredit** stub (struktur siap; mapping penuh Module 6) | Root COA ada; halaman stub terbuka |
+
+**Section 1.x selesai** → smoke Module 1: SA login → semua menu Setting/Master stub terbuka sesuai hak.
+
+---
+
+### MODULE 2 — Nasabah `[domain]` ❌
+
+#### Section 2.1 — CRUD Perorangan ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **2.1.1** | List + create wizard skeleton (field sesuai blueprint, validasi longgar) | Create nasabah → muncul di list |
+| **2.1.2** | Detail / edit / nonaktif | Edit tersimpan; nonaktif tidak hilang dari DB |
+
+---
+
+### MODULE 3 — Kredit + Otorisasi + Agunan `[domain]` ❌
+
+#### Section 3.1 — Kredit draft ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **3.1.1** | CRUD kredit draft; wajib pilih nasabah; status `DRAFT_INPUT` | Draft tersimpan terikat nasabah |
+| **3.1.2** | Biaya kredit dinamis (dari Master Kredit jika sudah ada / stub aman) | Biaya ikut tersimpan di draft |
+
+#### Section 3.2 — Dropping + window otor ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **3.2.1** | Dropping: pilih tukang otor (HAK, tanpa limit) + gate COA PPKA | Tanpa COA PPKA → gagal jelas |
+| **3.2.2** | Window otor skeleton: Minta Otorisasi / otor langsung + password | Status → `MENUNGGU_OTORISASI_DROPPING` |
+| **3.2.3** | Assignee: Setuju / Tolak / Revisi + password; Inbox/Outbox stub | Tolak=`DITOLAK`; Revisi→draft+keterangan |
+
+#### Section 3.3 — Setuju → aktif ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **3.3.1** | Setuju → `ACTIVE` + no. kontrak + rekening + jadwal flat (JT clamp) | Nomor unik; jadwal baris benar |
+| **3.3.2** | Snapshot thresh/mode denda + KOL=1 + **PPKA awal** + **jurnal Pair 1 biaya** | Data snapshot & jurnal Pair 1 ada |
+
+#### Section 3.4 — Agunan ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **3.4.1** | Agunan wajib pilih 1 kredit; 1 kredit : banyak agunan; foto tanpa GPS | Create agunan terikat kredit |
+
+---
+
+### MODULE 4A — Teller `[domain]` ❌
+
+#### Section 4A.1 — Setoran ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4A.1.1** | Lookup rekening → setoran TUNAI/TRANSFER → **saldo titipan**; tanggal sistem | Saldo bertambah; POSTED |
+| **4A.1.2** | Gate Master Teller COA (“COA Belum diatur”) | Tanpa mapping → ditolak pesan ID |
+
+#### Section 4A.2 — Overlimit ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4A.2.1** | Overlimit → window otor + `OTOR_TELLER` + limit ≥ nominal | Di bawah limit langsung; di atas perlu otor |
+
+#### Section 4A.3 — Reversal ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4A.3.1** | List POSTED hari ini milik login; reverse penuh + alasan; mirror COA | Saldo kembali; overlimit → `OTOR_REVERSAL` |
+
+#### Section 4A.4 — Pelunasan dipercepat ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4A.4.1** | Hitung mode Master + penalty (`n`/`N` v0.24); selalu otor | Angka sesuai rumus blueprint |
+| **4A.4.2** | Setuju → potong titipan + `PAID_OFF` + muntahkan PPKA + sisa amor | Status lunas; setoran berikutnya ditolak |
+
+---
+
+### MODULE 4B — EOD `[domain]` ❌
+
+#### Section 4B.1 — Engine & tanggal sistem ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4B.1.1** | Tanggal sistem + trigger EOD manual (1 hari) | D → D+1 jika sukses; gagal → tanggal tetap |
+
+#### Section 4B.2 — Auto debet ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4B.2.1** | Potong titipan → OVERDUE→DUE; urutan dari **master kolek** | Saldo & status angsuran berubah benar |
+
+#### Section 4B.3 — Amortisasi biaya ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4B.3.1** | Pair 2 pada tanggal JTO; live Master; bukan lunas bayar | Jurnal amor muncul hanya di JTO |
+
+#### Section 4B.4 — Tunggak / denda / KOL ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4B.4.1** | `hari_tunggak` / libur + accrue denda + update KOL | KOL & denda sesuai master |
+
+#### Section 4B.5 — PPKA + snapshot ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **4B.5.1** | PPKA target vs saldo; jurnal delta ≠ 0; snapshot baris; satu gagal → EOD gagal global | Neraca/jurnal & tanggal konsisten |
+
+---
+
+### MODULE 5 — Collection `[domain]` ❌
+
+#### Section 5.1 — Layar koleksi ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **5.1.1** | List JTO | Filter/list jalan |
+| **5.1.2** | List Kolek | Filter KOL jalan |
+| **5.1.3** | PTP skeleton | Create/lihat PTP |
+
+---
+
+### MODULE 6 — Accounting `[domain]` ❌
+
+#### Section 6.1 — COA penuh ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **6.1.1** | Tree 5 level; hanya leaf dipakai; flag amor parent | CRUD anak; root terkunci |
+
+#### Section 6.2 — Master Teller / Kredit ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **6.2.1** | Master Teller per user (setoran + pelunasan Dr/Cr) | Mapping tersimpan per user |
+| **6.2.2** | Master Kredit global + Pair 1/2 + PPKA 3 leaf fix | Gate drop/EOD COA lengkap |
+
+#### Section 6.3 — Jurnal & GL ❌
+| Phase | Isi | Smoke |
+|-------|-----|-------|
+| **6.3.1** | Jurnal AUTO dari mapping + nominal; GL; cek A=K+M di EOD | Jurnal tidak manual; neraca balance |
+
+---
+
+### MODULE U — UI polish `[UI polish]` ⏸
+
+**Ditunda.** Kerjakan setelah Module domain yang relevan stabil.  
+Isi nanti: pixel mockup login/shell, form rapi, window otor diperjelas, dll.  
+**Jangan** selipkan ke Section `[domain]`.
+
+---
+
+## Cara generate prompt (template)
+
+User nanti minta per **Section**, contoh:
+
+> Kerjakan **Section 1.1 — Scaffold & Infra** sesuai overview.  
+> Kerjakan **Phase demi Phase** (1.1.1 → 1.1.2 → 1.1.3).  
+> Tiap Phase: domain + DB migrasi yang benar + **UI skeleton minimal** saja.  
+> **Jangan** UI polish.  
+> Setelah tiap Phase: jalankan / tuliskan hasil **smoke**.  
+> Jangan loncat ke Section lain.
 
 ---
 
@@ -178,7 +424,7 @@ Tandai: ✅ selesai · 🔄 sedang · ❌ belum · ⏸ ditunda
 ```
 Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
   (Pusat | Produk | Parameter←Auto Debet + JTO + Hari Libur + Kolek + Pelunasan Dipercepat
-   | Bank & Kas | Chart of Account | Master Teller | Master Kredit)
+  | Bank & Kas | Chart of Account | Master Teller | Master Kredit)
 | Teller (Setoran | Reversal | Pelunasan Dipercepat) | Proses Pinjam
   (Nasabah, Kredit, Dropping, Otorisasi←Inbox/Outbox, Agunan, Jadwal)
 | Pembukuan | Collection (JTO | Kolek | PTP) | Laporan* | Notifikasi* | Bantuan* | Log*
@@ -199,20 +445,20 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 | Penomoran SA (`{KODE}` bebas + `{PREFIX}` digit) | Ubah kode/prefix setelah nomor terpakai; prefix huruf |
 | No. kontrak + rekening kredit saat Setuju | — |
 | Jadwal flat — JT clamp akhir bulan | Pukul maju ke bulan berikutnya jika hari tidak ada |
-| Teller **TUNAI/TRANSFER** → **saldo titipan** (4A) | Bayar langsung ke jadwal tanpa saldo |
+| Teller **TUNAI/TRANSFER** → **saldo titipan** | Bayar langsung ke jadwal tanpa saldo |
 | Master Teller/Kredit mapping + jurnal AUTO | Sumber dana drop multi-COA; `AUTO_DEBIT` mapping penuh (menyusul) |
 | **Reversal** setoran tanggal sistem hari ini | Reverse lewat tanggal / partial |
 | **Pelunasan dipercepat** (rumus v0.24) + muntahkan PPKA + sisa amor | Reversal pelunasan; refund sisa titipan (NOTE); pixel UI menyusul |
-| Auto debet = langkah EOD; thresh/mode snapshot; urutan dari **kolek** | Auto debet manual; jam EOD terjadwal; urutan snapshot Setuju (usang) |
+| Auto debet = langkah EOD; thresh/mode snapshot; urutan dari **kolek** | Auto debet manual; jam EOD terjadwal |
 | Hari libur + mode JTO + hari tunggak | — |
 | Kolek 1–5 MECE + PPKA% + **flow PPKA v0.27** | — |
-| **Amortisasi biaya kredit v0.28** (Pair 1/2, trigger JTO) | Amortisasi ikut lunas bayar; checkbox amor di Master Kredit; multi-tingkat |
+| **Amortisasi biaya kredit v0.28** (Pair 1/2, trigger JTO) | Amortisasi ikut lunas bayar; checkbox amor di Master Kredit |
 | Tanggal sistem + EOD manual multi-close | UI EOD 1-klik beruntun (note) |
-| Agunan — **1 kredit : banyak agunan** (boleh nanti; wajib Σ taksasi saat KOL ≥ 3 EOD) | GPS; N:N; agunan wajib sebelum drop |
-| Collection JTO/Kolek/PTP, pembukuan COA/jurnal/GL | **Fitur** Laporan, dashboard angka, PDF; Audit Trail akhir |
-| Master COA (5 root, 5 level, leaf only) + Master Teller/Kredit + **PPKA 3 leaf** | Seed COA leaf default; soft-nonaktif COA terpakai |
+| Agunan — **1 kredit : banyak agunan** | GPS; N:N; agunan wajib sebelum drop |
+| Collection + pembukuan COA/jurnal/GL | Fitur Laporan, dashboard angka, PDF; Audit Trail akhir |
+| Master COA + Master Teller/Kredit + **PPKA 3 leaf** | Seed COA leaf default; soft-nonaktif COA terpakai |
 | Satu pusat; Dashboard + popup otor | Multi-cabang |
-| Validasi field longgar dulu | Hard-wajib; slip print teller (nanti) |
+| Validasi field longgar dulu; **UI skeleton** dulu | Hard-wajib; slip print; **UI polish** (Module U) |
 | Slot menu Segera hadir | Fitur di balik slot itu |
 
 ---
@@ -242,14 +488,18 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 7l. **Jurnal** = otomatis dari mapping + nominal. Neraca EOD `A=K+M`.  
 8. **Monorepo** + session cookie + Ant Design + **MotoKredit**.  
 9. **Tanpa GPS**; foto upload biasa.  
-10. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.28**.
+10. Implementasi = **Module → Section → Phase**; UI skeleton dulu; polish = Module U.  
+11. Detail → `BLUEPRINT-SISTEM-KREDIT.md` **v0.28**.
 
 ---
 
 ## Salah arah / versi lama (jangan diikuti)
 
-| ❌ Salah / usang | ✅ Yang benar (v0.28) |
-|------------------|----------------------|
+| ❌ Salah / usang | ✅ Yang benar (v0.28 + pecahan coding) |
+|------------------|----------------------------------------|
+| Code semua Phase 1 sekaligus tanpa smoke | **Section → Phase** kecil + smoke tiap Phase |
+| Campur UI polish ke Foundation/Nasabah | UI skeleton saja; polish = **Module U** |
+| Schema asal `ddl-auto` tanpa migrasi | **Migrasi** + seed idempotent |
 | Antrian otor = semua pemegang menu Otorisasi | Hanya **assignee** / otor langsung di meja |
 | Hak otor = punya menu Otorisasi | Hak = **HAK OTORISASI** (SA), terpisah dari menu |
 | Otor hanya Setuju/Tolak | Ada **Revisi**; keterangan Tolak/Revisi wajib |
@@ -260,45 +510,39 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 | Multi-cabang MVP | **Satu pusat** |
 | JWT / microservice berlebih | Session cookie; monorepo |
 | Home = dashboard KPI | Home = **notebook kosong** |
-| Alokasi bayar di teller ke jadwal | Teller → **saldo titipan**; potong di **auto debet EOD** (kecuali pelunasan = potong langsung) |
+| Alokasi bayar di teller ke jadwal | Teller → **saldo titipan**; potong di **auto debet EOD** |
 | Urutan P/B/D di Auto Debet + snapshot Setuju | Urutan dari **master kolek** (global langsung) |
 | Nama field `hari_telat` / status `FUTURE` | `hari_tunggak` (+ libur); `BEFOREDUE` |
 | Bucket DPD bebas tanpa master | **KOL 1–5** MECE di master |
-| Hari libur ditunda total | Aturan libur **terkunci** Phase 4B; UI EOD beruntun menyusul |
 | Denda timpa `× hari` | Denda **akumulasi** (+ pour `n×` delta) |
-| Pelunasan dipercepat ditunda / OPEN `n` | **Rumus v0.24 terkunci** (`n`/`N`); coding belum |
 | Label “fee” pelunasan | Label UI **penalty** |
-| `n = tgl − jto` (=11 pada 15→26) | `n = tgl − jto − 1` (**10**) |
-| Master Teller global / satu COA semua user | **Per user** — pilih user dulu |
+| `n = tgl − jto` | `n = tgl − jto − 1` |
+| Master Teller global | **Per user** |
 | Reversal punya mapping COA sendiri | **Mirror** setoran asal |
 | Jurnal diisi manual teller | **Auto** dari Master + nominal |
-| Biaya kredit hardcode 3 jenis saja | **Dinamis** di Master Kredit |
-| PPKA flow “sesi berikutnya” / % saja | **v0.27 terkunci** — §5.11 / §13.6 |
-| PPKA jurnal tiap hari walau delta 0 | Jurnal **hanya jika** `|delta| > 0` |
-| PPKA KOL3 = baki × % penuh | **(baki − ΣT×80%) × %** atau muntahkan jika haircut ≥ baki |
-| Mapping PPKA sebagai jenis biaya dinamis | **3 leaf fix** di Master Kredit (Opsi A) |
 | Checkbox amortisasi di Master Kredit | Mode amor = **flag COA** saja |
-| Amortisasi ikut lunas / clear baris bayar | Trigger = **tanggal JTO** di EOD |
-| Amortisasi = flag saja / “sesi nanti” | **v0.28 terkunci** — §5.12 / §12.15 H / §13.7 |
+| Amortisasi ikut lunas bayar | Trigger = **tanggal JTO** di EOD |
 | Snapshot COA biaya saat Setuju (untuk amor) | Mapping amortisasi **live** Master Kredit |
 
 ---
 
-## Urutan kerja agent (saat coding diminta)
+## Urutan kerja (saat coding diminta)
 
 ```
-Phase 1    Foundation
-Phase 2    Nasabah
-Phase 3    Kredit + Otorisasi + Agunan
-Phase 4A   Teller + overlimit + reversal + pelunasan
-Phase 4B   Auto debet + amortisasi biaya + tunggak + kolek + PPKA (EOD)
-Phase 5    Collection
-Phase 6    Accounting
+Module 1   Foundation          ← mulai di sini (Section 1.1 dulu)
+Module 2   Nasabah
+Module 3   Kredit + Otor + Agunan
+Module 4A  Teller
+Module 4B  EOD
+Module 5   Collection
+Module 6   Accounting
+Module U   UI polish           ← nanti, jangan campur
 Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** dokumen **v0.28** (amortisasi biaya terkunci). **Jangan code** sampai diminta.
+**Sekarang:** overview siap untuk coding bertahap.  
+**Langkah kamu:** centang **Siapkan mesin lokal**, lalu minta *“Kerjakan Section 1.1”*.
 
 ---
 
@@ -315,3 +559,4 @@ Terakhir   Audit / Laporan / KPI
 | 2026-09-25 | **Sync v0.26:** Master Teller (per user) + Master Kredit (global biaya); auto jurnal; gate COA |
 | 2026-09-25 | **Sync v0.27:** PPKA pencadangan (flow + rumus + mapping 3 leaf); EOD langkah (4 saat itu); pelunasan muntahkan segera |
 | 2026-09-25 | **Sync v0.28:** Amortisasi biaya kredit (Pair 1/2, trigger JTO, live Master); EOD langkah amor=(2), PPKA=(5) |
+| 2026-09-26 | **Pecahan coding:** Module → Section → Phase; UI skeleton vs Module U polish; smoke per Phase; DB migrasi; checklist siap mesin (JDK/Node/Docker/Postgres) |
