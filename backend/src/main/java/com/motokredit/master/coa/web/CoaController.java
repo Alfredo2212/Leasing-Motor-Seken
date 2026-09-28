@@ -46,6 +46,15 @@ public class CoaController {
     return ResponseEntity.ok(coaService.listAll());
   }
 
+  /** Leaf untuk dropdown mapping (Master COA / Master Kredit). */
+  @GetMapping("/coa/leaves")
+  public ResponseEntity<List<CoaNodeResponse>> leaves(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.MASTER_COA, MenuCodes.MASTER_KREDIT);
+    return ResponseEntity.ok(coaService.listLeaves());
+  }
+
   @PutMapping("/coa/{id}")
   public ResponseEntity<?> update(
       @AuthenticationPrincipal AppUserDetails principal,
@@ -77,13 +86,17 @@ public class CoaController {
         "status", "STUB"));
   }
 
-  /** Stub Master Kredit — mapping penuh Module 6. */
+  /**
+   * Stub Master Kredit jenis biaya — Pair 1/2 = Module 6.
+   * Mapping PPKA 3 leaf sudah live di {@code /api/master/kredit/ppka}.
+   */
   @GetMapping("/kredit-mapping")
   public ResponseEntity<Map<String, String>> stubKredit(
       @AuthenticationPrincipal AppUserDetails principal) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KREDIT);
     return ResponseEntity.ok(Map.of(
-        "message", "Segera dilengkapi di Module 6",
-        "status", "STUB"));
+        "message",
+        "Jenis biaya Pair 1/2 = Module 6. Mapping PPKA: GET/PUT /api/master/kredit/ppka",
+        "status", "PARTIAL"));
   }
 }

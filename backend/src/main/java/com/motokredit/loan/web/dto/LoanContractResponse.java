@@ -27,6 +27,7 @@ public record LoanContractResponse(
     LocalDate targetPencairan,
     LocalDate tanggalMulai,
     String keterangan,
+    String lastOtorKeterangan,
     String nomorKontrak,
     String nomorRekeningKredit,
     List<LoanBiayaStubDto> biaya,

@@ -63,6 +63,10 @@ public class LoanContract {
   @Column(length = 500)
   private String keterangan;
 
+  /** Format UI: "{Nama} {Aksi} {teks}" — putusan terakhir (Revisi/Tolak). */
+  @Column(name = "last_otor_keterangan", length = 1000)
+  private String lastOtorKeterangan;
+
   @Column(name = "nomor_kontrak", unique = true, length = 32)
   private String nomorKontrak;
 
@@ -197,6 +201,14 @@ public class LoanContract {
 
   public void setKeterangan(String keterangan) {
     this.keterangan = keterangan;
+  }
+
+  public String getLastOtorKeterangan() {
+    return lastOtorKeterangan;
+  }
+
+  public void setLastOtorKeterangan(String lastOtorKeterangan) {
+    this.lastOtorKeterangan = lastOtorKeterangan;
   }
 
   public String getNomorKontrak() {

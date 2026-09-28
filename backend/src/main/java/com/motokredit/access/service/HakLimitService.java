@@ -56,7 +56,7 @@ public class HakLimitService {
 
   /**
    * Replace HAK. Cabut jenis X diblok jika masih ada otorisasi MENUNGGU
-   * (hook → {@link PendingOtorisasiChecker}; stub false sampai Module 3).
+   * (via {@link PendingOtorisasiChecker}).
    */
   @Transactional
   public List<String> replaceHak(Long userId, List<String> jenisList) {

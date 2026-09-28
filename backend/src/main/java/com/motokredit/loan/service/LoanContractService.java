@@ -305,6 +305,7 @@ public class LoanContractService {
         loan.getTargetPencairan(),
         loan.getTanggalMulai(),
         loan.getKeterangan(),
+        loan.getLastOtorKeterangan(),
         loan.getNomorKontrak(),
         loan.getNomorRekeningKredit(),
         biaya,

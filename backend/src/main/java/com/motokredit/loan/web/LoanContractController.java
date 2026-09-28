@@ -4,11 +4,17 @@ import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.loan.service.LoanContractService;
+import com.motokredit.loan.service.LoanDroppingService;
 import com.motokredit.loan.web.dto.CreateLoanContractRequest;
+import com.motokredit.loan.web.dto.DroppingPreflightResponse;
 import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractMutationResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
 import com.motokredit.loan.web.dto.UpdateLoanContractRequest;
+import com.motokredit.otorisasi.service.OtorisasiDroppingService;
+import com.motokredit.otorisasi.web.dto.MintaOtorisasiRequest;
+import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
+import com.motokredit.otorisasi.web.dto.SetujuLangsungRequest;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -28,11 +34,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class LoanContractController {
 
   private final LoanContractService loanContractService;
+  private final LoanDroppingService loanDroppingService;
+  private final OtorisasiDroppingService otorisasiDroppingService;
   private final MenuAccessService menuAccessService;
 
   public LoanContractController(
-      LoanContractService loanContractService, MenuAccessService menuAccessService) {
+      LoanContractService loanContractService,
+      LoanDroppingService loanDroppingService,
+      OtorisasiDroppingService otorisasiDroppingService,
+      MenuAccessService menuAccessService) {
     this.loanContractService = loanContractService;
+    this.loanDroppingService = loanDroppingService;
+    this.otorisasiDroppingService = otorisasiDroppingService;
     this.menuAccessService = menuAccessService;
   }
 
@@ -48,6 +61,58 @@ public class LoanContractController {
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
     return ResponseEntity.ok(loanContractService.get(id));
+  }
+
+  /** Phase 3.2.1 — gate COA PPKA + daftar kandidat sebelum window otor. */
+  @GetMapping("/{id}/dropping/preflight")
+  public ResponseEntity<DroppingPreflightResponse> droppingPreflight(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    requireDroppingMenu(principal);
+    return ResponseEntity.ok(loanDroppingService.preflight(id));
+  }
+
+  /** Phase 3.2.2 — request MENUNGGU aktif (jika ada). */
+  @GetMapping("/{id}/dropping/request-aktif")
+  public ResponseEntity<?> droppingRequestAktif(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    requireDroppingMenu(principal);
+    return otorisasiDroppingService
+        .findAktifMenunggu(id)
+        .<ResponseEntity<?>>map(ResponseEntity::ok)
+        .orElseGet(() -> ResponseEntity.ok(Map.of("message", "Tidak ada request MENUNGGU.")));
+  }
+
+  /** Phase 3.2.2 — Minta Otorisasi (remote). */
+  @PostMapping("/{id}/dropping/minta-otorisasi")
+  public ResponseEntity<OtorisasiMutationResponse> mintaOtorisasi(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestBody MintaOtorisasiRequest request) {
+    requireDroppingMenu(principal);
+    Long assigneeId = request == null ? null : request.assigneeUserId();
+    return ResponseEntity.status(HttpStatus.CREATED)
+        .body(otorisasiDroppingService.mintaOtorisasi(id, assigneeId, principal.getUser()));
+  }
+
+  /** Phase 3.2.2 — Otor langsung di meja (hanya Setuju + password assignee). */
+  @PostMapping("/{id}/dropping/setuju-langsung")
+  public ResponseEntity<OtorisasiMutationResponse> setujuLangsung(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestBody SetujuLangsungRequest request) {
+    requireDroppingMenu(principal);
+    Long assigneeId = request == null ? null : request.assigneeUserId();
+    String password = request == null ? null : request.password();
+    return ResponseEntity.ok(
+        otorisasiDroppingService.setujuLangsung(id, assigneeId, password, principal.getUser()));
+  }
+
+  /** Phase 3.2.2 — Cabut sebelum putusan. */
+  @PostMapping("/{id}/dropping/cabut")
+  public ResponseEntity<OtorisasiMutationResponse> cabutDropping(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    requireDroppingMenu(principal);
+    return ResponseEntity.ok(otorisasiDroppingService.cabut(id, principal.getUser()));
   }
 
   @PostMapping
@@ -79,5 +144,10 @@ public class LoanContractController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
     loanContractService.delete(id);
     return ResponseEntity.ok(Map.of("message", "Draft kredit berhasil dihapus."));
+  }
+
+  private void requireDroppingMenu(AppUserDetails principal) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
   }
 }

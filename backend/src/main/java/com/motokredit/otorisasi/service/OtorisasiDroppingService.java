@@ -1,0 +1,313 @@
+package com.motokredit.otorisasi.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.common.web.ApiException;
+import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.loan.service.DroppingAktivasiHook;
+import com.motokredit.master.kredit.service.MasterKreditPpkaService;
+import com.motokredit.otorisasi.domain.OtorisasiJalur;
+import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
+import com.motokredit.otorisasi.domain.OtorisasiRequest;
+import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
+import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
+import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
+import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
+import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Phase 3.2.2 — Minta Otorisasi (REMOTE), Setuju langsung (MEJA), Cabut.
+ * Tolak/Revisi assignee = Phase 3.2.3. Aktivasi ACTIVE = Section 3.3.
+ */
+@Service
+public class OtorisasiDroppingService {
+
+  private final LoanContractRepository loanContractRepository;
+  private final OtorisasiRequestRepository requestRepository;
+  private final OtorisasiSnapshotRepository snapshotRepository;
+  private final UserAccountRepository userAccountRepository;
+  private final MasterKreditPpkaService ppkaService;
+  private final OtorisasiKandidatService kandidatService;
+  private final PasswordEncoder passwordEncoder;
+  private final DroppingAktivasiHook aktivasiHook;
+  private final ObjectMapper objectMapper;
+
+  public OtorisasiDroppingService(
+      LoanContractRepository loanContractRepository,
+      OtorisasiRequestRepository requestRepository,
+      OtorisasiSnapshotRepository snapshotRepository,
+      UserAccountRepository userAccountRepository,
+      MasterKreditPpkaService ppkaService,
+      OtorisasiKandidatService kandidatService,
+      PasswordEncoder passwordEncoder,
+      DroppingAktivasiHook aktivasiHook,
+      ObjectMapper objectMapper) {
+    this.loanContractRepository = loanContractRepository;
+    this.requestRepository = requestRepository;
+    this.snapshotRepository = snapshotRepository;
+    this.userAccountRepository = userAccountRepository;
+    this.ppkaService = ppkaService;
+    this.kandidatService = kandidatService;
+    this.passwordEncoder = passwordEncoder;
+    this.aktivasiHook = aktivasiHook;
+    this.objectMapper = objectMapper;
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<OtorisasiRequestResponse> findAktifMenunggu(Long loanId) {
+    return requestRepository
+        .findFirstByLoanContractIdAndJenisAndStatus(
+            loanId, HakOtorisasiCodes.DROPPING_KREDIT, OtorisasiRequestStatus.MENUNGGU)
+        .map(this::toResponse);
+  }
+
+  /** Minta Otorisasi remote → MENUNGGU + kredit MENUNGGU_OTORISASI_DROPPING. */
+  @Transactional
+  public OtorisasiMutationResponse mintaOtorisasi(
+      Long loanId, Long assigneeUserId, UserAccount pengaju) {
+    LoanContract loan = requireDraftForAjukan(loanId);
+    ppkaService.requireCompleteForDropping();
+    UserAccount assignee = requireKandidatAssignee(assigneeUserId);
+
+    if (requestRepository
+        .findFirstByLoanContractIdAndJenisAndStatus(
+            loanId, HakOtorisasiCodes.DROPPING_KREDIT, OtorisasiRequestStatus.MENUNGGU)
+        .isPresent()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Sudah ada permintaan otorisasi MENUNGGU untuk kredit ini. Cabut dulu atau tunggu putusan.");
+    }
+
+    OtorisasiRequest req = new OtorisasiRequest();
+    req.setJenis(HakOtorisasiCodes.DROPPING_KREDIT);
+    req.setStatus(OtorisasiRequestStatus.MENUNGGU);
+    req.setJalur(OtorisasiJalur.REMOTE);
+    req.setLoanContractId(loan.getId());
+    req.setUserPengajuId(pengaju.getId());
+    req.setAssigneeUserId(assignee.getId());
+    req.setSnapshotRingkas(buildSnapshotRingkas(loan, pengaju, assignee));
+    OtorisasiRequest saved = requestRepository.save(req);
+
+    loan.setStatus(LoanContractStatus.MENUNGGU_OTORISASI_DROPPING);
+    loan.touchUpdatedAt();
+    loanContractRepository.save(loan);
+
+    return new OtorisasiMutationResponse(
+        "Permintaan otorisasi dropping berhasil dikirim.",
+        toResponse(saved),
+        loan.getStatus());
+  }
+
+  /**
+   * Otor langsung di meja: password login assignee + Setuju saja.
+   * Putusan DISETUJUI + snapshot; aktivasi ACTIVE ditunda Section 3.3
+   * (kredit tetap MENUNGGU_OTORISASI_DROPPING).
+   */
+  @Transactional
+  public OtorisasiMutationResponse setujuLangsung(
+      Long loanId, Long assigneeUserId, String password, UserAccount pengaju) {
+    LoanContract loan = requireLoan(loanId);
+    if (!LoanContractStatus.DRAFT_INPUT.equals(loan.getStatus())
+        && !LoanContractStatus.MENUNGGU_OTORISASI_DROPPING.equals(loan.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Otor langsung hanya untuk kredit DRAFT_INPUT atau MENUNGGU_OTORISASI_DROPPING.");
+    }
+
+    ppkaService.requireCompleteForDropping();
+    UserAccount assignee = requireKandidatAssignee(assigneeUserId);
+    verifyAssigneePassword(assignee, password);
+
+    // Cabut MENUNGGU lama bila ada (popup assignee hilang)
+    requestRepository
+        .findFirstByLoanContractIdAndJenisAndStatus(
+            loanId, HakOtorisasiCodes.DROPPING_KREDIT, OtorisasiRequestStatus.MENUNGGU)
+        .ifPresent(
+            existing -> {
+              existing.setStatus(OtorisasiRequestStatus.DIBATALKAN);
+              existing.setDecidedAt(Instant.now());
+              existing.touchUpdatedAt();
+              requestRepository.save(existing);
+            });
+
+    Instant now = Instant.now();
+    OtorisasiRequest req = new OtorisasiRequest();
+    req.setJenis(HakOtorisasiCodes.DROPPING_KREDIT);
+    req.setStatus(OtorisasiRequestStatus.DISETUJUI);
+    req.setJalur(OtorisasiJalur.MEJA);
+    req.setLoanContractId(loan.getId());
+    req.setUserPengajuId(pengaju.getId());
+    req.setAssigneeUserId(assignee.getId());
+    req.setKeterangan(null); // otor langsung Setuju → keterangan kosong
+    req.setSnapshotRingkas(buildSnapshotRingkas(loan, pengaju, assignee));
+    req.setDecidedAt(now);
+    OtorisasiRequest saved = requestRepository.save(req);
+
+    writeSnapshot(saved, OtorisasiKeputusan.SETUJU, pengaju.getId(), assignee.getId(), null, loan);
+
+    // Pola A Section 3.2: tetap menunggu aktivasi 3.3
+    loan.setStatus(LoanContractStatus.MENUNGGU_OTORISASI_DROPPING);
+    loan.touchUpdatedAt();
+    loanContractRepository.save(loan);
+
+    aktivasiHook.onDroppingDisetujui(loan.getId(), saved.getId());
+
+    return new OtorisasiMutationResponse(
+        "Otorisasi langsung berhasil (Setuju). Aktivasi kontrak menyusul di Section 3.3.",
+        toResponse(saved),
+        loan.getStatus());
+  }
+
+  /** Pengaju cabut sebelum putusan → request DIBATALKAN; kredit kembali DRAFT_INPUT. */
+  @Transactional
+  public OtorisasiMutationResponse cabut(Long loanId, UserAccount pengaju) {
+    LoanContract loan = requireLoan(loanId);
+    OtorisasiRequest req =
+        requestRepository
+            .findFirstByLoanContractIdAndJenisAndStatus(
+                loanId, HakOtorisasiCodes.DROPPING_KREDIT, OtorisasiRequestStatus.MENUNGGU)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Tidak ada permintaan otorisasi MENUNGGU untuk kredit ini."));
+
+    if (!req.getUserPengajuId().equals(pengaju.getId()) && !pengaju.isSa()) {
+      throw new ApiException(
+          HttpStatus.FORBIDDEN, "Hanya pengaju (atau SA) yang boleh mencabut permintaan otorisasi.");
+    }
+
+    req.setStatus(OtorisasiRequestStatus.DIBATALKAN);
+    req.setDecidedAt(Instant.now());
+    req.touchUpdatedAt();
+    requestRepository.save(req);
+
+    loan.setStatus(LoanContractStatus.DRAFT_INPUT);
+    loan.touchUpdatedAt();
+    loanContractRepository.save(loan);
+
+    return new OtorisasiMutationResponse(
+        "Permintaan otorisasi dicabut. Kredit kembali dapat diedit.",
+        toResponse(req),
+        loan.getStatus());
+  }
+
+  private LoanContract requireDraftForAjukan(Long loanId) {
+    LoanContract loan = requireLoan(loanId);
+    if (!LoanContractStatus.DRAFT_INPUT.equals(loan.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Minta Otorisasi hanya untuk kredit status DRAFT_INPUT (status sekarang: "
+              + loan.getStatus()
+              + ").");
+    }
+    return loan;
+  }
+
+  private LoanContract requireLoan(Long loanId) {
+    return loanContractRepository
+        .findById(loanId)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+  }
+
+  private UserAccount requireKandidatAssignee(Long assigneeUserId) {
+    if (assigneeUserId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Tukang otor (assignee) wajib dipilih.");
+    }
+    boolean ok =
+        kandidatService.listKandidat(HakOtorisasiCodes.DROPPING_KREDIT).stream()
+            .anyMatch(k -> k.userId().equals(assigneeUserId));
+    if (!ok) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "User bukan kandidat otorisasi DROPPING_KREDIT (aktif + HAK).");
+    }
+    return userAccountRepository
+        .findById(assigneeUserId)
+        .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "User assignee tidak ditemukan."));
+  }
+
+  private void verifyAssigneePassword(UserAccount assignee, String password) {
+    if (password == null || password.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Password tukang otor wajib diisi.");
+    }
+    if (!passwordEncoder.matches(password, assignee.getPasswordHash())) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "Password tukang otor salah.");
+    }
+  }
+
+  private void writeSnapshot(
+      OtorisasiRequest req,
+      String keputusan,
+      Long pengajuId,
+      Long otorId,
+      String catatan,
+      LoanContract loan) {
+    OtorisasiSnapshot snap = new OtorisasiSnapshot();
+    snap.setOtorisasiRequestId(req.getId());
+    snap.setKeputusan(keputusan);
+    snap.setUserPengajuId(pengajuId);
+    snap.setUserOtorId(otorId);
+    snap.setCatatan(catatan);
+    snap.setPayloadJson(
+        req.getSnapshotRingkas() != null
+            ? req.getSnapshotRingkas()
+            : buildSnapshotRingkas(loan, null, null));
+    snapshotRepository.save(snap);
+  }
+
+  private String buildSnapshotRingkas(
+      LoanContract loan, UserAccount pengaju, UserAccount assignee) {
+    Map<String, Object> map = new LinkedHashMap<>();
+    map.put("loanId", loan.getId());
+    map.put("noReferensiInternal", loan.getNoReferensiInternal());
+    map.put("debtorId", loan.getDebtorId());
+    map.put("plafon", loan.getPlafon());
+    map.put("tenorBulan", loan.getTenorBulan());
+    map.put("sukuBungaFlat", loan.getSukuBungaFlat());
+    map.put("statusSaatAjukan", loan.getStatus());
+    if (pengaju != null) {
+      map.put("pengajuId", pengaju.getId());
+      map.put("pengajuUsername", pengaju.getUsername());
+      map.put("pengajuNama", pengaju.getFullName());
+    }
+    if (assignee != null) {
+      map.put("assigneeId", assignee.getId());
+      map.put("assigneeUsername", assignee.getUsername());
+      map.put("assigneeNama", assignee.getFullName());
+    }
+    try {
+      return objectMapper.writeValueAsString(map);
+    } catch (JsonProcessingException e) {
+      return "{\"loanId\":" + loan.getId() + "}";
+    }
+  }
+
+  private OtorisasiRequestResponse toResponse(OtorisasiRequest r) {
+    return new OtorisasiRequestResponse(
+        r.getId(),
+        r.getJenis(),
+        r.getStatus(),
+        r.getJalur(),
+        r.getLoanContractId(),
+        r.getUserPengajuId(),
+        r.getAssigneeUserId(),
+        r.getKeterangan(),
+        r.getCreatedAt(),
+        r.getDecidedAt());
+  }
+}

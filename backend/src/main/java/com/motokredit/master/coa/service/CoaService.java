@@ -34,6 +34,16 @@ public class CoaService {
         .toList();
   }
 
+  /** Leaf = akun tanpa anak dan bukan root terkunci. */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listLeaves() {
+    return repository.findAllByOrderByKodeAsc().stream()
+        .filter(c -> !c.isRootLocked())
+        .filter(c -> !repository.existsByParentId(c.getId()))
+        .map(this::toResponse)
+        .toList();
+  }
+
   @Transactional
   public CoaNodeResponse update(Long id, UpdateCoaRequest request) {
     ChartOfAccount coa = repository.findById(id)

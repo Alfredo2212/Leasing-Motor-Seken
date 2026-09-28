@@ -55,8 +55,8 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/stub/teller-pelunasan', label: 'Teller / Pelunasan Dipercepat', stubName: 'teller-pelunasan' },
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Proses Pinjam / Nasabah' },
   { code: 'KREDIT', path: '/proses/kredit', label: 'Proses Pinjam / Kredit' },
-  { code: 'DROPPING', path: '/stub/dropping', label: 'Proses Pinjam / Dropping', stubName: 'dropping' },
-  { code: 'OTORISASI', path: '/stub/otorisasi', label: 'Proses Pinjam / Otorisasi', stubName: 'otorisasi' },
+  { code: 'DROPPING', path: '/proses/dropping', label: 'Proses Pinjam / Dropping' },
+  { code: 'OTORISASI', path: '/proses/otorisasi', label: 'Proses Pinjam / Otorisasi' },
   { code: 'AGUNAN', path: '/stub/agunan', label: 'Proses Pinjam / Agunan', stubName: 'agunan' },
   { code: 'JADWAL', path: '/stub/jadwal', label: 'Proses Pinjam / Jadwal Angsuran', stubName: 'jadwal' },
   { code: 'PEMBUKUAN_COA', path: '/pembukuan/coa', label: 'Pembukuan / COA' },
@@ -124,6 +124,12 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/proses/kredit' || pathname.startsWith('/proses/kredit/')) {
     return 'KREDIT'
+  }
+  if (pathname === '/proses/dropping' || pathname.startsWith('/proses/dropping/')) {
+    return 'DROPPING'
+  }
+  if (pathname === '/proses/otorisasi' || pathname.startsWith('/proses/otorisasi/')) {
+    return 'OTORISASI'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
+  Alert,
   Button,
   Form,
   Input,
@@ -42,12 +44,14 @@ type FormValues = {
 }
 
 export function KreditPage() {
+  const navigate = useNavigate()
   const [rows, setRows] = useState<KreditListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [noRef, setNoRef] = useState<string | null>(null)
+  const [lastOtor, setLastOtor] = useState<string | null>(null)
   const [produk, setProduk] = useState<Produk[]>([])
   const [debtorOptions, setDebtorOptions] = useState<DebiturListItem[]>([])
   const [searchingDebtor, setSearchingDebtor] = useState(false)
@@ -88,6 +92,7 @@ export function KreditPage() {
   const openCreate = () => {
     setEditingId(null)
     setNoRef(null)
+    setLastOtor(null)
     form.resetFields()
     form.setFieldsValue({ biaya: [{ nama: '', nominal: null }] })
     setDebtorOptions([])
@@ -100,6 +105,7 @@ export function KreditPage() {
       const detail = await getKredit(row.id)
       setEditingId(detail.id)
       setNoRef(detail.noReferensiInternal)
+      setLastOtor(detail.lastOtorKeterangan)
       setDebtorOptions([
         {
           id: detail.debtorId,
@@ -211,6 +217,11 @@ export function KreditPage() {
           <Button size="small" onClick={() => void openEdit(row)} disabled={row.status !== 'DRAFT_INPUT'}>
             Edit
           </Button>
+          {row.status === 'DRAFT_INPUT' && (
+            <Button size="small" type="primary" onClick={() => navigate('/proses/dropping')}>
+              Ajukan Dropping
+            </Button>
+          )}
           <Button size="small" danger onClick={() => onDelete(row)} disabled={row.status !== 'DRAFT_INPUT'}>
             Hapus
           </Button>
@@ -250,6 +261,14 @@ export function KreditPage() {
         width={720}
         destroyOnClose
       >
+        {lastOtor && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={`Keterangan Otorisasi : ${lastOtor}`}
+          />
+        )}
         <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
           <Form.Item
             name="debtorId"

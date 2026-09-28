@@ -39,6 +39,7 @@ export type Kredit = {
   targetPencairan: string | null
   tanggalMulai: string | null
   keterangan: string | null
+  lastOtorKeterangan: string | null
   nomorKontrak: string | null
   nomorRekeningKredit: string | null
   biaya: LoanBiayaStub[]

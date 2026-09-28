@@ -1,0 +1,113 @@
+package com.motokredit.otorisasi.web;
+
+import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.otorisasi.service.OtorisasiInboxService;
+import com.motokredit.otorisasi.service.OtorisasiKandidatService;
+import com.motokredit.otorisasi.web.dto.OtorisasiDetailResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
+import com.motokredit.otorisasi.web.dto.PutusanOtorisasiRequest;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/otorisasi")
+public class OtorisasiController {
+
+  private final OtorisasiKandidatService kandidatService;
+  private final OtorisasiInboxService inboxService;
+  private final MenuAccessService menuAccessService;
+
+  public OtorisasiController(
+      OtorisasiKandidatService kandidatService,
+      OtorisasiInboxService inboxService,
+      MenuAccessService menuAccessService) {
+    this.kandidatService = kandidatService;
+    this.inboxService = inboxService;
+    this.menuAccessService = menuAccessService;
+  }
+
+  /**
+   * Kandidat dropdown window otor. Dropping: menu KREDIT atau DROPPING.
+   * Contoh: {@code GET /api/otorisasi/kandidat?jenis=DROPPING_KREDIT}
+   */
+  @GetMapping("/kandidat")
+  public ResponseEntity<List<OtorisasiKandidatItemResponse>> kandidat(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam("jenis") String jenis) {
+    requireMenuForJenis(principal, jenis);
+    return ResponseEntity.ok(kandidatService.listKandidat(jenis));
+  }
+
+  /** Inbox — assignee = saya, status MENUNGGU. */
+  @GetMapping("/inbox")
+  public ResponseEntity<List<OtorisasiListItemResponse>> inbox(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    return ResponseEntity.ok(inboxService.inbox(principal.getUser()));
+  }
+
+  /** Outbox — pengaju = saya. */
+  @GetMapping("/outbox")
+  public ResponseEntity<List<OtorisasiListItemResponse>> outbox(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    return ResponseEntity.ok(inboxService.outbox(principal.getUser()));
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<OtorisasiDetailResponse> detail(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    return ResponseEntity.ok(inboxService.detail(id, principal.getUser()));
+  }
+
+  /** Putusan assignee: SETUJU / TOLAK / REVISI + password login diri. */
+  @PostMapping("/{id}/putusan")
+  public ResponseEntity<OtorisasiMutationResponse> putusan(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestBody PutusanOtorisasiRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    String aksi = request == null ? null : request.aksi();
+    String password = request == null ? null : request.password();
+    String keterangan = request == null ? null : request.keterangan();
+    return ResponseEntity.ok(
+        inboxService.putusan(id, aksi, password, keterangan, principal.getUser()));
+  }
+
+  private void requireMenuForJenis(AppUserDetails principal, String jenis) {
+    String normalized = jenis == null ? "" : jenis.trim();
+    if (HakOtorisasiCodes.DROPPING_KREDIT.equals(normalized)) {
+      menuAccessService.requireAnyMenu(
+          principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
+      return;
+    }
+    if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(normalized)) {
+      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_PELUNASAN_DIPERCEPAT);
+      return;
+    }
+    if (HakOtorisasiCodes.OTOR_TELLER.equals(normalized)) {
+      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_SETORAN);
+      return;
+    }
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(normalized)) {
+      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_REVERSAL);
+      return;
+    }
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING, MenuCodes.OTORISASI);
+  }
+}

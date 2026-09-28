@@ -5,7 +5,7 @@ package com.motokredit.access.service;
  * Sebelum mencabut HAK jenis X dari user Y, cek apakah ada
  * otorisasi_requests berstatus MENUNGGU dengan assignee=Y & jenis=X.
  *
- * Implementasi stub: selalu false sampai Module 3 punya tabel otorisasi_requests.
+ * Implementasi: {@code DbPendingOtorisasiChecker} (Phase 3.2.2).
  */
 public interface PendingOtorisasiChecker {
 

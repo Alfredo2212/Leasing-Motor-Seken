@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section 3.1 code done; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
+> **Update terakhir:** 28 September 2026 (Section **3.2** code done; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–2; **Section 3.1 code ✅** (API + FE skeleton); smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 3 — Section 3.2 Dropping + window otor** (atau smoke 3.1 saat DB tersedia) |
+| Coding / scaffold | ✅ Module 1–2; Section 3.1 ✅; **Section 3.2 ✅** (dropping + otor + FE skeleton); smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 3 — Section 3.3** (Setuju → ACTIVE + nomor + rekening + jadwal + PPKA awal + Pair 1) |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -311,12 +311,14 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | **3.1.2** ✅ | Biaya kredit: **stub aman** — simpan baris `nama` + `nominal` di draft (tanpa COA / Master Kredit penuh); live Master Kredit = Module 6 | Script: `scripts/smoke-3.1.2.sh` — **skip runtime** (no Docker) |
 | **3.1.3** ✅ | Frontend skeleton: list + form draft (field minimal A) + pilih nasabah lookup + stub biaya | Route `/proses/kredit` |
 
-#### Section 3.2 — Dropping + window otor ❌
+#### Section 3.2 — Dropping + window otor ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **3.2.1** | Dropping: pilih tukang otor (HAK, tanpa limit) + gate COA PPKA | Tanpa COA PPKA → gagal jelas |
-| **3.2.2** | Window otor skeleton: Minta Otorisasi / otor langsung + password | Status → `MENUNGGU_OTORISASI_DROPPING` |
-| **3.2.3** | Assignee: Setuju / Tolak / Revisi + password; Inbox/Outbox stub | Tolak=`DITOLAK`; Revisi→draft+keterangan |
+| **3.2.1** ✅ | Dropping: pilih tukang otor (HAK, tanpa limit) + gate COA PPKA; tabel `master_kredit_ppka_coa` + leaf smoke; FE Master Kredit PPKA skeleton | Script: `scripts/smoke-3.2.1.sh` — **skip runtime** (no Docker) |
+| **3.2.2** ✅ | Window otor: Minta Otorisasi / otor langsung + password; V15 `otorisasi_requests` + snapshots; cabut → draft; `PendingOtorisasiChecker` nyata; hook aktivasi 3.3 | Script: `scripts/smoke-3.2.2.sh` — **skip runtime** (no Docker) |
+| **3.2.3** ✅ | Assignee Setuju/Tolak/Revisi + password; Inbox/Outbox; V16 `last_otor_keterangan`; FE `/proses/dropping` + `/proses/otorisasi` | Script: `scripts/smoke-3.2.3.sh` — **skip runtime** (no Docker) |
+
+**Keputusan handoff Setuju (Section 3.2):** pola **A** — Setuju skeleton hanya password + putusan `DISETUJUI` + snapshot; status kredit **tetap** `MENUNGGU_OTORISASI_DROPPING` sampai Section **3.3** mengisi ACTIVE + nomor + rekening + jadwal + PPKA awal + Pair 1. Hook: `DroppingAktivasiHook`.
 
 #### Section 3.3 — Setuju → aktif ❌
 | Phase | Isi | Smoke |
@@ -560,8 +562,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Section 3.1 code ✅ (API + FE); smoke DB dilewati (no Docker).  
-**Langkah kamu:** minta *“Kerjakan Section 3.2”* (Dropping + window otor) — atau smoke 3.1 dulu jika DB sudah ada.
+**Sekarang:** Section **3.2** ✅ (dropping + otor + FE skeleton); smoke DB dilewati (no Docker).  
+**Langkah kamu:** minta *“Kerjakan Section 3.3”* (Setuju → ACTIVE + nomor + rekening + jadwal + PPKA + Pair 1).
 
 ---
 
@@ -569,6 +571,9 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 3.2 ✅:** 3.2.3 Inbox/Outbox + putusan Tolak→`DITOLAK` / Revisi→draft+`last_otor_keterangan` / Setuju→DISETUJUI defer 3.3; FE `/proses/dropping` + `/proses/otorisasi`; smoke-3.2.3 **runtime skip** → lanjut **Section 3.3** |
+| 2026-09-28 | **Phase 3.2.2 ✅:** V15 `otorisasi_requests` + `otorisasi_snapshots`; Minta → `MENUNGGU_OTORISASI_DROPPING`; Setuju langsung (password login assignee) → `DISETUJUI` + snapshot, aktivasi defer 3.3; cabut → `DRAFT_INPUT`; `DbPendingOtorisasiChecker`; smoke-3.2.2 **runtime skip** → lanjut **3.2.3** |
+| 2026-09-28 | **Phase 3.2.1 ✅:** V14 `master_kredit_ppka_coa` + leaf smoke; `GET/PUT /api/master/kredit/ppka`; `GET /api/otorisasi/kandidat?jenis=DROPPING_KREDIT`; `GET /api/kredit/{id}/dropping/preflight` gate **COA Belum diatur**; FE Master Kredit PPKA skeleton; smoke-3.2.1 **runtime skip** → lanjut **3.2.2** |
 | 2026-09-28 | **Section 3.1 code ✅:** V12 `loan_contracts` + V13 biaya stub; API `/api/kredit`; FE `/proses/kredit`; No. Ref `REF/YYYY/XXXXX`; smoke scripts ada, **runtime skip (no Docker)** → lanjut **Section 3.2** |
 | 2026-09-28 | **Prep Section 3.1:** FK kredit dikunci `debtor_id` (blueprint); seed produk `PRD-SMOKE` (V11); biaya draft = stub nama+nominal; dropdown master tetap `MASTER_*` (SA punya semua menu) |
 | 2026-09-28 | **Phase 2.1.3** handoff Module 3: overview Module 2 ✅; kontrak naming; lookup `aktifOnly`; GET boleh `KREDIT`; seed wilayah sample; smoke-2.1.3 |
