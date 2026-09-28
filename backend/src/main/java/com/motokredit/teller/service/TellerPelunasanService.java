@@ -54,7 +54,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Section 4A.4 — Pelunasan dipercepat: hitung mode Master + penalty; selalu otor; Setuju →
- * potong titipan + PAID_OFF + muntahkan PPKA (saldo=0).
+ * potong titipan + {@code saldo_berjalan=0} + PAID_OFF + muntahkan PPKA (saldo=0).
  * Section 4B.3 — akui sisa amortisasi biaya sekaligus (jurnal Pair 2 = Phase 6).
  */
 @Service
@@ -299,6 +299,8 @@ public class TellerPelunasanService {
     ContractBalance balance = requireBalance(loan.getId());
 
     balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(pending.getTotal()));
+    // Patch 4A: bakidebet habis saat lunas (seed/auto debet pakai saldo_berjalan).
+    balance.setSaldoBerjalan(BigDecimal.ZERO);
     balance.touchUpdatedAt();
     balanceRepository.save(balance);
 

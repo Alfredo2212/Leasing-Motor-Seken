@@ -32,7 +32,7 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk44_health.json; 
   echo "  [ ] Tanpa assignee → 400 'Pelunasan dipercepat selalu wajib otor...'"
   echo "  [ ] Gate COA: tanpa 4 pair PELUNASAN_* → 'COA Belum diatur'"
   echo "  [ ] REMOTE → teller_early_payoffs MENUNGGU_OTOR + OTOR_PELUNASAN_DIPERCEPAT; saldo BELUM potong"
-  echo "  [ ] Inbox Setuju → potong titipan + semua baris PAID + kontrak PAID_OFF + saldo_ppka_tercatat=0"
+  echo "  [ ] Inbox Setuju → potong titipan + saldo_berjalan=0 + semua baris PAID + kontrak PAID_OFF + saldo_ppka_tercatat=0"
   echo "  [ ] Setoran/reversal setelah PAID_OFF → 'Kredit sudah lunas'"
   echo "  [ ] Tolak → bukti DITOLAK; Revisi → REVISI (boleh ajukan ulang)"
   echo "  [ ] FE /teller/pelunasan lookup + breakdown + Lunaskan + window otor"
