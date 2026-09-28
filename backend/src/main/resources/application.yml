@@ -1,5 +1,12 @@
 server:
   port: 8080
+  servlet:
+    session:
+      cookie:
+        name: MOTOSESSION
+        http-only: true
+        same-site: lax
+        path: /
 
 spring:
   application:

@@ -31,13 +31,30 @@ On start, Flyway applies pending migrations. App fails clearly if Postgres is un
 | JDBC URL | `jdbc:postgresql://localhost:8888/motokredit` |
 | User / Password | `motokredit` / `motokredit` |
 | Override | `DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD` |
+| Session cookie | `MOTOSESSION` (HttpOnly, SameSite=Lax) |
 
 Health: `GET http://localhost:8080/actuator/health`
+
+Auth (Phase 1.2.1):
+
+| Method | Path | Keterangan |
+|--------|------|------------|
+| POST | `/api/auth/login` | body JSON username/password → set cookie |
+| POST | `/api/auth/logout` | invalidate session |
+| GET | `/api/me` | user aktif / 401 |
+
+Seed SA: `admin` / `Admin@123` (Flyway `V2__users_and_seed_sa.sql`, idempotent).
 
 Verify tables:
 
 ```bash
 docker compose exec db psql -U motokredit -d motokredit -c '\dt'
 docker compose exec db psql -U motokredit -d motokredit -c 'SELECT * FROM flyway_schema_history;'
-docker compose exec db psql -U motokredit -d motokredit -c 'SELECT * FROM app_meta;'
+docker compose exec db psql -U motokredit -d motokredit -c "SELECT id, username, is_sa FROM users;"
+```
+
+Smoke:
+
+```bash
+./scripts/smoke-1.2.1.sh
 ```

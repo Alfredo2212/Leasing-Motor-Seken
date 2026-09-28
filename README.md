@@ -44,15 +44,20 @@ mvn spring-boot:run
 ```
 
 - Health: http://localhost:8080/actuator/health
-- Schema: Flyway (`backend/src/main/resources/db/migration/`). Hibernate `ddl-auto=validate` — bukan auto-update.
-- Env datasource (opsional; default cocok dengan Compose): `DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
+- Auth (session cookie `MOTOSESSION`):
+  - `POST /api/auth/login` `{ "username", "password" }`
+  - `POST /api/auth/logout`
+  - `GET /api/me`
+- Seed SA (dev): `admin` / `Admin@123`
+- Schema: Flyway (`backend/src/main/resources/db/migration/`). Hibernate `ddl-auto=validate`.
+- Env datasource (opsional): `DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
 
-Cek migrasi terpasang:
+Cek migrasi + seed SA:
 
 ```bash
 docker compose exec db psql -U motokredit -d motokredit -c '\dt'
 docker compose exec db psql -U motokredit -d motokredit -c 'SELECT * FROM flyway_schema_history;'
-docker compose exec db psql -U motokredit -d motokredit -c 'SELECT * FROM app_meta;'
+docker compose exec db psql -U motokredit -d motokredit -c "SELECT id, username, is_sa, is_active FROM users;"
 ```
 
 ## Frontend
@@ -63,10 +68,24 @@ npm install
 npm run dev
 ```
 
-UI: http://localhost:5173
+UI: http://localhost:5173  
+Vite mem-proxy `/api` dan `/actuator` ke `localhost:8080` (cookie sesi same-origin).
+
+## Smoke Section 1.2 (Mac)
+
+Prasyarat: Compose up + backend `mvn spring-boot:run` (+ FE `npm run dev` untuk cek UI).
+
+```bash
+chmod +x scripts/smoke-1.2*.sh
+./scripts/smoke-1.2.1.sh   # login/logout/seed SA
+./scripts/smoke-1.2.2.sh   # sesi + guard + checklist shell
+# atau sekaligus:
+./scripts/smoke-1.2.sh
+```
 
 ## Struktur
 
 - `backend/` — API Spring Boot 3 (Java 21)
 - `frontend/` — UI React + Vite + TypeScript + Ant Design
+- `scripts/` — smoke test bash (Mac)
 - `docker-compose.yml` — PostgreSQL 16 lokal

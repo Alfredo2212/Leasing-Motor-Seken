@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 26 September 2026 (pecahan Module → Section → Phase + aturan UI skeleton + siap mesin)
+> **Update terakhir:** 28 September 2026 (Section 1.2 ✅ → lanjut Section 1.3 Akses)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ❌ **Belum mulai** |
-| **Aktif berikutnya** | **Module 1 — Foundation → Section 1.1 Scaffold & Infra** |
+| Coding / scaffold | 🔄 **Section 1.2 selesai**; lanjut Section 1.3 |
+| **Aktif berikutnya** | **Module 1 — Foundation → Section 1.3 Akses (Menu / HAK / Limit)** |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -225,7 +225,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | Module | Nama | Status | Inti |
 |--------|------|--------|------|
 | — | Blueprint **v0.28** | ✅ | Keputusan terkunci |
-| **1** | Foundation | ❌ | Scaffold, auth, akses, setting, master seed |
+| **1** | Foundation | 🔄 | Scaffold ✅; lanjut auth, akses, setting, master seed |
 | **2** | Nasabah | ❌ | CRUD Perorangan saja (**tanpa** agunan) |
 | **3** | Kredit + Otorisasi + Agunan | ❌ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
 | **4A** | Teller | ❌ | Setoran + overlimit + reversal + pelunasan → saldo titipan |
@@ -238,24 +238,24 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ---
 
-### MODULE 1 — Foundation `[domain]` ❌
+### MODULE 1 — Foundation `[domain]` 🔄
 
-**Cara minta:** mis. *“Kerjakan Section 1.1”* → agent kerjakan Phase di dalamnya satu per satu + smoke.
+**Cara minta:** mis. *“Kerjakan Section 1.2”* → agent kerjakan Phase di dalamnya satu per satu + smoke.
 
-#### Section 1.1 — Scaffold & Infra ❌
+#### Section 1.1 — Scaffold & Infra ✅
 | Phase | Isi | Smoke (minimal) |
 |-------|-----|-----------------|
-| **1.1.1** | Monorepo `backend/` + `frontend/` + `docker-compose.yml` (Postgres) | Compose up → DB accept koneksi |
-| **1.1.2** | Spring Boot skeleton + health; Vite+React+AntD+TS skeleton | `GET /actuator/health` (atau `/api/health`) OK; FE buka halaman kosong |
-| **1.1.3** | Migrasi DB awal (Flyway/Liquibase) + koneksi app→Postgres | App start bersih; tabel migrasi ada |
+| **1.1.1** ✅ | Monorepo `backend/` + `frontend/` + `docker-compose.yml` (Postgres) | Compose up → DB accept koneksi |
+| **1.1.2** ✅ | Spring Boot skeleton + health; Vite+React+AntD+TS skeleton | `GET /actuator/health` (atau `/api/health`) OK; FE buka halaman kosong |
+| **1.1.3** ✅ | Migrasi DB awal (Flyway/Liquibase) + koneksi app→Postgres | App start bersih; tabel migrasi ada |
 
-#### Section 1.2 — Auth & Shell ❌
+#### Section 1.2 — Auth & Shell ✅
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **1.2.1** | Session cookie login/logout + seed SA `admin`/`Admin@123` | Login OK; logout; salah password ditolak |
-| **1.2.2** | Shell skeleton (sidebar menu stub) + Dashboard notebook kosong | Setelah login masuk shell; Dashboard kosong tanpa KPI |
+| **1.2.1** ✅ | Session cookie login/logout + seed SA `admin`/`Admin@123` | Login OK; logout; salah password ditolak — `scripts/smoke-1.2.1.sh` |
+| **1.2.2** ✅ | Shell skeleton (sidebar menu stub) + Dashboard notebook kosong | Setelah login masuk shell; Dashboard kosong tanpa KPI — `scripts/smoke-1.2.2.sh` |
 
-#### Section 1.3 — Akses (Menu / HAK / Limit) ❌
+#### Section 1.3 — Akses (Menu / HAK / Limit) ❌ **← aktif**
 | Phase | Isi | Smoke |
 |-------|-----|-------|
 | **1.3.1** | User CRUD skeleton + **Aktifkan Menu** (termasuk `TELLER_*`, `SETTING_PENOMORAN`, `MASTER_COA`, `MASTER_TELLER`, `MASTER_KREDIT`) | User tanpa menu X tidak bisa buka X |
@@ -541,8 +541,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** overview siap untuk coding bertahap.  
-**Langkah kamu:** centang **Siapkan mesin lokal**, lalu minta *“Kerjakan Section 1.1”*.
+**Sekarang:** Section 1.2 ✅.  
+**Langkah kamu:** minta *“Kerjakan Section 1.3”* (prompt di bawah / chat).
 
 ---
 
@@ -550,6 +550,8 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 1.2 ✅** (session cookie + seed SA + shell/dashboard skeleton + smoke scripts); aktif → **Section 1.3 Akses** |
+| 2026-09-28 | **Section 1.1 ✅** (scaffold monorepo + health + Flyway baseline); aktif → **Section 1.2 Auth & Shell** |
 | 2026-09-17 … 2026-09-24 | Lihat commit/history blueprint v0.1–v0.21 |
 | 2026-09-24 | **Sync v0.21:** denda akumulasi + snapshot angsuran post-EOD |
 | 2026-09-25 | **Sync v0.22:** JTO + hari libur + hari tunggak + kolek |
