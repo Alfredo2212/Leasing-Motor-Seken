@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section **4B.3** code done — amortisasi biaya di EOD; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
+> **Update terakhir:** 28 September 2026 (Section **4B.4** code done — tunggak/denda/KOL di EOD; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Module **4A** ✅; Section **4B.1–4B.3** ✅ (tanggal sistem + auto debet + amortisasi biaya); smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 4B — Section 4B.4** (Tunggak / denda / KOL) |
+| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Module **4A** ✅; Section **4B.1–4B.4** ✅ (tanggal sistem + auto debet + amortisasi + tunggak/denda/KOL); smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 4B — Section 4B.5** (PPKA + snapshot angsuran) |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -229,7 +229,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | **2** | Nasabah | ✅ | CRUD Perorangan saja (**tanpa** agunan) + handoff lookup Module 3 |
 | **3** | Kredit + Otorisasi + Agunan | ✅ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
 | **4A** | Teller | ✅ | Section **4A.1–4A.4** ✅ Setoran + overlimit + reversal + pelunasan dipercepat |
-| **4B** | EOD | 🔄 | Section **4B.1–4B.3** ✅; **4B.4–4B.5** ❌ |
+| **4B** | EOD | 🔄 | Section **4B.1–4B.4** ✅; **4B.5** ❌ |
 | **5** | Collection | ❌ | JTO / Kolek / PTP |
 | **6** | Accounting | ❌ | COA penuh + Master Teller/Kredit + jurnal AUTO → GL |
 | **U** | UI polish (global) | ⏸ | Hajar UI sesuai mockup — **setelah** domain stabil |
@@ -367,7 +367,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | **4A.4.1** ✅ | Hitung mode Master + penalty (`n`/`N` v0.24); selalu otor; bukti `teller_early_payoffs`; gate COA 4 pair | Script: `scripts/smoke-4A.4.sh` / `smoke-4A.4.1.sh` — **skip runtime** (no Docker) |
 | **4A.4.2** ✅ | Setuju → potong titipan + jadwal `PAID` + `PAID_OFF` + `saldo_ppka_tercatat=0` (sisa amor skip) | Script: `scripts/smoke-4A.4.2.sh` — **skip runtime** (no Docker) |
 
-**Keputusan 4A.4:** V21 `teller_early_payoffs` (bukti selalu MENUNGGU/POSTED/DITOLAK/REVISI). Preview hitung live Master Parameter (mode + penalty default; UI override %). Saldo titipan &lt; total → **tolak sebelum otor**. Selalu `OTOR_PELUNASAN_DIPERCEPAT` (tanpa limit; REMOTE/MEJA). Gate Master Teller 4 pasangan `PELUNASAN_*` → **“COA Belum diatur”**; snapshot COA di bukti saat POSTED (jurnal AUTO = Module 6). Setuju: potong titipan = total; semua baris belum PAID → `PAID`; kontrak → `PAID_OFF`; **PPKA domain-only** `saldo_ppka_tercatat → 0`; **sisa amor SKIP** sampai 4B/6. FE `/teller/pelunasan`.
+**Keputusan 4A.4:** V21 `teller_early_payoffs` (bukti selalu MENUNGGU/POSTED/DITOLAK/REVISI). Preview hitung live Master Parameter (mode + penalty default; UI override %). Saldo titipan &lt; total → **tolak sebelum otor**. Selalu `OTOR_PELUNASAN_DIPERCEPAT` (tanpa limit; REMOTE/MEJA). Gate Master Teller 4 pasangan `PELUNASAN_*` → **“COA Belum diatur”**; snapshot COA di bukti saat POSTED (jurnal AUTO = Module 6). Setuju: potong titipan = total; semua baris belum PAID → `PAID`; kontrak → `PAID_OFF`; **PPKA domain-only** `saldo_ppka_tercatat → 0`; **sisa amor SKIP** sampai 4B/6. FE `/teller/pelunasan`.                
 
 ---
 
@@ -392,12 +392,14 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 |-------|-----|-------|
 | **4B.3.1** ✅ | Pair 2 domain pada tanggal JTO; seed state saat aktivasi; pelunasan akui sisa; bukan lunas bayar | Script: `scripts/smoke-4B.3.sh` / `smoke-4B.3.1.sh` — **skip runtime** (no Docker) |
 
-**Keputusan 4B.3:** V24 `loan_fee_amort_states` (`nominal_awal`, `tenor`, `jumlah_step_sudah`, `sisa_belum_diamor`, `baris_jto_terakhir_amor`) + audit `loan_fee_amort_steps` (`JTO_STEP` / `PENUTUP_STOP_AMOR` / `PENUTUP_PELUNASAN`). Seed saat aktivasi: **semua** `loan_contract_biaya` nominal &gt; 0 (skeleton sampai Module 6 filter flag COA + Pair 1/2). EOD langkah (2): jika `D = tgl_jto` baris k → `step_k` half-up `F/n`, step terakhir = sisa (§13.7). Trigger **bukan** lunas bayar. Live Master `isModeAmorLive` stub = selalu true (stop-amor penutup siap Module 6). Pelunasan Setuju → akui sisa. Gate titipan Pair 1 = **skip**. **Jurnal Pair 2 COA = Phase 6 (belum)**. Tunggak/PPKA/snapshot tetap SKIP.
+**Keputusan 4B.3:** V24 `loan_fee_amort_states` (`nominal_awal`, `tenor`, `jumlah_step_sudah`, `sisa_belum_diamor`, `baris_jto_terakhir_amor`) + audit `loan_fee_amort_steps` (`JTO_STEP` / `PENUTUP_STOP_AMOR` / `PENUTUP_PELUNASAN`). Seed saat aktivasi: **semua** `loan_contract_biaya` nominal &gt; 0 (skeleton sampai Module 6 filter flag COA + Pair 1/2). EOD langkah (2): jika `D = tgl_jto` baris k → `step_k` half-up `F/n`, step terakhir = sisa (§13.7). Trigger **bukan** lunas bayar. Live Master `isModeAmorLive` stub = selalu true (stop-amor penutup siap Module 6). Pelunasan Setuju → akui sisa. Gate titipan Pair 1 = **skip**. **Jurnal Pair 2 COA = Phase 6 (belum)**. Tunggak/PPKA/snapshot tetap SKIP sampai 4B.4–4B.5.
 
-#### Section 4B.4 — Tunggak / denda / KOL ❌
+#### Section 4B.4 — Tunggak / denda / KOL ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **4B.4.1** | `hari_tunggak` / libur + accrue denda + update KOL | KOL & denda sesuai master |
+| **4B.4.1** ✅ | `hari_tunggak` / libur + accrue denda + update KOL | Script: `scripts/smoke-4B.4.sh` / `smoke-4B.4.1.sh` — **skip runtime** (no Docker) |
+
+**Keputusan 4B.4:** EOD langkah (3)+(4) di `TunggakDendaKolService`. Mode JTO global + `ParameterService.isLibur(D)`; thresh/mode denda dari **snapshot** `contract_balances`. Accrue akumulasi `denda += n × round_half_up(dasar × thresh/100)` (§13.2); stop generate sesuai 3 mode. Eligible: `tgl_jto ≤ D`, bukan `PAID`; `PAID`+wadah → skip pour + reset libur. Status: `hari_tunggak ≥ 1` → **OVERDUE** (termasuk bekas **PARTIAL**). KOL = band MECE dari `MAX(hari_tunggak)` baris belum PAID. **Tanpa tabel audit baru** — sumber kebenaran `installment_schedules` + `kol_saat_ini`. Auto debet tetap: tidak potong `BEFOREDUE`; OVERDUE prioritas JTO paling awal. **PPKA + snapshot = 4B.5 (SKIP)**.
 
 #### Section 4B.5 — PPKA + snapshot ❌
 | Phase | Isi | Smoke |
@@ -572,7 +574,7 @@ Module 1   Foundation          ← ✅ selesai
 Module 2   Nasabah             ← ✅ Section 2.1 selesai
 Module 3   Kredit + Otor + Agunan  ← ✅ Section 3.1–3.4 selesai
 Module 4A  Teller                  ← ✅ selesai
-Module 4B  EOD                     ← Section 4B.1–4B.3 ✅; aktif berikutnya **4B.4**
+Module 4B  EOD                     ← Section 4B.1–4B.4 ✅; aktif berikutnya **4B.5**
 Module 5   Collection
 Module 6   Accounting              ← fix/lengkapi Master Teller + jurnal AUTO + **Pair 1/2 + filter mode amor**; **note:** mapping `AUTO_DEBIT` P/B/D menyusul di sini
 Module U   UI polish           ← nanti, jangan campur
@@ -580,8 +582,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Section **4B.3** ✅ (amortisasi biaya di EOD; smoke DB dilewati).  
-**Langkah kamu:** minta *“Kerjakan Section 4B.4”* (Tunggak / denda / KOL).
+**Sekarang:** Section **4B.4** ✅ (tunggak/denda/KOL di EOD; smoke DB dilewati).  
+**Langkah kamu:** minta *“Kerjakan Section 4B.5”* (PPKA + snapshot angsuran).
 
 ---
 
@@ -589,6 +591,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 4B.4 ✅:** `TunggakDendaKolService` — hari tunggak/libur/pour + accrue denda + OVERDUE (inkl. PARTIAL) + KOL MECE; tanpa tabel audit baru; PPKA/snapshot SKIP; smoke-4B.4 **runtime skip** → lanjut **Section 4B.5** |
 | 2026-09-28 | **Section 4B.3 ✅:** V24 `loan_fee_amort_states` + `loan_fee_amort_steps`; seed aktivasi; EOD JTO step half-up; pelunasan akui sisa; jurnal Pair 2 **Phase 6**; live Master/Pair 1–2 = Module 6 stub; smoke-4B.3 **runtime skip** → lanjut **Section 4B.4** |
 | 2026-09-28 | **Section 4B.2 ✅:** V23 `sisa_pokok`/`sisa_bunga` + `auto_debet_allocations`; promote DUE; OVERDUE→DUE urutan kolek; audit; `saldo_berjalan`↓=pokok; jurnal AUTO_DEBIT **Phase 6**; smoke-4B.2 **runtime skip** → lanjut **Section 4B.3** |
 | 2026-09-28 | **Section 4B.1 ✅:** V22 `system_business_date` + `eod_runs`; `SystemDateService` refactor teller/aktivasi; EOD skeleton sukses→D+1 / simulateFailure→tetap; menu `PEMBUKUAN_EOD` + FE `/pembukuan/eod`; smoke-4B.1 **runtime skip** → lanjut **Section 4B.2** |

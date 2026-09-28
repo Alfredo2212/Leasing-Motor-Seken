@@ -57,11 +57,11 @@ export function EodPage() {
         EOD — Tutup Tanggal Sistem
       </Title>
       <Paragraph type="secondary">
-        Section 4B.3: satu klik menutup <Text strong>satu</Text> tanggal sistem. Sukses → D+1.
-        Gagal → tanggal tetap. Langkah aktif: <Text strong>auto debet</Text> (titipan →
-        OVERDUE→DUE) lalu <Text strong>amortisasi biaya</Text> (Pair 2 domain pada tanggal JTO
-        baris; bukan lunas bayar). Tunggak / PPKA / snapshot = Section berikutnya. Multi-close
-        beruntun belum. Jurnal AUTO_DEBIT / Pair 2 COA = Phase 6.
+        Section 4B.4: satu klik menutup <Text strong>satu</Text> tanggal sistem. Sukses → D+1.
+        Gagal → tanggal tetap. Langkah aktif: <Text strong>auto debet</Text> →{' '}
+        <Text strong>amortisasi biaya</Text> → <Text strong>tunggak / denda / KOL</Text> (mode
+        JTO + libur; accrue akumulasi; PARTIAL dengan hari tunggak ≥ 1 → OVERDUE). PPKA /
+        snapshot = Section berikutnya. Multi-close beruntun belum. Jurnal AUTO = Phase 6.
       </Paragraph>
 
       <Alert

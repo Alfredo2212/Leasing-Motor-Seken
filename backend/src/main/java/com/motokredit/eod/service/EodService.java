@@ -13,30 +13,32 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Section 4B.1–4B.3 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI BIAYA aktif.
- * Tunggak / PPKA / snapshot = no-op sampai 4B.4–4B.5.
+ * Section 4B.1–4B.4 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI + (3)(4) TUNGGAK/DENDA/KOL.
+ * PPKA / snapshot = no-op sampai 4B.5.
  * Jurnal AUTO_DEBIT / Pair 2 COA = Phase 6 (skip).
  */
 @Service
 public class EodService {
 
-  private static final String STEPS_TAIL =
-      "TUNGGAK_DENDA=SKIP;UPDATE_KOL=SKIP;PPKA=SKIP;SNAPSHOT=SKIP;ADVANCE=OK";
+  private static final String STEPS_TAIL = "PPKA=SKIP;SNAPSHOT=SKIP;ADVANCE=OK";
 
   private final SystemDateService systemDateService;
   private final EodRunRepository eodRunRepository;
   private final AutoDebetService autoDebetService;
   private final AmortisasiBiayaService amortisasiBiayaService;
+  private final TunggakDendaKolService tunggakDendaKolService;
 
   public EodService(
       SystemDateService systemDateService,
       EodRunRepository eodRunRepository,
       AutoDebetService autoDebetService,
-      AmortisasiBiayaService amortisasiBiayaService) {
+      AmortisasiBiayaService amortisasiBiayaService,
+      TunggakDendaKolService tunggakDendaKolService) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
     this.autoDebetService = autoDebetService;
     this.amortisasiBiayaService = amortisasiBiayaService;
+    this.tunggakDendaKolService = tunggakDendaKolService;
   }
 
   @Transactional(readOnly = true)
@@ -92,13 +94,21 @@ public class EodService {
     AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
     // (2) AMORTISASI BIAYA — 4B.3 (trigger JTO; jurnal Pair 2 = Phase 6)
     AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
-    // (3)–(6) no-op sampai 4B.4–4B.5
+    // (3)+(4) TUNGGAK / DENDA / KOL — 4B.4
+    TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
+    // (5)–(6) no-op sampai 4B.5
 
     LocalDate next = systemDateService.advanceOneDay();
     run.setStatus(EodRun.STATUS_SUCCESS);
     run.setFinishedAt(Instant.now());
     run.setStepsSummary(
-        autoDebetResult.stepsToken() + ";" + amorResult.stepsToken() + ";" + STEPS_TAIL);
+        autoDebetResult.stepsToken()
+            + ";"
+            + amorResult.stepsToken()
+            + ";"
+            + tunggakResult.stepsToken()
+            + ";"
+            + STEPS_TAIL);
     eodRunRepository.save(run);
     autoDebetService.persistAllocations(run.getId(), autoDebetResult);
     amortisasiBiayaService.persistSteps(run.getId(), amorResult);
@@ -112,8 +122,10 @@ public class EodService {
             + autoDebetResult.allocations()
             + " alokasi. Amortisasi: "
             + amorResult.jtoSteps()
-            + " step JTO, total "
-            + amorResult.totalNominal().toPlainString()
+            + " step JTO. Tunggak/denda: "
+            + tunggakResult.rowsAccrued()
+            + " baris accrue, KOL berubah: "
+            + tunggakResult.kolUpdated()
             + ".",
         EodRun.STATUS_SUCCESS,
         d,
