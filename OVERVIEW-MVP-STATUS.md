@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Module **6.2** Master Teller/Kredit ✅ — used_flag + Pair 1/2; jurnal AUTO → **6.3**)
+> **Update terakhir:** 28 September 2026 (Module **6.3** Jurnal AUTO + GL + neraca EOD ✅)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–5; Module **6.1–6.2** ✅; smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 6.3** — Jurnal AUTO + GL + cek neraca EOD |
+| Coding / scaffold | ✅ Module 1–5; Module **6.1–6.3** ✅; smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | Sumber dana dropping / `AUTO_DEBIT` mapping (note) / Module U |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping |
 
@@ -427,7 +427,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ---
 
-### MODULE 6 — Accounting `[domain]` 🔄
+### MODULE 6 — Accounting `[domain]` ✅
 
 #### Section 6.1 — COA penuh ✅
 | Phase | Isi | Smoke |
@@ -444,10 +444,12 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 **Keputusan 6.2:** Mapping saja — **jurnal AUTO / GL = 6.3**. **6.2.1:** mark `used_flag` terpusat di `CoaService` (Teller + PPKA sudah mark-on-save). **6.2.2:** V28 `master_kredit_jenis_biaya` (nama + Pair 1/2 + `used_flag`); validasi 0/1/2 amor (§12.15); `loan_contract_biaya.master_kredit_jenis_biaya_id`; form kredit Select jenis; gate drop/Setuju Pair 1/2 + titipan jika Pair1 Dr = Cr SETORAN Master Teller; seed amortisasi hanya mode amor; `isModeAmorLive` baca Master. FE `/master/kredit` tabel jenis + PPKA. Stub Pair1 activation isi COA IDs (bukan GL).
 
-#### Section 6.3 — Jurnal & GL ❌
+#### Section 6.3 — Jurnal & GL ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **6.3.1** | Jurnal AUTO dari mapping + nominal; GL; cek A=K+M di EOD | Jurnal tidak manual; neraca balance |
+| **6.3.1** ✅ | Jurnal AUTO dari mapping + nominal; GL; cek A=K+M di EOD | Script: `scripts/smoke-6.3.1.sh` — **skip runtime** (no Docker) |
+
+**Keputusan 6.3.1:** `journal_entries` + `journal_lines` + `gl_balances` (V29). Engine `JurnalService.postPair` (Dr=Cr, markUsed). Wire: setoran / reversal / pelunasan 4 komponen + PPKA muntah / Pair1 drop / Pair2 amor EOD+pelunasan / PPKA EOD. **Tanpa** jurnal manual. Modal efektif = M+P−B. EOD gagal jika neraca tidak klop. FE `/pembukuan/jurnal` + `/pembukuan/gl` skeleton. `AUTO_DEBIT` + `LOAN_DISBURSED` tetap menyusul.
 
 ---
 
@@ -588,14 +590,14 @@ Module 3   Kredit + Otor + Agunan  ← ✅ Section 3.1–3.4 selesai
 Module 4A  Teller                  ← ✅ selesai
 Module 4B  EOD                     ← ✅ selesai (4B.1–4B.5)
 Module 5   Collection              ← ✅ selesai (JTO + Kolek; **tanpa PTP**)
-Module 6   Accounting              ← 🔄 **6.1–6.2 ✅**; lanjut **6.3** Jurnal AUTO + GL; **note:** mapping `AUTO_DEBIT` P/B/D menyusul
-Module U   UI polish           ← nanti, jangan campur
+Module 6   Accounting              ← ✅ **6.1–6.3 selesai**; note: mapping `AUTO_DEBIT` P/B/D + sumber dana drop menyusul
+Module U   UI polish           ← berikutnya domain-stable, jangan campur
 Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Module **6.2** ✅ (Master Teller/Kredit mapping).  
-**Langkah kamu:** minta *“Kerjakan Section 6.3”* (Jurnal AUTO + GL + neraca).
+**Sekarang:** Module **6** Accounting ✅ (Jurnal AUTO + GL + neraca).  
+**Langkah kamu:** note `AUTO_DEBIT` / sumber dana, atau **Module U** polish — atau sesi dokumen berikutnya.
 
 ---
 
@@ -603,6 +605,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 6.3 ✅:** 6.3.1 V29 jurnal+GL; AUTO wire setoran/reversal/pelunasan/Pair1/Pair2/PPKA; EOD gate neraca; FE Jurnal/GL; smoke **runtime skip** |
 | 2026-09-28 | **Section 6.2 ✅:** 6.2.1 `CoaService.markUsed` + smoke; 6.2.2 V28 jenis biaya Pair 1/2 + binding kredit + gate drop; FE Master Kredit; smoke **runtime skip** → lanjut **Section 6.3** |
 | 2026-09-28 | **Phase 6.1.1 ✅:** V27 smoke L2→pohon L5; CRUD COA + amor cascade; leaves = level 5; FE dua panel skeleton; smoke-6.1.1 **runtime skip** → lanjut **Section 6.2** |
 | 2026-09-28 | **Keputusan:** **PTP dibatalkan** — bayar hanya Teller; Module 5 = JTO+Kolek ✅; menu `COLLECTION_PTP` dicabut; lanjut **Module 6** |

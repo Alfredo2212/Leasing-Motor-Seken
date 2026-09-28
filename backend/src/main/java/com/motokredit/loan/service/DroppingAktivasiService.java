@@ -1,5 +1,7 @@
 package com.motokredit.loan.service;
 
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
@@ -37,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Section 3.3 — Setuju → ACTIVE + nomor + rekening + jadwal + snapshot + PPKA awal + Pair 1 stub.
  * Section 6.2.2 — Pair 1 stub mengisi COA dari Master Kredit; seed amor hanya mode amor.
- * Jurnal AUTO GL = Module 6.3.
+ * Phase 6.3.1 — jurnal AUTO Pair 1 + PPKA awal ke GL.
  */
 @Service
 public class DroppingAktivasiService implements DroppingAktivasiHook {
@@ -59,6 +61,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final KolektibilitasRepository kolekRepository;
   private final SystemDateService systemDateService;
   private final AmortisasiBiayaService amortisasiBiayaService;
+  private final JurnalService jurnalService;
 
   public DroppingAktivasiService(
       LoanContractRepository loanContractRepository,
@@ -73,7 +76,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       AutoDebetSettingsRepository autoDebetRepository,
       KolektibilitasRepository kolekRepository,
       SystemDateService systemDateService,
-      AmortisasiBiayaService amortisasiBiayaService) {
+      AmortisasiBiayaService amortisasiBiayaService,
+      JurnalService jurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -87,6 +91,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.kolekRepository = kolekRepository;
     this.systemDateService = systemDateService;
     this.amortisasiBiayaService = amortisasiBiayaService;
+    this.jurnalService = jurnalService;
   }
 
   @Override
@@ -244,12 +249,25 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     j.setCoaDebetId(mapping.getCoaBebanPencadanganId());
     j.setCoaKreditId(mapping.getCoaAsetPencadanganId());
     j.setMetaJson("{\"kol\":1,\"target\":" + target.toPlainString() + "}");
-    stubJournalRepository.save(j);
+    ActivationStubJournal saved = stubJournalRepository.save(j);
+
+    jurnalService.postPair(
+        systemDateService.current(),
+        JournalEventTypes.PPKA_FORM,
+        "PPKA awal KOL=1 loan#" + loan.getId(),
+        mapping.getCoaBebanPencadanganId(),
+        mapping.getCoaAsetPencadanganId(),
+        target,
+        JournalEventTypes.SRC_LOAN_ACTIVATION,
+        saved.getId(),
+        loan.getId(),
+        null);
   }
 
   private void writePair1StubJournals(LoanContract loan, Long otorisasiRequestId) {
     List<LoanContractBiaya> biayaList =
         biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId());
+    LocalDate tgl = systemDateService.current();
     for (LoanContractBiaya b : biayaList) {
       if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
         continue;
@@ -276,8 +294,22 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
               + (b.getMasterKreditJenisBiayaId() == null
                   ? "null"
                   : b.getMasterKreditJenisBiayaId())
-              + ",\"note\":\"jurnal AUTO GL = Module 6.3\"}");
-      stubJournalRepository.save(j);
+              + "}");
+      ActivationStubJournal saved = stubJournalRepository.save(j);
+
+      if (jenis != null && jenis.isPair1Complete()) {
+        jurnalService.postPair(
+            tgl,
+            JournalEventTypes.LOAN_FEE_PAIR1,
+            "Pair 1: " + b.getNama(),
+            jenis.getPair1CoaDebitId(),
+            jenis.getPair1CoaCreditId(),
+            b.getNominal(),
+            JournalEventTypes.SRC_LOAN_ACTIVATION,
+            saved.getId(),
+            loan.getId(),
+            null);
+      }
     }
   }
 

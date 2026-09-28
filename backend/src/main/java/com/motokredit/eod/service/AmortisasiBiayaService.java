@@ -1,5 +1,7 @@
 package com.motokredit.eod.service;
 
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.eod.domain.LoanFeeAmortStep;
 import com.motokredit.eod.repo.LoanFeeAmortStepRepository;
 import com.motokredit.loan.domain.InstallmentSchedule;
@@ -10,6 +12,7 @@ import com.motokredit.loan.domain.LoanFeeAmortState;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.repo.LoanFeeAmortStateRepository;
+import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,7 +26,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>Trigger = tanggal JTO baris jadwal (bukan lunas bayar). Seed state saat aktivasi hanya
  * untuk biaya mode amor (Pair 1 menyentuh 1 leaf {@code is_amortisasi}) — live Master Kredit
- * 6.2.2. Jurnal Pair 2 GL = Module 6.3.
+ * 6.2.2. Phase 6.3.1 — jurnal AUTO Pair 2 per step.
  */
 @Service
 public class AmortisasiBiayaService {
@@ -33,18 +36,21 @@ public class AmortisasiBiayaService {
   private final LoanFeeAmortStateRepository stateRepository;
   private final LoanFeeAmortStepRepository stepRepository;
   private final MasterKreditJenisBiayaService jenisBiayaService;
+  private final JurnalService jurnalService;
 
   public AmortisasiBiayaService(
       LoanContractRepository loanContractRepository,
       InstallmentScheduleRepository scheduleRepository,
       LoanFeeAmortStateRepository stateRepository,
       LoanFeeAmortStepRepository stepRepository,
-      MasterKreditJenisBiayaService jenisBiayaService) {
+      MasterKreditJenisBiayaService jenisBiayaService,
+      JurnalService jurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.scheduleRepository = scheduleRepository;
     this.stateRepository = stateRepository;
     this.stepRepository = stepRepository;
     this.jenisBiayaService = jenisBiayaService;
+    this.jurnalService = jurnalService;
   }
 
   public record Result(
@@ -105,8 +111,8 @@ public class AmortisasiBiayaService {
   }
 
   /**
-   * Jalankan amortisasi untuk tanggal bisnis D. Steps dikembalikan tanpa eod_run_id — caller
-   * set + persist setelah EodRun tersimpan.
+   * Jalankan amortisasi untuk tanggal bisnis D. Steps disimpan + jurnal Pair 2; caller set
+   * eod_run_id di {@link #persistSteps}.
    */
   public Result run(LocalDate businessDate) {
     List<LoanFeeAmortStep> pending = new ArrayList<>();
@@ -188,6 +194,13 @@ public class AmortisasiBiayaService {
       }
     }
 
+    if (!pending.isEmpty()) {
+      stepRepository.saveAll(pending);
+      for (LoanFeeAmortStep step : pending) {
+        postPair2(step, null);
+      }
+    }
+
     return new Result(contractsTouched, jtoCount, stopCount, total, pending);
   }
 
@@ -202,7 +215,7 @@ public class AmortisasiBiayaService {
   }
 
   /**
-   * Pelunasan dipercepat Setuju: akui sisa sekaligus (domain). Jurnal Pair 2 = Phase 6.
+   * Pelunasan dipercepat Setuju: akui sisa sekaligus + jurnal Pair 2.
    */
   public int acknowledgeRemainingOnPayoff(Long loanContractId, LocalDate businessDate) {
     List<LoanFeeAmortState> states =
@@ -219,8 +232,31 @@ public class AmortisasiBiayaService {
     }
     if (!steps.isEmpty()) {
       stepRepository.saveAll(steps);
+      for (LoanFeeAmortStep step : steps) {
+        postPair2(step, null);
+      }
     }
     return n;
+  }
+
+  private void postPair2(LoanFeeAmortStep step, Long eodRunId) {
+    MasterKreditJenisBiaya jenis =
+        jenisBiayaService.requirePair2ForBiayaId(step.getLoanContractBiayaId());
+    jurnalService.postPair(
+        step.getBusinessDate(),
+        JournalEventTypes.LOAN_FEE_AMORT,
+        "Amortisasi "
+            + step.getJenis()
+            + " biaya#"
+            + step.getLoanContractBiayaId()
+            + (step.getNoAngsuran() != null ? " angs#" + step.getNoAngsuran() : ""),
+        jenis.getPair2CoaDebitId(),
+        jenis.getPair2CoaCreditId(),
+        step.getStepNominal(),
+        JournalEventTypes.SRC_LOAN_FEE_AMORT_STEP,
+        step.getId(),
+        step.getLoanContractId(),
+        eodRunId);
   }
 
   /** Live Master Kredit: Pair 1 masih mode amor? */

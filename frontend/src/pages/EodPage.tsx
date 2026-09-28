@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Space, Typography, message } from 'antd'
-import { getEodStatus, runEod, type EodStatus } from '../api/eod'
+import { getEodStatus, runEod, type EodStatus, type NeracaCheck } from '../api/eod'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -9,6 +9,31 @@ function formatDateId(iso: string | null | undefined) {
   const [y, m, d] = iso.split('-')
   if (!y || !m || !d) return iso
   return `${d}/${m}/${y}`
+}
+
+function formatRp(n: number | null | undefined) {
+  if (n == null) return '—'
+  return new Intl.NumberFormat('id-ID').format(n)
+}
+
+function NeracaBlock({ neraca }: { neraca: NeracaCheck | null | undefined }) {
+  if (!neraca) return null
+  return (
+    <Alert
+      type={neraca.balanced ? 'success' : 'warning'}
+      showIcon
+      style={{ marginBottom: 16, maxWidth: 640 }}
+      message={neraca.balanced ? 'Neraca klop (A = K + M efektif)' : 'Neraca belum seimbang'}
+      description={
+        <span>
+          Aset {formatRp(neraca.totalAset)} · Kewajiban {formatRp(neraca.kewajiban)} · Modal
+          efektif {formatRp(neraca.modalEfektif)} (M {formatRp(neraca.modal)} + P{' '}
+          {formatRp(neraca.pendapatan)} − B {formatRp(neraca.beban)}) · Selisih{' '}
+          {formatRp(neraca.selisih)}
+        </span>
+      }
+    />
+  )
 }
 
 export function EodPage() {
@@ -57,12 +82,11 @@ export function EodPage() {
         EOD — Tutup Tanggal Sistem
       </Title>
       <Paragraph type="secondary">
-        Section 4B.5: satu klik menutup <Text strong>satu</Text> tanggal sistem. Sukses → D+1.
-        Gagal (mis. COA PPKA / taksasi KOL ≥ 3) → tanggal tetap + bukti FAILED. Langkah:{' '}
-        <Text strong>auto debet</Text> → <Text strong>amortisasi biaya</Text> →{' '}
-        <Text strong>tunggak / denda / KOL</Text> → <Text strong>PPKA</Text> (target vs saldo;
-        stub jurnal delta ≠ 0) → <Text strong>snapshot angsuran</Text>. Multi-close beruntun
-        belum. Jurnal GL AUTO / PPKA = Phase 6.
+        Section 4B.5 + 6.3.1: satu klik menutup <Text strong>satu</Text> tanggal sistem. Sukses →
+        D+1. Gagal (COA PPKA / taksasi / neraca) → tanggal tetap. Langkah:{' '}
+        <Text strong>auto debet</Text> → <Text strong>amortisasi</Text> (jurnal Pair 2) →{' '}
+        <Text strong>tunggak / denda / KOL</Text> → <Text strong>PPKA</Text> (jurnal delta) →{' '}
+        <Text strong>snapshot</Text> → <Text strong>cek neraca A=K+M</Text>.
       </Paragraph>
 
       <Alert
@@ -82,6 +106,8 @@ export function EodPage() {
             : 'Belum ada riwayat EOD.'
         }
       />
+
+      <NeracaBlock neraca={status?.neraca} />
 
       <Space wrap>
         <Button type="primary" loading={running} onClick={() => void handleRun(false)}>

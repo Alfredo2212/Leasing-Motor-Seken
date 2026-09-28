@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -50,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Section 4A.3 — Reversal setoran POSTED hari ini milik login; overlimit → OTOR_REVERSAL.
  * Bukti: baris {@code teller_deposit_reversals} untuk MENUNGGU / POSTED / DITOLAK / REVISI.
+ * Phase 6.3.1 — jurnal AUTO mirror {@code TELLER_DEPOSIT_REVERSED}.
  */
 @Service
 public class TellerReversalService {
@@ -71,6 +74,7 @@ public class TellerReversalService {
   private final PasswordEncoder passwordEncoder;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
+  private final JurnalService jurnalService;
 
   public TellerReversalService(
       TellerDepositRepository depositRepository,
@@ -86,7 +90,8 @@ public class TellerReversalService {
       UserAccountRepository userAccountRepository,
       PasswordEncoder passwordEncoder,
       ObjectMapper objectMapper,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      JurnalService jurnalService) {
     this.depositRepository = depositRepository;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
@@ -101,6 +106,7 @@ public class TellerReversalService {
     this.passwordEncoder = passwordEncoder;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
+    this.jurnalService = jurnalService;
   }
 
   @Transactional(readOnly = true)
@@ -335,6 +341,19 @@ public class TellerReversalService {
       rev.setOtorisasiRequestId(otorisasiRequestId);
     }
     TellerDepositReversal saved = reversalRepository.save(rev);
+
+    jurnalService.postPair(
+        systemDate(),
+        JournalEventTypes.TELLER_DEPOSIT_REVERSED,
+        "Reversal setoran #" + deposit.getId(),
+        coaDebitId,
+        coaCreditId,
+        deposit.getNominal(),
+        JournalEventTypes.SRC_TELLER_REVERSAL,
+        saved.getId(),
+        deposit.getLoanContractId(),
+        null);
+
     return toReversalResponse(saved, balance.getSaldoTitipan());
   }
 

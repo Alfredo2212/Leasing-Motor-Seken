@@ -1,5 +1,7 @@
 package com.motokredit.eod.service;
 
+import com.motokredit.accounting.service.NeracaService;
+import com.motokredit.accounting.web.dto.NeracaCheckResponse;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.EodRun;
@@ -15,9 +17,9 @@ import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI + (3)(4) TUNGGAK/DENDA/KOL +
- * (5) PPKA + (6) SNAPSHOT → D+1.
+ * (5) PPKA + (6) SNAPSHOT → cek neraca → D+1.
  *
- * <p>Jurnal AUTO_DEBIT / Pair 2 / PPKA GL = Phase 6 (stub domain sampai saat itu).
+ * <p>Phase 6.3.1 — jurnal AUTO Pair 2 / PPKA di langkah domain; gate neraca A=K+M sebelum maju.
  */
 @Service
 public class EodService {
@@ -30,6 +32,7 @@ public class EodService {
   private final PpkaEodService ppkaEodService;
   private final SnapshotAngsuranService snapshotAngsuranService;
   private final EodFailureRecorder failureRecorder;
+  private final NeracaService neracaService;
 
   public EodService(
       SystemDateService systemDateService,
@@ -39,7 +42,8 @@ public class EodService {
       TunggakDendaKolService tunggakDendaKolService,
       PpkaEodService ppkaEodService,
       SnapshotAngsuranService snapshotAngsuranService,
-      EodFailureRecorder failureRecorder) {
+      EodFailureRecorder failureRecorder,
+      NeracaService neracaService) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
     this.autoDebetService = autoDebetService;
@@ -48,6 +52,7 @@ public class EodService {
     this.ppkaEodService = ppkaEodService;
     this.snapshotAngsuranService = snapshotAngsuranService;
     this.failureRecorder = failureRecorder;
+    this.neracaService = neracaService;
   }
 
   @Transactional(readOnly = true)
@@ -66,7 +71,8 @@ public class EodService {
                         r.getFinishedAt(),
                         r.getErrorMessage()))
             .orElse(null);
-    return new EodStatusResponse(tanggal, last);
+    NeracaCheckResponse neraca = neracaService.check();
+    return new EodStatusResponse(tanggal, last, neraca);
   }
 
   @Transactional
@@ -96,20 +102,24 @@ public class EodService {
           d,
           d,
           run.getId(),
-          run.getErrorMessage());
+          run.getErrorMessage(),
+          neracaService.check());
     }
 
     try {
-      // (1) AUTO DEBET — 4B.2
+      // (1) AUTO DEBET — 4B.2 (jurnal AUTO_DEBIT menyusul)
       AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
-      // (2) AMORTISASI BIAYA — 4B.3
+      // (2) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
       AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
       // (3)+(4) TUNGGAK / DENDA / KOL — 4B.4
       TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
-      // (5) PPKA — 4B.5
+      // (5) PPKA — 4B.5 + jurnal GL
       PpkaEodService.Result ppkaResult = ppkaEodService.run(d);
       // (6) SNAPSHOT — 4B.5
       SnapshotAngsuranService.Result snapResult = snapshotAngsuranService.run(d);
+
+      // (7) Cek neraca A = K + M (Modal efektif) — gagal → tanggal tidak maju
+      NeracaCheckResponse neraca = neracaService.requireBalanced();
 
       LocalDate next = systemDateService.advanceOneDay();
       EodRun run = new EodRun();
@@ -128,7 +138,7 @@ public class EodService {
               + ppkaResult.stepsToken()
               + ";"
               + snapResult.stepsToken()
-              + ";ADVANCE=OK");
+              + ";NERACA=OK;ADVANCE=OK");
       eodRunRepository.save(run);
       autoDebetService.persistAllocations(run.getId(), autoDebetResult);
       amortisasiBiayaService.persistSteps(run.getId(), amorResult);
@@ -150,14 +160,15 @@ public class EodService {
               + tunggakResult.kolUpdated()
               + ". PPKA: "
               + ppkaResult.journalsWritten()
-              + " jurnal stub. Snapshot: "
+              + " jurnal. Snapshot: "
               + snapResult.rows()
-              + " baris.",
+              + " baris. Neraca klop.",
           EodRun.STATUS_SUCCESS,
           d,
           next,
           run.getId(),
-          null);
+          null,
+          neraca);
     } catch (ApiException ex) {
       TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
       EodRun failed = failureRecorder.recordFailed(d, userId, ex.getMessage());
@@ -167,7 +178,8 @@ public class EodService {
           d,
           d,
           failed.getId(),
-          ex.getMessage());
+          ex.getMessage(),
+          null);
     }
   }
 }

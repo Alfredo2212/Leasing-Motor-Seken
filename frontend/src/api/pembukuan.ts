@@ -1,0 +1,81 @@
+export type JournalLine = {
+  lineNo: number
+  coaId: number
+  coaKode: string | null
+  coaNama: string | null
+  side: string
+  nominal: number
+}
+
+export type JournalEntry = {
+  id: number
+  businessDate: string
+  eventType: string
+  keterangan: string | null
+  sourceType: string | null
+  sourceId: number | null
+  loanContractId: number | null
+  eodRunId: number | null
+  createdAt: string
+  lines: JournalLine[]
+}
+
+export type GlRow = {
+  coaId: number
+  kode: string
+  nama: string
+  rootLabel: string
+  saldoDebet: number
+  saldoKredit: number
+  saldo: number
+}
+
+export type NeracaCheck = {
+  totalAset: number
+  kewajiban: number
+  modal: number
+  pendapatan: number
+  beban: number
+  modalEfektif: number
+  selisih: number
+  balanced: boolean
+}
+
+type MessageBody = { message?: string }
+
+async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
+  try {
+    return await response.json()
+  } catch {
+    return {}
+  }
+}
+
+async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    ...init,
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Permintaan gagal')
+  }
+  return body as T
+}
+
+export async function listJurnal(from?: string, to?: string): Promise<JournalEntry[]> {
+  const q = new URLSearchParams()
+  if (from) q.set('from', from)
+  if (to) q.set('to', to)
+  const qs = q.toString()
+  return api(`/api/pembukuan/jurnal${qs ? `?${qs}` : ''}`)
+}
+
+export async function listGl(): Promise<GlRow[]> {
+  return api('/api/pembukuan/gl')
+}
+
+export async function getNeraca(): Promise<NeracaCheck> {
+  return api('/api/pembukuan/neraca')
+}

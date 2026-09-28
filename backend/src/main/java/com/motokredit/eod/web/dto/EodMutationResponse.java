@@ -1,5 +1,6 @@
 package com.motokredit.eod.web.dto;
 
+import com.motokredit.accounting.web.dto.NeracaCheckResponse;
 import java.time.LocalDate;
 
 public record EodMutationResponse(
@@ -8,4 +9,5 @@ public record EodMutationResponse(
     LocalDate businessDateClosed,
     LocalDate tanggalSistem,
     Long eodRunId,
-    String errorMessage) {}
+    String errorMessage,
+    NeracaCheckResponse neraca) {}

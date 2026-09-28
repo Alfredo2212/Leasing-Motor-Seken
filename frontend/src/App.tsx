@@ -25,6 +25,8 @@ import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
 import { EodPage } from './pages/EodPage'
+import { JurnalPage } from './pages/JurnalPage'
+import { GlPage } from './pages/GlPage'
 import { CollectionJtoPage } from './pages/CollectionJtoPage'
 import { CollectionKolekPage } from './pages/CollectionKolekPage'
 import { UsersPage } from './pages/UsersPage'
@@ -142,6 +144,24 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/pembukuan/jurnal"
+                element={
+                  <RequireMenu>
+                    <JurnalPage />
+                  </RequireMenu>
+                }
+              />
+              <Route path="/stub/jurnal" element={<Navigate to="/pembukuan/jurnal" replace />} />
+              <Route
+                path="/pembukuan/gl"
+                element={
+                  <RequireMenu>
+                    <GlPage />
+                  </RequireMenu>
+                }
+              />
+              <Route path="/stub/gl" element={<Navigate to="/pembukuan/gl" replace />} />
               <Route
                 path="/collection/jto"
                 element={

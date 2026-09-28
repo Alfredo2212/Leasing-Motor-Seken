@@ -1,0 +1,107 @@
+package com.motokredit.accounting.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "journal_entries")
+public class JournalEntry {
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @Column(name = "business_date", nullable = false)
+  private LocalDate businessDate;
+
+  @Column(name = "event_type", nullable = false, length = 48)
+  private String eventType;
+
+  @Column(length = 255)
+  private String keterangan;
+
+  @Column(name = "source_type", length = 48)
+  private String sourceType;
+
+  @Column(name = "source_id")
+  private Long sourceId;
+
+  @Column(name = "loan_contract_id")
+  private Long loanContractId;
+
+  @Column(name = "eod_run_id")
+  private Long eodRunId;
+
+  @Column(name = "created_at", nullable = false)
+  private Instant createdAt = Instant.now();
+
+  public Long getId() {
+    return id;
+  }
+
+  public LocalDate getBusinessDate() {
+    return businessDate;
+  }
+
+  public void setBusinessDate(LocalDate businessDate) {
+    this.businessDate = businessDate;
+  }
+
+  public String getEventType() {
+    return eventType;
+  }
+
+  public void setEventType(String eventType) {
+    this.eventType = eventType;
+  }
+
+  public String getKeterangan() {
+    return keterangan;
+  }
+
+  public void setKeterangan(String keterangan) {
+    this.keterangan = keterangan;
+  }
+
+  public String getSourceType() {
+    return sourceType;
+  }
+
+  public void setSourceType(String sourceType) {
+    this.sourceType = sourceType;
+  }
+
+  public Long getSourceId() {
+    return sourceId;
+  }
+
+  public void setSourceId(Long sourceId) {
+    this.sourceId = sourceId;
+  }
+
+  public Long getLoanContractId() {
+    return loanContractId;
+  }
+
+  public void setLoanContractId(Long loanContractId) {
+    this.loanContractId = loanContractId;
+  }
+
+  public Long getEodRunId() {
+    return eodRunId;
+  }
+
+  public void setEodRunId(Long eodRunId) {
+    this.eodRunId = eodRunId;
+  }
+
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+}

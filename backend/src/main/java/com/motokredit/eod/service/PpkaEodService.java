@@ -1,5 +1,7 @@
 package com.motokredit.eod.service;
 
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.EodPpkaStubJournal;
@@ -25,8 +27,8 @@ import org.springframework.stereotype.Service;
 /**
  * Section 4B.5 — Langkah (5) PPKA di dalam EOD (§5.11 / §13.6).
  *
- * <p>Domain-only: update {@code saldo_ppka_tercatat}; stub jurnal jika delta ≠ 0. Jurnal GL =
- * Phase 6. Satu kontrak gagal → seluruh EOD gagal.
+ * <p>Update {@code saldo_ppka_tercatat}; stub audit + jurnal GL jika delta ≠ 0. Satu kontrak
+ * gagal → seluruh EOD gagal.
  */
 @Service
 public class PpkaEodService {
@@ -44,6 +46,7 @@ public class PpkaEodService {
   private final MasterKreditPpkaService ppkaService;
   private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
   private final EodPpkaStubJournalRepository stubJournalRepository;
+  private final JurnalService jurnalService;
 
   public PpkaEodService(
       LoanContractRepository loanContractRepository,
@@ -52,7 +55,8 @@ public class PpkaEodService {
       AgunanRepository agunanRepository,
       MasterKreditPpkaService ppkaService,
       MasterKreditPpkaCoaRepository ppkaCoaRepository,
-      EodPpkaStubJournalRepository stubJournalRepository) {
+      EodPpkaStubJournalRepository stubJournalRepository,
+      JurnalService jurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.kolekRepository = kolekRepository;
@@ -60,6 +64,7 @@ public class PpkaEodService {
     this.ppkaService = ppkaService;
     this.ppkaCoaRepository = ppkaCoaRepository;
     this.stubJournalRepository = stubJournalRepository;
+    this.jurnalService = jurnalService;
   }
 
   public record Result(
@@ -151,6 +156,23 @@ public class PpkaEodService {
 
       pending.add(stub);
       totalAbs = totalAbs.add(delta.abs());
+
+      // Jurnal GL segera (source_id diisi setelah persist stub — pakai loanId sementara)
+      String eventType =
+          delta.compareTo(BigDecimal.ZERO) > 0
+              ? JournalEventTypes.PPKA_FORM
+              : JournalEventTypes.PPKA_ADJUST;
+      jurnalService.postPair(
+          businessDate,
+          eventType,
+          "PPKA EOD loan#" + loan.getId() + " delta=" + delta.toPlainString(),
+          stub.getCoaDebetId(),
+          stub.getCoaKreditId(),
+          delta.abs(),
+          JournalEventTypes.SRC_EOD_PPKA,
+          loan.getId(),
+          loan.getId(),
+          null);
 
       loan.setSaldoPpkaTercatat(target);
       loan.touchUpdatedAt();

@@ -7,9 +7,21 @@ export type EodRunSummary = {
   errorMessage: string | null
 }
 
+export type NeracaCheck = {
+  totalAset: number
+  kewajiban: number
+  modal: number
+  pendapatan: number
+  beban: number
+  modalEfektif: number
+  selisih: number
+  balanced: boolean
+}
+
 export type EodStatus = {
   tanggalSistem: string
   lastRun: EodRunSummary | null
+  neraca: NeracaCheck | null
 }
 
 export type EodMutation = {
@@ -19,6 +31,7 @@ export type EodMutation = {
   tanggalSistem: string
   eodRunId: number
   errorMessage: string | null
+  neraca: NeracaCheck | null
 }
 
 type MessageBody = { message?: string }

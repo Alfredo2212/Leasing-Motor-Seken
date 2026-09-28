@@ -3,6 +3,8 @@ package com.motokredit.teller.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -18,6 +20,8 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
+import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
 import com.motokredit.master.parameter.domain.PelunasanDipercepatSettings;
 import com.motokredit.master.parameter.repo.PelunasanDipercepatSettingsRepository;
 import com.motokredit.master.teller.domain.MasterTellerCoaMap;
@@ -55,7 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Section 4A.4 — Pelunasan dipercepat: hitung mode Master + penalty; selalu otor; Setuju →
  * potong titipan + {@code saldo_berjalan=0} + PAID_OFF + muntahkan PPKA (saldo=0).
- * Section 4B.3 — akui sisa amortisasi biaya sekaligus (jurnal Pair 2 = Phase 6).
+ * Section 4B.3 — akui sisa amortisasi biaya sekaligus.
+ * Phase 6.3.1 — jurnal AUTO 4 komponen + PPKA muntah + Pair 2 penutup.
  */
 @Service
 public class TellerPelunasanService {
@@ -79,6 +84,8 @@ public class TellerPelunasanService {
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
   private final AmortisasiBiayaService amortisasiBiayaService;
+  private final JurnalService jurnalService;
+  private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
 
   public TellerPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -95,7 +102,9 @@ public class TellerPelunasanService {
       PasswordEncoder passwordEncoder,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      AmortisasiBiayaService amortisasiBiayaService) {
+      AmortisasiBiayaService amortisasiBiayaService,
+      JurnalService jurnalService,
+      MasterKreditPpkaCoaRepository ppkaCoaRepository) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -111,6 +120,8 @@ public class TellerPelunasanService {
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.amortisasiBiayaService = amortisasiBiayaService;
+    this.jurnalService = jurnalService;
+    this.ppkaCoaRepository = ppkaCoaRepository;
   }
 
   @Transactional(readOnly = true)
@@ -317,9 +328,31 @@ public class TellerPelunasanService {
     scheduleRepository.saveAll(rows);
 
     loan.setStatus(LoanContractStatus.PAID_OFF);
-    // Keputusan 4A.4: muntahkan PPKA domain-only (target=0 → saldo=0); jurnal = Module 6.
+    // Muntahkan PPKA: target=0 → jurnal pemulihan jika saldo > 0, lalu saldo=0
+    BigDecimal ppkaSebelum =
+        loan.getSaldoPpkaTercatat() == null ? BigDecimal.ZERO : loan.getSaldoPpkaTercatat();
+    if (ppkaSebelum.compareTo(BigDecimal.ZERO) > 0) {
+      MasterKreditPpkaCoa mapping =
+          ppkaCoaRepository
+              .findById(MasterKreditPpkaCoa.SINGLETON_ID)
+              .orElseThrow(
+                  () ->
+                      new ApiException(
+                          HttpStatus.INTERNAL_SERVER_ERROR, "Mapping PPKA belum diinisialisasi."));
+      jurnalService.postPair(
+          pending.getTanggalSistem(),
+          JournalEventTypes.PPKA_ADJUST,
+          "PPKA muntah pelunasan loan#" + loan.getId(),
+          mapping.getCoaAsetPencadanganId(),
+          mapping.getCoaPendapatanPemulihanId(),
+          ppkaSebelum,
+          JournalEventTypes.SRC_EARLY_PAYOFF,
+          pending.getId(),
+          loan.getId(),
+          null);
+    }
     loan.setSaldoPpkaTercatat(BigDecimal.ZERO);
-    // 4B.3: akui sisa amortisasi sekaligus (jurnal Pair 2 = Phase 6).
+    // 4B.3 + 6.3.1: akui sisa amortisasi sekaligus + jurnal Pair 2
     amortisasiBiayaService.acknowledgeRemainingOnPayoff(
         loan.getId(), pending.getTanggalSistem());
     loan.touchUpdatedAt();
@@ -344,7 +377,66 @@ public class TellerPelunasanService {
     }
     pending.touchUpdatedAt();
     TellerEarlyPayoff saved = earlyPayoffRepository.save(pending);
+
+    LocalDate tgl = pending.getTanggalSistem();
+    postKomponenPelunasan(
+        tgl,
+        JournalEventTypes.EARLY_PAYOFF_POKOK,
+        "Pelunasan pokok",
+        pokok,
+        pending.getPokokComponent(),
+        saved.getId(),
+        loan.getId());
+    postKomponenPelunasan(
+        tgl,
+        JournalEventTypes.EARLY_PAYOFF_BUNGA,
+        "Pelunasan bunga",
+        bunga,
+        pending.getBungaComponent(),
+        saved.getId(),
+        loan.getId());
+    postKomponenPelunasan(
+        tgl,
+        JournalEventTypes.EARLY_PAYOFF_PENALTY,
+        "Pelunasan penalty",
+        penalty,
+        pending.getPenaltyAmount(),
+        saved.getId(),
+        loan.getId());
+    postKomponenPelunasan(
+        tgl,
+        JournalEventTypes.EARLY_PAYOFF_DENDA,
+        "Pelunasan denda",
+        denda,
+        pending.getDendaComponent(),
+        saved.getId(),
+        loan.getId());
+
     return toResponse(saved, balance.getSaldoTitipan());
+  }
+
+  private void postKomponenPelunasan(
+      LocalDate tgl,
+      String eventType,
+      String ket,
+      MasterTellerCoaMap map,
+      BigDecimal nominal,
+      Long sourceId,
+      Long loanId) {
+    if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
+      return;
+    }
+    jurnalService.postPair(
+        tgl,
+        eventType,
+        ket,
+        map.getCoaDebitId(),
+        map.getCoaCreditId(),
+        nominal,
+        JournalEventTypes.SRC_EARLY_PAYOFF,
+        sourceId,
+        loanId,
+        null);
   }
 
   private TellerEarlyPayoff newPending(

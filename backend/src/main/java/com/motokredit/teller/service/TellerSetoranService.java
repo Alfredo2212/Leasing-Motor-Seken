@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -49,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Section 4A.1 + 4A.2 — Setoran TUNAI/TRANSFER → saldo titipan; overlimit → OTOR_TELLER.
  * Model: request-only sampai Setuju (tidak ada draft deposit). Tanggal = tanggal sistem (4B.1).
+ * Phase 6.3.1 — jurnal AUTO {@code TELLER_DEPOSIT} saat POSTED.
  */
 @Service
 public class TellerSetoranService {
@@ -66,6 +69,7 @@ public class TellerSetoranService {
   private final PasswordEncoder passwordEncoder;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
+  private final JurnalService jurnalService;
 
   public TellerSetoranService(
       LoanContractRepository loanContractRepository,
@@ -80,7 +84,8 @@ public class TellerSetoranService {
       UserAccountRepository userAccountRepository,
       PasswordEncoder passwordEncoder,
       ObjectMapper objectMapper,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      JurnalService jurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -94,6 +99,7 @@ public class TellerSetoranService {
     this.passwordEncoder = passwordEncoder;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
+    this.jurnalService = jurnalService;
   }
 
   @Transactional(readOnly = true)
@@ -289,6 +295,19 @@ public class TellerSetoranService {
     deposit.setCoaCreditId(coaCreditId);
     deposit.setOtorisasiRequestId(otorisasiRequestId);
     TellerDeposit saved = depositRepository.save(deposit);
+
+    jurnalService.postPair(
+        systemDate(),
+        JournalEventTypes.TELLER_DEPOSIT,
+        "Setoran " + metode + " norek " + loan.getNomorRekeningKredit(),
+        coaDebitId,
+        coaCreditId,
+        nominal,
+        JournalEventTypes.SRC_TELLER_DEPOSIT,
+        saved.getId(),
+        loan.getId(),
+        null);
+
     return toResponse(saved, balance.getSaldoTitipan());
   }
 

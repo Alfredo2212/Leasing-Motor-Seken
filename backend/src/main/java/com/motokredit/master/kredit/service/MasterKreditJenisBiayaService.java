@@ -171,6 +171,30 @@ public class MasterKreditJenisBiayaService {
         .orElse(false);
   }
 
+  /**
+   * Resolve Pair 2 live untuk step amortisasi. Gate: Pair 2 lengkap atau {@link
+   * #MSG_COA_BELUM_DIATUR}.
+   */
+  @Transactional(readOnly = true)
+  public MasterKreditJenisBiaya requirePair2ForBiayaId(Long loanContractBiayaId) {
+    if (loanContractBiayaId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    }
+    LoanContractBiaya biaya =
+        kontrakBiayaRepository
+            .findById(loanContractBiayaId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR));
+    if (biaya.getMasterKreditJenisBiayaId() == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    }
+    MasterKreditJenisBiaya jenis = requireJenis(biaya.getMasterKreditJenisBiayaId());
+    if (!jenis.isPair2Complete()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    }
+    return jenis;
+  }
+
   private void applyAndValidate(
       MasterKreditJenisBiaya row, UpsertMasterKreditJenisBiayaRequest request, Long excludeId) {
     if (request == null) {

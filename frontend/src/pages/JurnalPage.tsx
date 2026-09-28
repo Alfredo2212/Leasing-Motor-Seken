@@ -1,0 +1,120 @@
+import { useEffect, useState } from 'react'
+import { Alert, Button, DatePicker, Space, Table, Typography, message } from 'antd'
+import dayjs, { type Dayjs } from 'dayjs'
+import { listJurnal, type JournalEntry } from '../api/pembukuan'
+import { getEodStatus } from '../api/eod'
+
+const { Title, Paragraph, Text } = Typography
+
+function formatRp(n: number | null | undefined) {
+  if (n == null) return '—'
+  return new Intl.NumberFormat('id-ID').format(n)
+}
+
+export function JurnalPage() {
+  const [rows, setRows] = useState<JournalEntry[]>([])
+  const [loading, setLoading] = useState(false)
+  const [tanggal, setTanggal] = useState<Dayjs | null>(null)
+
+  const load = async (d: Dayjs | null) => {
+    setLoading(true)
+    try {
+      let from = d
+      if (!from) {
+        const st = await getEodStatus()
+        from = dayjs(st.tanggalSistem)
+        setTanggal(from)
+      }
+      const iso = from.format('YYYY-MM-DD')
+      setRows(await listJurnal(iso, iso))
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat jurnal')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load(null)
+  }, [])
+
+  return (
+    <div>
+      <Title level={3} style={{ marginTop: 0 }}>
+        Jurnal
+      </Title>
+      <Paragraph type="secondary">
+        Phase 6.3.1 — daftar jurnal <Text strong>AUTO</Text> (tidak ada input manual). Filter
+        default = tanggal sistem.
+      </Paragraph>
+
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16, maxWidth: 720 }}
+        message="Jurnal dibuat otomatis dari mapping Master Teller / Master Kredit + nominal transaksi."
+      />
+
+      <Space wrap style={{ marginBottom: 16 }}>
+        <DatePicker
+          value={tanggal}
+          onChange={(v) => setTanggal(v)}
+          format="DD/MM/YYYY"
+          allowClear={false}
+        />
+        <Button type="primary" loading={loading} onClick={() => void load(tanggal)}>
+          Muat
+        </Button>
+      </Space>
+
+      <Table
+        rowKey="id"
+        loading={loading}
+        dataSource={rows}
+        size="small"
+        pagination={{ pageSize: 20 }}
+        expandable={{
+          expandedRowRender: (r) => (
+            <Table
+              rowKey={(ln) => `${r.id}-${ln.lineNo}`}
+              size="small"
+              pagination={false}
+              dataSource={r.lines}
+              columns={[
+                { title: '#', dataIndex: 'lineNo', width: 48 },
+                {
+                  title: 'Sisi',
+                  dataIndex: 'side',
+                  width: 64,
+                  render: (s: string) => (s === 'D' ? 'Dr' : 'Cr'),
+                },
+                {
+                  title: 'COA',
+                  render: (_, ln) => `${ln.coaKode ?? ln.coaId} — ${ln.coaNama ?? ''}`,
+                },
+                {
+                  title: 'Nominal',
+                  dataIndex: 'nominal',
+                  align: 'right',
+                  render: formatRp,
+                },
+              ]}
+            />
+          ),
+        }}
+        columns={[
+          { title: 'ID', dataIndex: 'id', width: 72 },
+          { title: 'Tanggal', dataIndex: 'businessDate', width: 110 },
+          { title: 'Event', dataIndex: 'eventType', width: 180 },
+          { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },
+          {
+            title: 'Kontrak',
+            dataIndex: 'loanContractId',
+            width: 90,
+            render: (v) => v ?? '—',
+          },
+        ]}
+      />
+    </div>
+  )
+}
