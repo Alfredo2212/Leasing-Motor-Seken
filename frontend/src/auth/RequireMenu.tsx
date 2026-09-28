@@ -1,0 +1,41 @@
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { message } from 'antd'
+import { hasMenu, menuCodeForPath } from '../access/menuCatalog'
+import { useAuth } from './AuthContext'
+
+/**
+ * Guard route berdasarkan menu aktif user.
+ * URL tanpa hak → pesan ID + redirect Dashboard.
+ */
+export function RequireMenu({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const location = useLocation()
+
+  const menuCode = useMemo(() => menuCodeForPath(location.pathname), [location.pathname])
+  const allowed = useMemo(() => {
+    if (!user) {
+      return false
+    }
+    if (!menuCode || menuCode === 'DASHBOARD') {
+      return true
+    }
+    // Alias Aktifkan Menu / Limit User: cukup punya SETTING_USER (atau SA)
+    if (menuCode === 'SETTING_MENU' || menuCode === 'SETTING_LIMIT_USER') {
+      return hasMenu(user.menus, 'SETTING_USER', user.sa) || hasMenu(user.menus, menuCode, user.sa)
+    }
+    return hasMenu(user.menus, menuCode, user.sa)
+  }, [user, menuCode])
+
+  useEffect(() => {
+    if (user && menuCode && menuCode !== 'DASHBOARD' && !allowed) {
+      message.error(`Anda tidak memiliki akses menu ${menuCode}`)
+    }
+  }, [user, menuCode, allowed, location.pathname])
+
+  if (!allowed) {
+    return <Navigate to="/" replace />
+  }
+
+  return <>{children}</>
+}

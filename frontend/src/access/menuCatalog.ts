@@ -1,0 +1,114 @@
+export type MenuCode =
+  | 'SETTING_USER'
+  | 'SETTING_MENU'
+  | 'SETTING_LIMIT_USER'
+  | 'SETTING_PENOMORAN'
+  | 'MASTER_PUSAT'
+  | 'MASTER_PRODUK'
+  | 'MASTER_PARAMETER'
+  | 'MASTER_BANK_KAS'
+  | 'MASTER_COA'
+  | 'MASTER_TELLER'
+  | 'MASTER_KREDIT'
+  | 'TELLER_SETORAN'
+  | 'TELLER_REVERSAL'
+  | 'TELLER_PELUNASAN_DIPERCEPAT'
+  | 'NASABAH'
+  | 'KREDIT'
+  | 'DROPPING'
+  | 'OTORISASI'
+  | 'AGUNAN'
+  | 'JADWAL'
+  | 'PEMBUKUAN_COA'
+  | 'PEMBUKUAN_JURNAL'
+  | 'PEMBUKUAN_GL'
+  | 'COLLECTION_JTO'
+  | 'COLLECTION_KOLEK'
+  | 'COLLECTION_PTP'
+  | 'LAPORAN'
+  | 'NOTIFIKASI'
+  | 'BANTUAN'
+  | 'LOG_AKTIVITAS'
+
+export type MenuDef = {
+  code: MenuCode
+  path: string
+  label: string
+  stubName?: string
+}
+
+/** Katalog assignable — DASHBOARD tidak perlu di checklist. */
+export const MENU_CATALOG: MenuDef[] = [
+  { code: 'SETTING_USER', path: '/setting/users', label: 'Setting / User' },
+  { code: 'SETTING_MENU', path: '/setting/menu', label: 'Setting / Aktifkan Menu' },
+  { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit User' },
+  { code: 'SETTING_PENOMORAN', path: '/stub/setting-penomoran', label: 'Setting / Penomoran', stubName: 'setting-penomoran' },
+  { code: 'MASTER_PUSAT', path: '/stub/master-pusat', label: 'Master / Pusat', stubName: 'master-pusat' },
+  { code: 'MASTER_PRODUK', path: '/stub/master-produk', label: 'Master / Produk', stubName: 'master-produk' },
+  { code: 'MASTER_PARAMETER', path: '/stub/master-parameter', label: 'Master / Parameter', stubName: 'master-parameter' },
+  { code: 'MASTER_BANK_KAS', path: '/stub/master-bank-kas', label: 'Master / Bank & Kas', stubName: 'master-bank-kas' },
+  { code: 'MASTER_COA', path: '/stub/master-coa', label: 'Master / Chart of Account', stubName: 'master-coa' },
+  { code: 'MASTER_TELLER', path: '/stub/master-teller', label: 'Master / Master Teller', stubName: 'master-teller' },
+  { code: 'MASTER_KREDIT', path: '/stub/master-kredit', label: 'Master / Master Kredit', stubName: 'master-kredit' },
+  { code: 'TELLER_SETORAN', path: '/stub/teller-setoran', label: 'Teller / Setoran', stubName: 'teller-setoran' },
+  { code: 'TELLER_REVERSAL', path: '/stub/teller-reversal', label: 'Teller / Reversal', stubName: 'teller-reversal' },
+  { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/stub/teller-pelunasan', label: 'Teller / Pelunasan Dipercepat', stubName: 'teller-pelunasan' },
+  { code: 'NASABAH', path: '/stub/nasabah', label: 'Proses Pinjam / Nasabah', stubName: 'nasabah' },
+  { code: 'KREDIT', path: '/stub/kredit', label: 'Proses Pinjam / Kredit', stubName: 'kredit' },
+  { code: 'DROPPING', path: '/stub/dropping', label: 'Proses Pinjam / Dropping', stubName: 'dropping' },
+  { code: 'OTORISASI', path: '/stub/otorisasi', label: 'Proses Pinjam / Otorisasi', stubName: 'otorisasi' },
+  { code: 'AGUNAN', path: '/stub/agunan', label: 'Proses Pinjam / Agunan', stubName: 'agunan' },
+  { code: 'JADWAL', path: '/stub/jadwal', label: 'Proses Pinjam / Jadwal Angsuran', stubName: 'jadwal' },
+  { code: 'PEMBUKUAN_COA', path: '/stub/pembukuan-coa', label: 'Pembukuan / COA', stubName: 'pembukuan-coa' },
+  { code: 'PEMBUKUAN_JURNAL', path: '/stub/jurnal', label: 'Pembukuan / Jurnal', stubName: 'jurnal' },
+  { code: 'PEMBUKUAN_GL', path: '/stub/gl', label: 'Pembukuan / GL', stubName: 'gl' },
+  { code: 'COLLECTION_JTO', path: '/stub/jto', label: 'Collection / JTO', stubName: 'jto' },
+  { code: 'COLLECTION_KOLEK', path: '/stub/kolek', label: 'Collection / Kolek', stubName: 'kolek' },
+  { code: 'COLLECTION_PTP', path: '/stub/ptp', label: 'Collection / PTP', stubName: 'ptp' },
+  { code: 'LAPORAN', path: '/stub/laporan', label: 'Segera hadir / Laporan', stubName: 'laporan' },
+  { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Segera hadir / Notifikasi', stubName: 'notifikasi' },
+  { code: 'BANTUAN', path: '/stub/bantuan', label: 'Segera hadir / Bantuan', stubName: 'bantuan' },
+  { code: 'LOG_AKTIVITAS', path: '/stub/log', label: 'Segera hadir / Log Aktivitas', stubName: 'log' },
+]
+
+const PATH_TO_MENU = new Map<string, MenuCode>(
+  MENU_CATALOG.map((m) => [m.path, m.code]),
+)
+
+const STUB_TO_MENU = new Map<string, MenuCode>(
+  MENU_CATALOG.filter((m) => m.stubName).map((m) => [m.stubName!, m.code]),
+)
+
+export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null {
+  if (pathname === '/' || pathname === '') {
+    return 'DASHBOARD'
+  }
+  if (pathname.startsWith('/setting/users')) {
+    return 'SETTING_USER'
+  }
+  if (pathname === '/setting/menu') {
+    return 'SETTING_MENU'
+  }
+  if (pathname === '/setting/limit') {
+    return 'SETTING_LIMIT_USER'
+  }
+  const direct = PATH_TO_MENU.get(pathname)
+  if (direct) {
+    return direct
+  }
+  const stubMatch = pathname.match(/^\/stub\/([^/]+)/)
+  if (stubMatch) {
+    return STUB_TO_MENU.get(stubMatch[1]) ?? null
+  }
+  return null
+}
+
+export function hasMenu(menus: string[] | undefined, code: string, sa?: boolean): boolean {
+  if (code === 'DASHBOARD') {
+    return true
+  }
+  if (sa) {
+    return true
+  }
+  return (menus ?? []).includes(code)
+}

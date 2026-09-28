@@ -1,5 +1,7 @@
 package com.motokredit.auth.web;
 
+import com.motokredit.access.service.HakLimitService;
+import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.web.dto.AuthResponse;
@@ -34,12 +36,18 @@ public class AuthController {
 
   private final AuthenticationManager authenticationManager;
   private final SecurityContextRepository securityContextRepository;
+  private final MenuAccessService menuAccessService;
+  private final HakLimitService hakLimitService;
 
   public AuthController(
       AuthenticationManager authenticationManager,
-      SecurityContextRepository securityContextRepository) {
+      SecurityContextRepository securityContextRepository,
+      MenuAccessService menuAccessService,
+      HakLimitService hakLimitService) {
     this.authenticationManager = authenticationManager;
     this.securityContextRepository = securityContextRepository;
+    this.menuAccessService = menuAccessService;
+    this.hakLimitService = hakLimitService;
   }
 
   @PostMapping("/auth/login")
@@ -93,7 +101,15 @@ public class AuthController {
     return ResponseEntity.ok(toUserResponse(principal.getUser()));
   }
 
-  private static UserResponse toUserResponse(UserAccount user) {
-    return new UserResponse(user.getId(), user.getUsername(), user.getFullName(), user.isSa());
+  private UserResponse toUserResponse(UserAccount user) {
+    return new UserResponse(
+        user.getId(),
+        user.getUsername(),
+        user.getFullName(),
+        user.isSa(),
+        user.isActive(),
+        menuAccessService.resolveMenus(user),
+        hakLimitService.resolveHak(user),
+        hakLimitService.resolveLimits(user.getId()));
   }
 }

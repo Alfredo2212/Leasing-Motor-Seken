@@ -1,8 +1,17 @@
+export type UserLimits = {
+  limitTeller: number | null
+  limitReversal: number | null
+}
+
 export type UserMe = {
   id: number
   username: string
   fullName: string
   sa: boolean
+  active?: boolean
+  menus?: string[]
+  hakOtorisasi?: string[]
+  limits?: UserLimits
 }
 
 type MessageBody = {
