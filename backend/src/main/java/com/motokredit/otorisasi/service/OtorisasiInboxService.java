@@ -22,6 +22,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
+import com.motokredit.teller.service.TellerReversalService;
 import com.motokredit.teller.service.TellerSetoranService;
 import java.time.Instant;
 import java.util.List;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Phase 3.2.3 — Inbox/Outbox + putusan assignee Setuju/Tolak/Revisi.
  * Setuju dropping → aktivasi ACTIVE. Setuju OTOR_TELLER → POST setoran + saldo (4A.2).
+ * Setuju OTOR_REVERSAL → deposit REVERSED + saldo turun (4A.3).
  */
 @Service
 public class OtorisasiInboxService {
@@ -46,6 +48,7 @@ public class OtorisasiInboxService {
   private final MasterKreditPpkaService ppkaService;
   private final DroppingAktivasiHook aktivasiHook;
   private final TellerSetoranService tellerSetoranService;
+  private final TellerReversalService tellerReversalService;
 
   public OtorisasiInboxService(
       OtorisasiRequestRepository requestRepository,
@@ -56,7 +59,8 @@ public class OtorisasiInboxService {
       PasswordEncoder passwordEncoder,
       MasterKreditPpkaService ppkaService,
       DroppingAktivasiHook aktivasiHook,
-      TellerSetoranService tellerSetoranService) {
+      TellerSetoranService tellerSetoranService,
+      TellerReversalService tellerReversalService) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.loanContractRepository = loanContractRepository;
@@ -66,6 +70,7 @@ public class OtorisasiInboxService {
     this.ppkaService = ppkaService;
     this.aktivasiHook = aktivasiHook;
     this.tellerSetoranService = tellerSetoranService;
+    this.tellerReversalService = tellerReversalService;
   }
 
   @Transactional(readOnly = true)
@@ -175,6 +180,16 @@ public class OtorisasiInboxService {
           deposit.nomorRekeningKredit());
     }
 
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
+      tellerReversalService.applyOtorSetuju(req);
+      return new OtorisasiMutationResponse(
+          "Otorisasi reversal disetujui. Setoran REVERSED; saldo titipan diperbarui.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null,
+          null,
+          null);
+    }
+
     return new OtorisasiMutationResponse(
         "Otorisasi disetujui.",
         toRequestResponse(req),
@@ -212,6 +227,14 @@ public class OtorisasiInboxService {
           loan != null ? loan.getStatus() : null);
     }
 
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
+      tellerReversalService.applyOtorTolak(req);
+      return new OtorisasiMutationResponse(
+          "Otorisasi reversal ditolak. Setoran tetap POSTED.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null);
+    }
+
     return new OtorisasiMutationResponse(
         "Otorisasi ditolak.",
         toRequestResponse(req),
@@ -245,6 +268,14 @@ public class OtorisasiInboxService {
     if (HakOtorisasiCodes.OTOR_TELLER.equals(req.getJenis())) {
       return new OtorisasiMutationResponse(
           "Otorisasi minta revisi. Form setoran dapat diajukan ulang.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null);
+    }
+
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
+      tellerReversalService.applyOtorRevisi(req);
+      return new OtorisasiMutationResponse(
+          "Otorisasi minta revisi. Form reversal dapat diajukan ulang.",
           toRequestResponse(req),
           loan != null ? loan.getStatus() : null);
     }

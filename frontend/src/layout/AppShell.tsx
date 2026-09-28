@@ -45,7 +45,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
 
   const tellerChildren: MenuItem[] = []
   if (can('TELLER_SETORAN')) tellerChildren.push({ key: '/teller/setoran', label: 'Setoran' })
-  if (can('TELLER_REVERSAL')) tellerChildren.push({ key: '/stub/teller-reversal', label: 'Reversal' })
+  if (can('TELLER_REVERSAL')) tellerChildren.push({ key: '/teller/reversal', label: 'Reversal' })
   if (can('TELLER_PELUNASAN_DIPERCEPAT')) {
     tellerChildren.push({ key: '/stub/teller-pelunasan', label: 'Pelunasan Dipercepat' })
   }

@@ -51,7 +51,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'MASTER_TELLER', path: '/master/teller', label: 'Master / Master Teller' },
   { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / Master Kredit' },
   { code: 'TELLER_SETORAN', path: '/teller/setoran', label: 'Teller / Setoran' },
-  { code: 'TELLER_REVERSAL', path: '/stub/teller-reversal', label: 'Teller / Reversal', stubName: 'teller-reversal' },
+  { code: 'TELLER_REVERSAL', path: '/teller/reversal', label: 'Teller / Reversal' },
   { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/stub/teller-pelunasan', label: 'Teller / Pelunasan Dipercepat', stubName: 'teller-pelunasan' },
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Proses Pinjam / Nasabah' },
   { code: 'KREDIT', path: '/proses/kredit', label: 'Proses Pinjam / Kredit' },
@@ -136,6 +136,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/teller/setoran' || pathname.startsWith('/teller/setoran/')) {
     return 'TELLER_SETORAN'
+  }
+  if (pathname === '/teller/reversal' || pathname.startsWith('/teller/reversal/')) {
+    return 'TELLER_REVERSAL'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {
