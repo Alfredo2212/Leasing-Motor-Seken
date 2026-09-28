@@ -1,0 +1,138 @@
+export type LoanBiayaStub = {
+  nama: string
+  nominal: number
+}
+
+export type KreditListItem = {
+  id: number
+  noReferensiInternal: string
+  debtorId: number
+  debtorCif: string | null
+  debtorNama: string | null
+  productId: number | null
+  productKode: string | null
+  status: string
+  plafon: number | null
+  tenorBulan: number | null
+  createdAt: string
+}
+
+export type Kredit = {
+  id: number
+  noReferensiInternal: string
+  debtorId: number
+  debtorCif: string | null
+  debtorNik: string | null
+  debtorNama: string | null
+  productId: number | null
+  productKode: string | null
+  productNama: string | null
+  status: string
+  metodeBunga: string
+  tujuanPenggunaan: string | null
+  hargaKendaraan: number | null
+  uangMuka: number | null
+  plafon: number | null
+  tenorBulan: number | null
+  sukuBungaFlat: number | null
+  tanggalPengajuan: string | null
+  targetPencairan: string | null
+  tanggalMulai: string | null
+  keterangan: string | null
+  nomorKontrak: string | null
+  nomorRekeningKredit: string | null
+  biaya: LoanBiayaStub[]
+  createdAt: string
+  updatedAt: string
+}
+
+export type KreditPayload = {
+  debtorId: number
+  productId?: number | null
+  tujuanPenggunaan?: string | null
+  hargaKendaraan?: number | null
+  uangMuka?: number | null
+  plafon?: number | null
+  tenorBulan?: number | null
+  sukuBungaFlat?: number | null
+  tanggalPengajuan?: string | null
+  targetPencairan?: string | null
+  tanggalMulai?: string | null
+  keterangan?: string | null
+  biaya?: LoanBiayaStub[]
+}
+
+type MessageBody = {
+  message?: string
+}
+
+async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
+  try {
+    return await response.json()
+  } catch {
+    return {}
+  }
+}
+
+export async function listKredit(): Promise<KreditListItem[]> {
+  const response = await fetch('/api/kredit', { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memuat daftar kredit')
+  }
+  return (await response.json()) as KreditListItem[]
+}
+
+export async function getKredit(id: number): Promise<Kredit> {
+  const response = await fetch(`/api/kredit/${id}`, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memuat detail kredit')
+  }
+  return (await response.json()) as Kredit
+}
+
+export async function createKredit(
+  payload: KreditPayload,
+): Promise<{ message: string; data: Kredit }> {
+  const response = await fetch('/api/kredit', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal menyimpan draft kredit')
+  }
+  return body as { message: string; data: Kredit }
+}
+
+export async function updateKredit(
+  id: number,
+  payload: KreditPayload,
+): Promise<{ message: string; data: Kredit }> {
+  const response = await fetch(`/api/kredit/${id}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal mengubah draft kredit')
+  }
+  return body as { message: string; data: Kredit }
+}
+
+export async function deleteKredit(id: number): Promise<{ message: string }> {
+  const response = await fetch(`/api/kredit/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal menghapus draft kredit')
+  }
+  return body as { message: string }
+}

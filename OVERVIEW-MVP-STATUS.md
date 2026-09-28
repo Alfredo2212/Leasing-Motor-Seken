@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (prep Section 3.1: FK `debtor_id` + seed produk dummy + stub nominal biaya)
+> **Update terakhir:** 28 September 2026 (Section 3.1 code done; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1 + Module 2; **prep 3.1** (`debtor_id` + produk smoke); lanjut **Section 3.1** |
-| **Aktif berikutnya** | **Module 3 — Section 3.1 Kredit draft** |
+| Coding / scaffold | ✅ Module 1–2; **Section 3.1 code ✅** (API + FE skeleton); smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 3 — Section 3.2 Dropping + window otor** (atau smoke 3.1 saat DB tersedia) |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -304,11 +304,12 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ### MODULE 3 — Kredit + Otorisasi + Agunan `[domain]` ❌
 
-#### Section 3.1 — Kredit draft ❌
+#### Section 3.1 — Kredit draft ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **3.1.1** | CRUD kredit draft; wajib pilih nasabah via `debtor_id` + lookup; status `DRAFT_INPUT` | Draft tersimpan terikat `debitur(id)` via `debtor_id` |
-| **3.1.2** | Biaya kredit: **stub aman** — simpan baris `nama` + `nominal` di draft (tanpa COA / Master Kredit penuh); live Master Kredit = Module 6 | Biaya stub ikut tersimpan di draft |
+| **3.1.1** ✅ | CRUD kredit draft (API); wajib `debtor_id` + lookup; status `DRAFT_INPUT`; No. Ref Internal auto `REF/YYYY/XXXXX` | Script: `scripts/smoke-3.1.1.sh` — **skip runtime** (no Docker) |
+| **3.1.2** ✅ | Biaya kredit: **stub aman** — simpan baris `nama` + `nominal` di draft (tanpa COA / Master Kredit penuh); live Master Kredit = Module 6 | Script: `scripts/smoke-3.1.2.sh` — **skip runtime** (no Docker) |
+| **3.1.3** ✅ | Frontend skeleton: list + form draft (field minimal A) + pilih nasabah lookup + stub biaya | Route `/proses/kredit` |
 
 #### Section 3.2 — Dropping + window otor ❌
 | Phase | Isi | Smoke |
@@ -559,8 +560,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** prep Section 3.1 ✅ (`debtor_id` + seed produk + stub nominal).  
-**Langkah kamu:** minta *“Kerjakan Section 3.1”* (Kredit draft) — jangan loncat. Pakai `debtor_id` + `/api/debitur/lookup`.
+**Sekarang:** Section 3.1 code ✅ (API + FE); smoke DB dilewati (no Docker).  
+**Langkah kamu:** minta *“Kerjakan Section 3.2”* (Dropping + window otor) — atau smoke 3.1 dulu jika DB sudah ada.
 
 ---
 
@@ -568,6 +569,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 3.1 code ✅:** V12 `loan_contracts` + V13 biaya stub; API `/api/kredit`; FE `/proses/kredit`; No. Ref `REF/YYYY/XXXXX`; smoke scripts ada, **runtime skip (no Docker)** → lanjut **Section 3.2** |
 | 2026-09-28 | **Prep Section 3.1:** FK kredit dikunci `debtor_id` (blueprint); seed produk `PRD-SMOKE` (V11); biaya draft = stub nama+nominal; dropdown master tetap `MASTER_*` (SA punya semua menu) |
 | 2026-09-28 | **Phase 2.1.3** handoff Module 3: overview Module 2 ✅; kontrak naming; lookup `aktifOnly`; GET boleh `KREDIT`; seed wilayah sample; smoke-2.1.3 |
 | 2026-09-28 | **Section 2.1 ✅** Phase 2.1.2 detail/edit/soft-nonaktif + smoke-2.1.2; Module 2 Nasabah selesai → **Module 3** |

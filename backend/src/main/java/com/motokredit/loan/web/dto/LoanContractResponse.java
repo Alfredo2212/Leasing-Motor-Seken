@@ -1,0 +1,34 @@
+package com.motokredit.loan.web.dto;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+public record LoanContractResponse(
+    Long id,
+    String noReferensiInternal,
+    Long debtorId,
+    String debtorCif,
+    String debtorNik,
+    String debtorNama,
+    Long productId,
+    String productKode,
+    String productNama,
+    String status,
+    String metodeBunga,
+    String tujuanPenggunaan,
+    BigDecimal hargaKendaraan,
+    BigDecimal uangMuka,
+    BigDecimal plafon,
+    Integer tenorBulan,
+    BigDecimal sukuBungaFlat,
+    LocalDate tanggalPengajuan,
+    LocalDate targetPencairan,
+    LocalDate tanggalMulai,
+    String keterangan,
+    String nomorKontrak,
+    String nomorRekeningKredit,
+    List<LoanBiayaStubDto> biaya,
+    Instant createdAt,
+    Instant updatedAt) {}

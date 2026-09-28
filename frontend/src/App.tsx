@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { MasterKreditPage } from './pages/MasterKreditPage'
 import { MasterTellerPage } from './pages/MasterTellerPage'
+import { KreditPage } from './pages/KreditPage'
 import { NasabahPage } from './pages/NasabahPage'
 import { ParameterPage } from './pages/ParameterPage'
 import { PembukuanCoaRedirect } from './pages/PembukuanCoaRedirect'
@@ -132,7 +133,16 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/proses/kredit"
+                element={
+                  <RequireMenu>
+                    <KreditPage />
+                  </RequireMenu>
+                }
+              />
               <Route path="/stub/nasabah" element={<Navigate to="/proses/nasabah" replace />} />
+              <Route path="/stub/kredit" element={<Navigate to="/proses/kredit" replace />} />
               <Route
                 path="/stub/:name"
                 element={
