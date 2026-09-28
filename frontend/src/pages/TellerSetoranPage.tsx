@@ -5,12 +5,15 @@ import {
   Form,
   Input,
   InputNumber,
+  Modal,
   Select,
   Table,
   Typography,
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { useAuth } from '../auth/AuthContext'
+import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createSetoran,
   listSetoranByLoan,
@@ -28,17 +31,34 @@ type FormValues = {
   keterangan: string
 }
 
+type OtorForm = {
+  assigneeUserId?: number
+  password?: string
+}
+
 function formatRp(n: number | null | undefined) {
   if (n == null) return '-'
   return `Rp ${n.toLocaleString('id-ID')}`
 }
 
+function needsOtor(limitTeller: number | null | undefined, nominal: number): boolean {
+  if (limitTeller == null) return true
+  return nominal > limitTeller
+}
+
 export function TellerSetoranPage() {
+  const { user } = useAuth()
   const [lookup, setLookup] = useState<TellerRekeningLookup | null>(null)
   const [histori, setHistori] = useState<TellerDeposit[]>([])
   const [looking, setLooking] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [otorOpen, setOtorOpen] = useState(false)
+  const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
+  const [pendingValues, setPendingValues] = useState<FormValues | null>(null)
   const [form] = Form.useForm<FormValues>()
+  const [otorForm] = Form.useForm<OtorForm>()
+
+  const limitTeller = user?.limits?.limitTeller ?? null
 
   const doLookup = async () => {
     const norek = (form.getFieldValue('nomorRekeningKredit') as string | undefined)?.trim()
@@ -61,10 +81,38 @@ export function TellerSetoranPage() {
     }
   }
 
+  const refreshAfterPost = async (norek: string) => {
+    const refreshed = await lookupRekeningTeller(norek)
+    setLookup(refreshed)
+    setHistori(await listSetoranByLoan(refreshed.loanContractId))
+    form.setFieldsValue({ nominal: undefined, keterangan: undefined })
+  }
+
+  const openOtorWindow = async (values: FormValues) => {
+    try {
+      const list = await listKandidat('OTOR_TELLER', values.nominal)
+      setKandidat(list)
+      setPendingValues(values)
+      otorForm.resetFields()
+      setOtorOpen(true)
+      if (list.length === 0) {
+        message.warning('Tidak ada tukang otor dengan limit mencukupi.')
+      } else {
+        message.info('Nominal melebihi limit teller. Pilih tukang otor.')
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat kandidat otor')
+    }
+  }
+
   const onSubmit = async () => {
     const values = await form.validateFields()
     if (!lookup) {
       message.warning('Lookup rekening dulu sebelum setor')
+      return
+    }
+    if (needsOtor(limitTeller, values.nominal)) {
+      await openOtorWindow(values)
       return
     }
     setSaving(true)
@@ -76,12 +124,40 @@ export function TellerSetoranPage() {
         keterangan: values.keterangan.trim(),
       })
       message.success(res.message)
-      const refreshed = await lookupRekeningTeller(lookup.nomorRekeningKredit)
-      setLookup(refreshed)
-      setHistori(await listSetoranByLoan(refreshed.loanContractId))
-      form.setFieldsValue({ nominal: undefined, keterangan: undefined })
+      await refreshAfterPost(lookup.nomorRekeningKredit)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal setoran')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
+    if (!lookup || !pendingValues) return
+    try {
+      const fields = jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
+      const v = await otorForm.validateFields([...fields])
+      setSaving(true)
+      const res = await createSetoran({
+        nomorRekeningKredit: lookup.nomorRekeningKredit,
+        nominal: pendingValues.nominal,
+        metode: pendingValues.metode,
+        keterangan: pendingValues.keterangan.trim(),
+        assigneeUserId: v.assigneeUserId,
+        jalur,
+        password: v.password,
+      })
+      message.success(res.message)
+      setOtorOpen(false)
+      setPendingValues(null)
+      if (res.status === 'POSTED') {
+        await refreshAfterPost(lookup.nomorRekeningKredit)
+      } else {
+        // MENUNGGU — saldo belum naik; histori sama
+        form.setFieldsValue({ nominal: undefined, keterangan: undefined })
+      }
+    } catch (err) {
+      if (err instanceof Error) message.error(err.message)
     } finally {
       setSaving(false)
     }
@@ -106,8 +182,9 @@ export function TellerSetoranPage() {
         Teller — Setoran
       </Title>
       <Paragraph type="secondary">
-        Skeleton Section 4A.1: lookup rekening ACTIVE → TUNAI/TRANSFER → saldo titipan. Overlimit =
-        Section 4A.2. Gate COA = Master Teller.
+        Skeleton 4A.1–4A.2: lookup → setoran; overlimit → window otor OTOR_TELLER. Gate COA = Master
+        Teller. Limit teller Anda:{' '}
+        {limitTeller == null ? 'kosong (semua wajib otor)' : formatRp(limitTeller)}
       </Paragraph>
 
       <Form form={form} layout="vertical" style={{ maxWidth: 520 }}>
@@ -198,6 +275,62 @@ export function TellerSetoranPage() {
           />
         </>
       )}
+
+      <Modal
+        title="Window otor — Setoran overlimit"
+        open={otorOpen}
+        onCancel={() => setOtorOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Paragraph type="secondary">
+          Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
+        </Paragraph>
+        <Form form={otorForm} layout="vertical">
+          <Form.Item
+            name="assigneeUserId"
+            label="Tukang otor"
+            rules={[{ required: true, message: 'Pilih assignee' }]}
+          >
+            <Select
+              options={kandidat.map((k) => ({
+                value: k.userId,
+                label: `${k.fullName} (${k.username})`,
+              }))}
+              placeholder={
+                kandidat.length === 0
+                  ? 'Tidak ada tukang otor dengan limit mencukupi'
+                  : 'User ber-HAK OTOR_TELLER + limit ≥ nominal'
+              }
+              disabled={kandidat.length === 0}
+            />
+          </Form.Item>
+          <Button
+            type="default"
+            loading={saving}
+            disabled={kandidat.length === 0}
+            onClick={() => void submitWithOtor('REMOTE')}
+            block
+          >
+            Minta Otorisasi
+          </Button>
+          <Title level={5} style={{ marginTop: 16 }}>
+            Otorisasi langsung
+          </Title>
+          <Form.Item name="password" label="Password login assignee">
+            <Input.Password />
+          </Form.Item>
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={kandidat.length === 0}
+            onClick={() => void submitWithOtor('MEJA')}
+            block
+          >
+            Setuju
+          </Button>
+        </Form>
+      </Modal>
     </div>
   )
 }

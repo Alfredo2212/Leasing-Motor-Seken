@@ -22,6 +22,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
+import com.motokredit.teller.service.TellerSetoranService;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -31,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Phase 3.2.3 — Inbox/Outbox + putusan assignee Setuju/Tolak/Revisi.
- * Setuju: DISETUJUI + snapshot + aktivasi ACTIVE via DroppingAktivasiHook (Section 3.3).
+ * Setuju dropping → aktivasi ACTIVE. Setuju OTOR_TELLER → POST setoran + saldo (4A.2).
  */
 @Service
 public class OtorisasiInboxService {
@@ -44,6 +45,7 @@ public class OtorisasiInboxService {
   private final PasswordEncoder passwordEncoder;
   private final MasterKreditPpkaService ppkaService;
   private final DroppingAktivasiHook aktivasiHook;
+  private final TellerSetoranService tellerSetoranService;
 
   public OtorisasiInboxService(
       OtorisasiRequestRepository requestRepository,
@@ -53,7 +55,8 @@ public class OtorisasiInboxService {
       DebiturRepository debiturRepository,
       PasswordEncoder passwordEncoder,
       MasterKreditPpkaService ppkaService,
-      DroppingAktivasiHook aktivasiHook) {
+      DroppingAktivasiHook aktivasiHook,
+      TellerSetoranService tellerSetoranService) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.loanContractRepository = loanContractRepository;
@@ -62,6 +65,7 @@ public class OtorisasiInboxService {
     this.passwordEncoder = passwordEncoder;
     this.ppkaService = ppkaService;
     this.aktivasiHook = aktivasiHook;
+    this.tellerSetoranService = tellerSetoranService;
   }
 
   @Transactional(readOnly = true)
@@ -108,9 +112,12 @@ public class OtorisasiInboxService {
 
     String aksi = aksiRaw == null ? "" : aksiRaw.trim().toUpperCase();
     LoanContract loan =
-        loanContractRepository
-            .findById(req.getLoanContractId())
-            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+        req.getLoanContractId() == null
+            ? null
+            : loanContractRepository.findById(req.getLoanContractId()).orElse(null);
+    if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis()) && loan == null) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan.");
+    }
 
     return switch (aksi) {
       case "SETUJU" -> putusanSetuju(req, loan, actor, keterangan);
@@ -158,10 +165,20 @@ public class OtorisasiInboxService {
           aktif.getNomorRekeningKredit());
     }
 
+    if (HakOtorisasiCodes.OTOR_TELLER.equals(req.getJenis())) {
+      var deposit = tellerSetoranService.applyOtorSetuju(req);
+      return new OtorisasiMutationResponse(
+          "Otorisasi setoran disetujui. Setoran POSTED; saldo titipan diperbarui.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null,
+          null,
+          deposit.nomorRekeningKredit());
+    }
+
     return new OtorisasiMutationResponse(
         "Otorisasi disetujui.",
         toRequestResponse(req),
-        loan.getStatus());
+        loan != null ? loan.getStatus() : null);
   }
 
   private OtorisasiMutationResponse putusanTolak(
@@ -182,12 +199,23 @@ public class OtorisasiInboxService {
       loan.setLastOtorKeterangan(formatKeterangan(actor.getFullName(), "Tolak", ket));
       loan.touchUpdatedAt();
       loanContractRepository.save(loan);
+      return new OtorisasiMutationResponse(
+          "Otorisasi ditolak. Kredit berstatus DITOLAK (terminal).",
+          toRequestResponse(req),
+          loan.getStatus());
+    }
+
+    if (HakOtorisasiCodes.OTOR_TELLER.equals(req.getJenis())) {
+      return new OtorisasiMutationResponse(
+          "Otorisasi setoran ditolak. Tidak ada posting.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null);
     }
 
     return new OtorisasiMutationResponse(
-        "Otorisasi ditolak. Kredit berstatus DITOLAK (terminal).",
+        "Otorisasi ditolak.",
         toRequestResponse(req),
-        loan.getStatus());
+        loan != null ? loan.getStatus() : null);
   }
 
   private OtorisasiMutationResponse putusanRevisi(
@@ -208,12 +236,23 @@ public class OtorisasiInboxService {
       loan.setLastOtorKeterangan(formatKeterangan(actor.getFullName(), "Revisi", ket));
       loan.touchUpdatedAt();
       loanContractRepository.save(loan);
+      return new OtorisasiMutationResponse(
+          "Otorisasi minta revisi. Kredit kembali DRAFT_INPUT.",
+          toRequestResponse(req),
+          loan.getStatus());
+    }
+
+    if (HakOtorisasiCodes.OTOR_TELLER.equals(req.getJenis())) {
+      return new OtorisasiMutationResponse(
+          "Otorisasi minta revisi. Form setoran dapat diajukan ulang.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null);
     }
 
     return new OtorisasiMutationResponse(
-        "Otorisasi minta revisi. Kredit kembali DRAFT_INPUT.",
+        "Otorisasi minta revisi.",
         toRequestResponse(req),
-        loan.getStatus());
+        loan != null ? loan.getStatus() : null);
   }
 
   private void writeSnapshot(

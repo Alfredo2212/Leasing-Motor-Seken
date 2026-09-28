@@ -6,6 +6,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
+/**
+ * Setoran langsung ATAU overlimit (Section 4A.2).
+ * Overlimit: isi {@code assigneeUserId} + {@code jalur} ({@code REMOTE}|{@code MEJA});
+ * MEJA wajib {@code password} assignee.
+ */
 public record CreateTellerSetoranRequest(
     @NotBlank(message = "Nomor rekening kredit wajib diisi")
         @Size(max = 32, message = "Nomor rekening maksimal 32 karakter")
@@ -16,4 +21,7 @@ public record CreateTellerSetoranRequest(
     @NotBlank(message = "Metode pembayaran wajib dipilih") String metode,
     @NotBlank(message = "Keterangan wajib diisi")
         @Size(max = 1000, message = "Keterangan maksimal 1000 karakter")
-        String keterangan) {}
+        String keterangan,
+    Long assigneeUserId,
+    String jalur,
+    String password) {}

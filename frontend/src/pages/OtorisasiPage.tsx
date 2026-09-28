@@ -147,6 +147,11 @@ export function OtorisasiPage() {
             <Paragraph>
               <Text strong>Status kredit:</Text> {detail.loanStatus ?? '-'}
             </Paragraph>
+            {detail.jenis === 'OTOR_TELLER' && (
+              <Paragraph type="warning">
+                Putusan Setuju akan POST setoran + naikkan saldo titipan (dari snapshot).
+              </Paragraph>
+            )}
             {detail.lastOtorKeterangan && (
               <Paragraph>
                 <Text strong>Keterangan Otorisasi:</Text> {detail.lastOtorKeterangan}

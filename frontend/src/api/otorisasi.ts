@@ -69,7 +69,19 @@ async function parseJsonSafe(response: Response): Promise<MessageBody & Record<s
 }
 
 export async function listKandidatDropping(): Promise<OtorisasiKandidat[]> {
-  const response = await fetch('/api/otorisasi/kandidat?jenis=DROPPING_KREDIT', {
+  return listKandidat('DROPPING_KREDIT')
+}
+
+/** Kandidat otor — OTOR_TELLER / OTOR_REVERSAL wajib nominal. */
+export async function listKandidat(
+  jenis: string,
+  nominal?: number,
+): Promise<OtorisasiKandidat[]> {
+  const qs = new URLSearchParams({ jenis })
+  if (nominal != null) {
+    qs.set('nominal', String(nominal))
+  }
+  const response = await fetch(`/api/otorisasi/kandidat?${qs}`, {
     credentials: 'include',
   })
   const body = await parseJsonSafe(response)

@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section **4A.1** code done — Setoran + Master Teller pull-forward; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
+> **Update terakhir:** 28 September 2026 (Section **4A.2** code done — Overlimit setoran + `OTOR_TELLER`; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Section **4A.1** ✅ (Setoran + gate Master Teller); smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 4A — Section 4A.2** (Overlimit setoran + `OTOR_TELLER`) |
+| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Section **4A.1–4A.2** ✅ (Setoran + overlimit otor); smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 4A — Section 4A.3** (Reversal setoran + `OTOR_REVERSAL`) |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -228,7 +228,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | **1** | Foundation | ✅ | Auth + akses + penomoran + master seed + COA root |
 | **2** | Nasabah | ✅ | CRUD Perorangan saja (**tanpa** agunan) + handoff lookup Module 3 |
 | **3** | Kredit + Otorisasi + Agunan | ✅ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
-| **4A** | Teller | 🔄 | Section **4A.1** ✅ Setoran + gate Master Teller (pull-forward); 4A.2–4A.4 ❌ |
+| **4A** | Teller | 🔄 | Section **4A.1–4A.2** ✅ Setoran + overlimit `OTOR_TELLER`; 4A.3–4A.4 ❌ |
 | **4B** | EOD | ❌ | Auto debet + amor JTO + tunggak/kolek + PPKA + snapshot + D+1 |
 | **5** | Collection | ❌ | JTO / Kolek / PTP |
 | **6** | Accounting | ❌ | COA penuh + Master Teller/Kredit + jurnal AUTO → GL |
@@ -347,10 +347,12 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 **Keputusan 4A.1:** V19 `teller_deposits` + `master_teller_coa_maps` + leaf smoke `110101`/`110201`/`210101`; overlimit **belum** (Section 4A.2); POST langsung → `POSTED`; snapshot `coa_debit_id`/`coa_credit_id` di deposit untuk jurnal Module 6; FE `/teller/setoran` + `/master/teller`.
 
-#### Section 4A.2 — Overlimit ❌
+#### Section 4A.2 — Overlimit ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **4A.2.1** | Overlimit → window otor + `OTOR_TELLER` + limit ≥ nominal | Di bawah limit langsung; di atas perlu otor |
+| **4A.2.1** ✅ | Overlimit → window otor + `OTOR_TELLER` + limit ≥ nominal | Script: `scripts/smoke-4A.2.1.sh` — **skip runtime** (no Docker) |
+
+**Keputusan 4A.2:** **Request-only** sampai Setuju — tidak buat baris `teller_deposits` saat MENUNGGU; payload di `otorisasi_requests.snapshot_ringkas`; Setuju (Inbox/MEJA) baru POSTED + naik `saldo_titipan` + isi `teller_deposits.otorisasi_request_id`. Banyak MENUNGGU boleh (tanpa unique baru). Filter kandidat `OTOR_TELLER`/`OTOR_REVERSAL` = HAK + limit ≥ nominal (limit NULL tidak muncul). Satu endpoint `POST /api/teller/setoran` (+ opsional `assigneeUserId`/`jalur`/`password`). Gate COA 4A.1.2 tetap dulu.
 
 #### Section 4A.3 — Reversal ❌
 | Phase | Isi | Smoke |
@@ -559,7 +561,7 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 Module 1   Foundation          ← ✅ selesai
 Module 2   Nasabah             ← ✅ Section 2.1 selesai
 Module 3   Kredit + Otor + Agunan  ← ✅ Section 3.1–3.4 selesai
-Module 4A  Teller                  ← aktif berikutnya (Section 4A.2)
+Module 4A  Teller                  ← aktif berikutnya (Section 4A.3)
 Module 4B  EOD
 Module 5   Collection
 Module 6   Accounting              ← fix/lengkapi Master Teller + jurnal AUTO
@@ -568,8 +570,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Section **4A.1** ✅ (Setoran → saldo titipan + Master Teller pull-forward gate COA); smoke DB dilewati (no Docker).  
-**Langkah kamu:** minta *“Kerjakan Section 4A.2”* (Overlimit setoran + `OTOR_TELLER`).
+**Sekarang:** Section **4A.2** ✅ (Overlimit setoran + `OTOR_TELLER`; request-only sampai Setuju); smoke DB dilewati (no Docker).  
+**Langkah kamu:** minta *“Kerjakan Section 4A.3”* (Reversal setoran + `OTOR_REVERSAL`).
 
 ---
 
@@ -577,6 +579,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 4A.2 ✅:** overlimit setoran + `OTOR_TELLER`; kandidat filter limit; POST branched (langsung / REMOTE MENUNGGU / MEJA Setuju); Inbox putusan Setuju→POSTED+saldo; request-only (no draft deposit); FE window otor di `/teller/setoran`; smoke-4A.2.1 **runtime skip** → lanjut **Section 4A.3** |
 | 2026-09-28 | **Section 4A.1 ✅:** V19 `teller_deposits` + `master_teller_coa_maps`; leaf smoke teller; lookup norek ACTIVE; POST setoran → saldo titipan; gate **COA Belum diatur**; FE `/teller/setoran` + Master Teller skeleton; overlimit defer 4A.2; smoke-4A.1 **runtime skip** → lanjut **Section 4A.2** |
 | 2026-09-28 | **Section 3.4 ✅:** V18 `agunan` + `agunan_foto`; wajib `loan_contract_id`; lookup kredit semua status; LTV di overview kredit; FE `/proses/agunan`; path `FILE_STORAGE_PATH_NASABAH` / `FILE_STORAGE_PATH_AGUNAN`; smoke-3.4.1 **runtime skip** → lanjut **Module 4A** |
 | 2026-09-28 | **Section 3.3 ✅:** Setuju → `ACTIVE` + nomor kontrak/rekening + jadwal flat (JT clamp) + snapshot thresh/mode + KOL=1 + PPKA awal + Pair 1 stub jurnal; V17; FE tanggal mulai + nomor di list; smoke-3.3 **runtime skip** → lanjut **Section 3.4** |

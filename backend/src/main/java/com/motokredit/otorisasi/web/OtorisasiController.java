@@ -11,6 +11,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.PutusanOtorisasiRequest;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,15 +41,17 @@ public class OtorisasiController {
   }
 
   /**
-   * Kandidat dropdown window otor. Dropping: menu KREDIT atau DROPPING.
-   * Contoh: {@code GET /api/otorisasi/kandidat?jenis=DROPPING_KREDIT}
+   * Kandidat dropdown window otor.
+   * Dropping/pelunasan: {@code ?jenis=DROPPING_KREDIT}
+   * Teller/reversal overlimit: {@code ?jenis=OTOR_TELLER&nominal=...} (nominal wajib)
    */
   @GetMapping("/kandidat")
   public ResponseEntity<List<OtorisasiKandidatItemResponse>> kandidat(
       @AuthenticationPrincipal AppUserDetails principal,
-      @RequestParam("jenis") String jenis) {
+      @RequestParam("jenis") String jenis,
+      @RequestParam(value = "nominal", required = false) BigDecimal nominal) {
     requireMenuForJenis(principal, jenis);
-    return ResponseEntity.ok(kandidatService.listKandidat(jenis));
+    return ResponseEntity.ok(kandidatService.listKandidat(jenis, nominal));
   }
 
   /** Inbox — assignee = saya, status MENUNGGU. */

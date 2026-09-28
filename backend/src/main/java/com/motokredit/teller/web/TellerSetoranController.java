@@ -51,15 +51,19 @@ public class TellerSetoranController {
     return ResponseEntity.ok(tellerSetoranService.listByLoan(loanContractId));
   }
 
+  /**
+   * Setoran: dalam limit → POSTED; overlimit → REMOTE (MENUNGGU) atau MEJA (Setuju + POSTED).
+   * Body opsional overlimit: assigneeUserId, jalur, password (MEJA).
+   */
   @PostMapping
   public ResponseEntity<TellerSetoranMutationResponse> create(
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody CreateTellerSetoranRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_SETORAN);
-    TellerDepositResponse deposit = tellerSetoranService.create(principal.getUser(), request);
-    return ResponseEntity.status(HttpStatus.CREATED)
-        .body(
-            new TellerSetoranMutationResponse(
-                "Setoran berhasil. Saldo titipan diperbarui.", deposit));
+    TellerSetoranMutationResponse body =
+        tellerSetoranService.create(principal.getUser(), request);
+    HttpStatus status =
+        "MENUNGGU_OTOR".equals(body.status()) ? HttpStatus.ACCEPTED : HttpStatus.CREATED;
+    return ResponseEntity.status(status).body(body);
   }
 }

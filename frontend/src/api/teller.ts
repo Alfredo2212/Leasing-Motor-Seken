@@ -26,6 +26,24 @@ export type TellerDeposit = {
   createdAt: string
 }
 
+export type TellerSetoranMutation = {
+  message: string
+  status: 'POSTED' | 'MENUNGGU_OTOR' | string
+  deposit: TellerDeposit | null
+  otorisasiRequest: {
+    id: number
+    jenis: string
+    status: string
+    jalur: string
+    loanContractId: number | null
+    userPengajuId: number
+    assigneeUserId: number
+    keterangan: string | null
+    createdAt: string
+    decidedAt: string | null
+  } | null
+}
+
 type MessageBody = { message?: string }
 
 async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
@@ -61,7 +79,10 @@ export async function createSetoran(payload: {
   nominal: number
   metode: string
   keterangan: string
-}): Promise<{ message: string; deposit: TellerDeposit }> {
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}): Promise<TellerSetoranMutation> {
   const response = await fetch('/api/teller/setoran', {
     method: 'POST',
     credentials: 'include',
@@ -72,5 +93,5 @@ export async function createSetoran(payload: {
   if (!response.ok) {
     throw new Error((body.message as string) ?? 'Gagal menyimpan setoran')
   }
-  return body as unknown as { message: string; deposit: TellerDeposit }
+  return body as unknown as TellerSetoranMutation
 }
