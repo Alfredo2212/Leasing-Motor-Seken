@@ -30,6 +30,8 @@ public record LoanContractResponse(
     String lastOtorKeterangan,
     String nomorKontrak,
     String nomorRekeningKredit,
+    Short kolSaatIni,
+    BigDecimal saldoPpkaTercatat,
     List<LoanBiayaStubDto> biaya,
     Instant createdAt,
     Instant updatedAt) {}

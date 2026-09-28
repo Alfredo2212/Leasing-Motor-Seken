@@ -5,6 +5,8 @@ import com.motokredit.penomoran.domain.PenomoranSettings;
 import com.motokredit.penomoran.repo.PenomoranSettingsRepository;
 import com.motokredit.penomoran.web.dto.PenomoranResponse;
 import com.motokredit.penomoran.web.dto.UpdatePenomoranRequest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.Year;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -20,8 +22,79 @@ public class PenomoranService {
 
   private final PenomoranSettingsRepository repository;
 
+  @PersistenceContext
+  private EntityManager entityManager;
+
   public PenomoranService(PenomoranSettingsRepository repository) {
     this.repository = repository;
+  }
+
+  /**
+   * Generate nomor kontrak {@code XXXX/{KODE}/YYYY} + kunci edit kode tengah.
+   * Sequence global per tahun kalender.
+   */
+  @Transactional
+  public String generateNomorKontrak() {
+    PenomoranSettings settings = requireSettings();
+    int year = Year.now().getValue();
+    ensureKontrakSeq(year);
+    Number next =
+        (Number)
+            entityManager
+                .createNativeQuery(
+                    "UPDATE penomoran_kontrak_seq SET next_value = next_value + 1"
+                        + " WHERE tahun = :tahun RETURNING next_value - 1")
+                .setParameter("tahun", year)
+                .getSingleResult();
+    long value = next.longValue();
+    if (value < 1 || value > 9999) {
+      throw new ApiException(
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          "Sequence nomor kontrak tahun " + year + " habis / tidak valid.");
+    }
+    if (!settings.isKontrakPernahTerbit()) {
+      settings.setKontrakPernahTerbit(true);
+      settings.touchUpdatedAt();
+      repository.save(settings);
+    }
+    return String.format("%04d/%s/%d", value, settings.getKodeTengahKontrak(), year);
+  }
+
+  /**
+   * Generate rekening kredit {@code {PREFIX}{YYYYY}} + kunci edit prefix.
+   * Sequence global seumur hidup 5 digit.
+   */
+  @Transactional
+  public String generateNomorRekening() {
+    PenomoranSettings settings = requireSettings();
+    Number next =
+        (Number)
+            entityManager
+                .createNativeQuery(
+                    "UPDATE penomoran_rekening_seq SET next_value = next_value + 1"
+                        + " WHERE id = 1 RETURNING next_value - 1")
+                .getSingleResult();
+    long value = next.longValue();
+    if (value < 1 || value > 99999) {
+      throw new ApiException(
+          HttpStatus.INTERNAL_SERVER_ERROR, "Sequence rekening kredit habis / tidak valid.");
+    }
+    if (!settings.isRekeningPernahTerbit()) {
+      settings.setRekeningPernahTerbit(true);
+      settings.touchUpdatedAt();
+      repository.save(settings);
+    }
+    return settings.getPrefixRekening() + String.format("%05d", value);
+  }
+
+  private void ensureKontrakSeq(int year) {
+    entityManager
+        .createNativeQuery(
+            "INSERT INTO penomoran_kontrak_seq (tahun, next_value) VALUES (:tahun, 1)"
+                + " ON CONFLICT (tahun) DO NOTHING")
+        .setParameter("tahun", year)
+        .executeUpdate();
+    entityManager.flush();
   }
 
   @Transactional(readOnly = true)

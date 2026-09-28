@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Phase 3.2.2 — Minta Otorisasi (REMOTE), Setuju langsung (MEJA), Cabut.
- * Tolak/Revisi assignee = Phase 3.2.3. Aktivasi ACTIVE = Section 3.3.
+ * Tolak/Revisi assignee = Phase 3.2.3. Aktivasi ACTIVE = Section 3.3 (DroppingAktivasiHook).
  */
 @Service
 public class OtorisasiDroppingService {
@@ -159,17 +159,20 @@ public class OtorisasiDroppingService {
 
     writeSnapshot(saved, OtorisasiKeputusan.SETUJU, pengaju.getId(), assignee.getId(), null, loan);
 
-    // Pola A Section 3.2: tetap menunggu aktivasi 3.3
+    // Tetap MENUNGGU singkat lalu hook 3.3 → ACTIVE
     loan.setStatus(LoanContractStatus.MENUNGGU_OTORISASI_DROPPING);
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
 
     aktivasiHook.onDroppingDisetujui(loan.getId(), saved.getId());
 
+    LoanContract aktif = loanContractRepository.findById(loan.getId()).orElse(loan);
     return new OtorisasiMutationResponse(
-        "Otorisasi langsung berhasil (Setuju). Aktivasi kontrak menyusul di Section 3.3.",
+        buildAktivasiMessage(aktif),
         toResponse(saved),
-        loan.getStatus());
+        aktif.getStatus(),
+        aktif.getNomorKontrak(),
+        aktif.getNomorRekeningKredit());
   }
 
   /** Pengaju cabut sebelum putusan → request DIBATALKAN; kredit kembali DRAFT_INPUT. */
@@ -309,5 +312,13 @@ public class OtorisasiDroppingService {
         r.getKeterangan(),
         r.getCreatedAt(),
         r.getDecidedAt());
+  }
+
+  static String buildAktivasiMessage(LoanContract aktif) {
+    return "Otorisasi langsung berhasil (Setuju). Kredit aktif. No. kontrak: "
+        + aktif.getNomorKontrak()
+        + ", rekening: "
+        + aktif.getNomorRekeningKredit()
+        + ".";
   }
 }

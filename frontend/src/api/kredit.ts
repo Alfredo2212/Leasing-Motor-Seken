@@ -14,6 +14,8 @@ export type KreditListItem = {
   status: string
   plafon: number | null
   tenorBulan: number | null
+  nomorKontrak: string | null
+  nomorRekeningKredit: string | null
   createdAt: string
 }
 
@@ -42,6 +44,8 @@ export type Kredit = {
   lastOtorKeterangan: string | null
   nomorKontrak: string | null
   nomorRekeningKredit: string | null
+  kolSaatIni: number | null
+  saldoPpkaTercatat: number | null
   biaya: LoanBiayaStub[]
   createdAt: string
   updatedAt: string

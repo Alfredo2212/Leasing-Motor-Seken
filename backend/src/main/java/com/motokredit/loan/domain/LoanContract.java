@@ -73,6 +73,14 @@ public class LoanContract {
   @Column(name = "nomor_rekening_kredit", unique = true, length = 32)
   private String nomorRekeningKredit;
 
+  /** KOL kontrak — di-set 1 saat Setuju; update di EOD (Module 4B). */
+  @Column(name = "kol_saat_ini")
+  private Short kolSaatIni;
+
+  /** Saldo pencadangan yang sudah dibukukan — update tiap jurnal PPKA. */
+  @Column(name = "saldo_ppka_tercatat", precision = 18, scale = 2)
+  private BigDecimal saldoPpkaTercatat;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -225,6 +233,22 @@ public class LoanContract {
 
   public void setNomorRekeningKredit(String nomorRekeningKredit) {
     this.nomorRekeningKredit = nomorRekeningKredit;
+  }
+
+  public Short getKolSaatIni() {
+    return kolSaatIni;
+  }
+
+  public void setKolSaatIni(Short kolSaatIni) {
+    this.kolSaatIni = kolSaatIni;
+  }
+
+  public BigDecimal getSaldoPpkaTercatat() {
+    return saldoPpkaTercatat;
+  }
+
+  public void setSaldoPpkaTercatat(BigDecimal saldoPpkaTercatat) {
+    this.saldoPpkaTercatat = saldoPpkaTercatat;
   }
 
   public Instant getCreatedAt() {

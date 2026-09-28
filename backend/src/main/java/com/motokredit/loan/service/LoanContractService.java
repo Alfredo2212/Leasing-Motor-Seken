@@ -6,9 +6,13 @@ import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractBiaya;
 import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.repo.ActivationStubJournalRepository;
+import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractBiayaRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.loan.web.dto.ActivationStubJournalItemResponse;
 import com.motokredit.loan.web.dto.CreateLoanContractRequest;
+import com.motokredit.loan.web.dto.InstallmentScheduleItemResponse;
 import com.motokredit.loan.web.dto.LoanBiayaStubDto;
 import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
@@ -33,6 +37,8 @@ public class LoanContractService {
 
   private final LoanContractRepository loanContractRepository;
   private final LoanContractBiayaRepository biayaRepository;
+  private final InstallmentScheduleRepository scheduleRepository;
+  private final ActivationStubJournalRepository stubJournalRepository;
   private final DebiturRepository debiturRepository;
   private final ProductRepository productRepository;
 
@@ -42,10 +48,14 @@ public class LoanContractService {
   public LoanContractService(
       LoanContractRepository loanContractRepository,
       LoanContractBiayaRepository biayaRepository,
+      InstallmentScheduleRepository scheduleRepository,
+      ActivationStubJournalRepository stubJournalRepository,
       DebiturRepository debiturRepository,
       ProductRepository productRepository) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
+    this.scheduleRepository = scheduleRepository;
+    this.stubJournalRepository = stubJournalRepository;
     this.debiturRepository = debiturRepository;
     this.productRepository = productRepository;
   }
@@ -60,6 +70,44 @@ public class LoanContractService {
   @Transactional(readOnly = true)
   public LoanContractResponse get(Long id) {
     return toResponse(requireLoan(id));
+  }
+
+  @Transactional(readOnly = true)
+  public List<InstallmentScheduleItemResponse> listJadwal(Long loanId) {
+    requireLoan(loanId);
+    return scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loanId).stream()
+        .map(
+            s ->
+                new InstallmentScheduleItemResponse(
+                    s.getId(),
+                    s.getNoAngsuran(),
+                    s.getTglJatuhTempo(),
+                    s.getPokok(),
+                    s.getBunga(),
+                    s.getTotal(),
+                    s.getDenda(),
+                    s.getHariTunggak(),
+                    s.getHariTunggakLibur(),
+                    s.getStatus()))
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<ActivationStubJournalItemResponse> listActivationJournals(Long loanId) {
+    requireLoan(loanId);
+    return stubJournalRepository.findByLoanContractIdOrderByIdAsc(loanId).stream()
+        .map(
+            j ->
+                new ActivationStubJournalItemResponse(
+                    j.getId(),
+                    j.getJenis(),
+                    j.getKeterangan(),
+                    j.getNominal(),
+                    j.getCoaDebetId(),
+                    j.getCoaKreditId(),
+                    j.getMetaJson(),
+                    j.getCreatedAt()))
+        .toList();
   }
 
   @Transactional
@@ -271,6 +319,8 @@ public class LoanContractService {
         loan.getStatus(),
         loan.getPlafon(),
         loan.getTenorBulan(),
+        loan.getNomorKontrak(),
+        loan.getNomorRekeningKredit(),
         loan.getCreatedAt());
   }
 
@@ -308,6 +358,8 @@ public class LoanContractService {
         loan.getLastOtorKeterangan(),
         loan.getNomorKontrak(),
         loan.getNomorRekeningKredit(),
+        loan.getKolSaatIni(),
+        loan.getSaldoPpkaTercatat(),
         biaya,
         loan.getCreatedAt(),
         loan.getUpdatedAt());

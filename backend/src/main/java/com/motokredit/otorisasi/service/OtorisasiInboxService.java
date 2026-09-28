@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Phase 3.2.3 — Inbox/Outbox + putusan assignee Setuju/Tolak/Revisi.
- * Setuju: DISETUJUI + snapshot; aktivasi ACTIVE = Section 3.3 (pola A).
+ * Setuju: DISETUJUI + snapshot + aktivasi ACTIVE via DroppingAktivasiHook (Section 3.3).
  */
 @Service
 public class OtorisasiInboxService {
@@ -136,7 +136,6 @@ public class OtorisasiInboxService {
 
     writeSnapshot(req, OtorisasiKeputusan.SETUJU, req.getUserPengajuId(), actor.getId(), blankToNull(keterangan));
 
-    // Pola A: tetap MENUNGGU_OTORISASI_DROPPING sampai Section 3.3
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis())) {
       loan.setStatus(LoanContractStatus.MENUNGGU_OTORISASI_DROPPING);
       if (blankToNull(keterangan) != null) {
@@ -145,10 +144,22 @@ public class OtorisasiInboxService {
       loan.touchUpdatedAt();
       loanContractRepository.save(loan);
       aktivasiHook.onDroppingDisetujui(loan.getId(), req.getId());
+
+      LoanContract aktif = loanContractRepository.findById(loan.getId()).orElse(loan);
+      return new OtorisasiMutationResponse(
+          "Otorisasi disetujui. Kredit aktif. No. kontrak: "
+              + aktif.getNomorKontrak()
+              + ", rekening: "
+              + aktif.getNomorRekeningKredit()
+              + ".",
+          toRequestResponse(req),
+          aktif.getStatus(),
+          aktif.getNomorKontrak(),
+          aktif.getNomorRekeningKredit());
     }
 
     return new OtorisasiMutationResponse(
-        "Otorisasi disetujui. Aktivasi kontrak menyusul di Section 3.3.",
+        "Otorisasi disetujui.",
         toRequestResponse(req),
         loan.getStatus());
   }

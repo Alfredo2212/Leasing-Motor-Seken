@@ -15,4 +15,6 @@ public record LoanContractListItemResponse(
     String status,
     BigDecimal plafon,
     Integer tenorBulan,
+    String nomorKontrak,
+    String nomorRekeningKredit,
     Instant createdAt) {}

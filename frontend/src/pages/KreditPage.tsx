@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Alert,
   Button,
+  DatePicker,
   Form,
   Input,
   InputNumber,
@@ -14,6 +15,7 @@ import {
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import dayjs from 'dayjs'
 import { lookupDebitur, type DebiturListItem } from '../api/debitur'
 import {
   createKredit,
@@ -39,6 +41,7 @@ type FormValues = {
   plafon?: number | null
   tenorBulan?: number | null
   sukuBungaFlat?: number | null
+  tanggalMulai?: dayjs.Dayjs | null
   keterangan?: string
   biaya?: BiayaFormRow[]
 }
@@ -123,6 +126,7 @@ export function KreditPage() {
         plafon: detail.plafon,
         tenorBulan: detail.tenorBulan,
         sukuBungaFlat: detail.sukuBungaFlat,
+        tanggalMulai: detail.tanggalMulai ? dayjs(detail.tanggalMulai) : null,
         keterangan: detail.keterangan ?? undefined,
         biaya:
           detail.biaya?.length > 0
@@ -151,6 +155,7 @@ export function KreditPage() {
         plafon: values.plafon ?? null,
         tenorBulan: values.tenorBulan ?? null,
         sukuBungaFlat: values.sukuBungaFlat ?? null,
+        tanggalMulai: values.tanggalMulai ? values.tanggalMulai.format('YYYY-MM-DD') : null,
         keterangan: values.keterangan?.trim() || null,
         biaya,
       }
@@ -203,6 +208,18 @@ export function KreditPage() {
     { title: 'Produk', dataIndex: 'productKode', key: 'produk', render: (v) => v ?? '-' },
     { title: 'Status', dataIndex: 'status', key: 'status' },
     {
+      title: 'No. Kontrak',
+      dataIndex: 'nomorKontrak',
+      key: 'nomorKontrak',
+      render: (v: string | null) => v ?? '-',
+    },
+    {
+      title: 'Rekening',
+      dataIndex: 'nomorRekeningKredit',
+      key: 'norek',
+      render: (v: string | null) => v ?? '-',
+    },
+    {
       title: 'Plafon',
       dataIndex: 'plafon',
       key: 'plafon',
@@ -234,13 +251,15 @@ export function KreditPage() {
     <div style={{ padding: 24 }}>
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
         <Title level={3} style={{ margin: 0 }}>
-          Kredit (Draft)
+          Kredit
         </Title>
         <Button type="primary" onClick={openCreate}>
           Draft Baru
         </Button>
       </Space>
-      <Text type="secondary">Skeleton domain — field minimal + stub biaya. UI polish belakangan.</Text>
+      <Text type="secondary">
+        Draft → Dropping → Setuju (ACTIVE + nomor kontrak / rekening). Isi Tanggal Mulai sebelum Setuju.
+      </Text>
       <Table
         style={{ marginTop: 16 }}
         rowKey="id"
@@ -307,6 +326,13 @@ export function KreditPage() {
             </Form.Item>
             <Form.Item name="sukuBungaFlat" label="Bunga flat % p.a.">
               <InputNumber min={0} step={0.1} style={{ width: 140 }} />
+            </Form.Item>
+            <Form.Item
+              name="tanggalMulai"
+              label="Tanggal Mulai / JT pertama"
+              tooltip="Wajib sebelum Setuju dropping — acuan generate jadwal"
+            >
+              <DatePicker format="YYYY-MM-DD" style={{ width: 160 }} />
             </Form.Item>
           </Space>
 

@@ -5,8 +5,10 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.loan.service.LoanContractService;
 import com.motokredit.loan.service.LoanDroppingService;
+import com.motokredit.loan.web.dto.ActivationStubJournalItemResponse;
 import com.motokredit.loan.web.dto.CreateLoanContractRequest;
 import com.motokredit.loan.web.dto.DroppingPreflightResponse;
+import com.motokredit.loan.web.dto.InstallmentScheduleItemResponse;
 import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractMutationResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
@@ -61,6 +63,24 @@ public class LoanContractController {
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
     return ResponseEntity.ok(loanContractService.get(id));
+  }
+
+  /** Section 3.3 — jadwal angsuran setelah Setuju. */
+  @GetMapping("/{id}/jadwal")
+  public ResponseEntity<List<InstallmentScheduleItemResponse>> jadwal(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
+    return ResponseEntity.ok(loanContractService.listJadwal(id));
+  }
+
+  /** Section 3.3 — stub jurnal PPKA awal + Pair 1 (bukan GL). */
+  @GetMapping("/{id}/activation-journals")
+  public ResponseEntity<List<ActivationStubJournalItemResponse>> activationJournals(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
+    return ResponseEntity.ok(loanContractService.listActivationJournals(id));
   }
 
   /** Phase 3.2.1 — gate COA PPKA + daftar kandidat sebelum window otor. */

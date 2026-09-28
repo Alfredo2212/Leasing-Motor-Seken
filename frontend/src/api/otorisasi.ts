@@ -54,6 +54,8 @@ export type OtorisasiMutation = {
     decidedAt: string | null
   }
   loanStatus: string
+  nomorKontrak: string | null
+  nomorRekeningKredit: string | null
 }
 
 type MessageBody = { message?: string }

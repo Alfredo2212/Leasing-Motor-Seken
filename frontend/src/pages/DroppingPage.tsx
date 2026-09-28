@@ -146,7 +146,8 @@ export function DroppingPage() {
         Dropping
       </Title>
       <Text type="secondary">
-        Skeleton — pilih draft, window otor (Minta / Setuju langsung). Gate COA PPKA di preflight.
+        Draft / menunggu otor. Setelah Setuju → ACTIVE (hilang dari list ini); nomor kontrak &
+        rekening muncul di pesan sukses.
       </Text>
       <Table
         style={{ marginTop: 16 }}

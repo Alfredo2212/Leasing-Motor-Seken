@@ -1,9 +1,8 @@
 package com.motokredit.loan.service;
 
 /**
- * Hook aktivasi setelah dropping DISETUJUI.
- * Section 3.2: no-op (kredit tetap MENUNGGU_OTORISASI_DROPPING).
- * Section 3.3: isi ACTIVE + nomor kontrak + rekening + jadwal + PPKA awal + Pair 1.
+ * Dipanggil setelah putusan DISETUJUI dropping.
+ * Section 3.3: ACTIVE + nomor kontrak + rekening + jadwal + PPKA awal + Pair 1 stub.
  */
 public interface DroppingAktivasiHook {
 
