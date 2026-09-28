@@ -13,5 +13,9 @@ public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, 
 
   List<ChartOfAccount> findAllByOrderByKodeAsc();
 
+  List<ChartOfAccount> findByParentIdOrderByKodeAsc(Long parentId);
+
   boolean existsByParentId(Long parentId);
+
+  boolean existsByKode(String kode);
 }

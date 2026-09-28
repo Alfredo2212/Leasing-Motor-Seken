@@ -3,8 +3,8 @@ package com.motokredit.master.teller.service;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
-import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
+import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.teller.domain.MasterTellerCoaMap;
 import com.motokredit.master.teller.domain.MasterTellerMappingCodes;
 import com.motokredit.master.teller.repo.MasterTellerCoaMapRepository;
@@ -23,8 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Section 4A.1.2 — pull-forward minimal Master Teller (gate setoran).
- * Jurnal AUTO / UI polish / aturan hapus COA penuh = Module 6.
+ * Section 4A.1.2 — Master Teller mapping per user.
+ * Phase 6.2.1 — {@link CoaService#markUsed} saat simpan (aturan hapus COA).
+ * Jurnal AUTO = Module 6.3.
  */
 @Service
 public class MasterTellerService {
@@ -33,14 +34,17 @@ public class MasterTellerService {
 
   private final MasterTellerCoaMapRepository mapRepository;
   private final ChartOfAccountRepository coaRepository;
+  private final CoaService coaService;
   private final UserAccountRepository userAccountRepository;
 
   public MasterTellerService(
       MasterTellerCoaMapRepository mapRepository,
       ChartOfAccountRepository coaRepository,
+      CoaService coaService,
       UserAccountRepository userAccountRepository) {
     this.mapRepository = mapRepository;
     this.coaRepository = coaRepository;
+    this.coaService = coaService;
     this.userAccountRepository = userAccountRepository;
   }
 
@@ -138,8 +142,8 @@ public class MasterTellerService {
       row.setCoaCreditId(resolveLeafOrNull(item.coaCreditId(), "Kredit " + code));
       row.setUpdatedBy(actorUserId);
       row.touchUpdatedAt();
-      markUsedIfPresent(row.getCoaDebitId());
-      markUsedIfPresent(row.getCoaCreditId());
+      coaService.markUsed(row.getCoaDebitId());
+      coaService.markUsed(row.getCoaCreditId());
       mapRepository.save(row);
     }
 
@@ -178,34 +182,7 @@ public class MasterTellerService {
     if (coaId == null) {
       return null;
     }
-    ChartOfAccount coa =
-        coaRepository
-            .findById(coaId)
-            .orElseThrow(
-                () ->
-                    new ApiException(
-                        HttpStatus.BAD_REQUEST, "COA " + label + " tidak ditemukan."));
-    if (coa.isRootLocked()) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "COA " + label + " tidak boleh root terkunci.");
-    }
-    if (coaRepository.existsByParentId(coa.getId())) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "COA " + label + " harus leaf (bukan parent).");
-    }
-    return coa.getId();
-  }
-
-  private void markUsedIfPresent(Long coaId) {
-    if (coaId == null) {
-      return;
-    }
-    ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
-    if (coa != null && !coa.isUsedFlag()) {
-      coa.setUsedFlag(true);
-      coa.touchUpdatedAt();
-      coaRepository.save(coa);
-    }
+    return coaService.requireLeaf(coaId, label).getId();
   }
 
   private MasterTellerMappingResponse toResponse(UserAccount user) {

@@ -9,4 +9,6 @@ public interface LoanContractBiayaRepository extends JpaRepository<LoanContractB
   List<LoanContractBiaya> findByLoanContractIdOrderByUrutanAscIdAsc(Long loanContractId);
 
   void deleteByLoanContractId(Long loanContractId);
+
+  boolean existsByMasterKreditJenisBiayaId(Long masterKreditJenisBiayaId);
 }

@@ -2,5 +2,5 @@ package com.motokredit.loan.web.dto;
 
 import java.math.BigDecimal;
 
-/** Stub biaya 3.1.2 — hanya nama + nominal (tanpa COA). */
-public record LoanBiayaStubDto(String nama, BigDecimal nominal) {}
+/** Biaya kontrak — Phase 6.2.2: pilih jenis Master Kredit + nominal (nama snapshot). */
+public record LoanBiayaStubDto(Long jenisBiayaId, String nama, BigDecimal nominal) {}

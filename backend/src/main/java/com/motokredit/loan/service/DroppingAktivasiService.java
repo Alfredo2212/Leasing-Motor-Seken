@@ -14,8 +14,10 @@ import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractBiayaRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
 import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
 import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
+import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.kredit.service.MasterKreditPpkaService;
 import com.motokredit.master.parameter.domain.AutoDebetSettings;
 import com.motokredit.master.parameter.domain.Kolektibilitas;
@@ -34,7 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Section 3.3 — Setuju → ACTIVE + nomor + rekening + jadwal + snapshot + PPKA awal + Pair 1 stub.
- * Section 4B.3 — seed {@code loan_fee_amort_states} untuk biaya stub (mode amor sampai Module 6).
+ * Section 6.2.2 — Pair 1 stub mengisi COA dari Master Kredit; seed amor hanya mode amor.
+ * Jurnal AUTO GL = Module 6.3.
  */
 @Service
 public class DroppingAktivasiService implements DroppingAktivasiHook {
@@ -50,6 +53,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final ActivationStubJournalRepository stubJournalRepository;
   private final PenomoranService penomoranService;
   private final MasterKreditPpkaService ppkaService;
+  private final MasterKreditJenisBiayaService jenisBiayaService;
   private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
   private final AutoDebetSettingsRepository autoDebetRepository;
   private final KolektibilitasRepository kolekRepository;
@@ -64,6 +68,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       ActivationStubJournalRepository stubJournalRepository,
       PenomoranService penomoranService,
       MasterKreditPpkaService ppkaService,
+      MasterKreditJenisBiayaService jenisBiayaService,
       MasterKreditPpkaCoaRepository ppkaCoaRepository,
       AutoDebetSettingsRepository autoDebetRepository,
       KolektibilitasRepository kolekRepository,
@@ -76,6 +81,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.stubJournalRepository = stubJournalRepository;
     this.penomoranService = penomoranService;
     this.ppkaService = ppkaService;
+    this.jenisBiayaService = jenisBiayaService;
     this.ppkaCoaRepository = ppkaCoaRepository;
     this.autoDebetRepository = autoDebetRepository;
     this.kolekRepository = kolekRepository;
@@ -112,6 +118,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
 
     validateAktivasiFields(loan);
     ppkaService.requireCompleteForDropping();
+    jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
 
     // 3.3.1 — nomor + rekening + jadwal + ACTIVE
     String nomorKontrak = penomoranService.generateNomorKontrak();
@@ -247,22 +254,29 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
         continue;
       }
+      MasterKreditJenisBiaya jenis =
+          b.getMasterKreditJenisBiayaId() == null
+              ? null
+              : jenisBiayaService.requireJenis(b.getMasterKreditJenisBiayaId());
       ActivationStubJournal j = new ActivationStubJournal();
       j.setLoanContractId(loan.getId());
       j.setOtorisasiRequestId(otorisasiRequestId);
       j.setJenis(ActivationStubJournal.JENIS_PAIR1_BIAYA);
-      j.setKeterangan("Pair 1 stub: " + b.getNama());
+      j.setKeterangan("Pair 1: " + b.getNama());
       j.setNominal(b.getNominal());
-      // COA Pair 1 belum ada (Module 6) — null OK untuk stub
-      j.setCoaDebetId(null);
-      j.setCoaKreditId(null);
+      j.setCoaDebetId(jenis == null ? null : jenis.getPair1CoaDebitId());
+      j.setCoaKreditId(jenis == null ? null : jenis.getPair1CoaCreditId());
       String namaEsc = b.getNama() == null ? "" : b.getNama().replace("\"", "'");
       j.setMetaJson(
           "{\"nama\":\""
               + namaEsc
               + "\",\"nominal\":"
               + b.getNominal().toPlainString()
-              + ",\"note\":\"mapping COA Pair 1 = Module 6\"}");
+              + ",\"jenisBiayaId\":"
+              + (b.getMasterKreditJenisBiayaId() == null
+                  ? "null"
+                  : b.getMasterKreditJenisBiayaId())
+              + ",\"note\":\"jurnal AUTO GL = Module 6.3\"}");
       stubJournalRepository.save(j);
     }
   }

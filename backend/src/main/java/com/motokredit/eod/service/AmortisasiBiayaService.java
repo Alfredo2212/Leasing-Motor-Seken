@@ -10,6 +10,7 @@ import com.motokredit.loan.domain.LoanFeeAmortState;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.repo.LoanFeeAmortStateRepository;
+import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -20,9 +21,9 @@ import org.springframework.stereotype.Service;
 /**
  * Section 4B.3 — Langkah AMORTISASI BIAYA di dalam EOD (§5.12 / §13.7).
  *
- * <p>Trigger = tanggal JTO baris jadwal (bukan lunas bayar). Seed state saat aktivasi untuk
- * semua biaya stub (nominal &gt; 0) sampai Module 6 filter mode dari flag COA + Pair 1/2.
- * Jurnal Pair 2 = Phase 6 (skip) — hanya mutasi state + audit step.
+ * <p>Trigger = tanggal JTO baris jadwal (bukan lunas bayar). Seed state saat aktivasi hanya
+ * untuk biaya mode amor (Pair 1 menyentuh 1 leaf {@code is_amortisasi}) — live Master Kredit
+ * 6.2.2. Jurnal Pair 2 GL = Module 6.3.
  */
 @Service
 public class AmortisasiBiayaService {
@@ -31,16 +32,19 @@ public class AmortisasiBiayaService {
   private final InstallmentScheduleRepository scheduleRepository;
   private final LoanFeeAmortStateRepository stateRepository;
   private final LoanFeeAmortStepRepository stepRepository;
+  private final MasterKreditJenisBiayaService jenisBiayaService;
 
   public AmortisasiBiayaService(
       LoanContractRepository loanContractRepository,
       InstallmentScheduleRepository scheduleRepository,
       LoanFeeAmortStateRepository stateRepository,
-      LoanFeeAmortStepRepository stepRepository) {
+      LoanFeeAmortStepRepository stepRepository,
+      MasterKreditJenisBiayaService jenisBiayaService) {
     this.loanContractRepository = loanContractRepository;
     this.scheduleRepository = scheduleRepository;
     this.stateRepository = stateRepository;
     this.stepRepository = stepRepository;
+    this.jenisBiayaService = jenisBiayaService;
   }
 
   public record Result(
@@ -63,8 +67,8 @@ public class AmortisasiBiayaService {
   }
 
   /**
-   * Seed state amor saat Setuju drop. Skeleton: semua biaya nominal &gt; 0 dianggap mode amor
-   * sampai Module 6 baca live Master Kredit / flag COA.
+   * Seed state amor saat Setuju drop — hanya jenis biaya mode amor (Pair 1 persis 1 sisi leaf
+   * amortisasi). Non-amor diakui penuh Pair 1 tanpa state amortisasi.
    */
   public void seedOnActivation(LoanContract loan, List<LoanContractBiaya> biayaList) {
     if (loan == null || loan.getId() == null || biayaList == null) {
@@ -79,6 +83,9 @@ public class AmortisasiBiayaService {
         continue;
       }
       if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+      if (!jenisBiayaService.isModeAmorLive(b.getMasterKreditJenisBiayaId())) {
         continue;
       }
       if (stateRepository.existsByLoanContractBiayaId(b.getId())) {
@@ -121,12 +128,12 @@ public class AmortisasiBiayaService {
 
       boolean touched = false;
 
-      // (a) Stop amor live Master → penutup sisa (Module 6; sementara isModeAmorLive selalu true)
+      // (a) Stop amor live Master → penutup sisa
       for (LoanFeeAmortState state : states) {
         if (nz(state.getSisaBelumDiamor()).compareTo(BigDecimal.ZERO) <= 0) {
           continue;
         }
-        if (isModeAmorLive(state.getNamaBiaya())) {
+        if (isModeAmorLive(state)) {
           continue;
         }
         LoanFeeAmortStep step =
@@ -161,7 +168,7 @@ public class AmortisasiBiayaService {
           if (state.getBarisJtoTerakhirAmor() >= k) {
             continue; // anti dobel
           }
-          if (!isModeAmorLive(state.getNamaBiaya())) {
+          if (!isModeAmorLive(state)) {
             continue;
           }
           BigDecimal stepNom = computeStepNominal(state, k);
@@ -216,12 +223,9 @@ public class AmortisasiBiayaService {
     return n;
   }
 
-  /**
-   * Skeleton Module 6: baca live Master Kredit (Pair 1 menyentuh leaf amor?). Sementara selalu
-   * true — semua state yang sudah di-seed tetap mode amor.
-   */
-  boolean isModeAmorLive(String namaBiaya) {
-    return true;
+  /** Live Master Kredit: Pair 1 masih mode amor? */
+  boolean isModeAmorLive(LoanFeeAmortState state) {
+    return jenisBiayaService.isModeAmorLiveByBiayaId(state.getLoanContractBiayaId());
   }
 
   /** §13.7: k &lt; n → half-up(F/n); k = n → sisa. */

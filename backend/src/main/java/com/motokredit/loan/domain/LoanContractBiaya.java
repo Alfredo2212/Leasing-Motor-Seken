@@ -27,6 +27,9 @@ public class LoanContractBiaya {
   @Column(nullable = false, length = 128)
   private String nama;
 
+  @Column(name = "master_kredit_jenis_biaya_id")
+  private Long masterKreditJenisBiayaId;
+
   @Column(nullable = false, precision = 18, scale = 2)
   private BigDecimal nominal = BigDecimal.ZERO;
 
@@ -54,6 +57,14 @@ public class LoanContractBiaya {
 
   public void setNama(String nama) {
     this.nama = nama;
+  }
+
+  public Long getMasterKreditJenisBiayaId() {
+    return masterKreditJenisBiayaId;
+  }
+
+  public void setMasterKreditJenisBiayaId(Long masterKreditJenisBiayaId) {
+    this.masterKreditJenisBiayaId = masterKreditJenisBiayaId;
   }
 
   public BigDecimal getNominal() {

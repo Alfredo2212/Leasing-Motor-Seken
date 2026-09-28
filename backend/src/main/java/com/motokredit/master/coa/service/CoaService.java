@@ -4,15 +4,25 @@ import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
+import com.motokredit.master.coa.web.dto.CreateCoaRequest;
+import com.motokredit.master.coa.web.dto.SuggestChildKodeResponse;
 import com.motokredit.master.coa.web.dto.UpdateCoaRequest;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Queue;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Phase 6.1.1 — CRUD pohon COA 5 level (blueprint §12.13). Leaf postable = level 5 saja.
+ */
 @Service
 public class CoaService {
+
+  public static final short LEVEL_LEAF = 5;
 
   private final ChartOfAccountRepository repository;
 
@@ -22,45 +32,109 @@ public class CoaService {
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listRoots() {
-    return repository.findByLevelOrderByKodeAsc((short) 1).stream()
-        .map(this::toResponse)
-        .toList();
+    return repository.findByLevelOrderByKodeAsc((short) 1).stream().map(this::toResponse).toList();
   }
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listAll() {
-    return repository.findAllByOrderByKodeAsc().stream()
-        .map(this::toResponse)
-        .toList();
+    return repository.findAllByOrderByKodeAsc().stream().map(this::toResponse).toList();
   }
 
-  /** Leaf = akun tanpa anak dan bukan root terkunci. */
+  /** Hanya level 5 (postable) — untuk picker Master Teller / Master Kredit. */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLeaves() {
-    return repository.findAllByOrderByKodeAsc().stream()
-        .filter(c -> !c.isRootLocked())
-        .filter(c -> !repository.existsByParentId(c.getId()))
-        .map(this::toResponse)
-        .toList();
+    return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream().map(this::toResponse).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public SuggestChildKodeResponse suggestChildKode(Long parentId) {
+    ChartOfAccount parent = requireCoa(parentId);
+    if (parent.getLevel() >= LEVEL_LEAF) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Leaf (level 5) tidak dapat memiliki anak.");
+    }
+    String suggested = nextAvailableKode(parent);
+    return new SuggestChildKodeResponse(parent.getId(), (short) (parent.getLevel() + 1), suggested);
+  }
+
+  @Transactional
+  public CoaNodeResponse create(CreateCoaRequest request) {
+    ChartOfAccount parent = requireCoa(request.parentId());
+    if (parent.getLevel() >= LEVEL_LEAF) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Leaf (level 5) tidak dapat memiliki anak.");
+    }
+
+    short childLevel = (short) (parent.getLevel() + 1);
+    String kode =
+        request.kode() == null || request.kode().isBlank()
+            ? nextAvailableKode(parent)
+            : request.kode().trim();
+
+    validateKodeFormat(kode);
+    validateKodeUnderParent(parent, kode);
+
+    if (repository.existsByKode(kode)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kode COA sudah dipakai: " + kode);
+    }
+
+    boolean amor;
+    if (parent.isAmortisasi()) {
+      amor = true;
+    } else if (childLevel == LEVEL_LEAF) {
+      amor = parent.isAmortisasi();
+    } else if (request.amortisasi() != null) {
+      amor = request.amortisasi();
+    } else {
+      amor = false;
+    }
+
+    ChartOfAccount child = new ChartOfAccount();
+    child.setKode(kode);
+    child.setNama(request.nama().trim());
+    child.setKeterangan(blankToNull(request.keterangan()));
+    child.setLevel(childLevel);
+    child.setParent(parent);
+    child.setRootLocked(false);
+    child.setAmortisasi(amor);
+    child.setUsedFlag(false);
+    return toResponse(repository.save(child));
   }
 
   @Transactional
   public CoaNodeResponse update(Long id, UpdateCoaRequest request) {
-    ChartOfAccount coa = repository.findById(id)
-        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COA tidak ditemukan."));
+    ChartOfAccount coa = requireCoa(id);
 
     if (coa.isRootLocked()) {
       if (!Objects.equals(coa.getNama(), request.nama().trim())) {
         throw new ApiException(
-            HttpStatus.BAD_REQUEST,
-            "Nama root COA terkunci dan tidak dapat diubah.");
+            HttpStatus.BAD_REQUEST, "Nama root COA terkunci dan tidak dapat diubah.");
       }
-      // kode tidak ada di request — tetap aman
+      if (request.amortisasi() != null && request.amortisasi()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang Amortisasi.");
+      }
       coa.setKeterangan(blankToNull(request.keterangan()));
     } else {
-      // Phase 1.4.4: belum ada non-root; siap untuk Module 6
       coa.setNama(request.nama().trim());
       coa.setKeterangan(blankToNull(request.keterangan()));
+
+      if (request.amortisasi() != null) {
+        if (coa.getLevel() == LEVEL_LEAF) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Flag Amortisasi hanya di parent (level 2–4); leaf mewarisi dari induk.");
+        }
+        if (coa.getLevel() < 2) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang Amortisasi.");
+        }
+        boolean next = request.amortisasi();
+        if (coa.isAmortisasi() != next) {
+          coa.setAmortisasi(next);
+          cascadeAmortisasi(coa, next);
+        }
+      }
     }
     coa.touchUpdatedAt();
     return toResponse(repository.save(coa));
@@ -68,19 +142,136 @@ public class CoaService {
 
   @Transactional
   public void delete(Long id) {
-    ChartOfAccount coa = repository.findById(id)
-        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COA tidak ditemukan."));
+    ChartOfAccount coa = requireCoa(id);
     if (coa.isRootLocked()) {
       throw new ApiException(
-          HttpStatus.BAD_REQUEST,
-          "Root COA terkunci dan tidak dapat dihapus.");
+          HttpStatus.BAD_REQUEST, "Root COA terkunci dan tidak dapat dihapus.");
     }
     if (coa.isUsedFlag()) {
       throw new ApiException(
-          HttpStatus.BAD_REQUEST,
-          "COA sudah pernah dipakai, tidak dapat dihapus");
+          HttpStatus.BAD_REQUEST, "COA sudah pernah dipakai, tidak dapat dihapus");
+    }
+    if (repository.existsByParentId(coa.getId())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Hapus anak terlebih dahulu sebelum menghapus induk.");
     }
     repository.delete(coa);
+  }
+
+  /** Validasi leaf postable (level 5) — dipakai Master Teller / Master Kredit. */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireLeaf(Long coaId, String label) {
+    ChartOfAccount coa = requireCoa(coaId);
+    if (coa.getLevel() != LEVEL_LEAF) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "COA " + label + " harus leaf level 5.");
+    }
+    return coa;
+  }
+
+  /**
+   * Phase 6.2.1 — tandai leaf terpakai (satu arah). Dipanggil saat mapping Master Teller /
+   * Master Kredit disimpan. Hapus COA ditolak jika {@code used_flag}.
+   */
+  @Transactional
+  public void markUsed(Long coaId) {
+    if (coaId == null) {
+      return;
+    }
+    ChartOfAccount coa = repository.findById(coaId).orElse(null);
+    if (coa != null && !coa.isUsedFlag()) {
+      coa.setUsedFlag(true);
+      coa.touchUpdatedAt();
+      repository.save(coa);
+    }
+  }
+
+  private void cascadeAmortisasi(ChartOfAccount parent, boolean value) {
+    Queue<Long> queue = new ArrayDeque<>();
+    queue.add(parent.getId());
+    while (!queue.isEmpty()) {
+      Long pid = queue.poll();
+      for (ChartOfAccount child : repository.findByParentIdOrderByKodeAsc(pid)) {
+        if (child.isAmortisasi() != value) {
+          child.setAmortisasi(value);
+          child.touchUpdatedAt();
+          repository.save(child);
+        }
+        queue.add(child.getId());
+      }
+    }
+  }
+
+  private String nextAvailableKode(ChartOfAccount parent) {
+    short childLevel = (short) (parent.getLevel() + 1);
+    List<String> candidates = buildCandidateKodes(parent.getKode(), parent.getLevel());
+    for (String kode : candidates) {
+      if (!repository.existsByKode(kode)) {
+        return kode;
+      }
+    }
+    if (childLevel == LEVEL_LEAF) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Nomor anak 01–99 pada induk ini sudah penuh.");
+    }
+    throw new ApiException(
+        HttpStatus.BAD_REQUEST, "Slot anak pada induk ini sudah penuh.");
+  }
+
+  /**
+   * Pola kode anak dari parent (blueprint §5.10 A):
+   * L1 X00000 → L2 XX0000 (digit2 = 1..9)
+   * L2 XX0000 → L3 XXX000 (digit3 = 1..9)
+   * L3 XXX000 → L4 XXXX00 (digit4 = 1..9)
+   * L4 XXXX00 → L5 XXXXYY (YY = 01..99)
+   */
+  static List<String> buildCandidateKodes(String parentKode, short parentLevel) {
+    List<String> out = new ArrayList<>();
+    if (parentLevel == 1) {
+      char d0 = parentKode.charAt(0);
+      for (int d = 1; d <= 9; d++) {
+        out.add("" + d0 + d + "0000");
+      }
+    } else if (parentLevel == 2) {
+      String prefix = parentKode.substring(0, 2);
+      for (int d = 1; d <= 9; d++) {
+        out.add(prefix + d + "000");
+      }
+    } else if (parentLevel == 3) {
+      String prefix = parentKode.substring(0, 3);
+      for (int d = 1; d <= 9; d++) {
+        out.add(prefix + d + "00");
+      }
+    } else if (parentLevel == 4) {
+      String prefix = parentKode.substring(0, 4);
+      for (int yy = 1; yy <= 99; yy++) {
+        out.add(prefix + String.format("%02d", yy));
+      }
+    }
+    return out;
+  }
+
+  private void validateKodeFormat(String kode) {
+    if (kode == null || !kode.matches("^[0-9]{6}$")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kode COA harus 6 digit angka.");
+    }
+  }
+
+  private void validateKodeUnderParent(ChartOfAccount parent, String kode) {
+    List<String> allowed = buildCandidateKodes(parent.getKode(), parent.getLevel());
+    if (!allowed.contains(kode)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Buat akun induk terlebih dahulu secara berurutan. Kode anak tidak sesuai pola di bawah "
+              + parent.getKode()
+              + ".");
+    }
+  }
+
+  private ChartOfAccount requireCoa(Long id) {
+    return repository
+        .findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COA tidak ditemukan."));
   }
 
   private String blankToNull(String value) {

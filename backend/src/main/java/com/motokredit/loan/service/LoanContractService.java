@@ -21,6 +21,8 @@ import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
 import com.motokredit.loan.web.dto.UpdateLoanContractRequest;
 import com.motokredit.master.domain.Product;
+import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
+import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.repo.ProductRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -45,6 +47,7 @@ public class LoanContractService {
   private final ProductRepository productRepository;
   private final AgunanService agunanService;
   private final SystemDateService systemDateService;
+  private final MasterKreditJenisBiayaService jenisBiayaService;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -57,7 +60,8 @@ public class LoanContractService {
       DebiturRepository debiturRepository,
       ProductRepository productRepository,
       AgunanService agunanService,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      MasterKreditJenisBiayaService jenisBiayaService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -66,6 +70,7 @@ public class LoanContractService {
     this.productRepository = productRepository;
     this.agunanService = agunanService;
     this.systemDateService = systemDateService;
+    this.jenisBiayaService = jenisBiayaService;
   }
 
   @Transactional(readOnly = true)
@@ -215,23 +220,23 @@ public class LoanContractService {
       if (row == null) {
         continue;
       }
-      String nama = blankToNull(row.nama());
-      if (nama == null) {
-        throw new ApiException(HttpStatus.BAD_REQUEST, "Nama biaya wajib diisi.");
+      if (row.jenisBiayaId() == null) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Jenis biaya Master Kredit wajib dipilih.");
       }
-      if (nama.length() > 128) {
-        throw new ApiException(HttpStatus.BAD_REQUEST, "Nama biaya maksimal 128 karakter.");
-      }
+      MasterKreditJenisBiaya jenis = jenisBiayaService.requireJenis(row.jenisBiayaId());
       BigDecimal nominal = row.nominal() == null ? BigDecimal.ZERO : row.nominal();
       if (nominal.compareTo(BigDecimal.ZERO) < 0) {
         throw new ApiException(HttpStatus.BAD_REQUEST, "Nominal biaya tidak boleh negatif.");
       }
       LoanContractBiaya b = new LoanContractBiaya();
       b.setLoanContract(loan);
-      b.setNama(nama);
+      b.setMasterKreditJenisBiayaId(jenis.getId());
+      b.setNama(jenis.getNama());
       b.setNominal(nominal);
       b.setUrutan(i++);
       toSave.add(b);
+      jenisBiayaService.markJenisUsed(jenis.getId());
     }
     biayaRepository.saveAll(toSave);
   }
@@ -348,7 +353,10 @@ public class LoanContractService {
         : productRepository.findById(loan.getProductId()).orElse(null);
     List<LoanBiayaStubDto> biaya =
         biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId()).stream()
-            .map(b -> new LoanBiayaStubDto(b.getNama(), b.getNominal()))
+            .map(
+                b ->
+                    new LoanBiayaStubDto(
+                        b.getMasterKreditJenisBiayaId(), b.getNama(), b.getNominal()))
             .toList();
     List<LoanAgunanRingkasDto> agunan = agunanService.listRingkasByLoan(loan.getId());
     BigDecimal ltv = agunanService.computeLtvPercent(loan.getId(), loan.getPlafon());

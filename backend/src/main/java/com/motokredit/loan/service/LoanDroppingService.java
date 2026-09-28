@@ -6,6 +6,7 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.web.dto.DroppingPreflightResponse;
+import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.kredit.service.MasterKreditPpkaService;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
@@ -23,14 +24,17 @@ public class LoanDroppingService {
 
   private final LoanContractRepository loanContractRepository;
   private final MasterKreditPpkaService ppkaService;
+  private final MasterKreditJenisBiayaService jenisBiayaService;
   private final OtorisasiKandidatService kandidatService;
 
   public LoanDroppingService(
       LoanContractRepository loanContractRepository,
       MasterKreditPpkaService ppkaService,
+      MasterKreditJenisBiayaService jenisBiayaService,
       OtorisasiKandidatService kandidatService) {
     this.loanContractRepository = loanContractRepository;
     this.ppkaService = ppkaService;
+    this.jenisBiayaService = jenisBiayaService;
     this.kandidatService = kandidatService;
   }
 
@@ -54,6 +58,7 @@ public class LoanDroppingService {
     }
 
     ppkaService.requireCompleteForDropping();
+    jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
 
     List<OtorisasiKandidatItemResponse> kandidat =
         kandidatService.listKandidat(HakOtorisasiCodes.DROPPING_KREDIT);

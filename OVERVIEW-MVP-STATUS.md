@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (PTP **dibatalkan** — bayar hanya via Teller; Module 5 = JTO + Kolek ✅)
+> **Update terakhir:** 28 September 2026 (Module **6.2** Master Teller/Kredit ✅ — used_flag + Pair 1/2; jurnal AUTO → **6.3**)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Module **4A** ✅; Module **4B** ✅; Module **5** ✅ (JTO + Kolek); smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 6 — Accounting** (COA penuh + jurnal AUTO → GL) |
+| Coding / scaffold | ✅ Module 1–5; Module **6.1–6.2** ✅; smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 6.3** — Jurnal AUTO + GL + cek neraca EOD |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping |
 
@@ -427,18 +427,22 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ---
 
-### MODULE 6 — Accounting `[domain]` ❌
+### MODULE 6 — Accounting `[domain]` 🔄
 
-#### Section 6.1 — COA penuh ❌
+#### Section 6.1 — COA penuh ✅
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **6.1.1** | Tree 5 level; hanya leaf dipakai; flag amor parent | CRUD anak; root terkunci |
+| **6.1.1** ✅ | Tree 5 level; hanya leaf L5; flag amor parent + cascade; CRUD anak; root terkunci; V27 remap smoke | Script: `scripts/smoke-6.1.1.sh` — **skip runtime** (no Docker) |
 
-#### Section 6.2 — Master Teller / Kredit ❌
+**Keputusan 6.1.1:** Opsi A — leaf smoke L2 (`110101`/`110201`/`210101`/`110901`/`410901`/`510901`) diganti pohon L5 (`111101`/`121101`/`211101`/`191101`/`411101`/`511101`) + remap Master Teller/PPKA/snapshot teller. `listLeaves` = `level=5` saja. Create berurutan + pola kode; amortisasi L2–L4 cascade ke keturunan. Hapus: root / `used_flag` / punya anak ditolak. FE `/master/coa` dua panel skeleton (Tree + detail). Pembukuan COA = redirect. Jurnal AUTO / Pair Master Kredit = **6.2+**.
+
+#### Section 6.2 — Master Teller / Kredit ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **6.2.1** | Master Teller per user (setoran + pelunasan Dr/Cr) — **pull-forward 4A.1.2 sudah ada**; Module 6 = lengkapi jurnal AUTO + aturan hapus COA | Mapping tersimpan per user (sudah); jurnal AUTO menyusul |
-| **6.2.2** | Master Kredit global + Pair 1/2 + PPKA 3 leaf fix | Gate drop/EOD COA lengkap |
+| **6.2.1** ✅ | Aturan hapus COA: `CoaService.markUsed` dari Master Teller + PPKA; DELETE terpakai ditolak | Script: `scripts/smoke-6.2.1.sh` — **skip runtime** (no Docker) |
+| **6.2.2** ✅ | Master Kredit jenis biaya Pair 1/2 + binding form kredit + gate drop; PPKA tetap; seed amor filter mode | Script: `scripts/smoke-6.2.2.sh` — **skip runtime** (no Docker) |
+
+**Keputusan 6.2:** Mapping saja — **jurnal AUTO / GL = 6.3**. **6.2.1:** mark `used_flag` terpusat di `CoaService` (Teller + PPKA sudah mark-on-save). **6.2.2:** V28 `master_kredit_jenis_biaya` (nama + Pair 1/2 + `used_flag`); validasi 0/1/2 amor (§12.15); `loan_contract_biaya.master_kredit_jenis_biaya_id`; form kredit Select jenis; gate drop/Setuju Pair 1/2 + titipan jika Pair1 Dr = Cr SETORAN Master Teller; seed amortisasi hanya mode amor; `isModeAmorLive` baca Master. FE `/master/kredit` tabel jenis + PPKA. Stub Pair1 activation isi COA IDs (bukan GL).
 
 #### Section 6.3 — Jurnal & GL ❌
 | Phase | Isi | Smoke |
@@ -584,14 +588,14 @@ Module 3   Kredit + Otor + Agunan  ← ✅ Section 3.1–3.4 selesai
 Module 4A  Teller                  ← ✅ selesai
 Module 4B  EOD                     ← ✅ selesai (4B.1–4B.5)
 Module 5   Collection              ← ✅ selesai (JTO + Kolek; **tanpa PTP**)
-Module 6   Accounting              ← **berikutnya** — fix/lengkapi Master Teller + jurnal AUTO + **Pair 1/2 + filter mode amor**; **note:** mapping `AUTO_DEBIT` P/B/D menyusul di sini
+Module 6   Accounting              ← 🔄 **6.1–6.2 ✅**; lanjut **6.3** Jurnal AUTO + GL; **note:** mapping `AUTO_DEBIT` P/B/D menyusul
 Module U   UI polish           ← nanti, jangan campur
 Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Module **5** ✅ (PTP dibatalkan).  
-**Langkah kamu:** minta *“Kerjakan Section 6.1”* (atau Phase 6.x Accounting).
+**Sekarang:** Module **6.2** ✅ (Master Teller/Kredit mapping).  
+**Langkah kamu:** minta *“Kerjakan Section 6.3”* (Jurnal AUTO + GL + neraca).
 
 ---
 
@@ -599,6 +603,8 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 6.2 ✅:** 6.2.1 `CoaService.markUsed` + smoke; 6.2.2 V28 jenis biaya Pair 1/2 + binding kredit + gate drop; FE Master Kredit; smoke **runtime skip** → lanjut **Section 6.3** |
+| 2026-09-28 | **Phase 6.1.1 ✅:** V27 smoke L2→pohon L5; CRUD COA + amor cascade; leaves = level 5; FE dua panel skeleton; smoke-6.1.1 **runtime skip** → lanjut **Section 6.2** |
 | 2026-09-28 | **Keputusan:** **PTP dibatalkan** — bayar hanya Teller; Module 5 = JTO+Kolek ✅; menu `COLLECTION_PTP` dicabut; lanjut **Module 6** |
 | 2026-09-28 | **Patch 4A pelunasan:** Setuju → `contract_balances.saldo_berjalan=0` (tanpa migrasi data lama) |
 | 2026-09-28 | **Phase 5.1.2 ✅:** API `GET /api/collection/kolek` per kontrak ACTIVE; KOL + MAX hari tunggak; filter kol/minHari; FE `/collection/kolek`; smoke-5.1.2 **runtime skip** |

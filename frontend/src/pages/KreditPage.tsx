@@ -28,11 +28,15 @@ import {
   type LoanBiayaStub,
 } from '../api/kredit'
 import { listProduk, type Produk } from '../api/master'
+import {
+  listMasterKreditJenisBiaya,
+  type MasterKreditJenisBiaya,
+} from '../api/coa'
 
 const { Title, Text } = Typography
 
 type BiayaFormRow = {
-  nama?: string
+  jenisBiayaId?: number | null
   nominal?: number | null
 }
 
@@ -57,6 +61,7 @@ export function KreditPage() {
   const [noRef, setNoRef] = useState<string | null>(null)
   const [lastOtor, setLastOtor] = useState<string | null>(null)
   const [produk, setProduk] = useState<Produk[]>([])
+  const [jenisBiaya, setJenisBiaya] = useState<MasterKreditJenisBiaya[]>([])
   const [debtorOptions, setDebtorOptions] = useState<DebiturListItem[]>([])
   const [searchingDebtor, setSearchingDebtor] = useState(false)
   const [form] = Form.useForm<FormValues>()
@@ -81,6 +86,11 @@ export function KreditPage() {
       .catch(() => {
         /* SA biasanya punya MASTER_PRODUK; jika gagal, dropdown kosong */
       })
+    void listMasterKreditJenisBiaya()
+      .then(setJenisBiaya)
+      .catch(() => {
+        /* butuh MASTER_KREDIT atau KREDIT */
+      })
   }, [])
 
   const searchDebtor = async (q: string) => {
@@ -100,7 +110,7 @@ export function KreditPage() {
     setNoRef(null)
     setLastOtor(null)
     form.resetFields()
-    form.setFieldsValue({ biaya: [{ nama: '', nominal: null }] })
+    form.setFieldsValue({ biaya: [{ jenisBiayaId: null, nominal: null }] })
     setDebtorOptions([])
     setModalOpen(true)
     void searchDebtor('')
@@ -142,8 +152,11 @@ export function KreditPage() {
         keterangan: detail.keterangan ?? undefined,
         biaya:
           detail.biaya?.length > 0
-            ? detail.biaya.map((b) => ({ nama: b.nama, nominal: b.nominal }))
-            : [{ nama: '', nominal: null }],
+            ? detail.biaya.map((b) => ({
+                jenisBiayaId: b.jenisBiayaId,
+                nominal: b.nominal,
+              }))
+            : [{ jenisBiayaId: null, nominal: null }],
       })
       setModalOpen(true)
     } catch (err) {
@@ -156,9 +169,9 @@ export function KreditPage() {
       const values = await form.validateFields()
       setSaving(true)
       const biaya: LoanBiayaStub[] = (values.biaya ?? [])
-        .filter((b) => (b.nama ?? '').trim() !== '')
+        .filter((b) => b.jenisBiayaId != null)
         .map((b) => ({
-          nama: (b.nama ?? '').trim(),
+          jenisBiayaId: Number(b.jenisBiayaId),
           nominal: Number(b.nominal ?? 0),
         }))
       const payload = {
@@ -355,15 +368,25 @@ export function KreditPage() {
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
 
-          <Title level={5}>Biaya (stub)</Title>
-          <Text type="secondary">Nama + nominal saja — tanpa COA / Master Kredit.</Text>
+          <Title level={5}>Biaya</Title>
+          <Text type="secondary">
+            Pilih jenis dari Master Kredit + nominal. Mapping Pair 1/2 di Master → Master Kredit.
+          </Text>
           <Form.List name="biaya">
             {(fields, { add, remove }) => (
               <>
                 {fields.map((field) => (
                   <Space key={field.key} align="baseline" style={{ display: 'flex', marginTop: 8 }}>
-                    <Form.Item {...field} name={[field.name, 'nama']} rules={[]}>
-                      <Input placeholder="Nama biaya" style={{ width: 220 }} />
+                    <Form.Item {...field} name={[field.name, 'jenisBiayaId']}>
+                      <Select
+                        allowClear
+                        placeholder="Jenis biaya"
+                        style={{ width: 260 }}
+                        options={jenisBiaya.map((j) => ({
+                          value: j.id,
+                          label: `${j.nama}${j.mappingLengkap ? '' : ' (COA belum lengkap)'}`,
+                        }))}
+                      />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'nominal']}>
                       <InputNumber min={0} placeholder="Nominal" style={{ width: 160 }} />

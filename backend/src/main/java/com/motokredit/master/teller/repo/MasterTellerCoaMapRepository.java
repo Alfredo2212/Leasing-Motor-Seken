@@ -10,4 +10,6 @@ public interface MasterTellerCoaMapRepository extends JpaRepository<MasterTeller
   List<MasterTellerCoaMap> findByUserIdOrderByMappingCodeAsc(Long userId);
 
   Optional<MasterTellerCoaMap> findByUserIdAndMappingCode(Long userId, String mappingCode);
+
+  List<MasterTellerCoaMap> findByMappingCode(String mappingCode);
 }

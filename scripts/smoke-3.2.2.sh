@@ -57,9 +57,9 @@ echo "[1] Pastikan mapping PPKA lengkap + draft kredit"
 leaves_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk322_leaves.json -w "%{http_code}" \
   "$API_BASE/api/master/coa/leaves" || true)"
-ASET_ID="$(tr '{' '\n' < /tmp/mk322_leaves.json | grep '110901' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
-BEBAN_ID="$(tr '{' '\n' < /tmp/mk322_leaves.json | grep '510901' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
-PEND_ID="$(tr '{' '\n' < /tmp/mk322_leaves.json | grep '410901' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+ASET_ID="$(tr '{' '\n' < /tmp/mk322_leaves.json | grep '191101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+BEBAN_ID="$(tr '{' '\n' < /tmp/mk322_leaves.json | grep '511101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+PEND_ID="$(tr '{' '\n' < /tmp/mk322_leaves.json | grep '411101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
 
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk322_ppka.json -w "%{http_code}" \

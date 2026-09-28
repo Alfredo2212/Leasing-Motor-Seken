@@ -10,6 +10,7 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.service.DroppingAktivasiHook;
+import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.kredit.service.MasterKreditPpkaService;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
@@ -48,6 +49,7 @@ public class OtorisasiInboxService {
   private final DebiturRepository debiturRepository;
   private final PasswordEncoder passwordEncoder;
   private final MasterKreditPpkaService ppkaService;
+  private final MasterKreditJenisBiayaService jenisBiayaService;
   private final DroppingAktivasiHook aktivasiHook;
   private final TellerSetoranService tellerSetoranService;
   private final TellerReversalService tellerReversalService;
@@ -61,6 +63,7 @@ public class OtorisasiInboxService {
       DebiturRepository debiturRepository,
       PasswordEncoder passwordEncoder,
       MasterKreditPpkaService ppkaService,
+      MasterKreditJenisBiayaService jenisBiayaService,
       DroppingAktivasiHook aktivasiHook,
       TellerSetoranService tellerSetoranService,
       TellerReversalService tellerReversalService,
@@ -72,6 +75,7 @@ public class OtorisasiInboxService {
     this.debiturRepository = debiturRepository;
     this.passwordEncoder = passwordEncoder;
     this.ppkaService = ppkaService;
+    this.jenisBiayaService = jenisBiayaService;
     this.aktivasiHook = aktivasiHook;
     this.tellerSetoranService = tellerSetoranService;
     this.tellerReversalService = tellerReversalService;
@@ -142,6 +146,7 @@ public class OtorisasiInboxService {
       OtorisasiRequest req, LoanContract loan, UserAccount actor, String keterangan) {
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis())) {
       ppkaService.requireCompleteForDropping();
+      jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
     }
 
     Instant now = Instant.now();

@@ -98,9 +98,9 @@ echo "[5] Isi mapping PPKA dari leaf smoke"
 leaves_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk321_leaves.json -w "%{http_code}" \
   "$API_BASE/api/master/coa/leaves" || true)"
-ASET_ID="$(tr '{' '\n' < /tmp/mk321_leaves.json | grep '110901' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
-BEBAN_ID="$(tr '{' '\n' < /tmp/mk321_leaves.json | grep '510901' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
-PEND_ID="$(tr '{' '\n' < /tmp/mk321_leaves.json | grep '410901' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+ASET_ID="$(tr '{' '\n' < /tmp/mk321_leaves.json | grep '191101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+BEBAN_ID="$(tr '{' '\n' < /tmp/mk321_leaves.json | grep '511101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+PEND_ID="$(tr '{' '\n' < /tmp/mk321_leaves.json | grep '411101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
 
 if [[ "$leaves_code" == "200" && -n "${ASET_ID:-}" && -n "${BEBAN_ID:-}" && -n "${PEND_ID:-}" ]]; then
   ok "Leaf smoke aset=$ASET_ID beban=$BEBAN_ID pend=$PEND_ID"

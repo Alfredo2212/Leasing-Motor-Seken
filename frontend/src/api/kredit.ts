@@ -1,5 +1,6 @@
 export type LoanBiayaStub = {
-  nama: string
+  jenisBiayaId?: number | null
+  nama?: string
   nominal: number
 }
 

@@ -1,8 +1,8 @@
 package com.motokredit.master.kredit.service;
 
 import com.motokredit.common.web.ApiException;
-import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
+import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
 import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
 import com.motokredit.master.kredit.web.dto.MasterKreditPpkaResponse;
@@ -19,11 +19,15 @@ public class MasterKreditPpkaService {
 
   private final MasterKreditPpkaCoaRepository ppkaRepository;
   private final ChartOfAccountRepository coaRepository;
+  private final CoaService coaService;
 
   public MasterKreditPpkaService(
-      MasterKreditPpkaCoaRepository ppkaRepository, ChartOfAccountRepository coaRepository) {
+      MasterKreditPpkaCoaRepository ppkaRepository,
+      ChartOfAccountRepository coaRepository,
+      CoaService coaService) {
     this.ppkaRepository = ppkaRepository;
     this.coaRepository = coaRepository;
+    this.coaService = coaService;
   }
 
   @Transactional(readOnly = true)
@@ -61,9 +65,9 @@ public class MasterKreditPpkaService {
         resolveLeafOrNull(request.coaPendapatanPemulihanId(), "Pendapatan Pemulihan PPKA"));
     row.touchUpdatedAt();
 
-    markUsedIfPresent(row.getCoaAsetPencadanganId());
-    markUsedIfPresent(row.getCoaBebanPencadanganId());
-    markUsedIfPresent(row.getCoaPendapatanPemulihanId());
+    coaService.markUsed(row.getCoaAsetPencadanganId());
+    coaService.markUsed(row.getCoaBebanPencadanganId());
+    coaService.markUsed(row.getCoaPendapatanPemulihanId());
 
     return toResponse(ppkaRepository.save(row));
   }
@@ -82,34 +86,7 @@ public class MasterKreditPpkaService {
     if (coaId == null) {
       return null;
     }
-    ChartOfAccount coa =
-        coaRepository
-            .findById(coaId)
-            .orElseThrow(
-                () ->
-                    new ApiException(
-                        HttpStatus.BAD_REQUEST, "COA " + label + " tidak ditemukan."));
-    if (coa.isRootLocked()) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "COA " + label + " tidak boleh root terkunci.");
-    }
-    if (coaRepository.existsByParentId(coa.getId())) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "COA " + label + " harus leaf (bukan parent).");
-    }
-    return coa.getId();
-  }
-
-  private void markUsedIfPresent(Long coaId) {
-    if (coaId == null) {
-      return;
-    }
-    ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
-    if (coa != null && !coa.isUsedFlag()) {
-      coa.setUsedFlag(true);
-      coa.touchUpdatedAt();
-      coaRepository.save(coa);
-    }
+    return coaService.requireLeaf(coaId, label).getId();
   }
 
   private MasterKreditPpkaResponse toResponse(MasterKreditPpkaCoa row) {

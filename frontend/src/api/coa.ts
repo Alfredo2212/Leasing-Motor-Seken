@@ -21,6 +21,25 @@ export type MasterKreditPpka = {
   updatedAt: string
 }
 
+export type MasterKreditJenisBiaya = {
+  id: number
+  nama: string
+  pair1CoaDebitId: number | null
+  pair1CoaDebitLabel: string | null
+  pair1CoaCreditId: number | null
+  pair1CoaCreditLabel: string | null
+  pair2CoaDebitId: number | null
+  pair2CoaDebitLabel: string | null
+  pair2CoaCreditId: number | null
+  pair2CoaCreditLabel: string | null
+  modeAmor: boolean
+  pair1Lengkap: boolean
+  pair2Lengkap: boolean
+  mappingLengkap: boolean
+  usedFlag: boolean
+  updatedAt: string
+}
+
 export type MasterTellerUserOption = {
   id: number
   username: string
@@ -69,8 +88,74 @@ export async function listCoaRoots(): Promise<CoaNode[]> {
   return apiList('/api/master/coa')
 }
 
+export async function listCoaTree(): Promise<CoaNode[]> {
+  return apiList('/api/master/coa/tree')
+}
+
 export async function listCoaLeaves(): Promise<CoaNode[]> {
   return apiList('/api/master/coa/leaves')
+}
+
+export async function suggestChildKode(
+  parentId: number,
+): Promise<{ parentId: number; childLevel: number; suggestedKode: string }> {
+  const response = await fetch(`/api/master/coa/${parentId}/suggest-child`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mengusulkan kode anak')
+  }
+  return body as unknown as { parentId: number; childLevel: number; suggestedKode: string }
+}
+
+export async function createCoa(payload: {
+  parentId: number
+  kode?: string | null
+  nama: string
+  keterangan?: string | null
+  amortisasi?: boolean
+}): Promise<{ message: string; coa: CoaNode }> {
+  const response = await fetch('/api/master/coa', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menambah COA')
+  }
+  return body as unknown as { message: string; coa: CoaNode }
+}
+
+export async function updateCoa(
+  id: number,
+  payload: { nama: string; keterangan?: string | null; amortisasi?: boolean },
+): Promise<{ message: string; coa: CoaNode }> {
+  const response = await fetch(`/api/master/coa/${id}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mengubah COA')
+  }
+  return body as unknown as { message: string; coa: CoaNode }
+}
+
+export async function deleteCoa(id: number): Promise<{ message: string }> {
+  const response = await fetch(`/api/master/coa/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menghapus COA')
+  }
+  return body as { message: string }
 }
 
 export async function listMasterTellerUsers(): Promise<MasterTellerUserOption[]> {
@@ -110,6 +195,65 @@ export async function getMasterKreditStub(): Promise<{ message: string; status: 
     throw new Error((body.message as string) ?? 'Gagal memuat Master Kredit')
   }
   return body as { message: string; status: string }
+}
+
+export async function listMasterKreditJenisBiaya(): Promise<MasterKreditJenisBiaya[]> {
+  return apiList('/api/master/kredit/jenis-biaya')
+}
+
+export async function createMasterKreditJenisBiaya(payload: {
+  nama: string
+  pair1CoaDebitId: number | null
+  pair1CoaCreditId: number | null
+  pair2CoaDebitId: number | null
+  pair2CoaCreditId: number | null
+}): Promise<{ message: string; jenis: MasterKreditJenisBiaya }> {
+  const response = await fetch('/api/master/kredit/jenis-biaya', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menambah jenis biaya')
+  }
+  return body as unknown as { message: string; jenis: MasterKreditJenisBiaya }
+}
+
+export async function updateMasterKreditJenisBiaya(
+  id: number,
+  payload: {
+    nama: string
+    pair1CoaDebitId: number | null
+    pair1CoaCreditId: number | null
+    pair2CoaDebitId: number | null
+    pair2CoaCreditId: number | null
+  },
+): Promise<{ message: string; jenis: MasterKreditJenisBiaya }> {
+  const response = await fetch(`/api/master/kredit/jenis-biaya/${id}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mengubah jenis biaya')
+  }
+  return body as unknown as { message: string; jenis: MasterKreditJenisBiaya }
+}
+
+export async function deleteMasterKreditJenisBiaya(id: number): Promise<{ message: string }> {
+  const response = await fetch(`/api/master/kredit/jenis-biaya/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menghapus jenis biaya')
+  }
+  return body as { message: string }
 }
 
 export async function getMasterKreditPpka(): Promise<MasterKreditPpka> {

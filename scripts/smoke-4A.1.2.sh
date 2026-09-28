@@ -25,7 +25,7 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk412_health.json;
   ko "Health (HTTP $health) — skip runtime jika no Docker/backend"
   echo
   echo "Checklist manual (runtime skip):"
-  echo "  [ ] V19 master_teller_coa_maps + leaf smoke 110101/110201/210101"
+  echo "  [ ] V19 master_teller_coa_maps + leaf smoke L5 111101/121101/211101 (V27)"
   echo "  [ ] GET /api/master/teller/users"
   echo "  [ ] GET/PUT /api/master/teller/{userId} — 6 baris; simpan parsial OK"
   echo "  [ ] POST setoran tanpa mapping → 400 mengandung 'COA Belum diatur'"
@@ -71,7 +71,7 @@ fi
 echo "[2] Leaves COA (MASTER_TELLER)"
 leaves="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk412_leaves.json -w "%{http_code}" \
   "$API_BASE/api/master/coa/leaves" || true)"
-if [[ "$leaves" == "200" ]] && grep -q '110101\|Kas Teller' /tmp/mk412_leaves.json; then
+if [[ "$leaves" == "200" ]] && grep -q '111101\|Kas Teller' /tmp/mk412_leaves.json; then
   ok "Leaf smoke teller ada"
 else
   ko "Leaves (HTTP $leaves) — pastikan V19 jalan"
