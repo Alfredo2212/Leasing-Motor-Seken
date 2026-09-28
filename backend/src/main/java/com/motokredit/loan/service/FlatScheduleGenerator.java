@@ -65,6 +65,8 @@ public final class FlatScheduleGenerator {
       row.setPokok(pokok);
       row.setBunga(bunga);
       row.setTotal(total);
+      row.setSisaPokok(pokok);
+      row.setSisaBunga(bunga);
       row.setDenda(BigDecimal.ZERO);
       row.setHariTunggak(0);
       row.setHariTunggakLibur(0);

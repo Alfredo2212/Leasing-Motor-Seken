@@ -130,7 +130,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     ContractBalance balance = new ContractBalance();
     balance.setLoanContractId(loan.getId());
     balance.setSaldoTitipan(BigDecimal.ZERO);
-    balance.setSaldoBerjalan(BigDecimal.ZERO);
+    // Bakidebet awal = plafon; turun saat auto debet potong pokok (4B.2)
+    balance.setSaldoBerjalan(loan.getPlafon());
     balance.setThreshDendaPct(autoDebet.getThreshDendaPct());
     balance.setModeDenda(autoDebet.getModeDenda());
     balanceRepository.save(balance);

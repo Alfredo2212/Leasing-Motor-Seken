@@ -13,21 +13,27 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Section 4B.1 — Engine EOD skeleton: tutup 1 tanggal sistem; sukses → D+1; gagal → tanggal tetap.
- * Langkah auto debet / amor / tunggak / PPKA / snapshot = no-op sampai 4B.2–4B.5.
+ * Section 4B.1–4B.2 — Engine EOD: tutup 1 tanggal sistem; langkah (1) AUTO DEBET aktif.
+ * Amortisasi / tunggak / PPKA / snapshot = no-op sampai 4B.3–4B.5.
+ * Jurnal AUTO_DEBIT COA = Phase 6 (skip).
  */
 @Service
 public class EodService {
 
-  private static final String STEPS_SKELETON =
-      "AUTO_DEBET=SKIP;AMORTISASI=SKIP;TUNGGAK_DENDA=SKIP;UPDATE_KOL=SKIP;PPKA=SKIP;SNAPSHOT=SKIP;ADVANCE=OK";
+  private static final String STEPS_TAIL =
+      "AMORTISASI=SKIP;TUNGGAK_DENDA=SKIP;UPDATE_KOL=SKIP;PPKA=SKIP;SNAPSHOT=SKIP;ADVANCE=OK";
 
   private final SystemDateService systemDateService;
   private final EodRunRepository eodRunRepository;
+  private final AutoDebetService autoDebetService;
 
-  public EodService(SystemDateService systemDateService, EodRunRepository eodRunRepository) {
+  public EodService(
+      SystemDateService systemDateService,
+      EodRunRepository eodRunRepository,
+      AutoDebetService autoDebetService) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
+    this.autoDebetService = autoDebetService;
   }
 
   @Transactional(readOnly = true)
@@ -66,7 +72,7 @@ public class EodService {
 
     if (simulateFailure) {
       run.setStatus(EodRun.STATUS_FAILED);
-      run.setErrorMessage("Simulasi gagal EOD (uji smoke 4B.1). Tanggal sistem tidak maju.");
+      run.setErrorMessage("Simulasi gagal EOD (uji smoke). Tanggal sistem tidak maju.");
       run.setFinishedAt(Instant.now());
       run.setStepsSummary("SIMULATE_FAILURE");
       eodRunRepository.save(run);
@@ -79,28 +85,31 @@ public class EodService {
           run.getErrorMessage());
     }
 
-    // Pipeline skeleton — langkah domain diisi Section 4B.2–4B.5
-    runNoOpPipeline();
+    // (1) AUTO DEBET — 4B.2
+    AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
+    // (2)–(6) no-op sampai 4B.3–4B.5
 
     LocalDate next = systemDateService.advanceOneDay();
     run.setStatus(EodRun.STATUS_SUCCESS);
     run.setFinishedAt(Instant.now());
-    run.setStepsSummary(STEPS_SKELETON);
+    run.setStepsSummary(autoDebetResult.stepsToken() + ";" + STEPS_TAIL);
     eodRunRepository.save(run);
+    autoDebetService.persistAllocations(run.getId(), autoDebetResult);
 
     return new EodMutationResponse(
-        "EOD sukses. Tanggal sistem maju " + d + " → " + next + ".",
+        "EOD sukses. Tanggal sistem maju "
+            + d
+            + " → "
+            + next
+            + ". Auto debet: "
+            + autoDebetResult.allocations()
+            + " alokasi, total "
+            + autoDebetResult.totalPotong().toPlainString()
+            + ".",
         EodRun.STATUS_SUCCESS,
         d,
         next,
         run.getId(),
         null);
-  }
-
-  private void runNoOpPipeline() {
-    // 4B.2 AUTO DEBET — belum
-    // 4B.3 AMORTISASI — belum
-    // 4B.4 TUNGGAK / DENDA / KOL — belum
-    // 4B.5 PPKA + SNAPSHOT — belum
   }
 }

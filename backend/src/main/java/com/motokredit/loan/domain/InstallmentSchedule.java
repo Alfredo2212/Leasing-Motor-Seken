@@ -36,6 +36,14 @@ public class InstallmentSchedule {
   @Column(nullable = false, precision = 18, scale = 2)
   private BigDecimal total;
 
+  /** Sisa pokok belum terdebet (awal = pokok). Section 4B.2. */
+  @Column(name = "sisa_pokok", nullable = false, precision = 18, scale = 2)
+  private BigDecimal sisaPokok = BigDecimal.ZERO;
+
+  /** Sisa bunga belum terdebet (awal = bunga). Section 4B.2. */
+  @Column(name = "sisa_bunga", nullable = false, precision = 18, scale = 2)
+  private BigDecimal sisaBunga = BigDecimal.ZERO;
+
   @Column(nullable = false, precision = 18, scale = 2)
   private BigDecimal denda = BigDecimal.ZERO;
 
@@ -101,6 +109,22 @@ public class InstallmentSchedule {
 
   public void setTotal(BigDecimal total) {
     this.total = total;
+  }
+
+  public BigDecimal getSisaPokok() {
+    return sisaPokok;
+  }
+
+  public void setSisaPokok(BigDecimal sisaPokok) {
+    this.sisaPokok = sisaPokok;
+  }
+
+  public BigDecimal getSisaBunga() {
+    return sisaBunga;
+  }
+
+  public void setSisaBunga(BigDecimal sisaBunga) {
+    this.sisaBunga = sisaBunga;
   }
 
   public BigDecimal getDenda() {

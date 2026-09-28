@@ -100,6 +100,8 @@ public class LoanContractService {
                     s.getPokok(),
                     s.getBunga(),
                     s.getTotal(),
+                    s.getSisaPokok(),
+                    s.getSisaBunga(),
                     s.getDenda(),
                     s.getHariTunggak(),
                     s.getHariTunggakLibur(),

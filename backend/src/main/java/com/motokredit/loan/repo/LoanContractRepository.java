@@ -11,6 +11,8 @@ public interface LoanContractRepository extends JpaRepository<LoanContract, Long
 
   List<LoanContract> findAllByOrderByCreatedAtDesc();
 
+  List<LoanContract> findByStatusOrderByIdAsc(String status);
+
   Optional<LoanContract> findByNoReferensiInternal(String noReferensiInternal);
 
   Optional<LoanContract> findByNomorRekeningKredit(String nomorRekeningKredit);

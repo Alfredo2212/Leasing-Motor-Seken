@@ -302,6 +302,9 @@ public class TellerPelunasanService {
     for (InstallmentSchedule row : rows) {
       if (!InstallmentStatus.PAID.equals(row.getStatus())) {
         row.setStatus(InstallmentStatus.PAID);
+        row.setSisaPokok(BigDecimal.ZERO);
+        row.setSisaBunga(BigDecimal.ZERO);
+        row.setDenda(BigDecimal.ZERO);
       }
     }
     scheduleRepository.saveAll(rows);

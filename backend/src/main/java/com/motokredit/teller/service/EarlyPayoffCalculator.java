@@ -90,8 +90,8 @@ public final class EarlyPayoffCalculator {
     BigDecimal dendaSum = BigDecimal.ZERO;
 
     for (InstallmentSchedule row : unpaid) {
-      BigDecimal pokok = nz(row.getPokok());
-      BigDecimal bungaJadwal = nz(row.getBunga());
+      BigDecimal pokok = nz(row.getSisaPokok() != null ? row.getSisaPokok() : row.getPokok());
+      BigDecimal bungaJadwal = nz(row.getSisaBunga() != null ? row.getSisaBunga() : row.getBunga());
       BigDecimal denda = nz(row.getDenda());
       BigDecimal bungaHitung;
       String catatan;

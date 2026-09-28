@@ -10,6 +10,8 @@ public record InstallmentScheduleItemResponse(
     BigDecimal pokok,
     BigDecimal bunga,
     BigDecimal total,
+    BigDecimal sisaPokok,
+    BigDecimal sisaBunga,
     BigDecimal denda,
     int hariTunggak,
     int hariTunggakLibur,
