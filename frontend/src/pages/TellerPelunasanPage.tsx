@@ -1,0 +1,329 @@
+import { useState } from 'react'
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Table,
+  Typography,
+  message,
+} from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
+import {
+  createPelunasan,
+  previewPelunasan,
+  type TellerPelunasanLine,
+  type TellerPelunasanPreview,
+} from '../api/teller'
+
+const { Title, Paragraph, Text } = Typography
+
+type OtorForm = {
+  assigneeUserId?: number
+  password?: string
+}
+
+function formatRp(n: number | null | undefined) {
+  if (n == null) return '-'
+  return `Rp ${n.toLocaleString('id-ID')}`
+}
+
+function modeLabel(mode: string) {
+  switch (mode) {
+    case 'BUNGA_SAMPAI_JTO_LEWAT':
+      return 'Bunga sampai JTO terakhir yang sudah lewat'
+    case 'BUNGA_SAMPAI_AKHIR_KONTRAK':
+      return 'Bunga sampai akhir kontrak'
+    case 'BUNGA_PROPORSIONAL':
+      return 'Bunga proporsional (n/N)'
+    default:
+      return mode
+  }
+}
+
+export function TellerPelunasanPage() {
+  const [norek, setNorek] = useState('')
+  const [preview, setPreview] = useState<TellerPelunasanPreview | null>(null)
+  const [penaltyPct, setPenaltyPct] = useState<number | null>(null)
+  const [looking, setLooking] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [otorOpen, setOtorOpen] = useState(false)
+  const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
+  const [otorForm] = Form.useForm<OtorForm>()
+
+  const doPreview = async (pct?: number | null) => {
+    const key = norek.trim()
+    if (!key) {
+      message.warning('Nomor rekening kredit wajib diisi')
+      return
+    }
+    setLooking(true)
+    try {
+      const res = await previewPelunasan(key, pct ?? undefined)
+      setPreview(res)
+      setNorek(res.nomorRekeningKredit)
+      setPenaltyPct(res.penaltyPct)
+    } catch (err) {
+      setPreview(null)
+      message.error(err instanceof Error ? err.message : 'Gagal hitung pelunasan')
+    } finally {
+      setLooking(false)
+    }
+  }
+
+  const onPenaltyChange = async (value: number | null) => {
+    setPenaltyPct(value)
+    if (preview == null || value == null) return
+    setLooking(true)
+    try {
+      const res = await previewPelunasan(preview.nomorRekeningKredit, value)
+      setPreview(res)
+      setPenaltyPct(res.penaltyPct)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal hitung ulang')
+    } finally {
+      setLooking(false)
+    }
+  }
+
+  const openOtorWindow = async () => {
+    if (!preview) return
+    if (!preview.saldoCukup) {
+      message.error('Saldo titipan tidak mencukupi untuk pelunasan.')
+      return
+    }
+    try {
+      const list = await listKandidat('OTOR_PELUNASAN_DIPERCEPAT')
+      setKandidat(list)
+      otorForm.resetFields()
+      setOtorOpen(true)
+      if (list.length === 0) {
+        message.warning('Tidak ada tukang otor dengan HAK OTOR_PELUNASAN_DIPERCEPAT.')
+      } else {
+        message.info('Pelunasan selalu wajib otor. Pilih tukang otor.')
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat kandidat otor')
+    }
+  }
+
+  const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
+    if (!preview || penaltyPct == null) return
+    try {
+      const fields =
+        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
+      const v = await otorForm.validateFields([...fields])
+      setSaving(true)
+      const res = await createPelunasan({
+        nomorRekeningKredit: preview.nomorRekeningKredit,
+        penaltyPct,
+        assigneeUserId: v.assigneeUserId!,
+        jalur,
+        password: v.password,
+      })
+      message.success(res.message)
+      setOtorOpen(false)
+      if (res.status === 'POSTED') {
+        setPreview(null)
+        setPenaltyPct(null)
+      } else {
+        await doPreview(penaltyPct)
+      }
+    } catch (err) {
+      if (err instanceof Error) message.error(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const columns: ColumnsType<TellerPelunasanLine> = [
+    { title: 'No', dataIndex: 'noAngsuran', width: 50 },
+    { title: 'JTO', dataIndex: 'tglJatuhTempo', width: 110 },
+    { title: 'Status', dataIndex: 'status', width: 100 },
+    {
+      title: 'Pokok',
+      dataIndex: 'pokokHitung',
+      width: 110,
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Bunga hitung',
+      dataIndex: 'bungaHitung',
+      width: 120,
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Denda',
+      dataIndex: 'dendaHitung',
+      width: 100,
+      render: (v: number) => formatRp(v),
+    },
+    { title: 'Catatan bunga', dataIndex: 'catatanBunga', ellipsis: true },
+  ]
+
+  return (
+    <div>
+      <Title level={3} style={{ marginTop: 0 }}>
+        Teller — Pelunasan Dipercepat
+      </Title>
+      <Paragraph type="secondary">
+        Section 4A.4: lookup rekening ACTIVE → hitung mode Master + penalty (boleh override) →
+        selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF. Gate COA = 4
+        pasangan pelunasan Master Teller.
+      </Paragraph>
+
+      <Form layout="vertical" style={{ maxWidth: 520 }}>
+        <Form.Item label="Nomor rekening kredit" required>
+          <Input
+            value={norek}
+            placeholder="Contoh: 0100001"
+            onChange={(e) => setNorek(e.target.value)}
+            onPressEnter={() => void doPreview()}
+            addonAfter={
+              <Button type="link" loading={looking} onClick={() => void doPreview()} style={{ padding: 0 }}>
+                Cari
+              </Button>
+            }
+          />
+        </Form.Item>
+      </Form>
+
+      {preview && (
+        <>
+          <Alert
+            type={preview.saldoCukup ? 'info' : 'warning'}
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={
+              <div>
+                <div>
+                  Nasabah: {preview.debtorCif ?? '-'} — {preview.debtorNama ?? '-'}
+                </div>
+                <div>
+                  Kontrak: {preview.nomorKontrak ?? '-'} / {preview.noReferensiInternal} [
+                  {preview.loanStatus}]
+                </div>
+                <div>
+                  <Text strong>Saldo titipan: {formatRp(preview.saldoTitipan)}</Text>
+                </div>
+                <div>Tanggal sistem: {preview.tanggalSistem}</div>
+                {!preview.saldoCukup ? (
+                  <div>
+                    <Text type="danger">
+                      Saldo titipan tidak mencukupi (total {formatRp(preview.total)}).
+                    </Text>
+                  </div>
+                ) : null}
+              </div>
+            }
+          />
+
+          <Descriptions
+            size="small"
+            bordered
+            column={2}
+            style={{ marginBottom: 16, maxWidth: 720 }}
+            items={[
+              { label: 'Mode bunga', children: modeLabel(preview.modeBunga) },
+              {
+                label: 'Penalty %',
+                children: (
+                  <InputNumber
+                    min={0}
+                    step={0.1}
+                    value={penaltyPct ?? undefined}
+                    onChange={(v) => void onPenaltyChange(v)}
+                    style={{ width: 120 }}
+                  />
+                ),
+              },
+              { label: 'Pokok', children: formatRp(preview.pokokComponent) },
+              { label: 'Bunga', children: formatRp(preview.bungaComponent) },
+              { label: 'Dasar penalty', children: formatRp(preview.dasarPenalty) },
+              { label: 'Penalty', children: formatRp(preview.penaltyAmount) },
+              { label: 'Σ Denda', children: formatRp(preview.dendaComponent) },
+              {
+                label: 'Total pelunasan',
+                children: <Text strong>{formatRp(preview.total)}</Text>,
+              },
+              {
+                label: 'Cutoff JTO',
+                children: preview.cutoffJto ?? '-',
+              },
+              {
+                label: 'n / N',
+                children:
+                  preview.n != null && preview.N != null
+                    ? `${preview.n} / ${preview.N}`
+                    : '-',
+              },
+            ]}
+          />
+
+          <Table
+            rowKey="scheduleId"
+            size="small"
+            pagination={false}
+            columns={columns}
+            dataSource={preview.jadwal}
+            style={{ marginBottom: 16 }}
+            scroll={{ x: 800 }}
+          />
+
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={!preview.saldoCukup || preview.total <= 0}
+            onClick={() => void openOtorWindow()}
+          >
+            Lunaskan
+          </Button>
+        </>
+      )}
+
+      <Modal
+        title="Otorisasi pelunasan dipercepat"
+        open={otorOpen}
+        onCancel={() => setOtorOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Paragraph type="secondary">
+          Selalu wajib otor (tanpa limit). Pilih tukang otor, lalu Minta Otorisasi atau otor di meja.
+        </Paragraph>
+        <Form form={otorForm} layout="vertical">
+          <Form.Item
+            name="assigneeUserId"
+            label="Tukang otor"
+            rules={[{ required: true, message: 'Tukang otor wajib dipilih' }]}
+          >
+            <Select
+              placeholder="Pilih tukang otor"
+              options={kandidat.map((k) => ({
+                value: k.userId,
+                label: `${k.fullName} (${k.username})${k.online ? '' : ' — offline'}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="password" label="Password tukang otor (untuk otor di meja)">
+            <Input.Password placeholder="Wajib jika otor di meja" />
+          </Form.Item>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <Button onClick={() => setOtorOpen(false)}>Batal</Button>
+            <Button loading={saving} onClick={() => void submitWithOtor('REMOTE')}>
+              Minta Otorisasi
+            </Button>
+            <Button type="primary" loading={saving} onClick={() => void submitWithOtor('MEJA')}>
+              Otor di Meja
+            </Button>
+          </div>
+        </Form>
+      </Modal>
+    </div>
+  )
+}

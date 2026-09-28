@@ -83,6 +83,29 @@ public class MasterTellerService {
     return row;
   }
 
+  /**
+   * Gate pelunasan dipercepat — 4 pasangan PELUNASAN_* wajib lengkap.
+   * Pesan wajib mengandung "COA Belum diatur".
+   */
+  @Transactional(readOnly = true)
+  public Map<String, MasterTellerCoaMap> requireCompleteForPelunasan(Long userId) {
+    Map<String, MasterTellerCoaMap> out = new HashMap<>();
+    for (String code :
+        List.of(
+            MasterTellerMappingCodes.PELUNASAN_POKOK,
+            MasterTellerMappingCodes.PELUNASAN_BUNGA,
+            MasterTellerMappingCodes.PELUNASAN_PENALTY,
+            MasterTellerMappingCodes.PELUNASAN_DENDA)) {
+      MasterTellerCoaMap row =
+          mapRepository.findByUserIdAndMappingCode(userId, code).orElse(null);
+      if (row == null || !row.isComplete()) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      out.put(code, row);
+    }
+    return out;
+  }
+
   @Transactional
   public MasterTellerMappingResponse update(
       Long userId, Long actorUserId, UpdateMasterTellerMappingRequest request) {

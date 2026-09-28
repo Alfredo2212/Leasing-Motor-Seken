@@ -23,6 +23,7 @@ import { SettingAliasRedirect } from './pages/SettingAliasRedirect'
 import { StubPage } from './pages/StubPage'
 import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
+import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
 import { UsersPage } from './pages/UsersPage'
 
 function App() {
@@ -186,6 +187,14 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/teller/pelunasan"
+                element={
+                  <RequireMenu>
+                    <TellerPelunasanPage />
+                  </RequireMenu>
+                }
+              />
               <Route path="/stub/nasabah" element={<Navigate to="/proses/nasabah" replace />} />
               <Route path="/stub/kredit" element={<Navigate to="/proses/kredit" replace />} />
               <Route path="/stub/dropping" element={<Navigate to="/proses/dropping" replace />} />
@@ -193,6 +202,7 @@ function App() {
               <Route path="/stub/agunan" element={<Navigate to="/proses/agunan" replace />} />
               <Route path="/stub/teller-setoran" element={<Navigate to="/teller/setoran" replace />} />
               <Route path="/stub/teller-reversal" element={<Navigate to="/teller/reversal" replace />} />
+              <Route path="/stub/teller-pelunasan" element={<Navigate to="/teller/pelunasan" replace />} />
               <Route
                 path="/stub/:name"
                 element={

@@ -1,0 +1,620 @@
+package com.motokredit.teller.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.common.web.ApiException;
+import com.motokredit.debitur.domain.Debitur;
+import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.loan.domain.ContractBalance;
+import com.motokredit.loan.domain.InstallmentSchedule;
+import com.motokredit.loan.domain.InstallmentStatus;
+import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.repo.ContractBalanceRepository;
+import com.motokredit.loan.repo.InstallmentScheduleRepository;
+import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.parameter.domain.PelunasanDipercepatSettings;
+import com.motokredit.master.parameter.repo.PelunasanDipercepatSettingsRepository;
+import com.motokredit.master.teller.domain.MasterTellerCoaMap;
+import com.motokredit.master.teller.domain.MasterTellerMappingCodes;
+import com.motokredit.master.teller.service.MasterTellerService;
+import com.motokredit.otorisasi.domain.OtorisasiJalur;
+import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
+import com.motokredit.otorisasi.domain.OtorisasiRequest;
+import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
+import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
+import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
+import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
+import com.motokredit.otorisasi.service.OtorisasiKandidatService;
+import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.teller.domain.TellerEarlyPayoff;
+import com.motokredit.teller.repo.TellerEarlyPayoffRepository;
+import com.motokredit.teller.web.dto.CreateTellerPelunasanRequest;
+import com.motokredit.teller.web.dto.TellerEarlyPayoffResponse;
+import com.motokredit.teller.web.dto.TellerPelunasanLineResponse;
+import com.motokredit.teller.web.dto.TellerPelunasanMutationResponse;
+import com.motokredit.teller.web.dto.TellerPelunasanPreviewResponse;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Section 4A.4 — Pelunasan dipercepat: hitung mode Master + penalty; selalu otor; Setuju →
+ * potong titipan + PAID_OFF + muntahkan PPKA (saldo=0). Sisa amor skip sampai 4B/6.
+ */
+@Service
+public class TellerPelunasanService {
+
+  private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
+  private static final short PELUNASAN_SINGLETON = 1;
+  private static final Set<String> BLOCKING_STATUS =
+      Set.of(TellerEarlyPayoff.STATUS_MENUNGGU_OTOR, TellerEarlyPayoff.STATUS_POSTED);
+
+  private final LoanContractRepository loanContractRepository;
+  private final ContractBalanceRepository balanceRepository;
+  private final InstallmentScheduleRepository scheduleRepository;
+  private final DebiturRepository debiturRepository;
+  private final PelunasanDipercepatSettingsRepository pelunasanSettingsRepository;
+  private final TellerEarlyPayoffRepository earlyPayoffRepository;
+  private final MasterTellerService masterTellerService;
+  private final OtorisasiKandidatService kandidatService;
+  private final OtorisasiRequestRepository requestRepository;
+  private final OtorisasiSnapshotRepository snapshotRepository;
+  private final UserAccountRepository userAccountRepository;
+  private final PasswordEncoder passwordEncoder;
+  private final ObjectMapper objectMapper;
+
+  public TellerPelunasanService(
+      LoanContractRepository loanContractRepository,
+      ContractBalanceRepository balanceRepository,
+      InstallmentScheduleRepository scheduleRepository,
+      DebiturRepository debiturRepository,
+      PelunasanDipercepatSettingsRepository pelunasanSettingsRepository,
+      TellerEarlyPayoffRepository earlyPayoffRepository,
+      MasterTellerService masterTellerService,
+      OtorisasiKandidatService kandidatService,
+      OtorisasiRequestRepository requestRepository,
+      OtorisasiSnapshotRepository snapshotRepository,
+      UserAccountRepository userAccountRepository,
+      PasswordEncoder passwordEncoder,
+      ObjectMapper objectMapper) {
+    this.loanContractRepository = loanContractRepository;
+    this.balanceRepository = balanceRepository;
+    this.scheduleRepository = scheduleRepository;
+    this.debiturRepository = debiturRepository;
+    this.pelunasanSettingsRepository = pelunasanSettingsRepository;
+    this.earlyPayoffRepository = earlyPayoffRepository;
+    this.masterTellerService = masterTellerService;
+    this.kandidatService = kandidatService;
+    this.requestRepository = requestRepository;
+    this.snapshotRepository = snapshotRepository;
+    this.userAccountRepository = userAccountRepository;
+    this.passwordEncoder = passwordEncoder;
+    this.objectMapper = objectMapper;
+  }
+
+  @Transactional(readOnly = true)
+  public TellerPelunasanPreviewResponse preview(String norek, BigDecimal penaltyPctOverride) {
+    LoanContract loan = requireActiveByNorek(norek);
+    ContractBalance balance = requireBalance(loan.getId());
+    PelunasanDipercepatSettings settings = requireSettings();
+    BigDecimal penaltyPct =
+        penaltyPctOverride != null ? normalizePenaltyPct(penaltyPctOverride) : settings.getPenaltyPctDefault();
+    EarlyPayoffCalculator.Result calc = compute(loan.getId(), settings.getModeBunga(), penaltyPct);
+    return toPreview(loan, balance, settings, calc);
+  }
+
+  /**
+   * Selalu otor OTOR_PELUNASAN_DIPERCEPAT (tanpa limit). Tolak sebelum otor jika saldo &lt; total.
+   * REMOTE → bukti MENUNGGU; MEJA → Setuju langsung + efek PAID_OFF.
+   */
+  @Transactional
+  public TellerPelunasanMutationResponse create(
+      UserAccount pengaju, CreateTellerPelunasanRequest request) {
+    if (request == null || request.nomorRekeningKredit() == null || request.nomorRekeningKredit().isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nomor rekening kredit wajib diisi.");
+    }
+    if (request.assigneeUserId() == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Pelunasan dipercepat selalu wajib otor. Pilih tukang otor.");
+    }
+
+    LoanContract loan = requireActiveByNorek(request.nomorRekeningKredit());
+    if (earlyPayoffRepository.existsByLoanContractIdAndStatusIn(loan.getId(), BLOCKING_STATUS)) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Kredit ini sudah memiliki pelunasan menunggu otorisasi atau sudah lunas.");
+    }
+
+    Map<String, MasterTellerCoaMap> coaMaps =
+        masterTellerService.requireCompleteForPelunasan(pengaju.getId());
+
+    ContractBalance balance = requireBalance(loan.getId());
+    PelunasanDipercepatSettings settings = requireSettings();
+    BigDecimal penaltyPct = normalizePenaltyPct(request.penaltyPct());
+    EarlyPayoffCalculator.Result calc = compute(loan.getId(), settings.getModeBunga(), penaltyPct);
+
+    if (calc.total().compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Tidak ada sisa angsuran untuk dilunasi.");
+    }
+    if (balance.getSaldoTitipan().compareTo(calc.total()) < 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Saldo titipan tidak mencukupi untuk pelunasan. Saldo: "
+              + balance.getSaldoTitipan().toPlainString()
+              + ", Total: "
+              + calc.total().toPlainString()
+              + ".");
+    }
+
+    UserAccount assignee = requireKandidatAssignee(request.assigneeUserId());
+    String jalur = normalizeJalur(request.jalur());
+
+    if (OtorisasiJalur.REMOTE.equals(jalur)) {
+      TellerEarlyPayoff pending = newPending(loan, pengaju.getId(), calc, balance.getSaldoTitipan());
+      OtorisasiRequest saved =
+          createRequest(
+              OtorisasiRequestStatus.MENUNGGU,
+              OtorisasiJalur.REMOTE,
+              loan,
+              pengaju,
+              assignee,
+              calc,
+              pending.getId(),
+              null);
+      pending.setOtorisasiRequestId(saved.getId());
+      pending.touchUpdatedAt();
+      earlyPayoffRepository.save(pending);
+      return TellerPelunasanMutationResponse.menunggu(
+          "Permintaan otorisasi pelunasan berhasil dikirim. Saldo belum berubah.",
+          toResponse(pending, balance.getSaldoTitipan()),
+          toRequestResponse(saved));
+    }
+
+    // MEJA — password + Setuju langsung
+    verifyAssigneePassword(assignee, request.password());
+    Instant now = Instant.now();
+    TellerEarlyPayoff pending = newPending(loan, pengaju.getId(), calc, balance.getSaldoTitipan());
+    OtorisasiRequest saved =
+        createRequest(
+            OtorisasiRequestStatus.DISETUJUI,
+            OtorisasiJalur.MEJA,
+            loan,
+            pengaju,
+            assignee,
+            calc,
+            pending.getId(),
+            now);
+    writeSnapshot(saved, OtorisasiKeputusan.SETUJU, pengaju.getId(), assignee.getId(), null);
+    pending.setOtorisasiRequestId(saved.getId());
+    pending.touchUpdatedAt();
+    earlyPayoffRepository.save(pending);
+
+    TellerEarlyPayoffResponse body = applyPosted(pending, coaMaps, saved.getId());
+    return TellerPelunasanMutationResponse.posted(
+        "Otorisasi langsung berhasil (Setuju). Kredit lunas (PAID_OFF).", body);
+  }
+
+  /** Inbox Setuju — potong titipan + PAID + PAID_OFF + PPKA=0. */
+  @Transactional
+  public TellerEarlyPayoffResponse applyOtorSetuju(OtorisasiRequest req) {
+    if (req == null || !HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan OTOR_PELUNASAN_DIPERCEPAT.");
+    }
+    TellerEarlyPayoff pending =
+        earlyPayoffRepository
+            .findByOtorisasiRequestId(req.getId())
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.CONFLICT,
+                        "Bukti pelunasan tidak ditemukan untuk request otorisasi ini."));
+    if (!TellerEarlyPayoff.STATUS_MENUNGGU_OTOR.equals(pending.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Pelunasan sudah diproses (status: " + pending.getStatus() + ").");
+    }
+
+    LoanContract loan =
+        loanContractRepository
+            .findById(pending.getLoanContractId())
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+    if (LoanContractStatus.PAID_OFF.equals(loan.getStatus())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Kredit sudah lunas");
+    }
+    if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Kredit tidak aktif.");
+    }
+
+    ContractBalance balance = requireBalance(loan.getId());
+    if (balance.getSaldoTitipan().compareTo(pending.getTotal()) < 0) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Saldo titipan tidak mencukupi untuk pelunasan. Saldo: "
+              + balance.getSaldoTitipan().toPlainString()
+              + ", Total: "
+              + pending.getTotal().toPlainString()
+              + ".");
+    }
+
+    Map<String, MasterTellerCoaMap> coaMaps =
+        masterTellerService.requireCompleteForPelunasan(req.getUserPengajuId());
+    return applyPosted(pending, coaMaps, req.getId());
+  }
+
+  @Transactional
+  public void applyOtorTolak(OtorisasiRequest req) {
+    updatePendingStatus(req, TellerEarlyPayoff.STATUS_DITOLAK);
+  }
+
+  @Transactional
+  public void applyOtorRevisi(OtorisasiRequest req) {
+    updatePendingStatus(req, TellerEarlyPayoff.STATUS_REVISI);
+  }
+
+  private void updatePendingStatus(OtorisasiRequest req, String newStatus) {
+    if (req == null || !HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
+      return;
+    }
+    earlyPayoffRepository
+        .findByOtorisasiRequestId(req.getId())
+        .ifPresent(
+            ep -> {
+              if (TellerEarlyPayoff.STATUS_MENUNGGU_OTOR.equals(ep.getStatus())) {
+                ep.setStatus(newStatus);
+                ep.touchUpdatedAt();
+                earlyPayoffRepository.save(ep);
+              }
+            });
+  }
+
+  private TellerEarlyPayoffResponse applyPosted(
+      TellerEarlyPayoff pending,
+      Map<String, MasterTellerCoaMap> coaMaps,
+      Long otorisasiRequestId) {
+    LoanContract loan =
+        loanContractRepository
+            .findById(pending.getLoanContractId())
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+    ContractBalance balance = requireBalance(loan.getId());
+
+    balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(pending.getTotal()));
+    balance.touchUpdatedAt();
+    balanceRepository.save(balance);
+
+    List<InstallmentSchedule> rows =
+        scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
+    for (InstallmentSchedule row : rows) {
+      if (!InstallmentStatus.PAID.equals(row.getStatus())) {
+        row.setStatus(InstallmentStatus.PAID);
+      }
+    }
+    scheduleRepository.saveAll(rows);
+
+    loan.setStatus(LoanContractStatus.PAID_OFF);
+    // Keputusan 4A.4: muntahkan PPKA domain-only (target=0 → saldo=0); jurnal = Module 6.
+    loan.setSaldoPpkaTercatat(BigDecimal.ZERO);
+    loan.touchUpdatedAt();
+    loanContractRepository.save(loan);
+
+    MasterTellerCoaMap pokok = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_POKOK);
+    MasterTellerCoaMap bunga = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_BUNGA);
+    MasterTellerCoaMap penalty = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_PENALTY);
+    MasterTellerCoaMap denda = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_DENDA);
+
+    pending.setStatus(TellerEarlyPayoff.STATUS_POSTED);
+    pending.setCoaDebitPokokId(pokok.getCoaDebitId());
+    pending.setCoaCreditPokokId(pokok.getCoaCreditId());
+    pending.setCoaDebitBungaId(bunga.getCoaDebitId());
+    pending.setCoaCreditBungaId(bunga.getCoaCreditId());
+    pending.setCoaDebitPenaltyId(penalty.getCoaDebitId());
+    pending.setCoaCreditPenaltyId(penalty.getCoaCreditId());
+    pending.setCoaDebitDendaId(denda.getCoaDebitId());
+    pending.setCoaCreditDendaId(denda.getCoaCreditId());
+    if (otorisasiRequestId != null) {
+      pending.setOtorisasiRequestId(otorisasiRequestId);
+    }
+    pending.touchUpdatedAt();
+    TellerEarlyPayoff saved = earlyPayoffRepository.save(pending);
+    return toResponse(saved, balance.getSaldoTitipan());
+  }
+
+  private TellerEarlyPayoff newPending(
+      LoanContract loan,
+      Long pengajuId,
+      EarlyPayoffCalculator.Result calc,
+      BigDecimal saldoTitipan) {
+    TellerEarlyPayoff ep = new TellerEarlyPayoff();
+    ep.setLoanContractId(loan.getId());
+    ep.setNomorRekeningKredit(loan.getNomorRekeningKredit());
+    ep.setUserPengajuId(pengajuId);
+    ep.setModeBunga(calc.modeBunga());
+    ep.setPenaltyPct(calc.penaltyPct());
+    ep.setPokokComponent(calc.pokokComponent());
+    ep.setBungaComponent(calc.bungaComponent());
+    ep.setDasarPenalty(calc.dasarPenalty());
+    ep.setPenaltyAmount(calc.penaltyAmount());
+    ep.setDendaComponent(calc.dendaComponent());
+    ep.setTotal(calc.total());
+    ep.setSaldoTitipanSaatAju(saldoTitipan);
+    ep.setTanggalSistem(calc.tanggalSistem());
+    ep.setStatus(TellerEarlyPayoff.STATUS_MENUNGGU_OTOR);
+    return earlyPayoffRepository.save(ep);
+  }
+
+  private EarlyPayoffCalculator.Result compute(
+      Long loanId, String modeBunga, BigDecimal penaltyPct) {
+    List<InstallmentSchedule> rows =
+        scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loanId);
+    return EarlyPayoffCalculator.calculate(rows, modeBunga, penaltyPct, systemDate());
+  }
+
+  private OtorisasiRequest createRequest(
+      String status,
+      String jalur,
+      LoanContract loan,
+      UserAccount pengaju,
+      UserAccount assignee,
+      EarlyPayoffCalculator.Result calc,
+      Long earlyPayoffId,
+      Instant decidedAt) {
+    OtorisasiRequest req = new OtorisasiRequest();
+    req.setJenis(HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT);
+    req.setStatus(status);
+    req.setJalur(jalur);
+    req.setLoanContractId(loan.getId());
+    req.setUserPengajuId(pengaju.getId());
+    req.setAssigneeUserId(assignee.getId());
+    req.setSnapshotRingkas(
+        buildSnapshotRingkas(loan, pengaju, assignee, calc, earlyPayoffId));
+    if (decidedAt != null) {
+      req.setDecidedAt(decidedAt);
+    }
+    return requestRepository.save(req);
+  }
+
+  private void writeSnapshot(
+      OtorisasiRequest req, String keputusan, Long pengajuId, Long otorId, String catatan) {
+    OtorisasiSnapshot snap = new OtorisasiSnapshot();
+    snap.setOtorisasiRequestId(req.getId());
+    snap.setKeputusan(keputusan);
+    snap.setUserPengajuId(pengajuId);
+    snap.setUserOtorId(otorId);
+    snap.setCatatan(catatan);
+    snap.setPayloadJson(req.getSnapshotRingkas() != null ? req.getSnapshotRingkas() : "{}");
+    snapshotRepository.save(snap);
+  }
+
+  private String buildSnapshotRingkas(
+      LoanContract loan,
+      UserAccount pengaju,
+      UserAccount assignee,
+      EarlyPayoffCalculator.Result calc,
+      Long earlyPayoffId) {
+    Map<String, Object> map = new LinkedHashMap<>();
+    map.put("jenis", HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT);
+    map.put("earlyPayoffId", earlyPayoffId);
+    map.put("loanContractId", loan.getId());
+    map.put("nomorRekeningKredit", loan.getNomorRekeningKredit());
+    map.put("noReferensiInternal", loan.getNoReferensiInternal());
+    map.put("nomorKontrak", loan.getNomorKontrak());
+    map.put("modeBunga", calc.modeBunga());
+    map.put("penaltyPct", calc.penaltyPct());
+    map.put("pokokComponent", calc.pokokComponent());
+    map.put("bungaComponent", calc.bungaComponent());
+    map.put("dasarPenalty", calc.dasarPenalty());
+    map.put("penaltyAmount", calc.penaltyAmount());
+    map.put("dendaComponent", calc.dendaComponent());
+    map.put("total", calc.total());
+    map.put("cutoffJto", calc.cutoffJto() == null ? null : calc.cutoffJto().toString());
+    map.put("n", calc.n());
+    map.put("N", calc.N());
+    map.put("tanggalSistem", calc.tanggalSistem().toString());
+    if (pengaju != null) {
+      map.put("pengajuId", pengaju.getId());
+      map.put("pengajuUsername", pengaju.getUsername());
+      map.put("pengajuNama", pengaju.getFullName());
+    }
+    if (assignee != null) {
+      map.put("assigneeId", assignee.getId());
+      map.put("assigneeUsername", assignee.getUsername());
+      map.put("assigneeNama", assignee.getFullName());
+    }
+    try {
+      return objectMapper.writeValueAsString(map);
+    } catch (JsonProcessingException e) {
+      return "{\"loanContractId\":" + loan.getId() + "}";
+    }
+  }
+
+  private UserAccount requireKandidatAssignee(Long assigneeUserId) {
+    boolean ok =
+        kandidatService.listKandidat(HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT).stream()
+            .anyMatch(k -> k.userId().equals(assigneeUserId));
+    if (!ok) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "User bukan kandidat otorisasi OTOR_PELUNASAN_DIPERCEPAT (aktif + HAK).");
+    }
+    return userAccountRepository
+        .findById(assigneeUserId)
+        .orElseThrow(
+            () -> new ApiException(HttpStatus.BAD_REQUEST, "User assignee tidak ditemukan."));
+  }
+
+  private void verifyAssigneePassword(UserAccount assignee, String password) {
+    if (password == null || password.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Password tukang otor wajib diisi.");
+    }
+    if (!passwordEncoder.matches(password, assignee.getPasswordHash())) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "Password tukang otor salah.");
+    }
+  }
+
+  private String normalizeJalur(String jalur) {
+    if (jalur == null || jalur.isBlank()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Jalur otorisasi wajib diisi (REMOTE atau MEJA).");
+    }
+    String j = jalur.trim().toUpperCase();
+    if (!OtorisasiJalur.REMOTE.equals(j) && !OtorisasiJalur.MEJA.equals(j)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Jalur otorisasi harus REMOTE atau MEJA.");
+    }
+    return j;
+  }
+
+  private BigDecimal normalizePenaltyPct(BigDecimal pct) {
+    if (pct == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Penalty % wajib diisi.");
+    }
+    if (pct.compareTo(BigDecimal.ZERO) < 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Penalty % tidak boleh negatif.");
+    }
+    return pct.setScale(4, RoundingMode.HALF_UP);
+  }
+
+  private LoanContract requireActiveByNorek(String norekRaw) {
+    if (norekRaw == null || norekRaw.isBlank()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
+    }
+    String norek = norekRaw.trim();
+    LoanContract loan =
+        loanContractRepository
+            .findByNomorRekeningKredit(norek)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Nomor rekening kredit tidak ditemukan atau belum aktif."));
+    if (LoanContractStatus.PAID_OFF.equals(loan.getStatus())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Kredit sudah lunas");
+    }
+    if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
+    }
+    return loan;
+  }
+
+  private ContractBalance requireBalance(Long loanContractId) {
+    return balanceRepository
+        .findById(loanContractId)
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.CONFLICT,
+                    "Saldo titipan belum tersedia untuk kredit ini (belum aktif?)."));
+  }
+
+  private PelunasanDipercepatSettings requireSettings() {
+    return pelunasanSettingsRepository
+        .findById(PELUNASAN_SINGLETON)
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.CONFLICT, "Pengaturan pelunasan dipercepat belum di-seed."));
+  }
+
+  private LocalDate systemDate() {
+    return LocalDate.now(ZONE);
+  }
+
+  private TellerPelunasanPreviewResponse toPreview(
+      LoanContract loan,
+      ContractBalance balance,
+      PelunasanDipercepatSettings settings,
+      EarlyPayoffCalculator.Result calc) {
+    Debitur debtor = debiturRepository.findById(loan.getDebtorId()).orElse(null);
+    List<TellerPelunasanLineResponse> lines =
+        calc.lines().stream()
+            .map(
+                l ->
+                    new TellerPelunasanLineResponse(
+                        l.scheduleId(),
+                        l.noAngsuran(),
+                        l.tglJatuhTempo(),
+                        l.status(),
+                        l.pokokJadwal(),
+                        l.bungaJadwal(),
+                        l.dendaJadwal(),
+                        l.pokokHitung(),
+                        l.bungaHitung(),
+                        l.dendaHitung(),
+                        l.catatanBunga()))
+            .toList();
+    return new TellerPelunasanPreviewResponse(
+        loan.getId(),
+        loan.getNomorRekeningKredit(),
+        loan.getNomorKontrak(),
+        loan.getNoReferensiInternal(),
+        loan.getDebtorId(),
+        debtor == null ? null : debtor.getCif(),
+        debtor == null ? null : debtor.getNamaLengkap(),
+        loan.getStatus(),
+        balance.getSaldoTitipan(),
+        calc.tanggalSistem(),
+        calc.modeBunga(),
+        settings.getPenaltyPctDefault(),
+        calc.penaltyPct(),
+        calc.cutoffJto(),
+        calc.n(),
+        calc.N(),
+        calc.pokokComponent(),
+        calc.bungaComponent(),
+        calc.dasarPenalty(),
+        calc.penaltyAmount(),
+        calc.dendaComponent(),
+        calc.total(),
+        balance.getSaldoTitipan().compareTo(calc.total()) >= 0,
+        lines);
+  }
+
+  private TellerEarlyPayoffResponse toResponse(TellerEarlyPayoff ep, BigDecimal saldoTitipan) {
+    return new TellerEarlyPayoffResponse(
+        ep.getId(),
+        ep.getLoanContractId(),
+        ep.getNomorRekeningKredit(),
+        ep.getModeBunga(),
+        ep.getPenaltyPct(),
+        ep.getPokokComponent(),
+        ep.getBungaComponent(),
+        ep.getDasarPenalty(),
+        ep.getPenaltyAmount(),
+        ep.getDendaComponent(),
+        ep.getTotal(),
+        ep.getSaldoTitipanSaatAju(),
+        ep.getTanggalSistem(),
+        ep.getStatus(),
+        ep.getOtorisasiRequestId(),
+        saldoTitipan,
+        ep.getCreatedAt());
+  }
+
+  private OtorisasiRequestResponse toRequestResponse(OtorisasiRequest r) {
+    return new OtorisasiRequestResponse(
+        r.getId(),
+        r.getJenis(),
+        r.getStatus(),
+        r.getJalur(),
+        r.getLoanContractId(),
+        r.getUserPengajuId(),
+        r.getAssigneeUserId(),
+        r.getKeterangan(),
+        r.getCreatedAt(),
+        r.getDecidedAt());
+  }
+}

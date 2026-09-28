@@ -163,3 +163,105 @@ export async function createReversal(payload: {
   }
   return body as unknown as TellerReversalMutation
 }
+
+export type TellerPelunasanLine = {
+  scheduleId: number
+  noAngsuran: number
+  tglJatuhTempo: string
+  status: string
+  pokokJadwal: number
+  bungaJadwal: number
+  dendaJadwal: number
+  pokokHitung: number
+  bungaHitung: number
+  dendaHitung: number
+  catatanBunga: string
+}
+
+export type TellerPelunasanPreview = {
+  loanContractId: number
+  nomorRekeningKredit: string
+  nomorKontrak: string | null
+  noReferensiInternal: string
+  debtorId: number
+  debtorCif: string | null
+  debtorNama: string | null
+  loanStatus: string
+  saldoTitipan: number
+  tanggalSistem: string
+  modeBunga: string
+  penaltyPctDefault: number
+  penaltyPct: number
+  cutoffJto: string | null
+  n: number | null
+  N: number | null
+  pokokComponent: number
+  bungaComponent: number
+  dasarPenalty: number
+  penaltyAmount: number
+  dendaComponent: number
+  total: number
+  saldoCukup: boolean
+  jadwal: TellerPelunasanLine[]
+}
+
+export type TellerEarlyPayoff = {
+  id: number
+  loanContractId: number
+  nomorRekeningKredit: string
+  modeBunga: string
+  penaltyPct: number
+  pokokComponent: number
+  bungaComponent: number
+  dasarPenalty: number
+  penaltyAmount: number
+  dendaComponent: number
+  total: number
+  saldoTitipanSaatAju: number
+  tanggalSistem: string
+  status: string
+  otorisasiRequestId: number | null
+  saldoTitipan: number | null
+  createdAt: string
+}
+
+export type TellerPelunasanMutation = {
+  message: string
+  status: 'POSTED' | 'MENUNGGU_OTOR' | string
+  earlyPayoff: TellerEarlyPayoff | null
+  otorisasiRequest: TellerSetoranMutation['otorisasiRequest']
+}
+
+export async function previewPelunasan(
+  norek: string,
+  penaltyPct?: number,
+): Promise<TellerPelunasanPreview> {
+  const qs = new URLSearchParams({ norek })
+  if (penaltyPct != null) qs.set('penaltyPct', String(penaltyPct))
+  const response = await fetch(`/api/teller/pelunasan/preview?${qs}`, { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal hitung pelunasan')
+  }
+  return body as unknown as TellerPelunasanPreview
+}
+
+export async function createPelunasan(payload: {
+  nomorRekeningKredit: string
+  penaltyPct: number
+  assigneeUserId: number
+  jalur: 'REMOTE' | 'MEJA'
+  password?: string
+}): Promise<TellerPelunasanMutation> {
+  const response = await fetch('/api/teller/pelunasan', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mengajukan pelunasan')
+  }
+  return body as unknown as TellerPelunasanMutation
+}

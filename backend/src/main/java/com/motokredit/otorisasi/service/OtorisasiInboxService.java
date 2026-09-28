@@ -22,6 +22,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
+import com.motokredit.teller.service.TellerPelunasanService;
 import com.motokredit.teller.service.TellerReversalService;
 import com.motokredit.teller.service.TellerSetoranService;
 import java.time.Instant;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Phase 3.2.3 — Inbox/Outbox + putusan assignee Setuju/Tolak/Revisi.
  * Setuju dropping → aktivasi ACTIVE. Setuju OTOR_TELLER → POST setoran + saldo (4A.2).
  * Setuju OTOR_REVERSAL → deposit REVERSED + saldo turun (4A.3).
+ * Setuju OTOR_PELUNASAN_DIPERCEPAT → potong titipan + PAID_OFF (4A.4).
  */
 @Service
 public class OtorisasiInboxService {
@@ -49,6 +51,7 @@ public class OtorisasiInboxService {
   private final DroppingAktivasiHook aktivasiHook;
   private final TellerSetoranService tellerSetoranService;
   private final TellerReversalService tellerReversalService;
+  private final TellerPelunasanService tellerPelunasanService;
 
   public OtorisasiInboxService(
       OtorisasiRequestRepository requestRepository,
@@ -60,7 +63,8 @@ public class OtorisasiInboxService {
       MasterKreditPpkaService ppkaService,
       DroppingAktivasiHook aktivasiHook,
       TellerSetoranService tellerSetoranService,
-      TellerReversalService tellerReversalService) {
+      TellerReversalService tellerReversalService,
+      TellerPelunasanService tellerPelunasanService) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.loanContractRepository = loanContractRepository;
@@ -71,6 +75,7 @@ public class OtorisasiInboxService {
     this.aktivasiHook = aktivasiHook;
     this.tellerSetoranService = tellerSetoranService;
     this.tellerReversalService = tellerReversalService;
+    this.tellerPelunasanService = tellerPelunasanService;
   }
 
   @Transactional(readOnly = true)
@@ -190,6 +195,18 @@ public class OtorisasiInboxService {
           null);
     }
 
+    if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
+      var payoff = tellerPelunasanService.applyOtorSetuju(req);
+      LoanContract lunas =
+          loanContractRepository.findById(payoff.loanContractId()).orElse(loan);
+      return new OtorisasiMutationResponse(
+          "Otorisasi pelunasan disetujui. Kredit lunas (PAID_OFF); saldo titipan dipotong.",
+          toRequestResponse(req),
+          lunas != null ? lunas.getStatus() : LoanContractStatus.PAID_OFF,
+          lunas != null ? lunas.getNomorKontrak() : null,
+          payoff.nomorRekeningKredit());
+    }
+
     return new OtorisasiMutationResponse(
         "Otorisasi disetujui.",
         toRequestResponse(req),
@@ -235,6 +252,14 @@ public class OtorisasiInboxService {
           loan != null ? loan.getStatus() : null);
     }
 
+    if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
+      tellerPelunasanService.applyOtorTolak(req);
+      return new OtorisasiMutationResponse(
+          "Otorisasi pelunasan ditolak. Kredit tetap ACTIVE.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null);
+    }
+
     return new OtorisasiMutationResponse(
         "Otorisasi ditolak.",
         toRequestResponse(req),
@@ -276,6 +301,14 @@ public class OtorisasiInboxService {
       tellerReversalService.applyOtorRevisi(req);
       return new OtorisasiMutationResponse(
           "Otorisasi minta revisi. Form reversal dapat diajukan ulang.",
+          toRequestResponse(req),
+          loan != null ? loan.getStatus() : null);
+    }
+
+    if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
+      tellerPelunasanService.applyOtorRevisi(req);
+      return new OtorisasiMutationResponse(
+          "Otorisasi minta revisi. Form pelunasan dapat diajukan ulang (penalty boleh diubah).",
           toRequestResponse(req),
           loan != null ? loan.getStatus() : null);
     }
