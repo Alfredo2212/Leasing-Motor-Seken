@@ -21,6 +21,31 @@ export type MasterKreditPpka = {
   updatedAt: string
 }
 
+export type MasterTellerUserOption = {
+  id: number
+  username: string
+  fullName: string
+  active: boolean
+}
+
+export type MasterTellerMappingItem = {
+  mappingCode: string
+  label: string
+  coaDebitId: number | null
+  coaDebitLabel: string | null
+  coaCreditId: number | null
+  coaCreditLabel: string | null
+  lengkap: boolean
+}
+
+export type MasterTellerMapping = {
+  userId: number
+  username: string
+  fullName: string
+  mappings: MasterTellerMappingItem[]
+  updatedAt: string
+}
+
 type MessageBody = { message?: string }
 
 async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
@@ -48,13 +73,34 @@ export async function listCoaLeaves(): Promise<CoaNode[]> {
   return apiList('/api/master/coa/leaves')
 }
 
-export async function getMasterTellerStub(): Promise<{ message: string; status: string }> {
-  const response = await fetch('/api/master/teller', { credentials: 'include' })
+export async function listMasterTellerUsers(): Promise<MasterTellerUserOption[]> {
+  return apiList('/api/master/teller/users')
+}
+
+export async function getMasterTellerMapping(userId: number): Promise<MasterTellerMapping> {
+  const response = await fetch(`/api/master/teller/${userId}`, { credentials: 'include' })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat Master Teller')
+    throw new Error((body.message as string) ?? 'Gagal memuat mapping Master Teller')
   }
-  return body as { message: string; status: string }
+  return body as unknown as MasterTellerMapping
+}
+
+export async function updateMasterTellerMapping(
+  userId: number,
+  mappings: { mappingCode: string; coaDebitId: number | null; coaCreditId: number | null }[],
+): Promise<{ message: string; mapping: MasterTellerMapping }> {
+  const response = await fetch(`/api/master/teller/${userId}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mappings }),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan mapping Master Teller')
+  }
+  return body as unknown as { message: string; mapping: MasterTellerMapping }
 }
 
 export async function getMasterKreditStub(): Promise<{ message: string; status: string }> {

@@ -46,12 +46,15 @@ public class CoaController {
     return ResponseEntity.ok(coaService.listAll());
   }
 
-  /** Leaf untuk dropdown mapping (Master COA / Master Kredit). */
+  /** Leaf untuk dropdown mapping (Master COA / Master Kredit / Master Teller). */
   @GetMapping("/coa/leaves")
   public ResponseEntity<List<CoaNodeResponse>> leaves(
       @AuthenticationPrincipal AppUserDetails principal) {
     menuAccessService.requireAnyMenu(
-        principal.getUser(), MenuCodes.MASTER_COA, MenuCodes.MASTER_KREDIT);
+        principal.getUser(),
+        MenuCodes.MASTER_COA,
+        MenuCodes.MASTER_KREDIT,
+        MenuCodes.MASTER_TELLER);
     return ResponseEntity.ok(coaService.listLeaves());
   }
 
@@ -76,19 +79,10 @@ public class CoaController {
     return ResponseEntity.ok(new MessageResponse("COA berhasil dihapus."));
   }
 
-  /** Stub Master Teller — mapping penuh Module 6. */
-  @GetMapping("/teller")
-  public ResponseEntity<Map<String, String>> stubTeller(
-      @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_TELLER);
-    return ResponseEntity.ok(Map.of(
-        "message", "Segera dilengkapi di Module 6",
-        "status", "STUB"));
-  }
-
   /**
    * Stub Master Kredit jenis biaya — Pair 1/2 = Module 6.
    * Mapping PPKA 3 leaf sudah live di {@code /api/master/kredit/ppka}.
+   * Master Teller live: {@code /api/master/teller/{userId}} (Section 4A.1.2 pull-forward).
    */
   @GetMapping("/kredit-mapping")
   public ResponseEntity<Map<String, String>> stubKredit(

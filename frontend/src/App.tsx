@@ -21,6 +21,7 @@ import { ProdukPage } from './pages/ProdukPage'
 import { PusatPage } from './pages/PusatPage'
 import { SettingAliasRedirect } from './pages/SettingAliasRedirect'
 import { StubPage } from './pages/StubPage'
+import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { UsersPage } from './pages/UsersPage'
 
 function App() {
@@ -168,11 +169,20 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/teller/setoran"
+                element={
+                  <RequireMenu>
+                    <TellerSetoranPage />
+                  </RequireMenu>
+                }
+              />
               <Route path="/stub/nasabah" element={<Navigate to="/proses/nasabah" replace />} />
               <Route path="/stub/kredit" element={<Navigate to="/proses/kredit" replace />} />
               <Route path="/stub/dropping" element={<Navigate to="/proses/dropping" replace />} />
               <Route path="/stub/otorisasi" element={<Navigate to="/proses/otorisasi" replace />} />
               <Route path="/stub/agunan" element={<Navigate to="/proses/agunan" replace />} />
+              <Route path="/stub/teller-setoran" element={<Navigate to="/teller/setoran" replace />} />
               <Route
                 path="/stub/:name"
                 element={

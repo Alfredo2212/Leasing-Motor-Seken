@@ -44,7 +44,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
   if (can('MASTER_KREDIT')) masterChildren.push({ key: '/master/kredit', label: 'Master Kredit' })
 
   const tellerChildren: MenuItem[] = []
-  if (can('TELLER_SETORAN')) tellerChildren.push({ key: '/stub/teller-setoran', label: 'Setoran' })
+  if (can('TELLER_SETORAN')) tellerChildren.push({ key: '/teller/setoran', label: 'Setoran' })
   if (can('TELLER_REVERSAL')) tellerChildren.push({ key: '/stub/teller-reversal', label: 'Reversal' })
   if (can('TELLER_PELUNASAN_DIPERCEPAT')) {
     tellerChildren.push({ key: '/stub/teller-pelunasan', label: 'Pelunasan Dipercepat' })

@@ -13,6 +13,8 @@ public interface LoanContractRepository extends JpaRepository<LoanContract, Long
 
   Optional<LoanContract> findByNoReferensiInternal(String noReferensiInternal);
 
+  Optional<LoanContract> findByNomorRekeningKredit(String nomorRekeningKredit);
+
   /**
    * Lookup untuk form Agunan (Section 3.4). Semua status (termasuk DRAFT / DITOLAK).
    * q cocok No. Ref / nomor kontrak / rekening / CIF / nama nasabah.
