@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Entity kanonik Nasabah (label UI). Module 3 FK: {@code debitur_id → debitur.id}.
+ * Entity kanonik Nasabah (label UI). Module 3 FK: {@code loan_contracts.debtor_id → debitur.id}.
  * Jangan buat tabel {@code nasabah} paralel.
  */
 @Entity

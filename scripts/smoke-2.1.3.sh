@@ -160,8 +160,8 @@ fi
 
 echo
 echo "Checklist Module 3:"
-echo "  [ ] Form kredit: lookupDebitur({ q, aktifOnly: true }) → pilih id sebagai debiturId"
-echo "  [ ] FK kolom: debitur_id → debitur(id) — jangan buat tabel nasabah"
+echo "  [ ] Form kredit: lookupDebitur({ q, aktifOnly: true }) → pilih id sebagai debtorId"
+echo "  [ ] FK kolom: debtor_id → debitur(id) (ikut blueprint) — jangan buat tabel nasabah"
 echo "  [ ] User hanya menu KREDIT (tanpa NASABAH) tetap bisa lookup + GET detail"
 echo
 echo "== Ringkasan Smoke 2.1.3: PASS=$pass FAIL=$fail =="
