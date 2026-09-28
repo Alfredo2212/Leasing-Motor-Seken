@@ -21,5 +21,14 @@ public interface AgunanRepository extends JpaRepository<Agunan, Long> {
       """)
   BigDecimal sumNilaiTaksasiByLoan(@Param("loanId") Long loanId);
 
+  /** Jumlah agunan linked dengan nilai_taksasi terisi (bukan null). */
+  @Query("""
+      SELECT COUNT(a)
+      FROM Agunan a
+      WHERE a.loanContractId = :loanId
+        AND a.nilaiTaksasi IS NOT NULL
+      """)
+  long countWithValidTaksasi(@Param("loanId") Long loanId);
+
   long countByLoanContractId(Long loanContractId);
 }

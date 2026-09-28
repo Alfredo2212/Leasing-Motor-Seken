@@ -27,8 +27,8 @@ import org.springframework.stereotype.Service;
  *
  * <p>§5.8 B5 / §13.2: +1 / wadah / pour + accrue n×delta (akumulasi, bukan timpa). Snapshot
  * thresh/mode denda dari {@code contract_balances}. Mode JTO + hari libur = global live.
- * PPKA + snapshot angsuran = Section 4B.5 (skip). Tanpa tabel audit baru — sumber kebenaran =
- * {@code installment_schedules} + {@code loan_contracts.kol_saat_ini}.
+ * Tanpa tabel audit baru — sumber kebenaran = {@code installment_schedules} +
+ * {@code loan_contracts.kol_saat_ini}. PPKA + snapshot = langkah (5)+(6) di service terpisah.
  */
 @Service
 public class TunggakDendaKolService {

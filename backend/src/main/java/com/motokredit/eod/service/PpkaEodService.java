@@ -1,0 +1,201 @@
+package com.motokredit.eod.service;
+
+import com.motokredit.agunan.repo.AgunanRepository;
+import com.motokredit.common.web.ApiException;
+import com.motokredit.eod.domain.EodPpkaStubJournal;
+import com.motokredit.eod.repo.EodPpkaStubJournalRepository;
+import com.motokredit.loan.domain.ContractBalance;
+import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.repo.ContractBalanceRepository;
+import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
+import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
+import com.motokredit.master.kredit.service.MasterKreditPpkaService;
+import com.motokredit.master.parameter.domain.Kolektibilitas;
+import com.motokredit.master.parameter.repo.KolektibilitasRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+/**
+ * Section 4B.5 — Langkah (5) PPKA di dalam EOD (§5.11 / §13.6).
+ *
+ * <p>Domain-only: update {@code saldo_ppka_tercatat}; stub jurnal jika delta ≠ 0. Jurnal GL =
+ * Phase 6. Satu kontrak gagal → seluruh EOD gagal.
+ */
+@Service
+public class PpkaEodService {
+
+  public static final String MSG_TAKSASI =
+      "Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan";
+
+  private static final BigDecimal HAIRCUT_FACTOR = new BigDecimal("0.80");
+  private static final short KOL_DEFAULT = 1;
+
+  private final LoanContractRepository loanContractRepository;
+  private final ContractBalanceRepository balanceRepository;
+  private final KolektibilitasRepository kolekRepository;
+  private final AgunanRepository agunanRepository;
+  private final MasterKreditPpkaService ppkaService;
+  private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
+  private final EodPpkaStubJournalRepository stubJournalRepository;
+
+  public PpkaEodService(
+      LoanContractRepository loanContractRepository,
+      ContractBalanceRepository balanceRepository,
+      KolektibilitasRepository kolekRepository,
+      AgunanRepository agunanRepository,
+      MasterKreditPpkaService ppkaService,
+      MasterKreditPpkaCoaRepository ppkaCoaRepository,
+      EodPpkaStubJournalRepository stubJournalRepository) {
+    this.loanContractRepository = loanContractRepository;
+    this.balanceRepository = balanceRepository;
+    this.kolekRepository = kolekRepository;
+    this.agunanRepository = agunanRepository;
+    this.ppkaService = ppkaService;
+    this.ppkaCoaRepository = ppkaCoaRepository;
+    this.stubJournalRepository = stubJournalRepository;
+  }
+
+  public record Result(
+      int contractsProcessed, int journalsWritten, BigDecimal totalAbsDelta, List<EodPpkaStubJournal> pending) {
+
+    public String stepsToken() {
+      return "PPKA=OK contracts="
+          + contractsProcessed
+          + " journals="
+          + journalsWritten
+          + " absDelta="
+          + totalAbsDelta.toPlainString();
+    }
+  }
+
+  public Result run(LocalDate businessDate) {
+    ppkaService.requireCompleteForDropping();
+    MasterKreditPpkaCoa mapping =
+        ppkaCoaRepository
+            .findById(MasterKreditPpkaCoa.SINGLETON_ID)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.INTERNAL_SERVER_ERROR, "Mapping PPKA belum diinisialisasi."));
+
+    List<EodPpkaStubJournal> pending = new ArrayList<>();
+    BigDecimal totalAbs = BigDecimal.ZERO;
+    int processed = 0;
+
+    List<LoanContract> active =
+        loanContractRepository.findByStatusOrderByIdAsc(LoanContractStatus.ACTIVE);
+
+    for (LoanContract loan : active) {
+      short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
+      BigDecimal baki = resolveBaki(loan.getId());
+      BigDecimal pct = resolvePpkaPct(kol);
+
+      BigDecimal sigmaT = null;
+      BigDecimal target;
+      if (kol >= 3) {
+        if (agunanRepository.countWithValidTaksasi(loan.getId()) <= 0) {
+          throw new ApiException(HttpStatus.BAD_REQUEST, MSG_TAKSASI);
+        }
+        sigmaT = nz(agunanRepository.sumNilaiTaksasiByLoan(loan.getId()));
+        BigDecimal haircut = sigmaT.multiply(HAIRCUT_FACTOR);
+        if (haircut.compareTo(baki) >= 0) {
+          target = BigDecimal.ZERO;
+        } else {
+          target =
+              baki.subtract(haircut)
+                  .multiply(pct)
+                  .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+        }
+      } else {
+        // KOL 1–2
+        target = baki.multiply(pct).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+      }
+
+      BigDecimal saldo = nz(loan.getSaldoPpkaTercatat());
+      BigDecimal delta = target.subtract(saldo);
+      processed++;
+
+      if (delta.compareTo(BigDecimal.ZERO) == 0) {
+        continue;
+      }
+
+      EodPpkaStubJournal stub = new EodPpkaStubJournal();
+      stub.setBusinessDate(businessDate);
+      stub.setLoanContractId(loan.getId());
+      stub.setKolSaatItu(kol);
+      stub.setBakiDebet(baki);
+      stub.setPpkaPct(pct);
+      stub.setSigmaTaksasi(sigmaT);
+      stub.setTargetPpka(target);
+      stub.setSaldoSebelum(saldo);
+      stub.setDelta(delta);
+
+      if (delta.compareTo(BigDecimal.ZERO) > 0) {
+        // tambah: Dr Beban / Cr Aset
+        stub.setJenis(EodPpkaStubJournal.JENIS_FORM);
+        stub.setCoaDebetId(mapping.getCoaBebanPencadanganId());
+        stub.setCoaKreditId(mapping.getCoaAsetPencadanganId());
+      } else {
+        // pemulihan: Dr Aset / Cr Pendapatan Pemulihan
+        stub.setJenis(EodPpkaStubJournal.JENIS_ADJUST);
+        stub.setCoaDebetId(mapping.getCoaAsetPencadanganId());
+        stub.setCoaKreditId(mapping.getCoaPendapatanPemulihanId());
+      }
+
+      pending.add(stub);
+      totalAbs = totalAbs.add(delta.abs());
+
+      loan.setSaldoPpkaTercatat(target);
+      loan.touchUpdatedAt();
+      loanContractRepository.save(loan);
+    }
+
+    return new Result(processed, pending.size(), totalAbs, pending);
+  }
+
+  public void persistJournals(Long eodRunId, Result result) {
+    if (result == null || result.pending() == null || result.pending().isEmpty()) {
+      return;
+    }
+    for (EodPpkaStubJournal j : result.pending()) {
+      j.setEodRunId(eodRunId);
+    }
+    stubJournalRepository.saveAll(result.pending());
+  }
+
+  private BigDecimal resolveBaki(Long loanId) {
+    return balanceRepository
+        .findById(loanId)
+        .map(ContractBalance::getSaldoBerjalan)
+        .map(PpkaEodService::nz)
+        .orElse(BigDecimal.ZERO);
+  }
+
+  private BigDecimal resolvePpkaPct(short kol) {
+    Kolektibilitas k =
+        kolekRepository
+            .findById(kol)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Master kolektibilitas KOL " + kol + " belum di-seed."));
+    if (k.getPpkaPct() == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "PPKA % KOL " + kol + " belum diatur di Master Parameter Kolektibilitas.");
+    }
+    return k.getPpkaPct();
+  }
+
+  private static BigDecimal nz(BigDecimal v) {
+    return v == null ? BigDecimal.ZERO : v;
+  }
+}
