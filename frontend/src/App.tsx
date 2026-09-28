@@ -10,6 +10,7 @@ import { LoginPage } from './pages/LoginPage'
 import { MasterKreditPage } from './pages/MasterKreditPage'
 import { MasterTellerPage } from './pages/MasterTellerPage'
 import { KreditPage } from './pages/KreditPage'
+import { AgunanPage } from './pages/AgunanPage'
 import { NasabahPage } from './pages/NasabahPage'
 import { DroppingPage } from './pages/DroppingPage'
 import { OtorisasiPage } from './pages/OtorisasiPage'
@@ -159,10 +160,19 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/proses/agunan"
+                element={
+                  <RequireMenu>
+                    <AgunanPage />
+                  </RequireMenu>
+                }
+              />
               <Route path="/stub/nasabah" element={<Navigate to="/proses/nasabah" replace />} />
               <Route path="/stub/kredit" element={<Navigate to="/proses/kredit" replace />} />
               <Route path="/stub/dropping" element={<Navigate to="/proses/dropping" replace />} />
               <Route path="/stub/otorisasi" element={<Navigate to="/proses/otorisasi" replace />} />
+              <Route path="/stub/agunan" element={<Navigate to="/proses/agunan" replace />} />
               <Route
                 path="/stub/:name"
                 element={

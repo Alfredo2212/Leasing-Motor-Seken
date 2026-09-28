@@ -1,5 +1,6 @@
 package com.motokredit.loan.service;
 
+import com.motokredit.agunan.service.AgunanService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
@@ -13,6 +14,7 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.web.dto.ActivationStubJournalItemResponse;
 import com.motokredit.loan.web.dto.CreateLoanContractRequest;
 import com.motokredit.loan.web.dto.InstallmentScheduleItemResponse;
+import com.motokredit.loan.web.dto.LoanAgunanRingkasDto;
 import com.motokredit.loan.web.dto.LoanBiayaStubDto;
 import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
@@ -34,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoanContractService {
 
   private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
+  private static final BigDecimal LTV_WARN_THRESHOLD = new BigDecimal("90");
 
   private final LoanContractRepository loanContractRepository;
   private final LoanContractBiayaRepository biayaRepository;
@@ -41,6 +44,7 @@ public class LoanContractService {
   private final ActivationStubJournalRepository stubJournalRepository;
   private final DebiturRepository debiturRepository;
   private final ProductRepository productRepository;
+  private final AgunanService agunanService;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -51,13 +55,15 @@ public class LoanContractService {
       InstallmentScheduleRepository scheduleRepository,
       ActivationStubJournalRepository stubJournalRepository,
       DebiturRepository debiturRepository,
-      ProductRepository productRepository) {
+      ProductRepository productRepository,
+      AgunanService agunanService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
     this.stubJournalRepository = stubJournalRepository;
     this.debiturRepository = debiturRepository;
     this.productRepository = productRepository;
+    this.agunanService = agunanService;
   }
 
   @Transactional(readOnly = true)
@@ -65,6 +71,13 @@ public class LoanContractService {
     return loanContractRepository.findAllByOrderByCreatedAtDesc().stream()
         .map(this::toListItem)
         .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<LoanContractListItemResponse> lookup(String q) {
+    String trimmed = q == null ? "" : q.trim();
+    boolean qBlank = trimmed.isEmpty();
+    return loanContractRepository.lookup(trimmed, qBlank).stream().map(this::toListItem).toList();
   }
 
   @Transactional(readOnly = true)
@@ -333,6 +346,10 @@ public class LoanContractService {
         biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId()).stream()
             .map(b -> new LoanBiayaStubDto(b.getNama(), b.getNominal()))
             .toList();
+    List<LoanAgunanRingkasDto> agunan = agunanService.listRingkasByLoan(loan.getId());
+    BigDecimal ltv = agunanService.computeLtvPercent(loan.getId(), loan.getPlafon());
+    Boolean ltvOver90 =
+        ltv == null ? null : ltv.compareTo(LTV_WARN_THRESHOLD) > 0;
     return new LoanContractResponse(
         loan.getId(),
         loan.getNoReferensiInternal(),
@@ -361,6 +378,9 @@ public class LoanContractService {
         loan.getKolSaatIni(),
         loan.getSaldoPpkaTercatat(),
         biaya,
+        agunan,
+        ltv,
+        ltvOver90,
         loan.getCreatedAt(),
         loan.getUpdatedAt());
   }

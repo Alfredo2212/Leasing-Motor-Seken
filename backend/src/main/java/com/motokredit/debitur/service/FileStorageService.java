@@ -22,11 +22,11 @@ public class FileStorageService {
   private final Path root;
 
   public FileStorageService(FileStorageProperties properties) {
-    this.root = Paths.get(properties.getFileStoragePath()).toAbsolutePath().normalize();
+    this.root = Paths.get(properties.getFileStoragePathNasabah()).toAbsolutePath().normalize();
     try {
       Files.createDirectories(this.root);
     } catch (IOException e) {
-      throw new IllegalStateException("Gagal membuat folder upload: " + this.root, e);
+      throw new IllegalStateException("Gagal membuat folder upload nasabah: " + this.root, e);
     }
   }
 
@@ -36,7 +36,7 @@ public class FileStorageService {
     }
     validateImage(file);
     String ext = extensionOf(file.getOriginalFilename());
-    Path dir = root.resolve("debitur").resolve(cif);
+    Path dir = root.resolve(cif);
     try {
       Files.createDirectories(dir);
       String filename = jenis + "_" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;

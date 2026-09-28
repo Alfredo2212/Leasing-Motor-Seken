@@ -4,10 +4,35 @@ import com.motokredit.loan.domain.LoanContract;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface LoanContractRepository extends JpaRepository<LoanContract, Long> {
 
   List<LoanContract> findAllByOrderByCreatedAtDesc();
 
   Optional<LoanContract> findByNoReferensiInternal(String noReferensiInternal);
+
+  /**
+   * Lookup untuk form Agunan (Section 3.4). Semua status (termasuk DRAFT / DITOLAK).
+   * q cocok No. Ref / nomor kontrak / rekening / CIF / nama nasabah.
+   */
+  @Query("""
+      SELECT l FROM LoanContract l
+      WHERE :qBlank = true
+        OR LOWER(l.noReferensiInternal) LIKE LOWER(CONCAT('%', :q, '%'))
+        OR LOWER(COALESCE(l.nomorKontrak, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+        OR LOWER(COALESCE(l.nomorRekeningKredit, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+        OR EXISTS (
+          SELECT 1 FROM Debitur d
+          WHERE d.id = l.debtorId
+            AND (
+              LOWER(d.cif) LIKE LOWER(CONCAT('%', :q, '%'))
+              OR LOWER(d.namaLengkap) LIKE LOWER(CONCAT('%', :q, '%'))
+              OR LOWER(d.nik) LIKE LOWER(CONCAT('%', :q, '%'))
+            )
+        )
+      ORDER BY l.createdAt DESC
+      """)
+  List<LoanContract> lookup(@Param("q") String q, @Param("qBlank") boolean qBlank);
 }

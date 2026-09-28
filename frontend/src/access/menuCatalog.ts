@@ -57,7 +57,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'KREDIT', path: '/proses/kredit', label: 'Proses Pinjam / Kredit' },
   { code: 'DROPPING', path: '/proses/dropping', label: 'Proses Pinjam / Dropping' },
   { code: 'OTORISASI', path: '/proses/otorisasi', label: 'Proses Pinjam / Otorisasi' },
-  { code: 'AGUNAN', path: '/stub/agunan', label: 'Proses Pinjam / Agunan', stubName: 'agunan' },
+  { code: 'AGUNAN', path: '/proses/agunan', label: 'Proses Pinjam / Agunan' },
   { code: 'JADWAL', path: '/stub/jadwal', label: 'Proses Pinjam / Jadwal Angsuran', stubName: 'jadwal' },
   { code: 'PEMBUKUAN_COA', path: '/pembukuan/coa', label: 'Pembukuan / COA' },
   { code: 'PEMBUKUAN_JURNAL', path: '/stub/jurnal', label: 'Pembukuan / Jurnal', stubName: 'jurnal' },
@@ -130,6 +130,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/proses/otorisasi' || pathname.startsWith('/proses/otorisasi/')) {
     return 'OTORISASI'
+  }
+  if (pathname === '/proses/agunan' || pathname.startsWith('/proses/agunan/')) {
+    return 'AGUNAN'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {

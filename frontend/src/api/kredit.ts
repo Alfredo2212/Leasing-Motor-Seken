@@ -19,6 +19,16 @@ export type KreditListItem = {
   createdAt: string
 }
 
+export type LoanAgunanRingkas = {
+  id: number
+  jenisKendaraan: string | null
+  merk: string | null
+  tipe: string | null
+  nomorPolisi: string | null
+  nilaiTaksasi: number | null
+  jumlahFoto: number
+}
+
 export type Kredit = {
   id: number
   noReferensiInternal: string
@@ -47,6 +57,9 @@ export type Kredit = {
   kolSaatIni: number | null
   saldoPpkaTercatat: number | null
   biaya: LoanBiayaStub[]
+  agunan: LoanAgunanRingkas[]
+  ltvPercent: number | null
+  ltvOver90: boolean | null
   createdAt: string
   updatedAt: string
 }
@@ -84,6 +97,19 @@ export async function listKredit(): Promise<KreditListItem[]> {
   if (!response.ok) {
     const body = await parseJsonSafe(response)
     throw new Error(body.message ?? 'Gagal memuat daftar kredit')
+  }
+  return (await response.json()) as KreditListItem[]
+}
+
+/** Lookup kredit untuk form Agunan — semua status. */
+export async function lookupKredit(q?: string): Promise<KreditListItem[]> {
+  const qs = new URLSearchParams()
+  if (q != null && q.trim() !== '') qs.set('q', q.trim())
+  const url = `/api/kredit/lookup?${qs}`
+  const response = await fetch(url, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal mencari kredit')
   }
   return (await response.json()) as KreditListItem[]
 }

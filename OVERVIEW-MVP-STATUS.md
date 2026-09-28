@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section **3.3** code done; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
+> **Update terakhir:** 28 September 2026 (Section **3.4** code done; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–2; Section 3.1–**3.3** ✅ (Setuju → ACTIVE + jadwal + PPKA + Pair 1 stub); smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 3 — Section 3.4** (Agunan) |
+| Coding / scaffold | ✅ Module 1–2; Section 3.1–**3.4** ✅ (Kredit + otor + aktivasi + agunan); smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 4A — Section 4A.1** (Teller Setoran) |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -227,7 +227,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | — | Blueprint **v0.28** | ✅ | Keputusan terkunci |
 | **1** | Foundation | ✅ | Auth + akses + penomoran + master seed + COA root |
 | **2** | Nasabah | ✅ | CRUD Perorangan saja (**tanpa** agunan) + handoff lookup Module 3 |
-| **3** | Kredit + Otorisasi + Agunan | ❌ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
+| **3** | Kredit + Otorisasi + Agunan | ✅ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
 | **4A** | Teller | ❌ | Setoran + overlimit + reversal + pelunasan → saldo titipan |
 | **4B** | EOD | ❌ | Auto debet + amor JTO + tunggak/kolek + PPKA + snapshot + D+1 |
 | **5** | Collection | ❌ | JTO / Kolek / PTP |
@@ -279,7 +279,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 #### Section 2.1 — CRUD Perorangan ✅
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **2.1.1** ✅ | List + create wizard skeleton (field sesuai blueprint, validasi longgar); CIF auto `00001+`; NIK unik; upload lokal via `FILE_STORAGE_PATH`; wilayah cascade | Create nasabah → muncul di list — `scripts/smoke-2.1.1.sh` |
+| **2.1.1** ✅ | List + create wizard skeleton (field sesuai blueprint, validasi longgar); CIF auto `00001+`; NIK unik; upload lokal via `FILE_STORAGE_PATH_NASABAH`; wilayah cascade | Create nasabah → muncul di list — `scripts/smoke-2.1.1.sh` |
 | **2.1.2** ✅ | Detail / edit / soft-nonaktif (tetap di DB & list) | Edit tersimpan; nonaktif tidak hilang — `scripts/smoke-2.1.2.sh` |
 | **2.1.3** ✅ | **Handoff Module 3:** kontrak naming; `GET /api/debitur/lookup` (q + `aktifOnly`); GET detail boleh menu `KREDIT`; seed wilayah sample 1 rantai cascade | Lookup hanya aktif; wilayah level=1 tidak kosong — `scripts/smoke-2.1.3.sh` |
 
@@ -302,7 +302,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ---
 
-### MODULE 3 — Kredit + Otorisasi + Agunan `[domain]` ❌
+### MODULE 3 — Kredit + Otorisasi + Agunan `[domain]` ✅
 
 #### Section 3.1 — Kredit draft ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
@@ -328,10 +328,12 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 **Keputusan 3.3:** hook `DroppingAktivasiService` menggantikan stub; jurnal = tabel `activation_stub_journals` (opsi A); tanggal sistem sementara `LocalDate.now(Asia/Jakarta)`; seed PPKA% KOL1–5 = 1/5/15/50/100.
 
-#### Section 3.4 — Agunan ❌
+#### Section 3.4 — Agunan ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **3.4.1** | Agunan wajib pilih 1 kredit; 1 kredit : banyak agunan; foto tanpa GPS | Create agunan terikat kredit |
+| **3.4.1** ✅ | Agunan wajib pilih 1 kredit; 1 kredit : banyak agunan; foto tanpa GPS; LTV di overview kredit; storage `FILE_STORAGE_PATH_AGUNAN` | Create agunan terikat kredit — `scripts/smoke-3.4.1.sh` — **skip runtime** (no Docker) |
+
+**Keputusan 3.4.1:** tabel `agunan` + `agunan_foto` (V18); FK `loan_contract_id` wajib; lookup kredit semua status; overview kredit tampil daftar agunan + LTV (peringatan > 90%); edit/hapus agunan = phase berikutnya; path upload dipisah `FILE_STORAGE_PATH_NASABAH` / `FILE_STORAGE_PATH_AGUNAN`.
 
 ---
 
@@ -564,8 +566,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Section **3.3** ✅ (Setuju → ACTIVE + nomor + jadwal + PPKA + Pair 1 stub); smoke DB dilewati (no Docker).  
-**Langkah kamu:** minta *“Kerjakan Section 3.4”* (Agunan wajib pilih 1 kredit).
+**Sekarang:** Section **3.4** ✅ (Agunan 1:N kredit + foto tanpa GPS + LTV overview); smoke DB dilewati (no Docker).  
+**Langkah kamu:** minta *“Kerjakan Section 4A.1”* (Teller Setoran).
 
 ---
 
@@ -573,6 +575,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 3.4 ✅:** V18 `agunan` + `agunan_foto`; wajib `loan_contract_id`; lookup kredit semua status; LTV di overview kredit; FE `/proses/agunan`; path `FILE_STORAGE_PATH_NASABAH` / `FILE_STORAGE_PATH_AGUNAN`; smoke-3.4.1 **runtime skip** → lanjut **Module 4A** |
 | 2026-09-28 | **Section 3.3 ✅:** Setuju → `ACTIVE` + nomor kontrak/rekening + jadwal flat (JT clamp) + snapshot thresh/mode + KOL=1 + PPKA awal + Pair 1 stub jurnal; V17; FE tanggal mulai + nomor di list; smoke-3.3 **runtime skip** → lanjut **Section 3.4** |
 | 2026-09-28 | **Section 3.2 ✅:** 3.2.3 Inbox/Outbox + putusan Tolak→`DITOLAK` / Revisi→draft+`last_otor_keterangan` / Setuju→DISETUJUI defer 3.3; FE `/proses/dropping` + `/proses/otorisasi`; smoke-3.2.3 **runtime skip** → lanjut **Section 3.3** |
 | 2026-09-28 | **Phase 3.2.2 ✅:** V15 `otorisasi_requests` + `otorisasi_snapshots`; Minta → `MENUNGGU_OTORISASI_DROPPING`; Setuju langsung (password login assignee) → `DISETUJUI` + snapshot, aktivasi defer 3.3; cabut → `DRAFT_INPUT`; `DbPendingOtorisasiChecker`; smoke-3.2.2 **runtime skip** → lanjut **3.2.3** |
@@ -581,7 +584,7 @@ Terakhir   Audit / Laporan / KPI
 | 2026-09-28 | **Prep Section 3.1:** FK kredit dikunci `debtor_id` (blueprint); seed produk `PRD-SMOKE` (V11); biaya draft = stub nama+nominal; dropdown master tetap `MASTER_*` (SA punya semua menu) |
 | 2026-09-28 | **Phase 2.1.3** handoff Module 3: overview Module 2 ✅; kontrak naming; lookup `aktifOnly`; GET boleh `KREDIT`; seed wilayah sample; smoke-2.1.3 |
 | 2026-09-28 | **Section 2.1 ✅** Phase 2.1.2 detail/edit/soft-nonaktif + smoke-2.1.2; Module 2 Nasabah selesai → **Module 3** |
-| 2026-09-28 | **Phase 2.1.1** Debitur list+create wizard; CIF `00001+`; NIK unik+pesan CIF; wilayah cascade (seed belakangan); `FILE_STORAGE_PATH`; smoke-2.1.1 |
+| 2026-09-28 | **Phase 2.1.1** Debitur list+create wizard; CIF `00001+`; NIK unik+pesan CIF; wilayah cascade (seed belakangan); `FILE_STORAGE_PATH_NASABAH` (dulu `FILE_STORAGE_PATH`); smoke-2.1.1 |
 | 2026-09-28 | **Section 1.4 ✅** (Penomoran + Pusat/Produk/BankKas + Parameter + COA 5 root + stub Teller/Kredit; smoke 1.4.x / 1.4.sh); posisi → **Module 2 Nasabah** |
 | 2026-09-28 | **Phase 1.4.3 ✅** (Parameter Auto Debet/JTO/Libur/Kolek/Pelunasan + MECE + smoke-1.4.3); lanjut **1.4.4** |
 | 2026-09-28 | **Phase 1.4.2 ✅** (Pusat seed 1 + Produk CRUD + BankKas BANK\|KAS + smoke-1.4.2); lanjut **1.4.3** |

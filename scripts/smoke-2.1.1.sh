@@ -3,7 +3,7 @@
 # Prasyarat:
 #   1) docker compose up -d
 #   2) backend jalan: cd backend && mvn spring-boot:run
-#      (opsional) export FILE_STORAGE_PATH=../data/uploads
+#      (opsional) export FILE_STORAGE_PATH_NASABAH=../data/uploads/nasabah
 # Usage (dari root repo):
 #   chmod +x scripts/smoke-2.1.1.sh && ./scripts/smoke-2.1.1.sh
 
@@ -143,7 +143,7 @@ echo "  [ ] Proses Pinjam → Nasabah: list + tombol Tambah"
 echo "  [ ] Wizard Step 1–4 skeleton; Simpan → muncul di list + CIF"
 echo "  [ ] NIK duplikat → pesan error berisi nomor CIF"
 echo "  [ ] Dropdown wilayah cascade (sample DKI→Jakpus→Gambir dari V10; penuh nasional menyusul)"
-echo "  [ ] FILE_STORAGE_PATH di .env untuk upload foto"
+echo "  [ ] FILE_STORAGE_PATH_NASABAH di .env untuk upload foto"
 echo
 echo "== Ringkasan Smoke 2.1.1: PASS=$pass FAIL=$fail SKIP_DOCKER=$SKIP_DOCKER =="
 if [[ "$fail" -gt 0 ]]; then

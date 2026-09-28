@@ -1,0 +1,25 @@
+package com.motokredit.agunan.web.dto;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+public record CreateAgunanRequest(
+    Long loanContractId,
+    String jenisKendaraan,
+    String merk,
+    String tipe,
+    Integer tahunPembuatan,
+    String nomorPolisi,
+    String nomorMesin,
+    String nomorRangka,
+    String warna,
+    String stnkNomor,
+    LocalDate stnkBerlakuMulai,
+    LocalDate stnkBerlakuSampai,
+    String bpkbAtasNama,
+    String bpkbNomor,
+    LocalDate bpkbTanggalDikeluarkan,
+    String bpkbPemilik,
+    BigDecimal nilaiTaksasi,
+    String keterangan) {}

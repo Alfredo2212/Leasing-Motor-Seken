@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -58,10 +59,24 @@ public class LoanContractController {
     return ResponseEntity.ok(loanContractService.list());
   }
 
+  /**
+   * Picker kredit untuk form Agunan (Section 3.4). Hak: AGUNAN atau KREDIT.
+   * Semua status (termasuk DRAFT / DITOLAK). Query: {@code q} (ref / kontrak / rekening / CIF / nama).
+   */
+  @GetMapping("/lookup")
+  public ResponseEntity<List<LoanContractListItemResponse>> lookup(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) String q) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.AGUNAN, MenuCodes.KREDIT);
+    return ResponseEntity.ok(loanContractService.lookup(q));
+  }
+
   @GetMapping("/{id}")
   public ResponseEntity<LoanContractResponse> get(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.AGUNAN);
     return ResponseEntity.ok(loanContractService.get(id));
   }
 

@@ -41,6 +41,7 @@ management:
     health:
       show-details: never
 
-# Path dari env FILE_STORAGE_PATH (lihat .env.example)
+# Path upload lokal (lihat .env.example) — pisah nasabah vs agunan
 app:
-  file-storage-path: ${FILE_STORAGE_PATH:./data/uploads}
+  file-storage-path-nasabah: ${FILE_STORAGE_PATH_NASABAH:./data/uploads/nasabah}
+  file-storage-path-agunan: ${FILE_STORAGE_PATH_AGUNAN:./data/uploads/agunan}

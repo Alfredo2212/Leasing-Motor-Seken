@@ -5,13 +5,22 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "app")
 public class FileStorageProperties {
 
-  private String fileStoragePath = "./data/uploads";
+  private String fileStoragePathNasabah = "./data/uploads/nasabah";
+  private String fileStoragePathAgunan = "./data/uploads/agunan";
 
-  public String getFileStoragePath() {
-    return fileStoragePath;
+  public String getFileStoragePathNasabah() {
+    return fileStoragePathNasabah;
   }
 
-  public void setFileStoragePath(String fileStoragePath) {
-    this.fileStoragePath = fileStoragePath;
+  public void setFileStoragePathNasabah(String fileStoragePathNasabah) {
+    this.fileStoragePathNasabah = fileStoragePathNasabah;
+  }
+
+  public String getFileStoragePathAgunan() {
+    return fileStoragePathAgunan;
+  }
+
+  public void setFileStoragePathAgunan(String fileStoragePathAgunan) {
+    this.fileStoragePathAgunan = fileStoragePathAgunan;
   }
 }

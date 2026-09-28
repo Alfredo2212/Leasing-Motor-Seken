@@ -23,6 +23,7 @@ import {
   getKredit,
   listKredit,
   updateKredit,
+  type Kredit,
   type KreditListItem,
   type LoanBiayaStub,
 } from '../api/kredit'
@@ -59,6 +60,8 @@ export function KreditPage() {
   const [debtorOptions, setDebtorOptions] = useState<DebiturListItem[]>([])
   const [searchingDebtor, setSearchingDebtor] = useState(false)
   const [form] = Form.useForm<FormValues>()
+  const [detailOpen, setDetailOpen] = useState(false)
+  const [detail, setDetail] = useState<Kredit | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -101,6 +104,15 @@ export function KreditPage() {
     setDebtorOptions([])
     setModalOpen(true)
     void searchDebtor('')
+  }
+
+  const openDetail = async (row: KreditListItem) => {
+    try {
+      setDetail(await getKredit(row.id))
+      setDetailOpen(true)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
+    }
   }
 
   const openEdit = async (row: KreditListItem) => {
@@ -231,6 +243,9 @@ export function KreditPage() {
       key: 'aksi',
       render: (_, row) => (
         <Space>
+          <Button size="small" onClick={() => void openDetail(row)}>
+            Detail
+          </Button>
           <Button size="small" onClick={() => void openEdit(row)} disabled={row.status !== 'DRAFT_INPUT'}>
             Edit
           </Button>
@@ -365,6 +380,102 @@ export function KreditPage() {
             )}
           </Form.List>
         </Form>
+      </Modal>
+
+      <Modal
+        title={
+          detail
+            ? `Overview Kredit — ${detail.noReferensiInternal}`
+            : 'Overview Kredit'
+        }
+        open={detailOpen}
+        onCancel={() => {
+          setDetailOpen(false)
+          setDetail(null)
+        }}
+        footer={[
+          <Button
+            key="close"
+            onClick={() => {
+              setDetailOpen(false)
+              setDetail(null)
+            }}
+          >
+            Tutup
+          </Button>,
+        ]}
+        width={720}
+      >
+        {detail && (
+          <Space direction="vertical" style={{ width: '100%' }} size="middle">
+            <div>
+              <Text strong>Nasabah: </Text>
+              <Text>
+                {detail.debtorCif ?? '-'} — {detail.debtorNama ?? '-'} ({detail.debtorNik ?? '-'})
+              </Text>
+            </div>
+            <div>
+              <Text strong>Status: </Text>
+              <Text>{detail.status}</Text>
+              {detail.nomorKontrak && (
+                <>
+                  {' '}
+                  <Text type="secondary">
+                    | Kontrak {detail.nomorKontrak} | Rek. {detail.nomorRekeningKredit}
+                  </Text>
+                </>
+              )}
+            </div>
+            <div>
+              <Text strong>Plafon: </Text>
+              <Text>
+                {detail.plafon == null ? '-' : detail.plafon.toLocaleString('id-ID')}
+              </Text>
+            </div>
+            <div>
+              <Text strong>LTV: </Text>
+              {detail.ltvPercent == null ? (
+                <Text type="secondary">— (belum ada Σ nilai taksasi agunan)</Text>
+              ) : (
+                <Text type={detail.ltvOver90 ? 'danger' : undefined} strong={!!detail.ltvOver90}>
+                  {detail.ltvPercent.toLocaleString('id-ID')}%
+                  {detail.ltvOver90 ? ' (peringatan > 90%)' : ''}
+                </Text>
+              )}
+            </div>
+            <Title level={5} style={{ marginBottom: 0 }}>
+              Daftar Agunan
+            </Title>
+            <Text type="secondary">Kelola di menu Agunan. Bukan syarat dropping.</Text>
+            <Table
+              size="small"
+              rowKey="id"
+              pagination={false}
+              dataSource={detail.agunan ?? []}
+              locale={{ emptyText: 'Belum ada agunan' }}
+              columns={[
+                {
+                  title: 'Kendaraan',
+                  key: 'k',
+                  render: (_, r) =>
+                    [r.jenisKendaraan, r.merk, r.tipe].filter(Boolean).join(' ') || '-',
+                },
+                {
+                  title: 'No. Polisi',
+                  dataIndex: 'nomorPolisi',
+                  render: (v: string | null) => v ?? '-',
+                },
+                {
+                  title: 'Taksasi',
+                  dataIndex: 'nilaiTaksasi',
+                  render: (v: number | null) =>
+                    v == null ? '-' : v.toLocaleString('id-ID'),
+                },
+                { title: 'Foto', dataIndex: 'jumlahFoto', width: 60 },
+              ]}
+            />
+          </Space>
+        )}
       </Modal>
     </div>
   )

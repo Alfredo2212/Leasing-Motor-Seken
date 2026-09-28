@@ -33,5 +33,8 @@ public record LoanContractResponse(
     Short kolSaatIni,
     BigDecimal saldoPpkaTercatat,
     List<LoanBiayaStubDto> biaya,
+    List<LoanAgunanRingkasDto> agunan,
+    BigDecimal ltvPercent,
+    Boolean ltvOver90,
     Instant createdAt,
     Instant updatedAt) {}
