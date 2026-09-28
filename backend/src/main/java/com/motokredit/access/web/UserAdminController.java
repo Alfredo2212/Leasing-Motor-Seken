@@ -60,7 +60,6 @@ public class UserAdminController {
       Map.entry(MenuCodes.PEMBUKUAN_GL, "Pembukuan / GL"),
       Map.entry(MenuCodes.COLLECTION_JTO, "Collection / JTO"),
       Map.entry(MenuCodes.COLLECTION_KOLEK, "Collection / Kolek"),
-      Map.entry(MenuCodes.COLLECTION_PTP, "Collection / PTP"),
       Map.entry(MenuCodes.LAPORAN, "Segera hadir / Laporan"),
       Map.entry(MenuCodes.NOTIFIKASI, "Segera hadir / Notifikasi"),
       Map.entry(MenuCodes.BANTUAN, "Segera hadir / Bantuan"),

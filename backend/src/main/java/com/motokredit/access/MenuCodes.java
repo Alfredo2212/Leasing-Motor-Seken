@@ -42,6 +42,8 @@ public final class MenuCodes {
 
   public static final String COLLECTION_JTO = "COLLECTION_JTO";
   public static final String COLLECTION_KOLEK = "COLLECTION_KOLEK";
+  /** @deprecated PTP dibatalkan — bayar via Teller; tidak lagi di ASSIGNABLE. */
+  @Deprecated
   public static final String COLLECTION_PTP = "COLLECTION_PTP";
 
   public static final String LAPORAN = "LAPORAN";
@@ -76,7 +78,6 @@ public final class MenuCodes {
       PEMBUKUAN_GL,
       COLLECTION_JTO,
       COLLECTION_KOLEK,
-      COLLECTION_PTP,
       LAPORAN,
       NOTIFIKASI,
       BANTUAN,

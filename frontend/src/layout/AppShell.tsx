@@ -67,7 +67,6 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
   const collectionChildren: MenuItem[] = []
   if (can('COLLECTION_JTO')) collectionChildren.push({ key: '/collection/jto', label: 'JTO' })
   if (can('COLLECTION_KOLEK')) collectionChildren.push({ key: '/collection/kolek', label: 'Kolek' })
-  if (can('COLLECTION_PTP')) collectionChildren.push({ key: '/stub/ptp', label: 'PTP' })
 
   const comingChildren: MenuItem[] = []
   if (can('LAPORAN')) comingChildren.push({ key: '/stub/laporan', label: 'Laporan' })

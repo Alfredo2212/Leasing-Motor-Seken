@@ -37,7 +37,7 @@
 | 11i | Otorisasi — detail di sisi tukang otor | Pixel/layout lengkap 3-tombol **akan diperjelas lagi**. Yang sudah pasti: **semua detail input** (setoran / reversal teller **atau** data drop kredit) harus **jelas terbaca** agar otor bisa cek ulang sebelum putusan |
 | 11j | Otorisasi — Keterangan Otorisasi (UI draft) | Format tampil (hanya **putusan terakhir**): `Keterangan Otorisasi : {Nama} {Aksi} {teks}` — contoh: `Alfredo Revisi Tidak menggunakan sepatu`. Setelah setoran Setuju: “Disetujui oleh…” + keterangan di **detail histori setoran** saja |
 | 12 | Akses | **Menu-based** (tanpa RBAC) + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`, `OTOR_PELUNASAN_DIPERCEPAT`) + **Setting Limit User** (limit teller, limit reversal; SA juga diisi). SA punya semua menu + semua hak; **tidak boleh** nonaktif/hapus |
-| 13 | Collection | **Ada di MVP** — layar kerja **JTO / Kolek / PTP** (bukan laporan PDF). Engine hari tunggak + kolek = **Phase 4B**; layar Collection = **Phase 5**. Detail UI flow JTO menyusul setelah § ini. Peringatan nasabah bermasalah = **nanti** |
+| 13 | Collection | **Ada di MVP** — layar kerja **JTO / Kolek** saja (bukan laporan PDF). **Tanpa PTP** — bayar langsung di Teller. Engine hari tunggak + kolek = **Phase 4B**; layar Collection = **Phase 5**. Peringatan nasabah bermasalah = **nanti** |
 | 14 | Accounting | **Arah MVP ada** (COA / jurnal / GL) — **tanpa laporan keuangan / generate PDF** untuk sekarang. **COA master** = §0 no.50 + **§5.10 / §12.13**. **Mapping Dr/Cr** = **Master Teller** (§0 no.51 / §12.14) + **Master Kredit** (§0 no.52 / §12.15). **Jurnal otomatis** dari mapping + nominal transaksi (§0 no.51b) |
 | 15 | Menu Laporan & home dashboard angka | **Fitur** laporan + **KPI/angka di home** = **ditunda** (termasuk PDF laporan). **Slot sidebar** Laporan / Notifikasi / Log Aktivitas / Bantuan **boleh tampil** ala mockup sebagai **“Segera hadir”** (bukan fitur jalan) |
 | 16 | Audit Trail (modul) | **Paling akhir** — ditunda. Snapshot otorisasi **tetap ada**. Slot menu Log Aktivitas = Segera hadir dulu |
@@ -115,7 +115,7 @@ Untuk sekarang yang penting sistem **bisa jalan** (transaksi operasional).
 
 - **Fitur ditunda:** generate **PDF laporan**, **KPI/angka di home**, modul **Audit Trail** penuh.  
 - **Slot UI mockup** (Laporan, Notifikasi, Log Aktivitas, Bantuan): boleh ada di sidebar → isi **“Segera hadir”**.  
-- **Tetap ada (fitur):** layar operasional Collection (JTO/Kolek/PTP) dan layar kerja accounting (COA/jurnal/GL) tanpa “laporan PDF”.  
+- **Tetap ada (fitur):** layar operasional Collection (JTO/Kolek) dan layar kerja accounting (COA/jurnal/GL) tanpa “laporan PDF”. **Tanpa PTP.**  
 - **Dashboard:** shell + welcome saja (notebook kosong) — **bukan** dashboard angka.
 
 ---
@@ -128,7 +128,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 2. Input **agunan kendaraan** (rekam data + foto) — **boleh nanti / sebelum/sesudah drop**, wajib terkait **tepat satu** kredit; **1 kredit : banyak agunan**  
 3. **Otorisasi** dropping + **snapshot/histori**  
 4. **Jadwal angsuran flat** → **pembayaran + alokasi** → **reversal**  
-5. **Collection** — layar JTO / Kolek / PTP  
+5. **Collection** — layar JTO / Kolek (bayar = Teller; tanpa PTP)  
 6. **Accounting** — event → jurnal → GL (bertahap; **tanpa laporan PDF**)  
 
 **Ditunda:** modul Audit Trail (paling akhir), **fitur** Laporan/PDF, home dashboard **angka**, multi-cabang, hard-validasi field, GPS. Slot menu mockup terkait boleh “Segera hadir”.
@@ -164,7 +164,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
          ▼
   PEMBAYARAN + ALOKASI / REVERSAL
          ├──► ACCOUNTING EVENT → JURNAL → GL (bertahap)
-         └──► COLLECTION — JTO / Kolek / PTP
+         └──► COLLECTION — JTO / Kolek (bayar = Teller)
 ```
 
 **Syarat dropping:** nasabah + data kredit (+ checklist operasional bila dipakai). **Agunan bukan syarat dropping.**
@@ -187,7 +187,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 | Otorisasi | Submenu **Otorisasi** (Inbox/Outbox) + **HAK** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`, `OTOR_PELUNASAN_DIPERCEPAT`) + **Limit User** + window pilih otor (kompak) + popup + **Setuju/Tolak/Revisi** + password + snapshot |
 | Jadwal | Generate & lihat angsuran **flat** |
 | Payment | Penerimaan (setoran), reversal, **pelunasan dipercepat** |
-| Collection | Layar kerja **JTO, Kolek, PTP** |
+| Collection | Layar kerja **JTO, Kolek** (pantau tunggak; tanpa PTP) |
 | Accounting | COA, jurnal, GL (arah otomatis; **tanpa laporan PDF**) |
 
 ### Tidak masuk MVP (sekarang)
@@ -710,11 +710,11 @@ Menu **Teller → Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`) — not
 - **Phase 5** — layar operasional (engine tunggak/kolek = **Phase 4B**).  
 - **JTO** — pantau jatuh tempo / hari tunggak; scope inti: pastikan **hari tunggak** + **KOL kontrak** + denda konsisten dengan EOD. **Detail flow UI JTO = menyusul**.  
 - **Kolek** — tampilan **per kontrak**; KOL = band dari **MAX `hari_tunggak`** antar baris jadwal/laporan angsuran. Drill-down → jadwal angsuran (nanti disebut laporan angsuran setelah berjalan).  
-- **PTP** — janji bayar (tanggal, jumlah, hasil, tindak lanjut) — tetap di scope MVP; detail state machine menyusul.  
+- **PTP** — **tidak ada** di MVP. Nasabah yang mau bayar → langsung **Teller** (setoran / pelunasan). Collection hanya pantau JTO/Kolek.  
 - Bukan generate PDF / aging report (itu slot Laporan, ditunda).  
 - Peringatan nasabah bermasalah = **fitur tambahan nanti**.
 
-Layar ini **tetap tampil** di menu Collection.
+Layar **JTO** dan **Kolek** **tetap tampil** di menu Collection.
 
 ### 5.10 Accounting (tanpa laporan PDF) — COA v0.25 + mapping v0.26 + PPKA v0.27
 
@@ -1063,10 +1063,9 @@ PEMBUKUAN
   ├── COA              ← alias/redirect ke Master → Chart of Account (struktur) — Phase 6
   ├── Jurnal
   └── GL               ← Phase 6
-COLLECTION             ← JTO / Kolek / PTP — Phase 5 (engine 4B)
+COLLECTION             ← JTO / Kolek — Phase 5 (engine 4B); tanpa PTP
   ├── JTO
-  ├── Kolek
-  └── PTP
+  └── Kolek
 LAPORAN                ← Segera hadir (fitur ditunda)
 NOTIFIKASI             ← Segera hadir
 BANTUAN                ← Segera hadir
@@ -1102,7 +1101,7 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Proses Pinjam / Jadwal | Jadwal angsuran | 3–4 | `JADWAL` | Generate di Setuju; lihat jadwal — **bukan** layar setor teller |
 | Pembukuan / COA | Alias struktur COA | 6 | `PEMBUKUAN_COA` | Redirect/alias ke `MASTER_COA` |
 | Pembukuan / Jurnal · GL | Accounting | 6 | `PEMBUKUAN_*` | Jurnal + GL + cek neraca EOD |
-| Collection /* | Collection | 5 | `COLLECTION_*` | JTO / Kolek / PTP — layar kerja |
+| Collection /* | Collection | 5 | `COLLECTION_JTO` / `COLLECTION_KOLEK` | JTO / Kolek — layar kerja (tanpa PTP) |
 | Laporan | — | akhir | `LAPORAN` | Segera hadir |
 | Notifikasi | — | — | `NOTIFIKASI` | Segera hadir |
 | Bantuan | — | — | `BANTUAN` | Segera hadir |
@@ -1137,7 +1136,7 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 | **3** | Kredit + Otorisasi + Agunan | Input kredit **wajib pilih nasabah**; preview jadwal; Ajukan Dropping + **window pilih tukang otor** (Minta Otorisasi / otor langsung + password); popup/Inbox **Setuju/Tolak/Revisi**; Setuju → no. kontrak + **rekening kredit** + jadwal + `ACTIVE`; Tolak → `DITOLAK`; Revisi → draft + Keterangan Otorisasi. **Agunan:** CRUD §12.3 | Setuju/Tolak/Revisi + password; window kompak; drop tanpa agunan OK; nomor + rekening terbentuk |
 | **4A** | Teller + overlimit + reversal + pelunasan | Submenu **Setoran** (`TELLER_SETORAN`): lookup **rekening kredit** + nominal + metode **TUNAI\|TRANSFER** + keterangan wajib + tanggal auto **tanggal sistem** + **saldo titipan** + overlimit `OTOR_TELLER`. Submenu **Reversal** (`TELLER_REVERSAL`): list POSTED tanggal sistem hari ini milik login → reverse penuh + alasan; overlimit `OTOR_REVERSAL`. Submenu **Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`): hitung + **selalu** otor `OTOR_PELUNASAN_DIPERCEPAT` → `PAID_OFF` langsung (§12.8 F / §13.5). Mapping COA = Master Teller (Phase 6); gate **“COA Belum diatur”**. | Setoran/reversal dalam limit → langsung; overlimit → Setuju baru efek saldo titipan; pelunasan → Setuju potong titipan + lunas |
 | **4B** | Auto debet + tunggak + denda + kolek + PPKA (di EOD) | Pengaturan Auto Debet (thresh+mode + snapshot Setuju); **Pengaturan JTO**; **Hari Libur**; **Master Kolek** (band MECE + PPKA% + urutan potong); langkah EOD: auto debet (urutan dari KOL) → tunggak/pour/denda → update KOL → **PPKA** → snapshot → maju tanggal | BEFOREDUE tidak dipotong; JTO hari-H tunggak 0 lalu +1 di EOD; mode wadah libur; denda akumulasi n×delta; KOL dari MAX hari_tunggak; urutan potong global dari kolek; PPKA §5.11/§13.6 |
-| **5** | Collection | Layar JTO / Kolek / PTP | List kontrak + KOL + hari tunggak sesuai data 4B |
+| **5** | Collection | Layar JTO / Kolek (tanpa PTP; bayar = Teller) | List kontrak + KOL + hari tunggak sesuai data 4B |
 | **6** | Accounting (Pembukuan) | **Master → Chart of Account**; **Master Teller** + **Master Kredit** (biaya + **PPKA 3 leaf**); Event → **jurnal otomatis** → GL (**tanpa PDF**); cek neraca EOD `Aset = Kewajiban + Modal`. Sumber dana drop & `AUTO_DEBIT` mapping menyusul | Seed 5 root; leaf di mapping; gate **“COA Belum diatur”**; jurnal happy path setoran/reversal/pelunasan/biaya/**PPKA**; neraca klop |
 | **Kemudian** | Validasi field + multi-cabang + **UI EOD penuh** (multi-close beruntun) | Hard-wajib field; cabang tambahan; UI progress EOD | Menyusul |
 | **Terakhir** | Audit Trail + Laporan/PDF + KPI | Isi slot yang selama ini Segera hadir | Menyusul |
@@ -1790,7 +1789,7 @@ untuk k = 1..n:
 | Pengaturan Auto Debet | 4B | §12.10 (thresh + mode saja) |
 | Pengaturan JTO + Hari Libur | 4B | §12.11 |
 | Master Kolektibilitas | 4B | §12.12 |
-| Collection JTO/Kolek/PTP | 5 | §5.9 |
+| Collection JTO/Kolek (tanpa PTP) | 5 | §5.9 |
 | Event `LOAN_DISBURSED` → jurnal | 6 | §5.10; bukan syarat Setuju |
 
 ---

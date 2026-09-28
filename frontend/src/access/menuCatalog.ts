@@ -25,7 +25,6 @@ export type MenuCode =
   | 'PEMBUKUAN_GL'
   | 'COLLECTION_JTO'
   | 'COLLECTION_KOLEK'
-  | 'COLLECTION_PTP'
   | 'LAPORAN'
   | 'NOTIFIKASI'
   | 'BANTUAN'
@@ -66,7 +65,6 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'PEMBUKUAN_GL', path: '/stub/gl', label: 'Pembukuan / GL', stubName: 'gl' },
   { code: 'COLLECTION_JTO', path: '/collection/jto', label: 'Collection / JTO' },
   { code: 'COLLECTION_KOLEK', path: '/collection/kolek', label: 'Collection / Kolek' },
-  { code: 'COLLECTION_PTP', path: '/stub/ptp', label: 'Collection / PTP', stubName: 'ptp' },
   { code: 'LAPORAN', path: '/stub/laporan', label: 'Segera hadir / Laporan', stubName: 'laporan' },
   { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Segera hadir / Notifikasi', stubName: 'notifikasi' },
   { code: 'BANTUAN', path: '/stub/bantuan', label: 'Segera hadir / Bantuan', stubName: 'bantuan' },
