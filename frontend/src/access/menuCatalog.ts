@@ -64,7 +64,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'PEMBUKUAN_EOD', path: '/pembukuan/eod', label: 'Pembukuan / EOD' },
   { code: 'PEMBUKUAN_JURNAL', path: '/stub/jurnal', label: 'Pembukuan / Jurnal', stubName: 'jurnal' },
   { code: 'PEMBUKUAN_GL', path: '/stub/gl', label: 'Pembukuan / GL', stubName: 'gl' },
-  { code: 'COLLECTION_JTO', path: '/stub/jto', label: 'Collection / JTO', stubName: 'jto' },
+  { code: 'COLLECTION_JTO', path: '/collection/jto', label: 'Collection / JTO' },
   { code: 'COLLECTION_KOLEK', path: '/stub/kolek', label: 'Collection / Kolek', stubName: 'kolek' },
   { code: 'COLLECTION_PTP', path: '/stub/ptp', label: 'Collection / PTP', stubName: 'ptp' },
   { code: 'LAPORAN', path: '/stub/laporan', label: 'Segera hadir / Laporan', stubName: 'laporan' },
@@ -147,6 +147,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/teller/pelunasan' || pathname.startsWith('/teller/pelunasan/')) {
     return 'TELLER_PELUNASAN_DIPERCEPAT'
+  }
+  if (pathname === '/collection/jto' || pathname.startsWith('/collection/jto/')) {
+    return 'COLLECTION_JTO'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {

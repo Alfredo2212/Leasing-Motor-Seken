@@ -65,7 +65,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
   if (can('PEMBUKUAN_GL')) pembukuanChildren.push({ key: '/stub/gl', label: 'GL' })
 
   const collectionChildren: MenuItem[] = []
-  if (can('COLLECTION_JTO')) collectionChildren.push({ key: '/stub/jto', label: 'JTO' })
+  if (can('COLLECTION_JTO')) collectionChildren.push({ key: '/collection/jto', label: 'JTO' })
   if (can('COLLECTION_KOLEK')) collectionChildren.push({ key: '/stub/kolek', label: 'Kolek' })
   if (can('COLLECTION_PTP')) collectionChildren.push({ key: '/stub/ptp', label: 'PTP' })
 

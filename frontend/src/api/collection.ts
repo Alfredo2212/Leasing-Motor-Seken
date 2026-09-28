@@ -1,0 +1,64 @@
+export type JtoListItem = {
+  scheduleId: number
+  loanContractId: number
+  nomorRekeningKredit: string | null
+  nomorKontrak: string | null
+  debtorNama: string
+  noAngsuran: number
+  tglJatuhTempo: string
+  hariTunggak: number
+  sisaPokok: number
+  sisaBunga: number
+  denda: number
+  kolSaatIni: number | null
+  status: string
+}
+
+export type JtoListResponse = {
+  tanggalSistem: string
+  items: JtoListItem[]
+}
+
+export type JtoListParams = {
+  tglFrom?: string
+  tglTo?: string
+  minHariTunggak?: number
+  kol?: number
+}
+
+type MessageBody = { message?: string }
+
+async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
+  try {
+    return await response.json()
+  } catch {
+    return {}
+  }
+}
+
+async function api<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    ...init,
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Permintaan gagal')
+  }
+  return body as T
+}
+
+export async function listJto(params: JtoListParams = {}): Promise<JtoListResponse> {
+  const qs = new URLSearchParams()
+  if (params.tglFrom) qs.set('tglFrom', params.tglFrom)
+  if (params.tglTo) qs.set('tglTo', params.tglTo)
+  if (params.minHariTunggak != null && !Number.isNaN(params.minHariTunggak)) {
+    qs.set('minHariTunggak', String(params.minHariTunggak))
+  }
+  if (params.kol != null && !Number.isNaN(params.kol)) {
+    qs.set('kol', String(params.kol))
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return api(`/api/collection/jto${suffix}`)
+}
