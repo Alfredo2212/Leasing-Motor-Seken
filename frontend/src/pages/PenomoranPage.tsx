@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react'
+import { Alert, Button, Form, Input, Space, Typography, message } from 'antd'
+import { getPenomoran, updatePenomoran, type PenomoranSettings } from '../api/penomoran'
+
+const { Title, Text } = Typography
+
+type FormValues = {
+  kodeTengahKontrak: string
+  prefixRekening: string
+}
+
+export function PenomoranPage() {
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [data, setData] = useState<PenomoranSettings | null>(null)
+  const [form] = Form.useForm<FormValues>()
+
+  const kode = Form.useWatch('kodeTengahKontrak', form) ?? ''
+  const prefix = Form.useWatch('prefixRekening', form) ?? ''
+  const year = new Date().getFullYear()
+  const previewKontrak = `0001/${kode || '{KODE}'}/${year}`
+  const previewRekening = `${prefix || '{PREFIX}'}00001`
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const settings = await getPenomoran()
+      setData(settings)
+      form.setFieldsValue({
+        kodeTengahKontrak: settings.kodeTengahKontrak,
+        prefixRekening: settings.prefixRekening,
+      })
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat penomoran')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const onFinish = async (values: FormValues) => {
+    setSaving(true)
+    try {
+      const result = await updatePenomoran({
+        kodeTengahKontrak: values.kodeTengahKontrak.trim(),
+        prefixRekening: values.prefixRekening.trim(),
+      })
+      setData(result.penomoran)
+      form.setFieldsValue({
+        kodeTengahKontrak: result.penomoran.kodeTengahKontrak,
+        prefixRekening: result.penomoran.prefixRekening,
+      })
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan penomoran')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div>
+      <Title level={3} style={{ marginTop: 0 }}>
+        Penomoran
+      </Title>
+      <Text type="secondary">
+        Atur kode tengah nomor kontrak dan prefix rekening kredit. Sequence digenerate sistem saat
+        Setuju (Module 3).
+      </Text>
+
+      <Form
+        form={form}
+        layout="vertical"
+        style={{ marginTop: 24, maxWidth: 480 }}
+        onFinish={onFinish}
+        disabled={loading}
+      >
+        <Form.Item
+          label="Kode tengah nomor kontrak"
+          name="kodeTengahKontrak"
+          rules={[{ required: true, message: 'Kode tengah kontrak wajib diisi' }]}
+          extra={
+            data?.kodeTengahLocked
+              ? 'Tidak dapat diubah karena sudah ada nomor kontrak yang terpakai.'
+              : 'Contoh pola: 0001/{KODE}/tahun'
+          }
+        >
+          <Input disabled={Boolean(data?.kodeTengahLocked)} maxLength={32} />
+        </Form.Item>
+
+        {data?.kodeTengahLocked ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Tidak dapat diubah karena sudah ada nomor kontrak yang terpakai."
+          />
+        ) : null}
+
+        <Form.Item label="Preview nomor kontrak">
+          <Input value={previewKontrak} disabled />
+        </Form.Item>
+
+        <Form.Item
+          label="Prefix rekening kredit"
+          name="prefixRekening"
+          rules={[
+            { required: true, message: 'Prefix rekening wajib diisi' },
+            {
+              pattern: /^[0-9]+$/,
+              message: 'Prefix rekening hanya boleh berisi digit (0–9).',
+            },
+          ]}
+          extra={
+            data?.prefixLocked
+              ? 'Tidak dapat diubah karena sudah ada rekening kredit yang terpakai.'
+              : 'Hanya digit 0–9. Contoh pola: {PREFIX}00001'
+          }
+        >
+          <Input disabled={Boolean(data?.prefixLocked)} maxLength={32} />
+        </Form.Item>
+
+        {data?.prefixLocked ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Tidak dapat diubah karena sudah ada rekening kredit yang terpakai."
+          />
+        ) : null}
+
+        <Form.Item label="Preview rekening kredit">
+          <Input value={previewRekening} disabled />
+        </Form.Item>
+
+        <Space>
+          <Button type="primary" htmlType="submit" loading={saving}>
+            Simpan
+          </Button>
+          <Button onClick={() => void load()} disabled={saving}>
+            Muat ulang
+          </Button>
+        </Space>
+      </Form>
+    </div>
+  )
+}

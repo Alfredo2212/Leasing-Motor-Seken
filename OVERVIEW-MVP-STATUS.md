@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section 1.3 ✅ → lanjut Section 1.4 Setting & Master seed)
+> **Update terakhir:** 28 September 2026 (Phase 1.4.1 ✅ Penomoran — lanjut 1.4.2 Master Pusat/Produk/BankKas)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | 🔄 **Section 1.3 selesai**; lanjut Section 1.4 |
-| **Aktif berikutnya** | **Module 1 — Foundation → Section 1.4 Setting & Master seed** |
+| Coding / scaffold | 🔄 **Section 1.4 in progress** (1.4.1 ✅); lanjut Phase 1.4.2 |
+| **Aktif berikutnya** | **Module 1 — Foundation → Section 1.4 Phase 1.4.2 Master Pusat + Produk + Bank & Kas** |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -262,10 +262,10 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | **1.3.2** ✅ | **HAK OTORISASI** + **Limit User** (`limit_teller`, `limit_reversal`; NULL=kosong) | SA punya semua HAK; field limit tersimpan — `scripts/smoke-1.3.2.sh` |
 | **1.3.3** ✅ | Aturan SA aman (tidak nonaktif/hapus) + cabut hak diblok jika otor nyangkut (hook/stub siap) | SA tidak bisa dihapus; smoke menu/hak — `scripts/smoke-1.3.3.sh` / `scripts/smoke-1.3.sh` |
 
-#### Section 1.4 — Setting & Master seed ❌ **← aktif**
+#### Section 1.4 — Setting & Master seed 🔄
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **1.4.1** | **Penomoran** seed `KRD` + prefix `01` (digit); kunci setelah nomor pertama (flag/aturan) | Baca/ubah seed sebelum terkunci |
+| **1.4.1** ✅ | **Penomoran** seed `KRD` + prefix `01` (digit); kunci setelah nomor pertama (flag/aturan) | Baca/ubah seed sebelum terkunci — `scripts/smoke-1.4.1.sh` |
 | **1.4.2** | Master **Pusat** (1 seed) + **Produk** + **Bank & Kas** — CRUD skeleton | List/create/edit dasar OK |
 | **1.4.3** | Master **Parameter**: Auto Debet, JTO, Hari Libur, Kolek, Pelunasan Dipercepat — seed + form skeleton | Nilai seed terbaca; simpan ubah |
 | **1.4.4** | **COA** seed 5 root + menu **Master Teller / Master Kredit** stub (struktur siap; mapping penuh Module 6) | Root COA ada; halaman stub terbuka |
@@ -541,8 +541,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Section 1.3 ✅.  
-**Langkah kamu:** minta *“Kerjakan Section 1.4”* (Setting & Master seed).
+**Sekarang:** Phase **1.4.1 ✅** (Penomoran). Section 1.4 masih berjalan.  
+**Langkah kamu:** minta *“Lanjut Phase 1.4.2”* (Master Pusat + Produk + Bank & Kas).
 
 ---
 
@@ -550,6 +550,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Phase 1.4.1 ✅** (Penomoran singleton seed KRD/01 + kunci edit + UI skeleton + smoke-1.4.1); lanjut **1.4.2** |
 | 2026-09-28 | **Section 1.3 ✅** (menu-based access + HAK OTORISASI + Limit User + SA aman + smoke 1.3.x); aktif → **Section 1.4 Setting & Master seed** |
 | 2026-09-28 | **Section 1.2 ✅** (session cookie + seed SA + shell/dashboard skeleton + smoke scripts); aktif → **Section 1.3 Akses** |
 | 2026-09-28 | **Section 1.1 ✅** (scaffold monorepo + health + Flyway baseline); aktif → **Section 1.2 Auth & Shell** |

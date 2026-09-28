@@ -42,7 +42,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'SETTING_USER', path: '/setting/users', label: 'Setting / User' },
   { code: 'SETTING_MENU', path: '/setting/menu', label: 'Setting / Aktifkan Menu' },
   { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit User' },
-  { code: 'SETTING_PENOMORAN', path: '/stub/setting-penomoran', label: 'Setting / Penomoran', stubName: 'setting-penomoran' },
+  { code: 'SETTING_PENOMORAN', path: '/setting/penomoran', label: 'Setting / Penomoran' },
   { code: 'MASTER_PUSAT', path: '/stub/master-pusat', label: 'Master / Pusat', stubName: 'master-pusat' },
   { code: 'MASTER_PRODUK', path: '/stub/master-produk', label: 'Master / Produk', stubName: 'master-produk' },
   { code: 'MASTER_PARAMETER', path: '/stub/master-parameter', label: 'Master / Parameter', stubName: 'master-parameter' },
@@ -91,6 +91,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/setting/limit') {
     return 'SETTING_LIMIT_USER'
+  }
+  if (pathname === '/setting/penomoran' || pathname.startsWith('/setting/penomoran/')) {
+    return 'SETTING_PENOMORAN'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {

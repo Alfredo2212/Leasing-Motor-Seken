@@ -31,7 +31,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
     settingChildren.push({ key: '/setting/limit', label: 'Limit User' })
   }
   if (can('SETTING_PENOMORAN')) {
-    settingChildren.push({ key: '/stub/setting-penomoran', label: 'Penomoran' })
+    settingChildren.push({ key: '/setting/penomoran', label: 'Penomoran' })
   }
 
   const masterChildren: MenuItem[] = []

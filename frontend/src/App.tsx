@@ -5,6 +5,7 @@ import { RequireMenu } from './auth/RequireMenu'
 import { AppShell } from './layout/AppShell'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
+import { PenomoranPage } from './pages/PenomoranPage'
 import { SettingAliasRedirect } from './pages/SettingAliasRedirect'
 import { StubPage } from './pages/StubPage'
 import { UsersPage } from './pages/UsersPage'
@@ -39,6 +40,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <SettingAliasRedirect tab="limit" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/penomoran"
+                element={
+                  <RequireMenu>
+                    <PenomoranPage />
                   </RequireMenu>
                 }
               />
