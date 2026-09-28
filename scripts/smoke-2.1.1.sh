@@ -142,7 +142,7 @@ echo "Checklist manual UI 2.1.1:"
 echo "  [ ] Proses Pinjam → Nasabah: list + tombol Tambah"
 echo "  [ ] Wizard Step 1–4 skeleton; Simpan → muncul di list + CIF"
 echo "  [ ] NIK duplikat → pesan error berisi nomor CIF"
-echo "  [ ] Dropdown wilayah cascade (kosong sampai seed)"
+echo "  [ ] Dropdown wilayah cascade (sample DKI→Jakpus→Gambir dari V10; penuh nasional menyusul)"
 echo "  [ ] FILE_STORAGE_PATH di .env untuk upload foto"
 echo
 echo "== Ringkasan Smoke 2.1.1: PASS=$pass FAIL=$fail SKIP_DOCKER=$SKIP_DOCKER =="

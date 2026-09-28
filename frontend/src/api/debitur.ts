@@ -113,6 +113,24 @@ export async function listDebitur(): Promise<DebiturListItem[]> {
   return (await response.json()) as DebiturListItem[]
 }
 
+/** Picker nasabah Module 3 — default hanya aktif. Hak menu NASABAH atau KREDIT. */
+export async function lookupDebitur(params?: {
+  q?: string
+  aktifOnly?: boolean
+}): Promise<DebiturListItem[]> {
+  const qs = new URLSearchParams()
+  if (params?.q != null && params.q.trim() !== '') qs.set('q', params.q.trim())
+  if (params?.aktifOnly === false) qs.set('aktifOnly', 'false')
+  else qs.set('aktifOnly', 'true')
+  const url = `/api/debitur/lookup?${qs}`
+  const response = await fetch(url, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal mencari debitur')
+  }
+  return (await response.json()) as DebiturListItem[]
+}
+
 export async function createDebitur(payload: {
   data: CreateDebiturPayload
   fotoNasabah?: File | null

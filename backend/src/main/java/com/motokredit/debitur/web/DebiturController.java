@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -51,11 +52,26 @@ public class DebiturController {
     return ResponseEntity.ok(debiturService.list());
   }
 
+  /**
+   * Picker nasabah untuk Module 3. Hak: NASABAH atau KREDIT.
+   * Query: {@code q} (CIF/NIK/nama), {@code aktifOnly} default true.
+   */
+  @GetMapping("/lookup")
+  public ResponseEntity<List<DebiturListItemResponse>> lookup(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) String q,
+      @RequestParam(defaultValue = "true") boolean aktifOnly) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.NASABAH, MenuCodes.KREDIT);
+    return ResponseEntity.ok(debiturService.lookup(q, aktifOnly));
+  }
+
   @GetMapping("/{id}")
   public ResponseEntity<DebiturResponse> get(
       @AuthenticationPrincipal AppUserDetails principal,
       @PathVariable Long id) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.NASABAH, MenuCodes.KREDIT);
     return ResponseEntity.ok(debiturService.get(id));
   }
 

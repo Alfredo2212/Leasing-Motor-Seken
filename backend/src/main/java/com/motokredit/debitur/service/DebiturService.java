@@ -43,14 +43,20 @@ public class DebiturService {
   @Transactional(readOnly = true)
   public List<DebiturListItemResponse> list() {
     return debiturRepository.findAllByOrderByCreatedAtDesc().stream()
-        .map(d -> new DebiturListItemResponse(
-            d.getId(),
-            d.getCif(),
-            d.getNik(),
-            d.getNamaLengkap(),
-            d.getNomorHandphone(),
-            d.isAktif(),
-            d.getCreatedAt()))
+        .map(this::toListItem)
+        .toList();
+  }
+
+  /**
+   * Handoff Module 3 — cari nasabah untuk form kredit.
+   * Default {@code aktifOnly=true}: nonaktif tidak ikut pilihan draft baru.
+   */
+  @Transactional(readOnly = true)
+  public List<DebiturListItemResponse> lookup(String q, boolean aktifOnly) {
+    String trimmed = q == null ? "" : q.trim();
+    boolean qBlank = trimmed.isEmpty();
+    return debiturRepository.lookup(trimmed, qBlank, aktifOnly).stream()
+        .map(this::toListItem)
         .toList();
   }
 
@@ -59,6 +65,17 @@ public class DebiturService {
     Debitur d = debiturRepository.findById(id)
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Debitur tidak ditemukan."));
     return toResponse(d);
+  }
+
+  private DebiturListItemResponse toListItem(Debitur d) {
+    return new DebiturListItemResponse(
+        d.getId(),
+        d.getCif(),
+        d.getNik(),
+        d.getNamaLengkap(),
+        d.getNomorHandphone(),
+        d.isAktif(),
+        d.getCreatedAt());
   }
 
   @Transactional

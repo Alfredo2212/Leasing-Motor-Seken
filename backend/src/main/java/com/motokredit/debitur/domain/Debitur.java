@@ -18,6 +18,10 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Entity kanonik Nasabah (label UI). Module 3 FK: {@code debitur_id → debitur.id}.
+ * Jangan buat tabel {@code nasabah} paralel.
+ */
 @Entity
 @Table(name = "debitur")
 public class Debitur {

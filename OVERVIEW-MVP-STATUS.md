@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section 2.1 ✅ CRUD Debitur — lanjut Module 3 Kredit)
+> **Update terakhir:** 28 September 2026 (Section 2.1 ✅ + Phase 2.1.3 handoff Module 3 — lanjut Section 3.1 Kredit)
 
 ---
 
@@ -226,7 +226,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 |--------|------|--------|------|
 | — | Blueprint **v0.28** | ✅ | Keputusan terkunci |
 | **1** | Foundation | ✅ | Auth + akses + penomoran + master seed + COA root |
-| **2** | Nasabah | ❌ | CRUD Perorangan saja (**tanpa** agunan) |
+| **2** | Nasabah | ✅ | CRUD Perorangan saja (**tanpa** agunan) + handoff lookup Module 3 |
 | **3** | Kredit + Otorisasi + Agunan | ❌ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
 | **4A** | Teller | ❌ | Setoran + overlimit + reversal + pelunasan → saldo titipan |
 | **4B** | EOD | ❌ | Auto debet + amor JTO + tunggak/kolek + PPKA + snapshot + D+1 |
@@ -279,8 +279,23 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 #### Section 2.1 — CRUD Perorangan ✅
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **2.1.1** ✅ | List + create wizard skeleton (field sesuai blueprint, validasi longgar); CIF auto `00001+`; NIK unik; upload lokal via `FILE_STORAGE_PATH`; wilayah cascade (seed menyusul) | Create nasabah → muncul di list — `scripts/smoke-2.1.1.sh` |
+| **2.1.1** ✅ | List + create wizard skeleton (field sesuai blueprint, validasi longgar); CIF auto `00001+`; NIK unik; upload lokal via `FILE_STORAGE_PATH`; wilayah cascade | Create nasabah → muncul di list — `scripts/smoke-2.1.1.sh` |
 | **2.1.2** ✅ | Detail / edit / soft-nonaktif (tetap di DB & list) | Edit tersimpan; nonaktif tidak hilang — `scripts/smoke-2.1.2.sh` |
+| **2.1.3** ✅ | **Handoff Module 3:** kontrak naming; `GET /api/debitur/lookup` (q + `aktifOnly`); GET detail boleh menu `KREDIT`; seed wilayah sample 1 rantai cascade | Lookup hanya aktif; wilayah level=1 tidak kosong — `scripts/smoke-2.1.3.sh` |
+
+**Kontrak Module 2 → 3 (terkunci — jangan dipecah):**
+
+| Aturan | Nilai |
+|--------|--------|
+| Tabel / entity kanonik | `debitur` (`com.motokredit.debitur`) — **bukan** tabel `nasabah` paralel |
+| Label UI / menu code | **Nasabah** / `NASABAH` |
+| FK kredit | `debitur_id` → `debitur(id)` — **1 debitur : banyak kredit** |
+| Pilih nasabah di form kredit | `GET /api/debitur/lookup?q=&aktifOnly=true` (default aktif saja); hak: `NASABAH` **atau** `KREDIT` |
+| Detail ringkas | `GET /api/debitur/{id}` — hak sama (`NASABAH` \| `KREDIT`) |
+| CRUD list/wizard | Tetap menu `NASABAH` saja; list menampilkan nonaktif juga |
+| CIF | Sequence sendiri `debitur_cif_seq` (bukan Penomoran `KRD`/`01`) |
+| Wilayah | Sample cascade seed cukup untuk uji; master wilayah penuh nasional = menyusul |
+| Nonaktif | Soft flag `aktif=false`; **boleh** histori/link kredit lama; **jangan** pilih untuk draft kredit baru |
 
 ---
 
@@ -289,7 +304,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 #### Section 3.1 — Kredit draft ❌
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **3.1.1** | CRUD kredit draft; wajib pilih nasabah; status `DRAFT_INPUT` | Draft tersimpan terikat nasabah |
+| **3.1.1** | CRUD kredit draft; wajib pilih nasabah via `debitur_id` + lookup; status `DRAFT_INPUT` | Draft tersimpan terikat `debitur(id)` |
 | **3.1.2** | Biaya kredit dinamis (dari Master Kredit jika sudah ada / stub aman) | Biaya ikut tersimpan di draft |
 
 #### Section 3.2 — Dropping + window otor ❌
@@ -541,8 +556,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** **Section 2.1 ✅** (Phase 2.1.1 + 2.1.2).  
-**Langkah kamu:** minta *“Kerjakan Section 3.1”* (Kredit draft) — jangan loncat.
+**Sekarang:** **Section 2.1 ✅** (Phase 2.1.1–2.1.3 handoff).  
+**Langkah kamu:** minta *“Kerjakan Section 3.1”* (Kredit draft) — jangan loncat. Pakai `debitur_id` + `/api/debitur/lookup`.
 
 ---
 
@@ -550,6 +565,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Phase 2.1.3** handoff Module 3: overview Module 2 ✅; kontrak `debitur_id`; lookup `aktifOnly`; GET boleh `KREDIT`; seed wilayah sample; smoke-2.1.3 |
 | 2026-09-28 | **Section 2.1 ✅** Phase 2.1.2 detail/edit/soft-nonaktif + smoke-2.1.2; Module 2 Nasabah selesai → **Module 3** |
 | 2026-09-28 | **Phase 2.1.1** Debitur list+create wizard; CIF `00001+`; NIK unik+pesan CIF; wilayah cascade (seed belakangan); `FILE_STORAGE_PATH`; smoke-2.1.1 |
 | 2026-09-28 | **Section 1.4 ✅** (Penomoran + Pusat/Produk/BankKas + Parameter + COA 5 root + stub Teller/Kredit; smoke 1.4.x / 1.4.sh); posisi → **Module 2 Nasabah** |

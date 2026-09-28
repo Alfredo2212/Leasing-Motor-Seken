@@ -42,6 +42,20 @@ public class MenuAccessService {
     }
   }
 
+  /** Izinkan jika user punya salah satu menu (SA tetap lolos via hasMenu). */
+  public void requireAnyMenu(UserAccount user, String... menuCodes) {
+    if (user == null || menuCodes == null || menuCodes.length == 0) {
+      throw new ApiException(HttpStatus.FORBIDDEN, "Anda tidak memiliki akses menu");
+    }
+    for (String code : menuCodes) {
+      if (hasMenu(user, code)) {
+        return;
+      }
+    }
+    throw new ApiException(HttpStatus.FORBIDDEN,
+        "Anda tidak memiliki akses menu " + String.join(" / ", menuCodes));
+  }
+
   /** Hanya SA atau pemegang SETTING_USER yang boleh kelola user/menu/HAK/limit. */
   public void requireUserAdmin(UserAccount actor) {
     if (actor == null) {
