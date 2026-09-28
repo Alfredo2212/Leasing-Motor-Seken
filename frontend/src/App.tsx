@@ -26,6 +26,7 @@ import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
 import { EodPage } from './pages/EodPage'
 import { CollectionJtoPage } from './pages/CollectionJtoPage'
+import { CollectionKolekPage } from './pages/CollectionKolekPage'
 import { UsersPage } from './pages/UsersPage'
 
 function App() {
@@ -150,6 +151,15 @@ function App() {
                 }
               />
               <Route path="/stub/jto" element={<Navigate to="/collection/jto" replace />} />
+              <Route
+                path="/collection/kolek"
+                element={
+                  <RequireMenu>
+                    <CollectionKolekPage />
+                  </RequireMenu>
+                }
+              />
+              <Route path="/stub/kolek" element={<Navigate to="/collection/kolek" replace />} />
               <Route
                 path="/proses/nasabah"
                 element={

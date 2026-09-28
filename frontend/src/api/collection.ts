@@ -62,3 +62,38 @@ export async function listJto(params: JtoListParams = {}): Promise<JtoListRespon
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/collection/jto${suffix}`)
 }
+
+export type KolekListItem = {
+  loanContractId: number
+  nomorRekeningKredit: string | null
+  nomorKontrak: string | null
+  debtorNama: string
+  kolSaatIni: number | null
+  maxHariTunggak: number
+  sisaPokok: number
+  sisaBunga: number
+  denda: number
+  saldoBerjalan: number
+}
+
+export type KolekListResponse = {
+  tanggalSistem: string
+  items: KolekListItem[]
+}
+
+export type KolekListParams = {
+  kol?: number
+  minHariTunggak?: number
+}
+
+export async function listKolek(params: KolekListParams = {}): Promise<KolekListResponse> {
+  const qs = new URLSearchParams()
+  if (params.kol != null && !Number.isNaN(params.kol)) {
+    qs.set('kol', String(params.kol))
+  }
+  if (params.minHariTunggak != null && !Number.isNaN(params.minHariTunggak)) {
+    qs.set('minHariTunggak', String(params.minHariTunggak))
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return api(`/api/collection/kolek${suffix}`)
+}

@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Phase **5.1.1** code done — Collection list JTO live; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
+> **Update terakhir:** 28 September 2026 (Phase **5.1.2** code done — Collection list Kolek per kontrak; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Module **4A** ✅; Module **4B** ✅; Phase **5.1.1** ✅ (list JTO); smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 5 — Phase 5.1.2** (List Kolek) |
+| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Module **4A** ✅; Module **4B** ✅; Phase **5.1.1–5.1.2** ✅ (JTO + Kolek); smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 5 — Phase 5.1.3** (PTP skeleton) — atau patch 4A `saldo_berjalan=0` saat pelunasan |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection Kolek/PTP |
 
@@ -230,7 +230,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | **3** | Kredit + Otorisasi + Agunan | ✅ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
 | **4A** | Teller | ✅ | Section **4A.1–4A.4** ✅ Setoran + overlimit + reversal + pelunasan dipercepat |
 | **4B** | EOD | ✅ | Section **4B.1–4B.5** ✅ |
-| **5** | Collection | 🟡 | **5.1.1** ✅ JTO; Kolek/PTP menyusul |
+| **5** | Collection | 🟡 | **5.1.1–5.1.2** ✅ JTO + Kolek; PTP menyusul |
 | **6** | Accounting | ❌ | COA penuh + Master Teller/Kredit + jurnal AUTO → GL |
 | **U** | UI polish (global) | ⏸ | Hajar UI sesuai mockup — **setelah** domain stabil |
 | **Kemudian** | Validasi + multi-cabang + UI EOD beruntun | ⏸ | — |
@@ -410,16 +410,18 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ---
 
-### MODULE 5 — Collection `[domain]` ❌
+### MODULE 5 — Collection `[domain]` 🟡
 
-#### Section 5.1 — Layar koleksi ❌
+#### Section 5.1 — Layar koleksi 🟡
 | Phase | Isi | Smoke |
 |-------|-----|-------|
 | **5.1.1** ✅ | List JTO — live `installment_schedules`; default ACTIVE + `tgl_jto ≤ D` + ≠ PAID; filter opsional range/min hari/KOL | Script: `scripts/smoke-5.1.1.sh` — **skip runtime** (no Docker) |
-| **5.1.2** | List Kolek | Filter KOL jalan |
+| **5.1.2** ✅ | List Kolek — **per kontrak** ACTIVE; KOL = `kol_saat_ini`; hari tunggak = MAX jadwal; filter KOL + min hari | Script: `scripts/smoke-5.1.2.sh` — **skip runtime** (no Docker) |
 | **5.1.3** | PTP skeleton | Create/lihat PTP |
 
 **Keputusan 5.1.1:** Sumber = **live** jadwal (bukan snapshot EOD). Default tidak tampilkan BEFOREDUE jauh. Kolom UI: norek/kontrak, nama, no angs, tgl JTO, hari tunggak, sisa P/B, denda, KOL; label status waktu tidak wajib. FE `/collection/jto`. PTP status (5.1.3) & patch `saldo_berjalan=0` pelunasan = menyusul.
+
+**Keputusan 5.1.2:** Blueprint §5.9 — tampilan **per kontrak** (bukan per angsuran). Sumber KOL = `loan_contracts.kol_saat_ini` (diisi EOD dari MAX `hari_tunggak`). Agregat sisa P/B/denda dari baris ≠ PAID; `saldo_berjalan` dari `contract_balances`. Filter opsional: `kol`, `minHariTunggak`. FE `/collection/kolek`. Drill-down jadwal & PTP = menyusul. Patch `saldo_berjalan=0` pelunasan tetap menyusul (sesi terpisah).
 
 ---
 
@@ -579,15 +581,15 @@ Module 2   Nasabah             ← ✅ Section 2.1 selesai
 Module 3   Kredit + Otor + Agunan  ← ✅ Section 3.1–3.4 selesai
 Module 4A  Teller                  ← ✅ selesai
 Module 4B  EOD                     ← ✅ selesai (4B.1–4B.5)
-Module 5   Collection              ← **5.1.1** ✅; lanjut **5.1.2** Kolek → **5.1.3** PTP
+Module 5   Collection              ← **5.1.1–5.1.2** ✅; lanjut **5.1.3** PTP (atau patch 4A saldo_berjalan)
 Module 6   Accounting              ← fix/lengkapi Master Teller + jurnal AUTO + **Pair 1/2 + filter mode amor**; **note:** mapping `AUTO_DEBIT` P/B/D menyusul di sini
 Module U   UI polish           ← nanti, jangan campur
 Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Phase **5.1.1** ✅ (list JTO; smoke DB dilewati).  
-**Langkah kamu:** minta *“Kerjakan Phase 5.1.2”* (List Kolek).
+**Sekarang:** Phase **5.1.2** ✅ (list Kolek per kontrak; smoke DB dilewati).  
+**Langkah kamu:** minta *“Patch 4A saldo_berjalan=0 pelunasan”* atau *“Kerjakan Phase 5.1.3”* (PTP).
 
 ---
 
@@ -595,6 +597,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Phase 5.1.2 ✅:** API `GET /api/collection/kolek` per kontrak ACTIVE; KOL + MAX hari tunggak; filter kol/minHari; FE `/collection/kolek`; smoke-5.1.2 **runtime skip** → lanjut patch 4A saldo_berjalan **atau** **5.1.3** |
 | 2026-09-28 | **Phase 5.1.1 ✅:** API `GET /api/collection/jto` live jadwal; default ACTIVE + tgl_jto≤D + ≠PAID; filter range/min hari/KOL; FE `/collection/jto`; smoke-5.1.1 **runtime skip** → lanjut **5.1.2** |
 | 2026-09-28 | **Section 4B.4 ✅:** `TunggakDendaKolService` — hari tunggak/libur/pour + accrue denda + OVERDUE (inkl. PARTIAL) + KOL MECE; tanpa tabel audit baru; PPKA/snapshot SKIP; smoke-4B.4 **runtime skip** → lanjut **Section 4B.5** |
 | 2026-09-28 | **Section 4B.3 ✅:** V24 `loan_fee_amort_states` + `loan_fee_amort_steps`; seed aktivasi; EOD JTO step half-up; pelunasan akui sisa; jurnal Pair 2 **Phase 6**; live Master/Pair 1–2 = Module 6 stub; smoke-4B.3 **runtime skip** → lanjut **Section 4B.4** |

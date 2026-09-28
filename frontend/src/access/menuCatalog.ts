@@ -65,7 +65,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'PEMBUKUAN_JURNAL', path: '/stub/jurnal', label: 'Pembukuan / Jurnal', stubName: 'jurnal' },
   { code: 'PEMBUKUAN_GL', path: '/stub/gl', label: 'Pembukuan / GL', stubName: 'gl' },
   { code: 'COLLECTION_JTO', path: '/collection/jto', label: 'Collection / JTO' },
-  { code: 'COLLECTION_KOLEK', path: '/stub/kolek', label: 'Collection / Kolek', stubName: 'kolek' },
+  { code: 'COLLECTION_KOLEK', path: '/collection/kolek', label: 'Collection / Kolek' },
   { code: 'COLLECTION_PTP', path: '/stub/ptp', label: 'Collection / PTP', stubName: 'ptp' },
   { code: 'LAPORAN', path: '/stub/laporan', label: 'Segera hadir / Laporan', stubName: 'laporan' },
   { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Segera hadir / Notifikasi', stubName: 'notifikasi' },
@@ -150,6 +150,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/collection/jto' || pathname.startsWith('/collection/jto/')) {
     return 'COLLECTION_JTO'
+  }
+  if (pathname === '/collection/kolek' || pathname.startsWith('/collection/kolek/')) {
+    return 'COLLECTION_KOLEK'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {
