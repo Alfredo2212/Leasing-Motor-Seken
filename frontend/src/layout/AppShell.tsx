@@ -60,6 +60,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
 
   const pembukuanChildren: MenuItem[] = []
   if (can('PEMBUKUAN_COA')) pembukuanChildren.push({ key: '/pembukuan/coa', label: 'COA' })
+  if (can('PEMBUKUAN_EOD')) pembukuanChildren.push({ key: '/pembukuan/eod', label: 'EOD' })
   if (can('PEMBUKUAN_JURNAL')) pembukuanChildren.push({ key: '/stub/jurnal', label: 'Jurnal' })
   if (can('PEMBUKUAN_GL')) pembukuanChildren.push({ key: '/stub/gl', label: 'GL' })
 

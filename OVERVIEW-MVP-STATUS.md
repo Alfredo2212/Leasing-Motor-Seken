@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section **4A.4** code done — Pelunasan dipercepat + `OTOR_PELUNASAN_DIPERCEPAT`; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
+> **Update terakhir:** 28 September 2026 (Section **4B.1** code done — tanggal sistem + EOD skeleton; smoke DB/Docker **dilewati** — lingkungan tanpa Docker)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Module **4A** ✅ (Setoran + overlimit + reversal + pelunasan); smoke runtime skip (no Docker) |
-| **Aktif berikutnya** | **Module 4B — Section 4B.1** (Engine & tanggal sistem EOD) |
+| Coding / scaffold | ✅ Module 1–2; Section 3.1–3.4 ✅; Module **4A** ✅; Section **4B.1** ✅ (tanggal sistem + EOD skeleton); smoke runtime skip (no Docker) |
+| **Aktif berikutnya** | **Module 4B — Section 4B.2** (Auto debet) |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -229,7 +229,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | **2** | Nasabah | ✅ | CRUD Perorangan saja (**tanpa** agunan) + handoff lookup Module 3 |
 | **3** | Kredit + Otorisasi + Agunan | ✅ | Draft → drop → otor → Setuju (kontrak/rekening/jadwal/PPKA/Pair 1) + agunan |
 | **4A** | Teller | ✅ | Section **4A.1–4A.4** ✅ Setoran + overlimit + reversal + pelunasan dipercepat |
-| **4B** | EOD | ❌ | Auto debet + amor JTO + tunggak/kolek + PPKA + snapshot + D+1 |
+| **4B** | EOD | 🔄 | Section **4B.1** ✅ tanggal sistem + trigger EOD; **4B.2–4B.5** ❌ |
 | **5** | Collection | ❌ | JTO / Kolek / PTP |
 | **6** | Accounting | ❌ | COA penuh + Master Teller/Kredit + jurnal AUTO → GL |
 | **U** | UI polish (global) | ⏸ | Hajar UI sesuai mockup — **setelah** domain stabil |
@@ -371,12 +371,14 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ---
 
-### MODULE 4B — EOD `[domain]` ❌
+### MODULE 4B — EOD `[domain]` 🔄
 
-#### Section 4B.1 — Engine & tanggal sistem ❌
+#### Section 4B.1 — Engine & tanggal sistem ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **4B.1.1** | Tanggal sistem + trigger EOD manual (1 hari) | D → D+1 jika sukses; gagal → tanggal tetap |
+| **4B.1.1** ✅ | Tanggal sistem + trigger EOD manual (1 hari) | Script: `scripts/smoke-4B.1.sh` / `smoke-4B.1.1.sh` — **skip runtime** (no Docker) |
+
+**Keputusan 4B.1:** V22 `system_business_date` (singleton, seed `(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date`) + `eod_runs` (SUCCESS/FAILED; unique SUCCESS per tanggal ditutup). `SystemDateService` dipakai teller setoran/reversal/pelunasan + aktivasi drop + no. ref kredit. EOD = skeleton no-op langkah 1–6; sukses → D+1; `simulateFailure` (uji) → FAILED + tanggal tetap. Menu `PEMBUKUAN_EOD` → FE `/pembukuan/eod`. Multi-close beruntun UI **belum**. Auto debet/amor/tunggak/PPKA = Section 4B.2–4B.5.
 
 #### Section 4B.2 — Auto debet ❌
 | Phase | Isi | Smoke |
@@ -460,7 +462,7 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
   | Bank & Kas | Chart of Account | Master Teller | Master Kredit)
 | Teller (Setoran | Reversal | Pelunasan Dipercepat) | Proses Pinjam
   (Nasabah, Kredit, Dropping, Otorisasi←Inbox/Outbox, Agunan, Jadwal)
-| Pembukuan | Collection (JTO | Kolek | PTP) | Laporan* | Notifikasi* | Bantuan* | Log*
+| Pembukuan (COA | EOD | Jurnal* | GL*) | Collection (JTO | Kolek | PTP) | Laporan* | Notifikasi* | Bantuan* | Log*
 ```
 
 \* = Segera hadir
@@ -566,7 +568,7 @@ Module 1   Foundation          ← ✅ selesai
 Module 2   Nasabah             ← ✅ Section 2.1 selesai
 Module 3   Kredit + Otor + Agunan  ← ✅ Section 3.1–3.4 selesai
 Module 4A  Teller                  ← ✅ selesai
-Module 4B  EOD                     ← aktif berikutnya (Section 4B.1)
+Module 4B  EOD                     ← Section 4B.1 ✅; aktif berikutnya **4B.2**
 Module 5   Collection
 Module 6   Accounting              ← fix/lengkapi Master Teller + jurnal AUTO
 Module U   UI polish           ← nanti, jangan campur
@@ -574,8 +576,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** Module **4A** ✅ (Setoran + overlimit + reversal + pelunasan; smoke DB dilewati).  
-**Langkah kamu:** minta *“Kerjakan Section 4B.1”* (Engine & tanggal sistem EOD).
+**Sekarang:** Section **4B.1** ✅ (tanggal sistem + EOD skeleton; smoke DB dilewati).  
+**Langkah kamu:** minta *“Kerjakan Section 4B.2”* (Auto debet).
 
 ---
 
@@ -583,6 +585,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 4B.1 ✅:** V22 `system_business_date` + `eod_runs`; `SystemDateService` refactor teller/aktivasi; EOD skeleton sukses→D+1 / simulateFailure→tetap; menu `PEMBUKUAN_EOD` + FE `/pembukuan/eod`; smoke-4B.1 **runtime skip** → lanjut **Section 4B.2** |
 | 2026-09-28 | **Section 4A.4 ✅ (Module 4A selesai):** V21 `teller_early_payoffs`; hitung mode Master + penalty `n`/`N` v0.24; selalu `OTOR_PELUNASAN_DIPERCEPAT`; tolak jika saldo &lt; total sebelum otor; gate COA 4 pair pelunasan; Setuju → potong titipan + PAID + `PAID_OFF` + PPKA=0 (sisa amor skip); FE `/teller/pelunasan`; smoke-4A.4 **runtime skip** → lanjut **Module 4B** |
 | 2026-09-28 | **Section 4A.3 ✅:** V20 `teller_deposit_reversals`; list eligible POSTED hari ini; reverse penuh + alasan; mirror COA; overlimit `OTOR_REVERSAL`; bukti selalu (sukses/tolak/revisi/menunggu); FE `/teller/reversal`; smoke-4A.3.1 **runtime skip** → lanjut **Section 4A.4** |
 | 2026-09-28 | **Section 4A.2 ✅:** overlimit setoran + `OTOR_TELLER`; kandidat filter limit; POST branched (langsung / REMOTE MENUNGGU / MEJA Setuju); Inbox putusan Setuju→POSTED+saldo; request-only (no draft deposit); FE window otor di `/teller/setoran`; smoke-4A.2.1 **runtime skip** → lanjut **Section 4A.3** |

@@ -2,7 +2,7 @@ package com.motokredit.teller.web;
 
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
-import com.motokredit.auth.AppUserDetails;
+import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.teller.service.TellerPelunasanService;
 import com.motokredit.teller.web.dto.CreateTellerPelunasanRequest;
 import com.motokredit.teller.web.dto.TellerPelunasanMutationResponse;

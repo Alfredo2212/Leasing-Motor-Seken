@@ -247,7 +247,7 @@ export function ParameterPage() {
       </Title>
       <Paragraph type="secondary">
         Pengaturan global: Auto Debet, JTO, Hari Libur, Kolektibilitas, dan Pelunasan Dipercepat.
-        Engine EOD belum dijalankan di Phase ini.
+        Engine EOD skeleton ada di Pembukuan → EOD (Section 4B.1); auto debet/tunggak menyusul.
       </Paragraph>
 
       <Tabs

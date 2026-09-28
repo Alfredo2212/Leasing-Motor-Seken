@@ -20,6 +20,7 @@ export type MenuCode =
   | 'AGUNAN'
   | 'JADWAL'
   | 'PEMBUKUAN_COA'
+  | 'PEMBUKUAN_EOD'
   | 'PEMBUKUAN_JURNAL'
   | 'PEMBUKUAN_GL'
   | 'COLLECTION_JTO'
@@ -60,6 +61,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'AGUNAN', path: '/proses/agunan', label: 'Proses Pinjam / Agunan' },
   { code: 'JADWAL', path: '/stub/jadwal', label: 'Proses Pinjam / Jadwal Angsuran', stubName: 'jadwal' },
   { code: 'PEMBUKUAN_COA', path: '/pembukuan/coa', label: 'Pembukuan / COA' },
+  { code: 'PEMBUKUAN_EOD', path: '/pembukuan/eod', label: 'Pembukuan / EOD' },
   { code: 'PEMBUKUAN_JURNAL', path: '/stub/jurnal', label: 'Pembukuan / Jurnal', stubName: 'jurnal' },
   { code: 'PEMBUKUAN_GL', path: '/stub/gl', label: 'Pembukuan / GL', stubName: 'gl' },
   { code: 'COLLECTION_JTO', path: '/stub/jto', label: 'Collection / JTO', stubName: 'jto' },
@@ -118,6 +120,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {
     return 'PEMBUKUAN_COA'
+  }
+  if (pathname === '/pembukuan/eod' || pathname.startsWith('/pembukuan/eod/')) {
+    return 'PEMBUKUAN_EOD'
   }
   if (pathname === '/proses/nasabah' || pathname.startsWith('/proses/nasabah/')) {
     return 'NASABAH'

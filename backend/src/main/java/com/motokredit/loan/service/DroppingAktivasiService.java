@@ -1,6 +1,7 @@
 package com.motokredit.loan.service;
 
 import com.motokredit.common.web.ApiException;
+import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ActivationStubJournal;
 import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.InstallmentSchedule;
@@ -23,7 +24,6 @@ import com.motokredit.penomoran.service.PenomoranService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class DroppingAktivasiService implements DroppingAktivasiHook {
 
   private static final Logger log = LoggerFactory.getLogger(DroppingAktivasiService.class);
-  private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
   private static final short AUTO_DEBET_ID = 1;
   private static final short KOL1 = 1;
 
@@ -52,6 +51,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
   private final AutoDebetSettingsRepository autoDebetRepository;
   private final KolektibilitasRepository kolekRepository;
+  private final SystemDateService systemDateService;
 
   public DroppingAktivasiService(
       LoanContractRepository loanContractRepository,
@@ -63,7 +63,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       MasterKreditPpkaService ppkaService,
       MasterKreditPpkaCoaRepository ppkaCoaRepository,
       AutoDebetSettingsRepository autoDebetRepository,
-      KolektibilitasRepository kolekRepository) {
+      KolektibilitasRepository kolekRepository,
+      SystemDateService systemDateService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -74,6 +75,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.ppkaCoaRepository = ppkaCoaRepository;
     this.autoDebetRepository = autoDebetRepository;
     this.kolekRepository = kolekRepository;
+    this.systemDateService = systemDateService;
   }
 
   @Override
@@ -112,7 +114,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     loan.setNomorKontrak(nomorKontrak);
     loan.setNomorRekeningKredit(nomorRekening);
 
-    LocalDate tanggalSistem = LocalDate.now(ZONE); // sementara — Module 4B: tanggal bisnis
+    LocalDate tanggalSistem = systemDateService.current();
     List<InstallmentSchedule> jadwal =
         FlatScheduleGenerator.generate(
             loan.getId(),

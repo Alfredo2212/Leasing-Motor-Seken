@@ -36,6 +36,7 @@ public final class MenuCodes {
   public static final String JADWAL = "JADWAL";
 
   public static final String PEMBUKUAN_COA = "PEMBUKUAN_COA";
+  public static final String PEMBUKUAN_EOD = "PEMBUKUAN_EOD";
   public static final String PEMBUKUAN_JURNAL = "PEMBUKUAN_JURNAL";
   public static final String PEMBUKUAN_GL = "PEMBUKUAN_GL";
 
@@ -70,6 +71,7 @@ public final class MenuCodes {
       AGUNAN,
       JADWAL,
       PEMBUKUAN_COA,
+      PEMBUKUAN_EOD,
       PEMBUKUAN_JURNAL,
       PEMBUKUAN_GL,
       COLLECTION_JTO,

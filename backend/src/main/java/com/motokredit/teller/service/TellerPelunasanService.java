@@ -8,6 +8,7 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.InstallmentSchedule;
 import com.motokredit.loan.domain.InstallmentStatus;
@@ -41,7 +42,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,7 +58,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TellerPelunasanService {
 
-  private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
   private static final short PELUNASAN_SINGLETON = 1;
   private static final Set<String> BLOCKING_STATUS =
       Set.of(TellerEarlyPayoff.STATUS_MENUNGGU_OTOR, TellerEarlyPayoff.STATUS_POSTED);
@@ -76,6 +75,7 @@ public class TellerPelunasanService {
   private final UserAccountRepository userAccountRepository;
   private final PasswordEncoder passwordEncoder;
   private final ObjectMapper objectMapper;
+  private final SystemDateService systemDateService;
 
   public TellerPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -90,7 +90,8 @@ public class TellerPelunasanService {
       OtorisasiSnapshotRepository snapshotRepository,
       UserAccountRepository userAccountRepository,
       PasswordEncoder passwordEncoder,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      SystemDateService systemDateService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -104,6 +105,7 @@ public class TellerPelunasanService {
     this.userAccountRepository = userAccountRepository;
     this.passwordEncoder = passwordEncoder;
     this.objectMapper = objectMapper;
+    this.systemDateService = systemDateService;
   }
 
   @Transactional(readOnly = true)
@@ -530,7 +532,7 @@ public class TellerPelunasanService {
   }
 
   private LocalDate systemDate() {
-    return LocalDate.now(ZONE);
+    return systemDateService.current();
   }
 
   private TellerPelunasanPreviewResponse toPreview(

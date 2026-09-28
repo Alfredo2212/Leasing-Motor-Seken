@@ -24,6 +24,7 @@ import { StubPage } from './pages/StubPage'
 import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
+import { EodPage } from './pages/EodPage'
 import { UsersPage } from './pages/UsersPage'
 
 function App() {
@@ -128,6 +129,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <PembukuanCoaRedirect />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pembukuan/eod"
+                element={
+                  <RequireMenu>
+                    <EodPage />
                   </RequireMenu>
                 }
               />

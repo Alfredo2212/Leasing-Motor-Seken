@@ -4,6 +4,7 @@ import com.motokredit.agunan.service.AgunanService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractBiaya;
 import com.motokredit.loan.domain.LoanContractStatus;
@@ -25,7 +26,6 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -35,7 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LoanContractService {
 
-  private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
   private static final BigDecimal LTV_WARN_THRESHOLD = new BigDecimal("90");
 
   private final LoanContractRepository loanContractRepository;
@@ -45,6 +44,7 @@ public class LoanContractService {
   private final DebiturRepository debiturRepository;
   private final ProductRepository productRepository;
   private final AgunanService agunanService;
+  private final SystemDateService systemDateService;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -56,7 +56,8 @@ public class LoanContractService {
       ActivationStubJournalRepository stubJournalRepository,
       DebiturRepository debiturRepository,
       ProductRepository productRepository,
-      AgunanService agunanService) {
+      AgunanService agunanService,
+      SystemDateService systemDateService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -64,6 +65,7 @@ public class LoanContractService {
     this.debiturRepository = debiturRepository;
     this.productRepository = productRepository;
     this.agunanService = agunanService;
+    this.systemDateService = systemDateService;
   }
 
   @Transactional(readOnly = true)
@@ -312,7 +314,7 @@ public class LoanContractService {
       throw new ApiException(
           HttpStatus.INTERNAL_SERVER_ERROR, "Sequence No. Referensi Internal habis / tidak valid.");
     }
-    int year = LocalDate.now(ZONE).getYear();
+    int year = systemDateService.current().getYear();
     return String.format("REF/%d/%05d", year, value);
   }
 

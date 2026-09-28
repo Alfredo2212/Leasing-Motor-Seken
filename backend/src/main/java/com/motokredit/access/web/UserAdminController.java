@@ -55,6 +55,7 @@ public class UserAdminController {
       Map.entry(MenuCodes.AGUNAN, "Proses Pinjam / Agunan"),
       Map.entry(MenuCodes.JADWAL, "Proses Pinjam / Jadwal Angsuran"),
       Map.entry(MenuCodes.PEMBUKUAN_COA, "Pembukuan / COA"),
+      Map.entry(MenuCodes.PEMBUKUAN_EOD, "Pembukuan / EOD"),
       Map.entry(MenuCodes.PEMBUKUAN_JURNAL, "Pembukuan / Jurnal"),
       Map.entry(MenuCodes.PEMBUKUAN_GL, "Pembukuan / GL"),
       Map.entry(MenuCodes.COLLECTION_JTO, "Collection / JTO"),

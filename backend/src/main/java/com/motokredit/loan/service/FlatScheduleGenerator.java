@@ -21,7 +21,7 @@ public final class FlatScheduleGenerator {
    * @param tenorBulan n bulan
    * @param sukuBungaPct suku bunga flat % p.a. (contoh 18 = 18%)
    * @param tanggalMulai JT pertama / tanggal mulai
-   * @param tanggalSistem untuk status awal BEFOREDUE/DUE (sementara LocalDate.now)
+   * @param tanggalSistem untuk status awal BEFOREDUE/DUE (dari SystemDateService / EOD)
    */
   public static List<InstallmentSchedule> generate(
       Long loanContractId,

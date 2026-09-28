@@ -10,6 +10,7 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
@@ -37,7 +38,6 @@ import com.motokredit.teller.web.dto.TellerReversalMutationResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +54,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TellerReversalService {
 
-  private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
   private static final Set<String> BLOCKING_REV_STATUS =
       Set.of(TellerDepositReversal.STATUS_MENUNGGU_OTOR, TellerDepositReversal.STATUS_POSTED);
 
@@ -71,6 +70,7 @@ public class TellerReversalService {
   private final UserAccountRepository userAccountRepository;
   private final PasswordEncoder passwordEncoder;
   private final ObjectMapper objectMapper;
+  private final SystemDateService systemDateService;
 
   public TellerReversalService(
       TellerDepositRepository depositRepository,
@@ -85,7 +85,8 @@ public class TellerReversalService {
       OtorisasiSnapshotRepository snapshotRepository,
       UserAccountRepository userAccountRepository,
       PasswordEncoder passwordEncoder,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      SystemDateService systemDateService) {
     this.depositRepository = depositRepository;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
@@ -99,6 +100,7 @@ public class TellerReversalService {
     this.userAccountRepository = userAccountRepository;
     this.passwordEncoder = passwordEncoder;
     this.objectMapper = objectMapper;
+    this.systemDateService = systemDateService;
   }
 
   @Transactional(readOnly = true)
@@ -517,7 +519,7 @@ public class TellerReversalService {
   }
 
   private LocalDate systemDate() {
-    return LocalDate.now(ZONE);
+    return systemDateService.current();
   }
 
   private TellerReversalEligibleResponse toEligible(TellerDeposit d) {
