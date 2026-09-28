@@ -53,7 +53,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'TELLER_SETORAN', path: '/stub/teller-setoran', label: 'Teller / Setoran', stubName: 'teller-setoran' },
   { code: 'TELLER_REVERSAL', path: '/stub/teller-reversal', label: 'Teller / Reversal', stubName: 'teller-reversal' },
   { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/stub/teller-pelunasan', label: 'Teller / Pelunasan Dipercepat', stubName: 'teller-pelunasan' },
-  { code: 'NASABAH', path: '/stub/nasabah', label: 'Proses Pinjam / Nasabah', stubName: 'nasabah' },
+  { code: 'NASABAH', path: '/proses/nasabah', label: 'Proses Pinjam / Nasabah' },
   { code: 'KREDIT', path: '/stub/kredit', label: 'Proses Pinjam / Kredit', stubName: 'kredit' },
   { code: 'DROPPING', path: '/stub/dropping', label: 'Proses Pinjam / Dropping', stubName: 'dropping' },
   { code: 'OTORISASI', path: '/stub/otorisasi', label: 'Proses Pinjam / Otorisasi', stubName: 'otorisasi' },
@@ -118,6 +118,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {
     return 'PEMBUKUAN_COA'
+  }
+  if (pathname === '/proses/nasabah' || pathname.startsWith('/proses/nasabah/')) {
+    return 'NASABAH'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {

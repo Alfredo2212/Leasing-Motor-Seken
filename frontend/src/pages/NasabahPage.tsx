@@ -1,0 +1,1085 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Button,
+  Checkbox,
+  Col,
+  DatePicker,
+  Divider,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Steps,
+  Switch,
+  Table,
+  Typography,
+  Upload,
+  message,
+} from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import type { UploadFile } from 'antd/es/upload/interface'
+import dayjs from 'dayjs'
+import {
+  createDebitur,
+  getDebitur,
+  listDebitur,
+  listWilayah,
+  setDebiturAktif,
+  updateDebitur,
+  type CreateDebiturPayload,
+  type Debitur,
+  type DebiturListItem,
+  type Wilayah,
+} from '../api/debitur'
+
+const { Title, Text } = Typography
+
+type FormValues = Record<string, unknown>
+
+function toIsoDate(value: unknown): string | null {
+  if (value == null) return null
+  if (typeof value === 'object' && value !== null && 'format' in value) {
+    const formatFn = (value as { format: (s: string) => string }).format
+    if (typeof formatFn === 'function') {
+      return formatFn('YYYY-MM-DD')
+    }
+  }
+  return null
+}
+
+const JENIS_KELAMIN = [
+  { value: 'LAKI_LAKI', label: 'Laki-laki' },
+  { value: 'PEREMPUAN', label: 'Perempuan' },
+]
+
+const STATUS_KAWIN = [
+  { value: 'BELUM_KAWIN', label: 'Belum Kawin' },
+  { value: 'KAWIN', label: 'Kawin' },
+  { value: 'CERAI_HIDUP', label: 'Cerai Hidup' },
+  { value: 'CERAI_MATI', label: 'Cerai Mati' },
+]
+
+const AGAMA = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu', 'Lainnya'].map((v) => ({
+  value: v,
+  label: v,
+}))
+
+const PENDIDIKAN = [
+  'SD',
+  'SMP',
+  'SMA/SMK',
+  'D1',
+  'D2',
+  'D3',
+  'S1',
+  'S2',
+  'S3',
+  'Lainnya',
+].map((v) => ({ value: v, label: v }))
+
+const STATUS_RUMAH = [
+  { value: 'MILIK_SENDIRI', label: 'Milik Sendiri' },
+  { value: 'MILIK_ORANG_TUA', label: 'Milik Orang Tua' },
+  { value: 'SEWA_KONTRAK', label: 'Sewa/Kontrak' },
+  { value: 'RUMAH_DINAS', label: 'Rumah Dinas' },
+]
+
+const STATUS_KERJA = [
+  'Karyawan Swasta',
+  'PNS',
+  'BUMN',
+  'Profesional',
+  'Wirausaha',
+  'TNI/Polri',
+].map((v) => ({ value: v, label: v }))
+
+const JABATAN = ['Staff', 'Supervisor', 'Manajer', 'Direktur', 'Pemilik'].map((v) => ({
+  value: v,
+  label: v,
+}))
+
+const STATUS_PEGAWAI = [
+  { value: 'TETAP', label: 'Tetap' },
+  { value: 'KONTRAK', label: 'Kontrak' },
+  { value: 'PROBATION', label: 'Probation' },
+]
+
+function fileFromList(list: UploadFile[] | undefined): File | null {
+  const raw = list?.[0]?.originFileObj
+  return raw instanceof File ? raw : null
+}
+
+function WilayahSelect(props: {
+  label: string
+  name: string
+  options: Wilayah[]
+  disabled?: boolean
+  onChange?: (id: number | undefined) => void
+  placeholder?: string
+}) {
+  return (
+    <Form.Item name={props.name} label={props.label}>
+      <Select
+        allowClear
+        showSearch
+        optionFilterProp="label"
+        disabled={props.disabled}
+        placeholder={props.placeholder ?? 'Pilih…'}
+        options={props.options.map((w) => ({ value: w.id, label: w.nama }))}
+        notFoundContent={
+          props.options.length === 0 ? 'Belum ada seed wilayah' : 'Tidak ditemukan'
+        }
+        onChange={(v) => props.onChange?.(v as number | undefined)}
+      />
+    </Form.Item>
+  )
+}
+
+export function NasabahPage() {
+  const [rows, setRows] = useState<DebiturListItem[]>([])
+  const [loading, setLoading] = useState(false)
+  const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingCif, setEditingCif] = useState<string | null>(null)
+  const [fotoHint, setFotoHint] = useState<{ nasabah?: string; ktp?: string; npwp?: string }>({})
+  const [step, setStep] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [form] = Form.useForm<FormValues>()
+
+  const [provinsi, setProvinsi] = useState<Wilayah[]>([])
+  const [ktpKab, setKtpKab] = useState<Wilayah[]>([])
+  const [ktpKec, setKtpKec] = useState<Wilayah[]>([])
+  const [ktpKel, setKtpKel] = useState<Wilayah[]>([])
+  const [domKab, setDomKab] = useState<Wilayah[]>([])
+  const [domKec, setDomKec] = useState<Wilayah[]>([])
+  const [domKel, setDomKel] = useState<Wilayah[]>([])
+
+  const penghasilan = Form.useWatch(
+    ['penghasilanPokok', 'tunjanganTetap', 'tunjanganTidakTetap', 'penghasilanLainnya'],
+    form,
+  )
+  const pengeluaran = Form.useWatch(
+    ['biayaRumahTangga', 'cicilanKreditLain', 'biayaPendidikan', 'biayaLainnya'],
+    form,
+  )
+  const domisiliBerbeda = Form.useWatch('domisiliBerbedaKtp', form)
+
+  const totalPenghasilan = useMemo(() => {
+    const vals = [
+      form.getFieldValue('penghasilanPokok'),
+      form.getFieldValue('tunjanganTetap'),
+      form.getFieldValue('tunjanganTidakTetap'),
+      form.getFieldValue('penghasilanLainnya'),
+    ]
+    void penghasilan
+    return vals.reduce((a: number, b) => a + (typeof b === 'number' ? b : 0), 0)
+  }, [form, penghasilan])
+
+  const totalPengeluaran = useMemo(() => {
+    const vals = [
+      form.getFieldValue('biayaRumahTangga'),
+      form.getFieldValue('cicilanKreditLain'),
+      form.getFieldValue('biayaPendidikan'),
+      form.getFieldValue('biayaLainnya'),
+    ]
+    void pengeluaran
+    return vals.reduce((a: number, b) => a + (typeof b === 'number' ? b : 0), 0)
+  }, [form, pengeluaran])
+
+  const loadList = async () => {
+    setLoading(true)
+    try {
+      setRows(await listDebitur())
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat debitur')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadList()
+    void listWilayah({ level: 1 })
+      .then(setProvinsi)
+      .catch(() => setProvinsi([]))
+  }, [])
+
+  const openCreate = () => {
+    form.resetFields()
+    form.setFieldsValue({
+      kewarganegaraan: 'WNI',
+      domisiliBerbedaKtp: false,
+      aktif: true,
+      kontakDarurat: [{ nama: '', hubungan: '', nomorHp: '' }],
+    })
+    setEditingId(null)
+    setEditingCif(null)
+    setFotoHint({})
+    setKtpKab([])
+    setKtpKec([])
+    setKtpKel([])
+    setDomKab([])
+    setDomKec([])
+    setDomKel([])
+    setStep(0)
+    setMode('create')
+  }
+
+  const fillFormFromDetail = async (detail: Debitur) => {
+    if (detail.ktpProvinsiId) {
+      setKtpKab(await listWilayah({ parentId: detail.ktpProvinsiId }).catch(() => []))
+    } else setKtpKab([])
+    if (detail.ktpKabkotaId) {
+      setKtpKec(await listWilayah({ parentId: detail.ktpKabkotaId }).catch(() => []))
+    } else setKtpKec([])
+    if (detail.ktpKecamatanId) {
+      setKtpKel(await listWilayah({ parentId: detail.ktpKecamatanId }).catch(() => []))
+    } else setKtpKel([])
+    if (detail.domProvinsiId) {
+      setDomKab(await listWilayah({ parentId: detail.domProvinsiId }).catch(() => []))
+    } else setDomKab([])
+    if (detail.domKabkotaId) {
+      setDomKec(await listWilayah({ parentId: detail.domKabkotaId }).catch(() => []))
+    } else setDomKec([])
+    if (detail.domKecamatanId) {
+      setDomKel(await listWilayah({ parentId: detail.domKecamatanId }).catch(() => []))
+    } else setDomKel([])
+
+    form.setFieldsValue({
+      nik: detail.nik,
+      nomorKk: detail.nomorKk ?? undefined,
+      namaLengkap: detail.namaLengkap,
+      namaPanggilan: detail.namaPanggilan ?? undefined,
+      tempatLahir: detail.tempatLahir ?? undefined,
+      tanggalLahir: detail.tanggalLahir ? dayjs(detail.tanggalLahir) : undefined,
+      jenisKelamin: detail.jenisKelamin ?? undefined,
+      statusPerkawinan: detail.statusPerkawinan ?? undefined,
+      kewarganegaraan: detail.kewarganegaraan ?? 'WNI',
+      namaGadisIbuKandung: detail.namaGadisIbuKandung ?? undefined,
+      agama: detail.agama ?? undefined,
+      pendidikanTerakhir: detail.pendidikanTerakhir ?? undefined,
+      npwpPribadi: detail.npwpPribadi ?? undefined,
+      email: detail.email ?? undefined,
+      nomorHandphone: detail.nomorHandphone ?? undefined,
+      ktpProvinsiId: detail.ktpProvinsiId ?? undefined,
+      ktpKabkotaId: detail.ktpKabkotaId ?? undefined,
+      ktpKecamatanId: detail.ktpKecamatanId ?? undefined,
+      ktpKelurahanId: detail.ktpKelurahanId ?? undefined,
+      ktpKodePos: detail.ktpKodePos ?? undefined,
+      ktpRt: detail.ktpRt ?? undefined,
+      ktpRw: detail.ktpRw ?? undefined,
+      ktpAlamatLengkap: detail.ktpAlamatLengkap ?? undefined,
+      domisiliBerbedaKtp: detail.domisiliBerbedaKtp ?? false,
+      domProvinsiId: detail.domProvinsiId ?? undefined,
+      domKabkotaId: detail.domKabkotaId ?? undefined,
+      domKecamatanId: detail.domKecamatanId ?? undefined,
+      domKelurahanId: detail.domKelurahanId ?? undefined,
+      domKodePos: detail.domKodePos ?? undefined,
+      domRt: detail.domRt ?? undefined,
+      domRw: detail.domRw ?? undefined,
+      domAlamatLengkap: detail.domAlamatLengkap ?? undefined,
+      statusKepemilikanRumah: detail.statusKepemilikanRumah ?? undefined,
+      lamaTinggalTahun: detail.lamaTinggalTahun ?? undefined,
+      lamaTinggalBulan: detail.lamaTinggalBulan ?? undefined,
+      teleponRumah: detail.teleponRumah ?? undefined,
+      statusPekerjaan: detail.statusPekerjaan ?? undefined,
+      namaPerusahaan: detail.namaPerusahaan ?? undefined,
+      bidangUsaha: detail.bidangUsaha ?? undefined,
+      jabatan: detail.jabatan ?? undefined,
+      tanggalMasukKerja: detail.tanggalMasukKerja ? dayjs(detail.tanggalMasukKerja) : undefined,
+      statusKepegawaian: detail.statusKepegawaian ?? undefined,
+      teleponKantor: detail.teleponKantor ?? undefined,
+      npwpPerusahaan: detail.npwpPerusahaan ?? undefined,
+      alamatKantor: detail.alamatKantor ?? undefined,
+      penghasilanPokok: detail.penghasilanPokok ?? undefined,
+      tunjanganTetap: detail.tunjanganTetap ?? undefined,
+      tunjanganTidakTetap: detail.tunjanganTidakTetap ?? undefined,
+      penghasilanLainnya: detail.penghasilanLainnya ?? undefined,
+      biayaRumahTangga: detail.biayaRumahTangga ?? undefined,
+      cicilanKreditLain: detail.cicilanKreditLain ?? undefined,
+      biayaPendidikan: detail.biayaPendidikan ?? undefined,
+      biayaLainnya: detail.biayaLainnya ?? undefined,
+      aktif: detail.aktif,
+      kontakDarurat:
+        detail.kontakDarurat && detail.kontakDarurat.length > 0
+          ? detail.kontakDarurat
+          : [{ nama: '', hubungan: '', nomorHp: '' }],
+      fotoNasabah: [],
+      fotoKtp: [],
+      fotoNpwp: [],
+    })
+    setFotoHint({
+      nasabah: detail.fotoNasabahPath ?? undefined,
+      ktp: detail.fotoKtpPath ?? undefined,
+      npwp: detail.fotoNpwpPath ?? undefined,
+    })
+  }
+
+  const openEdit = async (row: DebiturListItem) => {
+    setLoading(true)
+    try {
+      const detail = await getDebitur(row.id)
+      setEditingId(detail.id)
+      setEditingCif(detail.cif)
+      await fillFormFromDetail(detail)
+      setStep(0)
+      setMode('edit')
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const confirmSetAktif = (row: DebiturListItem, aktif: boolean) => {
+    const label = aktif ? 'aktifkan kembali' : 'nonaktifkan'
+    Modal.confirm({
+      title: `${aktif ? 'Aktifkan' : 'Nonaktifkan'} debitur?`,
+      content: `CIF ${row.cif} — ${row.namaLengkap} akan di${label}. Data tetap tersimpan.`,
+      okText: aktif ? 'Aktifkan' : 'Nonaktifkan',
+      cancelText: 'Batal',
+      okButtonProps: aktif ? undefined : { danger: true },
+      onOk: async () => {
+        try {
+          const result = await setDebiturAktif(row.id, aktif)
+          message.success(result.message)
+          await loadList()
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal mengubah status')
+          throw err
+        }
+      },
+    })
+  }
+
+  const loadChildren = async (
+    parentId: number | undefined,
+    setter: (rows: Wilayah[]) => void,
+  ) => {
+    if (parentId == null) {
+      setter([])
+      return
+    }
+    try {
+      setter(await listWilayah({ parentId }))
+    } catch {
+      setter([])
+    }
+  }
+
+  const buildPayload = (values: FormValues): CreateDebiturPayload => {
+    const kontakRaw = (values.kontakDarurat as Array<Record<string, string>> | undefined) ?? []
+    const kontakDarurat = kontakRaw
+      .filter((k) => k?.nama?.trim())
+      .map((k) => ({
+        nama: k.nama.trim(),
+        hubungan: k.hubungan?.trim() || null,
+        nomorHp: k.nomorHp?.trim() || null,
+      }))
+
+    const tanggalLahir = toIsoDate(values.tanggalLahir)
+    const tanggalMasukKerja = toIsoDate(values.tanggalMasukKerja)
+
+    return {
+      nik: String(values.nik ?? '').trim(),
+      nomorKk: (values.nomorKk as string)?.trim() || null,
+      namaLengkap: String(values.namaLengkap ?? '').trim(),
+      namaPanggilan: (values.namaPanggilan as string)?.trim() || null,
+      tempatLahir: (values.tempatLahir as string)?.trim() || null,
+      tanggalLahir,
+      jenisKelamin: (values.jenisKelamin as string) || null,
+      statusPerkawinan: (values.statusPerkawinan as string) || null,
+      kewarganegaraan: (values.kewarganegaraan as string) || null,
+      namaGadisIbuKandung: (values.namaGadisIbuKandung as string)?.trim() || null,
+      agama: (values.agama as string) || null,
+      pendidikanTerakhir: (values.pendidikanTerakhir as string) || null,
+      npwpPribadi: (values.npwpPribadi as string)?.trim() || null,
+      email: (values.email as string)?.trim() || null,
+      nomorHandphone: (values.nomorHandphone as string)?.trim() || null,
+      ktpProvinsiId: (values.ktpProvinsiId as number) ?? null,
+      ktpKabkotaId: (values.ktpKabkotaId as number) ?? null,
+      ktpKecamatanId: (values.ktpKecamatanId as number) ?? null,
+      ktpKelurahanId: (values.ktpKelurahanId as number) ?? null,
+      ktpKodePos: (values.ktpKodePos as string)?.trim() || null,
+      ktpRt: (values.ktpRt as string)?.trim() || null,
+      ktpRw: (values.ktpRw as string)?.trim() || null,
+      ktpAlamatLengkap: (values.ktpAlamatLengkap as string)?.trim() || null,
+      domisiliBerbedaKtp: Boolean(values.domisiliBerbedaKtp),
+      domProvinsiId: (values.domProvinsiId as number) ?? null,
+      domKabkotaId: (values.domKabkotaId as number) ?? null,
+      domKecamatanId: (values.domKecamatanId as number) ?? null,
+      domKelurahanId: (values.domKelurahanId as number) ?? null,
+      domKodePos: (values.domKodePos as string)?.trim() || null,
+      domRt: (values.domRt as string)?.trim() || null,
+      domRw: (values.domRw as string)?.trim() || null,
+      domAlamatLengkap: (values.domAlamatLengkap as string)?.trim() || null,
+      statusKepemilikanRumah: (values.statusKepemilikanRumah as string) || null,
+      lamaTinggalTahun: (values.lamaTinggalTahun as number) ?? null,
+      lamaTinggalBulan: (values.lamaTinggalBulan as number) ?? null,
+      teleponRumah: (values.teleponRumah as string)?.trim() || null,
+      statusPekerjaan: (values.statusPekerjaan as string) || null,
+      namaPerusahaan: (values.namaPerusahaan as string)?.trim() || null,
+      bidangUsaha: (values.bidangUsaha as string)?.trim() || null,
+      jabatan: (values.jabatan as string) || null,
+      tanggalMasukKerja,
+      statusKepegawaian: (values.statusKepegawaian as string) || null,
+      teleponKantor: (values.teleponKantor as string)?.trim() || null,
+      npwpPerusahaan: (values.npwpPerusahaan as string)?.trim() || null,
+      alamatKantor: (values.alamatKantor as string)?.trim() || null,
+      penghasilanPokok: (values.penghasilanPokok as number) ?? null,
+      tunjanganTetap: (values.tunjanganTetap as number) ?? null,
+      tunjanganTidakTetap: (values.tunjanganTidakTetap as number) ?? null,
+      penghasilanLainnya: (values.penghasilanLainnya as number) ?? null,
+      biayaRumahTangga: (values.biayaRumahTangga as number) ?? null,
+      cicilanKreditLain: (values.cicilanKreditLain as number) ?? null,
+      biayaPendidikan: (values.biayaPendidikan as number) ?? null,
+      biayaLainnya: (values.biayaLainnya as number) ?? null,
+      kontakDarurat,
+    }
+  }
+
+  const onSubmit = async () => {
+    try {
+      const values = await form.validateFields()
+      setSaving(true)
+      const base = buildPayload(values)
+      const fotoNasabah = fileFromList(values.fotoNasabah as UploadFile[] | undefined)
+      const fotoKtp = fileFromList(values.fotoKtp as UploadFile[] | undefined)
+      const fotoNpwp = fileFromList(values.fotoNpwp as UploadFile[] | undefined)
+
+      if (mode === 'edit' && editingId != null) {
+        const result = await updateDebitur(editingId, {
+          data: { ...base, aktif: values.aktif !== false },
+          fotoNasabah,
+          fotoKtp,
+          fotoNpwp,
+        })
+        message.success(result.message)
+      } else {
+        const result = await createDebitur({
+          data: base,
+          fotoNasabah,
+          fotoKtp,
+          fotoNpwp,
+        })
+        message.success(result.message)
+      }
+      setMode('list')
+      setEditingId(null)
+      setEditingCif(null)
+      await loadList()
+    } catch (err) {
+      if (err instanceof Error) {
+        message.error(err.message)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const columns: ColumnsType<DebiturListItem> = [
+    { title: 'CIF', dataIndex: 'cif', width: 90 },
+    { title: 'NIK', dataIndex: 'nik', width: 160 },
+    { title: 'Nama Lengkap', dataIndex: 'namaLengkap' },
+    { title: 'HP', dataIndex: 'nomorHandphone', width: 140 },
+    {
+      title: 'Aktif',
+      dataIndex: 'aktif',
+      width: 80,
+      render: (v: boolean) => (v ? 'Ya' : 'Tidak'),
+    },
+    {
+      title: 'Aksi',
+      key: 'aksi',
+      width: 200,
+      render: (_, row) => (
+        <Space size="small">
+          <Button type="link" onClick={() => void openEdit(row)}>
+            Edit
+          </Button>
+          {row.aktif ? (
+            <Button type="link" danger onClick={() => confirmSetAktif(row, false)}>
+              Nonaktif
+            </Button>
+          ) : (
+            <Button type="link" onClick={() => confirmSetAktif(row, true)}>
+              Aktifkan
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+  ]
+
+  if (mode === 'create' || mode === 'edit') {
+    return (
+      <div>
+        <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
+          <Title level={3} style={{ margin: 0 }}>
+            {mode === 'edit'
+              ? `Edit Nasabah — CIF ${editingCif ?? ''}`
+              : 'Tambah Nasabah (Debitur)'}
+          </Title>
+          <Button
+            onClick={() => {
+              setMode('list')
+              setEditingId(null)
+              setEditingCif(null)
+            }}
+          >
+            Kembali ke List
+          </Button>
+        </Space>
+
+        <Steps
+          current={step}
+          onChange={setStep}
+          style={{ marginBottom: 24 }}
+          items={[
+            { title: 'Identitas' },
+            { title: 'Alamat' },
+            { title: 'Kontak' },
+            { title: 'Pekerjaan' },
+          ]}
+        />
+
+        <Form form={form} layout="vertical">
+          <div style={{ display: step === 0 ? 'block' : 'none' }}>
+            {mode === 'edit' && (
+              <Row gutter={16}>
+                <Col span={8}>
+                  <Form.Item label="CIF">
+                    <Input value={editingCif ?? ''} disabled />
+                  </Form.Item>
+                </Col>
+                <Col span={8}>
+                  <Form.Item name="aktif" label="Status" valuePropName="checked">
+                    <Switch checkedChildren="Aktif" unCheckedChildren="Nonaktif" />
+                  </Form.Item>
+                </Col>
+              </Row>
+            )}
+            <Row gutter={16}>
+              <Col span={8}>
+                <Form.Item
+                  name="nik"
+                  label="NIK"
+                  rules={[{ required: true, message: 'NIK wajib diisi' }]}
+                >
+                  <Input maxLength={16} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="nomorKk" label="Nomor KK">
+                  <Input maxLength={16} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item
+                  name="namaLengkap"
+                  label="Nama Lengkap"
+                  rules={[{ required: true, message: 'Nama lengkap wajib diisi' }]}
+                >
+                  <Input maxLength={255} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="namaPanggilan" label="Nama Panggilan">
+                  <Input maxLength={128} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="tempatLahir" label="Tempat Lahir">
+                  <Input maxLength={128} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="tanggalLahir" label="Tanggal Lahir">
+                  <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="jenisKelamin" label="Jenis Kelamin">
+                  <Select allowClear options={JENIS_KELAMIN} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="statusPerkawinan" label="Status Perkawinan">
+                  <Select allowClear options={STATUS_KAWIN} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="kewarganegaraan" label="Kewarganegaraan">
+                  <Select
+                    options={[
+                      { value: 'WNI', label: 'WNI' },
+                      { value: 'WNA', label: 'WNA' },
+                    ]}
+                  />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="namaGadisIbuKandung" label="Nama Gadis Ibu Kandung">
+                  <Input maxLength={255} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="agama" label="Agama">
+                  <Select allowClear options={AGAMA} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="pendidikanTerakhir" label="Pendidikan Terakhir">
+                  <Select allowClear options={PENDIDIKAN} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="npwpPribadi" label="NPWP Pribadi">
+                  <Input maxLength={20} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="email" label="Email">
+                  <Input maxLength={255} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="nomorHandphone" label="Nomor Handphone">
+                  <Input maxLength={32} />
+                </Form.Item>
+              </Col>
+            </Row>
+
+            <Divider>Alamat KTP (ringkas)</Divider>
+            <Row gutter={16}>
+              <Col span={6}>
+                <WilayahSelect
+                  name="ktpProvinsiId"
+                  label="Provinsi"
+                  options={provinsi}
+                  onChange={(id) => {
+                    form.setFieldsValue({
+                      ktpKabkotaId: undefined,
+                      ktpKecamatanId: undefined,
+                      ktpKelurahanId: undefined,
+                    })
+                    setKtpKec([])
+                    setKtpKel([])
+                    void loadChildren(id, setKtpKab)
+                  }}
+                />
+              </Col>
+              <Col span={6}>
+                <WilayahSelect
+                  name="ktpKabkotaId"
+                  label="Kab/Kota"
+                  options={ktpKab}
+                  onChange={(id) => {
+                    form.setFieldsValue({ ktpKecamatanId: undefined, ktpKelurahanId: undefined })
+                    setKtpKel([])
+                    void loadChildren(id, setKtpKec)
+                  }}
+                />
+              </Col>
+              <Col span={6}>
+                <WilayahSelect
+                  name="ktpKecamatanId"
+                  label="Kecamatan"
+                  options={ktpKec}
+                  onChange={(id) => {
+                    form.setFieldsValue({ ktpKelurahanId: undefined })
+                    void loadChildren(id, setKtpKel)
+                  }}
+                />
+              </Col>
+              <Col span={6}>
+                <WilayahSelect name="ktpKelurahanId" label="Kelurahan" options={ktpKel} />
+              </Col>
+              <Col span={4}>
+                <Form.Item name="ktpKodePos" label="Kode Pos">
+                  <Input maxLength={10} />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item name="ktpRt" label="RT">
+                  <Input maxLength={4} />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item name="ktpRw" label="RW">
+                  <Input maxLength={4} />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="ktpAlamatLengkap" label="Alamat Lengkap">
+                  <Input.TextArea rows={2} />
+                </Form.Item>
+              </Col>
+              <Col span={24}>
+                <Form.Item name="domisiliBerbedaKtp" valuePropName="checked">
+                  <Checkbox>Domisili berbeda dari KTP</Checkbox>
+                </Form.Item>
+              </Col>
+            </Row>
+
+            <Divider>Foto</Divider>
+            {mode === 'edit' && (fotoHint.nasabah || fotoHint.ktp || fotoHint.npwp) && (
+              <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                Foto tersimpan: {[
+                  fotoHint.nasabah && 'Nasabah',
+                  fotoHint.ktp && 'KTP',
+                  fotoHint.npwp && 'NPWP',
+                ]
+                  .filter(Boolean)
+                  .join(', ')}
+                . Upload baru hanya jika ingin mengganti.
+              </Text>
+            )}
+            <Row gutter={16}>
+              <Col span={8}>
+                <Form.Item
+                  name="fotoNasabah"
+                  label="Foto Nasabah"
+                  valuePropName="fileList"
+                  getValueFromEvent={(e) => (Array.isArray(e) ? e : e?.fileList)}
+                >
+                  <Upload beforeUpload={() => false} maxCount={1} accept=".jpg,.jpeg,.png">
+                    <Button>Pilih file</Button>
+                  </Upload>
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item
+                  name="fotoKtp"
+                  label="Foto KTP"
+                  valuePropName="fileList"
+                  getValueFromEvent={(e) => (Array.isArray(e) ? e : e?.fileList)}
+                >
+                  <Upload beforeUpload={() => false} maxCount={1} accept=".jpg,.jpeg,.png">
+                    <Button>Pilih file</Button>
+                  </Upload>
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item
+                  name="fotoNpwp"
+                  label="Foto NPWP"
+                  valuePropName="fileList"
+                  getValueFromEvent={(e) => (Array.isArray(e) ? e : e?.fileList)}
+                >
+                  <Upload beforeUpload={() => false} maxCount={1} accept=".jpg,.jpeg,.png">
+                    <Button>Pilih file</Button>
+                  </Upload>
+                </Form.Item>
+              </Col>
+            </Row>
+          </div>
+
+          <div style={{ display: step === 1 ? 'block' : 'none' }}>
+            <Text type="secondary">
+              Alamat KTP sudah di Step 1. Isi detail domisili & kepemilikan di sini.
+            </Text>
+            <Divider />
+            {domisiliBerbeda ? (
+              <Row gutter={16}>
+                <Col span={6}>
+                  <WilayahSelect
+                    name="domProvinsiId"
+                    label="Provinsi Domisili"
+                    options={provinsi}
+                    onChange={(id) => {
+                      form.setFieldsValue({
+                        domKabkotaId: undefined,
+                        domKecamatanId: undefined,
+                        domKelurahanId: undefined,
+                      })
+                      setDomKec([])
+                      setDomKel([])
+                      void loadChildren(id, setDomKab)
+                    }}
+                  />
+                </Col>
+                <Col span={6}>
+                  <WilayahSelect
+                    name="domKabkotaId"
+                    label="Kab/Kota Domisili"
+                    options={domKab}
+                    onChange={(id) => {
+                      form.setFieldsValue({
+                        domKecamatanId: undefined,
+                        domKelurahanId: undefined,
+                      })
+                      setDomKel([])
+                      void loadChildren(id, setDomKec)
+                    }}
+                  />
+                </Col>
+                <Col span={6}>
+                  <WilayahSelect
+                    name="domKecamatanId"
+                    label="Kecamatan Domisili"
+                    options={domKec}
+                    onChange={(id) => {
+                      form.setFieldsValue({ domKelurahanId: undefined })
+                      void loadChildren(id, setDomKel)
+                    }}
+                  />
+                </Col>
+                <Col span={6}>
+                  <WilayahSelect name="domKelurahanId" label="Kelurahan Domisili" options={domKel} />
+                </Col>
+                <Col span={4}>
+                  <Form.Item name="domKodePos" label="Kode Pos">
+                    <Input maxLength={10} />
+                  </Form.Item>
+                </Col>
+                <Col span={4}>
+                  <Form.Item name="domRt" label="RT">
+                    <Input maxLength={4} />
+                  </Form.Item>
+                </Col>
+                <Col span={4}>
+                  <Form.Item name="domRw" label="RW">
+                    <Input maxLength={4} />
+                  </Form.Item>
+                </Col>
+                <Col span={12}>
+                  <Form.Item name="domAlamatLengkap" label="Alamat Domisili Lengkap">
+                    <Input.TextArea rows={2} />
+                  </Form.Item>
+                </Col>
+              </Row>
+            ) : (
+              <Text type="secondary">Domisili sama dengan KTP (disalin otomatis saat simpan).</Text>
+            )}
+            <Row gutter={16} style={{ marginTop: 16 }}>
+              <Col span={8}>
+                <Form.Item name="statusKepemilikanRumah" label="Status Kepemilikan Rumah">
+                  <Select allowClear options={STATUS_RUMAH} />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item name="lamaTinggalTahun" label="Lama Tinggal (tahun)">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item name="lamaTinggalBulan" label="Lama Tinggal (bulan)">
+                  <InputNumber min={0} max={11} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+            </Row>
+          </div>
+
+          <div style={{ display: step === 2 ? 'block' : 'none' }}>
+            <Row gutter={16}>
+              <Col span={8}>
+                <Form.Item name="nomorHandphone" label="Nomor Handphone">
+                  <Input maxLength={32} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="teleponRumah" label="Telepon Rumah">
+                  <Input maxLength={32} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="email" label="Email Utama">
+                  <Input maxLength={255} />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Divider>Kontak Darurat (maks. 2)</Divider>
+            <Form.List name="kontakDarurat">
+              {(fields, { add, remove }) => (
+                <>
+                  {fields.map((field) => (
+                    <Row gutter={16} key={field.key}>
+                      <Col span={8}>
+                        <Form.Item {...field} name={[field.name, 'nama']} label="Nama">
+                          <Input />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item {...field} name={[field.name, 'hubungan']} label="Hubungan">
+                          <Input />
+                        </Form.Item>
+                      </Col>
+                      <Col span={6}>
+                        <Form.Item {...field} name={[field.name, 'nomorHp']} label="No. HP">
+                          <Input />
+                        </Form.Item>
+                      </Col>
+                      <Col span={4} style={{ paddingTop: 30 }}>
+                        {fields.length > 1 && (
+                          <Button danger type="link" onClick={() => remove(field.name)}>
+                            Hapus
+                          </Button>
+                        )}
+                      </Col>
+                    </Row>
+                  ))}
+                  {fields.length < 2 && (
+                    <Button type="dashed" onClick={() => add()} block>
+                      Tambah Kontak Darurat
+                    </Button>
+                  )}
+                </>
+              )}
+            </Form.List>
+          </div>
+
+          <div style={{ display: step === 3 ? 'block' : 'none' }}>
+            <Row gutter={16}>
+              <Col span={8}>
+                <Form.Item name="statusPekerjaan" label="Status Pekerjaan">
+                  <Select allowClear options={STATUS_KERJA} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="namaPerusahaan" label="Nama Perusahaan / Instansi">
+                  <Input maxLength={255} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="bidangUsaha" label="Bidang Usaha">
+                  <Input maxLength={128} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="jabatan" label="Jabatan">
+                  <Select allowClear options={JABATAN} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="tanggalMasukKerja" label="Tanggal Masuk Kerja">
+                  <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="statusKepegawaian" label="Status Kepegawaian">
+                  <Select allowClear options={STATUS_PEGAWAI} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="teleponKantor" label="Telepon Kantor">
+                  <Input maxLength={32} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="npwpPerusahaan" label="NPWP Perusahaan">
+                  <Input maxLength={20} />
+                </Form.Item>
+              </Col>
+              <Col span={24}>
+                <Form.Item name="alamatKantor" label="Alamat Kantor (ringkas)">
+                  <Input.TextArea rows={2} />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Divider>Penghasilan & Pengeluaran</Divider>
+            <Row gutter={16}>
+              <Col span={6}>
+                <Form.Item name="penghasilanPokok" label="Penghasilan Pokok / bln">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item name="tunjanganTetap" label="Tunjangan Tetap">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item name="tunjanganTidakTetap" label="Tunjangan Tidak Tetap">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item name="penghasilanLainnya" label="Penghasilan Lainnya">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item label="Total Penghasilan">
+                  <InputNumber value={totalPenghasilan} disabled style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item name="biayaRumahTangga" label="Biaya Rumah Tangga">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item name="cicilanKreditLain" label="Cicilan Kredit Lain">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item name="biayaPendidikan" label="Biaya Pendidikan">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item name="biayaLainnya" label="Biaya Lainnya">
+                  <InputNumber min={0} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item label="Total Pengeluaran">
+                  <InputNumber value={totalPengeluaran} disabled style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={6}>
+                <Form.Item label="Sisa Penghasilan">
+                  <InputNumber
+                    value={totalPenghasilan - totalPengeluaran}
+                    disabled
+                    style={{ width: '100%' }}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          </div>
+
+          <Space style={{ marginTop: 24 }}>
+            <Button disabled={step === 0} onClick={() => setStep((s) => s - 1)}>
+              Sebelumnya
+            </Button>
+            {step < 3 ? (
+              <Button type="primary" onClick={() => setStep((s) => s + 1)}>
+                Selanjutnya
+              </Button>
+            ) : (
+              <Button type="primary" loading={saving} onClick={() => void onSubmit()}>
+                {mode === 'edit' ? 'Simpan Perubahan' : 'Simpan Debitur'}
+              </Button>
+            )}
+          </Space>
+        </Form>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
+        <Title level={3} style={{ margin: 0 }}>
+          Proses Pinjam — Nasabah
+        </Title>
+        <Button type="primary" onClick={openCreate}>
+          Tambah Nasabah
+        </Button>
+      </Space>
+      <Table
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={rows}
+        pagination={{ pageSize: 10 }}
+      />
+    </div>
+  )
+}

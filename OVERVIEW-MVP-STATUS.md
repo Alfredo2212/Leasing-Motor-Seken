@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Section 1.4 ✅ Setting & Master seed — lanjut Module 2 Nasabah)
+> **Update terakhir:** 28 September 2026 (Section 2.1 ✅ CRUD Debitur — lanjut Module 3 Kredit)
 
 ---
 
@@ -13,8 +13,8 @@
 |------|--------|
 | Blueprint detail **v0.28** | ✅ Dikunci — amortisasi biaya kredit (Pair 1/2, trigger JTO); PPKA v0.27; Master Teller/Kredit; COA v0.25 |
 | PDF blueprint | ✅ Sync **v0.28** (26 Sep 2026) — full dump dari MD |
-| Coding / scaffold | ✅ **Module 1 Foundation selesai** (Section 1.1–1.4); lanjut Module 2 |
-| **Aktif berikutnya** | **Module 2 — Nasabah → Section 2.1 CRUD Perorangan** |
+| Coding / scaffold | ✅ Module 1 + **Module 2 Nasabah (Section 2.1)** selesai; lanjut Module 3 |
+| **Aktif berikutnya** | **Module 3 — Kredit + Otorisasi + Agunan → Section 3.1** |
 | **Cara minta code** | Satu **Section** per permintaan (berisi beberapa Phase); implementasi **per Phase** + smoke |
 | **Sesi dokumen berikutnya** | Sumber dana dropping / piutang hybrid / `AUTO_DEBIT` mapping — atau UI Collection JTO |
 
@@ -274,13 +274,13 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 
 ---
 
-### MODULE 2 — Nasabah `[domain]` ❌
+### MODULE 2 — Nasabah `[domain]` ✅
 
-#### Section 2.1 — CRUD Perorangan ❌
+#### Section 2.1 — CRUD Perorangan ✅
 | Phase | Isi | Smoke |
 |-------|-----|-------|
-| **2.1.1** | List + create wizard skeleton (field sesuai blueprint, validasi longgar) | Create nasabah → muncul di list |
-| **2.1.2** | Detail / edit / nonaktif | Edit tersimpan; nonaktif tidak hilang dari DB |
+| **2.1.1** ✅ | List + create wizard skeleton (field sesuai blueprint, validasi longgar); CIF auto `00001+`; NIK unik; upload lokal via `FILE_STORAGE_PATH`; wilayah cascade (seed menyusul) | Create nasabah → muncul di list — `scripts/smoke-2.1.1.sh` |
+| **2.1.2** ✅ | Detail / edit / soft-nonaktif (tetap di DB & list) | Edit tersimpan; nonaktif tidak hilang — `scripts/smoke-2.1.2.sh` |
 
 ---
 
@@ -530,8 +530,8 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 
 ```
 Module 1   Foundation          ← ✅ selesai
-Module 2   Nasabah             ← aktif berikutnya (bila diminta)
-Module 3   Kredit + Otor + Agunan
+Module 2   Nasabah             ← ✅ Section 2.1 selesai
+Module 3   Kredit + Otor + Agunan  ← aktif berikutnya
 Module 4A  Teller
 Module 4B  EOD
 Module 5   Collection
@@ -541,8 +541,8 @@ Kemudian   Validasi + multi-cabang + UI EOD
 Terakhir   Audit / Laporan / KPI
 ```
 
-**Sekarang:** **Section 1.4 ✅** + **Module 1 Foundation ✅**.  
-**Langkah kamu:** minta *“Kerjakan Section 2.1”* (Nasabah CRUD Perorangan) — jangan mulai Module 2 kecuali diminta eksplisit.
+**Sekarang:** **Section 2.1 ✅** (Phase 2.1.1 + 2.1.2).  
+**Langkah kamu:** minta *“Kerjakan Section 3.1”* (Kredit draft) — jangan loncat.
 
 ---
 
@@ -550,6 +550,8 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-28 | **Section 2.1 ✅** Phase 2.1.2 detail/edit/soft-nonaktif + smoke-2.1.2; Module 2 Nasabah selesai → **Module 3** |
+| 2026-09-28 | **Phase 2.1.1** Debitur list+create wizard; CIF `00001+`; NIK unik+pesan CIF; wilayah cascade (seed belakangan); `FILE_STORAGE_PATH`; smoke-2.1.1 |
 | 2026-09-28 | **Section 1.4 ✅** (Penomoran + Pusat/Produk/BankKas + Parameter + COA 5 root + stub Teller/Kredit; smoke 1.4.x / 1.4.sh); posisi → **Module 2 Nasabah** |
 | 2026-09-28 | **Phase 1.4.3 ✅** (Parameter Auto Debet/JTO/Libur/Kolek/Pelunasan + MECE + smoke-1.4.3); lanjut **1.4.4** |
 | 2026-09-28 | **Phase 1.4.2 ✅** (Pusat seed 1 + Produk CRUD + BankKas BANK\|KAS + smoke-1.4.2); lanjut **1.4.3** |

@@ -1,0 +1,225 @@
+export type DebiturListItem = {
+  id: number
+  cif: string
+  nik: string
+  namaLengkap: string
+  nomorHandphone: string | null
+  aktif: boolean
+  createdAt: string
+}
+
+export type KontakDarurat = {
+  nama: string
+  hubungan?: string | null
+  nomorHp?: string | null
+}
+
+export type CreateDebiturPayload = {
+  nik: string
+  nomorKk?: string | null
+  namaLengkap: string
+  namaPanggilan?: string | null
+  tempatLahir?: string | null
+  tanggalLahir?: string | null
+  jenisKelamin?: string | null
+  statusPerkawinan?: string | null
+  kewarganegaraan?: string | null
+  namaGadisIbuKandung?: string | null
+  agama?: string | null
+  pendidikanTerakhir?: string | null
+  npwpPribadi?: string | null
+  email?: string | null
+  nomorHandphone?: string | null
+  ktpProvinsiId?: number | null
+  ktpKabkotaId?: number | null
+  ktpKecamatanId?: number | null
+  ktpKelurahanId?: number | null
+  ktpKodePos?: string | null
+  ktpRt?: string | null
+  ktpRw?: string | null
+  ktpAlamatLengkap?: string | null
+  domisiliBerbedaKtp?: boolean
+  domProvinsiId?: number | null
+  domKabkotaId?: number | null
+  domKecamatanId?: number | null
+  domKelurahanId?: number | null
+  domKodePos?: string | null
+  domRt?: string | null
+  domRw?: string | null
+  domAlamatLengkap?: string | null
+  statusKepemilikanRumah?: string | null
+  lamaTinggalTahun?: number | null
+  lamaTinggalBulan?: number | null
+  teleponRumah?: string | null
+  statusPekerjaan?: string | null
+  namaPerusahaan?: string | null
+  bidangUsaha?: string | null
+  jabatan?: string | null
+  tanggalMasukKerja?: string | null
+  statusKepegawaian?: string | null
+  teleponKantor?: string | null
+  npwpPerusahaan?: string | null
+  alamatKantor?: string | null
+  penghasilanPokok?: number | null
+  tunjanganTetap?: number | null
+  tunjanganTidakTetap?: number | null
+  penghasilanLainnya?: number | null
+  biayaRumahTangga?: number | null
+  cicilanKreditLain?: number | null
+  biayaPendidikan?: number | null
+  biayaLainnya?: number | null
+  kontakDarurat?: KontakDarurat[]
+}
+
+export type Debitur = CreateDebiturPayload & {
+  id: number
+  cif: string
+  jenisNasabah: string
+  aktif: boolean
+  totalPenghasilan?: number
+  totalPengeluaran?: number
+  sisaPenghasilan?: number
+  fotoNasabahPath?: string | null
+  fotoKtpPath?: string | null
+  fotoNpwpPath?: string | null
+  createdAt: string
+}
+
+export type Wilayah = {
+  id: number
+  kode: string
+  nama: string
+  level: number
+  parentId: number | null
+  kodePos: string | null
+}
+
+type MessageBody = { message?: string }
+
+async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
+  try {
+    return await response.json()
+  } catch {
+    return {}
+  }
+}
+
+export async function listDebitur(): Promise<DebiturListItem[]> {
+  const response = await fetch('/api/debitur', { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memuat daftar debitur')
+  }
+  return (await response.json()) as DebiturListItem[]
+}
+
+export async function createDebitur(payload: {
+  data: CreateDebiturPayload
+  fotoNasabah?: File | null
+  fotoKtp?: File | null
+  fotoNpwp?: File | null
+}): Promise<{ message: string; debitur: Debitur }> {
+  const form = new FormData()
+  form.append('data', new Blob([JSON.stringify(payload.data)], { type: 'application/json' }))
+  if (payload.fotoNasabah) form.append('fotoNasabah', payload.fotoNasabah)
+  if (payload.fotoKtp) form.append('fotoKtp', payload.fotoKtp)
+  if (payload.fotoNpwp) form.append('fotoNpwp', payload.fotoNpwp)
+
+  const response = await fetch('/api/debitur', {
+    method: 'POST',
+    credentials: 'include',
+    body: form,
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan debitur')
+  }
+  return body as { message: string; debitur: Debitur }
+}
+
+export async function getDebitur(id: number): Promise<Debitur> {
+  const response = await fetch(`/api/debitur/${id}`, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memuat detail debitur')
+  }
+  return (await response.json()) as Debitur
+}
+
+export type UpdateDebiturPayload = CreateDebiturPayload & {
+  aktif?: boolean
+}
+
+export async function updateDebitur(
+  id: number,
+  payload: {
+    data: UpdateDebiturPayload
+    fotoNasabah?: File | null
+    fotoKtp?: File | null
+    fotoNpwp?: File | null
+  },
+): Promise<{ message: string; debitur: Debitur }> {
+  const hasFile = Boolean(payload.fotoNasabah || payload.fotoKtp || payload.fotoNpwp)
+  if (hasFile) {
+    const form = new FormData()
+    form.append('data', new Blob([JSON.stringify(payload.data)], { type: 'application/json' }))
+    if (payload.fotoNasabah) form.append('fotoNasabah', payload.fotoNasabah)
+    if (payload.fotoKtp) form.append('fotoKtp', payload.fotoKtp)
+    if (payload.fotoNpwp) form.append('fotoNpwp', payload.fotoNpwp)
+    const response = await fetch(`/api/debitur/${id}`, {
+      method: 'PUT',
+      credentials: 'include',
+      body: form,
+    })
+    const body = await parseJsonSafe(response)
+    if (!response.ok) {
+      throw new Error((body.message as string) ?? 'Gagal mengubah debitur')
+    }
+    return body as { message: string; debitur: Debitur }
+  }
+
+  const response = await fetch(`/api/debitur/${id}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload.data),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mengubah debitur')
+  }
+  return body as { message: string; debitur: Debitur }
+}
+
+export async function setDebiturAktif(
+  id: number,
+  aktif: boolean,
+): Promise<{ message: string; debitur: Debitur }> {
+  const response = await fetch(`/api/debitur/${id}/aktif`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ aktif }),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mengubah status debitur')
+  }
+  return body as { message: string; debitur: Debitur }
+}
+
+export async function listWilayah(params?: {
+  level?: number
+  parentId?: number
+}): Promise<Wilayah[]> {
+  const qs = new URLSearchParams()
+  if (params?.parentId != null) qs.set('parentId', String(params.parentId))
+  else if (params?.level != null) qs.set('level', String(params.level))
+  const url = qs.toString() ? `/api/wilayah?${qs}` : '/api/wilayah?level=1'
+  const response = await fetch(url, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memuat wilayah')
+  }
+  return (await response.json()) as Wilayah[]
+}

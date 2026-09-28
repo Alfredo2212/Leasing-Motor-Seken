@@ -1,0 +1,66 @@
+package com.motokredit.debitur.web.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * Update debitur — CIF tidak diubah; NIK unik (kecuali diri sendiri); aktif = soft nonaktif.
+ */
+public record UpdateDebiturRequest(
+    String nik,
+    String nomorKk,
+    String namaLengkap,
+    String namaPanggilan,
+    String tempatLahir,
+    LocalDate tanggalLahir,
+    String jenisKelamin,
+    String statusPerkawinan,
+    String kewarganegaraan,
+    String namaGadisIbuKandung,
+    String agama,
+    String pendidikanTerakhir,
+    String npwpPribadi,
+    String email,
+    String nomorHandphone,
+    Long ktpProvinsiId,
+    Long ktpKabkotaId,
+    Long ktpKecamatanId,
+    Long ktpKelurahanId,
+    String ktpKodePos,
+    String ktpRt,
+    String ktpRw,
+    String ktpAlamatLengkap,
+    Boolean domisiliBerbedaKtp,
+    Long domProvinsiId,
+    Long domKabkotaId,
+    Long domKecamatanId,
+    Long domKelurahanId,
+    String domKodePos,
+    String domRt,
+    String domRw,
+    String domAlamatLengkap,
+    String statusKepemilikanRumah,
+    Integer lamaTinggalTahun,
+    Integer lamaTinggalBulan,
+    String teleponRumah,
+    String statusPekerjaan,
+    String namaPerusahaan,
+    String bidangUsaha,
+    String jabatan,
+    LocalDate tanggalMasukKerja,
+    String statusKepegawaian,
+    String teleponKantor,
+    String npwpPerusahaan,
+    String alamatKantor,
+    BigDecimal penghasilanPokok,
+    BigDecimal tunjanganTetap,
+    BigDecimal tunjanganTidakTetap,
+    BigDecimal penghasilanLainnya,
+    BigDecimal biayaRumahTangga,
+    BigDecimal cicilanKreditLain,
+    BigDecimal biayaPendidikan,
+    BigDecimal biayaLainnya,
+    Boolean aktif,
+    List<KontakDaruratDto> kontakDarurat) {
+}

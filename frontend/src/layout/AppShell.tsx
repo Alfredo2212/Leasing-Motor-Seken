@@ -51,7 +51,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
   }
 
   const prosesChildren: MenuItem[] = []
-  if (can('NASABAH')) prosesChildren.push({ key: '/stub/nasabah', label: 'Nasabah' })
+  if (can('NASABAH')) prosesChildren.push({ key: '/proses/nasabah', label: 'Nasabah' })
   if (can('KREDIT')) prosesChildren.push({ key: '/stub/kredit', label: 'Kredit' })
   if (can('DROPPING')) prosesChildren.push({ key: '/stub/dropping', label: 'Dropping' })
   if (can('OTORISASI')) prosesChildren.push({ key: '/stub/otorisasi', label: 'Otorisasi' })

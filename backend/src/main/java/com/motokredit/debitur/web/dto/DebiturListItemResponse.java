@@ -1,0 +1,13 @@
+package com.motokredit.debitur.web.dto;
+
+import java.time.Instant;
+
+public record DebiturListItemResponse(
+    Long id,
+    String cif,
+    String nik,
+    String namaLengkap,
+    String nomorHandphone,
+    boolean aktif,
+    Instant createdAt) {
+}

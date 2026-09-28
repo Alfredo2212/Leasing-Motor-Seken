@@ -42,5 +42,9 @@ temp/
 # Docker
 docker-data/
 
+# Upload lokal (foto nasabah, dll.)
+data/uploads/
+data/
+
 # OS
 Thumbs.db
