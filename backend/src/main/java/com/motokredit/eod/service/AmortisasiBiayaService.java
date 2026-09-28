@@ -1,0 +1,300 @@
+package com.motokredit.eod.service;
+
+import com.motokredit.eod.domain.LoanFeeAmortStep;
+import com.motokredit.eod.repo.LoanFeeAmortStepRepository;
+import com.motokredit.loan.domain.InstallmentSchedule;
+import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractBiaya;
+import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.domain.LoanFeeAmortState;
+import com.motokredit.loan.repo.InstallmentScheduleRepository;
+import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.loan.repo.LoanFeeAmortStateRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Service;
+
+/**
+ * Section 4B.3 — Langkah AMORTISASI BIAYA di dalam EOD (§5.12 / §13.7).
+ *
+ * <p>Trigger = tanggal JTO baris jadwal (bukan lunas bayar). Seed state saat aktivasi untuk
+ * semua biaya stub (nominal &gt; 0) sampai Module 6 filter mode dari flag COA + Pair 1/2.
+ * Jurnal Pair 2 = Phase 6 (skip) — hanya mutasi state + audit step.
+ */
+@Service
+public class AmortisasiBiayaService {
+
+  private final LoanContractRepository loanContractRepository;
+  private final InstallmentScheduleRepository scheduleRepository;
+  private final LoanFeeAmortStateRepository stateRepository;
+  private final LoanFeeAmortStepRepository stepRepository;
+
+  public AmortisasiBiayaService(
+      LoanContractRepository loanContractRepository,
+      InstallmentScheduleRepository scheduleRepository,
+      LoanFeeAmortStateRepository stateRepository,
+      LoanFeeAmortStepRepository stepRepository) {
+    this.loanContractRepository = loanContractRepository;
+    this.scheduleRepository = scheduleRepository;
+    this.stateRepository = stateRepository;
+    this.stepRepository = stepRepository;
+  }
+
+  public record Result(
+      int contractsTouched,
+      int jtoSteps,
+      int penutupStopAmor,
+      BigDecimal totalNominal,
+      List<LoanFeeAmortStep> pendingSteps) {
+
+    public String stepsToken() {
+      return "AMORTISASI=OK contracts="
+          + contractsTouched
+          + " jto="
+          + jtoSteps
+          + " stopAmor="
+          + penutupStopAmor
+          + " total="
+          + totalNominal.toPlainString();
+    }
+  }
+
+  /**
+   * Seed state amor saat Setuju drop. Skeleton: semua biaya nominal &gt; 0 dianggap mode amor
+   * sampai Module 6 baca live Master Kredit / flag COA.
+   */
+  public void seedOnActivation(LoanContract loan, List<LoanContractBiaya> biayaList) {
+    if (loan == null || loan.getId() == null || biayaList == null) {
+      return;
+    }
+    Integer tenor = loan.getTenorBulan();
+    if (tenor == null || tenor < 1) {
+      return;
+    }
+    for (LoanContractBiaya b : biayaList) {
+      if (b.getId() == null) {
+        continue;
+      }
+      if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+      if (stateRepository.existsByLoanContractBiayaId(b.getId())) {
+        continue;
+      }
+      LoanFeeAmortState s = new LoanFeeAmortState();
+      s.setLoanContractId(loan.getId());
+      s.setLoanContractBiayaId(b.getId());
+      s.setNamaBiaya(b.getNama() != null ? b.getNama() : "");
+      s.setNominalAwal(b.getNominal());
+      s.setTenor(tenor);
+      s.setJumlahStepSudah(0);
+      s.setSisaBelumDiamor(b.getNominal());
+      s.setBarisJtoTerakhirAmor(0);
+      stateRepository.save(s);
+    }
+  }
+
+  /**
+   * Jalankan amortisasi untuk tanggal bisnis D. Steps dikembalikan tanpa eod_run_id — caller
+   * set + persist setelah EodRun tersimpan.
+   */
+  public Result run(LocalDate businessDate) {
+    List<LoanFeeAmortStep> pending = new ArrayList<>();
+    BigDecimal total = BigDecimal.ZERO;
+    int jtoCount = 0;
+    int stopCount = 0;
+    int contractsTouched = 0;
+
+    List<LoanContract> active =
+        loanContractRepository.findByStatusOrderByIdAsc(LoanContractStatus.ACTIVE);
+
+    for (LoanContract loan : active) {
+      List<LoanFeeAmortState> states =
+          stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
+              loan.getId(), BigDecimal.ZERO);
+      if (states.isEmpty()) {
+        continue;
+      }
+
+      boolean touched = false;
+
+      // (a) Stop amor live Master → penutup sisa (Module 6; sementara isModeAmorLive selalu true)
+      for (LoanFeeAmortState state : states) {
+        if (nz(state.getSisaBelumDiamor()).compareTo(BigDecimal.ZERO) <= 0) {
+          continue;
+        }
+        if (isModeAmorLive(state.getNamaBiaya())) {
+          continue;
+        }
+        LoanFeeAmortStep step =
+            applyPenutup(
+                state, businessDate, null, LoanFeeAmortStep.JENIS_PENUTUP_STOP_AMOR);
+        pending.add(step);
+        total = total.add(step.getStepNominal());
+        stopCount++;
+        touched = true;
+      }
+
+      // refresh sisa setelah penutup
+      states =
+          stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
+              loan.getId(), BigDecimal.ZERO);
+      if (states.isEmpty()) {
+        if (touched) {
+          contractsTouched++;
+        }
+        continue;
+      }
+
+      // (b) JTO step: D == tgl_jto baris k
+      List<InstallmentSchedule> onJto =
+          scheduleRepository.findByLoanContractIdAndTglJatuhTempo(loan.getId(), businessDate);
+      for (InstallmentSchedule row : onJto) {
+        int k = row.getNoAngsuran();
+        for (LoanFeeAmortState state : states) {
+          if (nz(state.getSisaBelumDiamor()).compareTo(BigDecimal.ZERO) <= 0) {
+            continue;
+          }
+          if (state.getBarisJtoTerakhirAmor() >= k) {
+            continue; // anti dobel
+          }
+          if (!isModeAmorLive(state.getNamaBiaya())) {
+            continue;
+          }
+          BigDecimal stepNom = computeStepNominal(state, k);
+          if (stepNom.compareTo(BigDecimal.ZERO) <= 0) {
+            continue;
+          }
+          LoanFeeAmortStep step = applyJtoStep(state, businessDate, k, stepNom);
+          pending.add(step);
+          total = total.add(step.getStepNominal());
+          jtoCount++;
+          touched = true;
+        }
+      }
+
+      if (touched) {
+        contractsTouched++;
+      }
+    }
+
+    return new Result(contractsTouched, jtoCount, stopCount, total, pending);
+  }
+
+  public void persistSteps(Long eodRunId, Result result) {
+    if (result == null || result.pendingSteps() == null || result.pendingSteps().isEmpty()) {
+      return;
+    }
+    for (LoanFeeAmortStep s : result.pendingSteps()) {
+      s.setEodRunId(eodRunId);
+    }
+    stepRepository.saveAll(result.pendingSteps());
+  }
+
+  /**
+   * Pelunasan dipercepat Setuju: akui sisa sekaligus (domain). Jurnal Pair 2 = Phase 6.
+   */
+  public int acknowledgeRemainingOnPayoff(Long loanContractId, LocalDate businessDate) {
+    List<LoanFeeAmortState> states =
+        stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
+            loanContractId, BigDecimal.ZERO);
+    int n = 0;
+    List<LoanFeeAmortStep> steps = new ArrayList<>();
+    for (LoanFeeAmortState state : states) {
+      LoanFeeAmortStep step =
+          applyPenutup(
+              state, businessDate, null, LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN);
+      steps.add(step);
+      n++;
+    }
+    if (!steps.isEmpty()) {
+      stepRepository.saveAll(steps);
+    }
+    return n;
+  }
+
+  /**
+   * Skeleton Module 6: baca live Master Kredit (Pair 1 menyentuh leaf amor?). Sementara selalu
+   * true — semua state yang sudah di-seed tetap mode amor.
+   */
+  boolean isModeAmorLive(String namaBiaya) {
+    return true;
+  }
+
+  /** §13.7: k &lt; n → half-up(F/n); k = n → sisa. */
+  static BigDecimal computeStepNominal(LoanFeeAmortState state, int k) {
+    BigDecimal sisa = nz(state.getSisaBelumDiamor());
+    if (sisa.compareTo(BigDecimal.ZERO) <= 0) {
+      return BigDecimal.ZERO;
+    }
+    int n = state.getTenor();
+    if (k >= n) {
+      return sisa;
+    }
+    BigDecimal regular =
+        nz(state.getNominalAwal()).divide(BigDecimal.valueOf(n), 0, RoundingMode.HALF_UP);
+    if (regular.compareTo(sisa) > 0) {
+      return sisa;
+    }
+    return regular;
+  }
+
+  private LoanFeeAmortStep applyJtoStep(
+      LoanFeeAmortState state, LocalDate businessDate, int k, BigDecimal stepNom) {
+    BigDecimal sebelum = nz(state.getSisaBelumDiamor());
+    BigDecimal sesudah = sebelum.subtract(stepNom);
+    if (sesudah.compareTo(BigDecimal.ZERO) < 0) {
+      sesudah = BigDecimal.ZERO;
+      stepNom = sebelum;
+    }
+    state.setSisaBelumDiamor(sesudah);
+    state.setJumlahStepSudah(state.getJumlahStepSudah() + 1);
+    state.setBarisJtoTerakhirAmor(k);
+    state.touchUpdatedAt();
+    stateRepository.save(state);
+
+    LoanFeeAmortStep step = new LoanFeeAmortStep();
+    step.setBusinessDate(businessDate);
+    step.setLoanContractId(state.getLoanContractId());
+    step.setLoanFeeAmortStateId(state.getId());
+    step.setLoanContractBiayaId(state.getLoanContractBiayaId());
+    step.setNoAngsuran(k);
+    step.setStepNominal(stepNom);
+    step.setSisaSebelum(sebelum);
+    step.setSisaSesudah(sesudah);
+    step.setJenis(LoanFeeAmortStep.JENIS_JTO_STEP);
+    return step;
+  }
+
+  private LoanFeeAmortStep applyPenutup(
+      LoanFeeAmortState state, LocalDate businessDate, Integer noAngsuran, String jenis) {
+    BigDecimal sebelum = nz(state.getSisaBelumDiamor());
+    BigDecimal stepNom = sebelum;
+    state.setSisaBelumDiamor(BigDecimal.ZERO);
+    state.setJumlahStepSudah(state.getJumlahStepSudah() + 1);
+    if (noAngsuran != null) {
+      state.setBarisJtoTerakhirAmor(noAngsuran);
+    }
+    state.touchUpdatedAt();
+    stateRepository.save(state);
+
+    LoanFeeAmortStep step = new LoanFeeAmortStep();
+    step.setBusinessDate(businessDate);
+    step.setLoanContractId(state.getLoanContractId());
+    step.setLoanFeeAmortStateId(state.getId());
+    step.setLoanContractBiayaId(state.getLoanContractBiayaId());
+    step.setNoAngsuran(noAngsuran);
+    step.setStepNominal(stepNom);
+    step.setSisaSebelum(sebelum);
+    step.setSisaSesudah(BigDecimal.ZERO);
+    step.setJenis(jenis);
+    return step;
+  }
+
+  private static BigDecimal nz(BigDecimal v) {
+    return v == null ? BigDecimal.ZERO : v;
+  }
+}

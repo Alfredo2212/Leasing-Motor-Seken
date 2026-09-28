@@ -8,6 +8,7 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.InstallmentSchedule;
@@ -53,7 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Section 4A.4 — Pelunasan dipercepat: hitung mode Master + penalty; selalu otor; Setuju →
- * potong titipan + PAID_OFF + muntahkan PPKA (saldo=0). Sisa amor skip sampai 4B/6.
+ * potong titipan + PAID_OFF + muntahkan PPKA (saldo=0).
+ * Section 4B.3 — akui sisa amortisasi biaya sekaligus (jurnal Pair 2 = Phase 6).
  */
 @Service
 public class TellerPelunasanService {
@@ -76,6 +78,7 @@ public class TellerPelunasanService {
   private final PasswordEncoder passwordEncoder;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
+  private final AmortisasiBiayaService amortisasiBiayaService;
 
   public TellerPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -91,7 +94,8 @@ public class TellerPelunasanService {
       UserAccountRepository userAccountRepository,
       PasswordEncoder passwordEncoder,
       ObjectMapper objectMapper,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      AmortisasiBiayaService amortisasiBiayaService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -106,6 +110,7 @@ public class TellerPelunasanService {
     this.passwordEncoder = passwordEncoder;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
+    this.amortisasiBiayaService = amortisasiBiayaService;
   }
 
   @Transactional(readOnly = true)
@@ -312,6 +317,9 @@ public class TellerPelunasanService {
     loan.setStatus(LoanContractStatus.PAID_OFF);
     // Keputusan 4A.4: muntahkan PPKA domain-only (target=0 → saldo=0); jurnal = Module 6.
     loan.setSaldoPpkaTercatat(BigDecimal.ZERO);
+    // 4B.3: akui sisa amortisasi sekaligus (jurnal Pair 2 = Phase 6).
+    amortisasiBiayaService.acknowledgeRemainingOnPayoff(
+        loan.getId(), pending.getTanggalSistem());
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
 

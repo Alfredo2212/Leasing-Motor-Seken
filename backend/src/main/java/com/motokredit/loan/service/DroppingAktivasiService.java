@@ -1,6 +1,7 @@
 package com.motokredit.loan.service;
 
 import com.motokredit.common.web.ApiException;
+import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ActivationStubJournal;
 import com.motokredit.loan.domain.ContractBalance;
@@ -33,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Section 3.3 — Setuju → ACTIVE + nomor + rekening + jadwal + snapshot + PPKA awal + Pair 1 stub.
+ * Section 4B.3 — seed {@code loan_fee_amort_states} untuk biaya stub (mode amor sampai Module 6).
  */
 @Service
 public class DroppingAktivasiService implements DroppingAktivasiHook {
@@ -52,6 +54,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final AutoDebetSettingsRepository autoDebetRepository;
   private final KolektibilitasRepository kolekRepository;
   private final SystemDateService systemDateService;
+  private final AmortisasiBiayaService amortisasiBiayaService;
 
   public DroppingAktivasiService(
       LoanContractRepository loanContractRepository,
@@ -64,7 +67,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       MasterKreditPpkaCoaRepository ppkaCoaRepository,
       AutoDebetSettingsRepository autoDebetRepository,
       KolektibilitasRepository kolekRepository,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      AmortisasiBiayaService amortisasiBiayaService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -76,6 +80,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.autoDebetRepository = autoDebetRepository;
     this.kolekRepository = kolekRepository;
     this.systemDateService = systemDateService;
+    this.amortisasiBiayaService = amortisasiBiayaService;
   }
 
   @Override
@@ -142,6 +147,11 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     loan.setSaldoPpkaTercatat(targetPpka);
 
     writePair1StubJournals(loan, otorisasiRequestId);
+
+    // 4B.3 — seed amortisasi state (semua biaya stub; filter mode COA = Module 6)
+    List<LoanContractBiaya> biayaList =
+        biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId());
+    amortisasiBiayaService.seedOnActivation(loan, biayaList);
 
     loan.setStatus(LoanContractStatus.ACTIVE);
     loan.touchUpdatedAt();
