@@ -24,6 +24,13 @@ export function RequireMenu({ children }: { children: ReactNode }) {
     if (menuCode === 'SETTING_MENU' || menuCode === 'SETTING_LIMIT_USER') {
       return hasMenu(user.menus, 'SETTING_USER', user.sa) || hasMenu(user.menus, menuCode, user.sa)
     }
+    // Alias Pembukuan COA → Master COA
+    if (menuCode === 'MASTER_COA') {
+      return (
+        hasMenu(user.menus, 'MASTER_COA', user.sa) ||
+        hasMenu(user.menus, 'PEMBUKUAN_COA', user.sa)
+      )
+    }
     return hasMenu(user.menus, menuCode, user.sa)
   }, [user, menuCode])
 

@@ -35,13 +35,13 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
   }
 
   const masterChildren: MenuItem[] = []
-  if (can('MASTER_PUSAT')) masterChildren.push({ key: '/stub/master-pusat', label: 'Pusat' })
-  if (can('MASTER_PRODUK')) masterChildren.push({ key: '/stub/master-produk', label: 'Produk' })
-  if (can('MASTER_PARAMETER')) masterChildren.push({ key: '/stub/master-parameter', label: 'Parameter' })
-  if (can('MASTER_BANK_KAS')) masterChildren.push({ key: '/stub/master-bank-kas', label: 'Bank & Kas' })
-  if (can('MASTER_COA')) masterChildren.push({ key: '/stub/master-coa', label: 'Chart of Account' })
-  if (can('MASTER_TELLER')) masterChildren.push({ key: '/stub/master-teller', label: 'Master Teller' })
-  if (can('MASTER_KREDIT')) masterChildren.push({ key: '/stub/master-kredit', label: 'Master Kredit' })
+  if (can('MASTER_PUSAT')) masterChildren.push({ key: '/master/pusat', label: 'Pusat' })
+  if (can('MASTER_PRODUK')) masterChildren.push({ key: '/master/produk', label: 'Produk' })
+  if (can('MASTER_PARAMETER')) masterChildren.push({ key: '/master/parameter', label: 'Parameter' })
+  if (can('MASTER_BANK_KAS')) masterChildren.push({ key: '/master/bank-kas', label: 'Bank & Kas' })
+  if (can('MASTER_COA')) masterChildren.push({ key: '/master/coa', label: 'Chart of Account' })
+  if (can('MASTER_TELLER')) masterChildren.push({ key: '/master/teller', label: 'Master Teller' })
+  if (can('MASTER_KREDIT')) masterChildren.push({ key: '/master/kredit', label: 'Master Kredit' })
 
   const tellerChildren: MenuItem[] = []
   if (can('TELLER_SETORAN')) tellerChildren.push({ key: '/stub/teller-setoran', label: 'Setoran' })
@@ -59,7 +59,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
   if (can('JADWAL')) prosesChildren.push({ key: '/stub/jadwal', label: 'Jadwal Angsuran' })
 
   const pembukuanChildren: MenuItem[] = []
-  if (can('PEMBUKUAN_COA')) pembukuanChildren.push({ key: '/stub/pembukuan-coa', label: 'COA' })
+  if (can('PEMBUKUAN_COA')) pembukuanChildren.push({ key: '/pembukuan/coa', label: 'COA' })
   if (can('PEMBUKUAN_JURNAL')) pembukuanChildren.push({ key: '/stub/jurnal', label: 'Jurnal' })
   if (can('PEMBUKUAN_GL')) pembukuanChildren.push({ key: '/stub/gl', label: 'GL' })
 

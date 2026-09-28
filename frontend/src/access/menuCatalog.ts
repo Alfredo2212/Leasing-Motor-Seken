@@ -43,13 +43,13 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'SETTING_MENU', path: '/setting/menu', label: 'Setting / Aktifkan Menu' },
   { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit User' },
   { code: 'SETTING_PENOMORAN', path: '/setting/penomoran', label: 'Setting / Penomoran' },
-  { code: 'MASTER_PUSAT', path: '/stub/master-pusat', label: 'Master / Pusat', stubName: 'master-pusat' },
-  { code: 'MASTER_PRODUK', path: '/stub/master-produk', label: 'Master / Produk', stubName: 'master-produk' },
-  { code: 'MASTER_PARAMETER', path: '/stub/master-parameter', label: 'Master / Parameter', stubName: 'master-parameter' },
-  { code: 'MASTER_BANK_KAS', path: '/stub/master-bank-kas', label: 'Master / Bank & Kas', stubName: 'master-bank-kas' },
-  { code: 'MASTER_COA', path: '/stub/master-coa', label: 'Master / Chart of Account', stubName: 'master-coa' },
-  { code: 'MASTER_TELLER', path: '/stub/master-teller', label: 'Master / Master Teller', stubName: 'master-teller' },
-  { code: 'MASTER_KREDIT', path: '/stub/master-kredit', label: 'Master / Master Kredit', stubName: 'master-kredit' },
+  { code: 'MASTER_PUSAT', path: '/master/pusat', label: 'Master / Pusat' },
+  { code: 'MASTER_PRODUK', path: '/master/produk', label: 'Master / Produk' },
+  { code: 'MASTER_PARAMETER', path: '/master/parameter', label: 'Master / Parameter' },
+  { code: 'MASTER_BANK_KAS', path: '/master/bank-kas', label: 'Master / Bank & Kas' },
+  { code: 'MASTER_COA', path: '/master/coa', label: 'Master / Chart of Account' },
+  { code: 'MASTER_TELLER', path: '/master/teller', label: 'Master / Master Teller' },
+  { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / Master Kredit' },
   { code: 'TELLER_SETORAN', path: '/stub/teller-setoran', label: 'Teller / Setoran', stubName: 'teller-setoran' },
   { code: 'TELLER_REVERSAL', path: '/stub/teller-reversal', label: 'Teller / Reversal', stubName: 'teller-reversal' },
   { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/stub/teller-pelunasan', label: 'Teller / Pelunasan Dipercepat', stubName: 'teller-pelunasan' },
@@ -59,7 +59,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'OTORISASI', path: '/stub/otorisasi', label: 'Proses Pinjam / Otorisasi', stubName: 'otorisasi' },
   { code: 'AGUNAN', path: '/stub/agunan', label: 'Proses Pinjam / Agunan', stubName: 'agunan' },
   { code: 'JADWAL', path: '/stub/jadwal', label: 'Proses Pinjam / Jadwal Angsuran', stubName: 'jadwal' },
-  { code: 'PEMBUKUAN_COA', path: '/stub/pembukuan-coa', label: 'Pembukuan / COA', stubName: 'pembukuan-coa' },
+  { code: 'PEMBUKUAN_COA', path: '/pembukuan/coa', label: 'Pembukuan / COA' },
   { code: 'PEMBUKUAN_JURNAL', path: '/stub/jurnal', label: 'Pembukuan / Jurnal', stubName: 'jurnal' },
   { code: 'PEMBUKUAN_GL', path: '/stub/gl', label: 'Pembukuan / GL', stubName: 'gl' },
   { code: 'COLLECTION_JTO', path: '/stub/jto', label: 'Collection / JTO', stubName: 'jto' },
@@ -94,6 +94,30 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null
   }
   if (pathname === '/setting/penomoran' || pathname.startsWith('/setting/penomoran/')) {
     return 'SETTING_PENOMORAN'
+  }
+  if (pathname === '/master/pusat' || pathname.startsWith('/master/pusat/')) {
+    return 'MASTER_PUSAT'
+  }
+  if (pathname === '/master/produk' || pathname.startsWith('/master/produk/')) {
+    return 'MASTER_PRODUK'
+  }
+  if (pathname === '/master/bank-kas' || pathname.startsWith('/master/bank-kas/')) {
+    return 'MASTER_BANK_KAS'
+  }
+  if (pathname === '/master/parameter' || pathname.startsWith('/master/parameter/')) {
+    return 'MASTER_PARAMETER'
+  }
+  if (pathname === '/master/coa' || pathname.startsWith('/master/coa/')) {
+    return 'MASTER_COA'
+  }
+  if (pathname === '/master/teller' || pathname.startsWith('/master/teller/')) {
+    return 'MASTER_TELLER'
+  }
+  if (pathname === '/master/kredit' || pathname.startsWith('/master/kredit/')) {
+    return 'MASTER_KREDIT'
+  }
+  if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {
+    return 'PEMBUKUAN_COA'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {

@@ -3,9 +3,17 @@ import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireMenu } from './auth/RequireMenu'
 import { AppShell } from './layout/AppShell'
+import { BankKasPage } from './pages/BankKasPage'
+import { CoaPage } from './pages/CoaPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
+import { MasterKreditPage } from './pages/MasterKreditPage'
+import { MasterTellerPage } from './pages/MasterTellerPage'
+import { ParameterPage } from './pages/ParameterPage'
+import { PembukuanCoaRedirect } from './pages/PembukuanCoaRedirect'
 import { PenomoranPage } from './pages/PenomoranPage'
+import { ProdukPage } from './pages/ProdukPage'
+import { PusatPage } from './pages/PusatPage'
 import { SettingAliasRedirect } from './pages/SettingAliasRedirect'
 import { StubPage } from './pages/StubPage'
 import { UsersPage } from './pages/UsersPage'
@@ -48,6 +56,70 @@ function App() {
                 element={
                   <RequireMenu>
                     <PenomoranPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/pusat"
+                element={
+                  <RequireMenu>
+                    <PusatPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/produk"
+                element={
+                  <RequireMenu>
+                    <ProdukPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/bank-kas"
+                element={
+                  <RequireMenu>
+                    <BankKasPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/parameter"
+                element={
+                  <RequireMenu>
+                    <ParameterPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/coa"
+                element={
+                  <RequireMenu>
+                    <CoaPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/teller"
+                element={
+                  <RequireMenu>
+                    <MasterTellerPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/kredit"
+                element={
+                  <RequireMenu>
+                    <MasterKreditPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pembukuan/coa"
+                element={
+                  <RequireMenu>
+                    <PembukuanCoaRedirect />
                   </RequireMenu>
                 }
               />

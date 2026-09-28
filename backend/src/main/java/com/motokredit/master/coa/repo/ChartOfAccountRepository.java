@@ -1,0 +1,15 @@
+package com.motokredit.master.coa.repo;
+
+import com.motokredit.master.coa.domain.ChartOfAccount;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, Long> {
+
+  List<ChartOfAccount> findByLevelOrderByKodeAsc(short level);
+
+  Optional<ChartOfAccount> findByKode(String kode);
+
+  List<ChartOfAccount> findAllByOrderByKodeAsc();
+}
