@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "journal_lines")
@@ -28,6 +30,7 @@ public class JournalLine {
   @Column(name = "coa_id", nullable = false)
   private Long coaId;
 
+  @JdbcTypeCode(SqlTypes.CHAR)
   @Column(nullable = false, length = 1)
   private String side;
 

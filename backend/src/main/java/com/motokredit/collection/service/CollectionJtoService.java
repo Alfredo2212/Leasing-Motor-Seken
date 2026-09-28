@@ -37,7 +37,7 @@ public class CollectionJtoService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "KOL harus antara 1–5.");
     }
 
-    LocalDate asOf = systemDateService.currentBusinessDate();
+    LocalDate asOf = systemDateService.current();
     var items =
         collectionJtoRepository.findJtoList(
             LoanContractStatus.ACTIVE,

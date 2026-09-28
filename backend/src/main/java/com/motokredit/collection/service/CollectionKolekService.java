@@ -31,7 +31,7 @@ public class CollectionKolekService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "KOL harus antara 1–5.");
     }
 
-    var asOf = systemDateService.currentBusinessDate();
+    var asOf = systemDateService.current();
     var items =
         collectionKolekRepository.findKolekList(
             LoanContractStatus.ACTIVE, InstallmentStatus.PAID, kol, minHariTunggak);

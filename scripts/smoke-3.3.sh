@@ -47,7 +47,7 @@ ASSIGNEE_ID="$(grep -o '"userId":[0-9]*' /tmp/mk33_kand.json | head -1 | cut -d:
 [[ -n "${ASSIGNEE_ID:-}" ]] && ok "Assignee=$ASSIGNEE_ID" || ko "Assignee kosong"
 
 echo "[2] Buat debitur + draft kredit lengkap (JT clamp: 31 Jan)"
-NIK="8$(date +%s | tail -c 12)33"
+NIK="8$(date +%s)${RANDOM}33"
 NIK="$(printf '%s' "$NIK" | cut -c1-16)"
 while [[ ${#NIK} -lt 16 ]]; do NIK="${NIK}0"; done
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_deb.json -w "%{http_code}" \
@@ -55,13 +55,26 @@ curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_deb.json -w "%{http_code
   -d "{\"nik\":\"$NIK\",\"namaLengkap\":\"Aktivasi Smoke\",\"nomorHandphone\":\"081330000033\"}" >/dev/null || true
 DEBTOR_ID="$(grep -o '"id":[0-9]*' /tmp/mk33_deb.json | head -1 | cut -d: -f2 || true)"
 
+# Jenis biaya Master Kredit (Pair 1) — wajib sejak 6.2.2
+ID_BEBAN_JB="$(tr '{' '\n' < /tmp/mk33_leaves.json | grep '511101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+ID_PEND_JB="$(tr '{' '\n' < /tmp/mk33_leaves.json | grep '411101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
+TS="$(date +%s)"
+curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_jp.json -w "%{http_code}" \
+  -H "Content-Type: application/json" -X POST "$API_BASE/api/master/kredit/jenis-biaya" \
+  -d "{\"nama\":\"SMOKE33-PROVISI-$TS\",\"pair1CoaDebitId\":${ID_BEBAN_JB:-0},\"pair1CoaCreditId\":${ID_PEND_JB:-0}}" >/dev/null || true
+curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_ja.json -w "%{http_code}" \
+  -H "Content-Type: application/json" -X POST "$API_BASE/api/master/kredit/jenis-biaya" \
+  -d "{\"nama\":\"SMOKE33-ADMIN-$TS\",\"pair1CoaDebitId\":${ID_BEBAN_JB:-0},\"pair1CoaCreditId\":${ID_PEND_JB:-0}}" >/dev/null || true
+JENIS_PROVISI="$(python3 -c "import json; d=json.load(open('/tmp/mk33_jp.json')); print(d.get('jenis',{}).get('id',0))" 2>/dev/null || echo 0)"
+JENIS_ADMIN="$(python3 -c "import json; d=json.load(open('/tmp/mk33_ja.json')); print(d.get('jenis',{}).get('id',0))" 2>/dev/null || echo 0)"
+
 # plafon 12jt, tenor 12, bunga 10% → pokok 1jt, bunga 100rb; JT pertama 2026-01-31
-# biaya stub → Pair 1 journals
+# biaya → Pair 1 journals via jenis Master Kredit
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_loan.json -w "%{http_code}" \
   -H "Content-Type: application/json" -X POST "$API_BASE/api/kredit" \
-  -d "{\"debtorId\":${DEBTOR_ID:-0},\"plafon\":12000000,\"tenorBulan\":12,\"sukuBungaFlat\":10.0,\"tanggalMulai\":\"2026-01-31\",\"biaya\":[{\"nama\":\"Provisi\",\"nominal\":250000},{\"nama\":\"Administrasi\",\"nominal\":100000}]}" >/dev/null || true
-LOAN_ID="$(grep -o '"id":[0-9]*' /tmp/mk33_loan.json | head -1 | cut -d: -f2 || true)"
-[[ -n "${LOAN_ID:-}" ]] && ok "Loan draft id=$LOAN_ID" || ko "Create loan gagal"
+  -d "{\"debtorId\":${DEBTOR_ID:-0},\"plafon\":12000000,\"tenorBulan\":12,\"sukuBungaFlat\":10.0,\"tanggalMulai\":\"2026-01-31\",\"biaya\":[{\"jenisBiayaId\":${JENIS_PROVISI:-0},\"nominal\":250000},{\"jenisBiayaId\":${JENIS_ADMIN:-0},\"nominal\":100000}]}" >/dev/null || true
+LOAN_ID="$(python3 -c "import json; d=json.load(open('/tmp/mk33_loan.json')); print((d.get('data') or d).get('id') or '')" 2>/dev/null || true)"
+[[ -n "${LOAN_ID:-}" ]] && ok "Loan draft id=$LOAN_ID" || ko "Create loan gagal: $(head -c 200 /tmp/mk33_loan.json 2>/dev/null || true)"
 
 echo "[3] Setuju langsung → ACTIVE"
 setuju="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_setuju.json -w "%{http_code}" \
@@ -88,24 +101,48 @@ fi
 echo "[4] Detail kredit — KOL=1 + saldo PPKA"
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_detail.json -w "%{http_code}" \
   "$API_BASE/api/kredit/${LOAN_ID:-0}" >/dev/null || true
-KOL="$(grep -o '"kolSaatIni":[0-9]*' /tmp/mk33_detail.json | head -1 | cut -d: -f2 || true)"
-PPKA="$(grep -o '"saldoPpkaTercatat":[0-9.]*' /tmp/mk33_detail.json | head -1 | cut -d: -f2 || true)"
-# PPKA awal = round(12000000 * 1% / 100) = 120000
-if [[ "$KOL" == "1" && "$PPKA" == "120000" ]]; then
+# PPKA awal = round(12000000 * 1% / 100) = 120000 (JSON boleh 120000.00)
+PPKA_OK="$(python3 - <<'PY'
+import json
+d=json.load(open('/tmp/mk33_detail.json'))
+kol=d.get('kolSaatIni')
+ppka=d.get('saldoPpkaTercatat')
+ok = kol==1 and ppka is not None and abs(float(ppka)-120000)<0.001
+print('1' if ok else '0')
+print(f"kol={kol} ppka={ppka}")
+PY
+)"
+PPKA_FLAG="$(echo "$PPKA_OK" | head -1)"
+PPKA_INFO="$(echo "$PPKA_OK" | tail -1)"
+if [[ "$PPKA_FLAG" == "1" ]]; then
   ok "KOL=1 + PPKA awal=120000"
 else
-  ko "KOL/PPKA (kol=$KOL ppka=$PPKA)"
+  ko "KOL/PPKA ($PPKA_INFO)"
 fi
 
 echo "[5] Jadwal flat — 12 baris + JT clamp (31 Jan → 28 Feb)"
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_jadwal.json -w "%{http_code}" \
   "$API_BASE/api/kredit/${LOAN_ID:-0}/jadwal" >/dev/null || true
-JCOUNT="$(grep -o '"noAngsuran"' /tmp/mk33_jadwal.json | wc -l | tr -d ' ')"
-JT1="$(tr '{' '\n' < /tmp/mk33_jadwal.json | grep '"noAngsuran":1' -A1 | grep tglJatuhTempo | head -1 | grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' || true)"
-JT2="$(tr '{' '\n' < /tmp/mk33_jadwal.json | grep '"noAngsuran":2' -A1 | grep tglJatuhTempo | head -1 | grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' || true)"
-JT3="$(tr '{' '\n' < /tmp/mk33_jadwal.json | grep '"noAngsuran":3' -A1 | grep tglJatuhTempo | head -1 | grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' || true)"
-POKOK1="$(tr '{' '\n' < /tmp/mk33_jadwal.json | grep '"noAngsuran":1' -A5 | grep '"pokok"' | head -1 | grep -o '[0-9.]*' | head -1 || true)"
-BUNGA1="$(tr '{' '\n' < /tmp/mk33_jadwal.json | grep '"noAngsuran":1' -A5 | grep '"bunga"' | head -1 | grep -o '[0-9.]*' | head -1 || true)"
+JADWAL_OUT="$(python3 - <<'PY'
+import json
+raw=json.load(open('/tmp/mk33_jadwal.json'))
+rows=raw if isinstance(raw,list) else raw.get('items') or raw.get('data') or []
+print(len(rows))
+by={r.get('noAngsuran'): r for r in rows}
+for n in (1,2,3):
+  r=by.get(n) or {}
+  print(r.get('tglJatuhTempo') or '')
+r1=by.get(1) or {}
+print(r1.get('pokok'))
+print(r1.get('bunga'))
+PY
+)"
+JCOUNT="$(echo "$JADWAL_OUT" | sed -n '1p')"
+JT1="$(echo "$JADWAL_OUT" | sed -n '2p')"
+JT2="$(echo "$JADWAL_OUT" | sed -n '3p')"
+JT3="$(echo "$JADWAL_OUT" | sed -n '4p')"
+POKOK1="$(echo "$JADWAL_OUT" | sed -n '5p')"
+BUNGA1="$(echo "$JADWAL_OUT" | sed -n '6p')"
 
 if [[ "$JCOUNT" == "12" ]]; then
   ok "Jadwal 12 baris"
@@ -120,8 +157,7 @@ else
 fi
 
 # pokok 1000000, bunga 100000
-if [[ "$POKOK1" == "1000000.00" || "$POKOK1" == "1000000" ]] && \
-   [[ "$BUNGA1" == "100000.00" || "$BUNGA1" == "100000" ]]; then
+if python3 -c "import sys; p=float(sys.argv[1]); b=float(sys.argv[2]); sys.exit(0 if abs(p-1000000)<0.001 and abs(b-100000)<0.001 else 1)" "$POKOK1" "$BUNGA1" 2>/dev/null; then
   ok "Flat pokok/bunga baris 1 = 1.000.000 / 100.000"
 else
   ko "Flat angka (pokok=$POKOK1 bunga=$BUNGA1)"
@@ -130,8 +166,18 @@ fi
 echo "[6] Stub jurnal — PPKA_AWAL + PAIR1_BIAYA"
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_jurnal.json -w "%{http_code}" \
   "$API_BASE/api/kredit/${LOAN_ID:-0}/activation-journals" >/dev/null || true
-PPKA_J="$(grep -c '"jenis":"PPKA_AWAL"' /tmp/mk33_jurnal.json || true)"
-PAIR1_J="$(grep -c '"jenis":"PAIR1_BIAYA"' /tmp/mk33_jurnal.json || true)"
+# grep -c menghitung baris, bukan occurrence — JSON compact bisa 2 PAIR1 di 1 baris
+JURNAL_OUT="$(python3 - <<'PY'
+import json
+rows=json.load(open('/tmp/mk33_jurnal.json'))
+ppka=sum(1 for r in rows if r.get('jenis')=='PPKA_AWAL')
+pair1=sum(1 for r in rows if r.get('jenis')=='PAIR1_BIAYA')
+print(ppka)
+print(pair1)
+PY
+)"
+PPKA_J="$(echo "$JURNAL_OUT" | sed -n '1p')"
+PAIR1_J="$(echo "$JURNAL_OUT" | sed -n '2p')"
 if [[ "$PPKA_J" -ge 1 && "$PAIR1_J" -ge 2 ]]; then
   ok "Stub jurnal PPKA_AWAL=$PPKA_J PAIR1=$PAIR1_J"
 else
@@ -139,7 +185,7 @@ else
 fi
 
 echo "[7] Nomor unik — Setuju kredit kedua"
-NIK2="9$(date +%s | tail -c 12)34"
+NIK2="9$(date +%s)${RANDOM}34"
 NIK2="$(printf '%s' "$NIK2" | cut -c1-16)"
 while [[ ${#NIK2} -lt 16 ]]; do NIK2="${NIK2}0"; done
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_deb2.json -w "%{http_code}" \
@@ -149,19 +195,19 @@ DEBTOR2="$(grep -o '"id":[0-9]*' /tmp/mk33_deb2.json | head -1 | cut -d: -f2 || 
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_loan2.json -w "%{http_code}" \
   -H "Content-Type: application/json" -X POST "$API_BASE/api/kredit" \
   -d "{\"debtorId\":${DEBTOR2:-0},\"plafon\":6000000,\"tenorBulan\":6,\"sukuBungaFlat\":12.0,\"tanggalMulai\":\"2026-03-15\"}" >/dev/null || true
-LOAN2="$(grep -o '"id":[0-9]*' /tmp/mk33_loan2.json | head -1 | cut -d: -f2 || true)"
+LOAN2="$(python3 -c "import json; d=json.load(open('/tmp/mk33_loan2.json')); print((d.get('data') or d).get('id') or '')" 2>/dev/null || true)"
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_setuju2.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/kredit/${LOAN2:-0}/dropping/setuju-langsung" \
   -d "{\"assigneeUserId\":${ASSIGNEE_ID:-0},\"password\":\"Admin@123\"}" >/dev/null || true
-NOMOR2="$(grep -o '"nomorKontrak":"[^"]*"' /tmp/mk33_setuju2.json | head -1 | cut -d'"' -f4 || true)"
-NOREK2="$(grep -o '"nomorRekeningKredit":"[^"]*"' /tmp/mk33_setuju2.json | head -1 | cut -d'"' -f4 || true)"
-STATUS2="$(grep -o '"loanStatus":"[^"]*"' /tmp/mk33_setuju2.json | head -1 | cut -d'"' -f4 || true)"
+NOMOR2="$(python3 -c "import json; d=json.load(open('/tmp/mk33_setuju2.json')); print(d.get('nomorKontrak') or '')" 2>/dev/null || true)"
+NOREK2="$(python3 -c "import json; d=json.load(open('/tmp/mk33_setuju2.json')); print(d.get('nomorRekeningKredit') or '')" 2>/dev/null || true)"
+STATUS2="$(python3 -c "import json; d=json.load(open('/tmp/mk33_setuju2.json')); print(d.get('loanStatus') or '')" 2>/dev/null || true)"
 
 if [[ "$STATUS2" == "ACTIVE" && -n "${NOMOR2:-}" && "$NOMOR2" != "$NOMOR" && "$NOREK2" != "$NOREK" ]]; then
   ok "Nomor unik: $NOMOR ≠ $NOMOR2 ; $NOREK ≠ $NOREK2"
 else
-  ko "Unik gagal (status=$STATUS2 n1=$NOMOR n2=$NOMOR2)"
+  ko "Unik gagal (status=$STATUS2 n1=$NOMOR n2=$NOMOR2) body=$(head -c 200 /tmp/mk33_setuju2.json 2>/dev/null || true)"
 fi
 
 echo

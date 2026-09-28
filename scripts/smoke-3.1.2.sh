@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Smoke Phase 3.1.2 — Stub biaya (nama + nominal) di draft kredit
+# Smoke Phase 3.1.2 — Biaya di draft kredit (pilih jenis Master Kredit + nominal)
 # Prasyarat: docker compose up -d + backend mvn spring-boot:run (+ 3.1.1 OK)
+# Catatan: stub {nama,nominal} diganti jenisBiayaId (Module 6.2.2).
 # Usage: ./scripts/smoke-3.1.2.sh
 
 set -euo pipefail
@@ -23,7 +24,7 @@ ko() {
   fail=$((fail + 1))
 }
 
-echo "== Smoke 3.1.2 — Stub biaya kredit =="
+echo "== Smoke 3.1.2 — Biaya kredit (jenis Master Kredit) =="
 echo "API_BASE=$API_BASE"
 echo
 
@@ -38,8 +39,8 @@ login_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -d '{"username":"admin","password":"Admin@123"}' || true)"
 [[ "$login_code" == "200" ]] && ok "Login SA" || ko "Login (HTTP $login_code)"
 
-echo "[1] Siapkan debitur + produk"
-NIK="9$(date +%s | tail -c 15)"
+echo "[1] Siapkan debitur + produk + jenis biaya"
+NIK="9$(date +%s)${RANDOM}"
 NIK="$(printf '%s' "$NIK" | cut -c1-16)"
 while [[ ${#NIK} -lt 16 ]]; do NIK="${NIK}0"; done
 
@@ -47,7 +48,7 @@ curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk312_deb.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/debitur" \
-  -d "{\"nik\":\"$NIK\",\"namaLengkap\":\"Biaya Stub Smoke\",\"nomorHandphone\":\"08131200001\"}" >/dev/null || true
+  -d "{\"nik\":\"$NIK\",\"namaLengkap\":\"Biaya Jenis Smoke\",\"nomorHandphone\":\"08131200001\"}" >/dev/null || true
 DEBTOR_ID="$(grep -o '"id":[0-9]*' /tmp/mk312_deb.json | head -1 | cut -d: -f2 || true)"
 [[ -n "${DEBTOR_ID:-}" ]] && ok "Debitur id=$DEBTOR_ID" || ko "Debitur"
 
@@ -59,19 +60,45 @@ PRODUCT_ID="$(
 )"
 [[ -n "${PRODUCT_ID:-}" ]] && ok "Produk id=$PRODUCT_ID" || ko "Produk PRD-SMOKE"
 
-echo "[2] Create draft + 2 baris biaya stub"
+curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk312_leaves.json \
+  "$API_BASE/api/master/coa/leaves" >/dev/null || true
+id_beban="$(python3 -c "import json; d=json.load(open('/tmp/mk312_leaves.json')); print(next((x['id'] for x in d if x.get('kode')=='511101'), 0))" 2>/dev/null || echo 0)"
+id_pendapatan="$(python3 -c "import json; d=json.load(open('/tmp/mk312_leaves.json')); print(next((x['id'] for x in d if x.get('kode')=='411101'), 0))" 2>/dev/null || echo 0)"
+
+TS="$(date +%s)"
+create_jenis() {
+  local nama="$1"
+  local out="$2"
+  curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o "$out" -w "%{http_code}" \
+    -H "Content-Type: application/json" -X POST "$API_BASE/api/master/kredit/jenis-biaya" \
+    -d "{\"nama\":\"${nama}\",\"pair1CoaDebitId\":${id_beban},\"pair1CoaCreditId\":${id_pendapatan},\"pair2CoaDebitId\":null,\"pair2CoaCreditId\":null}" \
+    >/dev/null || true
+  python3 -c "import json; d=json.load(open('$out')); print(d.get('jenis',{}).get('id',''))" 2>/dev/null || true
+}
+
+JENIS_PROVISI="$(create_jenis "SMOKE312-PROVISI-$TS" /tmp/mk312_jp.json)"
+JENIS_ADMIN="$(create_jenis "SMOKE312-ADMIN-$TS" /tmp/mk312_ja.json)"
+JENIS_ASURANSI="$(create_jenis "SMOKE312-ASURANSI-$TS" /tmp/mk312_jas.json)"
+if [[ -n "${JENIS_PROVISI:-}" && -n "${JENIS_ADMIN:-}" && -n "${JENIS_ASURANSI:-}" \
+  && "$JENIS_PROVISI" != "0" && "$JENIS_ADMIN" != "0" && "$JENIS_ASURANSI" != "0" ]]; then
+  ok "Jenis biaya provisi=$JENIS_PROVISI admin=$JENIS_ADMIN asuransi=$JENIS_ASURANSI"
+else
+  ko "Create jenis biaya (beban=$id_beban pendapatan=$id_pendapatan)"
+fi
+
+echo "[2] Create draft + 2 baris biaya (jenis Master Kredit)"
 create_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk312_create.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/kredit" \
-  -d "{\"debtorId\":${DEBTOR_ID:-0},\"productId\":${PRODUCT_ID:-null},\"plafon\":10000000,\"tenorBulan\":12,\"sukuBungaFlat\":18,\"biaya\":[{\"nama\":\"Provisi\",\"nominal\":250000},{\"nama\":\"Administrasi\",\"nominal\":100000}]}" || true)"
+  -d "{\"debtorId\":${DEBTOR_ID:-0},\"productId\":${PRODUCT_ID:-null},\"plafon\":10000000,\"tenorBulan\":12,\"sukuBungaFlat\":18,\"biaya\":[{\"jenisBiayaId\":${JENIS_PROVISI:-0},\"nominal\":250000},{\"jenisBiayaId\":${JENIS_ADMIN:-0},\"nominal\":100000}]}" || true)"
 LOAN_ID="$(grep -o '"id":[0-9]*' /tmp/mk312_create.json | head -1 | cut -d: -f2 || true)"
 
 if [[ "$create_code" == "201" ]] \
-  && grep -q '"nama":"Provisi"' /tmp/mk312_create.json \
+  && grep -q "\"jenisBiayaId\":${JENIS_PROVISI}" /tmp/mk312_create.json \
   && grep -q '"nominal":250000' /tmp/mk312_create.json \
-  && grep -q '"nama":"Administrasi"' /tmp/mk312_create.json; then
-  ok "Create + biaya stub id=$LOAN_ID"
+  && grep -q "\"jenisBiayaId\":${JENIS_ADMIN}" /tmp/mk312_create.json; then
+  ok "Create + biaya jenis id=$LOAN_ID"
 else
   ko "Create biaya (HTTP $create_code). Body: $(cat /tmp/mk312_create.json 2>/dev/null || true)"
 fi
@@ -81,8 +108,8 @@ get_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk312_get.json -w "%{http_code}" \
   "$API_BASE/api/kredit/${LOAN_ID:-0}" || true)"
 if [[ "$get_code" == "200" ]] \
-  && grep -q '"nama":"Provisi"' /tmp/mk312_get.json \
-  && grep -q '"nama":"Administrasi"' /tmp/mk312_get.json; then
+  && grep -q "\"jenisBiayaId\":${JENIS_PROVISI}" /tmp/mk312_get.json \
+  && grep -q "\"jenisBiayaId\":${JENIS_ADMIN}" /tmp/mk312_get.json; then
   ok "GET detail berisi biaya"
 else
   ko "GET detail (HTTP $get_code)"
@@ -93,22 +120,26 @@ upd_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk312_upd.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X PUT "$API_BASE/api/kredit/${LOAN_ID:-0}" \
-  -d "{\"debtorId\":${DEBTOR_ID:-0},\"productId\":${PRODUCT_ID:-null},\"plafon\":10000000,\"tenorBulan\":12,\"sukuBungaFlat\":18,\"biaya\":[{\"nama\":\"Asuransi\",\"nominal\":50000}]}" || true)"
+  -d "{\"debtorId\":${DEBTOR_ID:-0},\"productId\":${PRODUCT_ID:-null},\"plafon\":10000000,\"tenorBulan\":12,\"sukuBungaFlat\":18,\"biaya\":[{\"jenisBiayaId\":${JENIS_ASURANSI:-0},\"nominal\":50000}]}" || true)"
 if [[ "$upd_code" == "200" ]] \
-  && grep -q '"nama":"Asuransi"' /tmp/mk312_upd.json \
-  && ! grep -q '"nama":"Provisi"' /tmp/mk312_upd.json; then
-  ok "Replace biaya → Asuransi saja"
+  && grep -q "\"jenisBiayaId\":${JENIS_ASURANSI}" /tmp/mk312_upd.json \
+  && ! grep -q "\"jenisBiayaId\":${JENIS_PROVISI}" /tmp/mk312_upd.json; then
+  ok "Replace biaya → asuransi saja"
 else
   ko "Update biaya (HTTP $upd_code). Body: $(cat /tmp/mk312_upd.json 2>/dev/null || true)"
 fi
 
-echo "[5] Nama biaya kosong → 400"
+echo "[5] Tanpa jenisBiayaId → 400"
 bad_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk312_bad.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X PUT "$API_BASE/api/kredit/${LOAN_ID:-0}" \
-  -d "{\"debtorId\":${DEBTOR_ID:-0},\"biaya\":[{\"nama\":\"\",\"nominal\":1}]}" || true)"
-[[ "$bad_code" == "400" ]] && ok "Nama kosong ditolak" || ko "Nama kosong (HTTP $bad_code)"
+  -d "{\"debtorId\":${DEBTOR_ID:-0},\"biaya\":[{\"nama\":\"Tanpa Jenis\",\"nominal\":1}]}" || true)"
+if [[ "$bad_code" == "400" ]] && grep -qi 'Jenis biaya Master Kredit wajib dipilih' /tmp/mk312_bad.json; then
+  ok "Tanpa jenisBiayaId ditolak"
+else
+  ko "Tanpa jenis (HTTP $bad_code). Body: $(cat /tmp/mk312_bad.json 2>/dev/null || true)"
+fi
 
 echo "[6] Flyway V13 (opsional)"
 if command -v docker >/dev/null 2>&1 \

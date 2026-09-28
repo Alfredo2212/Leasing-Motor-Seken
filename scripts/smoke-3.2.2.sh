@@ -83,7 +83,7 @@ else
   ko "Kandidat (HTTP $kand_code)"
 fi
 
-NIK="7$(date +%s | tail -c 15)"
+NIK="7$(date +%s)${RANDOM}"
 NIK="$(printf '%s' "$NIK" | cut -c1-16)"
 while [[ ${#NIK} -lt 16 ]]; do NIK="${NIK}0"; done
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
@@ -97,12 +97,12 @@ create_loan="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk322_loan.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/kredit" \
-  -d "{\"debtorId\":${DEBTOR_ID:-0},\"plafon\":9000000,\"tenorBulan\":12,\"sukuBungaFlat\":18.0}" || true)"
+  -d "{\"debtorId\":${DEBTOR_ID:-0},\"plafon\":9000000,\"tenorBulan\":12,\"sukuBungaFlat\":18.0,\"tanggalMulai\":\"2026-02-01\"}" || true)"
 LOAN_ID="$(grep -o '"id":[0-9]*' /tmp/mk322_loan.json | head -1 | cut -d: -f2 || true)"
 if [[ "$create_loan" == "201" && -n "${LOAN_ID:-}" ]]; then
   ok "Draft kredit id=$LOAN_ID"
 else
-  ko "Create draft (HTTP $create_loan)"
+  ko "Create draft (HTTP $create_loan). Body: $(cat /tmp/mk322_loan.json 2>/dev/null || true)"
 fi
 
 echo "[2] Minta Otorisasi → MENUNGGU_OTORISASI_DROPPING"
@@ -148,15 +148,15 @@ SETUJU_REQ="$(grep -o '"status":"[^"]*"' /tmp/mk322_setuju.json | head -1 | cut 
 SETUJU_LOAN="$(grep -o '"loanStatus":"[^"]*"' /tmp/mk322_setuju.json | head -1 | cut -d'"' -f4 || true)"
 if [[ "$setuju" == "200" \
   && "$SETUJU_REQ" == "DISETUJUI" \
-  && "$SETUJU_LOAN" == "MENUNGGU_OTORISASI_DROPPING" ]]; then
-  ok "Setuju langsung → request DISETUJUI, loan tetap MENUNGGU (defer 3.3)"
+  && "$SETUJU_LOAN" == "ACTIVE" ]]; then
+  ok "Setuju langsung → request DISETUJUI, loan ACTIVE"
 else
   ko "Setuju langsung (HTTP $setuju). Body: $(cat /tmp/mk322_setuju.json 2>/dev/null || true)"
 fi
 
 echo "[5] Password salah → ditolak"
 # buat draft baru untuk uji password
-NIK2="8$(date +%s | tail -c 15)"
+NIK2="8$(date +%s)${RANDOM}"
 NIK2="$(printf '%s' "$NIK2" | cut -c1-16)"
 while [[ ${#NIK2} -lt 16 ]]; do NIK2="${NIK2}0"; done
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
@@ -169,7 +169,7 @@ curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk322_loan2.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/kredit" \
-  -d "{\"debtorId\":${DEBTOR2:-0},\"plafon\":1000}" >/dev/null || true
+  -d "{\"debtorId\":${DEBTOR2:-0},\"plafon\":1000,\"tenorBulan\":12,\"sukuBungaFlat\":12.0,\"tanggalMulai\":\"2026-02-01\"}" >/dev/null || true
 LOAN2="$(grep -o '"id":[0-9]*' /tmp/mk322_loan2.json | head -1 | cut -d: -f2 || true)"
 
 bad_pass="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \

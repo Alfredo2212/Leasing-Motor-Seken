@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Smoke Phase 1.4.4 — COA 5 root + stub Master Teller / Master Kredit
+# Smoke Phase 1.4.4 — COA 5 root + pintu Master Teller / Master Kredit (live pull-forward)
 # Prasyarat: docker compose up -d; backend mvn spring-boot:run
 # Usage: chmod +x scripts/smoke-1.4.4.sh && ./scripts/smoke-1.4.4.sh
+# Catatan: stub "Module 6" diganti endpoint live (4A.1.2 / 6.2.x).
 
 set -euo pipefail
 
@@ -17,7 +18,7 @@ SKIP_DOCKER=0
 ok() { echo "  PASS — $1"; pass=$((pass + 1)); }
 ko() { echo "  FAIL — $1"; fail=$((fail + 1)); }
 
-echo "== Smoke 1.4.4 — COA + stub Teller/Kredit =="
+echo "== Smoke 1.4.4 — COA + Master Teller/Kredit =="
 echo "API_BASE=$API_BASE"
 echo
 
@@ -77,22 +78,30 @@ else
   ko "PUT nama root (HTTP $put) $(cat /tmp/mk144_put.json 2>/dev/null || true)"
 fi
 
-echo "[5] Stub Master Teller / Master Kredit"
+echo "[5] Master Teller / Master Kredit (live)"
 teller="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk144_teller.json -w "%{http_code}" \
-  "$API_BASE/api/master/teller" || true)"
+  "$API_BASE/api/master/teller/users" || true)"
+jenis="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+  -o /tmp/mk144_jenis.json -w "%{http_code}" \
+  "$API_BASE/api/master/kredit/jenis-biaya" || true)"
 kredit="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk144_kredit.json -w "%{http_code}" \
   "$API_BASE/api/master/kredit-mapping" || true)"
-if [[ "$teller" == "200" ]] && grep -qi 'Module 6' /tmp/mk144_teller.json; then
-  ok "stub Master Teller"
+if [[ "$teller" == "200" ]] && grep -q '"username"' /tmp/mk144_teller.json; then
+  ok "GET /api/master/teller/users"
 else
-  ko "teller stub (HTTP $teller)"
+  ko "Master Teller users (HTTP $teller)"
 fi
-if [[ "$kredit" == "200" ]] && grep -qi 'Module 6' /tmp/mk144_kredit.json; then
-  ok "stub Master Kredit"
+if [[ "$jenis" == "200" ]]; then
+  ok "GET /api/master/kredit/jenis-biaya"
 else
-  ko "kredit stub (HTTP $kredit)"
+  ko "Master Kredit jenis-biaya (HTTP $jenis)"
+fi
+if [[ "$kredit" == "200" ]] && grep -q '"status":"OK"' /tmp/mk144_kredit.json; then
+  ok "alias /api/master/kredit-mapping status OK"
+else
+  ko "kredit-mapping alias (HTTP $kredit)"
 fi
 
 echo "[6] Flyway V8 / seed DB (opsional)"
@@ -127,7 +136,8 @@ fi
 echo
 echo "Checklist manual UI 1.4.4:"
 echo "  [ ] Master → Chart of Account: tabel 5 root"
-echo "  [ ] Master → Master Teller / Master Kredit: halaman stub + pesan Module 6"
+echo "  [ ] Master → Master Teller: list user + mapping 6 baris"
+echo "  [ ] Master → Master Kredit: jenis biaya + mapping PPKA"
 echo "  [ ] Pembukuan → COA redirect ke /master/coa (opsional)"
 echo
 echo "== Ringkasan Smoke 1.4.4: PASS=$pass FAIL=$fail SKIP_DOCKER=$SKIP_DOCKER =="

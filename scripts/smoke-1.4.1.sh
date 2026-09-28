@@ -56,6 +56,16 @@ else
   ko "Login SA (HTTP $login_code)"
 fi
 
+# --- Fixture: buka kunci penomoran agar path edit idempotent di suite penuh ---
+# (Setelah smoke 3.3+ nomor kontrak sudah terbit; step 6 tetap uji path terkunci.)
+if command -v docker >/dev/null 2>&1 \
+  && docker compose -f "$ROOT_DIR/docker-compose.yml" ps --status running 2>/dev/null | grep -q db; then
+  docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T db \
+    psql -U motokredit -d motokredit -c \
+    "UPDATE penomoran_settings SET kontrak_pernah_terbit=FALSE, rekening_pernah_terbit=FALSE, kode_tengah_kontrak='KRD', prefix_rekening='01' WHERE id=1;" \
+    >/dev/null 2>&1 || true
+fi
+
 # --- 2) Seed terbaca ---
 echo "[2] GET /api/penomoran — seed KRD + 01"
 get_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
@@ -115,8 +125,9 @@ create_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/users" \
   -d '{"username":"smoke141","password":"Smoke@141","fullName":"Smoke 141","active":true,"menuCodes":[]}' || true)"
-# Jika sudah ada dari run sebelumnya, ignore
-if [[ "$create_code" == "200" ]] || grep -qi 'sudah dipakai' /tmp/mk141_user.json 2>/dev/null; then
+# Jika sudah ada dari run sebelumnya, ignore. Create sukses = 200 atau 201.
+if [[ "$create_code" == "200" || "$create_code" == "201" ]] \
+  || grep -qi 'sudah dipakai' /tmp/mk141_user.json 2>/dev/null; then
   ok "User smoke141 siap (create HTTP $create_code)"
 else
   ko "Create user smoke141 (HTTP $create_code). Body: $(cat /tmp/mk141_user.json 2>/dev/null || true)"

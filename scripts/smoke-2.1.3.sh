@@ -114,7 +114,9 @@ fi
 echo "[6] Lookup aktifOnly=false — nonaktif ikut"
 all_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk213_all.json -w "%{http_code}" \
-  "$API_BASE/api/debitur/lookup?aktifOnly=false&q=Lookup Nonaktif" || true)"
+  -G "$API_BASE/api/debitur/lookup" \
+  --data-urlencode "aktifOnly=false" \
+  --data-urlencode "q=Lookup Nonaktif" || true)"
 if [[ "$all_code" == "200" ]] && grep -q "\"cif\":\"$CIF_B\"" /tmp/mk213_all.json; then
   ok "Lookup aktifOnly=false termasuk B"
 else
