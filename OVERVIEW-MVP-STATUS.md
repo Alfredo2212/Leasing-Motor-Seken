@@ -132,13 +132,13 @@ docker compose version
 | Penomoran | Setting → Penomoran: `{KODE}` bebas + `{PREFIX}` **digit saja** (seed `01`; kunci setelah nomor pertama) |
 | Teller menu | `TELLER_SETORAN` + `TELLER_REVERSAL` + `TELLER_PELUNASAN_DIPERCEPAT` (aktif **terpisah**) |
 | Auto debet | **Master → Parameter → Pengaturan Auto Debet** (thresh + mode); jalan hanya di **EOD** |
-| Kolek / JTO / Libur | Master Parameter: **Kolektibilitas**, **Pengaturan JTO**, **Hari Libur** |
-| Pelunasan | Master Parameter: **Pengaturan Pelunasan Dipercepat** (mode bunga + penalty % default) — **global** |
-| COA | **Master → Chart of Account** (`MASTER_COA`): 5 root terkunci; 5 level; hanya leaf; seed hanya root; flag **Amortisasi** di parent — §12.13 |
-| Master Teller | **Per user** — Setoran TUNAI/TRANSFER + Pelunasan P/B/Penalty/Denda; Reversal = mirror; gate **“COA Belum diatur”** — §12.14 |
-| Master Kredit | **Global** — jenis biaya dinamis + Pair 1 Dr/Cr (+ Pair 2 jika COA amor) + **blok Mapping PPKA (3 leaf fix)** — §12.15 |
+| Kolek / JTO / Libur | Master Parameter: **Kolektibilitas** (band MECE + PPKA % + urutan potong + **mapping COA PPKA 3 leaf**), **Pengaturan JTO**, **Hari Libur** |
+| Pelunasan | **Master Kredit → Pelunasan Dipercepat** — mode bunga + penalty % + COA penalty **per produk**; COA P/B/D dari Produk (pokok bayar = reverse drop) — live |
+| COA | **Master → Chart of Account** (`MASTER_PEMBUKUAN`): 5 root terkunci; 5 level; hanya leaf postable; seed hanya root; flag **Amortisasi** di parent — §12.13 |
+| Master Teller | **Per user** — Setoran TUNAI/TRANSFER + Penarikan TUNAI/TRANSFER + Pemindahbukuan; transfer sisi bank = **induk L4**; Reversal setoran = mirror; gate **“COA Belum diatur”** |
+| Master Kredit | **Global** jenis biaya + Pair 1/2; **Produk** punya COA P/B/D + subset biaya + pelunasan per produk |
 | Amortisasi biaya | Mode dari **flag COA**; Pair 1 drop + Pair 2 per **JTO**; live Master; max 1 tingkat — §5.12 / §13.7 |
-| PPKA | Bentuk drop; EOD langkah (5); KOL1–2 baki×%; KOL3–5 (baki−ΣT×80%)×%; jurnal hanya delta ≠ 0 — §5.11 / §13.6 |
+| PPKA | Mapping 3 leaf di **Kolektabilitas**; bentuk drop; EOD langkah (5); KOL1–2 baki×%; KOL3–5 (baki−ΣT×80%)×%; jurnal hanya delta ≠ 0 — §5.11 / §13.6 |
 | Jurnal | **Otomatis** dari mapping + nominal transaksi (bukan input manual teller) |
 | Saldo | Nama UI: **saldo titipan** (per rekening kredit / kontrak) |
 | Slot Laporan / Notifikasi / Bantuan / Log | **“Segera hadir”** |
@@ -511,7 +511,7 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 | Tanggal sistem + EOD manual multi-close | UI EOD 1-klik beruntun (note) |
 | Agunan — **1 kredit : banyak agunan** | GPS; N:N; agunan wajib sebelum drop |
 | Collection JTO/Kolek + pembukuan COA/jurnal/GL | **PTP** (janji bayar); Fitur Laporan, dashboard angka, PDF; Audit Trail akhir |
-| Master COA + Master Teller/Kredit + **PPKA 3 leaf** | Seed COA leaf default; soft-nonaktif COA terpakai |
+| Master COA + Master Teller/Kredit + **PPKA 3 leaf di Kolektabilitas** | Seed COA leaf default; soft-nonaktif COA terpakai |
 | Satu pusat; Dashboard + popup otor | Multi-cabang |
 | Validasi field longgar dulu; **UI skeleton** dulu | Hard-wajib; slip print; **UI polish** (Module U) |
 | Slot menu Segera hadir | Fitur di balik slot itu |
@@ -537,8 +537,8 @@ Dashboard | Setting (User | Aktifkan Menu | Limit User | Penomoran) | Master
 7f. **Pelunasan dipercepat** = Master global mode+penalty; selalu otor; Setuju → `PAID_OFF` + muntahkan PPKA + **sisa amor**; mode 3 `n=max(0,tgl−jto−1)`, `N=jto_berikut−jto`; §12.8 F / §13.5.  
 7g. **COA** = Master → Chart of Account; root ASET…BEBAN terkunci; 5 level; hanya leaf; flag amor di parent.  
 7h. **Master Teller** = per user; setoran + pelunasan Dr/Cr; reversal = mirror; gate **“COA Belum diatur”**.  
-7i. **Master Kredit** = global; jenis biaya dinamis + Pair 1/2 (amor dari COA) + **PPKA 3 leaf** (aset / beban / pemulihan).  
-7j. **PPKA** = target vs saldo tercatat; KOL1–2 baki×%; KOL3–5 (baki−ΣT×80%)×% atau 0; jurnal hanya delta ≠ 0; EOD gagal global jika COA/taksasi gagal.  
+7i. **Master Kredit** = global; jenis biaya dinamis + Pair 1/2 (amor dari COA).  
+7j. **PPKA** = mapping 3 leaf di **Kolektabilitas**; target vs saldo tercatat; KOL1–2 baki×%; KOL3–5 (baki−ΣT×80%)×% atau 0; jurnal hanya delta ≠ 0; EOD gagal global jika COA/taksasi gagal.  
 7k. **Amortisasi biaya** = Pair 1 drop + Pair 2 per JTO; **bukan** lunas bayar; live Master; half-up + sisa di step terakhir / penutup — §5.12 / §13.7.  
 7l. **Jurnal** = otomatis dari mapping + nominal. Neraca EOD `A=K+M`.  
 8. **Monorepo** + session cookie + Ant Design + **MotoKredit**.  
@@ -605,6 +605,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-09-29 | **PPKA mapping 3 leaf** dipindah dari Master Kredit → **Kolektabilitas** (V37 `kolektibilitas_ppka_coa`; `GET/PUT /api/master/parameter/kolektibilitas/ppka`; FE KolektibilitasPage) |
 | 2026-09-28 | **Section 6.3 ✅:** 6.3.1 V29 jurnal+GL; AUTO wire setoran/reversal/pelunasan/Pair1/Pair2/PPKA; EOD gate neraca; FE Jurnal/GL; smoke **runtime skip** |
 | 2026-09-28 | **Section 6.2 ✅:** 6.2.1 `CoaService.markUsed` + smoke; 6.2.2 V28 jenis biaya Pair 1/2 + binding kredit + gate drop; FE Master Kredit; smoke **runtime skip** → lanjut **Section 6.3** |
 | 2026-09-28 | **Phase 6.1.1 ✅:** V27 smoke L2→pohon L5; CRUD COA + amor cascade; leaves = level 5; FE dua panel skeleton; smoke-6.1.1 **runtime skip** → lanjut **Section 6.2** |
