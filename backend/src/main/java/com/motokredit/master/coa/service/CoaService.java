@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CoaService {
 
   public static final short LEVEL_LEAF = 5;
+  public static final short LEVEL_PARENT_PICKER = 4;
 
   private final ChartOfAccountRepository repository;
 
@@ -40,10 +41,32 @@ public class CoaService {
     return repository.findAllByOrderByKodeAsc().stream().map(this::toResponse).toList();
   }
 
-  /** Hanya level 5 (postable) — untuk picker Master Teller / Master Kredit. */
+  /** Hanya level 5 aktif (postable) — untuk picker Master Teller / Master Kredit. */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLeaves() {
-    return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream().map(this::toResponse).toList();
+    return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream()
+        .filter(ChartOfAccount::isAktif)
+        .map(this::toResponse)
+        .toList();
+  }
+
+  /** Induk L4 aktif — picker “bapak” untuk mapping transfer Master Teller. */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listLevel4Parents() {
+    return repository.findByLevelOrderByKodeAsc(LEVEL_PARENT_PICKER).stream()
+        .filter(ChartOfAccount::isAktif)
+        .map(this::toResponse)
+        .toList();
+  }
+
+  /** Anak langsung aktif di bawah induk (untuk dropdown bank di transaksi transfer). */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listChildren(Long parentId) {
+    requireCoa(parentId);
+    return repository.findByParentIdOrderByKodeAsc(parentId).stream()
+        .filter(ChartOfAccount::isAktif)
+        .map(this::toResponse)
+        .toList();
   }
 
   @Transactional(readOnly = true)
@@ -63,6 +86,10 @@ public class CoaService {
     if (parent.getLevel() >= LEVEL_LEAF) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Leaf (level 5) tidak dapat memiliki anak.");
+    }
+    if (!parent.isAktif()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Tidak dapat menambah anak di bawah COA yang nonaktif.");
     }
 
     short childLevel = (short) (parent.getLevel() + 1);
@@ -98,6 +125,7 @@ public class CoaService {
     child.setRootLocked(false);
     child.setAmortisasi(amor);
     child.setUsedFlag(false);
+    child.setAktif(true);
     return toResponse(repository.save(child));
   }
 
@@ -114,7 +142,12 @@ public class CoaService {
         throw new ApiException(
             HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang Amortisasi.");
       }
+      if (request.aktif() != null && !request.aktif()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Root COA selalu aktif dan tidak dapat dinonaktifkan.");
+      }
       coa.setKeterangan(blankToNull(request.keterangan()));
+      coa.setAktif(true);
     } else {
       coa.setNama(request.nama().trim());
       coa.setKeterangan(blankToNull(request.keterangan()));
@@ -134,6 +167,10 @@ public class CoaService {
           coa.setAmortisasi(next);
           cascadeAmortisasi(coa, next);
         }
+      }
+
+      if (request.aktif() != null) {
+        applyAktif(coa, request.aktif());
       }
     }
     coa.touchUpdatedAt();
@@ -158,7 +195,7 @@ public class CoaService {
     repository.delete(coa);
   }
 
-  /** Validasi leaf postable (level 5) — dipakai Master Teller / Master Kredit. */
+  /** Validasi leaf postable (level 5 + aktif) — dipakai Master Teller / Master Kredit. */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLeaf(Long coaId, String label) {
     ChartOfAccount coa = requireCoa(coaId);
@@ -166,7 +203,43 @@ public class CoaService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "COA " + label + " harus leaf level 5.");
     }
+    if (!coa.isAktif()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA " + label + " nonaktif dan tidak dapat dipakai di mapping.");
+    }
     return coa;
+  }
+
+  /** Validasi induk L4 aktif — sisi bank mapping transfer Master Teller. */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireLevel4Parent(Long coaId, String label) {
+    ChartOfAccount coa = requireCoa(coaId);
+    if (coa.getLevel() != LEVEL_PARENT_PICKER) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "COA " + label + " harus induk level 4 (bapak).");
+    }
+    if (!coa.isAktif()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA " + label + " nonaktif dan tidak dapat dipakai di mapping.");
+    }
+    return coa;
+  }
+
+  /** Validasi leaf aktif yang anak langsung dari induk (dropdown bank transfer). */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireChildLeafOf(Long parentId, Long childId, String label) {
+    if (childId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA " + label + " wajib dipilih.");
+    }
+    ChartOfAccount child = requireLeaf(childId, label);
+    Long actualParentId = child.getParent() == null ? null : child.getParent().getId();
+    if (!Objects.equals(actualParentId, parentId)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "COA " + label + " harus anak dari induk mapping transfer.");
+    }
+    return child;
   }
 
   /**
@@ -184,6 +257,40 @@ public class CoaService {
       coa.touchUpdatedAt();
       repository.save(coa);
     }
+  }
+
+  private void applyAktif(ChartOfAccount coa, boolean nextAktif) {
+    if (coa.isAktif() == nextAktif) {
+      return;
+    }
+    if (!nextAktif) {
+      if (coa.isUsedFlag()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "COA sudah pernah dipakai, tidak dapat dinonaktifkan.");
+      }
+      if (anyDescendantUsed(coa.getId())) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Ada akun turunan yang sudah terpakai, tidak dapat dinonaktifkan.");
+      }
+    }
+    coa.setAktif(nextAktif);
+  }
+
+  private boolean anyDescendantUsed(Long parentId) {
+    Queue<Long> queue = new ArrayDeque<>();
+    queue.add(parentId);
+    while (!queue.isEmpty()) {
+      Long pid = queue.poll();
+      for (ChartOfAccount child : repository.findByParentIdOrderByKodeAsc(pid)) {
+        if (child.isUsedFlag()) {
+          return true;
+        }
+        queue.add(child.getId());
+      }
+    }
+    return false;
   }
 
   private void cascadeAmortisasi(ChartOfAccount parent, boolean value) {
@@ -292,6 +399,7 @@ public class CoaService {
         parentId,
         c.isRootLocked(),
         c.isAmortisasi(),
-        c.isUsedFlag());
+        c.isUsedFlag(),
+        c.isAktif());
   }
 }

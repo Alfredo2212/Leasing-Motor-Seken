@@ -39,33 +39,58 @@ public class CoaController {
   @GetMapping("/coa")
   public ResponseEntity<List<CoaNodeResponse>> list(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_COA);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PEMBUKUAN);
     return ResponseEntity.ok(coaService.listRoots());
   }
 
   @GetMapping("/coa/tree")
   public ResponseEntity<List<CoaNodeResponse>> tree(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_COA);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PEMBUKUAN);
     return ResponseEntity.ok(coaService.listAll());
   }
 
-  /** Leaf level 5 untuk dropdown mapping (Master COA / Master Kredit / Master Teller). */
+  /** Leaf level 5 untuk dropdown mapping (Master Pembukuan / Kredit / Teller). */
   @GetMapping("/coa/leaves")
   public ResponseEntity<List<CoaNodeResponse>> leaves(
       @AuthenticationPrincipal AppUserDetails principal) {
     menuAccessService.requireAnyMenu(
         principal.getUser(),
-        MenuCodes.MASTER_COA,
+        MenuCodes.MASTER_PEMBUKUAN,
         MenuCodes.MASTER_KREDIT,
         MenuCodes.MASTER_TELLER);
     return ResponseEntity.ok(coaService.listLeaves());
   }
 
+  /** Induk L4 untuk mapping transfer (bapak bank) di Master Teller. */
+  @GetMapping("/coa/parents-l4")
+  public ResponseEntity<List<CoaNodeResponse>> parentsL4(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.MASTER_PEMBUKUAN,
+        MenuCodes.MASTER_KREDIT,
+        MenuCodes.MASTER_TELLER);
+    return ResponseEntity.ok(coaService.listLevel4Parents());
+  }
+
+  /** Anak aktif di bawah induk — dropdown bank di transaksi transfer. */
+  @GetMapping("/coa/{id}/children")
+  public ResponseEntity<List<CoaNodeResponse>> children(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.MASTER_PEMBUKUAN,
+        MenuCodes.MASTER_KREDIT,
+        MenuCodes.MASTER_TELLER,
+        MenuCodes.TELLER_SETORAN);
+    return ResponseEntity.ok(coaService.listChildren(id));
+  }
+
   @GetMapping("/coa/{id}/suggest-child")
   public ResponseEntity<SuggestChildKodeResponse> suggestChild(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_COA);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PEMBUKUAN);
     return ResponseEntity.ok(coaService.suggestChildKode(id));
   }
 
@@ -73,7 +98,7 @@ public class CoaController {
   public ResponseEntity<?> create(
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody CreateCoaRequest request) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_COA);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PEMBUKUAN);
     CoaNodeResponse created = coaService.create(request);
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(Map.of("message", "COA berhasil ditambahkan.", "coa", created));
@@ -84,7 +109,7 @@ public class CoaController {
       @AuthenticationPrincipal AppUserDetails principal,
       @PathVariable Long id,
       @Valid @RequestBody UpdateCoaRequest request) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_COA);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PEMBUKUAN);
     CoaNodeResponse updated = coaService.update(id, request);
     return ResponseEntity.ok(Map.of("message", "COA berhasil diubah.", "coa", updated));
   }
@@ -92,7 +117,7 @@ public class CoaController {
   @DeleteMapping("/coa/{id}")
   public ResponseEntity<MessageResponse> delete(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_COA);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PEMBUKUAN);
     coaService.delete(id);
     return ResponseEntity.ok(new MessageResponse("COA berhasil dihapus."));
   }
@@ -107,7 +132,7 @@ public class CoaController {
     return ResponseEntity.ok(
         Map.of(
             "message",
-            "Jenis biaya Pair 1/2: GET/POST/PUT/DELETE /api/master/kredit/jenis-biaya. Mapping PPKA: GET/PUT /api/master/kredit/ppka",
+            "Jenis biaya Pair 1/2: GET/POST/PUT/DELETE /api/master/kredit/jenis-biaya. Mapping PPKA: GET/PUT /api/master/parameter/kolektibilitas/ppka",
             "status",
             "OK"));
   }

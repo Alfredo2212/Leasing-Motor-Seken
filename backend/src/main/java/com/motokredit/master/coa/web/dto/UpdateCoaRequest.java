@@ -9,4 +9,5 @@ public record UpdateCoaRequest(
         @Size(max = 128, message = "Nama maksimal 128 karakter")
         String nama,
     @Size(max = 255, message = "Keterangan maksimal 255 karakter") String keterangan,
-    Boolean amortisasi) {}
+    Boolean amortisasi,
+    Boolean aktif) {}

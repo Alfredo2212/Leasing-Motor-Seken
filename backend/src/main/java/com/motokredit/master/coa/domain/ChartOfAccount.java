@@ -44,6 +44,9 @@ public class ChartOfAccount {
   @Column(name = "used_flag", nullable = false)
   private boolean usedFlag = false;
 
+  @Column(name = "is_aktif", nullable = false)
+  private boolean aktif = true;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -116,6 +119,14 @@ public class ChartOfAccount {
 
   public void setUsedFlag(boolean usedFlag) {
     this.usedFlag = usedFlag;
+  }
+
+  public boolean isAktif() {
+    return aktif;
+  }
+
+  public void setAktif(boolean aktif) {
+    this.aktif = aktif;
   }
 
   public Instant getCreatedAt() {
