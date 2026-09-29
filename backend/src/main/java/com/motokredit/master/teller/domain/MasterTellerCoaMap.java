@@ -86,7 +86,13 @@ public class MasterTellerCoaMap {
     this.updatedAt = Instant.now();
   }
 
+  /** Kedua sisi terisi — dipakai gate setoran/penarikan yang wajib Dr+Cr. */
   public boolean isComplete() {
     return coaDebitId != null && coaCreditId != null;
+  }
+
+  /** Lengkap menurut aturan sisi wajib per {@code mappingCode}. */
+  public boolean isLengkapForCode() {
+    return MasterTellerMappingCodes.isLengkap(mappingCode, coaDebitId, coaCreditId);
   }
 }

@@ -45,6 +45,8 @@ export type MasterTellerMappingItem = {
   coaDebitLabel: string | null
   coaCreditId: number | null
   coaCreditLabel: string | null
+  debitRequired: boolean
+  creditRequired: boolean
   debitAllowsParent: boolean
   creditAllowsParent: boolean
   lengkap: boolean

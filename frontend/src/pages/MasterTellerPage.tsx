@@ -22,23 +22,36 @@ type RowForm = {
   coaCreditId?: number | null
 }
 
-type TellerTab = 'setoran' | 'penarikan' | 'pemindahbukuan'
+type TellerTab = 'setoran' | 'penarikan' | 'pemindahbukuan' | 'biaya-tunai' | 'biaya-non-tunai'
 
 const TAB_CODES: Record<TellerTab, string[]> = {
   setoran: ['SETORAN_TUNAI', 'SETORAN_TRANSFER'],
   penarikan: ['PENARIKAN_TUNAI', 'PENARIKAN_TRANSFER'],
   pemindahbukuan: ['PEMINDAHBUKUAN'],
+  'biaya-tunai': ['BIAYA_TUNAI_PENERIMAAN', 'BIAYA_TUNAI_PENGELUARAN'],
+  'biaya-non-tunai': [
+    'BIAYA_NON_TUNAI_PENERIMAAN',
+    'BIAYA_NON_TUNAI_PENGELUARAN',
+    'BIAYA_NON_TUNAI_DEBET_TITIPAN',
+    'BIAYA_NON_TUNAI_KREDIT_TITIPAN',
+  ],
 }
 
 const TAB_DESCRIPTIONS: Record<TellerTab, string> = {
   setoran: 'Mapping COA Setoran Tunai dan Setoran Transfer untuk user terpilih.',
   penarikan: 'Mapping COA Penarikan Tunai dan Penarikan Transfer untuk user terpilih.',
   pemindahbukuan: 'Mapping COA Pemindahbukuan untuk user terpilih.',
+  'biaya-tunai':
+    'Mapping COA Biaya Tunai — hanya satu sisi di master; sisi lawan dipilih saat transaksi Teller.',
+  'biaya-non-tunai':
+    'Mapping COA Biaya Non Tunai — hanya satu sisi di master; sisi bank boleh induk L4; sisi lawan dipilih saat transaksi Teller.',
 }
 
 function resolveTab(pathname: string): TellerTab {
   if (pathname.includes('/penarikan')) return 'penarikan'
   if (pathname.includes('/pemindahbukuan')) return 'pemindahbukuan'
+  if (pathname.includes('/biaya-non-tunai')) return 'biaya-non-tunai'
+  if (pathname.includes('/biaya-tunai')) return 'biaya-tunai'
   return 'setoran'
 }
 
@@ -46,6 +59,22 @@ function parseUserIdParam(raw: string | null): number | null {
   if (!raw) return null
   const n = Number(raw)
   return Number.isFinite(n) && n > 0 ? n : null
+}
+
+function sideHint(row: MasterTellerMappingItem, side: 'debit' | 'credit'): string | null {
+  if (side === 'debit' && !row.debitRequired) {
+    if (row.mappingCode === 'BIAYA_NON_TUNAI_KREDIT_TITIPAN') {
+      return 'Dipilih di Teller — list Debet mengecualikan COA Debet Setoran Transfer'
+    }
+    return 'Dipilih saat transaksi Teller'
+  }
+  if (side === 'credit' && !row.creditRequired) {
+    if (row.mappingCode === 'BIAYA_NON_TUNAI_DEBET_TITIPAN') {
+      return 'Dipilih di Teller — list Kredit mengecualikan COA Kredit Penarikan Transfer'
+    }
+    return 'Dipilih saat transaksi Teller'
+  }
+  return null
 }
 
 export function MasterTellerPage() {
@@ -163,11 +192,14 @@ export function MasterTellerPage() {
     try {
       const res = await updateMasterTellerMapping(
         userId,
-        rows.map((r) => ({
-          mappingCode: r.mappingCode,
-          coaDebitId: r.coaDebitId ?? null,
-          coaCreditId: r.coaCreditId ?? null,
-        })),
+        rows.map((r) => {
+          const meta = visibleMappings.find((m) => m.mappingCode === r.mappingCode)
+          return {
+            mappingCode: r.mappingCode,
+            coaDebitId: meta?.debitRequired ? (r.coaDebitId ?? null) : null,
+            coaCreditId: meta?.creditRequired ? (r.coaCreditId ?? null) : null,
+          }
+        }),
       )
       setMapping(res.mapping)
       setRows(
@@ -197,7 +229,7 @@ export function MasterTellerPage() {
     {
       title: 'Jenis transaksi',
       dataIndex: 'label',
-      width: 200,
+      width: 260,
       render: (label: string, row) => (
         <Space direction="vertical" size={0}>
           <Space>
@@ -208,7 +240,12 @@ export function MasterTellerPage() {
           </Space>
           {(row.debitAllowsParent || row.creditAllowsParent) && (
             <Text type="secondary" style={{ fontSize: 12 }}>
-              Sisi bank = induk L4; anak dipilih di transaksi transfer.
+              Sisi bank = induk L4; anak dipilih di transaksi.
+            </Text>
+          )}
+          {(!row.debitRequired || !row.creditRequired) && (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Hanya satu sisi di master; sisi lawan dipilih di Teller.
             </Text>
           )}
         </Space>
@@ -219,6 +256,10 @@ export function MasterTellerPage() {
       key: 'debit',
       render: (_, row) => {
         const formRow = rows.find((r) => r.mappingCode === row.mappingCode)
+        const hint = sideHint(row, 'debit')
+        if (hint) {
+          return <Text type="secondary">{hint}</Text>
+        }
         return (
           <Select
             allowClear
@@ -238,6 +279,10 @@ export function MasterTellerPage() {
       key: 'credit',
       render: (_, row) => {
         const formRow = rows.find((r) => r.mappingCode === row.mappingCode)
+        const hint = sideHint(row, 'credit')
+        if (hint) {
+          return <Text type="secondary">{hint}</Text>
+        }
         return (
           <Select
             allowClear
@@ -277,6 +322,19 @@ export function MasterTellerPage() {
             }
           />
         </>
+      )}
+
+      {(tab === 'biaya-tunai' || tab === 'biaya-non-tunai') && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={
+            tab === 'biaya-tunai'
+              ? 'Penerimaan isi Debet saja; Pengeluaran isi Kredit saja. Sisi lawan dipilih di transaksi Teller.'
+              : 'Penerimaan/Pendebetan isi Debet; Pengeluaran/Pengkreditan isi Kredit. Penerimaan & Pengeluaran sisi bank = induk L4. Di Teller, list lawan Pendebetan/Pengkreditan mengecualikan COA Setoran/Penarikan Transfer terkait.'
+          }
+        />
       )}
 
       <Form layout="inline" style={{ marginBottom: 16 }}>

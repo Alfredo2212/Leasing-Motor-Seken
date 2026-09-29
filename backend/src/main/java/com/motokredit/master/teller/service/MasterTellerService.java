@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Master Teller mapping per user — setoran / penarikan / pemindahbukuan.
+ * Master Teller mapping per user — setoran / penarikan / pemindahbukuan / biaya.
  * COA pelunasan pindah ke Produk. Jurnal AUTO = Module 6.3.
  */
 @Service
@@ -139,16 +139,34 @@ public class MasterTellerService {
         throw new ApiException(
             HttpStatus.INTERNAL_SERVER_ERROR, "Baris mapping " + code + " belum diinisialisasi.");
       }
+      boolean debitReq = MasterTellerMappingCodes.debitRequired(code);
+      boolean creditReq = MasterTellerMappingCodes.creditRequired(code);
+      if (!debitReq && item.coaDebitId() != null) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Mapping " + MasterTellerMappingCodes.labelOf(code) + " tidak mengisi COA Debet di master.");
+      }
+      if (!creditReq && item.coaCreditId() != null) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Mapping "
+                + MasterTellerMappingCodes.labelOf(code)
+                + " tidak mengisi COA Kredit di master.");
+      }
       row.setCoaDebitId(
-          resolveSideOrNull(
-              item.coaDebitId(),
-              "Debet " + code,
-              MasterTellerMappingCodes.debitAllowsParent(code)));
+          debitReq
+              ? resolveSideOrNull(
+                  item.coaDebitId(),
+                  "Debet " + code,
+                  MasterTellerMappingCodes.debitAllowsParent(code))
+              : null);
       row.setCoaCreditId(
-          resolveSideOrNull(
-              item.coaCreditId(),
-              "Kredit " + code,
-              MasterTellerMappingCodes.creditAllowsParent(code)));
+          creditReq
+              ? resolveSideOrNull(
+                  item.coaCreditId(),
+                  "Kredit " + code,
+                  MasterTellerMappingCodes.creditAllowsParent(code))
+              : null);
       row.setUpdatedBy(actorUserId);
       row.touchUpdatedAt();
       coaService.markUsed(row.getCoaDebitId());
@@ -211,7 +229,7 @@ public class MasterTellerService {
       MasterTellerCoaMap row = byCode.get(code);
       Long debitId = row == null ? null : row.getCoaDebitId();
       Long creditId = row == null ? null : row.getCoaCreditId();
-      boolean lengkap = debitId != null && creditId != null;
+      boolean lengkap = MasterTellerMappingCodes.isLengkap(code, debitId, creditId);
       items.add(
           new MasterTellerMappingItemResponse(
               code,
@@ -220,6 +238,8 @@ public class MasterTellerService {
               labelOf(debitId),
               creditId,
               labelOf(creditId),
+              MasterTellerMappingCodes.debitRequired(code),
+              MasterTellerMappingCodes.creditRequired(code),
               MasterTellerMappingCodes.debitAllowsParent(code),
               MasterTellerMappingCodes.creditAllowsParent(code),
               lengkap));

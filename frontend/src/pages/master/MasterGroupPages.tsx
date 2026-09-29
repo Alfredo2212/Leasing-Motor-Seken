@@ -55,7 +55,7 @@ export function MasterTellerLayout() {
   return (
     <GroupShell
       title="Master Teller"
-      description="Mapping COA setoran, penarikan, dan pemindahbukuan per user"
+      description="Mapping COA setoran, penarikan, pemindahbukuan, dan biaya per user"
       icon={<WalletOutlined />}
       tabs={[
         { key: 'setoran', path: '/master/teller/setoran', label: 'Setoran' },
@@ -64,6 +64,12 @@ export function MasterTellerLayout() {
           key: 'pemindahbukuan',
           path: '/master/teller/pemindahbukuan',
           label: 'Pemindahbukuan',
+        },
+        { key: 'biaya-tunai', path: '/master/teller/biaya-tunai', label: 'Biaya Tunai' },
+        {
+          key: 'biaya-non-tunai',
+          path: '/master/teller/biaya-non-tunai',
+          label: 'Biaya Non Tunai',
         },
       ]}
     />

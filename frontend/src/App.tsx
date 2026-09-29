@@ -169,6 +169,8 @@ function App() {
                 <Route path="setoran" element={<MasterTellerPage />} />
                 <Route path="penarikan" element={<MasterTellerPage />} />
                 <Route path="pemindahbukuan" element={<MasterTellerPage />} />
+                <Route path="biaya-tunai" element={<MasterTellerPage />} />
+                <Route path="biaya-non-tunai" element={<MasterTellerPage />} />
                 <Route path="coa" element={<Navigate to="/master/teller/setoran" replace />} />
               </Route>
               <Route

@@ -135,7 +135,7 @@ docker compose version
 | Kolek / JTO / Libur | Master Parameter: **Kolektibilitas** (band MECE + PPKA % + urutan potong + **mapping COA PPKA 3 leaf**), **Pengaturan JTO**, **Hari Libur** |
 | Pelunasan | **Master Kredit → Pelunasan Dipercepat** — mode bunga + penalty % + COA penalty **per produk**; COA P/B/D dari Produk (pokok bayar = reverse drop) — live |
 | COA | **Master → Chart of Account** (`MASTER_PEMBUKUAN`): 5 root terkunci; 5 level; hanya leaf postable; seed hanya root; flag **Amortisasi** di parent — §12.13 |
-| Master Teller | **Per user** — Setoran TUNAI/TRANSFER + Penarikan TUNAI/TRANSFER + Pemindahbukuan; transfer sisi bank = **induk L4**; Reversal setoran = mirror; gate **“COA Belum diatur”** |
+| Master Teller | **Per user** — Setoran TUNAI/TRANSFER + Penarikan TUNAI/TRANSFER + Pemindahbukuan + **Biaya Tunai/Non Tunai** (satu sisi di master); transfer/biaya non-tunai sisi bank = **induk L4**; Reversal setoran = mirror; gate **“COA Belum diatur”** |
 | Master Kredit | **Global** jenis biaya + Pair 1/2; **Produk** punya COA P/B/D + subset biaya + pelunasan per produk |
 | Amortisasi biaya | Mode dari **flag COA**; Pair 1 drop + Pair 2 per **JTO**; live Master; max 1 tingkat — §5.12 / §13.7 |
 | PPKA | Mapping 3 leaf di **Kolektabilitas**; bentuk drop; EOD langkah (5); KOL1–2 baki×%; KOL3–5 (baki−ΣT×80%)×%; jurnal hanya delta ≠ 0 — §5.11 / §13.6 |

@@ -64,7 +64,7 @@ export function MasterHubPage() {
           key: 'teller',
           path: '/master/teller',
           title: 'Master Teller',
-          description: 'Mapping COA setoran, penarikan, dan pemindahbukuan per user teller.',
+          description: 'Mapping COA setoran, penarikan, pemindahbukuan, dan biaya per user teller.',
           icon: <WalletOutlined />,
           tone: 'amber' as const,
           visible: can('MASTER_TELLER'),
