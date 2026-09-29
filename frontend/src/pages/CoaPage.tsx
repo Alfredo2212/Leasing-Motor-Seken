@@ -1,17 +1,31 @@
-import { useEffect, useMemo, useState, type Key } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  Alert,
   Button,
   Checkbox,
+  Dropdown,
   Form,
   Input,
+  Select,
   Space,
+  Switch,
   Tag,
-  Tree,
+  Tooltip,
   Typography,
   message,
 } from 'antd'
-import type { DataNode } from 'antd/es/tree'
+import type { MenuProps } from 'antd'
+import {
+  CaretDownOutlined,
+  CaretRightOutlined,
+  DownloadOutlined,
+  FileOutlined,
+  FolderOutlined,
+  PlusOutlined,
+  BulbOutlined,
+  SearchOutlined,
+  DeleteOutlined,
+  SaveOutlined,
+} from '@ant-design/icons'
 import {
   createCoa,
   deleteCoa,
@@ -20,21 +34,26 @@ import {
   updateCoa,
   type CoaNode,
 } from '../api/coa'
+import { exportCoaExcel, exportCoaPdf } from '../utils/coaExport'
+import styles from './CoaPage.module.css'
 
-const { Title, Paragraph, Text } = Typography
+const { Text } = Typography
 
-function badgeFor(node: CoaNode) {
-  const tags = []
-  if (node.rootLocked) tags.push(<Tag key="lock">Terkunci</Tag>)
-  if (node.level === 5) tags.push(<Tag key="leaf" color="blue">Leaf</Tag>)
-  else if (node.level >= 2) tags.push(<Tag key="hdr">Header</Tag>)
-  if (node.usedFlag) tags.push(<Tag key="used" color="orange">Terpakai</Tag>)
-  if (node.amortisasi) tags.push(<Tag key="amor" color="purple">Amortisasi</Tag>)
-  return tags
+type TipeFilter = 'all' | 'header' | 'detail'
+type StatusFilter = 'all' | 'aktif' | 'nonaktif'
+type LevelFilter = 'all' | 1 | 2 | 3 | 4 | 5
+
+function tipeLabel(level: number) {
+  return level >= 5 ? 'Akun Detail' : 'Akun Header'
 }
 
-function buildPath(nodes: CoaNode[], selected: CoaNode | null): string {
-  if (!selected) return '—'
+function parentLabel(nodes: CoaNode[], selected: CoaNode): string {
+  if (selected.parentId == null) return '— (root)'
+  const parent = nodes.find((n) => n.id === selected.parentId)
+  return parent ? `${parent.kode} — ${parent.nama}` : '—'
+}
+
+function buildPath(nodes: CoaNode[], selected: CoaNode): string {
   const byId = new Map(nodes.map((n) => [n.id, n]))
   const parts: string[] = []
   let cur: CoaNode | undefined = selected
@@ -45,11 +64,88 @@ function buildPath(nodes: CoaNode[], selected: CoaNode | null): string {
   return parts.join(' → ')
 }
 
+function matchesFilters(
+  n: CoaNode,
+  q: string,
+  level: LevelFilter,
+  tipe: TipeFilter,
+  status: StatusFilter,
+): boolean {
+  if (level !== 'all' && n.level !== level) return false
+  if (tipe === 'header' && n.level >= 5) return false
+  if (tipe === 'detail' && n.level < 5) return false
+  if (status === 'aktif' && !n.aktif) return false
+  if (status === 'nonaktif' && n.aktif) return false
+  if (q) {
+    const hay = `${n.kode} ${n.nama} ${n.keterangan ?? ''}`.toLowerCase()
+    if (!hay.includes(q)) return false
+  }
+  return true
+}
+
+/** Keep ancestors visible when a descendant matches search/filter. */
+function visibleIdSet(
+  nodes: CoaNode[],
+  q: string,
+  level: LevelFilter,
+  tipe: TipeFilter,
+  status: StatusFilter,
+): Set<number> {
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const matched = nodes.filter((n) => matchesFilters(n, q, level, tipe, status))
+  const visible = new Set<number>()
+  for (const n of matched) {
+    let cur: CoaNode | undefined = n
+    while (cur) {
+      visible.add(cur.id)
+      cur = cur.parentId != null ? byId.get(cur.parentId) : undefined
+    }
+  }
+  return visible
+}
+
+type FlatRow = { node: CoaNode; depth: number; hasChildren: boolean }
+
+function flattenVisible(
+  nodes: CoaNode[],
+  visible: Set<number>,
+  expanded: Set<number>,
+): FlatRow[] {
+  const byParent = new Map<number | null, CoaNode[]>()
+  for (const n of nodes) {
+    const key = n.parentId
+    if (!byParent.has(key)) byParent.set(key, [])
+    byParent.get(key)!.push(n)
+  }
+  for (const list of byParent.values()) {
+    list.sort((a, b) => a.kode.localeCompare(b.kode))
+  }
+
+  const out: FlatRow[] = []
+  const walk = (parentId: number | null, depth: number) => {
+    for (const n of byParent.get(parentId) ?? []) {
+      if (!visible.has(n.id)) continue
+      const children = (byParent.get(n.id) ?? []).filter((c) => visible.has(c.id))
+      out.push({ node: n, depth, hasChildren: children.length > 0 })
+      if (children.length > 0 && expanded.has(n.id)) {
+        walk(n.id, depth + 1)
+      }
+    }
+  }
+  walk(null, 0)
+  return out
+}
+
 export function CoaPage() {
   const [nodes, setNodes] = useState<CoaNode[]>([])
   const [loading, setLoading] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
+  const [query, setQuery] = useState('')
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
+  const [tipeFilter, setTipeFilter] = useState<TipeFilter>('all')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [form] = Form.useForm()
 
   const selected = useMemo(
@@ -62,6 +158,10 @@ export function CoaPage() {
     try {
       const data = await listCoaTree()
       setNodes(data)
+      setExpanded((prev) => {
+        if (prev.size > 0) return prev
+        return new Set(data.filter((n) => n.level <= 2).map((n) => n.id))
+      })
       if (!keepSelection || (selectedId != null && !data.some((n) => n.id === selectedId))) {
         setSelectedId(null)
       }
@@ -85,37 +185,48 @@ export function CoaPage() {
     form.setFieldsValue({
       kode: selected.kode,
       nama: selected.nama,
+      tipe: tipeLabel(selected.level),
+      parent: parentLabel(nodes, selected),
+      mataUang: 'IDR - Rupiah',
+      level: selected.level,
       keterangan: selected.keterangan ?? '',
       amortisasi: selected.amortisasi,
+      aktif: selected.aktif,
     })
-  }, [selected, form])
+  }, [selected, form, nodes])
 
-  const treeData: DataNode[] = useMemo(() => {
+  const q = query.trim().toLowerCase()
+  const visible = useMemo(
+    () => visibleIdSet(nodes, q, levelFilter, tipeFilter, statusFilter),
+    [nodes, q, levelFilter, tipeFilter, statusFilter],
+  )
+  const rows = useMemo(
+    () => flattenVisible(nodes, visible, expanded),
+    [nodes, visible, expanded],
+  )
+
+  const expandableIds = useMemo(() => {
     const byParent = new Map<number | null, CoaNode[]>()
     for (const n of nodes) {
-      const key = n.parentId
-      if (!byParent.has(key)) byParent.set(key, [])
-      byParent.get(key)!.push(n)
+      if (!byParent.has(n.parentId)) byParent.set(n.parentId, [])
+      byParent.get(n.parentId)!.push(n)
     }
-    for (const list of byParent.values()) {
-      list.sort((a, b) => a.kode.localeCompare(b.kode))
-    }
-    const walk = (parentId: number | null): DataNode[] =>
-      (byParent.get(parentId) ?? []).map((n) => ({
-        key: String(n.id),
-        title: `${n.kode} — ${n.nama}`,
-        children: walk(n.id),
-      }))
-    return walk(null)
-  }, [nodes])
+    return new Set(
+      nodes.filter((n) => (byParent.get(n.id) ?? []).some((c) => visible.has(c.id))).map((n) => n.id),
+    )
+  }, [nodes, visible])
 
-  const onSelect = (keys: Key[]) => {
-    if (keys.length === 0) {
-      setSelectedId(null)
-      return
-    }
-    setSelectedId(Number(keys[0]))
+  const toggleExpand = (id: number) => {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
   }
+
+  const expandAll = () => setExpanded(new Set(expandableIds))
+  const collapseAll = () => setExpanded(new Set())
 
   const onSave = async () => {
     if (!selected) return
@@ -127,6 +238,7 @@ export function CoaPage() {
         keterangan: values.keterangan || null,
         amortisasi:
           selected.rootLocked || selected.level === 5 ? undefined : Boolean(values.amortisasi),
+        aktif: selected.rootLocked ? true : Boolean(values.aktif),
       })
       message.success(res.message)
       await load(true)
@@ -147,6 +259,10 @@ export function CoaPage() {
       message.warning('Leaf (level 5) tidak dapat memiliki anak.')
       return
     }
+    if (!selected.aktif) {
+      message.warning('Tidak dapat menambah anak di bawah COA yang nonaktif.')
+      return
+    }
     try {
       setSaving(true)
       const suggest = await suggestChildKode(selected.id)
@@ -162,6 +278,7 @@ export function CoaPage() {
         amortisasi: false,
       })
       message.success(res.message)
+      setExpanded((prev) => new Set(prev).add(selected.id))
       await load(true)
       setSelectedId(res.coa.id)
     } catch (err) {
@@ -195,102 +312,320 @@ export function CoaPage() {
     }
   }
 
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'xlsx',
+      label: 'Export Excel (.xlsx)',
+      onClick: () => {
+        try {
+          exportCoaExcel(nodes)
+          message.success('Export Excel berhasil.')
+        } catch {
+          message.error('Gagal export Excel.')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF (.pdf)',
+      onClick: () => {
+        try {
+          exportCoaPdf(nodes)
+          message.success('Export PDF berhasil.')
+        } catch {
+          message.error('Gagal export PDF.')
+        }
+      },
+    },
+  ]
+
+  const badges: ReactNode[] = []
+  if (selected?.rootLocked) badges.push(<Tag key="lock">Terkunci</Tag>)
+  if (selected) {
+    badges.push(
+      <Tag key="tipe" color={selected.level >= 5 ? 'default' : 'blue'}>
+        {tipeLabel(selected.level)}
+      </Tag>,
+    )
+  }
+  if (selected?.usedFlag) badges.push(<Tag key="used" color="orange">Terpakai</Tag>)
+  if (selected?.amortisasi) badges.push(<Tag key="amor" color="purple">Amortisasi</Tag>)
+
   return (
-    <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Chart of Account
-      </Title>
-      <Paragraph type="secondary">
-        Pohon 5 level. Hanya leaf (level 5) postable di mapping. Root terkunci.
-      </Paragraph>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="Root tidak dapat dihapus / diubah kode & nama. Amortisasi di parent (L2–L4) mewarisi ke anak."
-      />
-
-      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        <div style={{ flex: '0 0 42%', minWidth: 280 }}>
-          <Text strong>Pohon COA</Text>
-          <div
-            style={{
-              marginTop: 8,
-              border: '1px solid #d9d9d9',
-              padding: 8,
-              maxHeight: 520,
-              overflow: 'auto',
-            }}
+    <div className={styles.page}>
+      <div className={styles.headerRow} style={{ justifyContent: 'flex-end' }}>
+        <div className={styles.headerActions}>
+          <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+            <Button icon={<DownloadOutlined />}>Export COA</Button>
+          </Dropdown>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => void onAddChild()}
+            loading={saving}
+            disabled={!selected || selected.level >= 5 || !selected.aktif}
           >
-            <Tree
-              treeData={treeData}
-              selectedKeys={selectedId != null ? [String(selectedId)] : []}
-              onSelect={onSelect}
-              defaultExpandAll
-              showLine
-            />
-            {loading ? <Text type="secondary">Memuat…</Text> : null}
-          </div>
+            Tambah Akun
+          </Button>
         </div>
+      </div>
 
-        <div style={{ flex: 1, minWidth: 280 }}>
-          <Text strong>Detail</Text>
+      <div className={styles.workspace}>
+        <section className={styles.listCard}>
+          <div className={styles.listToolbar}>
+            <Input
+              className={styles.searchGrow}
+              allowClear
+              prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+              placeholder="Cari kode akun, nama akun, atau kata kunci..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Select
+              value={levelFilter}
+              style={{ width: 130 }}
+              onChange={(v: LevelFilter) => setLevelFilter(v)}
+              options={[
+                { value: 'all', label: 'Semua Level' },
+                { value: 1, label: 'Level 1' },
+                { value: 2, label: 'Level 2' },
+                { value: 3, label: 'Level 3' },
+                { value: 4, label: 'Level 4' },
+                { value: 5, label: 'Level 5' },
+              ]}
+            />
+            <Select
+              value={tipeFilter}
+              style={{ width: 140 }}
+              onChange={(v: TipeFilter) => setTipeFilter(v)}
+              options={[
+                { value: 'all', label: 'Semua Tipe' },
+                { value: 'header', label: 'Akun Header' },
+                { value: 'detail', label: 'Akun Detail' },
+              ]}
+            />
+            <Select
+              value={statusFilter}
+              style={{ width: 140 }}
+              onChange={(v: StatusFilter) => setStatusFilter(v)}
+              options={[
+                { value: 'all', label: 'Semua Status' },
+                { value: 'aktif', label: 'Aktif' },
+                { value: 'nonaktif', label: 'Nonaktif' },
+              ]}
+            />
+            <Space.Compact>
+              <Button onClick={expandAll}>Expand Semua</Button>
+              <Button onClick={collapseAll}>Collapse</Button>
+            </Space.Compact>
+          </div>
+
+          <div className={styles.tableWrap}>
+            <table className={styles.treeTable}>
+              <thead>
+                <tr>
+                  <th style={{ width: '42%' }}>Kode / Nama Akun</th>
+                  <th>Tipe</th>
+                  <th style={{ width: 70 }}>Level</th>
+                  <th style={{ width: 110 }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ node, depth, hasChildren }) => {
+                  const selectedRow = node.id === selectedId
+                  return (
+                    <tr
+                      key={node.id}
+                      className={[
+                        styles.row,
+                        selectedRow ? styles.rowSelected : '',
+                        !node.aktif ? styles.rowInactive : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      onClick={() => setSelectedId(node.id)}
+                    >
+                      <td>
+                        <div className={styles.kodeCell} style={{ paddingLeft: depth * 18 }}>
+                          {hasChildren ? (
+                            <button
+                              type="button"
+                              className={styles.expandBtn}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                toggleExpand(node.id)
+                              }}
+                              aria-label={expanded.has(node.id) ? 'Ciutkan' : 'Bentangkan'}
+                            >
+                              {expanded.has(node.id) ? <CaretDownOutlined /> : <CaretRightOutlined />}
+                            </button>
+                          ) : (
+                            <span className={styles.expandSpacer} />
+                          )}
+                          {node.level >= 5 ? (
+                            <FileOutlined className={`${styles.nodeIcon} ${styles.nodeIconLeaf}`} />
+                          ) : (
+                            <FolderOutlined className={styles.nodeIcon} />
+                          )}
+                          <span
+                            className={`${styles.namaText} ${node.level < 5 ? styles.namaHeader : ''}`}
+                          >
+                            {node.kode} {node.nama}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <Tag color={node.level >= 5 ? 'default' : 'blue'}>{tipeLabel(node.level)}</Tag>
+                      </td>
+                      <td>{node.level}</td>
+                      <td>
+                        <span
+                          className={`${styles.statusDot} ${node.aktif ? styles.statusAktif : styles.statusNonaktif}`}
+                        />
+                        {node.aktif ? 'Aktif' : 'Nonaktif'}
+                      </td>
+                    </tr>
+                  )
+                })}
+                {!loading && rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ padding: 24, textAlign: 'center', color: '#64748b' }}>
+                      Tidak ada akun yang cocok dengan filter.
+                    </td>
+                  </tr>
+                ) : null}
+                {loading ? (
+                  <tr>
+                    <td colSpan={4} style={{ padding: 24, textAlign: 'center', color: '#64748b' }}>
+                      Memuat…
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+
+          <div className={styles.tips}>
+            <BulbOutlined className={styles.tipsIcon} />
+            <span>
+              Root (level 1) terkunci. Buat akun berurutan hingga leaf level 5. Nonaktif hanya untuk
+              akun yang belum terpakai; akun nonaktif tidak bisa dipilih di mapping.
+            </span>
+          </div>
+        </section>
+
+        <aside className={styles.detailCard}>
+          <div className={styles.detailHeader}>
+            <h2 className={styles.detailTitle}>Detail Akun</h2>
+            <p className={styles.detailSub}>
+              {selected ? `Path: ${buildPath(nodes, selected)}` : 'Pilih akun di daftar untuk melihat detail'}
+            </p>
+          </div>
+
           {!selected ? (
-            <Paragraph type="secondary" style={{ marginTop: 8 }}>
-              Pilih akun di pohon untuk melihat / mengubah.
-            </Paragraph>
+            <div className={styles.detailEmpty}>Belum ada akun dipilih.</div>
           ) : (
-            <div style={{ marginTop: 8 }}>
-              <div style={{ marginBottom: 8 }}>{badgeFor(selected)}</div>
-              <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-                Path: {buildPath(nodes, selected)}
-              </Paragraph>
-              <Form form={form} layout="vertical">
-                <Form.Item label="Kode" name="kode">
-                  <Input disabled />
-                </Form.Item>
-                <Form.Item
-                  label="Nama"
-                  name="nama"
-                  rules={[{ required: true, message: 'Nama wajib diisi' }]}
-                >
-                  <Input disabled={selected.rootLocked} maxLength={128} />
-                </Form.Item>
-                <Form.Item label="Keterangan" name="keterangan">
-                  <Input.TextArea rows={2} maxLength={255} />
-                </Form.Item>
-                {selected.level >= 2 && selected.level <= 4 ? (
-                  <Form.Item name="amortisasi" valuePropName="checked">
-                    <Checkbox>Amortisasi (mewarisi ke semua anak)</Checkbox>
+            <>
+              <div className={styles.detailBody}>
+                <div className={styles.badgeRow}>{badges}</div>
+                <Form form={form} layout="vertical" size="middle">
+                  <Form.Item label="Kode Akun" name="kode">
+                    <Input disabled />
                   </Form.Item>
-                ) : null}
-                {selected.level === 5 && selected.amortisasi ? (
-                  <Paragraph type="secondary">Leaf ini mewarisi flag Amortisasi dari induk.</Paragraph>
-                ) : null}
-              </Form>
-              <Space wrap>
-                <Button type="primary" onClick={() => void onSave()} loading={saving}>
+                  <Form.Item
+                    label="Nama Akun"
+                    name="nama"
+                    rules={[{ required: true, message: 'Nama wajib diisi' }]}
+                  >
+                    <Input disabled={selected.rootLocked} maxLength={128} />
+                  </Form.Item>
+                  <Form.Item label="Tipe Akun" name="tipe">
+                    <Input disabled />
+                  </Form.Item>
+                  <Form.Item label="Parent Akun" name="parent">
+                    <Input disabled />
+                  </Form.Item>
+                  <Form.Item label="Mata Uang" name="mataUang">
+                    <Input disabled />
+                  </Form.Item>
+                  <Form.Item label="Level" name="level">
+                    <Input disabled />
+                  </Form.Item>
+                  <Form.Item label="Status" name="aktif" valuePropName="checked">
+                    <Switch
+                      checkedChildren="Aktif"
+                      unCheckedChildren="Nonaktif"
+                      disabled={selected.rootLocked || selected.usedFlag}
+                    />
+                  </Form.Item>
+                  {selected.rootLocked ? (
+                    <p className={styles.fieldHint}>Root selalu aktif.</p>
+                  ) : selected.usedFlag ? (
+                    <p className={styles.fieldHint}>
+                      Akun terpakai tidak dapat dinonaktifkan.
+                    </p>
+                  ) : null}
+                  <Form.Item label="Keterangan" name="keterangan">
+                    <Input.TextArea rows={2} maxLength={255} />
+                  </Form.Item>
+                  {selected.level >= 2 && selected.level <= 4 ? (
+                    <Form.Item name="amortisasi" valuePropName="checked">
+                      <Checkbox>Amortisasi (mewarisi ke semua anak)</Checkbox>
+                    </Form.Item>
+                  ) : null}
+                  {selected.level === 5 && selected.amortisasi ? (
+                    <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+                      Leaf ini mewarisi flag Amortisasi dari induk.
+                    </Text>
+                  ) : null}
+                </Form>
+              </div>
+              <div className={styles.detailFooter}>
+                <div className={styles.detailFooterLeft}>
+                  <Tooltip
+                    title={
+                      selected.rootLocked
+                        ? 'Root terkunci'
+                        : selected.usedFlag
+                          ? 'Sudah terpakai'
+                          : undefined
+                    }
+                  >
+                    <Button
+                      danger
+                      icon={<DeleteOutlined />}
+                      onClick={() => void onDelete()}
+                      disabled={selected.rootLocked || selected.usedFlag}
+                      loading={saving}
+                    >
+                      Hapus
+                    </Button>
+                  </Tooltip>
+                </div>
+                <Button
+                  onClick={() => {
+                    form.setFieldsValue({
+                      nama: selected.nama,
+                      keterangan: selected.keterangan ?? '',
+                      amortisasi: selected.amortisasi,
+                      aktif: selected.aktif,
+                    })
+                  }}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<SaveOutlined />}
+                  onClick={() => void onSave()}
+                  loading={saving}
+                >
                   Simpan
                 </Button>
-                <Button
-                  onClick={() => void onAddChild()}
-                  disabled={selected.level >= 5}
-                  loading={saving}
-                >
-                  Tambah Anak
-                </Button>
-                <Button
-                  danger
-                  onClick={() => void onDelete()}
-                  disabled={selected.rootLocked || selected.usedFlag}
-                  loading={saving}
-                >
-                  Hapus
-                </Button>
-              </Space>
-            </div>
+              </div>
+            </>
           )}
-        </div>
+        </aside>
       </div>
     </div>
   )
