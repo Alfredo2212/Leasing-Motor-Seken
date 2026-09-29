@@ -25,6 +25,17 @@ export type Kolektibilitas = {
   rows: KolekRow[]
 }
 
+export type KolektibilitasPpka = {
+  coaAsetPencadanganId: number | null
+  coaAsetPencadanganLabel: string | null
+  coaBebanPencadanganId: number | null
+  coaBebanPencadanganLabel: string | null
+  coaPendapatanPemulihanId: number | null
+  coaPendapatanPemulihanLabel: string | null
+  lengkap: boolean
+  updatedAt: string
+}
+
 export type PelunasanSettings = {
   modeBunga: string
   penaltyPctDefault: number
@@ -85,6 +96,21 @@ export async function updateKolektibilitas(
   payload: Kolektibilitas,
 ): Promise<{ message: string; data: Kolektibilitas }> {
   return api('/api/master/parameter/kolektibilitas', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getKolektibilitasPpka(): Promise<KolektibilitasPpka> {
+  return api('/api/master/parameter/kolektibilitas/ppka')
+}
+
+export async function updateKolektibilitasPpka(payload: {
+  coaAsetPencadanganId: number | null
+  coaBebanPencadanganId: number | null
+  coaPendapatanPemulihanId: number | null
+}): Promise<{ message: string; ppka: KolektibilitasPpka }> {
+  return api('/api/master/parameter/kolektibilitas/ppka', {
     method: 'PUT',
     body: JSON.stringify(payload),
   })

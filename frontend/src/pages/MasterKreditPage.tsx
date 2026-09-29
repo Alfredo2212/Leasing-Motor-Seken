@@ -1,47 +1,36 @@
 import { useEffect, useState } from 'react'
 import {
-  Alert,
   Button,
   Form,
   Input,
+  Modal,
+  Popconfirm,
   Select,
   Space,
   Table,
+  Tag,
   Typography,
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   createMasterKreditJenisBiaya,
-  deleteMasterKreditJenisBiaya,
-  getMasterKreditPpka,
   listCoaLeaves,
   listMasterKreditJenisBiaya,
+  setMasterKreditJenisBiayaAktif,
   updateMasterKreditJenisBiaya,
-  updateMasterKreditPpka,
   type CoaNode,
-  type MasterKreditPpka,
+  type MasterKreditJenisBiaya,
 } from '../api/coa'
 
 const { Title, Paragraph, Text } = Typography
 
-type PpkaFormValues = {
-  coaAsetPencadanganId?: number | null
-  coaBebanPencadanganId?: number | null
-  coaPendapatanPemulihanId?: number | null
-}
-
-type JenisDraft = {
-  key: string
-  id?: number
+type JenisFormValues = {
   nama: string
   pair1CoaDebitId?: number | null
   pair1CoaCreditId?: number | null
   pair2CoaDebitId?: number | null
   pair2CoaCreditId?: number | null
-  modeAmor?: boolean
-  usedFlag?: boolean
-  dirty?: boolean
 }
 
 function leafIsAmor(leaves: CoaNode[], id?: number | null): boolean {
@@ -59,43 +48,27 @@ function computeModeAmor(
 }
 
 export function MasterKreditPage() {
-  const [ppka, setPpka] = useState<MasterKreditPpka | null>(null)
   const [leaves, setLeaves] = useState<CoaNode[]>([])
-  const [drafts, setDrafts] = useState<JenisDraft[]>([])
-  const [savingPpka, setSavingPpka] = useState(false)
+  const [rows, setRows] = useState<MasterKreditJenisBiaya[]>([])
   const [savingJenis, setSavingJenis] = useState(false)
-  const [ppkaForm] = Form.useForm<PpkaFormValues>()
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<MasterKreditJenisBiaya | null>(null)
+  const [jenisForm] = Form.useForm<JenisFormValues>()
+
+  const pair1Debit = Form.useWatch('pair1CoaDebitId', jenisForm)
+  const pair1Credit = Form.useWatch('pair1CoaCreditId', jenisForm)
+  const modeAmor = computeModeAmor(leaves, pair1Debit, pair1Credit)
 
   const load = async () => {
     try {
-      const [mapping, leafList, jenisList] = await Promise.all([
-        getMasterKreditPpka(),
+      const [leafList, jenisList] = await Promise.all([
         listCoaLeaves(),
         listMasterKreditJenisBiaya(),
       ])
-      setPpka(mapping)
       setLeaves(leafList)
-      setDrafts(
-        jenisList.map((j) => ({
-          key: String(j.id),
-          id: j.id,
-          nama: j.nama,
-          pair1CoaDebitId: j.pair1CoaDebitId,
-          pair1CoaCreditId: j.pair1CoaCreditId,
-          pair2CoaDebitId: j.pair2CoaDebitId,
-          pair2CoaCreditId: j.pair2CoaCreditId,
-          modeAmor: j.modeAmor,
-          usedFlag: j.usedFlag,
-          dirty: false,
-        })),
-      )
-      ppkaForm.setFieldsValue({
-        coaAsetPencadanganId: mapping.coaAsetPencadanganId,
-        coaBebanPencadanganId: mapping.coaBebanPencadanganId,
-        coaPendapatanPemulihanId: mapping.coaPendapatanPemulihanId,
-      })
+      setRows(jenisList)
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat Master Kredit')
+      message.error(err instanceof Error ? err.message : 'Gagal memuat Biaya Kredit')
     }
   }
 
@@ -103,61 +76,64 @@ export function MasterKreditPage() {
     void load()
   }, [])
 
+  useEffect(() => {
+    if (!modeAmor && modalOpen) {
+      jenisForm.setFieldsValue({ pair2CoaDebitId: null, pair2CoaCreditId: null })
+    }
+  }, [modeAmor, modalOpen, jenisForm])
+
   const leafOptions = leaves.map((l) => ({
     value: l.id,
     label: `${l.kode} — ${l.nama}${l.amortisasi ? ' (amor)' : ''}`,
   }))
 
-  const patchDraft = (key: string, patch: Partial<JenisDraft>) => {
-    setDrafts((prev) =>
-      prev.map((d) => {
-        if (d.key !== key) return d
-        const next = { ...d, ...patch, dirty: true }
-        next.modeAmor = computeModeAmor(leaves, next.pair1CoaDebitId, next.pair1CoaCreditId)
-        if (!next.modeAmor) {
-          next.pair2CoaDebitId = null
-          next.pair2CoaCreditId = null
-        }
-        return next
-      }),
-    )
+  const openCreate = () => {
+    setEditing(null)
+    jenisForm.resetFields()
+    jenisForm.setFieldsValue({
+      nama: '',
+      pair1CoaDebitId: null,
+      pair1CoaCreditId: null,
+      pair2CoaDebitId: null,
+      pair2CoaCreditId: null,
+    })
+    setModalOpen(true)
   }
 
-  const onAddJenis = () => {
-    setDrafts((prev) => [
-      ...prev,
-      {
-        key: `new-${Date.now()}`,
-        nama: '',
-        pair1CoaDebitId: null,
-        pair1CoaCreditId: null,
-        pair2CoaDebitId: null,
-        pair2CoaCreditId: null,
-        modeAmor: false,
-        dirty: true,
-      },
-    ])
+  const openEdit = (row: MasterKreditJenisBiaya) => {
+    setEditing(row)
+    jenisForm.setFieldsValue({
+      nama: row.nama,
+      pair1CoaDebitId: row.pair1CoaDebitId,
+      pair1CoaCreditId: row.pair1CoaCreditId,
+      pair2CoaDebitId: row.pair2CoaDebitId,
+      pair2CoaCreditId: row.pair2CoaCreditId,
+    })
+    setModalOpen(true)
   }
 
-  const onSaveJenisRow = async (row: JenisDraft) => {
-    if (!row.nama.trim()) {
+  const onSaveJenis = async () => {
+    const values = await jenisForm.validateFields()
+    if (!values.nama.trim()) {
       message.error('Nama biaya wajib diisi.')
       return
     }
+    const amor = computeModeAmor(leaves, values.pair1CoaDebitId, values.pair1CoaCreditId)
     setSavingJenis(true)
     try {
       const payload = {
-        nama: row.nama.trim(),
-        pair1CoaDebitId: row.pair1CoaDebitId ?? null,
-        pair1CoaCreditId: row.pair1CoaCreditId ?? null,
-        pair2CoaDebitId: row.modeAmor ? (row.pair2CoaDebitId ?? null) : null,
-        pair2CoaCreditId: row.modeAmor ? (row.pair2CoaCreditId ?? null) : null,
+        nama: values.nama.trim(),
+        pair1CoaDebitId: values.pair1CoaDebitId ?? null,
+        pair1CoaCreditId: values.pair1CoaCreditId ?? null,
+        pair2CoaDebitId: amor ? (values.pair2CoaDebitId ?? null) : null,
+        pair2CoaCreditId: amor ? (values.pair2CoaCreditId ?? null) : null,
       }
       const res =
-        row.id == null
+        editing == null
           ? await createMasterKreditJenisBiaya(payload)
-          : await updateMasterKreditJenisBiaya(row.id, payload)
+          : await updateMasterKreditJenisBiaya(editing.id, payload)
       message.success(res.message)
+      setModalOpen(false)
       await load()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal menyimpan jenis biaya')
@@ -166,132 +142,82 @@ export function MasterKreditPage() {
     }
   }
 
-  const onDeleteJenis = async (row: JenisDraft) => {
-    if (row.id == null) {
-      setDrafts((prev) => prev.filter((d) => d.key !== row.key))
-      return
-    }
+  const onToggleAktif = async (row: MasterKreditJenisBiaya, aktif: boolean) => {
     try {
-      const res = await deleteMasterKreditJenisBiaya(row.id)
+      const res = await setMasterKreditJenisBiayaAktif(row.id, aktif)
       message.success(res.message)
       await load()
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal menghapus')
+      message.error(err instanceof Error ? err.message : 'Gagal mengubah status')
     }
   }
 
-  const onSavePpka = async () => {
-    const values = await ppkaForm.validateFields()
-    setSavingPpka(true)
-    try {
-      const res = await updateMasterKreditPpka({
-        coaAsetPencadanganId: values.coaAsetPencadanganId ?? null,
-        coaBebanPencadanganId: values.coaBebanPencadanganId ?? null,
-        coaPendapatanPemulihanId: values.coaPendapatanPemulihanId ?? null,
-      })
-      setPpka(res.ppka)
-      message.success(res.message)
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal menyimpan')
-    } finally {
-      setSavingPpka(false)
-    }
-  }
-
-  const columns: ColumnsType<JenisDraft> = [
+  const columns: ColumnsType<MasterKreditJenisBiaya> = [
     {
       title: 'Nama biaya',
       dataIndex: 'nama',
-      width: 160,
-      render: (_, row) => (
-        <Input
-          value={row.nama}
-          placeholder="Contoh: Provisi"
-          onChange={(e) => patchDraft(row.key, { nama: e.target.value })}
-        />
+      render: (nama: string, row) => (
+        <Space direction="vertical" size={0}>
+          <Text type={row.aktif ? undefined : 'secondary'}>
+            {nama}
+          </Text>
+          {row.usedFlag ? <Text type="secondary">Sudah pernah dipakai</Text> : null}
+        </Space>
       ),
     },
     {
-      title: 'Pair 1 Debet',
-      width: 200,
-      render: (_, row) => (
-        <Select
-          allowClear
-          style={{ width: '100%' }}
-          options={leafOptions}
-          value={row.pair1CoaDebitId ?? undefined}
-          onChange={(v) => patchDraft(row.key, { pair1CoaDebitId: v ?? null })}
-          placeholder="Leaf"
-        />
-      ),
+      title: 'Mode',
+      width: 110,
+      render: (_, row) => (row.modeAmor ? 'Amor' : 'Langsung'),
     },
     {
-      title: 'Pair 1 Kredit',
-      width: 200,
-      render: (_, row) => (
-        <Select
-          allowClear
-          style={{ width: '100%' }}
-          options={leafOptions}
-          value={row.pair1CoaCreditId ?? undefined}
-          onChange={(v) => patchDraft(row.key, { pair1CoaCreditId: v ?? null })}
-          placeholder="Leaf"
-        />
-      ),
-    },
-    {
-      title: 'Pair 2 (jika amor)',
-      width: 280,
+      title: 'Mapping',
+      width: 120,
       render: (_, row) =>
-        row.modeAmor ? (
-          <Space direction="vertical" size={4} style={{ width: '100%' }}>
-            <Select
-              allowClear
-              style={{ width: '100%' }}
-              options={leafOptions}
-              value={row.pair2CoaDebitId ?? undefined}
-              onChange={(v) => patchDraft(row.key, { pair2CoaDebitId: v ?? null })}
-              placeholder="Pair 2 Debet"
-            />
-            <Select
-              allowClear
-              style={{ width: '100%' }}
-              options={leafOptions}
-              value={row.pair2CoaCreditId ?? undefined}
-              onChange={(v) => patchDraft(row.key, { pair2CoaCreditId: v ?? null })}
-              placeholder="Pair 2 Kredit"
-            />
-          </Space>
+        row.mappingLengkap ? (
+          <Tag color="success">Lengkap</Tag>
         ) : (
-          <Text type="secondary">—</Text>
+          <Tag color="warning">Belum</Tag>
         ),
     },
     {
       title: 'Status',
-      width: 110,
-      render: (_, row) => (
-        <Text type="secondary">
-          {row.modeAmor ? 'Amor' : 'Langsung'}
-          {row.usedFlag ? ' · terpakai' : ''}
-        </Text>
-      ),
+      width: 120,
+      render: (_, row) =>
+        row.aktif ? <Tag color="blue">Aktif</Tag> : <Tag>Nonaktif</Tag>,
     },
     {
       title: 'Aksi',
-      width: 160,
+      width: 220,
       render: (_, row) => (
-        <Space>
-          <Button
-            type="link"
-            size="small"
-            loading={savingJenis}
-            onClick={() => void onSaveJenisRow(row)}
-          >
-            Simpan
+        <Space wrap>
+          <Button type="link" size="small" onClick={() => openEdit(row)}>
+            Ubah
           </Button>
-          <Button type="link" danger size="small" onClick={() => void onDeleteJenis(row)}>
-            Hapus
-          </Button>
+          {row.aktif ? (
+            <Popconfirm
+              title="Nonaktifkan jenis biaya ini?"
+              description="Ke depan tidak bisa dipilih di form kredit/produk. Data histori tetap aman."
+              okText="Nonaktifkan"
+              cancelText="Batal"
+              onConfirm={() => void onToggleAktif(row, false)}
+            >
+              <Button type="link" danger size="small">
+                Nonaktifkan
+              </Button>
+            </Popconfirm>
+          ) : (
+            <Popconfirm
+              title="Aktifkan kembali jenis biaya ini?"
+              okText="Aktifkan"
+              cancelText="Batal"
+              onConfirm={() => void onToggleAktif(row, true)}
+            >
+              <Button type="link" size="small">
+                Aktifkan
+              </Button>
+            </Popconfirm>
+          )}
         </Space>
       ),
     },
@@ -299,57 +225,97 @@ export function MasterKreditPage() {
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        COA Biaya Kredit
-      </Title>
       <Paragraph type="secondary">
-        Jenis biaya global (Pair 1/2) + Mapping PPKA 3 leaf. Jurnal AUTO = Module 6.3.
+        Katalog jenis biaya global (Pair 1/2). Subset + nominal default per produk diatur di Master
+        Kredit → Produk. Mapping COA PPKA ada di Kolektabilitas. Jenis nonaktif tidak bisa dipilih
+        ke depan; kontrak lama tetap utuh.
       </Paragraph>
 
       <Title level={5}>Jenis biaya</Title>
       <Table
         size="small"
-        rowKey="key"
+        rowKey="id"
         pagination={false}
         columns={columns}
-        dataSource={drafts}
+        dataSource={rows}
         style={{ marginBottom: 8 }}
       />
-      <Button type="dashed" onClick={onAddJenis} style={{ marginBottom: 24 }}>
+      <Button type="dashed" onClick={openCreate} style={{ marginBottom: 24 }}>
         + Tambah biaya
       </Button>
 
-      {ppka && (
-        <Alert
-          type={ppka.lengkap ? 'success' : 'warning'}
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={
-            ppka.lengkap
-              ? 'Mapping PPKA lengkap — gate dropping boleh lanjut.'
-              : 'Mapping PPKA belum lengkap — Ajukan Dropping akan ditolak: COA Belum diatur'
-          }
-        />
-      )}
-
-      <Title level={5}>Mapping PPKA (fix)</Title>
-      <Form form={ppkaForm} layout="vertical" style={{ maxWidth: 480 }}>
-        <Form.Item name="coaAsetPencadanganId" label="COA Aset Pencadangan PPKA">
-          <Select allowClear options={leafOptions} placeholder="Pilih leaf" />
-        </Form.Item>
-        <Form.Item name="coaBebanPencadanganId" label="COA Beban Pencadangan PPKA">
-          <Select allowClear options={leafOptions} placeholder="Pilih leaf" />
-        </Form.Item>
-        <Form.Item name="coaPendapatanPemulihanId" label="COA Pendapatan Pemulihan PPKA">
-          <Select allowClear options={leafOptions} placeholder="Pilih leaf" />
-        </Form.Item>
-        <Space>
-          <Button type="primary" loading={savingPpka} onClick={() => void onSavePpka()}>
-            Simpan PPKA
-          </Button>
-          <Text type="secondary">Boleh kosong sementara; gate drop wajib ketiga leaf.</Text>
-        </Space>
-      </Form>
+      <Modal
+        title={editing ? 'Ubah jenis biaya' : 'Tambah jenis biaya'}
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        onOk={() => void onSaveJenis()}
+        confirmLoading={savingJenis}
+        okText="Simpan"
+        cancelText="Batal"
+        destroyOnClose
+        width={560}
+      >
+        <Form form={jenisForm} layout="vertical" style={{ marginTop: 8 }}>
+          <Form.Item
+            name="nama"
+            label="Nama biaya"
+            rules={[{ required: true, message: 'Nama biaya wajib diisi' }]}
+          >
+            <Input placeholder="Contoh: Provisi" maxLength={128} />
+          </Form.Item>
+          <Form.Item name="pair1CoaDebitId" label="Pair 1 Debet">
+            <Select
+              allowClear
+              options={leafOptions}
+              placeholder="Pilih leaf COA"
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
+          <Form.Item name="pair1CoaCreditId" label="Pair 1 Kredit">
+            <Select
+              allowClear
+              options={leafOptions}
+              placeholder="Pilih leaf COA"
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
+          <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+            Mode: {modeAmor ? 'Amortisasi (Pair 2 wajib)' : 'Langsung'}
+          </Text>
+          {modeAmor ? (
+            <>
+              <Form.Item
+                name="pair2CoaDebitId"
+                label="Pair 2 Debet"
+                rules={[{ required: true, message: 'Pair 2 Debet wajib diisi' }]}
+              >
+                <Select
+                  allowClear
+                  options={leafOptions}
+                  placeholder="Pilih leaf COA"
+                  showSearch
+                  optionFilterProp="label"
+                />
+              </Form.Item>
+              <Form.Item
+                name="pair2CoaCreditId"
+                label="Pair 2 Kredit"
+                rules={[{ required: true, message: 'Pair 2 Kredit wajib diisi' }]}
+              >
+                <Select
+                  allowClear
+                  options={leafOptions}
+                  placeholder="Pilih leaf COA"
+                  showSearch
+                  optionFilterProp="label"
+                />
+              </Form.Item>
+            </>
+          ) : null}
+        </Form>
+      </Modal>
     </div>
   )
 }

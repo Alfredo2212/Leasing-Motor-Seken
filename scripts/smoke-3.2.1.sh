@@ -52,7 +52,7 @@ echo "[2] Pastikan mapping PPKA kosong (clear)"
 clear_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk321_ppka_clear.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
-  -X PUT "$API_BASE/api/master/kredit/ppka" \
+  -X PUT "$API_BASE/api/master/parameter/kolektibilitas/ppka" \
   -d '{"coaAsetPencadanganId":null,"coaBebanPencadanganId":null,"coaPendapatanPemulihanId":null}' || true)"
 if [[ "$clear_code" == "200" ]]; then
   ok "Clear mapping PPKA"
@@ -111,7 +111,7 @@ fi
 put_ppka="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk321_ppka_put.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
-  -X PUT "$API_BASE/api/master/kredit/ppka" \
+  -X PUT "$API_BASE/api/master/parameter/kolektibilitas/ppka" \
   -d "{\"coaAsetPencadanganId\":${ASET_ID:-0},\"coaBebanPencadanganId\":${BEBAN_ID:-0},\"coaPendapatanPemulihanId\":${PEND_ID:-0}}" || true)"
 if [[ "$put_ppka" == "200" ]] && grep -q '"lengkap":true' /tmp/mk321_ppka_put.json; then
   ok "Mapping PPKA lengkap"

@@ -1,8 +1,8 @@
-package com.motokredit.master.kredit.web.dto;
+package com.motokredit.master.parameter.web.dto;
 
 import java.time.Instant;
 
-public record MasterKreditPpkaResponse(
+public record KolektibilitasPpkaResponse(
     Long coaAsetPencadanganId,
     String coaAsetPencadanganLabel,
     Long coaBebanPencadanganId,

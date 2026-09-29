@@ -34,6 +34,8 @@ public class MasterKreditJenisBiayaService {
   public static final String MSG_MAX_SATU_TINGKAT = "Amortisasi maksimal satu tingkat.";
   public static final String MSG_HAPUS_TERPAKAI =
       "Jenis biaya sudah pernah dipakai, tidak dapat dihapus.";
+  public static final String MSG_NONAKTIF =
+      "Jenis biaya sudah nonaktif dan tidak dapat dipakai.";
   public static final String MSG_TITIPAN_KURANG =
       "Saldo titipan tidak mencukupi untuk biaya kredit.";
 
@@ -60,8 +62,12 @@ public class MasterKreditJenisBiayaService {
   }
 
   @Transactional(readOnly = true)
-  public List<MasterKreditJenisBiayaResponse> list() {
-    return jenisRepository.findAllByOrderByNamaAsc().stream().map(this::toResponse).toList();
+  public List<MasterKreditJenisBiayaResponse> list(boolean aktifOnly) {
+    List<MasterKreditJenisBiaya> rows =
+        aktifOnly
+            ? jenisRepository.findByAktifTrueOrderByNamaAsc()
+            : jenisRepository.findAllByOrderByNamaAsc();
+    return rows.stream().map(this::toResponse).toList();
   }
 
   @Transactional(readOnly = true)
@@ -70,6 +76,16 @@ public class MasterKreditJenisBiayaService {
         .findById(id)
         .orElseThrow(
             () -> new ApiException(HttpStatus.NOT_FOUND, "Jenis biaya tidak ditemukan."));
+  }
+
+  /** Untuk binding baru (form kredit / produk) — histori kontrak tetap lewat {@link #requireJenis}. */
+  @Transactional(readOnly = true)
+  public MasterKreditJenisBiaya requireJenisAktif(Long id) {
+    MasterKreditJenisBiaya row = requireJenis(id);
+    if (!row.isAktif()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_NONAKTIF);
+    }
+    return row;
   }
 
   @Transactional
@@ -83,6 +99,17 @@ public class MasterKreditJenisBiayaService {
   public MasterKreditJenisBiayaResponse update(Long id, UpsertMasterKreditJenisBiayaRequest request) {
     MasterKreditJenisBiaya row = requireJenis(id);
     applyAndValidate(row, request, id);
+    row.touchUpdatedAt();
+    return toResponse(jenisRepository.save(row));
+  }
+
+  @Transactional
+  public MasterKreditJenisBiayaResponse setAktif(Long id, boolean aktif) {
+    MasterKreditJenisBiaya row = requireJenis(id);
+    if (row.isAktif() == aktif) {
+      return toResponse(row);
+    }
+    row.setAktif(aktif);
     row.touchUpdatedAt();
     return toResponse(jenisRepository.save(row));
   }
@@ -339,6 +366,7 @@ public class MasterKreditJenisBiayaService {
         p2,
         lengkap,
         j.isUsedFlag(),
+        j.isAktif(),
         j.getUpdatedAt());
   }
 

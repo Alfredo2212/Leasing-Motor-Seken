@@ -8,17 +8,7 @@ export type CoaNode = {
   rootLocked: boolean
   amortisasi: boolean
   usedFlag: boolean
-}
-
-export type MasterKreditPpka = {
-  coaAsetPencadanganId: number | null
-  coaAsetPencadanganLabel: string | null
-  coaBebanPencadanganId: number | null
-  coaBebanPencadanganLabel: string | null
-  coaPendapatanPemulihanId: number | null
-  coaPendapatanPemulihanLabel: string | null
-  lengkap: boolean
-  updatedAt: string
+  aktif: boolean
 }
 
 export type MasterKreditJenisBiaya = {
@@ -37,6 +27,7 @@ export type MasterKreditJenisBiaya = {
   pair2Lengkap: boolean
   mappingLengkap: boolean
   usedFlag: boolean
+  aktif: boolean
   updatedAt: string
 }
 
@@ -54,6 +45,8 @@ export type MasterTellerMappingItem = {
   coaDebitLabel: string | null
   coaCreditId: number | null
   coaCreditLabel: string | null
+  debitAllowsParent: boolean
+  creditAllowsParent: boolean
   lengkap: boolean
 }
 
@@ -96,6 +89,14 @@ export async function listCoaLeaves(): Promise<CoaNode[]> {
   return apiList('/api/master/coa/leaves')
 }
 
+export async function listCoaParentsL4(): Promise<CoaNode[]> {
+  return apiList('/api/master/coa/parents-l4')
+}
+
+export async function listCoaChildren(parentId: number): Promise<CoaNode[]> {
+  return apiList(`/api/master/coa/${parentId}/children`)
+}
+
 export async function suggestChildKode(
   parentId: number,
 ): Promise<{ parentId: number; childLevel: number; suggestedKode: string }> {
@@ -131,7 +132,7 @@ export async function createCoa(payload: {
 
 export async function updateCoa(
   id: number,
-  payload: { nama: string; keterangan?: string | null; amortisasi?: boolean },
+  payload: { nama: string; keterangan?: string | null; amortisasi?: boolean; aktif?: boolean },
 ): Promise<{ message: string; coa: CoaNode }> {
   const response = await fetch(`/api/master/coa/${id}`, {
     method: 'PUT',
@@ -197,8 +198,11 @@ export async function getMasterKreditStub(): Promise<{ message: string; status: 
   return body as { message: string; status: string }
 }
 
-export async function listMasterKreditJenisBiaya(): Promise<MasterKreditJenisBiaya[]> {
-  return apiList('/api/master/kredit/jenis-biaya')
+export async function listMasterKreditJenisBiaya(opts?: {
+  aktifOnly?: boolean
+}): Promise<MasterKreditJenisBiaya[]> {
+  const q = opts?.aktifOnly ? '?aktif=true' : ''
+  return apiList(`/api/master/kredit/jenis-biaya${q}`)
 }
 
 export async function createMasterKreditJenisBiaya(payload: {
@@ -244,41 +248,22 @@ export async function updateMasterKreditJenisBiaya(
   return body as unknown as { message: string; jenis: MasterKreditJenisBiaya }
 }
 
-export async function deleteMasterKreditJenisBiaya(id: number): Promise<{ message: string }> {
-  const response = await fetch(`/api/master/kredit/jenis-biaya/${id}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal menghapus jenis biaya')
-  }
-  return body as { message: string }
-}
-
-export async function getMasterKreditPpka(): Promise<MasterKreditPpka> {
-  const response = await fetch('/api/master/kredit/ppka', { credentials: 'include' })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat mapping PPKA')
-  }
-  return body as unknown as MasterKreditPpka
-}
-
-export async function updateMasterKreditPpka(payload: {
-  coaAsetPencadanganId: number | null
-  coaBebanPencadanganId: number | null
-  coaPendapatanPemulihanId: number | null
-}): Promise<{ message: string; ppka: MasterKreditPpka }> {
-  const response = await fetch('/api/master/kredit/ppka', {
+export async function setMasterKreditJenisBiayaAktif(
+  id: number,
+  aktif: boolean,
+): Promise<{ message: string; jenis: MasterKreditJenisBiaya }> {
+  const response = await fetch(`/api/master/kredit/jenis-biaya/${id}/aktif`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ aktif }),
   })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal menyimpan mapping PPKA')
+    throw new Error(
+      (body.message as string) ??
+        (aktif ? 'Gagal mengaktifkan jenis biaya' : 'Gagal menonaktifkan jenis biaya'),
+    )
   }
-  return body as unknown as { message: string; ppka: MasterKreditPpka }
+  return body as unknown as { message: string; jenis: MasterKreditJenisBiaya }
 }

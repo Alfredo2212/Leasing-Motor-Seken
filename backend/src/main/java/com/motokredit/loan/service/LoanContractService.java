@@ -30,6 +30,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -210,6 +212,11 @@ public class LoanContractService {
   }
 
   private void replaceBiaya(LoanContract loan, List<LoanBiayaStubDto> rows) {
+    Set<Long> previouslyLinked =
+        biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId()).stream()
+            .map(LoanContractBiaya::getMasterKreditJenisBiayaId)
+            .filter(id -> id != null)
+            .collect(Collectors.toSet());
     biayaRepository.deleteByLoanContractId(loan.getId());
     if (rows == null || rows.isEmpty()) {
       return;
@@ -225,6 +232,10 @@ public class LoanContractService {
             HttpStatus.BAD_REQUEST, "Jenis biaya Master Kredit wajib dipilih.");
       }
       MasterKreditJenisBiaya jenis = jenisBiayaService.requireJenis(row.jenisBiayaId());
+      if (!jenis.isAktif() && !previouslyLinked.contains(jenis.getId())) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, MasterKreditJenisBiayaService.MSG_NONAKTIF);
+      }
       BigDecimal nominal = row.nominal() == null ? BigDecimal.ZERO : row.nominal();
       if (nominal.compareTo(BigDecimal.ZERO) < 0) {
         throw new ApiException(HttpStatus.BAD_REQUEST, "Nominal biaya tidak boleh negatif.");

@@ -84,9 +84,9 @@ export function KreditPage() {
     void listProduk()
       .then(setProduk)
       .catch(() => {
-        /* SA biasanya punya MASTER_PRODUK; jika gagal, dropdown kosong */
+        /* butuh MASTER_KREDIT atau KREDIT; jika gagal, dropdown kosong */
       })
-    void listMasterKreditJenisBiaya()
+    void listMasterKreditJenisBiaya({ aktifOnly: true })
       .then(setJenisBiaya)
       .catch(() => {
         /* butuh MASTER_KREDIT atau KREDIT */
@@ -114,6 +114,11 @@ export function KreditPage() {
     setDebtorOptions([])
     setModalOpen(true)
     void searchDebtor('')
+    void listMasterKreditJenisBiaya({ aktifOnly: true })
+      .then(setJenisBiaya)
+      .catch(() => {
+        /* ignore */
+      })
   }
 
   const openDetail = async (row: KreditListItem) => {
@@ -142,6 +147,34 @@ export function KreditPage() {
           createdAt: detail.createdAt,
         },
       ])
+      setJenisBiaya((prev) => {
+        const next = [...prev]
+        for (const b of detail.biaya ?? []) {
+          if (b.jenisBiayaId == null) continue
+          if (!next.some((j) => j.id === b.jenisBiayaId)) {
+            next.push({
+              id: b.jenisBiayaId,
+              nama: `${b.nama ?? `Jenis #${b.jenisBiayaId}`} (nonaktif)`,
+              pair1CoaDebitId: null,
+              pair1CoaDebitLabel: null,
+              pair1CoaCreditId: null,
+              pair1CoaCreditLabel: null,
+              pair2CoaDebitId: null,
+              pair2CoaDebitLabel: null,
+              pair2CoaCreditId: null,
+              pair2CoaCreditLabel: null,
+              modeAmor: false,
+              pair1Lengkap: false,
+              pair2Lengkap: false,
+              mappingLengkap: false,
+              usedFlag: true,
+              aktif: false,
+              updatedAt: '',
+            })
+          }
+        }
+        return next
+      })
       form.setFieldsValue({
         debtorId: detail.debtorId,
         productId: detail.productId,

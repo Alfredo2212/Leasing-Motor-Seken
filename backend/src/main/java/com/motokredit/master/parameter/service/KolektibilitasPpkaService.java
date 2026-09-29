@@ -1,28 +1,28 @@
-package com.motokredit.master.kredit.service;
+package com.motokredit.master.parameter.service;
 
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.coa.service.CoaService;
-import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
-import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
-import com.motokredit.master.kredit.web.dto.MasterKreditPpkaResponse;
-import com.motokredit.master.kredit.web.dto.UpdateMasterKreditPpkaRequest;
+import com.motokredit.master.parameter.domain.KolektibilitasPpkaCoa;
+import com.motokredit.master.parameter.repo.KolektibilitasPpkaCoaRepository;
+import com.motokredit.master.parameter.web.dto.KolektibilitasPpkaResponse;
+import com.motokredit.master.parameter.web.dto.UpdateKolektibilitasPpkaRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class MasterKreditPpkaService {
+public class KolektibilitasPpkaService {
 
   public static final String MSG_COA_BELUM_DIATUR =
-      "COA Belum diatur (mapping PPKA Master Kredit belum lengkap)";
+      "COA Belum diatur (mapping PPKA Kolektabilitas belum lengkap)";
 
-  private final MasterKreditPpkaCoaRepository ppkaRepository;
+  private final KolektibilitasPpkaCoaRepository ppkaRepository;
   private final ChartOfAccountRepository coaRepository;
   private final CoaService coaService;
 
-  public MasterKreditPpkaService(
-      MasterKreditPpkaCoaRepository ppkaRepository,
+  public KolektibilitasPpkaService(
+      KolektibilitasPpkaCoaRepository ppkaRepository,
       ChartOfAccountRepository coaRepository,
       CoaService coaService) {
     this.ppkaRepository = ppkaRepository;
@@ -31,7 +31,7 @@ public class MasterKreditPpkaService {
   }
 
   @Transactional(readOnly = true)
-  public MasterKreditPpkaResponse get() {
+  public KolektibilitasPpkaResponse get() {
     return toResponse(requireSingleton());
   }
 
@@ -52,12 +52,12 @@ public class MasterKreditPpkaService {
   }
 
   @Transactional
-  public MasterKreditPpkaResponse update(UpdateMasterKreditPpkaRequest request) {
+  public KolektibilitasPpkaResponse update(UpdateKolektibilitasPpkaRequest request) {
     if (request == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request mapping PPKA wajib diisi.");
     }
 
-    MasterKreditPpkaCoa row = requireSingleton();
+    KolektibilitasPpkaCoa row = requireSingleton();
     row.setCoaAsetPencadanganId(resolveLeafOrNull(request.coaAsetPencadanganId(), "Aset Pencadangan PPKA"));
     row.setCoaBebanPencadanganId(
         resolveLeafOrNull(request.coaBebanPencadanganId(), "Beban Pencadangan PPKA"));
@@ -72,9 +72,9 @@ public class MasterKreditPpkaService {
     return toResponse(ppkaRepository.save(row));
   }
 
-  private MasterKreditPpkaCoa requireSingleton() {
+  private KolektibilitasPpkaCoa requireSingleton() {
     return ppkaRepository
-        .findById(MasterKreditPpkaCoa.SINGLETON_ID)
+        .findById(KolektibilitasPpkaCoa.SINGLETON_ID)
         .orElseThrow(
             () ->
                 new ApiException(
@@ -89,8 +89,8 @@ public class MasterKreditPpkaService {
     return coaService.requireLeaf(coaId, label).getId();
   }
 
-  private MasterKreditPpkaResponse toResponse(MasterKreditPpkaCoa row) {
-    return new MasterKreditPpkaResponse(
+  private KolektibilitasPpkaResponse toResponse(KolektibilitasPpkaCoa row) {
+    return new KolektibilitasPpkaResponse(
         row.getCoaAsetPencadanganId(),
         labelOf(row.getCoaAsetPencadanganId()),
         row.getCoaBebanPencadanganId(),

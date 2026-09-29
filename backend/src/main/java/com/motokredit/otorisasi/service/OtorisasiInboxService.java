@@ -11,7 +11,7 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.service.DroppingAktivasiHook;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
-import com.motokredit.master.kredit.service.MasterKreditPpkaService;
+import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
@@ -48,7 +48,7 @@ public class OtorisasiInboxService {
   private final UserAccountRepository userAccountRepository;
   private final DebiturRepository debiturRepository;
   private final PasswordEncoder passwordEncoder;
-  private final MasterKreditPpkaService ppkaService;
+  private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final DroppingAktivasiHook aktivasiHook;
   private final TellerSetoranService tellerSetoranService;
@@ -62,7 +62,7 @@ public class OtorisasiInboxService {
       UserAccountRepository userAccountRepository,
       DebiturRepository debiturRepository,
       PasswordEncoder passwordEncoder,
-      MasterKreditPpkaService ppkaService,
+      KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
       DroppingAktivasiHook aktivasiHook,
       TellerSetoranService tellerSetoranService,

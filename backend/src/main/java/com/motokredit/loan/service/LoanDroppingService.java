@@ -7,7 +7,7 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.web.dto.DroppingPreflightResponse;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
-import com.motokredit.master.kredit.service.MasterKreditPpkaService;
+import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
 import java.util.List;
@@ -23,13 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoanDroppingService {
 
   private final LoanContractRepository loanContractRepository;
-  private final MasterKreditPpkaService ppkaService;
+  private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final OtorisasiKandidatService kandidatService;
 
   public LoanDroppingService(
       LoanContractRepository loanContractRepository,
-      MasterKreditPpkaService ppkaService,
+      KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
       OtorisasiKandidatService kandidatService) {
     this.loanContractRepository = loanContractRepository;

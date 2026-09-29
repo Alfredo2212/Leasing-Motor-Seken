@@ -11,9 +11,9 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
-import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
-import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
-import com.motokredit.master.kredit.service.MasterKreditPpkaService;
+import com.motokredit.master.parameter.domain.KolektibilitasPpkaCoa;
+import com.motokredit.master.parameter.repo.KolektibilitasPpkaCoaRepository;
+import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
 import com.motokredit.master.parameter.domain.Kolektibilitas;
 import com.motokredit.master.parameter.repo.KolektibilitasRepository;
 import java.math.BigDecimal;
@@ -43,8 +43,8 @@ public class PpkaEodService {
   private final ContractBalanceRepository balanceRepository;
   private final KolektibilitasRepository kolekRepository;
   private final AgunanRepository agunanRepository;
-  private final MasterKreditPpkaService ppkaService;
-  private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
+  private final KolektibilitasPpkaService ppkaService;
+  private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
   private final EodPpkaStubJournalRepository stubJournalRepository;
   private final JurnalService jurnalService;
 
@@ -53,8 +53,8 @@ public class PpkaEodService {
       ContractBalanceRepository balanceRepository,
       KolektibilitasRepository kolekRepository,
       AgunanRepository agunanRepository,
-      MasterKreditPpkaService ppkaService,
-      MasterKreditPpkaCoaRepository ppkaCoaRepository,
+      KolektibilitasPpkaService ppkaService,
+      KolektibilitasPpkaCoaRepository ppkaCoaRepository,
       EodPpkaStubJournalRepository stubJournalRepository,
       JurnalService jurnalService) {
     this.loanContractRepository = loanContractRepository;
@@ -82,9 +82,9 @@ public class PpkaEodService {
 
   public Result run(LocalDate businessDate) {
     ppkaService.requireCompleteForDropping();
-    MasterKreditPpkaCoa mapping =
+    KolektibilitasPpkaCoa mapping =
         ppkaCoaRepository
-            .findById(MasterKreditPpkaCoa.SINGLETON_ID)
+            .findById(KolektibilitasPpkaCoa.SINGLETON_ID)
             .orElseThrow(
                 () ->
                     new ApiException(

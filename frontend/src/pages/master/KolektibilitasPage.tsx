@@ -1,32 +1,65 @@
 import { useEffect, useState } from 'react'
-import { Button, InputNumber, Select, Space, Table, Typography, message } from 'antd'
+import {
+  Alert,
+  Button,
+  Form,
+  InputNumber,
+  Select,
+  Space,
+  Table,
+  Typography,
+  message,
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { ClusterOutlined } from '@ant-design/icons'
+import { listCoaLeaves, type CoaNode } from '../../api/coa'
 import {
   getKolektibilitas,
+  getKolektibilitasPpka,
   updateKolektibilitas,
+  updateKolektibilitasPpka,
   type KolekRow,
+  type KolektibilitasPpka,
 } from '../../api/parameter'
-import { SettingPageLayout } from '../setting/SettingPageLayout'
 import styles from '../setting/SettingPage.module.css'
 
-const { Text } = Typography
+const { Title, Text } = Typography
 
 const URUTAN = ['P-B-D', 'P-D-B', 'B-P-D', 'B-D-P', 'D-P-B', 'D-B-P'].map((v) => ({
   value: v,
   label: v,
 }))
 
+type PpkaFormValues = {
+  coaAsetPencadanganId?: number | null
+  coaBebanPencadanganId?: number | null
+  coaPendapatanPemulihanId?: number | null
+}
+
 export function KolektibilitasPage() {
   const [kolekRows, setKolekRows] = useState<KolekRow[]>([])
+  const [ppka, setPpka] = useState<KolektibilitasPpka | null>(null)
+  const [leaves, setLeaves] = useState<CoaNode[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [savingPpka, setSavingPpka] = useState(false)
+  const [ppkaForm] = Form.useForm<PpkaFormValues>()
 
   const load = async () => {
     setLoading(true)
     try {
-      const kolek = await getKolektibilitas()
+      const [kolek, mapping, leafList] = await Promise.all([
+        getKolektibilitas(),
+        getKolektibilitasPpka(),
+        listCoaLeaves(),
+      ])
       setKolekRows(kolek.rows)
+      setPpka(mapping)
+      setLeaves(leafList)
+      ppkaForm.setFieldsValue({
+        coaAsetPencadanganId: mapping.coaAsetPencadanganId,
+        coaBebanPencadanganId: mapping.coaBebanPencadanganId,
+        coaPendapatanPemulihanId: mapping.coaPendapatanPemulihanId,
+      })
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat pengaturan kolektibilitas')
     } finally {
@@ -60,6 +93,29 @@ export function KolektibilitasPage() {
       setSaving(false)
     }
   }
+
+  const onSavePpka = async () => {
+    const values = await ppkaForm.validateFields()
+    setSavingPpka(true)
+    try {
+      const res = await updateKolektibilitasPpka({
+        coaAsetPencadanganId: values.coaAsetPencadanganId ?? null,
+        coaBebanPencadanganId: values.coaBebanPencadanganId ?? null,
+        coaPendapatanPemulihanId: values.coaPendapatanPemulihanId ?? null,
+      })
+      setPpka(res.ppka)
+      message.success(res.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan mapping PPKA')
+    } finally {
+      setSavingPpka(false)
+    }
+  }
+
+  const leafOptions = leaves.map((l) => ({
+    value: l.id,
+    label: `${l.kode} — ${l.nama}`,
+  }))
 
   const columns: ColumnsType<KolekRow> = [
     { title: 'KOL', dataIndex: 'kol', width: 70 },
@@ -120,35 +176,75 @@ export function KolektibilitasPage() {
   ]
 
   return (
-    <SettingPageLayout
-      crumbs={[
-        { label: 'Dashboard', to: '/' },
-        { label: 'Master', to: '/master' },
-        { label: 'Pengaturan Kolektibilitas' },
-      ]}
-      title="Pengaturan Kolektibilitas"
-      description="Band hari KOL1–5, persen PPKA, dan urutan pemotongan P/B/D"
-      icon={<ClusterOutlined />}
-    >
-      <div className={styles.panel}>
-        <Space direction="vertical" style={{ width: '100%' }} size="middle">
-          <Text type="secondary">
-            5 baris tetap KOL1–5. Band hari harus MECE menutup 0…∞ (KOL5 = ∞). Tidak bisa
-            tambah/hapus baris.
-          </Text>
-          <Table
-            rowKey="kol"
-            loading={loading}
-            pagination={false}
-            dataSource={kolekRows}
-            columns={columns}
-            size="small"
+    <div className={styles.panel}>
+      <Space direction="vertical" style={{ width: '100%' }} size="middle">
+        <Text type="secondary">
+          5 baris tetap KOL1–5. Band hari harus MECE menutup 0…∞ (KOL5 = ∞). Tidak bisa
+          tambah/hapus baris. Mapping COA PPKA 3 leaf juga diatur di halaman ini.
+        </Text>
+        <Table
+          rowKey="kol"
+          loading={loading}
+          pagination={false}
+          dataSource={kolekRows}
+          columns={columns}
+          size="small"
+        />
+        <Button type="primary" loading={saving} onClick={() => void onSave()}>
+          Simpan
+        </Button>
+
+        {ppka && (
+          <Alert
+            type={ppka.lengkap ? 'success' : 'warning'}
+            showIcon
+            message={
+              ppka.lengkap
+                ? 'Mapping PPKA lengkap — gate dropping boleh lanjut.'
+                : 'Mapping PPKA belum lengkap — Ajukan Dropping akan ditolak: COA Belum diatur'
+            }
           />
-          <Button type="primary" loading={saving} onClick={() => void onSave()}>
-            Simpan
-          </Button>
-        </Space>
-      </div>
-    </SettingPageLayout>
+        )}
+
+        <Title level={5} style={{ marginBottom: 0 }}>
+          Mapping PPKA (fix)
+        </Title>
+        <Form form={ppkaForm} layout="vertical" style={{ maxWidth: 480 }}>
+          <Form.Item name="coaAsetPencadanganId" label="COA Aset Pencadangan PPKA">
+            <Select
+              allowClear
+              options={leafOptions}
+              placeholder="Pilih leaf"
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
+          <Form.Item name="coaBebanPencadanganId" label="COA Beban Pencadangan PPKA">
+            <Select
+              allowClear
+              options={leafOptions}
+              placeholder="Pilih leaf"
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
+          <Form.Item name="coaPendapatanPemulihanId" label="COA Pendapatan Pemulihan PPKA">
+            <Select
+              allowClear
+              options={leafOptions}
+              placeholder="Pilih leaf"
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
+          <Space>
+            <Button type="primary" loading={savingPpka} onClick={() => void onSavePpka()}>
+              Simpan PPKA
+            </Button>
+            <Text type="secondary">Boleh kosong sementara; gate drop wajib ketiga leaf.</Text>
+          </Space>
+        </Form>
+      </Space>
+    </div>
   )
 }

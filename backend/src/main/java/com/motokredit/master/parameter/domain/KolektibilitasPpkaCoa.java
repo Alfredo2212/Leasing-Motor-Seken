@@ -1,4 +1,4 @@
-package com.motokredit.master.kredit.domain;
+package com.motokredit.master.parameter.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -6,10 +6,10 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
-/** Singleton mapping PPKA 3 leaf — blueprint §12.15 G / tabel master_kredit_ppka_coa. */
+/** Singleton mapping PPKA 3 leaf — tabel kolektibilitas_ppka_coa. */
 @Entity
-@Table(name = "master_kredit_ppka_coa")
-public class MasterKreditPpkaCoa {
+@Table(name = "kolektibilitas_ppka_coa")
+public class KolektibilitasPpkaCoa {
 
   public static final short SINGLETON_ID = 1;
 

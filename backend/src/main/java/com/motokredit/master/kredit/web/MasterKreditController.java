@@ -4,13 +4,11 @@ import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.web.dto.MessageResponse;
+import com.motokredit.common.web.ApiException;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
-import com.motokredit.master.kredit.service.MasterKreditPpkaService;
 import com.motokredit.master.kredit.web.dto.MasterKreditJenisBiayaMutationResponse;
 import com.motokredit.master.kredit.web.dto.MasterKreditJenisBiayaResponse;
-import com.motokredit.master.kredit.web.dto.MasterKreditPpkaMutationResponse;
-import com.motokredit.master.kredit.web.dto.MasterKreditPpkaResponse;
-import com.motokredit.master.kredit.web.dto.UpdateMasterKreditPpkaRequest;
+import com.motokredit.master.kredit.web.dto.SetJenisBiayaAktifRequest;
 import com.motokredit.master.kredit.web.dto.UpsertMasterKreditJenisBiayaRequest;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -23,31 +21,30 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/master/kredit")
 public class MasterKreditController {
 
-  private final MasterKreditPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final MenuAccessService menuAccessService;
 
   public MasterKreditController(
-      MasterKreditPpkaService ppkaService,
-      MasterKreditJenisBiayaService jenisBiayaService,
-      MenuAccessService menuAccessService) {
-    this.ppkaService = ppkaService;
+      MasterKreditJenisBiayaService jenisBiayaService, MenuAccessService menuAccessService) {
     this.jenisBiayaService = jenisBiayaService;
     this.menuAccessService = menuAccessService;
   }
 
   @GetMapping("/jenis-biaya")
   public ResponseEntity<List<MasterKreditJenisBiayaResponse>> listJenis(
-      @AuthenticationPrincipal AppUserDetails principal) {
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(value = "aktif", required = false) Boolean aktif) {
     menuAccessService.requireAnyMenu(
         principal.getUser(), MenuCodes.MASTER_KREDIT, MenuCodes.KREDIT);
-    return ResponseEntity.ok(jenisBiayaService.list());
+    boolean aktifOnly = Boolean.TRUE.equals(aktif);
+    return ResponseEntity.ok(jenisBiayaService.list(aktifOnly));
   }
 
   @PostMapping("/jenis-biaya")
@@ -71,29 +68,29 @@ public class MasterKreditController {
         new MasterKreditJenisBiayaMutationResponse("Jenis biaya berhasil diubah.", updated));
   }
 
+  @PutMapping("/jenis-biaya/{id}/aktif")
+  public ResponseEntity<MasterKreditJenisBiayaMutationResponse> setJenisAktif(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestBody SetJenisBiayaAktifRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KREDIT);
+    if (request == null || request.aktif() == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Status aktif wajib diisi.");
+    }
+    MasterKreditJenisBiayaResponse updated =
+        jenisBiayaService.setAktif(id, request.aktif());
+    String msg =
+        request.aktif()
+            ? "Jenis biaya berhasil diaktifkan kembali."
+            : "Jenis biaya berhasil dinonaktifkan.";
+    return ResponseEntity.ok(new MasterKreditJenisBiayaMutationResponse(msg, updated));
+  }
+
   @DeleteMapping("/jenis-biaya/{id}")
   public ResponseEntity<MessageResponse> deleteJenis(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KREDIT);
     jenisBiayaService.delete(id);
     return ResponseEntity.ok(new MessageResponse("Jenis biaya berhasil dihapus."));
-  }
-
-  /** Mapping PPKA 3 leaf — §12.15 G. */
-  @GetMapping("/ppka")
-  public ResponseEntity<MasterKreditPpkaResponse> getPpka(
-      @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KREDIT);
-    return ResponseEntity.ok(ppkaService.get());
-  }
-
-  @PutMapping("/ppka")
-  public ResponseEntity<MasterKreditPpkaMutationResponse> updatePpka(
-      @AuthenticationPrincipal AppUserDetails principal,
-      @RequestBody UpdateMasterKreditPpkaRequest request) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KREDIT);
-    MasterKreditPpkaResponse updated = ppkaService.update(request);
-    return ResponseEntity.ok(
-        new MasterKreditPpkaMutationResponse("Mapping PPKA berhasil disimpan.", updated));
   }
 }

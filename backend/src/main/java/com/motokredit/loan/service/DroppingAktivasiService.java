@@ -17,10 +17,10 @@ import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractBiayaRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
-import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
-import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
+import com.motokredit.master.parameter.domain.KolektibilitasPpkaCoa;
+import com.motokredit.master.parameter.repo.KolektibilitasPpkaCoaRepository;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
-import com.motokredit.master.kredit.service.MasterKreditPpkaService;
+import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
 import com.motokredit.master.parameter.domain.AutoDebetSettings;
 import com.motokredit.master.parameter.domain.Kolektibilitas;
 import com.motokredit.master.parameter.repo.AutoDebetSettingsRepository;
@@ -54,9 +54,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final ContractBalanceRepository balanceRepository;
   private final ActivationStubJournalRepository stubJournalRepository;
   private final PenomoranService penomoranService;
-  private final MasterKreditPpkaService ppkaService;
+  private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
-  private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
+  private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
   private final AutoDebetSettingsRepository autoDebetRepository;
   private final KolektibilitasRepository kolekRepository;
   private final SystemDateService systemDateService;
@@ -70,9 +70,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       ContractBalanceRepository balanceRepository,
       ActivationStubJournalRepository stubJournalRepository,
       PenomoranService penomoranService,
-      MasterKreditPpkaService ppkaService,
+      KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
-      MasterKreditPpkaCoaRepository ppkaCoaRepository,
+      KolektibilitasPpkaCoaRepository ppkaCoaRepository,
       AutoDebetSettingsRepository autoDebetRepository,
       KolektibilitasRepository kolekRepository,
       SystemDateService systemDateService,
@@ -231,9 +231,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     if (target.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
-    MasterKreditPpkaCoa mapping =
+    KolektibilitasPpkaCoa mapping =
         ppkaCoaRepository
-            .findById(MasterKreditPpkaCoa.SINGLETON_ID)
+            .findById(KolektibilitasPpkaCoa.SINGLETON_ID)
             .orElseThrow(
                 () ->
                     new ApiException(

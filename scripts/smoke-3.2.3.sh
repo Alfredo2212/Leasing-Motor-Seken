@@ -37,7 +37,7 @@ ASET_ID="$(tr '{' '\n' < /tmp/mk323_leaves.json | grep '191101' | grep -o '"id":
 BEBAN_ID="$(tr '{' '\n' < /tmp/mk323_leaves.json | grep '511101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
 PEND_ID="$(tr '{' '\n' < /tmp/mk323_leaves.json | grep '411101' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true)"
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk323_ppka.json -w "%{http_code}" \
-  -H "Content-Type: application/json" -X PUT "$API_BASE/api/master/kredit/ppka" \
+  -H "Content-Type: application/json" -X PUT "$API_BASE/api/master/parameter/kolektibilitas/ppka" \
   -d "{\"coaAsetPencadanganId\":${ASET_ID:-0},\"coaBebanPencadanganId\":${BEBAN_ID:-0},\"coaPendapatanPemulihanId\":${PEND_ID:-0}}" >/dev/null || true
 grep -q '"lengkap":true' /tmp/mk323_ppka.json && ok "PPKA lengkap" || ko "PPKA (leaves HTTP $leaves)"
 

@@ -11,6 +11,8 @@ public interface MasterKreditJenisBiayaRepository
 
   List<MasterKreditJenisBiaya> findAllByOrderByNamaAsc();
 
+  List<MasterKreditJenisBiaya> findByAktifTrueOrderByNamaAsc();
+
   @Query(
       "SELECT CASE WHEN COUNT(j) > 0 THEN true ELSE false END FROM MasterKreditJenisBiaya j "
           + "WHERE lower(trim(j.nama)) = lower(trim(:nama)) "

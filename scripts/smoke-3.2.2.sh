@@ -64,7 +64,7 @@ PEND_ID="$(tr '{' '\n' < /tmp/mk322_leaves.json | grep '411101' | grep -o '"id":
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -o /tmp/mk322_ppka.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
-  -X PUT "$API_BASE/api/master/kredit/ppka" \
+  -X PUT "$API_BASE/api/master/parameter/kolektibilitas/ppka" \
   -d "{\"coaAsetPencadanganId\":${ASET_ID:-0},\"coaBebanPencadanganId\":${BEBAN_ID:-0},\"coaPendapatanPemulihanId\":${PEND_ID:-0}}" >/dev/null || true
 
 if grep -q '"lengkap":true' /tmp/mk322_ppka.json 2>/dev/null; then

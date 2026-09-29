@@ -18,4 +18,5 @@ public record MasterKreditJenisBiayaResponse(
     boolean pair2Lengkap,
     boolean mappingLengkap,
     boolean usedFlag,
+    boolean aktif,
     Instant updatedAt) {}
