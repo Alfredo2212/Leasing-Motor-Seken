@@ -42,6 +42,15 @@ public class TellerSetoranController {
     return ResponseEntity.ok(tellerSetoranService.lookupByNorek(norek));
   }
 
+  /** Dropdown bank (anak L4) untuk setoran TRANSFER. */
+  @GetMapping("/bank-options")
+  public ResponseEntity<List<com.motokredit.master.coa.web.dto.CoaNodeResponse>> bankOptions(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_SETORAN);
+    return ResponseEntity.ok(
+        tellerSetoranService.listBankTransferOptions(principal.getUser().getId()));
+  }
+
   /** Histori setoran per kredit (ringkas). */
   @GetMapping
   public ResponseEntity<List<TellerDepositResponse>> list(

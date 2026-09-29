@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Alert,
   Button,
@@ -16,6 +16,7 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createSetoran,
+  listSetoranBankOptions,
   listSetoranByLoan,
   lookupRekeningTeller,
   type TellerDeposit,
@@ -29,6 +30,7 @@ type FormValues = {
   nominal: number
   metode: 'TUNAI' | 'TRANSFER'
   keterangan: string
+  coaBankLeafId?: number | null
 }
 
 type OtorForm = {
@@ -57,8 +59,26 @@ export function TellerSetoranPage() {
   const [pendingValues, setPendingValues] = useState<FormValues | null>(null)
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
+  const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
+  const metode = Form.useWatch('metode', form)
 
   const limitTeller = user?.limits?.limitTeller ?? null
+
+  useEffect(() => {
+    if (metode !== 'TRANSFER') {
+      form.setFieldsValue({ coaBankLeafId: undefined })
+      return
+    }
+    void (async () => {
+      try {
+        const list = await listSetoranBankOptions()
+        setBankOptions(list.map((b) => ({ value: b.id, label: `${b.kode} — ${b.nama}` })))
+      } catch (err) {
+        setBankOptions([])
+        message.error(err instanceof Error ? err.message : 'Gagal memuat pilihan bank')
+      }
+    })()
+  }, [metode, form])
 
   const doLookup = async () => {
     const norek = (form.getFieldValue('nomorRekeningKredit') as string | undefined)?.trim()
@@ -122,6 +142,7 @@ export function TellerSetoranPage() {
         nominal: values.nominal,
         metode: values.metode,
         keterangan: values.keterangan.trim(),
+        coaBankLeafId: values.metode === 'TRANSFER' ? values.coaBankLeafId : null,
       })
       message.success(res.message)
       await refreshAfterPost(lookup.nomorRekeningKredit)
@@ -143,6 +164,8 @@ export function TellerSetoranPage() {
         nominal: pendingValues.nominal,
         metode: pendingValues.metode,
         keterangan: pendingValues.keterangan.trim(),
+        coaBankLeafId:
+          pendingValues.metode === 'TRANSFER' ? pendingValues.coaBankLeafId : null,
         assigneeUserId: v.assigneeUserId,
         jalur,
         password: v.password,
@@ -247,6 +270,22 @@ export function TellerSetoranPage() {
             placeholder="Pilih metode"
           />
         </Form.Item>
+
+        {metode === 'TRANSFER' && (
+          <Form.Item
+            name="coaBankLeafId"
+            label="Bank tujuan (COA)"
+            rules={[{ required: true, message: 'Pilih bank transfer' }]}
+            extra="Daftar anak dari induk L4 mapping Setoran Transfer di Master Teller."
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={bankOptions}
+              placeholder="Pilih bank"
+            />
+          </Form.Item>
+        )}
 
         <Form.Item
           name="keterangan"

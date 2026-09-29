@@ -1,25 +1,34 @@
 package com.motokredit.master.teller.domain;
 
 import java.util.List;
+import java.util.Set;
 
-/** Blueprint §12.14 B — baris mapping fix Master Teller. */
+/**
+ * Mapping Master Teller.
+ * Transfer: sisi bank = induk L4 (anak dipilih di transaksi); sisi lawan = leaf.
+ * Pelunasan COA pindah ke Produk (bukan per user teller).
+ */
 public final class MasterTellerMappingCodes {
 
   public static final String SETORAN_TUNAI = "SETORAN_TUNAI";
   public static final String SETORAN_TRANSFER = "SETORAN_TRANSFER";
-  public static final String PELUNASAN_POKOK = "PELUNASAN_POKOK";
-  public static final String PELUNASAN_BUNGA = "PELUNASAN_BUNGA";
-  public static final String PELUNASAN_PENALTY = "PELUNASAN_PENALTY";
-  public static final String PELUNASAN_DENDA = "PELUNASAN_DENDA";
+  public static final String PENARIKAN_TUNAI = "PENARIKAN_TUNAI";
+  public static final String PENARIKAN_TRANSFER = "PENARIKAN_TRANSFER";
+  public static final String PEMINDAHBUKUAN = "PEMINDAHBUKUAN";
 
   public static final List<String> ALL =
       List.of(
           SETORAN_TUNAI,
           SETORAN_TRANSFER,
-          PELUNASAN_POKOK,
-          PELUNASAN_BUNGA,
-          PELUNASAN_PENALTY,
-          PELUNASAN_DENDA);
+          PENARIKAN_TUNAI,
+          PENARIKAN_TRANSFER,
+          PEMINDAHBUKUAN);
+
+  /** Sisi Debet boleh induk L4 (bank). */
+  public static final Set<String> DEBIT_ALLOWS_PARENT = Set.of(SETORAN_TRANSFER);
+
+  /** Sisi Kredit boleh induk L4 (bank). */
+  public static final Set<String> CREDIT_ALLOWS_PARENT = Set.of(PENARIKAN_TRANSFER);
 
   private MasterTellerMappingCodes() {}
 
@@ -37,11 +46,18 @@ public final class MasterTellerMappingCodes {
     return switch (code) {
       case SETORAN_TUNAI -> "Setoran Tunai";
       case SETORAN_TRANSFER -> "Setoran Transfer";
-      case PELUNASAN_POKOK -> "Pelunasan — Pokok";
-      case PELUNASAN_BUNGA -> "Pelunasan — Bunga";
-      case PELUNASAN_PENALTY -> "Pelunasan — Penalty";
-      case PELUNASAN_DENDA -> "Pelunasan — Denda";
+      case PENARIKAN_TUNAI -> "Penarikan Tunai";
+      case PENARIKAN_TRANSFER -> "Penarikan Transfer";
+      case PEMINDAHBUKUAN -> "Pemindahbukuan";
       default -> code;
     };
+  }
+
+  public static boolean debitAllowsParent(String code) {
+    return DEBIT_ALLOWS_PARENT.contains(code);
+  }
+
+  public static boolean creditAllowsParent(String code) {
+    return CREDIT_ALLOWS_PARENT.contains(code);
   }
 }

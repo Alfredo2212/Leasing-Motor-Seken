@@ -173,8 +173,8 @@ export function TellerPelunasanPage() {
       </Title>
       <Paragraph type="secondary">
         Section 4A.4: lookup rekening ACTIVE → hitung mode Master + penalty (boleh override) →
-        selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF. Gate COA = 4
-        pasangan pelunasan Master Teller.
+        selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF. Gate COA =
+        mapping produk (pokok reverse + bunga/denda/penalty).
       </Paragraph>
 
       <Form layout="vertical" style={{ maxWidth: 520 }}>

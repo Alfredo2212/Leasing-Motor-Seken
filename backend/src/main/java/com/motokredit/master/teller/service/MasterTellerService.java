@@ -23,9 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Section 4A.1.2 — Master Teller mapping per user.
- * Phase 6.2.1 — {@link CoaService#markUsed} saat simpan (aturan hapus COA).
- * Jurnal AUTO = Module 6.3.
+ * Master Teller mapping per user — setoran / penarikan / pemindahbukuan.
+ * COA pelunasan pindah ke Produk. Jurnal AUTO = Module 6.3.
  */
 @Service
 public class MasterTellerService {
@@ -72,15 +71,12 @@ public class MasterTellerService {
 
   /**
    * Gate setoran TUNAI/TRANSFER — mapping Dr+Cr user login wajib lengkap.
-   * Pesan wajib mengandung "COA Belum diatur".
+   * Untuk TRANSFER, sisi bank boleh induk L4 (anak dipilih di transaksi).
    */
   @Transactional(readOnly = true)
   public MasterTellerCoaMap requireCompleteForSetoran(Long userId, String metode) {
     String code = MasterTellerMappingCodes.forSetoranMetode(normalizeMetode(metode));
-    MasterTellerCoaMap row =
-        mapRepository
-            .findByUserIdAndMappingCode(userId, code)
-            .orElse(null);
+    MasterTellerCoaMap row = mapRepository.findByUserIdAndMappingCode(userId, code).orElse(null);
     if (row == null || !row.isComplete()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
     }
@@ -88,26 +84,31 @@ public class MasterTellerService {
   }
 
   /**
-   * Gate pelunasan dipercepat — 4 pasangan PELUNASAN_* wajib lengkap.
-   * Pesan wajib mengandung "COA Belum diatur".
+   * Resolve pasangan postable untuk jurnal setoran.
+   * TRANSFER: Debet = leaf bank (anak L4 mapping), Kredit = leaf titipan.
    */
   @Transactional(readOnly = true)
-  public Map<String, MasterTellerCoaMap> requireCompleteForPelunasan(Long userId) {
-    Map<String, MasterTellerCoaMap> out = new HashMap<>();
-    for (String code :
-        List.of(
-            MasterTellerMappingCodes.PELUNASAN_POKOK,
-            MasterTellerMappingCodes.PELUNASAN_BUNGA,
-            MasterTellerMappingCodes.PELUNASAN_PENALTY,
-            MasterTellerMappingCodes.PELUNASAN_DENDA)) {
-      MasterTellerCoaMap row =
-          mapRepository.findByUserIdAndMappingCode(userId, code).orElse(null);
-      if (row == null || !row.isComplete()) {
-        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
-      }
-      out.put(code, row);
+  public long[] resolveSetoranPostingPair(
+      MasterTellerCoaMap mapping, String metode, Long coaBankLeafId) {
+    String m = normalizeMetode(metode);
+    if ("TRANSFER".equals(m)) {
+      Long bankLeaf =
+          coaService
+              .requireChildLeafOf(mapping.getCoaDebitId(), coaBankLeafId, "Bank transfer")
+              .getId();
+      return new long[] {bankLeaf, mapping.getCoaCreditId()};
     }
-    return out;
+    return new long[] {mapping.getCoaDebitId(), mapping.getCoaCreditId()};
+  }
+
+  /** Induk L4 bank untuk setoran transfer user — null jika mapping belum lengkap. */
+  @Transactional(readOnly = true)
+  public Long transferBankParentId(Long userId) {
+    return mapRepository
+        .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.SETORAN_TRANSFER)
+        .filter(MasterTellerCoaMap::isComplete)
+        .map(MasterTellerCoaMap::getCoaDebitId)
+        .orElse(null);
   }
 
   @Transactional
@@ -138,8 +139,16 @@ public class MasterTellerService {
         throw new ApiException(
             HttpStatus.INTERNAL_SERVER_ERROR, "Baris mapping " + code + " belum diinisialisasi.");
       }
-      row.setCoaDebitId(resolveLeafOrNull(item.coaDebitId(), "Debet " + code));
-      row.setCoaCreditId(resolveLeafOrNull(item.coaCreditId(), "Kredit " + code));
+      row.setCoaDebitId(
+          resolveSideOrNull(
+              item.coaDebitId(),
+              "Debet " + code,
+              MasterTellerMappingCodes.debitAllowsParent(code)));
+      row.setCoaCreditId(
+          resolveSideOrNull(
+              item.coaCreditId(),
+              "Kredit " + code,
+              MasterTellerMappingCodes.creditAllowsParent(code)));
       row.setUpdatedBy(actorUserId);
       row.touchUpdatedAt();
       coaService.markUsed(row.getCoaDebitId());
@@ -178,9 +187,12 @@ public class MasterTellerService {
     return m;
   }
 
-  private Long resolveLeafOrNull(Long coaId, String label) {
+  private Long resolveSideOrNull(Long coaId, String label, boolean allowsParent) {
     if (coaId == null) {
       return null;
+    }
+    if (allowsParent) {
+      return coaService.requireLevel4Parent(coaId, label).getId();
     }
     return coaService.requireLeaf(coaId, label).getId();
   }
@@ -208,6 +220,8 @@ public class MasterTellerService {
               labelOf(debitId),
               creditId,
               labelOf(creditId),
+              MasterTellerMappingCodes.debitAllowsParent(code),
+              MasterTellerMappingCodes.creditAllowsParent(code),
               lengkap));
     }
     return new MasterTellerMappingResponse(

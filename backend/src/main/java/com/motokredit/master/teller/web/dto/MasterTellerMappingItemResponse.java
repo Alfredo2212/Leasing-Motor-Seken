@@ -7,4 +7,6 @@ public record MasterTellerMappingItemResponse(
     String coaDebitLabel,
     Long coaCreditId,
     String coaCreditLabel,
+    boolean debitAllowsParent,
+    boolean creditAllowsParent,
     boolean lengkap) {}

@@ -20,13 +20,15 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
-import com.motokredit.master.kredit.domain.MasterKreditPpkaCoa;
-import com.motokredit.master.kredit.repo.MasterKreditPpkaCoaRepository;
+import com.motokredit.master.parameter.domain.KolektibilitasPpkaCoa;
+import com.motokredit.master.parameter.repo.KolektibilitasPpkaCoaRepository;
+import com.motokredit.master.domain.Product;
+import com.motokredit.master.domain.ProductCoaPair;
+import com.motokredit.master.domain.ProductPelunasanCoaBundle;
 import com.motokredit.master.parameter.domain.PelunasanDipercepatSettings;
 import com.motokredit.master.parameter.repo.PelunasanDipercepatSettingsRepository;
-import com.motokredit.master.teller.domain.MasterTellerCoaMap;
-import com.motokredit.master.teller.domain.MasterTellerMappingCodes;
-import com.motokredit.master.teller.service.MasterTellerService;
+import com.motokredit.master.repo.ProductRepository;
+import com.motokredit.master.service.ProdukService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
@@ -75,7 +77,8 @@ public class TellerPelunasanService {
   private final DebiturRepository debiturRepository;
   private final PelunasanDipercepatSettingsRepository pelunasanSettingsRepository;
   private final TellerEarlyPayoffRepository earlyPayoffRepository;
-  private final MasterTellerService masterTellerService;
+  private final ProdukService produkService;
+  private final ProductRepository productRepository;
   private final OtorisasiKandidatService kandidatService;
   private final OtorisasiRequestRepository requestRepository;
   private final OtorisasiSnapshotRepository snapshotRepository;
@@ -85,7 +88,7 @@ public class TellerPelunasanService {
   private final SystemDateService systemDateService;
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final JurnalService jurnalService;
-  private final MasterKreditPpkaCoaRepository ppkaCoaRepository;
+  private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
 
   public TellerPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -94,7 +97,8 @@ public class TellerPelunasanService {
       DebiturRepository debiturRepository,
       PelunasanDipercepatSettingsRepository pelunasanSettingsRepository,
       TellerEarlyPayoffRepository earlyPayoffRepository,
-      MasterTellerService masterTellerService,
+      ProdukService produkService,
+      ProductRepository productRepository,
       OtorisasiKandidatService kandidatService,
       OtorisasiRequestRepository requestRepository,
       OtorisasiSnapshotRepository snapshotRepository,
@@ -104,14 +108,15 @@ public class TellerPelunasanService {
       SystemDateService systemDateService,
       AmortisasiBiayaService amortisasiBiayaService,
       JurnalService jurnalService,
-      MasterKreditPpkaCoaRepository ppkaCoaRepository) {
+      KolektibilitasPpkaCoaRepository ppkaCoaRepository) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
     this.debiturRepository = debiturRepository;
     this.pelunasanSettingsRepository = pelunasanSettingsRepository;
     this.earlyPayoffRepository = earlyPayoffRepository;
-    this.masterTellerService = masterTellerService;
+    this.produkService = produkService;
+    this.productRepository = productRepository;
     this.kandidatService = kandidatService;
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
@@ -128,16 +133,19 @@ public class TellerPelunasanService {
   public TellerPelunasanPreviewResponse preview(String norek, BigDecimal penaltyPctOverride) {
     LoanContract loan = requireActiveByNorek(norek);
     ContractBalance balance = requireBalance(loan.getId());
-    PelunasanDipercepatSettings settings = requireSettings();
+    ModePenalty settings = resolveModePenalty(loan);
     BigDecimal penaltyPct =
-        penaltyPctOverride != null ? normalizePenaltyPct(penaltyPctOverride) : settings.getPenaltyPctDefault();
-    EarlyPayoffCalculator.Result calc = compute(loan.getId(), settings.getModeBunga(), penaltyPct);
+        penaltyPctOverride != null
+            ? normalizePenaltyPct(penaltyPctOverride)
+            : settings.penaltyPct();
+    EarlyPayoffCalculator.Result calc = compute(loan.getId(), settings.modeBunga(), penaltyPct);
     return toPreview(loan, balance, settings, calc);
   }
 
   /**
    * Selalu otor OTOR_PELUNASAN_DIPERCEPAT (tanpa limit). Tolak sebelum otor jika saldo &lt; total.
    * REMOTE → bukti MENUNGGU; MEJA → Setuju langsung + efek PAID_OFF.
+   * Gate COA = mapping produk (live), bukan Master Teller per user.
    */
   @Transactional
   public TellerPelunasanMutationResponse create(
@@ -157,13 +165,13 @@ public class TellerPelunasanService {
           "Kredit ini sudah memiliki pelunasan menunggu otorisasi atau sudah lunas.");
     }
 
-    Map<String, MasterTellerCoaMap> coaMaps =
-        masterTellerService.requireCompleteForPelunasan(pengaju.getId());
+    ProductPelunasanCoaBundle coaBundle =
+        produkService.requireCompleteForPelunasan(loan.getProductId());
 
     ContractBalance balance = requireBalance(loan.getId());
-    PelunasanDipercepatSettings settings = requireSettings();
     BigDecimal penaltyPct = normalizePenaltyPct(request.penaltyPct());
-    EarlyPayoffCalculator.Result calc = compute(loan.getId(), settings.getModeBunga(), penaltyPct);
+    EarlyPayoffCalculator.Result calc =
+        compute(loan.getId(), coaBundle.modeBunga(), penaltyPct);
 
     if (calc.total().compareTo(BigDecimal.ZERO) <= 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tidak ada sisa angsuran untuk dilunasi.");
@@ -221,7 +229,7 @@ public class TellerPelunasanService {
     pending.touchUpdatedAt();
     earlyPayoffRepository.save(pending);
 
-    TellerEarlyPayoffResponse body = applyPosted(pending, coaMaps, saved.getId());
+    TellerEarlyPayoffResponse body = applyPosted(pending, coaBundle, saved.getId());
     return TellerPelunasanMutationResponse.posted(
         "Otorisasi langsung berhasil (Setuju). Kredit lunas (PAID_OFF).", body);
   }
@@ -268,9 +276,9 @@ public class TellerPelunasanService {
               + ".");
     }
 
-    Map<String, MasterTellerCoaMap> coaMaps =
-        masterTellerService.requireCompleteForPelunasan(req.getUserPengajuId());
-    return applyPosted(pending, coaMaps, req.getId());
+    ProductPelunasanCoaBundle coaBundle =
+        produkService.requireCompleteForPelunasan(loan.getProductId());
+    return applyPosted(pending, coaBundle, req.getId());
   }
 
   @Transactional
@@ -301,7 +309,7 @@ public class TellerPelunasanService {
 
   private TellerEarlyPayoffResponse applyPosted(
       TellerEarlyPayoff pending,
-      Map<String, MasterTellerCoaMap> coaMaps,
+      ProductPelunasanCoaBundle coaBundle,
       Long otorisasiRequestId) {
     LoanContract loan =
         loanContractRepository
@@ -332,9 +340,9 @@ public class TellerPelunasanService {
     BigDecimal ppkaSebelum =
         loan.getSaldoPpkaTercatat() == null ? BigDecimal.ZERO : loan.getSaldoPpkaTercatat();
     if (ppkaSebelum.compareTo(BigDecimal.ZERO) > 0) {
-      MasterKreditPpkaCoa mapping =
+      KolektibilitasPpkaCoa mapping =
           ppkaCoaRepository
-              .findById(MasterKreditPpkaCoa.SINGLETON_ID)
+              .findById(KolektibilitasPpkaCoa.SINGLETON_ID)
               .orElseThrow(
                   () ->
                       new ApiException(
@@ -358,20 +366,21 @@ public class TellerPelunasanService {
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
 
-    MasterTellerCoaMap pokok = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_POKOK);
-    MasterTellerCoaMap bunga = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_BUNGA);
-    MasterTellerCoaMap penalty = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_PENALTY);
-    MasterTellerCoaMap denda = coaMaps.get(MasterTellerMappingCodes.PELUNASAN_DENDA);
+    // Pokok: reverse arah drop; bunga/denda/penalty: arah bayar/pelunasan apa adanya
+    ProductCoaPair pokok = coaBundle.pokokBayar();
+    ProductCoaPair bunga = coaBundle.bungaBayar();
+    ProductCoaPair penalty = coaBundle.penaltyPelunasan();
+    ProductCoaPair denda = coaBundle.dendaBayar();
 
     pending.setStatus(TellerEarlyPayoff.STATUS_POSTED);
-    pending.setCoaDebitPokokId(pokok.getCoaDebitId());
-    pending.setCoaCreditPokokId(pokok.getCoaCreditId());
-    pending.setCoaDebitBungaId(bunga.getCoaDebitId());
-    pending.setCoaCreditBungaId(bunga.getCoaCreditId());
-    pending.setCoaDebitPenaltyId(penalty.getCoaDebitId());
-    pending.setCoaCreditPenaltyId(penalty.getCoaCreditId());
-    pending.setCoaDebitDendaId(denda.getCoaDebitId());
-    pending.setCoaCreditDendaId(denda.getCoaCreditId());
+    pending.setCoaDebitPokokId(pokok.coaDebitId());
+    pending.setCoaCreditPokokId(pokok.coaCreditId());
+    pending.setCoaDebitBungaId(bunga.coaDebitId());
+    pending.setCoaCreditBungaId(bunga.coaCreditId());
+    pending.setCoaDebitPenaltyId(penalty.coaDebitId());
+    pending.setCoaCreditPenaltyId(penalty.coaCreditId());
+    pending.setCoaDebitDendaId(denda.coaDebitId());
+    pending.setCoaCreditDendaId(denda.coaCreditId());
     if (otorisasiRequestId != null) {
       pending.setOtorisasiRequestId(otorisasiRequestId);
     }
@@ -419,7 +428,7 @@ public class TellerPelunasanService {
       LocalDate tgl,
       String eventType,
       String ket,
-      MasterTellerCoaMap map,
+      ProductCoaPair pair,
       BigDecimal nominal,
       Long sourceId,
       Long loanId) {
@@ -430,8 +439,8 @@ public class TellerPelunasanService {
         tgl,
         eventType,
         ket,
-        map.getCoaDebitId(),
-        map.getCoaCreditId(),
+        pair.coaDebitId(),
+        pair.coaCreditId(),
         nominal,
         JournalEventTypes.SRC_EARLY_PAYOFF,
         sourceId,
@@ -627,7 +636,7 @@ public class TellerPelunasanService {
                     "Saldo titipan belum tersedia untuk kredit ini (belum aktif?)."));
   }
 
-  private PelunasanDipercepatSettings requireSettings() {
+  private PelunasanDipercepatSettings requireGlobalSettings() {
     return pelunasanSettingsRepository
         .findById(PELUNASAN_SINGLETON)
         .orElseThrow(
@@ -636,6 +645,25 @@ public class TellerPelunasanService {
                     HttpStatus.CONFLICT, "Pengaturan pelunasan dipercepat belum di-seed."));
   }
 
+  /**
+   * Mode + penalty: prefer setting per produk; fallback singleton global (preview soft).
+   */
+  private ModePenalty resolveModePenalty(LoanContract loan) {
+    if (loan.getProductId() != null) {
+      Product p = productRepository.findById(loan.getProductId()).orElse(null);
+      if (p != null
+          && p.getModeBungaPelunasan() != null
+          && !p.getModeBungaPelunasan().isBlank()
+          && p.getPenaltyPctDefault() != null) {
+        return new ModePenalty(p.getModeBungaPelunasan(), p.getPenaltyPctDefault());
+      }
+    }
+    PelunasanDipercepatSettings g = requireGlobalSettings();
+    return new ModePenalty(g.getModeBunga(), g.getPenaltyPctDefault());
+  }
+
+  private record ModePenalty(String modeBunga, BigDecimal penaltyPct) {}
+
   private LocalDate systemDate() {
     return systemDateService.current();
   }
@@ -643,7 +671,7 @@ public class TellerPelunasanService {
   private TellerPelunasanPreviewResponse toPreview(
       LoanContract loan,
       ContractBalance balance,
-      PelunasanDipercepatSettings settings,
+      ModePenalty settings,
       EarlyPayoffCalculator.Result calc) {
     Debitur debtor = debiturRepository.findById(loan.getDebtorId()).orElse(null);
     List<TellerPelunasanLineResponse> lines =
@@ -675,7 +703,7 @@ public class TellerPelunasanService {
         balance.getSaldoTitipan(),
         calc.tanggalSistem(),
         calc.modeBunga(),
-        settings.getPenaltyPctDefault(),
+        settings.penaltyPct(),
         calc.penaltyPct(),
         calc.cutoffJto(),
         calc.n(),

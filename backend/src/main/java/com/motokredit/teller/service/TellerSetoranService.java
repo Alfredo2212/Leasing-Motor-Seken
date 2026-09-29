@@ -19,6 +19,8 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.coa.service.CoaService;
+import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.teller.domain.MasterTellerCoaMap;
 import com.motokredit.master.teller.service.MasterTellerService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
@@ -61,6 +63,7 @@ public class TellerSetoranService {
   private final DebiturRepository debiturRepository;
   private final TellerDepositRepository depositRepository;
   private final MasterTellerService masterTellerService;
+  private final CoaService coaService;
   private final HakLimitService hakLimitService;
   private final OtorisasiKandidatService kandidatService;
   private final OtorisasiRequestRepository requestRepository;
@@ -77,6 +80,7 @@ public class TellerSetoranService {
       DebiturRepository debiturRepository,
       TellerDepositRepository depositRepository,
       MasterTellerService masterTellerService,
+      CoaService coaService,
       HakLimitService hakLimitService,
       OtorisasiKandidatService kandidatService,
       OtorisasiRequestRepository requestRepository,
@@ -91,6 +95,7 @@ public class TellerSetoranService {
     this.debiturRepository = debiturRepository;
     this.depositRepository = depositRepository;
     this.masterTellerService = masterTellerService;
+    this.coaService = coaService;
     this.hakLimitService = hakLimitService;
     this.kandidatService = kandidatService;
     this.requestRepository = requestRepository;
@@ -100,6 +105,15 @@ public class TellerSetoranService {
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
+  }
+
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listBankTransferOptions(Long tellerUserId) {
+    Long parentId = masterTellerService.transferBankParentId(tellerUserId);
+    if (parentId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MasterTellerService.MSG_COA_BELUM_DIATUR);
+    }
+    return coaService.listChildren(parentId);
   }
 
   @Transactional(readOnly = true)
@@ -150,6 +164,10 @@ public class TellerSetoranService {
     // Gate COA dulu (4A.1.2) — juga untuk jalur otor (mapping harus siap sebelum Setuju)
     MasterTellerCoaMap mapping =
         masterTellerService.requireCompleteForSetoran(teller.getId(), metode);
+    long[] pair =
+        masterTellerService.resolveSetoranPostingPair(mapping, metode, request.coaBankLeafId());
+    Long coaDebitId = pair[0];
+    Long coaCreditId = pair[1];
 
     if (!needsOtorisasi(teller.getId(), nominal)) {
       TellerDepositResponse deposit =
@@ -159,8 +177,8 @@ public class TellerSetoranService {
               nominal,
               metode,
               keterangan,
-              mapping.getCoaDebitId(),
-              mapping.getCoaCreditId(),
+              coaDebitId,
+              coaCreditId,
               null);
       return TellerSetoranMutationResponse.posted(
           "Setoran berhasil. Saldo titipan diperbarui.", deposit);
@@ -186,6 +204,7 @@ public class TellerSetoranService {
               nominal,
               metode,
               keterangan,
+              request.coaBankLeafId(),
               null);
       return TellerSetoranMutationResponse.menunggu(
           "Permintaan otorisasi setoran berhasil dikirim. Saldo belum naik.",
@@ -205,6 +224,7 @@ public class TellerSetoranService {
             nominal,
             metode,
             keterangan,
+            request.coaBankLeafId(),
             now);
     writeSnapshot(
         saved, OtorisasiKeputusan.SETUJU, teller.getId(), assignee.getId(), null);
@@ -216,8 +236,8 @@ public class TellerSetoranService {
             nominal,
             metode,
             keterangan,
-            mapping.getCoaDebitId(),
-            mapping.getCoaCreditId(),
+            coaDebitId,
+            coaCreditId,
             saved.getId());
     return TellerSetoranMutationResponse.posted(
         "Otorisasi langsung berhasil (Setuju). Setoran POSTED; saldo titipan diperbarui.", deposit);
@@ -245,6 +265,8 @@ public class TellerSetoranService {
     LoanContract loan = requireActiveByNorek(norek);
     MasterTellerCoaMap mapping =
         masterTellerService.requireCompleteForSetoran(pengajuId, metode);
+    Long coaBankLeafId = longVal(payload, "coaBankLeafId");
+    long[] pair = masterTellerService.resolveSetoranPostingPair(mapping, metode, coaBankLeafId);
 
     return postPosted(
         pengajuId,
@@ -252,8 +274,8 @@ public class TellerSetoranService {
         normalizeNominal(nominal),
         metode,
         keterangan.trim(),
-        mapping.getCoaDebitId(),
-        mapping.getCoaCreditId(),
+        pair[0],
+        pair[1],
         req.getId());
   }
 
@@ -320,6 +342,7 @@ public class TellerSetoranService {
       BigDecimal nominal,
       String metode,
       String keterangan,
+      Long coaBankLeafId,
       Instant decidedAt) {
     OtorisasiRequest req = new OtorisasiRequest();
     req.setJenis(HakOtorisasiCodes.OTOR_TELLER);
@@ -329,7 +352,8 @@ public class TellerSetoranService {
     req.setUserPengajuId(pengaju.getId());
     req.setAssigneeUserId(assignee.getId());
     req.setSnapshotRingkas(
-        buildSnapshotRingkas(loan, pengaju, assignee, nominal, metode, keterangan));
+        buildSnapshotRingkas(
+            loan, pengaju, assignee, nominal, metode, keterangan, coaBankLeafId));
     if (decidedAt != null) {
       req.setDecidedAt(decidedAt);
     }
@@ -354,7 +378,8 @@ public class TellerSetoranService {
       UserAccount assignee,
       BigDecimal nominal,
       String metode,
-      String keterangan) {
+      String keterangan,
+      Long coaBankLeafId) {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("jenis", HakOtorisasiCodes.OTOR_TELLER);
     map.put("loanContractId", loan.getId());
@@ -365,6 +390,9 @@ public class TellerSetoranService {
     map.put("metode", metode);
     map.put("keterangan", keterangan);
     map.put("tanggalSistem", systemDate().toString());
+    if (coaBankLeafId != null) {
+      map.put("coaBankLeafId", coaBankLeafId);
+    }
     if (pengaju != null) {
       map.put("pengajuId", pengaju.getId());
       map.put("pengajuUsername", pengaju.getUsername());
@@ -410,6 +438,17 @@ public class TellerSetoranService {
       return BigDecimal.valueOf(n.doubleValue());
     }
     return new BigDecimal(String.valueOf(v));
+  }
+
+  private static Long longVal(Map<String, Object> map, String key) {
+    Object v = map.get(key);
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof Number n) {
+      return n.longValue();
+    }
+    return Long.parseLong(String.valueOf(v));
   }
 
   private UserAccount requireKandidatAssignee(Long assigneeUserId, BigDecimal nominal) {

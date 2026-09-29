@@ -118,6 +118,7 @@ export async function createSetoran(payload: {
   nominal: number
   metode: string
   keterangan: string
+  coaBankLeafId?: number | null
   assigneeUserId?: number
   jalur?: 'REMOTE' | 'MEJA'
   password?: string
@@ -133,6 +134,17 @@ export async function createSetoran(payload: {
     throw new Error((body.message as string) ?? 'Gagal menyimpan setoran')
   }
   return body as unknown as TellerSetoranMutation
+}
+
+export async function listSetoranBankOptions(): Promise<
+  { id: number; kode: string; nama: string }[]
+> {
+  const response = await fetch('/api/teller/setoran/bank-options', { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat pilihan bank')
+  }
+  return (await response.json()) as { id: number; kode: string; nama: string }[]
 }
 
 export async function listReversalEligible(): Promise<TellerReversalEligible[]> {

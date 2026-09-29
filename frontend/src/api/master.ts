@@ -1,9 +1,62 @@
+export type ProdukBiayaItem = {
+  jenisBiayaId: number
+  namaJenisBiaya: string | null
+  nominalDefault: number
+}
+
 export type Produk = {
   id: number
   kode: string
   nama: string
   aktif: boolean
   keterangan: string | null
+  pokokCoaDebitId: number | null
+  pokokCoaDebitLabel: string | null
+  pokokCoaCreditId: number | null
+  pokokCoaCreditLabel: string | null
+  bungaCoaDebitId: number | null
+  bungaCoaDebitLabel: string | null
+  bungaCoaCreditId: number | null
+  bungaCoaCreditLabel: string | null
+  dendaCoaDebitId: number | null
+  dendaCoaDebitLabel: string | null
+  dendaCoaCreditId: number | null
+  dendaCoaCreditLabel: string | null
+  modeBungaPelunasan: string | null
+  penaltyPctDefault: number | null
+  penaltyCoaDebitId: number | null
+  penaltyCoaDebitLabel: string | null
+  penaltyCoaCreditId: number | null
+  penaltyCoaCreditLabel: string | null
+  sukuBungaFlatDefault: number | null
+  pokokCoaLengkap: boolean
+  bungaCoaLengkap: boolean
+  dendaCoaLengkap: boolean
+  penaltyCoaLengkap: boolean
+  pelunasanLengkap: boolean
+  biaya: ProdukBiayaItem[]
+}
+
+export type ProdukPayload = {
+  kode: string
+  nama: string
+  aktif: boolean
+  keterangan?: string | null
+  pokokCoaDebitId?: number | null
+  pokokCoaCreditId?: number | null
+  bungaCoaDebitId?: number | null
+  bungaCoaCreditId?: number | null
+  dendaCoaDebitId?: number | null
+  dendaCoaCreditId?: number | null
+  sukuBungaFlatDefault?: number | null
+  biaya?: { jenisBiayaId: number; nominalDefault: number }[]
+}
+
+export type ProdukPelunasanPayload = {
+  modeBungaPelunasan: string
+  penaltyPctDefault: number
+  penaltyCoaDebitId?: number | null
+  penaltyCoaCreditId?: number | null
 }
 
 type MessageBody = {
@@ -44,23 +97,29 @@ export async function listProduk(): Promise<Produk[]> {
   return apiList('/api/master/produk')
 }
 
-export async function createProduk(payload: {
-  kode: string
-  nama: string
-  aktif: boolean
-  keterangan?: string | null
-}): Promise<{ message: string; produk: Produk }> {
+export async function getProduk(id: number): Promise<Produk> {
+  return api(`/api/master/produk/${id}`)
+}
+
+export async function createProduk(
+  payload: ProdukPayload,
+): Promise<{ message: string; produk: Produk }> {
   return api('/api/master/produk', { method: 'POST', body: JSON.stringify(payload) })
 }
 
 export async function updateProduk(
   id: number,
-  payload: {
-    kode: string
-    nama: string
-    aktif: boolean
-    keterangan?: string | null
-  },
+  payload: ProdukPayload,
 ): Promise<{ message: string; produk: Produk }> {
   return api(`/api/master/produk/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
+}
+
+export async function updateProdukPelunasan(
+  id: number,
+  payload: ProdukPelunasanPayload,
+): Promise<{ message: string; produk: Produk }> {
+  return api(`/api/master/produk/${id}/pelunasan`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
 }
