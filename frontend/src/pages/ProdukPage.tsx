@@ -104,7 +104,7 @@ export function ProdukPage() {
     <div>
       <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
         <Title level={3} style={{ margin: 0 }}>
-          Master — Produk
+          Produk
         </Title>
         <Button type="primary" onClick={openCreate}>
           Tambah Produk

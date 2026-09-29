@@ -3,7 +3,6 @@ import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireMenu } from './auth/RequireMenu'
 import { AppShell } from './layout/AppShell'
-import { BankKasPage } from './pages/BankKasPage'
 import { CoaPage } from './pages/CoaPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
@@ -14,11 +13,15 @@ import { AgunanPage } from './pages/AgunanPage'
 import { NasabahPage } from './pages/NasabahPage'
 import { DroppingPage } from './pages/DroppingPage'
 import { OtorisasiPage } from './pages/OtorisasiPage'
-import { ParameterPage } from './pages/ParameterPage'
 import { PembukuanCoaRedirect } from './pages/PembukuanCoaRedirect'
 import { PenomoranPage } from './pages/PenomoranPage'
 import { ProdukPage } from './pages/ProdukPage'
-import { PusatPage } from './pages/PusatPage'
+import { MasterHubPage } from './pages/master/MasterHubPage'
+import { AutoDebetPage } from './pages/master/AutoDebetPage'
+import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
+import { HariLiburPage } from './pages/master/HariLiburPage'
+import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
+import { PelunasanPage } from './pages/master/PelunasanPage'
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { UserHakPage } from './pages/setting/UserHakPage'
 import { UserLimitPage } from './pages/setting/UserLimitPage'
@@ -133,10 +136,50 @@ function App() {
                 }
               />
               <Route
-                path="/master/pusat"
+                path="/master"
                 element={
                   <RequireMenu>
-                    <PusatPage />
+                    <MasterHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/auto-debet"
+                element={
+                  <RequireMenu>
+                    <AutoDebetPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/jadwal-kredit"
+                element={
+                  <RequireMenu>
+                    <JadwalKreditPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/hari-libur"
+                element={
+                  <RequireMenu>
+                    <HariLiburPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/kolektibilitas"
+                element={
+                  <RequireMenu>
+                    <KolektibilitasPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/pelunasan"
+                element={
+                  <RequireMenu>
+                    <PelunasanPage />
                   </RequireMenu>
                 }
               />
@@ -145,22 +188,6 @@ function App() {
                 element={
                   <RequireMenu>
                     <ProdukPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/master/bank-kas"
-                element={
-                  <RequireMenu>
-                    <BankKasPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/master/parameter"
-                element={
-                  <RequireMenu>
-                    <ParameterPage />
                   </RequireMenu>
                 }
               />
@@ -188,6 +215,9 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route path="/master/parameter" element={<Navigate to="/master" replace />} />
+              <Route path="/master/pusat" element={<Navigate to="/master" replace />} />
+              <Route path="/master/bank-kas" element={<Navigate to="/master" replace />} />
               <Route
                 path="/pembukuan/coa"
                 element={

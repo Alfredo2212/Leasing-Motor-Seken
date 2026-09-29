@@ -167,7 +167,7 @@ export function MasterTellerPage() {
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
-        Master — Master Teller
+        COA Teller
       </Title>
       <Paragraph type="secondary">
         Pull-forward Section 4A.1.2: mapping COA per user untuk gate setoran. Jurnal AUTO GL =

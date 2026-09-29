@@ -21,7 +21,7 @@ import { Avatar, Badge, Dropdown, Input, Layout, Menu, message, theme } from 'an
 import type { MenuProps } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { hasMenu, canAccessSettingHub } from '../access/menuCatalog'
+import { hasMenu, canAccessSettingHub, canAccessMasterHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
 import { BrandMark } from '../components/BrandMark'
 import styles from './AppShell.module.css'
@@ -36,6 +36,7 @@ function buildPrimaryMenu(
   menus: string[] | undefined,
   sa: boolean,
   onOpenSettingHub: () => void,
+  onOpenMasterHub: () => void,
 ): MenuItem[] {
   const can = (code: string) => hasMenu(menus, code, sa)
 
@@ -51,13 +52,25 @@ function buildPrimaryMenu(
   }
 
   const masterChildren: MenuItem[] = []
-  if (can('MASTER_PUSAT')) masterChildren.push({ key: '/master/pusat', label: 'Pusat' })
+  if (can('MASTER_AUTO_DEBET')) {
+    masterChildren.push({ key: '/master/auto-debet', label: 'Auto Debet' })
+  }
+  if (can('MASTER_JADWAL_KREDIT')) {
+    masterChildren.push({ key: '/master/jadwal-kredit', label: 'Jadwal Kredit' })
+  }
+  if (can('MASTER_HARI_LIBUR')) {
+    masterChildren.push({ key: '/master/hari-libur', label: 'Hari Libur' })
+  }
+  if (can('MASTER_KOLEKTIBILITAS')) {
+    masterChildren.push({ key: '/master/kolektibilitas', label: 'Kolektibilitas' })
+  }
+  if (can('MASTER_PELUNASAN')) {
+    masterChildren.push({ key: '/master/pelunasan', label: 'Pelunasan Dipercepat' })
+  }
   if (can('MASTER_PRODUK')) masterChildren.push({ key: '/master/produk', label: 'Produk' })
-  if (can('MASTER_PARAMETER')) masterChildren.push({ key: '/master/parameter', label: 'Parameter' })
-  if (can('MASTER_BANK_KAS')) masterChildren.push({ key: '/master/bank-kas', label: 'Bank & Kas' })
   if (can('MASTER_COA')) masterChildren.push({ key: '/master/coa', label: 'Chart of Account' })
-  if (can('MASTER_TELLER')) masterChildren.push({ key: '/master/teller', label: 'Master Teller' })
-  if (can('MASTER_KREDIT')) masterChildren.push({ key: '/master/kredit', label: 'Master Kredit' })
+  if (can('MASTER_TELLER')) masterChildren.push({ key: '/master/teller', label: 'COA Teller' })
+  if (can('MASTER_KREDIT')) masterChildren.push({ key: '/master/kredit', label: 'COA Biaya Kredit' })
 
   const tellerChildren: MenuItem[] = []
   if (can('TELLER_SETORAN')) tellerChildren.push({ key: '/teller/setoran', label: 'Setoran' })
@@ -112,11 +125,29 @@ function buildPrimaryMenu(
       children: settingChildren,
     })
   }
-  if (masterChildren.length > 0) {
+  if (masterChildren.length > 0 || canAccessMasterHub(menus, sa)) {
     items.push({
       key: 'master',
       icon: <ApartmentOutlined />,
-      label: 'Master',
+      label: (
+        <span
+          role="link"
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation()
+            onOpenMasterHub()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              e.stopPropagation()
+              onOpenMasterHub()
+            }
+          }}
+        >
+          Master
+        </span>
+      ),
       children: masterChildren,
     })
   }
@@ -221,7 +252,13 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false)
 
   const primaryItems = useMemo(
-    () => buildPrimaryMenu(user?.menus, Boolean(user?.sa), () => navigate('/setting')),
+    () =>
+      buildPrimaryMenu(
+        user?.menus,
+        Boolean(user?.sa),
+        () => navigate('/setting'),
+        () => navigate('/master'),
+      ),
     [user?.menus, user?.sa, navigate],
   )
   const secondaryItems = useMemo(
@@ -233,6 +270,9 @@ export function AppShell() {
     const path = location.pathname
     if (path === '/setting' || path === '/setting/') {
       return 'setting'
+    }
+    if (path === '/master' || path === '/master/') {
+      return 'master'
     }
     if (path.startsWith('/setting/users')) {
       return '/setting/users'

@@ -300,7 +300,7 @@ export function MasterKreditPage() {
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
-        Master — Master Kredit
+        COA Biaya Kredit
       </Title>
       <Paragraph type="secondary">
         Jenis biaya global (Pair 1/2) + Mapping PPKA 3 leaf. Jurnal AUTO = Module 6.3.

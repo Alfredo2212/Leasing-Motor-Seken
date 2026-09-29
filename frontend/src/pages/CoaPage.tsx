@@ -198,7 +198,7 @@ export function CoaPage() {
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
-        Master — Chart of Account
+        Chart of Account
       </Title>
       <Paragraph type="secondary">
         Pohon 5 level. Hanya leaf (level 5) postable di mapping. Root terkunci.

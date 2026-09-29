@@ -36,14 +36,10 @@ public class ParameterController {
     this.menuAccessService = menuAccessService;
   }
 
-  private void requireParam(AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PARAMETER);
-  }
-
   @GetMapping("/auto-debet")
   public ResponseEntity<AutoDebetResponse> getAutoDebet(
       @AuthenticationPrincipal AppUserDetails principal) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_AUTO_DEBET);
     return ResponseEntity.ok(parameterService.getAutoDebet());
   }
 
@@ -51,7 +47,7 @@ public class ParameterController {
   public ResponseEntity<ParameterMutationResponse> putAutoDebet(
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody UpdateAutoDebetRequest request) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_AUTO_DEBET);
     AutoDebetResponse data = parameterService.updateAutoDebet(request);
     return ResponseEntity.ok(new ParameterMutationResponse(
         "Pengaturan auto debet disimpan. Berlaku untuk kredit yang disetujui setelah ini.",
@@ -61,7 +57,7 @@ public class ParameterController {
   @GetMapping("/jto")
   public ResponseEntity<JtoResponse> getJto(
       @AuthenticationPrincipal AppUserDetails principal) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_JADWAL_KREDIT);
     return ResponseEntity.ok(parameterService.getJto());
   }
 
@@ -69,7 +65,7 @@ public class ParameterController {
   public ResponseEntity<ParameterMutationResponse> putJto(
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody UpdateJtoRequest request) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_JADWAL_KREDIT);
     JtoResponse data = parameterService.updateJto(request);
     return ResponseEntity.ok(new ParameterMutationResponse("Pengaturan JTO disimpan.", data));
   }
@@ -77,7 +73,7 @@ public class ParameterController {
   @GetMapping("/hari-libur")
   public ResponseEntity<HariLiburResponse> getHariLibur(
       @AuthenticationPrincipal AppUserDetails principal) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_HARI_LIBUR);
     return ResponseEntity.ok(parameterService.getHariLibur());
   }
 
@@ -85,7 +81,7 @@ public class ParameterController {
   public ResponseEntity<ParameterMutationResponse> putHariLibur(
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody UpdateHariLiburRequest request) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_HARI_LIBUR);
     HariLiburResponse data = parameterService.updateHariLibur(request);
     return ResponseEntity.ok(new ParameterMutationResponse(
         "Pengaturan hari libur disimpan.", data));
@@ -94,7 +90,7 @@ public class ParameterController {
   @GetMapping("/kolektibilitas")
   public ResponseEntity<KolektibilitasResponse> getKolek(
       @AuthenticationPrincipal AppUserDetails principal) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KOLEKTIBILITAS);
     return ResponseEntity.ok(parameterService.getKolektibilitas());
   }
 
@@ -102,7 +98,7 @@ public class ParameterController {
   public ResponseEntity<ParameterMutationResponse> putKolek(
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody UpdateKolektibilitasRequest request) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KOLEKTIBILITAS);
     KolektibilitasResponse data = parameterService.updateKolektibilitas(request);
     return ResponseEntity.ok(new ParameterMutationResponse(
         "Pengaturan kolektibilitas disimpan. Berlaku segera untuk semua kontrak.",
@@ -112,7 +108,7 @@ public class ParameterController {
   @GetMapping("/pelunasan-dipercepat")
   public ResponseEntity<PelunasanResponse> getPelunasan(
       @AuthenticationPrincipal AppUserDetails principal) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PELUNASAN);
     return ResponseEntity.ok(parameterService.getPelunasan());
   }
 
@@ -120,7 +116,7 @@ public class ParameterController {
   public ResponseEntity<ParameterMutationResponse> putPelunasan(
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody UpdatePelunasanRequest request) {
-    requireParam(principal);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PELUNASAN);
     PelunasanResponse data = parameterService.updatePelunasan(request);
     return ResponseEntity.ok(new ParameterMutationResponse(
         "Pengaturan pelunasan dipercepat disimpan.", data));
