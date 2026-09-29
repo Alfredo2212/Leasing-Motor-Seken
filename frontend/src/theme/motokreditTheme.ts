@@ -51,5 +51,17 @@ export const motokreditTheme: ThemeConfig = {
     Checkbox: {
       colorPrimary: brand.colorPrimary,
     },
+    Layout: {
+      bodyBg: brand.colorBgLayout,
+      headerBg: brand.colorBgElevated,
+      siderBg: brand.colorNavyDeep,
+      triggerBg: brand.colorNavy,
+    },
+    Menu: {
+      darkItemBg: 'transparent',
+      darkSubMenuItemBg: 'transparent',
+      darkItemSelectedBg: brand.colorPrimary,
+      itemBorderRadius: 10,
+    },
   },
 }

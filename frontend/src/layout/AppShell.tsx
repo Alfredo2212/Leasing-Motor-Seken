@@ -1,27 +1,38 @@
 import {
   ApartmentOutlined,
-  BankOutlined,
+  BarChartOutlined,
+  BellOutlined,
   BookOutlined,
+  CameraOutlined,
+  ClockCircleOutlined,
   DashboardOutlined,
   DollarOutlined,
   FileSearchOutlined,
+  LogoutOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  QuestionCircleOutlined,
+  SearchOutlined,
   SettingOutlined,
   TeamOutlined,
-  ToolOutlined,
+  UserOutlined,
 } from '@ant-design/icons'
-import { Button, Layout, Menu, Typography, message, theme } from 'antd'
+import { Avatar, Badge, Dropdown, Input, Layout, Menu, message, theme } from 'antd'
 import type { MenuProps } from 'antd'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { hasMenu } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
+import { BrandMark } from '../components/BrandMark'
+import styles from './AppShell.module.css'
 
-const { Header, Sider, Content } = Layout
-const { Text } = Typography
+const { Header, Sider, Content, Footer } = Layout
 
 type MenuItem = Required<MenuProps>['items'][number]
 
-function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
+const YEAR = new Date().getFullYear()
+
+function buildPrimaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[] {
   const can = (code: string) => hasMenu(menus, code, sa)
 
   const settingChildren: MenuItem[] = []
@@ -68,15 +79,7 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
   if (can('COLLECTION_JTO')) collectionChildren.push({ key: '/collection/jto', label: 'JTO' })
   if (can('COLLECTION_KOLEK')) collectionChildren.push({ key: '/collection/kolek', label: 'Kolek' })
 
-  const comingChildren: MenuItem[] = []
-  if (can('LAPORAN')) comingChildren.push({ key: '/stub/laporan', label: 'Laporan' })
-  if (can('NOTIFIKASI')) comingChildren.push({ key: '/stub/notifikasi', label: 'Notifikasi' })
-  if (can('BANTUAN')) comingChildren.push({ key: '/stub/bantuan', label: 'Bantuan' })
-  if (can('LOG_AKTIVITAS')) comingChildren.push({ key: '/stub/log', label: 'Log Aktivitas' })
-
-  const items: MenuItem[] = [
-    { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
-  ]
+  const items: MenuItem[] = [{ key: '/', icon: <DashboardOutlined />, label: 'Dashboard' }]
 
   if (settingChildren.length > 0) {
     items.push({
@@ -126,16 +129,63 @@ function buildMenuItems(menus: string[] | undefined, sa: boolean): MenuItem[] {
       children: collectionChildren,
     })
   }
-  if (comingChildren.length > 0) {
+  if (can('LAPORAN')) {
     items.push({
-      key: 'coming',
-      icon: <ToolOutlined />,
-      label: 'Segera hadir',
-      children: comingChildren,
+      key: '/stub/laporan',
+      icon: <BarChartOutlined />,
+      label: 'Laporan',
     })
   }
 
   return items
+}
+
+function buildSecondaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[] {
+  const can = (code: string) => hasMenu(menus, code, sa)
+  const items: MenuItem[] = []
+
+  if (can('NOTIFIKASI')) {
+    items.push({
+      key: '/stub/notifikasi',
+      icon: <BellOutlined />,
+      label: (
+        <span>
+          Notifikasi
+          <Badge count={3} size="small" className={styles.badgeDot} />
+        </span>
+      ),
+    })
+  }
+  if (can('BANTUAN')) {
+    items.push({
+      key: '/stub/bantuan',
+      icon: <QuestionCircleOutlined />,
+      label: 'Bantuan',
+    })
+  }
+  if (can('LOG_AKTIVITAS')) {
+    items.push({
+      key: '/stub/log',
+      icon: <ClockCircleOutlined />,
+      label: 'Log Aktivitas',
+    })
+  }
+
+  return items
+}
+
+function MotifMotor() {
+  return (
+    <svg className={styles.siderFootMotif} viewBox="0 0 120 70" fill="none" aria-hidden>
+      <path
+        d="M18 48c8-10 22-16 38-16 12 0 22 4 30 11l8-6c4 3 7 8 8 14H18Z"
+        fill="#fff"
+      />
+      <circle cx="34" cy="52" r="10" stroke="#fff" strokeWidth="3" />
+      <circle cx="88" cy="52" r="10" stroke="#fff" strokeWidth="3" />
+      <path d="M48 36h18l10 16H58L48 36Z" fill="#fff" opacity="0.7" />
+    </svg>
+  )
 }
 
 export function AppShell() {
@@ -145,9 +195,14 @@ export function AppShell() {
   const {
     token: { colorBgContainer },
   } = theme.useToken()
+  const [collapsed, setCollapsed] = useState(false)
 
-  const menuItems = useMemo(
-    () => buildMenuItems(user?.menus, Boolean(user?.sa)),
+  const primaryItems = useMemo(
+    () => buildPrimaryMenu(user?.menus, Boolean(user?.sa)),
+    [user?.menus, user?.sa],
+  )
+  const secondaryItems = useMemo(
+    () => buildSecondaryMenu(user?.menus, Boolean(user?.sa)),
     [user?.menus, user?.sa],
   )
 
@@ -157,6 +212,15 @@ export function AppShell() {
     }
     return location.pathname
   }, [location.pathname])
+
+  const displayName = user?.fullName?.trim() || user?.username || 'Pengguna'
+  const roleLabel = user?.sa ? 'Super Admin' : 'Pengguna'
+
+  const onMenuClick: MenuProps['onClick'] = ({ key }) => {
+    if (key.startsWith('/')) {
+      navigate(key)
+    }
+  }
 
   const onLogout = async () => {
     try {
@@ -169,43 +233,154 @@ export function AppShell() {
     }
   }
 
+  const onStub = (label: string) => {
+    message.info(`${label} — segera hadir.`)
+  }
+
+  const profileMenu: MenuProps['items'] = [
+    {
+      key: 'photo',
+      icon: <CameraOutlined />,
+      label: 'Ganti foto',
+      onClick: () => onStub('Ganti foto profil'),
+    },
+    { type: 'divider' },
+    {
+      key: 'logout',
+      icon: <LogoutOutlined />,
+      label: 'Keluar',
+      danger: true,
+      onClick: () => {
+        void onLogout()
+      },
+    },
+  ]
+
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider breakpoint="lg" collapsedWidth={64} width={240}>
-        <div style={{ color: '#fff', padding: '16px', fontWeight: 600 }}>MotoKredit</div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          defaultOpenKeys={['setting', 'master']}
-          items={menuItems}
-          onClick={({ key }) => {
-            if (key.startsWith('/')) {
-              navigate(key)
-            }
-          }}
-        />
+    <Layout className={styles.shell}>
+      <Sider
+        className={`${styles.sider} ${collapsed ? styles.collapsed : ''}`}
+        breakpoint="lg"
+        collapsedWidth={72}
+        width={248}
+        collapsible
+        collapsed={collapsed}
+        trigger={null}
+        onBreakpoint={(broken) => {
+          if (broken) setCollapsed(true)
+        }}
+      >
+        <div className={styles.brandBlock}>
+          <BrandMark size={collapsed ? 32 : 36} />
+          <div className={styles.brandText}>
+            <p className={styles.brandName}>
+              Moto<span>Kredit</span>
+            </p>
+            <p className={styles.brandTagline}>Solusi Pembiayaan Motor Bekas</p>
+          </div>
+        </div>
+
+        <div className={styles.menuScroll}>
+          <Menu
+            className={styles.primaryMenu}
+            theme="dark"
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            defaultOpenKeys={collapsed ? [] : ['setting', 'master']}
+            items={primaryItems}
+            onClick={onMenuClick}
+            inlineCollapsed={collapsed}
+          />
+          {secondaryItems.length > 0 ? (
+            <>
+              <div className={styles.menuSpacer} />
+              <Menu
+                className={styles.secondaryMenu}
+                theme="dark"
+                mode="inline"
+                selectedKeys={[selectedKey]}
+                items={secondaryItems}
+                onClick={onMenuClick}
+                inlineCollapsed={collapsed}
+              />
+            </>
+          ) : null}
+        </div>
+
+        <div className={styles.siderFoot}>
+          <MotifMotor />
+          <p className={styles.siderFootMotto}>Bersama mewujudkan mobilitas yang lebih baik.</p>
+          <p className={styles.siderFootCopy}>Copyright (C) {YEAR} XentriX Inc.</p>
+        </div>
       </Sider>
-      <Layout>
-        <Header
-          style={{
-            background: colorBgContainer,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingInline: 16,
-          }}
-        >
-          <Text>
-            <BankOutlined /> {user?.fullName ?? user?.username}
-          </Text>
-          <Button onClick={onLogout}>Keluar</Button>
+
+      <Layout className={styles.mainColumn}>
+        <Header className={styles.header} style={{ background: colorBgContainer }}>
+          <div className={styles.headerLeft}>
+            <button
+              type="button"
+              className={styles.trigger}
+              aria-label={collapsed ? 'Perluas menu' : 'Ciutkan menu'}
+              onClick={() => setCollapsed((v) => !v)}
+            >
+              {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            </button>
+            <Input
+              className={styles.search}
+              allowClear
+              prefix={<SearchOutlined style={{ color: '#9CA3AF' }} />}
+              placeholder="Cari debitur, nomor aplikasi, nomor kontrak, atau menu..."
+              onPressEnter={() => onStub('Pencarian')}
+            />
+          </div>
+
+          <div className={styles.headerRight}>
+            <Badge count={3} size="small" offset={[-2, 4]}>
+              <button
+                type="button"
+                className={styles.iconBtn}
+                aria-label="Notifikasi"
+                onClick={() => onStub('Notifikasi')}
+              >
+                <BellOutlined />
+              </button>
+            </Badge>
+
+            <Dropdown menu={{ items: profileMenu }} placement="bottomRight" trigger={['click']}>
+              <button type="button" className={styles.profileBtn} aria-label="Menu profil">
+                <Avatar size={36} icon={<UserOutlined />} style={{ background: 'var(--mk-primary)' }} />
+                <span className={styles.profileMeta}>
+                  <span className={styles.profileName}>{displayName}</span>
+                  <span className={styles.profileRole}>{roleLabel}</span>
+                </span>
+                <span className={styles.profileChevron}>▾</span>
+              </button>
+            </Dropdown>
+          </div>
         </Header>
-        <Content style={{ margin: 16 }}>
-          <div style={{ padding: 16, background: colorBgContainer, minHeight: 280 }}>
+
+        <Content className={styles.content}>
+          <div className={styles.contentInner}>
             <Outlet />
           </div>
         </Content>
+
+        <Footer className={styles.footer}>
+          <span>© {YEAR} MotoKredit. All rights reserved.</span>
+          <div className={styles.footerLinks}>
+            <button type="button" className={styles.footerLink} onClick={() => onStub('Kebijakan Privasi')}>
+              Kebijakan Privasi
+            </button>
+            <span className={styles.footerSep}>|</span>
+            <button type="button" className={styles.footerLink} onClick={() => onStub('Syarat & Ketentuan')}>
+              Syarat &amp; Ketentuan
+            </button>
+            <span className={styles.footerSep}>|</span>
+            <button type="button" className={styles.footerLink} onClick={() => onStub('Hubungi Kami')}>
+              Hubungi Kami
+            </button>
+          </div>
+        </Footer>
       </Layout>
     </Layout>
   )
