@@ -1,6 +1,7 @@
 export type MenuCode =
   | 'SETTING_USER'
   | 'SETTING_MENU'
+  | 'SETTING_HAK'
   | 'SETTING_LIMIT_USER'
   | 'SETTING_PENOMORAN'
   | 'MASTER_PUSAT'
@@ -39,9 +40,10 @@ export type MenuDef = {
 
 /** Katalog assignable — DASHBOARD tidak perlu di checklist. */
 export const MENU_CATALOG: MenuDef[] = [
-  { code: 'SETTING_USER', path: '/setting/users', label: 'Setting / User' },
+  { code: 'SETTING_USER', path: '/setting/users', label: 'Setting / Pengguna' },
   { code: 'SETTING_MENU', path: '/setting/menu', label: 'Setting / Aktifkan Menu' },
-  { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit User' },
+  { code: 'SETTING_HAK', path: '/setting/hak', label: 'Setting / Hak Otorisasi' },
+  { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit Teller' },
   { code: 'SETTING_PENOMORAN', path: '/setting/penomoran', label: 'Setting / Penomoran' },
   { code: 'MASTER_PUSAT', path: '/master/pusat', label: 'Master / Pusat' },
   { code: 'MASTER_PRODUK', path: '/master/produk', label: 'Master / Produk' },
@@ -79,17 +81,37 @@ const STUB_TO_MENU = new Map<string, MenuCode>(
   MENU_CATALOG.filter((m) => m.stubName).map((m) => [m.stubName!, m.code]),
 )
 
-export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | null {
+const SETTING_MENU_CODES: MenuCode[] = [
+  'SETTING_USER',
+  'SETTING_MENU',
+  'SETTING_HAK',
+  'SETTING_LIMIT_USER',
+  'SETTING_PENOMORAN',
+]
+
+/** Hub Setting terlihat jika user punya minimal satu menu Setting. */
+export function canAccessSettingHub(menus: string[] | undefined, sa?: boolean): boolean {
+  if (sa) return true
+  return SETTING_MENU_CODES.some((code) => (menus ?? []).includes(code))
+}
+
+export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SETTING_HUB' | null {
   if (pathname === '/' || pathname === '') {
     return 'DASHBOARD'
+  }
+  if (pathname === '/setting' || pathname === '/setting/') {
+    return 'SETTING_HUB'
   }
   if (pathname.startsWith('/setting/users')) {
     return 'SETTING_USER'
   }
-  if (pathname === '/setting/menu') {
+  if (pathname === '/setting/menu' || pathname.startsWith('/setting/menu/')) {
     return 'SETTING_MENU'
   }
-  if (pathname === '/setting/limit') {
+  if (pathname === '/setting/hak' || pathname.startsWith('/setting/hak/')) {
+    return 'SETTING_HAK'
+  }
+  if (pathname === '/setting/limit' || pathname.startsWith('/setting/limit/')) {
     return 'SETTING_LIMIT_USER'
   }
   if (pathname === '/setting/penomoran' || pathname.startsWith('/setting/penomoran/')) {

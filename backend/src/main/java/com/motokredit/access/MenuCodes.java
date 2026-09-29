@@ -13,6 +13,7 @@ public final class MenuCodes {
 
   public static final String SETTING_USER = "SETTING_USER";
   public static final String SETTING_MENU = "SETTING_MENU";
+  public static final String SETTING_HAK = "SETTING_HAK";
   public static final String SETTING_LIMIT_USER = "SETTING_LIMIT_USER";
   public static final String SETTING_PENOMORAN = "SETTING_PENOMORAN";
 
@@ -54,6 +55,7 @@ public final class MenuCodes {
   public static final List<String> ASSIGNABLE = List.of(
       SETTING_USER,
       SETTING_MENU,
+      SETTING_HAK,
       SETTING_LIMIT_USER,
       SETTING_PENOMORAN,
       MASTER_PUSAT,

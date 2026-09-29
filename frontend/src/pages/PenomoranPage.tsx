@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Form, Input, Space, Typography, message } from 'antd'
+import { Alert, Button, Form, Input, Space, message } from 'antd'
+import { NumberOutlined } from '@ant-design/icons'
 import { getPenomoran, updatePenomoran, type PenomoranSettings } from '../api/penomoran'
-
-const { Title, Text } = Typography
+import { SettingPageLayout } from './setting/SettingPageLayout'
+import styles from './setting/SettingPage.module.css'
 
 type FormValues = {
   kodeTengahKontrak: string
@@ -62,89 +63,86 @@ export function PenomoranPage() {
   }
 
   return (
-    <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Penomoran
-      </Title>
-      <Text type="secondary">
-        Atur kode tengah nomor kontrak dan prefix rekening kredit. Sequence digenerate sistem saat
-        Setuju (Module 3).
-      </Text>
+    <SettingPageLayout
+      crumbs={[
+        { label: 'Dashboard', to: '/' },
+        { label: 'Setting', to: '/setting' },
+        { label: 'Penomoran' },
+      ]}
+      title="Penomoran"
+      description="Atur kode tengah nomor kontrak dan prefix rekening kredit. Sequence digenerate sistem saat Setuju (Module 3)."
+      icon={<NumberOutlined />}
+    >
+      <div className={`${styles.panel} ${styles.panelNarrow}`}>
+        <Form form={form} layout="vertical" onFinish={onFinish} disabled={loading}>
+          <Form.Item
+            label="Kode tengah nomor kontrak"
+            name="kodeTengahKontrak"
+            rules={[{ required: true, message: 'Kode tengah kontrak wajib diisi' }]}
+            extra={
+              data?.kodeTengahLocked
+                ? 'Tidak dapat diubah karena sudah ada nomor kontrak yang terpakai.'
+                : 'Contoh pola: 0001/{KODE}/tahun'
+            }
+          >
+            <Input disabled={Boolean(data?.kodeTengahLocked)} maxLength={32} />
+          </Form.Item>
 
-      <Form
-        form={form}
-        layout="vertical"
-        style={{ marginTop: 24, maxWidth: 480 }}
-        onFinish={onFinish}
-        disabled={loading}
-      >
-        <Form.Item
-          label="Kode tengah nomor kontrak"
-          name="kodeTengahKontrak"
-          rules={[{ required: true, message: 'Kode tengah kontrak wajib diisi' }]}
-          extra={
-            data?.kodeTengahLocked
-              ? 'Tidak dapat diubah karena sudah ada nomor kontrak yang terpakai.'
-              : 'Contoh pola: 0001/{KODE}/tahun'
-          }
-        >
-          <Input disabled={Boolean(data?.kodeTengahLocked)} maxLength={32} />
-        </Form.Item>
+          {data?.kodeTengahLocked ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message="Tidak dapat diubah karena sudah ada nomor kontrak yang terpakai."
+            />
+          ) : null}
 
-        {data?.kodeTengahLocked ? (
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="Tidak dapat diubah karena sudah ada nomor kontrak yang terpakai."
-          />
-        ) : null}
+          <Form.Item label="Preview nomor kontrak">
+            <Input value={previewKontrak} disabled />
+          </Form.Item>
 
-        <Form.Item label="Preview nomor kontrak">
-          <Input value={previewKontrak} disabled />
-        </Form.Item>
+          <Form.Item
+            label="Prefix rekening kredit"
+            name="prefixRekening"
+            rules={[
+              { required: true, message: 'Prefix rekening wajib diisi' },
+              {
+                pattern: /^[0-9]+$/,
+                message: 'Prefix rekening hanya boleh berisi digit (0–9).',
+              },
+            ]}
+            extra={
+              data?.prefixLocked
+                ? 'Tidak dapat diubah karena sudah ada rekening kredit yang terpakai.'
+                : 'Hanya digit 0–9. Contoh pola: {PREFIX}00001'
+            }
+          >
+            <Input disabled={Boolean(data?.prefixLocked)} maxLength={32} />
+          </Form.Item>
 
-        <Form.Item
-          label="Prefix rekening kredit"
-          name="prefixRekening"
-          rules={[
-            { required: true, message: 'Prefix rekening wajib diisi' },
-            {
-              pattern: /^[0-9]+$/,
-              message: 'Prefix rekening hanya boleh berisi digit (0–9).',
-            },
-          ]}
-          extra={
-            data?.prefixLocked
-              ? 'Tidak dapat diubah karena sudah ada rekening kredit yang terpakai.'
-              : 'Hanya digit 0–9. Contoh pola: {PREFIX}00001'
-          }
-        >
-          <Input disabled={Boolean(data?.prefixLocked)} maxLength={32} />
-        </Form.Item>
+          {data?.prefixLocked ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message="Tidak dapat diubah karena sudah ada rekening kredit yang terpakai."
+            />
+          ) : null}
 
-        {data?.prefixLocked ? (
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="Tidak dapat diubah karena sudah ada rekening kredit yang terpakai."
-          />
-        ) : null}
+          <Form.Item label="Preview rekening kredit">
+            <Input value={previewRekening} disabled />
+          </Form.Item>
 
-        <Form.Item label="Preview rekening kredit">
-          <Input value={previewRekening} disabled />
-        </Form.Item>
-
-        <Space>
-          <Button type="primary" htmlType="submit" loading={saving}>
-            Simpan
-          </Button>
-          <Button onClick={() => void load()} disabled={saving}>
-            Muat ulang
-          </Button>
-        </Space>
-      </Form>
-    </div>
+          <Space>
+            <Button type="primary" htmlType="submit" loading={saving}>
+              Simpan
+            </Button>
+            <Button onClick={() => void load()} disabled={saving}>
+              Muat ulang
+            </Button>
+          </Space>
+        </Form>
+      </div>
+    </SettingPageLayout>
   )
 }

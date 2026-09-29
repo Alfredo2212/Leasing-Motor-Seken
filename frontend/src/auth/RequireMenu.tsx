@@ -1,7 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { message } from 'antd'
-import { hasMenu, menuCodeForPath } from '../access/menuCatalog'
+import { canAccessSettingHub, hasMenu, menuCodeForPath } from '../access/menuCatalog'
 import { useAuth } from './AuthContext'
 
 /**
@@ -20,8 +20,11 @@ export function RequireMenu({ children }: { children: ReactNode }) {
     if (!menuCode || menuCode === 'DASHBOARD') {
       return true
     }
-    // Alias Aktifkan Menu / Limit User: cukup punya SETTING_USER (atau SA)
-    if (menuCode === 'SETTING_MENU' || menuCode === 'SETTING_LIMIT_USER') {
+    if (menuCode === 'SETTING_HUB') {
+      return canAccessSettingHub(user.menus, user.sa)
+    }
+    // Alias Aktifkan Menu / Hak / Limit: cukup punya SETTING_USER (atau SA)
+    if (menuCode === 'SETTING_MENU' || menuCode === 'SETTING_HAK' || menuCode === 'SETTING_LIMIT_USER') {
       return hasMenu(user.menus, 'SETTING_USER', user.sa) || hasMenu(user.menus, menuCode, user.sa)
     }
     // Alias Pembukuan COA → Master COA
@@ -35,8 +38,11 @@ export function RequireMenu({ children }: { children: ReactNode }) {
   }, [user, menuCode])
 
   useEffect(() => {
-    if (user && menuCode && menuCode !== 'DASHBOARD' && !allowed) {
+    if (user && menuCode && menuCode !== 'DASHBOARD' && menuCode !== 'SETTING_HUB' && !allowed) {
       message.error(`Anda tidak memiliki akses menu ${menuCode}`)
+    }
+    if (user && menuCode === 'SETTING_HUB' && !allowed) {
+      message.error('Anda tidak memiliki akses menu Setting')
     }
   }, [user, menuCode, allowed, location.pathname])
 

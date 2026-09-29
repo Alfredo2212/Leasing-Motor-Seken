@@ -19,9 +19,9 @@ import {
 } from '@ant-design/icons'
 import { Avatar, Badge, Dropdown, Input, Layout, Menu, message, theme } from 'antd'
 import type { MenuProps } from 'antd'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { hasMenu } from '../access/menuCatalog'
+import { hasMenu, canAccessSettingHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
 import { BrandMark } from '../components/BrandMark'
 import styles from './AppShell.module.css'
@@ -32,14 +32,19 @@ type MenuItem = Required<MenuProps>['items'][number]
 
 const YEAR = new Date().getFullYear()
 
-function buildPrimaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[] {
+function buildPrimaryMenu(
+  menus: string[] | undefined,
+  sa: boolean,
+  onOpenSettingHub: () => void,
+): MenuItem[] {
   const can = (code: string) => hasMenu(menus, code, sa)
 
   const settingChildren: MenuItem[] = []
   if (can('SETTING_USER')) {
-    settingChildren.push({ key: '/setting/users', label: 'User' })
+    settingChildren.push({ key: '/setting/users', label: 'Pengguna' })
     settingChildren.push({ key: '/setting/menu', label: 'Aktifkan Menu' })
-    settingChildren.push({ key: '/setting/limit', label: 'Limit User' })
+    settingChildren.push({ key: '/setting/hak', label: 'Hak Otorisasi' })
+    settingChildren.push({ key: '/setting/limit', label: 'Limit Teller' })
   }
   if (can('SETTING_PENOMORAN')) {
     settingChildren.push({ key: '/setting/penomoran', label: 'Penomoran' })
@@ -81,11 +86,29 @@ function buildPrimaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[] 
 
   const items: MenuItem[] = [{ key: '/', icon: <DashboardOutlined />, label: 'Dashboard' }]
 
-  if (settingChildren.length > 0) {
+  if (settingChildren.length > 0 || canAccessSettingHub(menus, sa)) {
     items.push({
       key: 'setting',
       icon: <SettingOutlined />,
-      label: 'Setting',
+      label: (
+        <span
+          role="link"
+          tabIndex={0}
+          onClick={(e) => {
+            e.stopPropagation()
+            onOpenSettingHub()
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              e.stopPropagation()
+              onOpenSettingHub()
+            }
+          }}
+        >
+          Setting
+        </span>
+      ),
       children: settingChildren,
     })
   }
@@ -198,8 +221,8 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false)
 
   const primaryItems = useMemo(
-    () => buildPrimaryMenu(user?.menus, Boolean(user?.sa)),
-    [user?.menus, user?.sa],
+    () => buildPrimaryMenu(user?.menus, Boolean(user?.sa), () => navigate('/setting')),
+    [user?.menus, user?.sa, navigate],
   )
   const secondaryItems = useMemo(
     () => buildSecondaryMenu(user?.menus, Boolean(user?.sa)),
@@ -207,11 +230,47 @@ export function AppShell() {
   )
 
   const selectedKey = useMemo(() => {
-    if (location.pathname.startsWith('/setting/users')) {
+    const path = location.pathname
+    if (path === '/setting' || path === '/setting/') {
+      return 'setting'
+    }
+    if (path.startsWith('/setting/users')) {
       return '/setting/users'
     }
-    return location.pathname
+    if (path.startsWith('/setting/menu')) {
+      return '/setting/menu'
+    }
+    if (path.startsWith('/setting/hak')) {
+      return '/setting/hak'
+    }
+    if (path.startsWith('/setting/limit')) {
+      return '/setting/limit'
+    }
+    if (path.startsWith('/setting/penomoran')) {
+      return '/setting/penomoran'
+    }
+    return path
   }, [location.pathname])
+
+  const routeOpenKeys = useMemo(() => {
+    if (location.pathname.startsWith('/setting')) return ['setting']
+    if (location.pathname.startsWith('/master')) return ['master']
+    if (location.pathname.startsWith('/teller')) return ['teller']
+    if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
+    if (location.pathname.startsWith('/pembukuan')) return ['pembukuan']
+    if (location.pathname.startsWith('/collection')) return ['collection']
+    return [] as string[]
+  }, [location.pathname])
+
+  const [menuOpenKeys, setMenuOpenKeys] = useState<string[]>(() =>
+    collapsed ? [] : ['setting', 'master'],
+  )
+
+  useEffect(() => {
+    if (collapsed) return
+    if (routeOpenKeys.length === 0) return
+    setMenuOpenKeys((prev) => Array.from(new Set([...prev, ...routeOpenKeys])))
+  }, [collapsed, routeOpenKeys])
 
   const displayName = user?.fullName?.trim() || user?.username || 'Pengguna'
   const roleLabel = user?.sa ? 'Super Admin' : 'Pengguna'
@@ -286,7 +345,8 @@ export function AppShell() {
             theme="dark"
             mode="inline"
             selectedKeys={[selectedKey]}
-            defaultOpenKeys={collapsed ? [] : ['setting', 'master']}
+            openKeys={collapsed ? [] : menuOpenKeys}
+            onOpenChange={(keys) => setMenuOpenKeys(keys as string[])}
             items={primaryItems}
             onClick={onMenuClick}
             inlineCollapsed={collapsed}

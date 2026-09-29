@@ -19,7 +19,12 @@ import { PembukuanCoaRedirect } from './pages/PembukuanCoaRedirect'
 import { PenomoranPage } from './pages/PenomoranPage'
 import { ProdukPage } from './pages/ProdukPage'
 import { PusatPage } from './pages/PusatPage'
-import { SettingAliasRedirect } from './pages/SettingAliasRedirect'
+import { SettingHubPage } from './pages/setting/SettingHubPage'
+import { UserHakPage } from './pages/setting/UserHakPage'
+import { UserLimitPage } from './pages/setting/UserLimitPage'
+import { UserMenuPage } from './pages/setting/UserMenuPage'
+import { UserProfilPage } from './pages/setting/UserProfilPage'
+import { UsersListPage } from './pages/setting/UsersListPage'
 import { StubPage } from './pages/StubPage'
 import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
@@ -29,7 +34,6 @@ import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
 import { CollectionJtoPage } from './pages/CollectionJtoPage'
 import { CollectionKolekPage } from './pages/CollectionKolekPage'
-import { UsersPage } from './pages/UsersPage'
 
 function App() {
   return (
@@ -41,10 +45,34 @@ function App() {
             <Route element={<AppShell />}>
               <Route path="/" element={<DashboardPage />} />
               <Route
+                path="/setting"
+                element={
+                  <RequireMenu>
+                    <SettingHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
                 path="/setting/users"
                 element={
                   <RequireMenu>
-                    <UsersPage />
+                    <UsersListPage section="profil" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/users/baru"
+                element={
+                  <RequireMenu>
+                    <UserProfilPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/users/:id"
+                element={
+                  <RequireMenu>
+                    <UserProfilPage />
                   </RequireMenu>
                 }
               />
@@ -52,7 +80,31 @@ function App() {
                 path="/setting/menu"
                 element={
                   <RequireMenu>
-                    <SettingAliasRedirect tab="menu" />
+                    <UsersListPage section="menu" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/menu/:id"
+                element={
+                  <RequireMenu>
+                    <UserMenuPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/hak"
+                element={
+                  <RequireMenu>
+                    <UsersListPage section="hak" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/hak/:id"
+                element={
+                  <RequireMenu>
+                    <UserHakPage />
                   </RequireMenu>
                 }
               />
@@ -60,7 +112,15 @@ function App() {
                 path="/setting/limit"
                 element={
                   <RequireMenu>
-                    <SettingAliasRedirect tab="limit" />
+                    <UsersListPage section="limit" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/limit/:id"
+                element={
+                  <RequireMenu>
+                    <UserLimitPage />
                   </RequireMenu>
                 }
               />

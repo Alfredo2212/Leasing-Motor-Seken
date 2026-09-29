@@ -34,9 +34,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserAdminController {
 
   private static final Map<String, String> MENU_LABELS = Map.ofEntries(
-      Map.entry(MenuCodes.SETTING_USER, "Setting / User"),
+      Map.entry(MenuCodes.SETTING_USER, "Setting / Pengguna"),
       Map.entry(MenuCodes.SETTING_MENU, "Setting / Aktifkan Menu"),
-      Map.entry(MenuCodes.SETTING_LIMIT_USER, "Setting / Limit User"),
+      Map.entry(MenuCodes.SETTING_HAK, "Setting / Hak Otorisasi"),
+      Map.entry(MenuCodes.SETTING_LIMIT_USER, "Setting / Limit Teller"),
       Map.entry(MenuCodes.SETTING_PENOMORAN, "Setting / Penomoran"),
       Map.entry(MenuCodes.MASTER_PUSAT, "Master / Pusat"),
       Map.entry(MenuCodes.MASTER_PRODUK, "Master / Produk"),
