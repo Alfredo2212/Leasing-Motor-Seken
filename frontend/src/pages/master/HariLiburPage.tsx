@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Checkbox, Form, Select, message } from 'antd'
-import { CalendarOutlined } from '@ant-design/icons'
 import { getHariLibur, updateHariLibur } from '../../api/parameter'
-import { SettingPageLayout } from '../setting/SettingPageLayout'
 import styles from '../setting/SettingPage.module.css'
 
 const HARI_MINGGU = [
@@ -59,40 +57,29 @@ export function HariLiburPage() {
   }
 
   return (
-    <SettingPageLayout
-      crumbs={[
-        { label: 'Dashboard', to: '/' },
-        { label: 'Master', to: '/master' },
-        { label: 'Pengaturan Hari Libur' },
-      ]}
-      title="Pengaturan Hari Libur"
-      description="Libur mingguan, tanggal libur tambahan, dan override hari masuk"
-      icon={<CalendarOutlined />}
-    >
-      <div className={`${styles.panel} ${styles.panelNarrow}`} style={{ maxWidth: 640 }}>
-        <Form form={form} layout="vertical" disabled={loading}>
-          <Form.Item name="liburFixDays" label="Libur fix (pola minggu)">
-            <Checkbox.Group options={HARI_MINGGU} />
-          </Form.Item>
-          <Form.Item
-            name="liburTambahan"
-            label="Libur tambahan"
-            extra="Ketik tanggal YYYY-MM-DD lalu Enter (bisa banyak)."
-          >
-            <Select mode="tags" tokenSeparators={[',']} placeholder="contoh 2026-03-01" />
-          </Form.Item>
-          <Form.Item
-            name="hariMasukOverride"
-            label="Hari masuk override"
-            extra="Tanggal yang biasanya libur fix tetap masuk kerja."
-          >
-            <Select mode="tags" tokenSeparators={[',']} placeholder="contoh 2026-08-08" />
-          </Form.Item>
-          <Button type="primary" loading={saving} onClick={() => void onSave()}>
-            Simpan
-          </Button>
-        </Form>
-      </div>
-    </SettingPageLayout>
+    <div className={`${styles.panel} ${styles.panelNarrow}`} style={{ maxWidth: 640 }}>
+      <Form form={form} layout="vertical" disabled={loading}>
+        <Form.Item name="liburFixDays" label="Libur fix (pola minggu)">
+          <Checkbox.Group options={HARI_MINGGU} />
+        </Form.Item>
+        <Form.Item
+          name="liburTambahan"
+          label="Libur tambahan"
+          extra="Ketik tanggal YYYY-MM-DD lalu Enter (bisa banyak)."
+        >
+          <Select mode="tags" tokenSeparators={[',']} placeholder="contoh 2026-03-01" />
+        </Form.Item>
+        <Form.Item
+          name="hariMasukOverride"
+          label="Hari masuk override"
+          extra="Tanggal yang biasanya libur fix tetap masuk kerja."
+        >
+          <Select mode="tags" tokenSeparators={[',']} placeholder="contoh 2026-08-08" />
+        </Form.Item>
+        <Button type="primary" loading={saving} onClick={() => void onSave()}>
+          Simpan
+        </Button>
+      </Form>
+    </div>
   )
 }

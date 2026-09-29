@@ -4,13 +4,8 @@ export type MenuCode =
   | 'SETTING_HAK'
   | 'SETTING_LIMIT_USER'
   | 'SETTING_PENOMORAN'
-  | 'MASTER_AUTO_DEBET'
-  | 'MASTER_JADWAL_KREDIT'
-  | 'MASTER_HARI_LIBUR'
-  | 'MASTER_KOLEKTIBILITAS'
-  | 'MASTER_PELUNASAN'
-  | 'MASTER_PRODUK'
-  | 'MASTER_COA'
+  | 'MASTER_OPERASIONAL'
+  | 'MASTER_PEMBUKUAN'
   | 'MASTER_TELLER'
   | 'MASTER_KREDIT'
   | 'TELLER_SETORAN'
@@ -47,27 +42,18 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'SETTING_HAK', path: '/setting/hak', label: 'Setting / Hak Otorisasi' },
   { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit Teller' },
   { code: 'SETTING_PENOMORAN', path: '/setting/penomoran', label: 'Setting / Penomoran' },
-  { code: 'MASTER_AUTO_DEBET', path: '/master/auto-debet', label: 'Master / Pengaturan Auto Debet' },
   {
-    code: 'MASTER_JADWAL_KREDIT',
-    path: '/master/jadwal-kredit',
-    label: 'Master / Pengaturan Jadwal Kredit',
-  },
-  { code: 'MASTER_HARI_LIBUR', path: '/master/hari-libur', label: 'Master / Pengaturan Hari Libur' },
-  {
-    code: 'MASTER_KOLEKTIBILITAS',
-    path: '/master/kolektibilitas',
-    label: 'Master / Pengaturan Kolektibilitas',
+    code: 'MASTER_OPERASIONAL',
+    path: '/master/operasional',
+    label: 'Master / Master Operasional',
   },
   {
-    code: 'MASTER_PELUNASAN',
-    path: '/master/pelunasan',
-    label: 'Master / Pengaturan Pelunasan Dipercepat',
+    code: 'MASTER_PEMBUKUAN',
+    path: '/master/pembukuan',
+    label: 'Master / Master Pembukuan',
   },
-  { code: 'MASTER_PRODUK', path: '/master/produk', label: 'Master / Produk' },
-  { code: 'MASTER_COA', path: '/master/coa', label: 'Master / Chart of Account' },
-  { code: 'MASTER_TELLER', path: '/master/teller', label: 'Master / COA Teller' },
-  { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / COA Biaya Kredit' },
+  { code: 'MASTER_TELLER', path: '/master/teller', label: 'Master / Master Teller' },
+  { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / Master Kredit' },
   { code: 'TELLER_SETORAN', path: '/teller/setoran', label: 'Teller / Setoran' },
   { code: 'TELLER_REVERSAL', path: '/teller/reversal', label: 'Teller / Reversal' },
   { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/teller/pelunasan', label: 'Teller / Pelunasan Dipercepat' },
@@ -106,13 +92,8 @@ const SETTING_MENU_CODES: MenuCode[] = [
 ]
 
 const MASTER_MENU_CODES: MenuCode[] = [
-  'MASTER_AUTO_DEBET',
-  'MASTER_JADWAL_KREDIT',
-  'MASTER_HARI_LIBUR',
-  'MASTER_KOLEKTIBILITAS',
-  'MASTER_PELUNASAN',
-  'MASTER_PRODUK',
-  'MASTER_COA',
+  'MASTER_OPERASIONAL',
+  'MASTER_PEMBUKUAN',
   'MASTER_TELLER',
   'MASTER_KREDIT',
 ]
@@ -154,31 +135,37 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   if (pathname === '/setting/penomoran' || pathname.startsWith('/setting/penomoran/')) {
     return 'SETTING_PENOMORAN'
   }
-  if (pathname === '/master/auto-debet' || pathname.startsWith('/master/auto-debet/')) {
-    return 'MASTER_AUTO_DEBET'
+  if (pathname === '/master/operasional' || pathname.startsWith('/master/operasional/')) {
+    return 'MASTER_OPERASIONAL'
   }
-  if (pathname === '/master/jadwal-kredit' || pathname.startsWith('/master/jadwal-kredit/')) {
-    return 'MASTER_JADWAL_KREDIT'
-  }
-  if (pathname === '/master/hari-libur' || pathname.startsWith('/master/hari-libur/')) {
-    return 'MASTER_HARI_LIBUR'
-  }
-  if (pathname === '/master/kolektibilitas' || pathname.startsWith('/master/kolektibilitas/')) {
-    return 'MASTER_KOLEKTIBILITAS'
-  }
-  if (pathname === '/master/pelunasan' || pathname.startsWith('/master/pelunasan/')) {
-    return 'MASTER_PELUNASAN'
-  }
-  if (pathname === '/master/produk' || pathname.startsWith('/master/produk/')) {
-    return 'MASTER_PRODUK'
-  }
-  if (pathname === '/master/coa' || pathname.startsWith('/master/coa/')) {
-    return 'MASTER_COA'
+  if (pathname === '/master/pembukuan' || pathname.startsWith('/master/pembukuan/')) {
+    return 'MASTER_PEMBUKUAN'
   }
   if (pathname === '/master/teller' || pathname.startsWith('/master/teller/')) {
     return 'MASTER_TELLER'
   }
   if (pathname === '/master/kredit' || pathname.startsWith('/master/kredit/')) {
+    return 'MASTER_KREDIT'
+  }
+  // Alias path lama → group menu (untuk redirect / deep-link sebelum Navigate)
+  if (pathname === '/master/hari-libur' || pathname.startsWith('/master/hari-libur/')) {
+    return 'MASTER_OPERASIONAL'
+  }
+  if (pathname === '/master/coa' || pathname.startsWith('/master/coa/')) {
+    return 'MASTER_PEMBUKUAN'
+  }
+  if (
+    pathname === '/master/auto-debet' ||
+    pathname.startsWith('/master/auto-debet/') ||
+    pathname === '/master/jadwal-kredit' ||
+    pathname.startsWith('/master/jadwal-kredit/') ||
+    pathname === '/master/kolektibilitas' ||
+    pathname.startsWith('/master/kolektibilitas/') ||
+    pathname === '/master/pelunasan' ||
+    pathname.startsWith('/master/pelunasan/') ||
+    pathname === '/master/produk' ||
+    pathname.startsWith('/master/produk/')
+  ) {
     return 'MASTER_KREDIT'
   }
   if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {

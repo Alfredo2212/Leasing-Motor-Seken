@@ -17,13 +17,8 @@ public final class MenuCodes {
   public static final String SETTING_LIMIT_USER = "SETTING_LIMIT_USER";
   public static final String SETTING_PENOMORAN = "SETTING_PENOMORAN";
 
-  public static final String MASTER_AUTO_DEBET = "MASTER_AUTO_DEBET";
-  public static final String MASTER_JADWAL_KREDIT = "MASTER_JADWAL_KREDIT";
-  public static final String MASTER_HARI_LIBUR = "MASTER_HARI_LIBUR";
-  public static final String MASTER_KOLEKTIBILITAS = "MASTER_KOLEKTIBILITAS";
-  public static final String MASTER_PELUNASAN = "MASTER_PELUNASAN";
-  public static final String MASTER_PRODUK = "MASTER_PRODUK";
-  public static final String MASTER_COA = "MASTER_COA";
+  public static final String MASTER_OPERASIONAL = "MASTER_OPERASIONAL";
+  public static final String MASTER_PEMBUKUAN = "MASTER_PEMBUKUAN";
   public static final String MASTER_TELLER = "MASTER_TELLER";
   public static final String MASTER_KREDIT = "MASTER_KREDIT";
 
@@ -60,13 +55,8 @@ public final class MenuCodes {
       SETTING_HAK,
       SETTING_LIMIT_USER,
       SETTING_PENOMORAN,
-      MASTER_AUTO_DEBET,
-      MASTER_JADWAL_KREDIT,
-      MASTER_HARI_LIBUR,
-      MASTER_KOLEKTIBILITAS,
-      MASTER_PELUNASAN,
-      MASTER_PRODUK,
-      MASTER_COA,
+      MASTER_OPERASIONAL,
+      MASTER_PEMBUKUAN,
       MASTER_TELLER,
       MASTER_KREDIT,
       TELLER_SETORAN,

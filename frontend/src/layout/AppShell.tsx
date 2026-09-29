@@ -52,25 +52,18 @@ function buildPrimaryMenu(
   }
 
   const masterChildren: MenuItem[] = []
-  if (can('MASTER_AUTO_DEBET')) {
-    masterChildren.push({ key: '/master/auto-debet', label: 'Auto Debet' })
+  if (can('MASTER_OPERASIONAL')) {
+    masterChildren.push({ key: '/master/operasional', label: 'Master Operasional' })
   }
-  if (can('MASTER_JADWAL_KREDIT')) {
-    masterChildren.push({ key: '/master/jadwal-kredit', label: 'Jadwal Kredit' })
+  if (can('MASTER_PEMBUKUAN')) {
+    masterChildren.push({ key: '/master/pembukuan', label: 'Master Pembukuan' })
   }
-  if (can('MASTER_HARI_LIBUR')) {
-    masterChildren.push({ key: '/master/hari-libur', label: 'Hari Libur' })
+  if (can('MASTER_TELLER')) {
+    masterChildren.push({ key: '/master/teller', label: 'Master Teller' })
   }
-  if (can('MASTER_KOLEKTIBILITAS')) {
-    masterChildren.push({ key: '/master/kolektibilitas', label: 'Kolektibilitas' })
+  if (can('MASTER_KREDIT')) {
+    masterChildren.push({ key: '/master/kredit', label: 'Master Kredit' })
   }
-  if (can('MASTER_PELUNASAN')) {
-    masterChildren.push({ key: '/master/pelunasan', label: 'Pelunasan Dipercepat' })
-  }
-  if (can('MASTER_PRODUK')) masterChildren.push({ key: '/master/produk', label: 'Produk' })
-  if (can('MASTER_COA')) masterChildren.push({ key: '/master/coa', label: 'Chart of Account' })
-  if (can('MASTER_TELLER')) masterChildren.push({ key: '/master/teller', label: 'COA Teller' })
-  if (can('MASTER_KREDIT')) masterChildren.push({ key: '/master/kredit', label: 'COA Biaya Kredit' })
 
   const tellerChildren: MenuItem[] = []
   if (can('TELLER_SETORAN')) tellerChildren.push({ key: '/teller/setoran', label: 'Setoran' })
@@ -288,6 +281,18 @@ export function AppShell() {
     }
     if (path.startsWith('/setting/penomoran')) {
       return '/setting/penomoran'
+    }
+    if (path.startsWith('/master/operasional')) {
+      return '/master/operasional'
+    }
+    if (path.startsWith('/master/pembukuan')) {
+      return '/master/pembukuan'
+    }
+    if (path.startsWith('/master/teller')) {
+      return '/master/teller'
+    }
+    if (path.startsWith('/master/kredit')) {
+      return '/master/kredit'
     }
     return path
   }, [location.pathname])

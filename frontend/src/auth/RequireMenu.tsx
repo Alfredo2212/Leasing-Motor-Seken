@@ -35,10 +35,10 @@ export function RequireMenu({ children }: { children: ReactNode }) {
     if (menuCode === 'SETTING_MENU' || menuCode === 'SETTING_HAK' || menuCode === 'SETTING_LIMIT_USER') {
       return hasMenu(user.menus, 'SETTING_USER', user.sa) || hasMenu(user.menus, menuCode, user.sa)
     }
-    // Alias Pembukuan COA → Master COA
-    if (menuCode === 'MASTER_COA') {
+    // Alias Pembukuan COA → Master Pembukuan (Chart of Accounts)
+    if (menuCode === 'MASTER_PEMBUKUAN') {
       return (
-        hasMenu(user.menus, 'MASTER_COA', user.sa) ||
+        hasMenu(user.menus, 'MASTER_PEMBUKUAN', user.sa) ||
         hasMenu(user.menus, 'PEMBUKUAN_COA', user.sa)
       )
     }

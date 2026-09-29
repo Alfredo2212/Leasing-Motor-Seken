@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button, Form, InputNumber, Select, Typography, message } from 'antd'
-import { ThunderboltOutlined } from '@ant-design/icons'
 import { getAutoDebet, updateAutoDebet } from '../../api/parameter'
-import { SettingPageLayout } from '../setting/SettingPageLayout'
 import styles from '../setting/SettingPage.module.css'
 
 const { Text } = Typography
@@ -48,40 +46,29 @@ export function AutoDebetPage() {
   }
 
   return (
-    <SettingPageLayout
-      crumbs={[
-        { label: 'Dashboard', to: '/' },
-        { label: 'Master', to: '/master' },
-        { label: 'Pengaturan Auto Debet' },
-      ]}
-      title="Pengaturan Auto Debet"
-      description="Thresh denda harian dan mode perhitungan denda otomatis"
-      icon={<ThunderboltOutlined />}
-    >
-      <div className={`${styles.panel} ${styles.panelNarrow}`}>
-        <Form form={form} layout="vertical" disabled={loading}>
-          <Form.Item
-            name="threshDendaPct"
-            label="% Thresh denda (per hari)"
-            rules={[{ required: true, message: 'Thresh denda wajib diisi' }]}
-          >
-            <InputNumber min={0} step={0.1} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item
-            name="modeDenda"
-            label="Mode denda"
-            rules={[{ required: true, message: 'Mode denda wajib diisi' }]}
-          >
-            <Select options={MODE_DENDA} />
-          </Form.Item>
-          <Text type="secondary">Urutan pemotongan P/B/D diatur di Pengaturan Kolektibilitas.</Text>
-          <div style={{ marginTop: 16 }}>
-            <Button type="primary" loading={saving} onClick={() => void onSave()}>
-              Simpan
-            </Button>
-          </div>
-        </Form>
-      </div>
-    </SettingPageLayout>
+    <div className={`${styles.panel} ${styles.panelNarrow}`}>
+      <Form form={form} layout="vertical" disabled={loading}>
+        <Form.Item
+          name="threshDendaPct"
+          label="% Thresh denda (per hari)"
+          rules={[{ required: true, message: 'Thresh denda wajib diisi' }]}
+        >
+          <InputNumber min={0} step={0.1} style={{ width: '100%' }} />
+        </Form.Item>
+        <Form.Item
+          name="modeDenda"
+          label="Mode denda"
+          rules={[{ required: true, message: 'Mode denda wajib diisi' }]}
+        >
+          <Select options={MODE_DENDA} />
+        </Form.Item>
+        <Text type="secondary">Urutan pemotongan P/B/D diatur di Pengaturan Kolektibilitas.</Text>
+        <div style={{ marginTop: 16 }}>
+          <Button type="primary" loading={saving} onClick={() => void onSave()}>
+            Simpan
+          </Button>
+        </div>
+      </Form>
+    </div>
   )
 }
