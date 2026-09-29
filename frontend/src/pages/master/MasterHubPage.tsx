@@ -3,13 +3,7 @@ import {
   ArrowRightOutlined,
   BankOutlined,
   CalendarOutlined,
-  ClockCircleOutlined,
-  ClusterOutlined,
   InfoCircleOutlined,
-  PercentageOutlined,
-  AppstoreOutlined,
-  ScheduleOutlined,
-  ThunderboltOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
@@ -49,84 +43,39 @@ export function MasterHubPage() {
     () =>
       [
         {
-          key: 'auto-debet',
-          path: '/master/auto-debet',
-          title: 'Pengaturan Auto Debet',
-          description: 'Thresh denda harian dan mode perhitungan denda otomatis.',
-          icon: <ThunderboltOutlined />,
-          tone: 'amber' as const,
-          visible: can('MASTER_AUTO_DEBET'),
-        },
-        {
-          key: 'jadwal-kredit',
-          path: '/master/jadwal-kredit',
-          title: 'Pengaturan Jadwal Kredit',
-          description: 'Mode JTO dan cara hitung tunggakan terhadap hari libur.',
-          icon: <ScheduleOutlined />,
-          tone: 'blue' as const,
-          visible: can('MASTER_JADWAL_KREDIT'),
-        },
-        {
-          key: 'hari-libur',
-          path: '/master/hari-libur',
-          title: 'Pengaturan Hari Libur',
-          description: 'Libur mingguan, tanggal libur tambahan, dan override hari masuk.',
+          key: 'operasional',
+          path: '/master/operasional',
+          title: 'Master Operasional',
+          description: 'Hari libur, kalender kerja, dan parameter operasional.',
           icon: <CalendarOutlined />,
           tone: 'teal' as const,
-          visible: can('MASTER_HARI_LIBUR'),
+          visible: can('MASTER_OPERASIONAL'),
         },
         {
-          key: 'kolektibilitas',
-          path: '/master/kolektibilitas',
-          title: 'Pengaturan Kolektibilitas',
-          description: 'Band hari KOL1–5, persen PPKA, dan urutan pemotongan P/B/D.',
-          icon: <ClusterOutlined />,
-          tone: 'indigo' as const,
-          visible: can('MASTER_KOLEKTIBILITAS'),
-        },
-        {
-          key: 'pelunasan',
-          path: '/master/pelunasan',
-          title: 'Pengaturan Pelunasan Dipercepat',
-          description: 'Mode bunga dan penalty default untuk pelunasan dipercepat.',
-          icon: <PercentageOutlined />,
-          tone: 'slate' as const,
-          visible: can('MASTER_PELUNASAN'),
-        },
-        {
-          key: 'produk',
-          path: '/master/produk',
-          title: 'Produk',
-          description: 'Kelola daftar produk pembiayaan yang tersedia di sistem.',
-          icon: <AppstoreOutlined />,
-          tone: 'blue' as const,
-          visible: can('MASTER_PRODUK'),
-        },
-        {
-          key: 'coa',
-          path: '/master/coa',
-          title: 'Chart of Account',
-          description: 'Susun struktur akun buku besar hingga level leaf.',
+          key: 'pembukuan',
+          path: '/master/pembukuan',
+          title: 'Master Pembukuan',
+          description: 'Chart of Accounts dan struktur akun buku besar.',
           icon: <BankOutlined />,
           tone: 'indigo' as const,
-          visible: can('MASTER_COA'),
+          visible: can('MASTER_PEMBUKUAN'),
         },
         {
           key: 'teller',
           path: '/master/teller',
-          title: 'COA Teller',
-          description: 'Mapping COA setoran/reversal per user teller.',
+          title: 'Master Teller',
+          description: 'Mapping COA setoran, penarikan, dan pemindahbukuan per user teller.',
           icon: <WalletOutlined />,
-          tone: 'teal' as const,
+          tone: 'amber' as const,
           visible: can('MASTER_TELLER'),
         },
         {
           key: 'kredit',
           path: '/master/kredit',
-          title: 'COA Biaya Kredit',
-          description: 'Mapping COA PPKA dan jenis biaya kredit.',
-          icon: <ClockCircleOutlined />,
-          tone: 'amber' as const,
+          title: 'Master Kredit',
+          description: 'Produk, auto debet, jadwal, kolektibilitas, pelunasan, dan biaya kredit.',
+          icon: <ApartmentOutlined />,
+          tone: 'blue' as const,
           visible: can('MASTER_KREDIT'),
         },
       ].filter((c) => c.visible),
@@ -137,7 +86,7 @@ export function MasterHubPage() {
     <SettingPageLayout
       crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Master' }]}
       title="Master"
-      description="Kelola parameter kredit, produk, dan mapping akun sesuai kebutuhan perusahaan"
+      description="Kelola data master operasional, pembukuan, teller, dan kredit"
       icon={<ApartmentOutlined />}
     >
       <div className={styles.grid}>
@@ -169,10 +118,11 @@ export function MasterHubPage() {
           </p>
           <ul className={styles.infoMeta}>
             <li>
-              Akses diberikan <strong>per kartu / menu</strong>
+              Akses diberikan <strong>per grup Master</strong> (Operasional, Pembukuan, Teller,
+              Kredit)
             </li>
             <li>
-              Parent <strong>Master</strong> muncul jika minimal satu kartu aktif
+              Parent <strong>Master</strong> muncul jika minimal satu grup aktif
             </li>
           </ul>
         </div>

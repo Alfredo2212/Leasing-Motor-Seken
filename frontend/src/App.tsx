@@ -22,6 +22,12 @@ import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
 import { HariLiburPage } from './pages/master/HariLiburPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
 import { PelunasanPage } from './pages/master/PelunasanPage'
+import {
+  MasterKreditLayout,
+  MasterOperasionalLayout,
+  MasterPembukuanLayout,
+  MasterTellerLayout,
+} from './pages/master/MasterGroupPages'
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { UserHakPage } from './pages/setting/UserHakPage'
 import { UserLimitPage } from './pages/setting/UserLimitPage'
@@ -130,77 +136,64 @@ function App() {
                 }
               />
               <Route
-                path="/master/auto-debet"
+                path="/master/operasional"
                 element={
                   <RequireMenu>
-                    <AutoDebetPage />
+                    <MasterOperasionalLayout />
                   </RequireMenu>
                 }
-              />
+              >
+                <Route index element={<Navigate to="hari-libur" replace />} />
+                <Route path="hari-libur" element={<HariLiburPage />} />
+              </Route>
               <Route
-                path="/master/jadwal-kredit"
+                path="/master/pembukuan"
                 element={
                   <RequireMenu>
-                    <JadwalKreditPage />
+                    <MasterPembukuanLayout />
                   </RequireMenu>
                 }
-              />
-              <Route
-                path="/master/hari-libur"
-                element={
-                  <RequireMenu>
-                    <HariLiburPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/master/kolektibilitas"
-                element={
-                  <RequireMenu>
-                    <KolektibilitasPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/master/pelunasan"
-                element={
-                  <RequireMenu>
-                    <PelunasanPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/master/produk"
-                element={
-                  <RequireMenu>
-                    <ProdukPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/master/coa"
-                element={
-                  <RequireMenu>
-                    <CoaPage />
-                  </RequireMenu>
-                }
-              />
+              >
+                <Route index element={<Navigate to="coa" replace />} />
+                <Route path="coa" element={<CoaPage />} />
+              </Route>
               <Route
                 path="/master/teller"
                 element={
                   <RequireMenu>
-                    <MasterTellerPage />
+                    <MasterTellerLayout />
                   </RequireMenu>
                 }
-              />
+              >
+                <Route index element={<Navigate to="setoran" replace />} />
+                <Route path="setoran" element={<MasterTellerPage />} />
+                <Route path="penarikan" element={<MasterTellerPage />} />
+                <Route path="pemindahbukuan" element={<MasterTellerPage />} />
+                <Route path="coa" element={<Navigate to="/master/teller/setoran" replace />} />
+              </Route>
               <Route
                 path="/master/kredit"
                 element={
                   <RequireMenu>
-                    <MasterKreditPage />
+                    <MasterKreditLayout />
                   </RequireMenu>
                 }
-              />
+              >
+                <Route index element={<Navigate to="produk" replace />} />
+                <Route path="produk" element={<ProdukPage />} />
+                <Route path="auto-debet" element={<AutoDebetPage />} />
+                <Route path="jadwal-kredit" element={<JadwalKreditPage />} />
+                <Route path="kolektibilitas" element={<KolektibilitasPage />} />
+                <Route path="pelunasan" element={<PelunasanPage />} />
+                <Route path="biaya" element={<MasterKreditPage />} />
+              </Route>
+              <Route path="/master/hari-libur" element={<Navigate to="/master/operasional/hari-libur" replace />} />
+              <Route path="/master/coa" element={<Navigate to="/master/pembukuan/coa" replace />} />
+              <Route path="/master/auto-debet" element={<Navigate to="/master/kredit/auto-debet" replace />} />
+              <Route path="/master/jadwal-kredit" element={<Navigate to="/master/kredit/jadwal-kredit" replace />} />
+              <Route path="/master/kolektibilitas" element={<Navigate to="/master/kredit/kolektibilitas" replace />} />
+              <Route path="/master/pelunasan" element={<Navigate to="/master/kredit/pelunasan" replace />} />
+              <Route path="/master/produk" element={<Navigate to="/master/kredit/produk" replace />} />
               <Route path="/master/parameter" element={<Navigate to="/master" replace />} />
               <Route path="/master/pusat" element={<Navigate to="/master" replace />} />
               <Route path="/master/bank-kas" element={<Navigate to="/master" replace />} />

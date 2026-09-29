@@ -1,0 +1,22 @@
+.tabsWrap {
+  margin: -4px 0 4px;
+}
+
+.tabsWrap :global(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+
+.tabsWrap :global(.ant-tabs-tab) {
+  padding: 10px 4px;
+  font-weight: 600;
+}
+
+.tabsWrap :global(.ant-tabs-ink-bar) {
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--mk-primary, #1967d2);
+}
+
+.outlet {
+  margin-top: 4px;
+}
