@@ -1,9 +1,15 @@
+import { ConfigProvider } from 'antd'
+import idID from 'antd/locale/id_ID'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import './styles/global.css'
+import { motokreditTheme } from './theme/motokreditTheme'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ConfigProvider locale={idID} theme={motokreditTheme}>
+      <App />
+    </ConfigProvider>
   </StrictMode>,
 )
