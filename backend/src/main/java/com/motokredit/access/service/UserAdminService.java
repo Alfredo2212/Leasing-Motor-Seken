@@ -4,14 +4,19 @@ import com.motokredit.access.web.dto.CreateUserRequest;
 import com.motokredit.access.web.dto.UpdateUserRequest;
 import com.motokredit.access.web.dto.UserDetailResponse;
 import com.motokredit.access.web.dto.UserLimitsDto;
+import com.motokredit.auth.domain.AccountStatus;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class UserAdminService {
@@ -20,21 +25,33 @@ public class UserAdminService {
   private final MenuAccessService menuAccessService;
   private final HakLimitService hakLimitService;
   private final PasswordEncoder passwordEncoder;
+  private final UserAvatarStorageService avatarStorageService;
 
   public UserAdminService(
       UserAccountRepository userAccountRepository,
       MenuAccessService menuAccessService,
       HakLimitService hakLimitService,
-      PasswordEncoder passwordEncoder) {
+      PasswordEncoder passwordEncoder,
+      UserAvatarStorageService avatarStorageService) {
     this.userAccountRepository = userAccountRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
     this.passwordEncoder = passwordEncoder;
+    this.avatarStorageService = avatarStorageService;
   }
 
   @Transactional(readOnly = true)
-  public List<UserDetailResponse> listUsers() {
+  public List<UserDetailResponse> listUsers(String q, String roleLabel, String accountStatus) {
+    String query = normalize(q);
+    String role = normalize(roleLabel);
+    String status = normalize(accountStatus);
+
     return userAccountRepository.findAll().stream()
+        .filter(user -> matchesQuery(user, query))
+        .filter(user -> role == null || role.equalsIgnoreCase(nullSafe(user.getRoleLabel())))
+        .filter(user -> status == null || status.equalsIgnoreCase(user.getAccountStatus().name()))
+        .sorted(Comparator.comparing(UserAccount::getFullName, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(UserAccount::getUsername, String.CASE_INSENSITIVE_ORDER))
         .map(this::toDetail)
         .toList();
   }
@@ -44,6 +61,12 @@ public class UserAdminService {
     return toDetail(findUser(id));
   }
 
+  @Transactional(readOnly = true)
+  public String getAvatarPath(Long id) {
+    UserAccount user = findUser(id);
+    return user.getAvatarPath();
+  }
+
   @Transactional
   public UserDetailResponse createUser(CreateUserRequest request) {
     String username = request.username().trim();
@@ -51,18 +74,24 @@ public class UserAdminService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Username sudah dipakai");
     }
 
+    String nik = blankToNull(request.nik());
+    if (nik != null) {
+      ensureNikUnique(nik, null);
+    }
+
     UserAccount user = new UserAccount();
     user.setUsername(username);
     user.setFullName(request.fullName().trim());
     user.setPasswordHash(passwordEncoder.encode(request.password()));
-    user.setActive(request.active() == null || request.active());
     user.setSa(false);
+    applyProfileFields(user, request.nik(), request.email(), request.phone(), request.jabatan(),
+        request.departemen(), request.roleLabel(), request.accountStatus(), request.accessStartAt(),
+        request.accessEndAt(), request.notes());
 
     UserAccount saved = userAccountRepository.save(user);
     if (request.menuCodes() != null && !request.menuCodes().isEmpty()) {
       menuAccessService.replaceMenus(saved.getId(), request.menuCodes());
     }
-    // Pastikan row limits ada (nilai null = kosong)
     hakLimitService.upsertLimits(saved.getId(), null, null);
     return toDetail(saved);
   }
@@ -70,11 +99,11 @@ public class UserAdminService {
   @Transactional
   public UserDetailResponse updateUser(Long id, UpdateUserRequest request) {
     UserAccount user = findUser(id);
+    AccountStatus nextStatus = resolveStatus(request.accountStatus(), user);
 
-    // Phase 1.3.3 — SA tidak boleh dinonaktifkan
-    if (user.isSa() && Boolean.FALSE.equals(request.active())) {
+    if (user.isSa() && nextStatus != AccountStatus.ACTIVE) {
       throw new ApiException(HttpStatus.BAD_REQUEST,
-          "User Security Administrator tidak boleh dinonaktifkan");
+          "User Security Administrator tidak boleh dinonaktifkan atau dikunci");
     }
 
     String username = request.username().trim();
@@ -84,21 +113,64 @@ public class UserAdminService {
       }
     });
 
+    String nik = blankToNull(request.nik());
+    if (nik != null) {
+      ensureNikUnique(nik, id);
+    }
+
     user.setUsername(username);
     user.setFullName(request.fullName().trim());
-    user.setActive(Boolean.TRUE.equals(request.active()));
     if (request.password() != null && !request.password().isBlank()) {
       user.setPasswordHash(passwordEncoder.encode(request.password()));
     }
+    applyProfileFields(user, request.nik(), request.email(), request.phone(), request.jabatan(),
+        request.departemen(), request.roleLabel(), request.accountStatus(), request.accessStartAt(),
+        request.accessEndAt(), request.notes());
     user.touchUpdatedAt();
 
     return toDetail(userAccountRepository.save(user));
   }
 
   @Transactional
+  public UserDetailResponse updateStatus(Long id, String accountStatus) {
+    UserAccount user = findUser(id);
+    AccountStatus next = AccountStatus.fromString(accountStatus);
+
+    if (user.isSa() && next != AccountStatus.ACTIVE) {
+      throw new ApiException(HttpStatus.BAD_REQUEST,
+          "User Security Administrator tidak boleh dinonaktifkan atau dikunci");
+    }
+
+    user.setAccountStatus(next);
+    user.touchUpdatedAt();
+    return toDetail(userAccountRepository.save(user));
+  }
+
+  @Transactional
+  public UserDetailResponse uploadAvatar(Long id, MultipartFile file) {
+    UserAccount user = findUser(id);
+    String oldPath = user.getAvatarPath();
+    String newPath = avatarStorageService.storeAvatar(user.getId(), file);
+    user.setAvatarPath(newPath);
+    user.touchUpdatedAt();
+    UserAccount saved = userAccountRepository.save(user);
+    if (oldPath != null && !oldPath.equals(newPath)) {
+      avatarStorageService.deleteAvatarFile(oldPath);
+    }
+    return toDetail(saved);
+  }
+
+  @Transactional
+  public void recordLastLogin(Long userId) {
+    userAccountRepository.findById(userId).ifPresent(user -> {
+      user.setLastLoginAt(java.time.Instant.now());
+      userAccountRepository.save(user);
+    });
+  }
+
+  @Transactional
   public UserDetailResponse replaceMenus(Long id, List<String> menuCodes) {
     UserAccount user = findUser(id);
-    // Phase 1.3.3 — jangan cabut semua menu SA secara tidak sengaja
     if (user.isSa() && (menuCodes == null || menuCodes.isEmpty())) {
       throw new ApiException(HttpStatus.BAD_REQUEST,
           "Menu Security Administrator tidak boleh dikosongkan");
@@ -135,9 +207,103 @@ public class UserAdminService {
         user.getFullName(),
         user.isSa(),
         user.isActive(),
+        user.getAccountStatus().name(),
+        user.getNik(),
+        user.getEmail(),
+        user.getPhone(),
+        user.getJabatan(),
+        user.getDepartemen(),
+        user.getRoleLabel(),
+        user.getAccessStartAt(),
+        user.getAccessEndAt(),
+        user.getLastLoginAt(),
+        user.getNotes(),
+        user.getAvatarPath() != null && !user.getAvatarPath().isBlank(),
         menuAccessService.resolveMenus(user),
         hakLimitService.resolveHak(user),
         hakLimitService.resolveLimits(user.getId()));
+  }
+
+  private void applyProfileFields(
+      UserAccount user,
+      String nik,
+      String email,
+      String phone,
+      String jabatan,
+      String departemen,
+      String roleLabel,
+      String accountStatus,
+      LocalDate accessStartAt,
+      LocalDate accessEndAt,
+      String notes) {
+    user.setNik(blankToNull(nik));
+    user.setEmail(blankToNull(email));
+    user.setPhone(blankToNull(phone));
+    user.setJabatan(blankToNull(jabatan));
+    user.setDepartemen(blankToNull(departemen));
+    user.setRoleLabel(blankToNull(roleLabel));
+    user.setAccountStatus(resolveStatus(accountStatus, user));
+    user.setAccessStartAt(accessStartAt);
+    user.setAccessEndAt(accessEndAt);
+    user.setNotes(blankToNull(notes));
+  }
+
+  private AccountStatus resolveStatus(String accountStatus, UserAccount user) {
+    if (user.isSa()) {
+      return AccountStatus.ACTIVE;
+    }
+    if (accountStatus == null || accountStatus.isBlank()) {
+      return user.getAccountStatus() == null ? AccountStatus.ACTIVE : user.getAccountStatus();
+    }
+    return AccountStatus.fromString(accountStatus);
+  }
+
+  private void ensureNikUnique(String nik, Long excludeId) {
+    userAccountRepository.findByNik(nik).ifPresent(existing -> {
+      if (excludeId == null || !existing.getId().equals(excludeId)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "NIK sudah terdaftar");
+      }
+    });
+  }
+
+  private boolean matchesQuery(UserAccount user, String query) {
+    if (query == null) {
+      return true;
+    }
+    String q = query.toLowerCase(Locale.ROOT);
+    return contains(user.getFullName(), q)
+        || contains(user.getUsername(), q)
+        || contains(user.getEmail(), q)
+        || contains(user.getNik(), q)
+        || contains(user.getPhone(), q)
+        || contains(user.getRoleLabel(), q);
+  }
+
+  private static boolean contains(String value, String q) {
+    return value != null && value.toLowerCase(Locale.ROOT).contains(q);
+  }
+
+  private static String blankToNull(String value) {
+    if (value == null) {
+      return null;
+    }
+    String trimmed = value.trim();
+    return trimmed.isEmpty() ? null : trimmed;
+  }
+
+  private static String normalize(String value) {
+    String trimmed = blankToNull(value);
+    if (trimmed == null) {
+      return null;
+    }
+    if ("ALL".equalsIgnoreCase(trimmed) || "SEMUA".equalsIgnoreCase(trimmed)) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  private static String nullSafe(String value) {
+    return value == null ? "" : value;
   }
 
   private UserAccount findUser(Long id) {

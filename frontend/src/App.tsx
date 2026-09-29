@@ -26,7 +26,7 @@ import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { UserHakPage } from './pages/setting/UserHakPage'
 import { UserLimitPage } from './pages/setting/UserLimitPage'
 import { UserMenuPage } from './pages/setting/UserMenuPage'
-import { UserProfilPage } from './pages/setting/UserProfilPage'
+import { PenggunaAksesPage } from './pages/setting/PenggunaAksesPage'
 import { UsersListPage } from './pages/setting/UsersListPage'
 import { StubPage } from './pages/StubPage'
 import { TellerSetoranPage } from './pages/TellerSetoranPage'
@@ -59,26 +59,12 @@ function App() {
                 path="/setting/users"
                 element={
                   <RequireMenu>
-                    <UsersListPage section="profil" />
+                    <PenggunaAksesPage />
                   </RequireMenu>
                 }
               />
-              <Route
-                path="/setting/users/baru"
-                element={
-                  <RequireMenu>
-                    <UserProfilPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/setting/users/:id"
-                element={
-                  <RequireMenu>
-                    <UserProfilPage />
-                  </RequireMenu>
-                }
-              />
+              <Route path="/setting/users/baru" element={<Navigate to="/setting/users" replace />} />
+              <Route path="/setting/users/:id" element={<Navigate to="/setting/users" replace />} />
               <Route
                 path="/setting/menu"
                 element={

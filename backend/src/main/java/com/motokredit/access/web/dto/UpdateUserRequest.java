@@ -1,8 +1,8 @@
 package com.motokredit.access.web.dto;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 
 public record UpdateUserRequest(
     @NotBlank(message = "Username wajib diisi")
@@ -16,7 +16,30 @@ public record UpdateUserRequest(
     @Size(min = 6, max = 100, message = "Password minimal 6 karakter")
     String password,
 
-    @NotNull(message = "Status aktif wajib diisi")
-    Boolean active
+    @Size(max = 32, message = "NIK maksimal 32 karakter")
+    String nik,
+
+    @Size(max = 128, message = "Email maksimal 128 karakter")
+    String email,
+
+    @Size(max = 32, message = "No. HP maksimal 32 karakter")
+    String phone,
+
+    @Size(max = 128, message = "Jabatan maksimal 128 karakter")
+    String jabatan,
+
+    @Size(max = 128, message = "Departemen maksimal 128 karakter")
+    String departemen,
+
+    @Size(max = 128, message = "Role maksimal 128 karakter")
+    String roleLabel,
+
+    @Size(max = 16, message = "Status tidak valid")
+    String accountStatus,
+
+    LocalDate accessStartAt,
+    LocalDate accessEndAt,
+
+    String notes
 ) {
 }

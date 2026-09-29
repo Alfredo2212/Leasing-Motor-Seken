@@ -42,7 +42,7 @@ export type MenuDef = {
 
 /** Katalog assignable — DASHBOARD tidak perlu di checklist. */
 export const MENU_CATALOG: MenuDef[] = [
-  { code: 'SETTING_USER', path: '/setting/users', label: 'Setting / Pengguna' },
+  { code: 'SETTING_USER', path: '/setting/users', label: 'Setting / Pengguna & Akses' },
   { code: 'SETTING_MENU', path: '/setting/menu', label: 'Setting / Aktifkan Menu' },
   { code: 'SETTING_HAK', path: '/setting/hak', label: 'Setting / Hak Otorisasi' },
   { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit Teller' },

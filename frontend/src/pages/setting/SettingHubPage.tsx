@@ -48,8 +48,9 @@ export function SettingHubPage() {
         {
           key: 'users',
           path: '/setting/users',
-          title: 'Pengguna',
-          description: 'Kelola akun user, profil, status aktif, dan Security Administrator.',
+          title: 'Pengguna & Akses',
+          description:
+            'Kelola pengguna sistem, profil, status akun, dan informasi login.',
           icon: <TeamOutlined />,
           tone: 'blue' as const,
           visible: canUser,

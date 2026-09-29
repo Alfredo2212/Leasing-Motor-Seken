@@ -4,6 +4,8 @@ type MessageBody = {
   message?: string
 }
 
+export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED'
+
 export type UserLimits = {
   limitTeller: number | null
   limitReversal: number | null
@@ -15,9 +17,43 @@ export type UserDetail = {
   fullName: string
   sa: boolean
   active: boolean
+  accountStatus: AccountStatus
+  nik: string | null
+  email: string | null
+  phone: string | null
+  jabatan: string | null
+  departemen: string | null
+  roleLabel: string | null
+  accessStartAt: string | null
+  accessEndAt: string | null
+  lastLoginAt: string | null
+  notes: string | null
+  hasAvatar: boolean
   menus: string[]
   hakOtorisasi: string[]
   limits: UserLimits
+}
+
+export type UserProfilePayload = {
+  username: string
+  fullName: string
+  password?: string
+  nik?: string | null
+  email?: string | null
+  phone?: string | null
+  jabatan?: string | null
+  departemen?: string | null
+  roleLabel?: string | null
+  accountStatus?: AccountStatus
+  accessStartAt?: string | null
+  accessEndAt?: string | null
+  notes?: string | null
+}
+
+export type UserListFilters = {
+  q?: string
+  role?: string
+  status?: AccountStatus | 'ALL'
 }
 
 export type MenuCatalogItem = {
@@ -46,11 +82,20 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-export async function listUsers(): Promise<UserDetail[]> {
-  const response = await fetch('/api/users', { credentials: 'include' })
+function buildQuery(filters?: UserListFilters): string {
+  const params = new URLSearchParams()
+  if (filters?.q?.trim()) params.set('q', filters.q.trim())
+  if (filters?.role?.trim() && filters.role !== 'ALL') params.set('role', filters.role.trim())
+  if (filters?.status && filters.status !== 'ALL') params.set('status', filters.status)
+  const qs = params.toString()
+  return qs ? `?${qs}` : ''
+}
+
+export async function listUsers(filters?: UserListFilters): Promise<UserDetail[]> {
+  const response = await fetch(`/api/users${buildQuery(filters)}`, { credentials: 'include' })
   if (!response.ok) {
     const body = await parseJsonSafe(response)
-    throw new Error((body.message as string) ?? 'Gagal memuat user')
+    throw new Error((body.message as string) ?? 'Gagal memuat pengguna')
   }
   return (await response.json()) as UserDetail[]
 }
@@ -59,21 +104,65 @@ export async function getUser(id: number): Promise<UserDetail> {
   return api<UserDetail>(`/api/users/${id}`)
 }
 
-export async function createUser(payload: {
-  username: string
-  password: string
-  fullName: string
-  active?: boolean
-  menuCodes?: string[]
-}): Promise<{ message: string; user: UserDetail }> {
+export async function createUser(payload: UserProfilePayload & { password: string }): Promise<{
+  message: string
+  user: UserDetail
+}> {
   return api('/api/users', { method: 'POST', body: JSON.stringify(payload) })
 }
 
 export async function updateUser(
   id: number,
-  payload: { username: string; fullName: string; password?: string; active: boolean },
+  payload: UserProfilePayload,
 ): Promise<{ message: string; user: UserDetail }> {
   return api(`/api/users/${id}`, { method: 'PUT', body: JSON.stringify(payload) })
+}
+
+export async function updateUserStatus(
+  id: number,
+  accountStatus: AccountStatus,
+): Promise<{ message: string; user: UserDetail }> {
+  return api(`/api/users/${id}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ accountStatus }),
+  })
+}
+
+export async function uploadUserAvatar(
+  id: number,
+  file: File,
+): Promise<{ message: string; user: UserDetail }> {
+  const form = new FormData()
+  form.append('avatar', file)
+  const response = await fetch(`/api/users/${id}/avatar`, {
+    method: 'POST',
+    credentials: 'include',
+    body: form,
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mengunggah foto profil')
+  }
+  return body as { message: string; user: UserDetail }
+}
+
+export function userAvatarUrl(id: number, cacheBust?: number): string {
+  const qs = cacheBust != null ? `?t=${cacheBust}` : ''
+  return `/api/users/${id}/avatar${qs}`
+}
+
+export async function exportUsers(format: 'xlsx' | 'pdf', filters?: UserListFilters): Promise<Blob> {
+  const params = new URLSearchParams()
+  params.set('format', format)
+  if (filters?.q?.trim()) params.set('q', filters.q.trim())
+  if (filters?.role?.trim() && filters.role !== 'ALL') params.set('role', filters.role.trim())
+  if (filters?.status && filters.status !== 'ALL') params.set('status', filters.status)
+  const response = await fetch(`/api/users/export?${params.toString()}`, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal mengekspor data pengguna')
+  }
+  return response.blob()
 }
 
 export async function replaceUserMenus(

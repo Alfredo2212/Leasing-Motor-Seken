@@ -42,7 +42,7 @@ function buildPrimaryMenu(
 
   const settingChildren: MenuItem[] = []
   if (can('SETTING_USER')) {
-    settingChildren.push({ key: '/setting/users', label: 'Pengguna' })
+    settingChildren.push({ key: '/setting/users', label: 'Pengguna & Akses' })
     settingChildren.push({ key: '/setting/menu', label: 'Aktifkan Menu' })
     settingChildren.push({ key: '/setting/hak', label: 'Hak Otorisasi' })
     settingChildren.push({ key: '/setting/limit', label: 'Limit Teller' })

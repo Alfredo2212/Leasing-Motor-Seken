@@ -2,6 +2,7 @@ package com.motokredit.auth.web;
 
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.access.service.UserAdminService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.web.dto.AuthResponse;
@@ -17,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,16 +40,19 @@ public class AuthController {
   private final SecurityContextRepository securityContextRepository;
   private final MenuAccessService menuAccessService;
   private final HakLimitService hakLimitService;
+  private final UserAdminService userAdminService;
 
   public AuthController(
       AuthenticationManager authenticationManager,
       SecurityContextRepository securityContextRepository,
       MenuAccessService menuAccessService,
-      HakLimitService hakLimitService) {
+      HakLimitService hakLimitService,
+      UserAdminService userAdminService) {
     this.authenticationManager = authenticationManager;
     this.securityContextRepository = securityContextRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
+    this.userAdminService = userAdminService;
   }
 
   @PostMapping("/auth/login")
@@ -65,10 +70,14 @@ public class AuthController {
       securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
       AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
+      userAdminService.recordLastLogin(principal.getUser().getId());
       return ResponseEntity.ok(new AuthResponse("Login berhasil", toUserResponse(principal.getUser())));
     } catch (BadCredentialsException ex) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(new MessageResponse("Username atau password salah"));
+    } catch (LockedException ex) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(new MessageResponse("Akun terkunci"));
     } catch (DisabledException ex) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(new MessageResponse("Akun tidak aktif"));

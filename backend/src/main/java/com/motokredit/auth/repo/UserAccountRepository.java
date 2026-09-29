@@ -11,6 +11,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
   Optional<UserAccount> findByUsername(String username);
 
+  Optional<UserAccount> findByNik(String nik);
+
   /**
    * User aktif yang punya HAK jenis tertentu, atau SA (implisit semua HAK).
    * Tanpa filter limit — untuk DROPPING_KREDIT / OTOR_PELUNASAN_DIPERCEPAT.

@@ -1,5 +1,6 @@
 package com.motokredit.auth.security;
 
+import com.motokredit.auth.domain.AccountStatus;
 import com.motokredit.auth.domain.UserAccount;
 import java.util.Collection;
 import java.util.List;
@@ -44,7 +45,7 @@ public class AppUserDetails implements UserDetails {
 
   @Override
   public boolean isAccountNonLocked() {
-    return true;
+    return user.getAccountStatus() != AccountStatus.LOCKED;
   }
 
   @Override
@@ -54,6 +55,6 @@ public class AppUserDetails implements UserDetails {
 
   @Override
   public boolean isEnabled() {
-    return user.isActive();
+    return user.getAccountStatus() == AccountStatus.ACTIVE;
   }
 }

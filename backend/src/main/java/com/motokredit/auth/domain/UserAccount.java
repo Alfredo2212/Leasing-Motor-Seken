@@ -2,11 +2,14 @@ package com.motokredit.auth.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "users")
@@ -30,6 +33,43 @@ public class UserAccount {
 
   @Column(name = "is_sa", nullable = false)
   private boolean sa = false;
+
+  @Column(length = 32)
+  private String nik;
+
+  @Column(length = 128)
+  private String email;
+
+  @Column(length = 32)
+  private String phone;
+
+  @Column(length = 128)
+  private String jabatan;
+
+  @Column(length = 128)
+  private String departemen;
+
+  @Column(name = "role_label", length = 128)
+  private String roleLabel;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "account_status", nullable = false, length = 16)
+  private AccountStatus accountStatus = AccountStatus.ACTIVE;
+
+  @Column(name = "access_start_at")
+  private LocalDate accessStartAt;
+
+  @Column(name = "access_end_at")
+  private LocalDate accessEndAt;
+
+  @Column(name = "last_login_at")
+  private Instant lastLoginAt;
+
+  @Column(columnDefinition = "TEXT")
+  private String notes;
+
+  @Column(name = "avatar_path", length = 512)
+  private String avatarPath;
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
@@ -79,6 +119,103 @@ public class UserAccount {
 
   public void setSa(boolean sa) {
     this.sa = sa;
+  }
+
+  public String getNik() {
+    return nik;
+  }
+
+  public void setNik(String nik) {
+    this.nik = nik;
+  }
+
+  public String getEmail() {
+    return email;
+  }
+
+  public void setEmail(String email) {
+    this.email = email;
+  }
+
+  public String getPhone() {
+    return phone;
+  }
+
+  public void setPhone(String phone) {
+    this.phone = phone;
+  }
+
+  public String getJabatan() {
+    return jabatan;
+  }
+
+  public void setJabatan(String jabatan) {
+    this.jabatan = jabatan;
+  }
+
+  public String getDepartemen() {
+    return departemen;
+  }
+
+  public void setDepartemen(String departemen) {
+    this.departemen = departemen;
+  }
+
+  public String getRoleLabel() {
+    return roleLabel;
+  }
+
+  public void setRoleLabel(String roleLabel) {
+    this.roleLabel = roleLabel;
+  }
+
+  public AccountStatus getAccountStatus() {
+    return accountStatus;
+  }
+
+  public void setAccountStatus(AccountStatus accountStatus) {
+    this.accountStatus = accountStatus == null ? AccountStatus.ACTIVE : accountStatus;
+    this.active = this.accountStatus == AccountStatus.ACTIVE;
+  }
+
+  public LocalDate getAccessStartAt() {
+    return accessStartAt;
+  }
+
+  public void setAccessStartAt(LocalDate accessStartAt) {
+    this.accessStartAt = accessStartAt;
+  }
+
+  public LocalDate getAccessEndAt() {
+    return accessEndAt;
+  }
+
+  public void setAccessEndAt(LocalDate accessEndAt) {
+    this.accessEndAt = accessEndAt;
+  }
+
+  public Instant getLastLoginAt() {
+    return lastLoginAt;
+  }
+
+  public void setLastLoginAt(Instant lastLoginAt) {
+    this.lastLoginAt = lastLoginAt;
+  }
+
+  public String getNotes() {
+    return notes;
+  }
+
+  public void setNotes(String notes) {
+    this.notes = notes;
+  }
+
+  public String getAvatarPath() {
+    return avatarPath;
+  }
+
+  public void setAvatarPath(String avatarPath) {
+    this.avatarPath = avatarPath;
   }
 
   public Instant getCreatedAt() {
