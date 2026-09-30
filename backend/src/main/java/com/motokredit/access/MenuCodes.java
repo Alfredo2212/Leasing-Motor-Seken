@@ -19,17 +19,18 @@ public final class MenuCodes {
 
   public static final String MASTER_OPERASIONAL = "MASTER_OPERASIONAL";
   public static final String MASTER_PEMBUKUAN = "MASTER_PEMBUKUAN";
-  public static final String MASTER_TELLER = "MASTER_TELLER";
+  public static final String MASTER_TRANSAKSI = "MASTER_TRANSAKSI";
   public static final String MASTER_KREDIT = "MASTER_KREDIT";
 
-  public static final String TELLER_SETORAN = "TELLER_SETORAN";
-  public static final String TELLER_PENARIKAN = "TELLER_PENARIKAN";
-  public static final String TELLER_PEMINDAHBUKUAN = "TELLER_PEMINDAHBUKUAN";
-  public static final String TELLER_PENDAPATAN = "TELLER_PENDAPATAN";
-  public static final String TELLER_BIAYA = "TELLER_BIAYA";
-  public static final String TELLER_KAS_KASANAH = "TELLER_KAS_KASANAH";
-  public static final String TELLER_REVERSAL = "TELLER_REVERSAL";
-  public static final String TELLER_PELUNASAN_DIPERCEPAT = "TELLER_PELUNASAN_DIPERCEPAT";
+  public static final String TRANSAKSI_SETORAN = "TRANSAKSI_SETORAN";
+  public static final String TRANSAKSI_PENARIKAN = "TRANSAKSI_PENARIKAN";
+  public static final String TRANSAKSI_PEMINDAHBUKUAN = "TRANSAKSI_PEMINDAHBUKUAN";
+  public static final String TRANSAKSI_PENDAPATAN = "TRANSAKSI_PENDAPATAN";
+  public static final String TRANSAKSI_BIAYA = "TRANSAKSI_BIAYA";
+  public static final String TRANSAKSI_KAS_KASANAH = "TRANSAKSI_KAS_KASANAH";
+  public static final String TRANSAKSI_LEDGER_LOKAL = "TRANSAKSI_LEDGER_LOKAL";
+  public static final String TRANSAKSI_REVERSAL = "TRANSAKSI_REVERSAL";
+  public static final String TRANSAKSI_PELUNASAN_DIPERCEPAT = "TRANSAKSI_PELUNASAN_DIPERCEPAT";
 
   public static final String NASABAH = "NASABAH";
   public static final String KREDIT = "KREDIT";
@@ -50,7 +51,7 @@ public final class MenuCodes {
 
   public static final String COLLECTION_JTO = "COLLECTION_JTO";
   public static final String COLLECTION_KOLEK = "COLLECTION_KOLEK";
-  /** @deprecated PTP dibatalkan — bayar via Teller; tidak lagi di ASSIGNABLE. */
+  /** @deprecated PTP dibatalkan — bayar via Transaksi; tidak lagi di ASSIGNABLE. */
   @Deprecated
   public static final String COLLECTION_PTP = "COLLECTION_PTP";
 
@@ -67,16 +68,17 @@ public final class MenuCodes {
       SETTING_PENOMORAN,
       MASTER_OPERASIONAL,
       MASTER_PEMBUKUAN,
-      MASTER_TELLER,
+      MASTER_TRANSAKSI,
       MASTER_KREDIT,
-      TELLER_SETORAN,
-      TELLER_PENARIKAN,
-      TELLER_PEMINDAHBUKUAN,
-      TELLER_PENDAPATAN,
-      TELLER_BIAYA,
-      TELLER_KAS_KASANAH,
-      TELLER_REVERSAL,
-      TELLER_PELUNASAN_DIPERCEPAT,
+      TRANSAKSI_SETORAN,
+      TRANSAKSI_PENARIKAN,
+      TRANSAKSI_PEMINDAHBUKUAN,
+      TRANSAKSI_PENDAPATAN,
+      TRANSAKSI_BIAYA,
+      TRANSAKSI_KAS_KASANAH,
+      TRANSAKSI_LEDGER_LOKAL,
+      TRANSAKSI_REVERSAL,
+      TRANSAKSI_PELUNASAN_DIPERCEPAT,
       NASABAH,
       KREDIT,
       DROPPING,

@@ -24,7 +24,7 @@ CREATE TABLE otorisasi_requests (
     CONSTRAINT ck_otor_req_jenis CHECK (
         jenis IN (
             'DROPPING_KREDIT',
-            'OTOR_TELLER',
+            'OTOR_TRANSAKSI',
             'OTOR_REVERSAL',
             'OTOR_PELUNASAN_DIPERCEPAT'
         )

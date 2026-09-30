@@ -1,5 +1,5 @@
 -- Phase 1.3.2 — HAK OTORISASI + Limit User (tiga sumbu terpisah dari menu)
--- Jenis HAK MVP: DROPPING_KREDIT | OTOR_TELLER | OTOR_REVERSAL | OTOR_PELUNASAN_DIPERCEPAT
+-- Jenis HAK MVP: DROPPING_KREDIT | OTOR_TRANSAKSI | OTOR_REVERSAL | OTOR_PELUNASAN_DIPERCEPAT
 -- Limit: NULL = kosong → nanti semua nominal wajib otor (SA juga boleh diisi)
 
 CREATE TABLE user_hak_otorisasi (
@@ -12,7 +12,7 @@ CREATE TABLE user_hak_otorisasi (
     CONSTRAINT ck_user_hak_jenis CHECK (
         jenis_otorisasi IN (
             'DROPPING_KREDIT',
-            'OTOR_TELLER',
+            'OTOR_TRANSAKSI',
             'OTOR_REVERSAL',
             'OTOR_PELUNASAN_DIPERCEPAT'
         )
@@ -37,7 +37,7 @@ FROM users u
 CROSS JOIN (
     VALUES
         ('DROPPING_KREDIT'),
-        ('OTOR_TELLER'),
+        ('OTOR_TRANSAKSI'),
         ('OTOR_REVERSAL'),
         ('OTOR_PELUNASAN_DIPERCEPAT')
 ) AS h(jenis)

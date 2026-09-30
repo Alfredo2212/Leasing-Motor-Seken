@@ -93,7 +93,7 @@ public class UserAdminService {
       menuAccessService.replaceMenus(saved.getId(), request.menuCodes());
     }
     hakLimitService.upsertLimits(
-        saved.getId(), new UserLimitsDto(null, null, null, null, null, null, null));
+        saved.getId(), new UserLimitsDto(null, null, null, null, null, null, null, null));
     return toDetail(saved);
   }
 
@@ -197,7 +197,7 @@ public class UserAdminService {
     hakLimitService.upsertLimits(
         user.getId(),
         limits == null
-            ? new UserLimitsDto(null, null, null, null, null, null, null)
+            ? new UserLimitsDto(null, null, null, null, null, null, null, null)
             : limits);
     return toDetail(user);
   }

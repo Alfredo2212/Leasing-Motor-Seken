@@ -5,6 +5,7 @@ import {
   canAccessMasterHub,
   canAccessSettingHub,
   hasMenu,
+  MENU_CATALOG,
   menuCodeForPath,
 } from '../access/menuCatalog'
 import { useAuth } from './AuthContext'
@@ -54,7 +55,11 @@ export function RequireMenu({ children }: { children: ReactNode }) {
       menuCode !== 'MASTER_HUB' &&
       !allowed
     ) {
-      message.error(`Anda tidak memiliki akses menu ${menuCode}`)
+      message.error(
+        `Anda tidak memiliki akses menu ${
+          MENU_CATALOG.find((m) => m.code === menuCode)?.label ?? menuCode
+        }`,
+      )
     }
     if (user && menuCode === 'SETTING_HUB' && !allowed) {
       message.error('Anda tidak memiliki akses menu Setting')

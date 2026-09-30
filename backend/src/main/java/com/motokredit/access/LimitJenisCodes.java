@@ -1,6 +1,6 @@
 package com.motokredit.access;
 
-/** Kunci limit untuk filter kandidat OTOR_TELLER / cek overlimit. */
+/** Kunci limit untuk filter kandidat OTOR_TRANSAKSI / cek overlimit. */
 public final class LimitJenisCodes {
 
   public static final String SETORAN = "SETORAN";
@@ -9,6 +9,7 @@ public final class LimitJenisCodes {
   public static final String PENDAPATAN = "PENDAPATAN";
   public static final String BIAYA = "BIAYA";
   public static final String KAS_KASANAH = "KAS_KASANAH";
+  public static final String LEDGER = "LEDGER";
   public static final String REVERSAL = "REVERSAL";
 
   private LimitJenisCodes() {}
@@ -20,6 +21,7 @@ public final class LimitJenisCodes {
         || PENDAPATAN.equals(code)
         || BIAYA.equals(code)
         || KAS_KASANAH.equals(code)
+        || LEDGER.equals(code)
         || REVERSAL.equals(code);
   }
 }

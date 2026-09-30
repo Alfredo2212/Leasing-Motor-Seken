@@ -51,23 +51,23 @@ export function MasterPembukuanLayout() {
   )
 }
 
-export function MasterTellerLayout() {
+export function MasterTransaksiLayout() {
   return (
     <GroupShell
-      title="Master Teller"
+      title="Master Transaksi"
       description="Titipan Nasabah global, Kas Kasanah, serta mapping COA Setoran / Penarikan / Pendapatan / Biaya per user"
       icon={<WalletOutlined />}
       tabs={[
         {
           key: 'titipan-nasabah',
-          path: '/master/teller/titipan-nasabah',
+          path: '/master/transaksi/titipan-nasabah',
           label: 'Titipan Nasabah',
         },
-        { key: 'kas', path: '/master/teller/kas', label: 'Kas' },
-        { key: 'setoran', path: '/master/teller/setoran', label: 'Setoran' },
-        { key: 'penarikan', path: '/master/teller/penarikan', label: 'Penarikan' },
-        { key: 'pendapatan', path: '/master/teller/pendapatan', label: 'Pendapatan' },
-        { key: 'biaya', path: '/master/teller/biaya', label: 'Biaya' },
+        { key: 'kas', path: '/master/transaksi/kas', label: 'Kas' },
+        { key: 'setoran', path: '/master/transaksi/setoran', label: 'Setoran' },
+        { key: 'penarikan', path: '/master/transaksi/penarikan', label: 'Penarikan' },
+        { key: 'pendapatan', path: '/master/transaksi/pendapatan', label: 'Pendapatan' },
+        { key: 'biaya', path: '/master/transaksi/biaya', label: 'Biaya' },
       ]}
     />
   )

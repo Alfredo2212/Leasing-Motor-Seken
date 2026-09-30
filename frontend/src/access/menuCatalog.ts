@@ -6,16 +6,17 @@ export type MenuCode =
   | 'SETTING_PENOMORAN'
   | 'MASTER_OPERASIONAL'
   | 'MASTER_PEMBUKUAN'
-  | 'MASTER_TELLER'
+  | 'MASTER_TRANSAKSI'
   | 'MASTER_KREDIT'
-  | 'TELLER_SETORAN'
-  | 'TELLER_PENARIKAN'
-  | 'TELLER_PEMINDAHBUKUAN'
-  | 'TELLER_PENDAPATAN'
-  | 'TELLER_BIAYA'
-  | 'TELLER_KAS_KASANAH'
-  | 'TELLER_REVERSAL'
-  | 'TELLER_PELUNASAN_DIPERCEPAT'
+  | 'TRANSAKSI_SETORAN'
+  | 'TRANSAKSI_PENARIKAN'
+  | 'TRANSAKSI_PEMINDAHBUKUAN'
+  | 'TRANSAKSI_PENDAPATAN'
+  | 'TRANSAKSI_BIAYA'
+  | 'TRANSAKSI_KAS_KASANAH'
+  | 'TRANSAKSI_LEDGER_LOKAL'
+  | 'TRANSAKSI_REVERSAL'
+  | 'TRANSAKSI_PELUNASAN_DIPERCEPAT'
   | 'NASABAH'
   | 'KREDIT'
   | 'DROPPING'
@@ -59,24 +60,29 @@ export const MENU_CATALOG: MenuDef[] = [
     path: '/master/pembukuan',
     label: 'Master / Master Pembukuan',
   },
-  { code: 'MASTER_TELLER', path: '/master/teller', label: 'Master / Master Teller' },
+  { code: 'MASTER_TRANSAKSI', path: '/master/transaksi', label: 'Master / Master Transaksi' },
   { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / Master Kredit' },
-  { code: 'TELLER_SETORAN', path: '/teller/setoran', label: 'Transaksi / Transaksi Setoran' },
-  { code: 'TELLER_PENARIKAN', path: '/teller/penarikan', label: 'Transaksi / Transaksi Penarikan' },
+  { code: 'TRANSAKSI_SETORAN', path: '/transaksi/setoran', label: 'Transaksi / Transaksi Setoran' },
+  { code: 'TRANSAKSI_PENARIKAN', path: '/transaksi/penarikan', label: 'Transaksi / Transaksi Penarikan' },
   {
-    code: 'TELLER_PEMINDAHBUKUAN',
-    path: '/teller/pemindahbukuan',
+    code: 'TRANSAKSI_PEMINDAHBUKUAN',
+    path: '/transaksi/pemindahbukuan',
     label: 'Transaksi / Transaksi Pemindahbukuan',
   },
-  { code: 'TELLER_PENDAPATAN', path: '/teller/pendapatan', label: 'Transaksi / Transaksi Pendapatan' },
-  { code: 'TELLER_BIAYA', path: '/teller/biaya', label: 'Transaksi / Transaksi Biaya' },
+  { code: 'TRANSAKSI_PENDAPATAN', path: '/transaksi/pendapatan', label: 'Transaksi / Transaksi Pendapatan' },
+  { code: 'TRANSAKSI_BIAYA', path: '/transaksi/biaya', label: 'Transaksi / Transaksi Biaya' },
   {
-    code: 'TELLER_KAS_KASANAH',
-    path: '/teller/kas-kasanah',
+    code: 'TRANSAKSI_KAS_KASANAH',
+    path: '/transaksi/kas-kasanah',
     label: 'Transaksi / Transaksi Kas Kasanah',
   },
-  { code: 'TELLER_REVERSAL', path: '/teller/reversal', label: 'Transaksi / Reversal Transaksi' },
-  { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/teller/pelunasan', label: 'Transaksi / Pelunasan Dipercepat' },
+  {
+    code: 'TRANSAKSI_LEDGER_LOKAL',
+    path: '/transaksi/ledger-lokal',
+    label: 'Transaksi / Transaksi Ledger Lokal',
+  },
+  { code: 'TRANSAKSI_REVERSAL', path: '/transaksi/reversal', label: 'Transaksi / Reversal Transaksi' },
+  { code: 'TRANSAKSI_PELUNASAN_DIPERCEPAT', path: '/transaksi/pelunasan', label: 'Transaksi / Pelunasan Dipercepat' },
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Proses Pinjam / Nasabah' },
   { code: 'KREDIT', path: '/proses/kredit', label: 'Proses Pinjam / Kredit' },
   { code: 'DROPPING', path: '/proses/dropping', label: 'Proses Pinjam / Dropping' },
@@ -129,7 +135,7 @@ const SETTING_MENU_CODES: MenuCode[] = [
 const MASTER_MENU_CODES: MenuCode[] = [
   'MASTER_OPERASIONAL',
   'MASTER_PEMBUKUAN',
-  'MASTER_TELLER',
+  'MASTER_TRANSAKSI',
   'MASTER_KREDIT',
 ]
 
@@ -176,8 +182,8 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   if (pathname === '/master/pembukuan' || pathname.startsWith('/master/pembukuan/')) {
     return 'MASTER_PEMBUKUAN'
   }
-  if (pathname === '/master/teller' || pathname.startsWith('/master/teller/')) {
-    return 'MASTER_TELLER'
+  if (pathname === '/master/transaksi' || pathname.startsWith('/master/transaksi/')) {
+    return 'MASTER_TRANSAKSI'
   }
   if (pathname === '/master/kredit' || pathname.startsWith('/master/kredit/')) {
     return 'MASTER_KREDIT'
@@ -241,29 +247,32 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   if (pathname === '/proses/agunan' || pathname.startsWith('/proses/agunan/')) {
     return 'AGUNAN'
   }
-  if (pathname === '/teller/setoran' || pathname.startsWith('/teller/setoran/')) {
-    return 'TELLER_SETORAN'
+  if (pathname === '/transaksi/setoran' || pathname.startsWith('/transaksi/setoran/')) {
+    return 'TRANSAKSI_SETORAN'
   }
-  if (pathname === '/teller/penarikan' || pathname.startsWith('/teller/penarikan/')) {
-    return 'TELLER_PENARIKAN'
+  if (pathname === '/transaksi/penarikan' || pathname.startsWith('/transaksi/penarikan/')) {
+    return 'TRANSAKSI_PENARIKAN'
   }
-  if (pathname === '/teller/pemindahbukuan' || pathname.startsWith('/teller/pemindahbukuan/')) {
-    return 'TELLER_PEMINDAHBUKUAN'
+  if (pathname === '/transaksi/pemindahbukuan' || pathname.startsWith('/transaksi/pemindahbukuan/')) {
+    return 'TRANSAKSI_PEMINDAHBUKUAN'
   }
-  if (pathname === '/teller/pendapatan' || pathname.startsWith('/teller/pendapatan/')) {
-    return 'TELLER_PENDAPATAN'
+  if (pathname === '/transaksi/pendapatan' || pathname.startsWith('/transaksi/pendapatan/')) {
+    return 'TRANSAKSI_PENDAPATAN'
   }
-  if (pathname === '/teller/biaya' || pathname.startsWith('/teller/biaya/')) {
-    return 'TELLER_BIAYA'
+  if (pathname === '/transaksi/biaya' || pathname.startsWith('/transaksi/biaya/')) {
+    return 'TRANSAKSI_BIAYA'
   }
-  if (pathname === '/teller/kas-kasanah' || pathname.startsWith('/teller/kas-kasanah/')) {
-    return 'TELLER_KAS_KASANAH'
+  if (pathname === '/transaksi/kas-kasanah' || pathname.startsWith('/transaksi/kas-kasanah/')) {
+    return 'TRANSAKSI_KAS_KASANAH'
   }
-  if (pathname === '/teller/reversal' || pathname.startsWith('/teller/reversal/')) {
-    return 'TELLER_REVERSAL'
+  if (pathname === '/transaksi/ledger-lokal' || pathname.startsWith('/transaksi/ledger-lokal/')) {
+    return 'TRANSAKSI_LEDGER_LOKAL'
   }
-  if (pathname === '/teller/pelunasan' || pathname.startsWith('/teller/pelunasan/')) {
-    return 'TELLER_PELUNASAN_DIPERCEPAT'
+  if (pathname === '/transaksi/reversal' || pathname.startsWith('/transaksi/reversal/')) {
+    return 'TRANSAKSI_REVERSAL'
+  }
+  if (pathname === '/transaksi/pelunasan' || pathname.startsWith('/transaksi/pelunasan/')) {
+    return 'TRANSAKSI_PELUNASAN_DIPERCEPAT'
   }
   if (pathname === '/collection/jto' || pathname.startsWith('/collection/jto/')) {
     return 'COLLECTION_JTO'

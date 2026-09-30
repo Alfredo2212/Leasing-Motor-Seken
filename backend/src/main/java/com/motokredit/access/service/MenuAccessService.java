@@ -1,11 +1,13 @@
 package com.motokredit.access.service;
 
 import com.motokredit.access.MenuCodes;
+import com.motokredit.access.MenuLabels;
 import com.motokredit.access.domain.UserMenu;
 import com.motokredit.access.repo.UserMenuRepository;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.common.web.ApiException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -50,7 +52,7 @@ public class MenuAccessService {
   public void requireMenu(UserAccount user, String menuCode) {
     if (!hasMenu(user, menuCode)) {
       throw new ApiException(HttpStatus.FORBIDDEN,
-          "Anda tidak memiliki akses menu " + menuCode);
+          "Anda tidak memiliki akses menu " + MenuLabels.labelOf(menuCode));
     }
   }
 
@@ -64,8 +66,12 @@ public class MenuAccessService {
         return;
       }
     }
-    throw new ApiException(HttpStatus.FORBIDDEN,
-        "Anda tidak memiliki akses menu " + String.join(" / ", menuCodes));
+    String labels =
+        Arrays.stream(menuCodes)
+            .map(MenuLabels::labelOf)
+            .reduce((a, b) -> a + " / " + b)
+            .orElse("");
+    throw new ApiException(HttpStatus.FORBIDDEN, "Anda tidak memiliki akses menu " + labels);
   }
 
   /** Hanya SA atau pemegang SETTING_USER yang boleh kelola user/menu/HAK/limit. */

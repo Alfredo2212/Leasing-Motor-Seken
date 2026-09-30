@@ -43,7 +43,7 @@ public class CoaService {
     return repository.findAllByOrderByKodeAsc().stream().map(this::toResponse).toList();
   }
 
-  /** Hanya level 5 aktif (postable) — untuk picker Master Teller / Master Kredit. */
+  /** Hanya level 5 aktif (postable) — untuk picker Master Transaksi / Master Kredit. */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLeaves() {
     return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream()
@@ -52,7 +52,7 @@ public class CoaService {
         .toList();
   }
 
-  /** Induk L4 aktif — picker “bapak” untuk mapping transfer Master Teller. */
+  /** Induk L4 aktif — picker “bapak” untuk mapping transfer Master Transaksi. */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLevel4Parents() {
     return repository.findByLevelOrderByKodeAsc(LEVEL_PARENT_PICKER).stream()
@@ -197,7 +197,7 @@ public class CoaService {
     repository.delete(coa);
   }
 
-  /** Validasi leaf postable (level 5 + aktif) — dipakai Master Teller / Master Kredit. */
+  /** Validasi leaf postable (level 5 + aktif) — dipakai Master Transaksi / Master Kredit. */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLeaf(Long coaId, String label) {
     ChartOfAccount coa = requireCoa(coaId);
@@ -213,7 +213,7 @@ public class CoaService {
     return coa;
   }
 
-  /** Validasi induk L4 aktif — sisi bank mapping transfer Master Teller. */
+  /** Validasi induk L4 aktif — sisi bank mapping transfer Master Transaksi. */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLevel4Parent(Long coaId, String label) {
     ChartOfAccount coa = requireCoa(coaId);
@@ -268,7 +268,7 @@ public class CoaService {
   }
 
   /**
-   * Phase 6.2.1 — tandai leaf terpakai (satu arah). Dipanggil saat mapping Master Teller /
+   * Phase 6.2.1 — tandai leaf terpakai (satu arah). Dipanggil saat mapping Master Transaksi /
    * Master Kredit disimpan. Hapus COA ditolak jika {@code used_flag}.
    */
   @Transactional

@@ -1,0 +1,53 @@
+package com.motokredit.transaksi.web;
+
+import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
+import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
+import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
+import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalResponse;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/transaksi/ledger-lokal")
+public class TransaksiLedgerLokalController {
+
+  private final TransaksiLedgerLokalService tellerLedgerLokalService;
+  private final MenuAccessService menuAccessService;
+
+  public TransaksiLedgerLokalController(
+      TransaksiLedgerLokalService tellerLedgerLokalService, MenuAccessService menuAccessService) {
+    this.tellerLedgerLokalService = tellerLedgerLokalService;
+    this.menuAccessService = menuAccessService;
+  }
+
+  @GetMapping
+  public ResponseEntity<List<TransaksiLedgerLokalResponse>> list(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
+    return ResponseEntity.ok(
+        tellerLedgerLokalService.listHistori(principal.getUser().getId()));
+  }
+
+  @PostMapping
+  public ResponseEntity<TransaksiLedgerLokalMutationResponse> create(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody CreateTransaksiLedgerLokalRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
+    TransaksiLedgerLokalMutationResponse body =
+        tellerLedgerLokalService.create(principal.getUser(), request);
+    HttpStatus status =
+        "MENUNGGU_OTOR".equals(body.status()) ? HttpStatus.ACCEPTED : HttpStatus.CREATED;
+    return ResponseEntity.status(status).body(body);
+  }
+}

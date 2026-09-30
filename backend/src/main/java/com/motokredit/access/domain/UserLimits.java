@@ -33,6 +33,9 @@ public class UserLimits {
   @Column(name = "limit_kas_kasanah", precision = 18, scale = 2)
   private BigDecimal limitKasKasanah;
 
+  @Column(name = "limit_ledger", precision = 18, scale = 2)
+  private BigDecimal limitLedger;
+
   @Column(name = "limit_reversal", precision = 18, scale = 2)
   private BigDecimal limitReversal;
 
@@ -95,6 +98,14 @@ public class UserLimits {
 
   public void setLimitKasKasanah(BigDecimal limitKasKasanah) {
     this.limitKasKasanah = limitKasKasanah;
+  }
+
+  public BigDecimal getLimitLedger() {
+    return limitLedger;
+  }
+
+  public void setLimitLedger(BigDecimal limitLedger) {
+    this.limitLedger = limitLedger;
   }
 
   public BigDecimal getLimitReversal() {

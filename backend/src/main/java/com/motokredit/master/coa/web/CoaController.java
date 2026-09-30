@@ -50,7 +50,7 @@ public class CoaController {
     return ResponseEntity.ok(coaService.listAll());
   }
 
-  /** Leaf level 5 untuk dropdown mapping (Master Pembukuan / Kredit / Teller). */
+  /** Leaf level 5 untuk dropdown mapping (Master Pembukuan / Kredit / Transaksi). */
   @GetMapping("/coa/leaves")
   public ResponseEntity<List<CoaNodeResponse>> leaves(
       @AuthenticationPrincipal AppUserDetails principal) {
@@ -58,11 +58,12 @@ public class CoaController {
         principal.getUser(),
         MenuCodes.MASTER_PEMBUKUAN,
         MenuCodes.MASTER_KREDIT,
-        MenuCodes.MASTER_TELLER);
+        MenuCodes.MASTER_TRANSAKSI,
+        MenuCodes.TRANSAKSI_LEDGER_LOKAL);
     return ResponseEntity.ok(coaService.listLeaves());
   }
 
-  /** Induk L4 untuk mapping transfer (bapak bank) di Master Teller. */
+  /** Induk L4 untuk mapping transfer (bapak bank) di Master Transaksi. */
   @GetMapping("/coa/parents-l4")
   public ResponseEntity<List<CoaNodeResponse>> parentsL4(
       @AuthenticationPrincipal AppUserDetails principal) {
@@ -70,7 +71,7 @@ public class CoaController {
         principal.getUser(),
         MenuCodes.MASTER_PEMBUKUAN,
         MenuCodes.MASTER_KREDIT,
-        MenuCodes.MASTER_TELLER);
+        MenuCodes.MASTER_TRANSAKSI);
     return ResponseEntity.ok(coaService.listLevel4Parents());
   }
 
@@ -82,8 +83,8 @@ public class CoaController {
         principal.getUser(),
         MenuCodes.MASTER_PEMBUKUAN,
         MenuCodes.MASTER_KREDIT,
-        MenuCodes.MASTER_TELLER,
-        MenuCodes.TELLER_SETORAN);
+        MenuCodes.MASTER_TRANSAKSI,
+        MenuCodes.TRANSAKSI_SETORAN);
     return ResponseEntity.ok(coaService.listChildren(id));
   }
 

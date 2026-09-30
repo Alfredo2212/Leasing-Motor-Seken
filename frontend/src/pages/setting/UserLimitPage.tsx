@@ -38,6 +38,7 @@ export function UserLimitPage() {
           limitPendapatan: detail.limits?.limitPendapatan ?? null,
           limitBiaya: detail.limits?.limitBiaya ?? null,
           limitKasKasanah: detail.limits?.limitKasKasanah ?? null,
+          limitLedger: detail.limits?.limitLedger ?? null,
           limitReversal: detail.limits?.limitReversal ?? null,
         })
       } catch (err) {
@@ -67,6 +68,7 @@ export function UserLimitPage() {
         limitPendapatan: values.limitPendapatan ?? null,
         limitBiaya: values.limitBiaya ?? null,
         limitKasKasanah: values.limitKasKasanah ?? null,
+        limitLedger: values.limitLedger ?? null,
         limitReversal: values.limitReversal ?? null,
       }
       const result = await updateUserLimits(editing.id, payload)
@@ -79,6 +81,7 @@ export function UserLimitPage() {
         limitPendapatan: result.user.limits?.limitPendapatan ?? null,
         limitBiaya: result.user.limits?.limitBiaya ?? null,
         limitKasKasanah: result.user.limits?.limitKasKasanah ?? null,
+        limitLedger: result.user.limits?.limitLedger ?? null,
         limitReversal: result.user.limits?.limitReversal ?? null,
       })
       if (me?.id === editing.id) {
@@ -100,7 +103,7 @@ export function UserLimitPage() {
         { label: editing?.username ?? '…' },
       ]}
       title={editing ? `Limit Transaksi — ${editing.username}` : 'Limit Transaksi'}
-      description="Kosong (null) = belum diisi — nominal transaksi jenis itu wajib otorisasi. Hak otor tetap OTOR_TELLER untuk semua jenis."
+      description="Kosong (null) = belum diisi — nominal transaksi jenis itu wajib otorisasi. Hak otor tetap otorisasi transaksi untuk semua jenis."
       icon={<WalletOutlined />}
       actions={
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/setting/limit')}>
@@ -131,6 +134,9 @@ export function UserLimitPage() {
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
           <Form.Item name="limitKasKasanah" label="Limit Kas Kasanah">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitLedger" label="Limit Ledger">
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
           <Form.Item name="limitReversal" label="Limit Reversal">

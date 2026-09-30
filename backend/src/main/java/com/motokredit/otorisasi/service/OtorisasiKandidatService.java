@@ -36,7 +36,8 @@ public class OtorisasiKandidatService {
   }
 
   /**
-   * OTOR_TELLER: wajib {@code nominal} + {@code limitJenis} (SETORAN/PENARIKAN/…).
+   * OTOR_TRANSAKSI: wajib {@code nominal} + {@code limitJenis}
+   * (SETORAN/PENARIKAN/PEMINDAHBUKUAN/PENDAPATAN/BIAYA/KAS_KASANAH/LEDGER).
    * OTOR_REVERSAL: wajib {@code nominal}; limit = Limit Reversal.
    */
   @Transactional(readOnly = true)
@@ -58,9 +59,9 @@ public class OtorisasiKandidatService {
               .toList());
     }
 
-    if (HakOtorisasiCodes.OTOR_TELLER.equals(normalized)) {
+    if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(normalized)) {
       BigDecimal n = requireNominal(nominal, normalized);
-      String limKey = normalizeLimitJenisForTeller(limitJenis);
+      String limKey = normalizeLimitJenisForTransaksi(limitJenis);
       List<UserAccount> users = userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized);
       return mapOnline(
           users.stream().filter(u -> limitMencukupi(u.getId(), limKey, n)).toList());
@@ -89,7 +90,7 @@ public class OtorisasiKandidatService {
     return limit != null && limit.compareTo(nominal) >= 0;
   }
 
-  private String normalizeLimitJenisForTeller(String limitJenis) {
+  private String normalizeLimitJenisForTransaksi(String limitJenis) {
     if (limitJenis == null || limitJenis.isBlank()) {
       // Default setoran agar call lama tetap jalan
       return LimitJenisCodes.SETORAN;
@@ -98,7 +99,7 @@ public class OtorisasiKandidatService {
     if (!LimitJenisCodes.isValid(key) || LimitJenisCodes.REVERSAL.equals(key)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "Parameter limitJenis wajib salah satu: SETORAN, PENARIKAN, PEMINDAHBUKUAN, PENDAPATAN, BIAYA.");
+          "Parameter limitJenis wajib salah satu: SETORAN, PENARIKAN, PEMINDAHBUKUAN, PENDAPATAN, BIAYA, KAS_KASANAH, LEDGER.");
     }
     return key;
   }
@@ -107,7 +108,7 @@ public class OtorisasiKandidatService {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "Parameter nominal wajib (> 0) untuk jenis " + jenis + ".");
+          "Parameter nominal wajib (> 0) untuk jenis " + HakOtorisasiCodes.labelOf(jenis) + ".");
     }
     return nominal;
   }

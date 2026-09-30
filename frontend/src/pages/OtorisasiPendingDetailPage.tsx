@@ -43,8 +43,8 @@ function jenisLabel(jenis: string) {
   switch (jenis) {
     case 'DROPPING_KREDIT':
       return 'Dropping Kredit'
-    case 'OTOR_TELLER':
-      return 'Otorisasi Teller'
+    case 'OTOR_TRANSAKSI':
+      return 'Otorisasi Transaksi'
     case 'OTOR_REVERSAL':
       return 'Otorisasi Reversal'
     case 'OTOR_PELUNASAN_DIPERCEPAT':

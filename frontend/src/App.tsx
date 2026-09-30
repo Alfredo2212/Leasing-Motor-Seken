@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireMenu } from './auth/RequireMenu'
@@ -7,7 +7,7 @@ import { CoaPage } from './pages/CoaPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { MasterKreditPage } from './pages/MasterKreditPage'
-import { MasterTellerPage } from './pages/MasterTellerPage'
+import { MasterTransaksiPage } from './pages/MasterTransaksiPage'
 import { KreditPage } from './pages/KreditPage'
 import { AgunanPage } from './pages/AgunanPage'
 import { NasabahPage } from './pages/NasabahPage'
@@ -29,7 +29,7 @@ import {
   MasterKreditLayout,
   MasterOperasionalLayout,
   MasterPembukuanLayout,
-  MasterTellerLayout,
+  MasterTransaksiLayout,
 } from './pages/master/MasterGroupPages'
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { UserHakPage } from './pages/setting/UserHakPage'
@@ -38,19 +38,34 @@ import { UserMenuPage } from './pages/setting/UserMenuPage'
 import { PenggunaAksesPage } from './pages/setting/PenggunaAksesPage'
 import { UsersListPage } from './pages/setting/UsersListPage'
 import { StubPage } from './pages/StubPage'
-import { TellerSetoranPage } from './pages/TellerSetoranPage'
-import { TellerPenarikanPage } from './pages/TellerPenarikanPage'
-import { TellerPemindahbukuanPage } from './pages/TellerPemindahbukuanPage'
-import { TellerPendapatanPage } from './pages/TellerPendapatanPage'
-import { TellerBiayaPage } from './pages/TellerBiayaPage'
-import { TellerKasKasanahPage } from './pages/TellerKasKasanahPage'
-import { TellerReversalPage } from './pages/TellerReversalPage'
-import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
+import { TransaksiSetoranPage } from './pages/TransaksiSetoranPage'
+import { TransaksiPenarikanPage } from './pages/TransaksiPenarikanPage'
+import { TransaksiPemindahbukuanPage } from './pages/TransaksiPemindahbukuanPage'
+import { TransaksiPendapatanPage } from './pages/TransaksiPendapatanPage'
+import { TransaksiBiayaPage } from './pages/TransaksiBiayaPage'
+import { TransaksiKasKasanahPage } from './pages/TransaksiKasKasanahPage'
+import { TransaksiLedgerLokalPage } from './pages/TransaksiLedgerLokalPage'
+import { TransaksiReversalPage } from './pages/TransaksiReversalPage'
+import { TransaksiPelunasanPage } from './pages/TransaksiPelunasanPage'
 import { EodPage } from './pages/EodPage'
 import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
 import { CollectionJtoPage } from './pages/CollectionJtoPage'
 import { CollectionKolekPage } from './pages/CollectionKolekPage'
+
+/** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
+function RedirectTellerToTransaksi() {
+  const location = useLocation()
+  const to = `${location.pathname.replace(/^\/teller/, '/transaksi')}${location.search}${location.hash}`
+  return <Navigate to={to} replace />
+}
+
+/** Redirect lama /master/teller/* → /master/transaksi/* (preserve subpath + query). */
+function RedirectMasterTellerToTransaksi() {
+  const location = useLocation()
+  const to = `${location.pathname.replace(/^\/master\/teller/, '/master/transaksi')}${location.search}${location.hash}`
+  return <Navigate to={to} replace />
+}
 
 function App() {
   return (
@@ -166,24 +181,24 @@ function App() {
                 <Route path="coa" element={<CoaPage />} />
               </Route>
               <Route
-                path="/master/teller"
+                path="/master/transaksi"
                 element={
                   <RequireMenu>
-                    <MasterTellerLayout />
+                    <MasterTransaksiLayout />
                   </RequireMenu>
                 }
               >
                 <Route index element={<Navigate to="titipan-nasabah" replace />} />
-                <Route path="titipan-nasabah" element={<MasterTellerPage />} />
-                <Route path="kas" element={<MasterTellerPage />} />
-                <Route path="setoran" element={<MasterTellerPage />} />
-                <Route path="penarikan" element={<MasterTellerPage />} />
-                <Route path="pendapatan" element={<MasterTellerPage />} />
-                <Route path="biaya" element={<MasterTellerPage />} />
-                <Route path="pemindahbukuan" element={<Navigate to="/master/teller/titipan-nasabah" replace />} />
-                <Route path="biaya-tunai" element={<Navigate to="/master/teller/pendapatan" replace />} />
-                <Route path="biaya-non-tunai" element={<Navigate to="/master/teller/biaya" replace />} />
-                <Route path="coa" element={<Navigate to="/master/teller/titipan-nasabah" replace />} />
+                <Route path="titipan-nasabah" element={<MasterTransaksiPage />} />
+                <Route path="kas" element={<MasterTransaksiPage />} />
+                <Route path="setoran" element={<MasterTransaksiPage />} />
+                <Route path="penarikan" element={<MasterTransaksiPage />} />
+                <Route path="pendapatan" element={<MasterTransaksiPage />} />
+                <Route path="biaya" element={<MasterTransaksiPage />} />
+                <Route path="pemindahbukuan" element={<Navigate to="/master/transaksi/titipan-nasabah" replace />} />
+                <Route path="biaya-tunai" element={<Navigate to="/master/transaksi/pendapatan" replace />} />
+                <Route path="biaya-non-tunai" element={<Navigate to="/master/transaksi/biaya" replace />} />
+                <Route path="coa" element={<Navigate to="/master/transaksi/titipan-nasabah" replace />} />
               </Route>
               <Route
                 path="/master/kredit"
@@ -211,6 +226,8 @@ function App() {
               <Route path="/master/parameter" element={<Navigate to="/master" replace />} />
               <Route path="/master/pusat" element={<Navigate to="/master" replace />} />
               <Route path="/master/bank-kas" element={<Navigate to="/master" replace />} />
+              <Route path="/master/teller/*" element={<RedirectMasterTellerToTransaksi />} />
+              <Route path="/master/teller" element={<Navigate to="/master/transaksi" replace />} />
               <Route
                 path="/pembukuan/coa"
                 element={
@@ -341,77 +358,90 @@ function App() {
                 }
               />
               <Route
-                path="/teller/setoran"
+                path="/transaksi/setoran"
                 element={
                   <RequireMenu>
-                    <TellerSetoranPage />
+                    <TransaksiSetoranPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/teller/penarikan"
+                path="/transaksi/penarikan"
                 element={
                   <RequireMenu>
-                    <TellerPenarikanPage />
+                    <TransaksiPenarikanPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/teller/pemindahbukuan"
+                path="/transaksi/pemindahbukuan"
                 element={
                   <RequireMenu>
-                    <TellerPemindahbukuanPage />
+                    <TransaksiPemindahbukuanPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/teller/pendapatan"
+                path="/transaksi/pendapatan"
                 element={
                   <RequireMenu>
-                    <TellerPendapatanPage />
+                    <TransaksiPendapatanPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/teller/biaya"
+                path="/transaksi/biaya"
                 element={
                   <RequireMenu>
-                    <TellerBiayaPage />
+                    <TransaksiBiayaPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/teller/kas-kasanah"
+                path="/transaksi/kas-kasanah"
                 element={
                   <RequireMenu>
-                    <TellerKasKasanahPage />
+                    <TransaksiKasKasanahPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/teller/reversal"
+                path="/transaksi/ledger-lokal"
                 element={
                   <RequireMenu>
-                    <TellerReversalPage />
+                    <TransaksiLedgerLokalPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/teller/pelunasan"
+                path="/transaksi/reversal"
                 element={
                   <RequireMenu>
-                    <TellerPelunasanPage />
+                    <TransaksiReversalPage />
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/transaksi/pelunasan"
+                element={
+                  <RequireMenu>
+                    <TransaksiPelunasanPage />
+                  </RequireMenu>
+                }
+              />
+              <Route path="/teller/*" element={<RedirectTellerToTransaksi />} />
+              <Route path="/teller" element={<Navigate to="/transaksi/setoran" replace />} />
               <Route path="/stub/nasabah" element={<Navigate to="/proses/nasabah" replace />} />
               <Route path="/stub/kredit" element={<Navigate to="/proses/kredit" replace />} />
               <Route path="/stub/dropping" element={<Navigate to="/proses/dropping" replace />} />
               <Route path="/stub/agunan" element={<Navigate to="/proses/agunan" replace />} />
               <Route path="/stub/jadwal" element={<Navigate to="/proses/jadwal" replace />} />
-              <Route path="/stub/teller-setoran" element={<Navigate to="/teller/setoran" replace />} />
-              <Route path="/stub/teller-reversal" element={<Navigate to="/teller/reversal" replace />} />
-              <Route path="/stub/teller-pelunasan" element={<Navigate to="/teller/pelunasan" replace />} />
+              <Route path="/stub/transaksi-setoran" element={<Navigate to="/transaksi/setoran" replace />} />
+              <Route path="/stub/transaksi-reversal" element={<Navigate to="/transaksi/reversal" replace />} />
+              <Route path="/stub/transaksi-pelunasan" element={<Navigate to="/transaksi/pelunasan" replace />} />
+              <Route path="/stub/teller-setoran" element={<Navigate to="/transaksi/setoran" replace />} />
+              <Route path="/stub/teller-reversal" element={<Navigate to="/transaksi/reversal" replace />} />
+              <Route path="/stub/teller-pelunasan" element={<Navigate to="/transaksi/pelunasan" replace />} />
               <Route
                 path="/stub/:name"
                 element={

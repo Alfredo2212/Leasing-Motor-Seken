@@ -10,4 +10,5 @@ public record UserLimitsDto(
     BigDecimal limitPendapatan,
     BigDecimal limitBiaya,
     BigDecimal limitKasKasanah,
+    BigDecimal limitLedger,
     BigDecimal limitReversal) {}

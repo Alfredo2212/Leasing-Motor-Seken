@@ -43,7 +43,7 @@ public class OtorisasiController {
   /**
    * Kandidat dropdown window otor.
    * Dropping/pelunasan: {@code ?jenis=DROPPING_KREDIT}
-   * Teller/reversal overlimit: {@code ?jenis=OTOR_TELLER&nominal=...} (nominal wajib)
+   * Transaksi/reversal overlimit: {@code ?jenis=OTOR_TRANSAKSI&nominal=...} (nominal wajib)
    */
   @GetMapping("/kandidat")
   public ResponseEntity<List<OtorisasiKandidatItemResponse>> kandidat(
@@ -124,21 +124,21 @@ public class OtorisasiController {
       return;
     }
     if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(normalized)) {
-      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_PELUNASAN_DIPERCEPAT);
+      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_PELUNASAN_DIPERCEPAT);
       return;
     }
-    if (HakOtorisasiCodes.OTOR_TELLER.equals(normalized)) {
+    if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(normalized)) {
       menuAccessService.requireAnyMenu(
           principal.getUser(),
-          MenuCodes.TELLER_SETORAN,
-          MenuCodes.TELLER_PENARIKAN,
-          MenuCodes.TELLER_PEMINDAHBUKUAN,
-          MenuCodes.TELLER_PENDAPATAN,
-          MenuCodes.TELLER_BIAYA);
+          MenuCodes.TRANSAKSI_SETORAN,
+          MenuCodes.TRANSAKSI_PENARIKAN,
+          MenuCodes.TRANSAKSI_PEMINDAHBUKUAN,
+          MenuCodes.TRANSAKSI_PENDAPATAN,
+          MenuCodes.TRANSAKSI_BIAYA);
       return;
     }
     if (HakOtorisasiCodes.OTOR_REVERSAL.equals(normalized)) {
-      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_REVERSAL);
+      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_REVERSAL);
       return;
     }
     menuAccessService.requireAnyMenu(

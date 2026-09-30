@@ -28,14 +28,15 @@ import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiTimelineStepResponse;
-import com.motokredit.teller.service.TellerBiayaService;
-import com.motokredit.teller.service.TellerKasKasanahService;
-import com.motokredit.teller.service.TellerPelunasanService;
-import com.motokredit.teller.service.TellerPemindahbukuanService;
-import com.motokredit.teller.service.TellerPenarikanService;
-import com.motokredit.teller.service.TellerPendapatanService;
-import com.motokredit.teller.service.TellerReversalService;
-import com.motokredit.teller.service.TellerSetoranService;
+import com.motokredit.transaksi.service.TransaksiBiayaService;
+import com.motokredit.transaksi.service.TransaksiKasKasanahService;
+import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
+import com.motokredit.transaksi.service.TransaksiPelunasanService;
+import com.motokredit.transaksi.service.TransaksiPemindahbukuanService;
+import com.motokredit.transaksi.service.TransaksiPenarikanService;
+import com.motokredit.transaksi.service.TransaksiPendapatanService;
+import com.motokredit.transaksi.service.TransaksiReversalService;
+import com.motokredit.transaksi.service.TransaksiSetoranService;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Inbox/Outbox riwayat + Pending bersama + putusan assignee Setuju/Tolak/Revisi.
- * Setuju dropping → aktivasi ACTIVE langsung. Setuju OTOR_TELLER → POST + saldo.
+ * Setuju dropping → aktivasi ACTIVE langsung. Setuju OTOR_TRANSAKSI → POST + saldo.
  * Setuju OTOR_REVERSAL → deposit REVERSED. Setuju OTOR_PELUNASAN_DIPERCEPAT → PAID_OFF.
  */
 @Service
@@ -69,14 +70,15 @@ public class OtorisasiInboxService {
   private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final DroppingAktivasiHook aktivasiHook;
-  private final TellerSetoranService tellerSetoranService;
-  private final TellerPenarikanService tellerPenarikanService;
-  private final TellerPemindahbukuanService tellerPemindahbukuanService;
-  private final TellerPendapatanService tellerPendapatanService;
-  private final TellerBiayaService tellerBiayaService;
-  private final TellerKasKasanahService tellerKasKasanahService;
-  private final TellerReversalService tellerReversalService;
-  private final TellerPelunasanService tellerPelunasanService;
+  private final TransaksiSetoranService tellerSetoranService;
+  private final TransaksiPenarikanService tellerPenarikanService;
+  private final TransaksiPemindahbukuanService tellerPemindahbukuanService;
+  private final TransaksiPendapatanService tellerPendapatanService;
+  private final TransaksiBiayaService tellerBiayaService;
+  private final TransaksiKasKasanahService tellerKasKasanahService;
+  private final TransaksiLedgerLokalService tellerLedgerLokalService;
+  private final TransaksiReversalService tellerReversalService;
+  private final TransaksiPelunasanService tellerPelunasanService;
   private final ObjectMapper objectMapper;
 
   public OtorisasiInboxService(
@@ -89,14 +91,15 @@ public class OtorisasiInboxService {
       KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
       DroppingAktivasiHook aktivasiHook,
-      TellerSetoranService tellerSetoranService,
-      TellerPenarikanService tellerPenarikanService,
-      TellerPemindahbukuanService tellerPemindahbukuanService,
-      TellerPendapatanService tellerPendapatanService,
-      TellerBiayaService tellerBiayaService,
-      TellerKasKasanahService tellerKasKasanahService,
-      TellerReversalService tellerReversalService,
-      TellerPelunasanService tellerPelunasanService,
+      TransaksiSetoranService tellerSetoranService,
+      TransaksiPenarikanService tellerPenarikanService,
+      TransaksiPemindahbukuanService tellerPemindahbukuanService,
+      TransaksiPendapatanService tellerPendapatanService,
+      TransaksiBiayaService tellerBiayaService,
+      TransaksiKasKasanahService tellerKasKasanahService,
+      TransaksiLedgerLokalService tellerLedgerLokalService,
+      TransaksiReversalService tellerReversalService,
+      TransaksiPelunasanService tellerPelunasanService,
       ObjectMapper objectMapper) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
@@ -113,6 +116,7 @@ public class OtorisasiInboxService {
     this.tellerPendapatanService = tellerPendapatanService;
     this.tellerBiayaService = tellerBiayaService;
     this.tellerKasKasanahService = tellerKasKasanahService;
+    this.tellerLedgerLokalService = tellerLedgerLokalService;
     this.tellerReversalService = tellerReversalService;
     this.tellerPelunasanService = tellerPelunasanService;
     this.objectMapper = objectMapper;
@@ -270,8 +274,8 @@ public class OtorisasiInboxService {
           aktif.getNomorRekeningKredit());
     }
 
-    if (HakOtorisasiCodes.OTOR_TELLER.equals(req.getJenis())) {
-      String limitJenis = resolveTellerLimitJenis(req);
+    if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(req.getJenis())) {
+      String limitJenis = resolveTransaksiLimitJenis(req);
       if (LimitJenisCodes.PENARIKAN.equals(limitJenis)) {
         var withdrawal = tellerPenarikanService.applyOtorSetuju(req);
         return new OtorisasiMutationResponse(
@@ -317,10 +321,19 @@ public class OtorisasiInboxService {
             null,
             movement.jenis());
       }
+      if (LimitJenisCodes.LEDGER.equals(limitJenis)) {
+        var movement = tellerLedgerLokalService.applyOtorSetuju(req);
+        return new OtorisasiMutationResponse(
+            "Otorisasi Ledger Lokal disetujui. Transaksi POSTED.",
+            toRequestResponse(req),
+            loan != null ? loan.getStatus() : null,
+            null,
+            movement.kodeTransaksi());
+      }
       if (!LimitJenisCodes.SETORAN.equals(limitJenis)) {
         throw new ApiException(
             HttpStatus.CONFLICT,
-            "Jenis transaksi teller belum didukung untuk otorisasi: " + limitJenis + ".");
+            "Jenis transaksi belum didukung untuk otorisasi: " + limitJenis + ".");
       }
       var deposit = tellerSetoranService.applyOtorSetuju(req);
       return new OtorisasiMutationResponse(
@@ -383,7 +396,7 @@ public class OtorisasiInboxService {
           loan.getStatus());
     }
 
-    if (HakOtorisasiCodes.OTOR_TELLER.equals(req.getJenis())) {
+    if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(req.getJenis())) {
       return new OtorisasiMutationResponse(
           "Otorisasi setoran ditolak. Tidak ada posting.",
           toRequestResponse(req),
@@ -436,7 +449,7 @@ public class OtorisasiInboxService {
           loan.getStatus());
     }
 
-    if (HakOtorisasiCodes.OTOR_TELLER.equals(req.getJenis())) {
+    if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(req.getJenis())) {
       return new OtorisasiMutationResponse(
           "Otorisasi minta revisi. Form setoran dapat diajukan ulang.",
           toRequestResponse(req),
@@ -518,10 +531,10 @@ public class OtorisasiInboxService {
   }
 
   /**
-   * Snapshot OTOR_TELLER: {@code limitJenis} membedakan setoran/penarikan/….
+   * Snapshot OTOR_TRANSAKSI: {@code limitJenis} membedakan setoran/penarikan/….
    * Kosong (histori lama) → SETORAN.
    */
-  private String resolveTellerLimitJenis(OtorisasiRequest req) {
+  private String resolveTransaksiLimitJenis(OtorisasiRequest req) {
     String json = req.getSnapshotRingkas();
     if (json == null || json.isBlank()) {
       return LimitJenisCodes.SETORAN;
@@ -535,13 +548,13 @@ public class OtorisasiInboxService {
       String key = String.valueOf(v).trim().toUpperCase();
       if (!LimitJenisCodes.isValid(key) || LimitJenisCodes.REVERSAL.equals(key)) {
         throw new ApiException(
-            HttpStatus.CONFLICT, "Snapshot OTOR_TELLER punya limitJenis tidak valid: " + key);
+            HttpStatus.CONFLICT, "Snapshot otorisasi transaksi punya limitJenis tidak valid: " + key);
       }
       return key;
     } catch (ApiException ex) {
       throw ex;
     } catch (JsonProcessingException e) {
-      throw new ApiException(HttpStatus.CONFLICT, "Snapshot OTOR_TELLER tidak valid.");
+      throw new ApiException(HttpStatus.CONFLICT, "Snapshot otorisasi transaksi tidak valid.");
     }
   }
 

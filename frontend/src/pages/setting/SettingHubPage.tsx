@@ -68,7 +68,7 @@ export function SettingHubPage() {
           key: 'hak',
           path: '/setting/hak',
           title: 'Hak Otorisasi',
-          description: 'Tetapkan hak memutus otorisasi (dropping, teller, reversal, pelunasan).',
+          description: 'Tetapkan hak memutus otorisasi (dropping, transaksi, reversal, pelunasan).',
           icon: <SafetyCertificateOutlined />,
           tone: 'amber' as const,
           visible: canUser,

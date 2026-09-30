@@ -52,7 +52,7 @@ export function JurnalPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16, maxWidth: 720 }}
-        message="Jurnal dibuat otomatis dari mapping Master Teller / Master Kredit + nominal transaksi."
+        message="Jurnal dibuat otomatis dari mapping Master Transaksi / Master Kredit + nominal transaksi."
       />
 
       <Space wrap style={{ marginBottom: 16 }}>
@@ -108,7 +108,7 @@ export function JurnalPage() {
           { title: 'Event', dataIndex: 'eventType', width: 180 },
           { title: 'Keterangan sistem', dataIndex: 'keterangan', ellipsis: true },
           {
-            title: 'Keterangan teller',
+            title: 'Keterangan transaksi',
             dataIndex: 'keteranganTeller',
             ellipsis: true,
             render: (v: string | null) => v ?? '—',

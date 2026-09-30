@@ -9,4 +9,5 @@ public record UpdateLimitsRequest(
     BigDecimal limitPendapatan,
     BigDecimal limitBiaya,
     BigDecimal limitKasKasanah,
+    BigDecimal limitLedger,
     BigDecimal limitReversal) {}

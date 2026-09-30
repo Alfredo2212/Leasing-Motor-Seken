@@ -31,14 +31,14 @@ export type MasterKreditJenisBiaya = {
   updatedAt: string
 }
 
-export type MasterTellerUserOption = {
+export type MasterTransaksiUserOption = {
   id: number
   username: string
   fullName: string
   active: boolean
 }
 
-export type MasterTellerMappingItem = {
+export type MasterTransaksiMappingItem = {
   mappingCode: string
   label: string
   coaDebitId: number | null
@@ -54,15 +54,15 @@ export type MasterTellerMappingItem = {
   lengkap: boolean
 }
 
-export type MasterTellerMapping = {
+export type MasterTransaksiMapping = {
   userId: number
   username: string
   fullName: string
-  mappings: MasterTellerMappingItem[]
+  mappings: MasterTransaksiMappingItem[]
   updatedAt: string
 }
 
-export type MasterTellerTitipan = {
+export type MasterTransaksiTitipan = {
   titipanNasabahCoaId: number | null
   titipanNasabahCoaLabel: string | null
   lengkap: boolean
@@ -170,24 +170,24 @@ export async function deleteCoa(id: number): Promise<{ message: string }> {
   return body as { message: string }
 }
 
-export async function listMasterTellerUsers(): Promise<MasterTellerUserOption[]> {
-  return apiList('/api/master/teller/users')
+export async function listMasterTransaksiUsers(): Promise<MasterTransaksiUserOption[]> {
+  return apiList('/api/master/transaksi/users')
 }
 
-export async function getMasterTellerMapping(userId: number): Promise<MasterTellerMapping> {
-  const response = await fetch(`/api/master/teller/${userId}`, { credentials: 'include' })
+export async function getMasterTransaksiMapping(userId: number): Promise<MasterTransaksiMapping> {
+  const response = await fetch(`/api/master/transaksi/${userId}`, { credentials: 'include' })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat mapping Master Teller')
+    throw new Error((body.message as string) ?? 'Gagal memuat mapping Master Transaksi')
   }
-  return body as unknown as MasterTellerMapping
+  return body as unknown as MasterTransaksiMapping
 }
 
-export async function updateMasterTellerMapping(
+export async function updateMasterTransaksiMapping(
   userId: number,
   mappings: { mappingCode: string; coaDebitId: number | null; coaCreditId: number | null }[],
-): Promise<{ message: string; mapping: MasterTellerMapping }> {
-  const response = await fetch(`/api/master/teller/${userId}`, {
+): Promise<{ message: string; mapping: MasterTransaksiMapping }> {
+  const response = await fetch(`/api/master/transaksi/${userId}`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -195,24 +195,24 @@ export async function updateMasterTellerMapping(
   })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal menyimpan mapping Master Teller')
+    throw new Error((body.message as string) ?? 'Gagal menyimpan mapping Master Transaksi')
   }
-  return body as unknown as { message: string; mapping: MasterTellerMapping }
+  return body as unknown as { message: string; mapping: MasterTransaksiMapping }
 }
 
-export async function getMasterTellerTitipan(): Promise<MasterTellerTitipan> {
-  const response = await fetch('/api/master/teller/titipan-nasabah', { credentials: 'include' })
+export async function getMasterTransaksiTitipan(): Promise<MasterTransaksiTitipan> {
+  const response = await fetch('/api/master/transaksi/titipan-nasabah', { credentials: 'include' })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
     throw new Error((body.message as string) ?? 'Gagal memuat Titipan Nasabah')
   }
-  return body as unknown as MasterTellerTitipan
+  return body as unknown as MasterTransaksiTitipan
 }
 
-export async function updateMasterTellerTitipan(
+export async function updateMasterTransaksiTitipan(
   titipanNasabahCoaId: number | null,
-): Promise<{ message: string; titipan: MasterTellerTitipan }> {
-  const response = await fetch('/api/master/teller/titipan-nasabah', {
+): Promise<{ message: string; titipan: MasterTransaksiTitipan }> {
+  const response = await fetch('/api/master/transaksi/titipan-nasabah', {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -222,7 +222,7 @@ export async function updateMasterTellerTitipan(
   if (!response.ok) {
     throw new Error((body.message as string) ?? 'Gagal menyimpan Titipan Nasabah')
   }
-  return body as unknown as { message: string; titipan: MasterTellerTitipan }
+  return body as unknown as { message: string; titipan: MasterTransaksiTitipan }
 }
 
 export async function getMasterKreditStub(): Promise<{ message: string; status: string }> {

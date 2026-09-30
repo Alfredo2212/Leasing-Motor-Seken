@@ -2,6 +2,7 @@ package com.motokredit.access.web;
 
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.MenuCodes;
+import com.motokredit.access.MenuLabels;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.access.service.UserAdminService;
 import com.motokredit.access.service.UserAvatarStorageService;
@@ -20,7 +21,6 @@ import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.web.dto.MessageResponse;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Map;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -41,42 +41,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api")
 public class UserAdminController {
-
-  private static final Map<String, String> MENU_LABELS = Map.ofEntries(
-      Map.entry(MenuCodes.SETTING_USER, "Setting / Pengguna & Akses"),
-      Map.entry(MenuCodes.SETTING_MENU, "Setting / Aktifkan Menu"),
-      Map.entry(MenuCodes.SETTING_HAK, "Setting / Hak Otorisasi"),
-      Map.entry(MenuCodes.SETTING_LIMIT_USER, "Setting / Limit Transaksi"),
-      Map.entry(MenuCodes.SETTING_PENOMORAN, "Setting / Penomoran"),
-      Map.entry(MenuCodes.MASTER_OPERASIONAL, "Master / Master Operasional"),
-      Map.entry(MenuCodes.MASTER_PEMBUKUAN, "Master / Master Pembukuan"),
-      Map.entry(MenuCodes.MASTER_TELLER, "Master / Master Teller"),
-      Map.entry(MenuCodes.MASTER_KREDIT, "Master / Master Kredit"),
-      Map.entry(MenuCodes.TELLER_SETORAN, "Transaksi / Transaksi Setoran"),
-      Map.entry(MenuCodes.TELLER_PENARIKAN, "Transaksi / Transaksi Penarikan"),
-      Map.entry(MenuCodes.TELLER_PEMINDAHBUKUAN, "Transaksi / Transaksi Pemindahbukuan"),
-      Map.entry(MenuCodes.TELLER_PENDAPATAN, "Transaksi / Transaksi Pendapatan"),
-      Map.entry(MenuCodes.TELLER_BIAYA, "Transaksi / Transaksi Biaya"),
-      Map.entry(MenuCodes.TELLER_KAS_KASANAH, "Transaksi / Transaksi Kas Kasanah"),
-      Map.entry(MenuCodes.TELLER_REVERSAL, "Transaksi / Reversal Transaksi"),
-      Map.entry(MenuCodes.TELLER_PELUNASAN_DIPERCEPAT, "Transaksi / Pelunasan Dipercepat"),
-      Map.entry(MenuCodes.NASABAH, "Proses Pinjam / Nasabah"),
-      Map.entry(MenuCodes.KREDIT, "Proses Pinjam / Kredit"),
-      Map.entry(MenuCodes.DROPPING, "Proses Pinjam / Dropping"),
-      Map.entry(MenuCodes.OTORISASI_INBOX, "Otorisasi / Inbox Otorisasi"),
-      Map.entry(MenuCodes.OTORISASI_OUTBOX, "Otorisasi / Outbox Otorisasi"),
-      Map.entry(MenuCodes.AGUNAN, "Proses Pinjam / Agunan"),
-      Map.entry(MenuCodes.JADWAL, "Proses Pinjam / Jadwal Angsuran"),
-      Map.entry(MenuCodes.PEMBUKUAN_COA, "Pembukuan / COA"),
-      Map.entry(MenuCodes.PEMBUKUAN_EOD, "Pembukuan / EOD"),
-      Map.entry(MenuCodes.PEMBUKUAN_JURNAL, "Pembukuan / Jurnal"),
-      Map.entry(MenuCodes.PEMBUKUAN_GL, "Pembukuan / GL"),
-      Map.entry(MenuCodes.COLLECTION_JTO, "Collection / JTO"),
-      Map.entry(MenuCodes.COLLECTION_KOLEK, "Collection / Kolek"),
-      Map.entry(MenuCodes.LAPORAN, "Segera hadir / Laporan"),
-      Map.entry(MenuCodes.NOTIFIKASI, "Segera hadir / Notifikasi"),
-      Map.entry(MenuCodes.BANTUAN, "Segera hadir / Bantuan"),
-      Map.entry(MenuCodes.LOG_AKTIVITAS, "Segera hadir / Log Aktivitas"));
 
   private final UserAdminService userAdminService;
   private final MenuAccessService menuAccessService;
@@ -102,7 +66,7 @@ public class UserAdminController {
     List<MenuCatalogItem> items =
         MenuCodes.ASSIGNABLE.stream()
             .filter(code -> !MenuCodes.OTORISASI_PENDING.equals(code))
-            .map(code -> new MenuCatalogItem(code, MENU_LABELS.getOrDefault(code, code)))
+            .map(code -> new MenuCatalogItem(code, MenuLabels.labelOf(code)))
             .toList();
     return ResponseEntity.ok(items);
   }
@@ -220,7 +184,7 @@ public class UserAdminController {
       @AuthenticationPrincipal AppUserDetails principal) {
     menuAccessService.requireUserAdmin(principal.getUser());
     List<MenuCatalogItem> items = HakOtorisasiCodes.ALL.stream()
-        .map(code -> new MenuCatalogItem(code, code))
+        .map(code -> new MenuCatalogItem(code, HakOtorisasiCodes.labelOf(code)))
         .toList();
     return ResponseEntity.ok(items);
   }
@@ -250,6 +214,7 @@ public class UserAdminController {
             request == null ? null : request.limitPendapatan(),
             request == null ? null : request.limitBiaya(),
             request == null ? null : request.limitKasKasanah(),
+            request == null ? null : request.limitLedger(),
             request == null ? null : request.limitReversal());
     UserDetailResponse updated = userAdminService.updateLimits(id, limits);
     return ResponseEntity.ok(new UserMutationResponse("Limit user berhasil diperbarui", updated));

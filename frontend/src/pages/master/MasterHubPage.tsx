@@ -61,13 +61,13 @@ export function MasterHubPage() {
           visible: can('MASTER_PEMBUKUAN'),
         },
         {
-          key: 'teller',
-          path: '/master/teller',
-          title: 'Master Teller',
-          description: 'Mapping COA setoran, penarikan, pemindahbukuan, dan biaya per user teller.',
+          key: 'transaksi',
+          path: '/master/transaksi',
+          title: 'Master Transaksi',
+          description: 'Mapping COA setoran, penarikan, pemindahbukuan, dan biaya per user.',
           icon: <WalletOutlined />,
           tone: 'amber' as const,
-          visible: can('MASTER_TELLER'),
+          visible: can('MASTER_TRANSAKSI'),
         },
         {
           key: 'kredit',
@@ -86,7 +86,7 @@ export function MasterHubPage() {
     <SettingPageLayout
       crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Master' }]}
       title="Master"
-      description="Kelola data master operasional, pembukuan, teller, dan kredit"
+      description="Kelola data master operasional, pembukuan, transaksi, dan kredit"
       icon={<ApartmentOutlined />}
     >
       <div className={styles.grid}>
@@ -118,7 +118,7 @@ export function MasterHubPage() {
           </p>
           <ul className={styles.infoMeta}>
             <li>
-              Akses diberikan <strong>per grup Master</strong> (Operasional, Pembukuan, Teller,
+              Akses diberikan <strong>per grup Master</strong> (Operasional, Pembukuan, Transaksi,
               Kredit)
             </li>
             <li>

@@ -13,6 +13,7 @@ export type UserLimits = {
   limitPendapatan: number | null
   limitBiaya: number | null
   limitKasKasanah: number | null
+  limitLedger: number | null
   limitReversal: number | null
 }
 

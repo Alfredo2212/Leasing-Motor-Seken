@@ -59,37 +59,40 @@ function buildPrimaryMenu(
   if (can('MASTER_PEMBUKUAN')) {
     masterChildren.push({ key: '/master/pembukuan', label: 'Master Pembukuan' })
   }
-  if (can('MASTER_TELLER')) {
-    masterChildren.push({ key: '/master/teller', label: 'Master Teller' })
+  if (can('MASTER_TRANSAKSI')) {
+    masterChildren.push({ key: '/master/transaksi', label: 'Master Transaksi' })
   }
   if (can('MASTER_KREDIT')) {
     masterChildren.push({ key: '/master/kredit', label: 'Master Kredit' })
   }
 
-  const tellerChildren: MenuItem[] = []
-  if (can('TELLER_SETORAN')) {
-    tellerChildren.push({ key: '/teller/setoran', label: 'Transaksi Setoran' })
+  const transaksiChildren: MenuItem[] = []
+  if (can('TRANSAKSI_SETORAN')) {
+    transaksiChildren.push({ key: '/transaksi/setoran', label: 'Transaksi Setoran' })
   }
-  if (can('TELLER_PENARIKAN')) {
-    tellerChildren.push({ key: '/teller/penarikan', label: 'Transaksi Penarikan' })
+  if (can('TRANSAKSI_PENARIKAN')) {
+    transaksiChildren.push({ key: '/transaksi/penarikan', label: 'Transaksi Penarikan' })
   }
-  if (can('TELLER_PEMINDAHBUKUAN')) {
-    tellerChildren.push({ key: '/teller/pemindahbukuan', label: 'Transaksi Pemindahbukuan' })
+  if (can('TRANSAKSI_PEMINDAHBUKUAN')) {
+    transaksiChildren.push({ key: '/transaksi/pemindahbukuan', label: 'Transaksi Pemindahbukuan' })
   }
-  if (can('TELLER_PENDAPATAN')) {
-    tellerChildren.push({ key: '/teller/pendapatan', label: 'Transaksi Pendapatan' })
+  if (can('TRANSAKSI_PENDAPATAN')) {
+    transaksiChildren.push({ key: '/transaksi/pendapatan', label: 'Transaksi Pendapatan' })
   }
-  if (can('TELLER_BIAYA')) {
-    tellerChildren.push({ key: '/teller/biaya', label: 'Transaksi Biaya' })
+  if (can('TRANSAKSI_BIAYA')) {
+    transaksiChildren.push({ key: '/transaksi/biaya', label: 'Transaksi Biaya' })
   }
-  if (can('TELLER_KAS_KASANAH')) {
-    tellerChildren.push({ key: '/teller/kas-kasanah', label: 'Transaksi Kas Kasanah' })
+  if (can('TRANSAKSI_KAS_KASANAH')) {
+    transaksiChildren.push({ key: '/transaksi/kas-kasanah', label: 'Transaksi Kas Kasanah' })
   }
-  if (can('TELLER_REVERSAL')) {
-    tellerChildren.push({ key: '/teller/reversal', label: 'Reversal Transaksi' })
+  if (can('TRANSAKSI_LEDGER_LOKAL')) {
+    transaksiChildren.push({ key: '/transaksi/ledger-lokal', label: 'Transaksi Ledger Lokal' })
   }
-  if (can('TELLER_PELUNASAN_DIPERCEPAT')) {
-    tellerChildren.push({ key: '/teller/pelunasan', label: 'Pelunasan Dipercepat' })
+  if (can('TRANSAKSI_REVERSAL')) {
+    transaksiChildren.push({ key: '/transaksi/reversal', label: 'Reversal Transaksi' })
+  }
+  if (can('TRANSAKSI_PELUNASAN_DIPERCEPAT')) {
+    transaksiChildren.push({ key: '/transaksi/pelunasan', label: 'Pelunasan Dipercepat' })
   }
 
   const prosesChildren: MenuItem[] = []
@@ -174,12 +177,12 @@ function buildPrimaryMenu(
       children: masterChildren,
     })
   }
-  if (tellerChildren.length > 0) {
+  if (transaksiChildren.length > 0) {
     items.push({
-      key: 'teller',
+      key: 'transaksi',
       icon: <DollarOutlined />,
       label: 'Transaksi',
-      children: tellerChildren,
+      children: transaksiChildren,
     })
   }
   if (prosesChildren.length > 0) {
@@ -326,8 +329,8 @@ export function AppShell() {
     if (path.startsWith('/master/pembukuan')) {
       return '/master/pembukuan'
     }
-    if (path.startsWith('/master/teller')) {
-      return '/master/teller'
+    if (path.startsWith('/master/transaksi')) {
+      return '/master/transaksi'
     }
     if (path.startsWith('/master/kredit')) {
       return '/master/kredit'
@@ -347,7 +350,7 @@ export function AppShell() {
   const routeOpenKeys = useMemo(() => {
     if (location.pathname.startsWith('/setting')) return ['setting']
     if (location.pathname.startsWith('/master')) return ['master']
-    if (location.pathname.startsWith('/teller')) return ['teller']
+    if (location.pathname.startsWith('/transaksi')) return ['transaksi']
     if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
     if (location.pathname.startsWith('/otorisasi')) return ['otorisasi']
     if (location.pathname.startsWith('/pembukuan')) return ['pembukuan']

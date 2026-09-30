@@ -84,7 +84,7 @@ export async function listKandidatDropping(): Promise<OtorisasiKandidat[]> {
   return listKandidat('DROPPING_KREDIT')
 }
 
-/** Kandidat otor — OTOR_TELLER / OTOR_REVERSAL wajib nominal; OTOR_TELLER wajib limitJenis. */
+/** Kandidat otor — OTOR_TRANSAKSI / OTOR_REVERSAL wajib nominal; OTOR_TRANSAKSI wajib limitJenis. */
 export async function listKandidat(
   jenis: string,
   nominal?: number,

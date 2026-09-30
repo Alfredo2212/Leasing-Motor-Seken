@@ -12,8 +12,8 @@ import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
 import com.motokredit.master.kredit.repo.MasterKreditJenisBiayaRepository;
 import com.motokredit.master.kredit.web.dto.MasterKreditJenisBiayaResponse;
 import com.motokredit.master.kredit.web.dto.UpsertMasterKreditJenisBiayaRequest;
-import com.motokredit.master.teller.domain.MasterTellerGlobal;
-import com.motokredit.master.teller.repo.MasterTellerGlobalRepository;
+import com.motokredit.master.transaksi.domain.MasterTransaksiGlobal;
+import com.motokredit.master.transaksi.repo.MasterTransaksiGlobalRepository;
 import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
@@ -44,7 +44,7 @@ public class MasterKreditJenisBiayaService {
   private final CoaService coaService;
   private final LoanContractBiayaRepository kontrakBiayaRepository;
   private final ContractBalanceRepository balanceRepository;
-  private final MasterTellerGlobalRepository tellerGlobalRepository;
+  private final MasterTransaksiGlobalRepository tellerGlobalRepository;
 
   public MasterKreditJenisBiayaService(
       MasterKreditJenisBiayaRepository jenisRepository,
@@ -52,7 +52,7 @@ public class MasterKreditJenisBiayaService {
       CoaService coaService,
       LoanContractBiayaRepository kontrakBiayaRepository,
       ContractBalanceRepository balanceRepository,
-      MasterTellerGlobalRepository tellerGlobalRepository) {
+      MasterTransaksiGlobalRepository tellerGlobalRepository) {
     this.jenisRepository = jenisRepository;
     this.coaRepository = coaRepository;
     this.coaService = coaService;
@@ -143,7 +143,7 @@ public class MasterKreditJenisBiayaService {
   /**
    * Gate dropping / Setuju: tiap biaya nominal &gt; 0 wajib jenis + Pair 1 (dan Pair 2 jika
    * mode amor) lengkap; cek saldo titipan jika Pair 1 Debet = leaf titipan (Cr setoran Master
-   * Teller).
+   * Transaksi).
    */
   @Transactional(readOnly = true)
   public void requireCompleteForLoanBiaya(Long loanContractId) {
@@ -321,14 +321,14 @@ public class MasterKreditJenisBiayaService {
   }
 
   /**
-   * Leaf titipan operasional = Master Teller Titipan Nasabah (global).
+   * Leaf titipan operasional = Master Transaksi Titipan Nasabah (global).
    * Pair 1 Debet ke leaf ini = mengurangi saldo titipan.
    */
   private Set<Long> resolveTitipanLeafIds() {
     Set<Long> out = new HashSet<>();
     tellerGlobalRepository
-        .findById(MasterTellerGlobal.SINGLETON_ID)
-        .map(MasterTellerGlobal::getTitipanNasabahCoaId)
+        .findById(MasterTransaksiGlobal.SINGLETON_ID)
+        .map(MasterTransaksiGlobal::getTitipanNasabahCoaId)
         .ifPresent(out::add);
     return out;
   }

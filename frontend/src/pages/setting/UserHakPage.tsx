@@ -14,10 +14,10 @@ import { SettingPageLayout } from './SettingPageLayout'
 import styles from './SettingPage.module.css'
 
 const DEFAULT_HAK = [
-  { code: 'DROPPING_KREDIT', label: 'DROPPING_KREDIT' },
-  { code: 'OTOR_TELLER', label: 'OTOR_TELLER' },
-  { code: 'OTOR_REVERSAL', label: 'OTOR_REVERSAL' },
-  { code: 'OTOR_PELUNASAN_DIPERCEPAT', label: 'OTOR_PELUNASAN_DIPERCEPAT' },
+  { code: 'DROPPING_KREDIT', label: 'Otorisasi Dropping Kredit' },
+  { code: 'OTOR_TRANSAKSI', label: 'Otorisasi Transaksi' },
+  { code: 'OTOR_REVERSAL', label: 'Otorisasi Reversal' },
+  { code: 'OTOR_PELUNASAN_DIPERCEPAT', label: 'Otorisasi Pelunasan Dipercepat' },
 ]
 
 export function UserHakPage() {
