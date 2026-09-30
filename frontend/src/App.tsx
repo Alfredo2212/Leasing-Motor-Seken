@@ -38,6 +38,7 @@ import { StubPage } from './pages/StubPage'
 import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { TellerPenarikanPage } from './pages/TellerPenarikanPage'
 import { TellerPemindahbukuanPage } from './pages/TellerPemindahbukuanPage'
+import { TellerPendapatanPage } from './pages/TellerPendapatanPage'
 import { TellerComingSoonPage } from './pages/TellerComingSoonPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
@@ -326,7 +327,7 @@ function App() {
                 path="/teller/pendapatan"
                 element={
                   <RequireMenu>
-                    <TellerComingSoonPage title="Transaksi Pendapatan" />
+                    <TellerPendapatanPage />
                   </RequireMenu>
                 }
               />

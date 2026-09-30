@@ -5,6 +5,7 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.coa.service.CoaService;
+import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.teller.domain.MasterTellerCoaMap;
 import com.motokredit.master.teller.domain.MasterTellerGlobal;
 import com.motokredit.master.teller.domain.MasterTellerMappingCodes;
@@ -238,6 +239,155 @@ public class MasterTellerService {
         .filter(MasterTellerCoaMap::isLengkapForCode)
         .map(MasterTellerCoaMap::getCoaCreditId)
         .orElse(null);
+  }
+
+  /** Kas Kasanah leaf per user — null jika belum di-mapping (exclude opsional). */
+  @Transactional(readOnly = true)
+  public Long kasKasanahCoaIdOrNull(Long userId) {
+    return mapRepository
+        .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.KAS_KASANAH)
+        .map(MasterTellerCoaMap::getCoaDebitId)
+        .orElse(null);
+  }
+
+  /** Induk L4 bank untuk Pendapatan Non Tunai — null jika mapping belum lengkap. */
+  @Transactional(readOnly = true)
+  public Long pendapatanNonTunaiBankParentId(Long userId) {
+    return mapRepository
+        .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.PENDAPATAN_NON_TUNAI)
+        .filter(MasterTellerCoaMap::isLengkapForCode)
+        .map(MasterTellerCoaMap::getCoaDebitId)
+        .orElse(null);
+  }
+
+  /**
+   * Gate pendapatan menurut sumber: TITIPAN (norek) / NON_TUNAI (bank) / TUNAI (kas teller).
+   * Return mapping Non Tunai hanya jika channel NON_TUNAI.
+   */
+  @Transactional(readOnly = true)
+  public MasterTellerCoaMap requireCompleteForPendapatan(Long userId, String channel) {
+    String ch = normalizePendapatanChannel(channel);
+    if ("TITIPAN".equals(ch)) {
+      requireTitipanNasabahCoaId();
+      return null;
+    }
+    if ("NON_TUNAI".equals(ch)) {
+      MasterTellerCoaMap row =
+          mapRepository
+              .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.PENDAPATAN_NON_TUNAI)
+              .orElse(null);
+      if (row == null || !row.isLengkapForCode()) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      return row;
+    }
+    requireKasTellerCoaId(userId);
+    return null;
+  }
+
+  /**
+   * Resolve Debet sumber pendapatan + validasi.
+   * Return {@code [coaDebitId]} — kredit = penempatan (dipilih terpisah).
+   */
+  @Transactional(readOnly = true)
+  public Long resolvePendapatanSumberCoaId(
+      Long userId,
+      MasterTellerCoaMap nonTunaiMapping,
+      String channel,
+      Long coaBankLeafId) {
+    String ch = normalizePendapatanChannel(channel);
+    if ("TITIPAN".equals(ch)) {
+      return requireTitipanNasabahCoaId();
+    }
+    if ("NON_TUNAI".equals(ch)) {
+      if (nonTunaiMapping == null || nonTunaiMapping.getCoaDebitId() == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      return coaService
+          .requireChildLeafOf(
+              nonTunaiMapping.getCoaDebitId(), coaBankLeafId, "Bank non tunai")
+          .getId();
+    }
+    return requireKasTellerCoaId(userId);
+  }
+
+  /**
+   * Leaf penempatan pendapatan: bebas kecuali Titipan, sumber, Kas Kasanah, dan pohon
+   * Penarikan Non Tunai.
+   */
+  @Transactional(readOnly = true)
+  public Long requirePendapatanPenempatanCoaId(
+      Long userId, Long sumberCoaId, Long coaPenempatanId) {
+    if (coaPenempatanId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA penempatan dana wajib dipilih.");
+    }
+    coaService.requireLeaf(coaPenempatanId, "Penempatan dana");
+    if (isExcludedPendapatanPenempatan(userId, sumberCoaId, coaPenempatanId)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA penempatan tidak boleh Titipan Nasabah, COA sumber, Kas Kasanah, atau pohon Penarikan Non Tunai.");
+    }
+    return coaPenempatanId;
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isExcludedPendapatanPenempatan(
+      Long userId, Long sumberCoaId, Long leafId) {
+    if (leafId == null) {
+      return true;
+    }
+    if (sumberCoaId != null && sumberCoaId.equals(leafId)) {
+      return true;
+    }
+    Long titipan = requireGlobal().getTitipanNasabahCoaId();
+    if (titipan != null && titipan.equals(leafId)) {
+      return true;
+    }
+    Long kasKasanah = kasKasanahCoaIdOrNull(userId);
+    if (kasKasanah != null && kasKasanah.equals(leafId)) {
+      return true;
+    }
+    Long penarikanL4 = penarikanNonTunaiBankParentId(userId);
+    if (penarikanL4 != null
+        && coaService.collectSelfAndDescendantIds(penarikanL4).contains(leafId)) {
+      return true;
+    }
+    return false;
+  }
+
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listPendapatanPenempatanOptions(Long userId, Long sumberCoaId) {
+    return coaService.listLeaves().stream()
+        .filter(n -> !isExcludedPendapatanPenempatan(userId, sumberCoaId, n.id()))
+        .toList();
+  }
+
+  public static String normalizePendapatanChannel(String channel) {
+    if (channel == null || channel.isBlank()) {
+      throw new IllegalArgumentException("Channel sumber pendapatan wajib.");
+    }
+    String c = channel.trim().toUpperCase();
+    if ("TITIPAN".equals(c) || "TUNAI".equals(c) || "NON_TUNAI".equals(c)) {
+      return c;
+    }
+    throw new IllegalArgumentException("Channel sumber harus TITIPAN, TUNAI, atau NON_TUNAI.");
+  }
+
+  /** Infer channel dari pasangan norek + bank (saling eksklusif). */
+  public static String inferPendapatanChannel(String norek, Long coaBankLeafId) {
+    boolean hasNorek = norek != null && !norek.isBlank();
+    boolean hasBank = coaBankLeafId != null;
+    if (hasNorek && hasBank) {
+      throw new IllegalArgumentException(
+          "Sumber dana tidak boleh mengisi norek dan bank sekaligus.");
+    }
+    if (hasNorek) {
+      return "TITIPAN";
+    }
+    if (hasBank) {
+      return "NON_TUNAI";
+    }
+    return "TUNAI";
   }
 
   @Transactional

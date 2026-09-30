@@ -9,9 +9,11 @@ import com.motokredit.master.coa.web.dto.SuggestChildKodeResponse;
 import com.motokredit.master.coa.web.dto.UpdateCoaRequest;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Queue;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -240,6 +242,29 @@ public class CoaService {
           HttpStatus.BAD_REQUEST, "COA " + label + " harus anak dari induk mapping transfer.");
     }
     return child;
+  }
+
+  /**
+   * Kumpulkan id {@code rootId} + semua keturunan (BFS). Return empty jika {@code rootId} null.
+   */
+  @Transactional(readOnly = true)
+  public Set<Long> collectSelfAndDescendantIds(Long rootId) {
+    if (rootId == null) {
+      return Set.of();
+    }
+    Set<Long> out = new LinkedHashSet<>();
+    Queue<Long> queue = new ArrayDeque<>();
+    queue.add(rootId);
+    while (!queue.isEmpty()) {
+      Long pid = queue.poll();
+      if (!out.add(pid)) {
+        continue;
+      }
+      for (ChartOfAccount child : repository.findByParentIdOrderByKodeAsc(pid)) {
+        queue.add(child.getId());
+      }
+    }
+    return out;
   }
 
   /**
