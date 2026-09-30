@@ -168,3 +168,55 @@ export async function deleteKredit(id: number): Promise<{ message: string }> {
   }
   return body as { message: string }
 }
+
+export type JadwalPreviewAngsuranRow = {
+  noAngsuran: number
+  tglJatuhTempo: string
+  pokok: number
+  bunga: number
+  total: number
+  sisaPokokSetelah: number
+  statusLabel: string
+}
+
+export type JadwalPreview = {
+  loanId: number
+  noReferensiInternal: string
+  nomorKontrakNote: string
+  debtorCif: string | null
+  debtorNama: string | null
+  productKode: string | null
+  productNama: string | null
+  loanStatus: string
+  metodeBunga: string
+  tujuanPenggunaan: string | null
+  hargaKendaraan: number | null
+  uangMuka: number | null
+  plafon: number | null
+  tenorBulan: number | null
+  sukuBungaFlat: number | null
+  tanggalPengajuan: string | null
+  targetPencairan: string | null
+  tanggalMulai: string | null
+  tanggalSistem: string
+  biaya: LoanBiayaStub[]
+  agunan: LoanAgunanRingkas[]
+  totalAngsuran: number
+  angsuranPokokBulan: number
+  angsuranBungaBulan: number
+  totalAngsuranBulan: number
+  jadwal: JadwalPreviewAngsuranRow[]
+  catatan: string
+}
+
+/** Estimasi jadwal read-only — tidak menulis DB. */
+export async function getJadwalPreview(loanId: number): Promise<JadwalPreview> {
+  const response = await fetch(`/api/kredit/${loanId}/jadwal/preview`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal memuat preview jadwal angsuran')
+  }
+  return body as unknown as JadwalPreview
+}

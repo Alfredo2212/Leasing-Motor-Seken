@@ -4,7 +4,6 @@ import {
   Form,
   Input,
   Modal,
-  Select,
   Space,
   Table,
   Tabs,
@@ -20,6 +19,7 @@ import {
   type OtorisasiDetail,
   type OtorisasiListItem,
 } from '../api/otorisasi'
+import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
 
 const { Title, Text, Paragraph } = Typography
 
@@ -31,6 +31,8 @@ export function OtorisasiPage() {
   const [detailOpen, setDetailOpen] = useState(false)
   const [acting, setActing] = useState(false)
   const [form] = Form.useForm<{ password: string; keterangan?: string }>()
+  const [previewLoanId, setPreviewLoanId] = useState<number | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const load = async (which: 'inbox' | 'outbox' = tab) => {
     setLoading(true)
@@ -56,6 +58,15 @@ export function OtorisasiPage() {
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
     }
+  }
+
+  const openPreview = (loanContractId: number | null | undefined) => {
+    if (loanContractId == null) {
+      message.warning('Kredit terkait tidak ditemukan untuk preview')
+      return
+    }
+    setPreviewLoanId(loanContractId)
+    setPreviewOpen(true)
   }
 
   const doPutusan = async (aksi: 'SETUJU' | 'TOLAK' | 'REVISI') => {
@@ -91,21 +102,32 @@ export function OtorisasiPage() {
       title: 'Aksi',
       key: 'aksi',
       render: (_, row) => (
-        <Button size="small" onClick={() => void openDetail(row.id)}>
-          Detail
-        </Button>
+        <Space wrap size="small">
+          <Button size="small" onClick={() => void openDetail(row.id)}>
+            Detail
+          </Button>
+          {row.jenis === 'DROPPING_KREDIT' && row.loanContractId != null && (
+            <Button size="small" type="link" onClick={() => openPreview(row.loanContractId)}>
+              Preview
+            </Button>
+          )}
+        </Space>
       ),
     },
   ]
 
   const canPutus = detail?.status === 'MENUNGGU'
+  const canPreviewDropping =
+    detail?.jenis === 'DROPPING_KREDIT' && detail.loanContractId != null
 
   return (
     <div style={{ padding: 24 }}>
       <Title level={3} style={{ marginTop: 0 }}>
         Otorisasi
       </Title>
-      <Text type="secondary">Skeleton Inbox / Outbox + putusan assignee. UI polish belakangan.</Text>
+      <Text type="secondary">
+        Inbox / Outbox + putusan assignee. Preview jadwal opsional untuk dropping kredit.
+      </Text>
 
       <Tabs
         style={{ marginTop: 16 }}
@@ -132,6 +154,7 @@ export function OtorisasiPage() {
         footer={null}
         width={640}
         destroyOnClose
+        zIndex={1000}
       >
         {detail && (
           <>
@@ -160,6 +183,15 @@ export function OtorisasiPage() {
             <Paragraph type="secondary">
               Snapshot: {detail.snapshotRingkas ?? '(kosong)'}
             </Paragraph>
+
+            {canPreviewDropping && (
+              <Button
+                style={{ marginBottom: 8 }}
+                onClick={() => openPreview(detail.loanContractId)}
+              >
+                Lihat Preview Jadwal
+              </Button>
+            )}
 
             {canPutus && (
               <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
@@ -192,6 +224,12 @@ export function OtorisasiPage() {
           </>
         )}
       </Modal>
+
+      <JadwalNotebookPreview
+        open={previewOpen}
+        loanId={previewLoanId}
+        onClose={() => setPreviewOpen(false)}
+      />
     </div>
   )
 }

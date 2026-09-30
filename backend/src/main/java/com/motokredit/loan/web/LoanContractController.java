@@ -12,6 +12,7 @@ import com.motokredit.loan.web.dto.InstallmentScheduleItemResponse;
 import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractMutationResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
+import com.motokredit.loan.web.dto.LoanJadwalPreviewResponse;
 import com.motokredit.loan.web.dto.UpdateLoanContractRequest;
 import com.motokredit.otorisasi.service.OtorisasiDroppingService;
 import com.motokredit.otorisasi.web.dto.MintaOtorisasiRequest;
@@ -87,6 +88,21 @@ public class LoanContractController {
     menuAccessService.requireAnyMenu(
         principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
     return ResponseEntity.ok(loanContractService.listJadwal(id));
+  }
+
+  /**
+   * Estimasi jadwal (generator sama aktivasi) — read-only untuk Dropping / Otorisasi.
+   * Tidak menulis DB dan tidak menerbitkan nomor kontrak.
+   */
+  @GetMapping("/{id}/jadwal/preview")
+  public ResponseEntity<LoanJadwalPreviewResponse> jadwalPreview(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.KREDIT,
+        MenuCodes.DROPPING,
+        MenuCodes.OTORISASI);
+    return ResponseEntity.ok(loanContractService.previewJadwal(id));
   }
 
   /** Section 3.3 — stub jurnal PPKA awal + Pair 1 (bukan GL). */

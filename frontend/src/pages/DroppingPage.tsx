@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Form, Input, Modal, Select, Space, Table, Typography, message } from 'antd'
+import { Button, Drawer, Form, Input, Select, Space, Table, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKredit, type KreditListItem } from '../api/kredit'
 import {
@@ -10,6 +10,7 @@ import {
   setujuLangsung,
   type OtorisasiKandidat,
 } from '../api/otorisasi'
+import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
 
 const { Title, Text } = Typography
 
@@ -18,7 +19,7 @@ type OtorForm = {
   password?: string
 }
 
-/** Skeleton Dropping — list draft + window otor kompak. */
+/** Dropping — list draft + panel otor kompak (non-blocking) + preview jadwal. */
 export function DroppingPage() {
   const [rows, setRows] = useState<KreditListItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -28,6 +29,8 @@ export function DroppingPage() {
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [busy, setBusy] = useState(false)
   const [form] = Form.useForm<OtorForm>()
+  const [previewLoanId, setPreviewLoanId] = useState<number | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -45,6 +48,11 @@ export function DroppingPage() {
     void load()
   }, [])
 
+  const openPreview = (row: KreditListItem) => {
+    setPreviewLoanId(row.id)
+    setPreviewOpen(true)
+  }
+
   const openOtor = async (row: KreditListItem) => {
     try {
       if (row.status === 'DRAFT_INPUT') {
@@ -58,7 +66,7 @@ export function DroppingPage() {
       form.resetFields()
       setOtorOpen(true)
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Tidak bisa buka window otor')
+      message.error(err instanceof Error ? err.message : 'Tidak bisa buka panel otor')
     }
   }
 
@@ -119,7 +127,10 @@ export function DroppingPage() {
     {
       title: 'Aksi',
       render: (_, row) => (
-        <Space>
+        <Space wrap>
+          <Button size="small" onClick={() => openPreview(row)}>
+            Detail / Preview
+          </Button>
           {row.status === 'DRAFT_INPUT' && (
             <Button size="small" type="primary" onClick={() => void openOtor(row)}>
               Ajukan Dropping
@@ -128,7 +139,7 @@ export function DroppingPage() {
           {row.status === 'MENUNGGU_OTORISASI_DROPPING' && (
             <>
               <Button size="small" onClick={() => void openOtor(row)}>
-                Window Otor
+                Panel Otor
               </Button>
               <Button size="small" danger onClick={() => void onCabut(row)}>
                 Cabut
@@ -146,8 +157,9 @@ export function DroppingPage() {
         Dropping
       </Title>
       <Text type="secondary">
-        Draft / menunggu otor. Setelah Setuju → ACTIVE (hilang dari list ini); nomor kontrak &
-        rekening muncul di pesan sukses.
+        Draft / menunggu otor. Detail/Preview menampilkan estimasi jadwal. Panel otor tidak
+        mengunci halaman — bisa disampingkan sambil cek list atau preview. Setelah Setuju → ACTIVE
+        (hilang dari list ini).
       </Text>
       <Table
         style={{ marginTop: 16 }}
@@ -158,14 +170,35 @@ export function DroppingPage() {
         pagination={{ pageSize: 20 }}
       />
 
-      <Modal
-        title={`Window otor — ${loanRef}`}
+      <Drawer
+        title={`Panel otor — ${loanRef}`}
         open={otorOpen}
-        onCancel={() => setOtorOpen(false)}
-        footer={null}
+        onClose={() => setOtorOpen(false)}
+        width={360}
+        mask={false}
         destroyOnClose
+        styles={{
+          body: { paddingTop: 12 },
+        }}
+        extra={
+          loanId != null ? (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                setPreviewLoanId(loanId)
+                setPreviewOpen(true)
+              }}
+            >
+              Preview
+            </Button>
+          ) : null
+        }
       >
-        <Form form={form} layout="vertical">
+        <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+          Panel ini tidak memblokir halaman. Tutup atau geser fokus ke list untuk cek detail.
+        </Text>
+        <Form form={form} layout="vertical" size="small">
           <Form.Item
             name="assigneeUserId"
             label="Tukang otor"
@@ -182,7 +215,7 @@ export function DroppingPage() {
           <Button type="default" loading={busy} onClick={() => void onMinta()} block>
             Minta Otorisasi
           </Button>
-          <Title level={5} style={{ marginTop: 16 }}>
+          <Title level={5} style={{ marginTop: 16, marginBottom: 8 }}>
             Otorisasi langsung
           </Title>
           <Form.Item name="password" label="Password login assignee">
@@ -192,7 +225,13 @@ export function DroppingPage() {
             Setuju
           </Button>
         </Form>
-      </Modal>
+      </Drawer>
+
+      <JadwalNotebookPreview
+        open={previewOpen}
+        loanId={previewLoanId}
+        onClose={() => setPreviewOpen(false)}
+      />
     </div>
   )
 }

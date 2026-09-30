@@ -5,6 +5,7 @@ import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.loan.domain.InstallmentSchedule;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractBiaya;
 import com.motokredit.loan.domain.LoanContractStatus;
@@ -15,10 +16,12 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.web.dto.ActivationStubJournalItemResponse;
 import com.motokredit.loan.web.dto.CreateLoanContractRequest;
 import com.motokredit.loan.web.dto.InstallmentScheduleItemResponse;
+import com.motokredit.loan.web.dto.JadwalPreviewAngsuranRow;
 import com.motokredit.loan.web.dto.LoanAgunanRingkasDto;
 import com.motokredit.loan.web.dto.LoanBiayaStubDto;
 import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
+import com.motokredit.loan.web.dto.LoanJadwalPreviewResponse;
 import com.motokredit.loan.web.dto.UpdateLoanContractRequest;
 import com.motokredit.master.domain.Product;
 import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
@@ -114,6 +117,103 @@ public class LoanContractService {
                     s.getHariTunggakLibur(),
                     s.getStatus()))
         .toList();
+  }
+
+  /**
+   * Estimasi jadwal flat (generator sama dengan aktivasi) — read-only, tidak write DB / nomor.
+   * Untuk Dropping Detail & Otorisasi Preview.
+   */
+  @Transactional(readOnly = true)
+  public LoanJadwalPreviewResponse previewJadwal(Long loanId) {
+    LoanContract loan = requireLoan(loanId);
+    if (loan.getPlafon() == null
+        || loan.getTenorBulan() == null
+        || loan.getTenorBulan() <= 0
+        || loan.getSukuBungaFlat() == null
+        || loan.getTanggalMulai() == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Preview membutuhkan plafon, tenor, suku bunga, dan tanggal mulai angsuran.");
+    }
+
+    Debitur d = debiturRepository.findById(loan.getDebtorId()).orElse(null);
+    Product p =
+        loan.getProductId() == null
+            ? null
+            : productRepository.findById(loan.getProductId()).orElse(null);
+    List<LoanBiayaStubDto> biaya =
+        biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId()).stream()
+            .map(
+                b ->
+                    new LoanBiayaStubDto(
+                        b.getMasterKreditJenisBiayaId(), b.getNama(), b.getNominal()))
+            .toList();
+    List<LoanAgunanRingkasDto> agunan = agunanService.listRingkasByLoan(loan.getId());
+
+    LocalDate tanggalSistem = systemDateService.current();
+    List<InstallmentSchedule> generated =
+        FlatScheduleGenerator.generate(
+            loan.getId(),
+            loan.getPlafon(),
+            loan.getTenorBulan(),
+            loan.getSukuBungaFlat(),
+            loan.getTanggalMulai(),
+            tanggalSistem);
+
+    BigDecimal sisa = loan.getPlafon();
+    List<JadwalPreviewAngsuranRow> rows = new ArrayList<>(generated.size());
+    BigDecimal totalAngsuran = BigDecimal.ZERO;
+    for (InstallmentSchedule s : generated) {
+      sisa = sisa.subtract(s.getPokok());
+      if (sisa.compareTo(BigDecimal.ZERO) < 0) {
+        sisa = BigDecimal.ZERO;
+      }
+      totalAngsuran = totalAngsuran.add(s.getTotal());
+      rows.add(
+          new JadwalPreviewAngsuranRow(
+              s.getNoAngsuran(),
+              s.getTglJatuhTempo(),
+              s.getPokok(),
+              s.getBunga(),
+              s.getTotal(),
+              sisa,
+              "Estimasi"));
+    }
+
+    BigDecimal pokokBulan =
+        generated.isEmpty() ? BigDecimal.ZERO : generated.get(0).getPokok();
+    BigDecimal bungaBulan =
+        generated.isEmpty() ? BigDecimal.ZERO : generated.get(0).getBunga();
+    BigDecimal totalBulan = pokokBulan.add(bungaBulan);
+
+    return new LoanJadwalPreviewResponse(
+        loan.getId(),
+        loan.getNoReferensiInternal(),
+        "Nomor kontrak terbit setelah otorisasi",
+        d != null ? d.getCif() : null,
+        d != null ? d.getNamaLengkap() : null,
+        p != null ? p.getKode() : null,
+        p != null ? p.getNama() : null,
+        loan.getStatus(),
+        loan.getMetodeBunga(),
+        loan.getTujuanPenggunaan(),
+        loan.getHargaKendaraan(),
+        loan.getUangMuka(),
+        loan.getPlafon(),
+        loan.getTenorBulan(),
+        loan.getSukuBungaFlat(),
+        loan.getTanggalPengajuan(),
+        loan.getTargetPencairan(),
+        loan.getTanggalMulai(),
+        tanggalSistem,
+        biaya,
+        agunan,
+        totalAngsuran,
+        pokokBulan,
+        bungaBulan,
+        totalBulan,
+        rows,
+        "Estimasi read-only — belum jadi jadwal resmi. Angka memakai rumus flat yang sama dengan aktivasi.");
   }
 
   @Transactional(readOnly = true)
