@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, DatePicker, Space, Table, Typography, message } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { listJurnal, type JournalEntry } from '../api/pembukuan'
-import { getEodStatus } from '../api/eod'
+import { getTanggalSistem, listJurnal, type JournalEntry } from '../api/pembukuan'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -21,7 +20,7 @@ export function JurnalPage() {
     try {
       let from = d
       if (!from) {
-        const st = await getEodStatus()
+        const st = await getTanggalSistem()
         from = dayjs(st.tanggalSistem)
         setTanggal(from)
       }

@@ -65,6 +65,15 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+export type TanggalSistem = {
+  tanggalSistem: string
+}
+
+/** Tanggal bisnis sistem — tidak butuh menu EOD (cukup salah satu menu Pelaporan). */
+export async function getTanggalSistem(): Promise<TanggalSistem> {
+  return api('/api/pembukuan/tanggal-sistem')
+}
+
 export async function listJurnal(from?: string, to?: string): Promise<JournalEntry[]> {
   const q = new URLSearchParams()
   if (from) q.set('from', from)

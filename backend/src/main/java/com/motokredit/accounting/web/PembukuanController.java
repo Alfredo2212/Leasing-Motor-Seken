@@ -7,7 +7,9 @@ import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.accounting.web.dto.GlRowResponse;
 import com.motokredit.accounting.web.dto.JournalEntryResponse;
 import com.motokredit.accounting.web.dto.NeracaCheckResponse;
+import com.motokredit.accounting.web.dto.TanggalSistemResponse;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.eod.service.SystemDateService;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -26,14 +28,39 @@ public class PembukuanController {
   private final MenuAccessService menuAccessService;
   private final JurnalQueryService jurnalQueryService;
   private final NeracaService neracaService;
+  private final SystemDateService systemDateService;
 
   public PembukuanController(
       MenuAccessService menuAccessService,
       JurnalQueryService jurnalQueryService,
-      NeracaService neracaService) {
+      NeracaService neracaService,
+      SystemDateService systemDateService) {
     this.menuAccessService = menuAccessService;
     this.jurnalQueryService = jurnalQueryService;
     this.neracaService = neracaService;
+    this.systemDateService = systemDateService;
+  }
+
+  /**
+   * Tanggal bisnis untuk default filter laporan. Tidak memakai {@code /api/eod/status} agar user
+   * yang hanya punya menu Pelaporan (tanpa EOD) tetap bisa load.
+   */
+  @GetMapping("/tanggal-sistem")
+  public ResponseEntity<TanggalSistemResponse> tanggalSistem(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.LAPORAN_JURNAL,
+        MenuCodes.LAPORAN_BUKU_BESAR,
+        MenuCodes.LAPORAN_ANGSURAN,
+        MenuCodes.LAPORAN_NOMINATIF_KREDIT,
+        MenuCodes.LAPORAN_NASABAH,
+        MenuCodes.LAPORAN_AGUNAN,
+        MenuCodes.LAPORAN_TRANSAKSI_TELLER,
+        MenuCodes.LAPORAN_NERACA,
+        MenuCodes.LAPORAN_LABA_RUGI,
+        MenuCodes.EOD);
+    return ResponseEntity.ok(new TanggalSistemResponse(systemDateService.current()));
   }
 
   @GetMapping("/jurnal")
