@@ -16,4 +16,6 @@ public record TellerIncomeResponse(
     Long coaDebitId,
     Long coaCreditId,
     BigDecimal saldoTitipan,
+    String txnCode,
+    String kodeTransaksi,
     Instant createdAt) {}

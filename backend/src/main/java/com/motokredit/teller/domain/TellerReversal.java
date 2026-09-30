@@ -1,0 +1,208 @@
+package com.motokredit.teller.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@Entity
+@Table(name = "teller_reversals")
+public class TellerReversal {
+
+  public static final String STATUS_MENUNGGU_OTOR = "MENUNGGU_OTOR";
+  public static final String STATUS_POSTED = "POSTED";
+  public static final String STATUS_DITOLAK = "DITOLAK";
+  public static final String STATUS_REVISI = "REVISI";
+  public static final String STATUS_DIBATALKAN = "DIBATALKAN";
+
+  public static final String SRC_DEPOSIT = "TELLER_DEPOSIT";
+  public static final String SRC_WITHDRAWAL = "TELLER_WITHDRAWAL";
+  public static final String SRC_TRANSFER = "TELLER_TRANSFER";
+  public static final String SRC_INCOME = "TELLER_INCOME";
+  public static final String SRC_EXPENSE = "TELLER_EXPENSE";
+  public static final String SRC_KAS_KASANAH = "TELLER_KAS_KASANAH";
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @Column(name = "txn_code", nullable = false, length = 2)
+  private String txnCode = TellerTxnCodes.REVERSAL;
+
+  @Column(name = "kode_transaksi", nullable = false, length = 16)
+  private String kodeTransaksi;
+
+  @Column(name = "source_txn_code", nullable = false, length = 2)
+  private String sourceTxnCode;
+
+  @Column(name = "source_table", nullable = false, length = 32)
+  private String sourceTable;
+
+  @Column(name = "source_id", nullable = false)
+  private Long sourceId;
+
+  @Column(name = "source_kode_transaksi", nullable = false, length = 16)
+  private String sourceKodeTransaksi;
+
+  @Column(name = "user_pengaju_id", nullable = false)
+  private Long userPengajuId;
+
+  @Column(name = "loan_contract_id")
+  private Long loanContractId;
+
+  @Column(nullable = false, precision = 18, scale = 2)
+  private BigDecimal nominal;
+
+  @Column(nullable = false, length = 1000)
+  private String alasan;
+
+  @Column(nullable = false, length = 16)
+  private String status;
+
+  @Column(name = "coa_debit_id")
+  private Long coaDebitId;
+
+  @Column(name = "coa_credit_id")
+  private Long coaCreditId;
+
+  @Column(name = "otorisasi_request_id")
+  private Long otorisasiRequestId;
+
+  @Column(name = "created_at", nullable = false)
+  private Instant createdAt = Instant.now();
+
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt = Instant.now();
+
+  public Long getId() {
+    return id;
+  }
+
+  public String getTxnCode() {
+    return txnCode;
+  }
+
+  public void setTxnCode(String txnCode) {
+    this.txnCode = txnCode;
+  }
+
+  public String getKodeTransaksi() {
+    return kodeTransaksi;
+  }
+
+  public void setKodeTransaksi(String kodeTransaksi) {
+    this.kodeTransaksi = kodeTransaksi;
+  }
+
+  public String getSourceTxnCode() {
+    return sourceTxnCode;
+  }
+
+  public void setSourceTxnCode(String sourceTxnCode) {
+    this.sourceTxnCode = sourceTxnCode;
+  }
+
+  public String getSourceTable() {
+    return sourceTable;
+  }
+
+  public void setSourceTable(String sourceTable) {
+    this.sourceTable = sourceTable;
+  }
+
+  public Long getSourceId() {
+    return sourceId;
+  }
+
+  public void setSourceId(Long sourceId) {
+    this.sourceId = sourceId;
+  }
+
+  public String getSourceKodeTransaksi() {
+    return sourceKodeTransaksi;
+  }
+
+  public void setSourceKodeTransaksi(String sourceKodeTransaksi) {
+    this.sourceKodeTransaksi = sourceKodeTransaksi;
+  }
+
+  public Long getUserPengajuId() {
+    return userPengajuId;
+  }
+
+  public void setUserPengajuId(Long userPengajuId) {
+    this.userPengajuId = userPengajuId;
+  }
+
+  public Long getLoanContractId() {
+    return loanContractId;
+  }
+
+  public void setLoanContractId(Long loanContractId) {
+    this.loanContractId = loanContractId;
+  }
+
+  public BigDecimal getNominal() {
+    return nominal;
+  }
+
+  public void setNominal(BigDecimal nominal) {
+    this.nominal = nominal;
+  }
+
+  public String getAlasan() {
+    return alasan;
+  }
+
+  public void setAlasan(String alasan) {
+    this.alasan = alasan;
+  }
+
+  public String getStatus() {
+    return status;
+  }
+
+  public void setStatus(String status) {
+    this.status = status;
+  }
+
+  public Long getCoaDebitId() {
+    return coaDebitId;
+  }
+
+  public void setCoaDebitId(Long coaDebitId) {
+    this.coaDebitId = coaDebitId;
+  }
+
+  public Long getCoaCreditId() {
+    return coaCreditId;
+  }
+
+  public void setCoaCreditId(Long coaCreditId) {
+    this.coaCreditId = coaCreditId;
+  }
+
+  public Long getOtorisasiRequestId() {
+    return otorisasiRequestId;
+  }
+
+  public void setOtorisasiRequestId(Long otorisasiRequestId) {
+    this.otorisasiRequestId = otorisasiRequestId;
+  }
+
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+
+  public Instant getUpdatedAt() {
+    return updatedAt;
+  }
+
+  public void touchUpdatedAt() {
+    this.updatedAt = Instant.now();
+  }
+}

@@ -69,7 +69,9 @@ public class JurnalService {
         sourceType,
         sourceId,
         loanContractId,
-        eodRunId);
+        eodRunId,
+        null,
+        false);
   }
 
   @Transactional
@@ -85,6 +87,38 @@ public class JurnalService {
       Long sourceId,
       Long loanContractId,
       Long eodRunId) {
+    return postPair(
+        businessDate,
+        eventType,
+        keteranganSistem,
+        keteranganTeller,
+        coaDebetId,
+        coaKreditId,
+        nominal,
+        sourceType,
+        sourceId,
+        loanContractId,
+        eodRunId,
+        null,
+        false);
+  }
+
+  /** Overload teller: {@code createdByUserId} + opsi COA Dr/Cr sama (pemindahbukuan). */
+  @Transactional
+  public JournalEntry postPair(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganTeller,
+      Long coaDebetId,
+      Long coaKreditId,
+      BigDecimal nominal,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId,
+      Long createdByUserId,
+      boolean allowSameCoa) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return null;
     }
@@ -95,7 +129,7 @@ public class JurnalService {
     if (coaDebetId == null || coaKreditId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA Belum diatur");
     }
-    if (coaDebetId.equals(coaKreditId)) {
+    if (!allowSameCoa && coaDebetId.equals(coaKreditId)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_SAMA);
     }
     if (businessDate == null) {
@@ -106,7 +140,10 @@ public class JurnalService {
     }
 
     ChartOfAccount debet = coaService.requireLeaf(coaDebetId, "COA Debet");
-    ChartOfAccount kredit = coaService.requireLeaf(coaKreditId, "COA Kredit");
+    ChartOfAccount kredit =
+        coaDebetId.equals(coaKreditId)
+            ? debet
+            : coaService.requireLeaf(coaKreditId, "COA Kredit");
 
     JournalEntry entry = new JournalEntry();
     entry.setBusinessDate(businessDate);
@@ -117,6 +154,7 @@ public class JurnalService {
     entry.setSourceId(sourceId);
     entry.setLoanContractId(loanContractId);
     entry.setEodRunId(eodRunId);
+    entry.setCreatedByUserId(createdByUserId);
     JournalEntry saved = entryRepository.save(entry);
 
     JournalLine lineD = new JournalLine();
@@ -139,7 +177,9 @@ public class JurnalService {
     applyGl(kredit.getId(), JournalLine.SIDE_KREDIT, amt);
 
     coaService.markUsed(debet.getId());
-    coaService.markUsed(kredit.getId());
+    if (!debet.getId().equals(kredit.getId())) {
+      coaService.markUsed(kredit.getId());
+    }
 
     return saved;
   }

@@ -1,8 +1,8 @@
 package com.motokredit.teller.domain;
 
 /**
- * Kode XX jenis transaksi teller (per varian, lebih granular dari menu).
- * Disimpan di baris transaksi; display penuh (XX+timestamp+ZZ) bisa di-derive dari created_at + id.
+ * Kode XX jenis transaksi teller (per varian). Display penuh =
+ * {@code XX + HHMMSSDDMMYY + ZZ} (lihat {@link com.motokredit.teller.service.TellerTxnKodeHelper}).
  */
 public final class TellerTxnCodes {
 
@@ -17,10 +17,16 @@ public final class TellerTxnCodes {
   public static final String BIAYA_TUNAI = "09";
   public static final String BIAYA_NON_TUNAI = "10";
   public static final String BIAYA_TITIPAN = "11";
-  public static final String REVERSAL_SETORAN = "12";
-  public static final String PELUNASAN_DIPERCEPAT = "13";
-  public static final String KAS_KASANAH_PENERIMAAN = "14";
-  public static final String KAS_KASANAH_PENGEMBALIAN = "15";
+  public static final String KAS_KASANAH_PENERIMAAN = "12";
+  public static final String KAS_KASANAH_PENGEMBALIAN = "13";
+  /** Bukti reversal (tidak bisa di-reversal lagi). */
+  public static final String REVERSAL = "14";
+
+  /**
+   * @deprecated Tidak dipakai di teller; pelunasan dipindah keluar scope teller. Slot bebas.
+   */
+  @Deprecated
+  public static final String PELUNASAN_DIPERCEPAT_UNUSED = "15";
 
   private TellerTxnCodes() {}
 
@@ -40,11 +46,33 @@ public final class TellerTxnCodes {
       case BIAYA_TUNAI -> "Biaya Tunai";
       case BIAYA_NON_TUNAI -> "Biaya Non Tunai";
       case BIAYA_TITIPAN -> "Biaya via Titipan";
-      case REVERSAL_SETORAN -> "Reversal Setoran";
-      case PELUNASAN_DIPERCEPAT -> "Pelunasan Dipercepat";
       case KAS_KASANAH_PENERIMAAN -> "Penerimaan Kas Kasanah";
       case KAS_KASANAH_PENGEMBALIAN -> "Pengembalian Kas Kasanah";
+      case REVERSAL -> "Reversal";
       default -> xx;
+    };
+  }
+
+  /** XX sumber yang boleh di-reversal (01–13). */
+  public static boolean isReversibleSource(String xx) {
+    if (xx == null || xx.length() != 2) {
+      return false;
+    }
+    return switch (xx) {
+      case SETORAN_TUNAI,
+          SETORAN_NON_TUNAI,
+          PENARIKAN_TUNAI,
+          PENARIKAN_NON_TUNAI,
+          PEMINDAHBUKUAN,
+          PENDAPATAN_TUNAI,
+          PENDAPATAN_NON_TUNAI,
+          PENDAPATAN_TITIPAN,
+          BIAYA_TUNAI,
+          BIAYA_NON_TUNAI,
+          BIAYA_TITIPAN,
+          KAS_KASANAH_PENERIMAAN,
+          KAS_KASANAH_PENGEMBALIAN -> true;
+      default -> false;
     };
   }
 }

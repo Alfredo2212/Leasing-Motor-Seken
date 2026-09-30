@@ -44,42 +44,54 @@ export type TellerSetoranMutation = {
   } | null
 }
 
-export type TellerReversalEligible = {
-  depositId: number
-  loanContractId: number
-  nomorRekeningKredit: string
+export type TellerReversalLookup = {
+  kodeTransaksi: string
+  txnCode: string
+  txnLabel: string
+  sourceTable: string
+  sourceId: number
+  status: string
+  tanggalTransaksi: string
+  nominal: number
+  keterangan: string
+  userTellerId: number
+  channelOrMetode: string | null
+  nomorRekening: string | null
+  nomorRekeningSumber: string | null
+  nomorRekeningTujuan: string | null
+  coaDebitId: number | null
+  coaCreditId: number | null
+  loanContractId: number | null
   nomorKontrak: string | null
-  noReferensiInternal: string | null
-  debtorId: number | null
   debtorCif: string | null
   debtorNama: string | null
-  nominal: number
-  metode: string
-  keterangan: string
-  tanggalSetor: string
-  depositStatus: string
-  saldoTitipan: number | null
-  depositCreatedAt: string
+  eligible: boolean
+  ineligibleReason: string | null
+  createdAt: string
 }
 
-export type TellerDepositReversal = {
+export type TellerReversal = {
   id: number
-  depositId: number
-  loanContractId: number
+  txnCode: string
+  kodeTransaksi: string
+  sourceTxnCode: string
+  sourceTable: string
+  sourceId: number
+  sourceKodeTransaksi: string
+  loanContractId: number | null
   nominal: number
   alasan: string
   status: string
   coaDebitId: number | null
   coaCreditId: number | null
   otorisasiRequestId: number | null
-  saldoTitipan: number | null
   createdAt: string
 }
 
 export type TellerReversalMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
-  reversal: TellerDepositReversal | null
+  reversal: TellerReversal | null
   otorisasiRequest: TellerSetoranMutation['otorisasiRequest']
 }
 
@@ -534,17 +546,18 @@ export async function createKasKasanah(payload: {
   return body as unknown as TellerKasKasanahMutation
 }
 
-export async function listReversalEligible(): Promise<TellerReversalEligible[]> {
-  const response = await fetch('/api/teller/reversal/eligible', { credentials: 'include' })
+export async function lookupReversal(kode: string): Promise<TellerReversalLookup> {
+  const q = new URLSearchParams({ kode: kode.trim() })
+  const response = await fetch(`/api/teller/reversal/lookup?${q}`, { credentials: 'include' })
+  const body = await parseJsonSafe(response)
   if (!response.ok) {
-    const body = await parseJsonSafe(response)
-    throw new Error((body.message as string) ?? 'Gagal memuat daftar reversal')
+    throw new Error((body.message as string) ?? 'Gagal lookup transaksi')
   }
-  return (await response.json()) as TellerReversalEligible[]
+  return body as unknown as TellerReversalLookup
 }
 
 export async function createReversal(payload: {
-  depositId: number
+  kode: string
   alasan: string
   assigneeUserId?: number
   jalur?: 'REMOTE' | 'MEJA'

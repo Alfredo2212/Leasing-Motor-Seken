@@ -1,22 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Alert,
   Button,
+  Descriptions,
   Form,
   Input,
   Modal,
   Select,
-  Table,
+  Space,
   Typography,
   message,
 } from 'antd'
-import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createReversal,
-  listReversalEligible,
-  type TellerReversalEligible,
+  lookupReversal,
+  type TellerReversalLookup,
 } from '../api/teller'
 
 const { Title, Paragraph, Text } = Typography
@@ -38,39 +38,45 @@ function needsOtor(limitReversal: number | null | undefined, nominal: number): b
 
 export function TellerReversalPage() {
   const { user } = useAuth()
-  const [rows, setRows] = useState<TellerReversalEligible[]>([])
+  const [kode, setKode] = useState('')
+  const [detail, setDetail] = useState<TellerReversalLookup | null>(null)
+  const [alasan, setAlasan] = useState('')
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [selected, setSelected] = useState<TellerReversalEligible | null>(null)
-  const [alasan, setAlasan] = useState('')
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [otorForm] = Form.useForm<OtorForm>()
 
   const limitReversal = user?.limits?.limitReversal ?? null
 
-  const load = async () => {
+  const onLookup = async () => {
+    const k = kode.trim()
+    if (!k) {
+      message.warning('Masukkan kode transaksi.')
+      return
+    }
     setLoading(true)
+    setDetail(null)
+    setAlasan('')
     try {
-      setRows(await listReversalEligible())
+      const res = await lookupReversal(k)
+      setDetail(res)
+      if (!res.eligible) {
+        message.warning(res.ineligibleReason ?? 'Transaksi tidak eligible untuk reversal.')
+      }
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat daftar')
+      message.error(err instanceof Error ? err.message : 'Gagal lookup transaksi')
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    void load()
-  }, [])
-
-  const openOtorWindow = async (row: TellerReversalEligible, alasanText: string) => {
+  const openOtorWindow = async (row: TellerReversalLookup, alasanText: string) => {
     try {
       const list = await listKandidat('OTOR_REVERSAL', row.nominal)
       setKandidat(list)
-      setSelected(row)
-      setAlasan(alasanText)
       otorForm.resetFields()
+      setAlasan(alasanText)
       setOtorOpen(true)
       if (list.length === 0) {
         message.warning('Tidak ada tukang otor dengan limit mencukupi.')
@@ -82,23 +88,32 @@ export function TellerReversalPage() {
     }
   }
 
-  const onReverse = async (row: TellerReversalEligible) => {
+  const onConfirm = async () => {
+    if (!detail) return
     const alasanText = alasan.trim()
     if (!alasanText) {
       message.warning('Alasan reversal wajib diisi.')
       return
     }
-    if (needsOtor(limitReversal, row.nominal)) {
-      await openOtorWindow(row, alasanText)
+    if (!detail.eligible) {
+      message.warning(detail.ineligibleReason ?? 'Transaksi tidak eligible.')
+      return
+    }
+    if (needsOtor(limitReversal, detail.nominal)) {
+      await openOtorWindow(detail, alasanText)
       return
     }
     setSaving(true)
     try {
-      const res = await createReversal({ depositId: row.depositId, alasan: alasanText })
-      message.success(res.message)
-      setSelected(null)
+      const res = await createReversal({ kode: detail.kodeTransaksi, alasan: alasanText })
+      message.success(
+        res.reversal?.kodeTransaksi
+          ? `${res.message} Kode bukti: ${res.reversal.kodeTransaksi}`
+          : res.message,
+      )
+      setDetail(null)
       setAlasan('')
-      await load()
+      setKode('')
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal reversal')
     } finally {
@@ -107,24 +122,28 @@ export function TellerReversalPage() {
   }
 
   const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
-    if (!selected) return
+    if (!detail) return
     try {
       const fields =
         jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
       const v = await otorForm.validateFields([...fields])
       setSaving(true)
       const res = await createReversal({
-        depositId: selected.depositId,
+        kode: detail.kodeTransaksi,
         alasan: alasan.trim(),
         assigneeUserId: v.assigneeUserId,
         jalur,
         password: v.password,
       })
-      message.success(res.message)
+      message.success(
+        res.reversal?.kodeTransaksi
+          ? `${res.message} Kode bukti: ${res.reversal.kodeTransaksi}`
+          : res.message,
+      )
       setOtorOpen(false)
-      setSelected(null)
+      setDetail(null)
       setAlasan('')
-      await load()
+      setKode('')
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
     } finally {
@@ -132,114 +151,100 @@ export function TellerReversalPage() {
     }
   }
 
-  const columns: ColumnsType<TellerReversalEligible> = [
-    { title: 'Tanggal', dataIndex: 'tanggalSetor', width: 110 },
-    {
-      title: 'No. rekening',
-      dataIndex: 'nomorRekeningKredit',
-      width: 130,
-    },
-    {
-      title: 'Nasabah / kontrak',
-      render: (_, r) => (
-        <div>
-          <div>
-            {r.debtorCif ?? '-'} — {r.debtorNama ?? '-'}
-          </div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {r.nomorKontrak ?? '-'} / {r.noReferensiInternal ?? '-'}
-          </Text>
-        </div>
-      ),
-    },
-    { title: 'Metode', dataIndex: 'metode', width: 100 },
-    {
-      title: 'Nominal',
-      dataIndex: 'nominal',
-      width: 130,
-      render: (v: number) => formatRp(v),
-    },
-    { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },
-    {
-      title: 'Saldo titipan',
-      dataIndex: 'saldoTitipan',
-      width: 130,
-      render: (v: number | null) => formatRp(v),
-    },
-  ]
-
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
         Teller — Reversal
       </Title>
       <Paragraph type="secondary">
-        Section 4A.3: list setoran POSTED tanggal sistem hari ini milik Anda. Reverse penuh + alasan
-        wajib. Overlimit → window otor OTOR_REVERSAL. Limit reversal Anda:{' '}
+        Masukkan kode transaksi penuh (16 digit). Hanya transaksi POSTED tanggal sistem hari ini
+        milik Anda. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor
+        OTOR_REVERSAL. Limit reversal Anda:{' '}
         {limitReversal == null ? 'kosong (semua wajib otor)' : formatRp(limitReversal)}
       </Paragraph>
 
-      {rows.length === 0 && !loading ? (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="Tidak ada setoran tanggal sistem hari ini yang dapat di-reversal."
+      <Space.Compact style={{ maxWidth: 480, width: '100%', marginBottom: 16 }}>
+        <Input
+          value={kode}
+          onChange={(e) => setKode(e.target.value.replace(/\D/g, '').slice(0, 16))}
+          placeholder="Kode transaksi (16 digit)"
+          maxLength={16}
+          onPressEnter={() => void onLookup()}
         />
-      ) : null}
-
-      <Table
-        rowKey="depositId"
-        size="small"
-        loading={loading}
-        pagination={{ pageSize: 10 }}
-        columns={columns}
-        dataSource={rows}
-        rowSelection={{
-          type: 'radio',
-          selectedRowKeys: selected ? [selected.depositId] : [],
-          onChange: (_keys, selectedRows) => {
-            const row = selectedRows[0] ?? null
-            setSelected(row)
-            if (!row) setAlasan('')
-          },
-        }}
-        onRow={(record) => ({
-          onClick: () => setSelected(record),
-        })}
-      />
-
-      <Form layout="vertical" style={{ maxWidth: 520, marginTop: 24 }}>
-        <Form.Item
-          label="Alasan reversal"
-          required
-          extra={
-            selected
-              ? `Setoran terpilih: ${selected.nomorRekeningKredit} — ${formatRp(selected.nominal)}`
-              : 'Pilih satu baris setoran di atas.'
-          }
-        >
-          <Input.TextArea
-            rows={3}
-            maxLength={1000}
-            value={alasan}
-            onChange={(e) => setAlasan(e.target.value)}
-            placeholder="Alasan wajib diisi"
-            disabled={!selected}
-          />
-        </Form.Item>
-        <Button
-          type="primary"
-          disabled={!selected}
-          loading={saving}
-          onClick={() => selected && void onReverse(selected)}
-        >
-          Reverse penuh
+        <Button type="primary" loading={loading} onClick={() => void onLookup()}>
+          Cari
         </Button>
-        <Button style={{ marginLeft: 8 }} onClick={() => void load()} disabled={loading}>
-          Muat ulang
-        </Button>
-      </Form>
+      </Space.Compact>
+
+      {detail ? (
+        <>
+          {!detail.eligible ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16, maxWidth: 720 }}
+              message={detail.ineligibleReason ?? 'Tidak eligible'}
+            />
+          ) : null}
+          <Descriptions
+            bordered
+            size="small"
+            column={1}
+            style={{ maxWidth: 720, marginBottom: 16 }}
+            title="Detail transaksi sumber"
+          >
+            <Descriptions.Item label="Kode">{detail.kodeTransaksi}</Descriptions.Item>
+            <Descriptions.Item label="Jenis">
+              {detail.txnCode} — {detail.txnLabel}
+            </Descriptions.Item>
+            <Descriptions.Item label="Tanggal">{detail.tanggalTransaksi}</Descriptions.Item>
+            <Descriptions.Item label="Status">{detail.status}</Descriptions.Item>
+            <Descriptions.Item label="Nominal">{formatRp(detail.nominal)}</Descriptions.Item>
+            <Descriptions.Item label="Channel / metode">
+              {detail.channelOrMetode ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="No. rekening">{detail.nomorRekening ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label="Rekening sumber">
+              {detail.nomorRekeningSumber ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Rekening tujuan">
+              {detail.nomorRekeningTujuan ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Nasabah">
+              {detail.debtorCif ?? '-'} — {detail.debtorNama ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Kontrak">{detail.nomorKontrak ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label="COA Debit / Kredit">
+              {detail.coaDebitId ?? '-'} / {detail.coaCreditId ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Keterangan teller">{detail.keterangan}</Descriptions.Item>
+            <Descriptions.Item label="Teller ID">{detail.userTellerId}</Descriptions.Item>
+          </Descriptions>
+
+          <Form layout="vertical" style={{ maxWidth: 520 }}>
+            <Form.Item label="Alasan reversal" required>
+              <Input.TextArea
+                rows={3}
+                maxLength={1000}
+                value={alasan}
+                onChange={(e) => setAlasan(e.target.value)}
+                placeholder="Alasan wajib diisi (menjadi keterangan teller di jurnal reversal)"
+                disabled={!detail.eligible}
+              />
+            </Form.Item>
+            <Button
+              type="primary"
+              disabled={!detail.eligible}
+              loading={saving}
+              onClick={() => void onConfirm()}
+            >
+              Konfirmasi reversal
+            </Button>
+          </Form>
+        </>
+      ) : (
+        <Text type="secondary">Hasil pencarian akan muncul di sini.</Text>
+      )}
 
       <Modal
         title="Window otor — Reversal overlimit"
@@ -249,8 +254,8 @@ export function TellerReversalPage() {
         destroyOnClose
       >
         <Paragraph type="secondary">
-          Nominal: {selected ? formatRp(selected.nominal) : '-'} · Norek:{' '}
-          {selected?.nomorRekeningKredit ?? '-'}
+          Nominal: {detail ? formatRp(detail.nominal) : '-'} · Kode:{' '}
+          {detail?.kodeTransaksi ?? '-'}
         </Paragraph>
         <Form form={otorForm} layout="vertical">
           <Form.Item

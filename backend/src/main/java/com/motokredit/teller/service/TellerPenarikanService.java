@@ -34,6 +34,7 @@ import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.teller.domain.TellerTxnCodes;
 import com.motokredit.teller.domain.TellerWithdrawal;
 import com.motokredit.teller.repo.TellerWithdrawalRepository;
 import com.motokredit.teller.web.dto.CreateTellerPenarikanRequest;
@@ -333,19 +334,36 @@ public class TellerPenarikanService {
     withdrawal.setOtorisasiRequestId(otorisasiRequestId);
     TellerWithdrawal saved = withdrawalRepository.save(withdrawal);
 
+    String txnCode = txnCodeOfPenarikan(metode);
+    saved.setTxnCode(txnCode);
+    saved.setKodeTransaksi(
+        TellerTxnKodeHelper.assignUnique(
+            txnCode, saved.getCreatedAt(), saved.getId(), withdrawalRepository::existsByKodeTransaksi));
+    saved = withdrawalRepository.save(saved);
+
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TELLER_WITHDRAWAL,
-        "Penarikan " + metode + " norek " + loan.getNomorRekeningKredit(),
+        TellerTxnCodes.labelOf(txnCode),
+        keterangan,
         coaDebitId,
         coaCreditId,
         nominal,
         JournalEventTypes.SRC_TELLER_WITHDRAWAL,
         saved.getId(),
         loan.getId(),
-        null);
+        null,
+        userTellerId,
+        false);
 
     return toResponse(saved, balance.getSaldoTitipan());
+  }
+
+  private static String txnCodeOfPenarikan(String metode) {
+    if (TellerWithdrawal.METODE_TUNAI.equals(metode)) {
+      return TellerTxnCodes.PENARIKAN_TUNAI;
+    }
+    return TellerTxnCodes.PENARIKAN_NON_TUNAI;
   }
 
   private void requireSaldoCukup(Long loanContractId, BigDecimal nominal) {
@@ -601,6 +619,8 @@ public class TellerPenarikanService {
         w.getCoaDebitId(),
         w.getCoaCreditId(),
         saldoTitipan,
+        w.getTxnCode(),
+        w.getKodeTransaksi(),
         w.getCreatedAt());
   }
 }

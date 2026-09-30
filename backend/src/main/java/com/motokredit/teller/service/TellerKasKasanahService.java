@@ -238,6 +238,11 @@ public class TellerKasKasanahService {
     row.setOtorisasiRequestId(otorisasiRequestId);
     TellerKasKasanah saved = repository.save(row);
 
+    saved.setKodeTransaksi(
+        TellerTxnKodeHelper.assignUnique(
+            txnCode, saved.getCreatedAt(), saved.getId(), repository::existsByKodeTransaksi));
+    saved = repository.save(saved);
+
     String ketSistem = TellerTxnCodes.labelOf(txnCode);
     jurnalService.postPair(
         systemDate(),
@@ -250,7 +255,9 @@ public class TellerKasKasanahService {
         JournalEventTypes.SRC_TELLER_KAS_KASANAH,
         saved.getId(),
         null,
-        null);
+        null,
+        userTellerId,
+        false);
 
     return toResponse(saved);
   }
@@ -430,6 +437,7 @@ public class TellerKasKasanahService {
         r.getStatus(),
         r.getCoaDebitId(),
         r.getCoaCreditId(),
+        r.getKodeTransaksi(),
         r.getCreatedAt());
   }
 }

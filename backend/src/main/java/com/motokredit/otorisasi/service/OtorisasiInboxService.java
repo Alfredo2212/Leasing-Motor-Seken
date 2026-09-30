@@ -272,7 +272,7 @@ public class OtorisasiInboxService {
     if (HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
       tellerReversalService.applyOtorSetuju(req);
       return new OtorisasiMutationResponse(
-          "Otorisasi reversal disetujui. Setoran REVERSED; saldo titipan diperbarui.",
+          "Otorisasi reversal disetujui. Transaksi sumber REVERSED.",
           toRequestResponse(req),
           loan != null ? loan.getStatus() : null,
           null,
@@ -331,7 +331,7 @@ public class OtorisasiInboxService {
     if (HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
       tellerReversalService.applyOtorTolak(req);
       return new OtorisasiMutationResponse(
-          "Otorisasi reversal ditolak. Setoran tetap POSTED.",
+          "Otorisasi reversal ditolak. Transaksi sumber tetap POSTED.",
           toRequestResponse(req),
           loan != null ? loan.getStatus() : null);
     }

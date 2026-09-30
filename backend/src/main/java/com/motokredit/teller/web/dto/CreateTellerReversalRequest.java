@@ -1,10 +1,11 @@
 package com.motokredit.teller.web.dto;
 
 /**
- * Body POST reverse. Overlimit: assigneeUserId + jalur (+ password jika MEJA).
+ * Body POST unified reversal — lookup by {@code kode} transaksi sumber.
+ * Overlimit: assigneeUserId + jalur (+ password jika MEJA).
  */
 public record CreateTellerReversalRequest(
-    Long depositId,
+    String kode,
     String alasan,
     Long assigneeUserId,
     String jalur,

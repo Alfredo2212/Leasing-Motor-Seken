@@ -35,6 +35,7 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.teller.domain.TellerDeposit;
+import com.motokredit.teller.domain.TellerTxnCodes;
 import com.motokredit.teller.repo.TellerDepositRepository;
 import com.motokredit.teller.web.dto.CreateTellerSetoranRequest;
 import com.motokredit.teller.web.dto.TellerDepositResponse;
@@ -331,19 +332,36 @@ public class TellerSetoranService {
     deposit.setOtorisasiRequestId(otorisasiRequestId);
     TellerDeposit saved = depositRepository.save(deposit);
 
+    String txnCode = txnCodeOfSetoran(metode);
+    saved.setTxnCode(txnCode);
+    saved.setKodeTransaksi(
+        TellerTxnKodeHelper.assignUnique(
+            txnCode, saved.getCreatedAt(), saved.getId(), depositRepository::existsByKodeTransaksi));
+    saved = depositRepository.save(saved);
+
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TELLER_DEPOSIT,
-        "Setoran " + metode + " norek " + loan.getNomorRekeningKredit(),
+        TellerTxnCodes.labelOf(txnCode),
+        keterangan,
         coaDebitId,
         coaCreditId,
         nominal,
         JournalEventTypes.SRC_TELLER_DEPOSIT,
         saved.getId(),
         loan.getId(),
-        null);
+        null,
+        userTellerId,
+        false);
 
     return toResponse(saved, balance.getSaldoTitipan());
+  }
+
+  private static String txnCodeOfSetoran(String metode) {
+    if (TellerDeposit.METODE_TUNAI.equals(metode)) {
+      return TellerTxnCodes.SETORAN_TUNAI;
+    }
+    return TellerTxnCodes.SETORAN_NON_TUNAI;
   }
 
   private OtorisasiRequest createRequest(
@@ -583,6 +601,8 @@ public class TellerSetoranService {
         d.getCoaDebitId(),
         d.getCoaCreditId(),
         saldoTitipan,
+        d.getTxnCode(),
+        d.getKodeTransaksi(),
         d.getCreatedAt());
   }
 }

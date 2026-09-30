@@ -56,6 +56,12 @@ public class TellerWithdrawal {
   @Column(name = "otorisasi_request_id")
   private Long otorisasiRequestId;
 
+  @Column(name = "txn_code", length = 2)
+  private String txnCode;
+
+  @Column(name = "kode_transaksi", length = 16)
+  private String kodeTransaksi;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -152,6 +158,22 @@ public class TellerWithdrawal {
 
   public void setOtorisasiRequestId(Long otorisasiRequestId) {
     this.otorisasiRequestId = otorisasiRequestId;
+  }
+
+  public String getTxnCode() {
+    return txnCode;
+  }
+
+  public void setTxnCode(String txnCode) {
+    this.txnCode = txnCode;
+  }
+
+  public String getKodeTransaksi() {
+    return kodeTransaksi;
+  }
+
+  public void setKodeTransaksi(String kodeTransaksi) {
+    this.kodeTransaksi = kodeTransaksi;
   }
 
   public Instant getCreatedAt() {

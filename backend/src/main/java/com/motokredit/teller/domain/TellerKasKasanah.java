@@ -32,6 +32,9 @@ public class TellerKasKasanah {
   @Column(name = "txn_code", nullable = false, length = 2)
   private String txnCode;
 
+  @Column(name = "kode_transaksi", length = 16)
+  private String kodeTransaksi;
+
   @Column(nullable = false, precision = 18, scale = 2)
   private BigDecimal nominal;
 
@@ -85,6 +88,14 @@ public class TellerKasKasanah {
 
   public void setTxnCode(String txnCode) {
     this.txnCode = txnCode;
+  }
+
+  public String getKodeTransaksi() {
+    return kodeTransaksi;
+  }
+
+  public void setKodeTransaksi(String kodeTransaksi) {
+    this.kodeTransaksi = kodeTransaksi;
   }
 
   public BigDecimal getNominal() {

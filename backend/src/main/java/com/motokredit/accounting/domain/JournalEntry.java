@@ -42,6 +42,10 @@ public class JournalEntry {
   @Column(name = "eod_run_id")
   private Long eodRunId;
 
+  /** User yang memposting jurnal (teller / sistem); boleh null untuk jurnal lama. */
+  @Column(name = "created_by_user_id")
+  private Long createdByUserId;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -111,6 +115,14 @@ public class JournalEntry {
 
   public void setEodRunId(Long eodRunId) {
     this.eodRunId = eodRunId;
+  }
+
+  public Long getCreatedByUserId() {
+    return createdByUserId;
+  }
+
+  public void setCreatedByUserId(Long createdByUserId) {
+    this.createdByUserId = createdByUserId;
   }
 
   public Instant getCreatedAt() {

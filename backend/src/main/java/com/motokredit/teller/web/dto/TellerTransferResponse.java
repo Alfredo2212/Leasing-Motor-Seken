@@ -17,4 +17,6 @@ public record TellerTransferResponse(
     Long coaTitipanId,
     BigDecimal saldoTitipanSumber,
     BigDecimal saldoTitipanTujuan,
+    String txnCode,
+    String kodeTransaksi,
     Instant createdAt) {}

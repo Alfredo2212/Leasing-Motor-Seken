@@ -34,6 +34,7 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.teller.domain.TellerIncome;
+import com.motokredit.teller.domain.TellerTxnCodes;
 import com.motokredit.teller.repo.TellerIncomeRepository;
 import com.motokredit.teller.web.dto.CreateTellerPendapatanRequest;
 import com.motokredit.teller.web.dto.TellerIncomeResponse;
@@ -364,23 +365,39 @@ public class TellerPendapatanService {
     income.setOtorisasiRequestId(otorisasiRequestId);
     TellerIncome saved = incomeRepository.save(income);
 
-    String ketJurnal =
-        "Pendapatan "
-            + channel
-            + (loan != null ? " norek " + loan.getNomorRekeningKredit() : "");
+    String txnCode = txnCodeOfPendapatan(channel);
+    saved.setTxnCode(txnCode);
+    saved.setKodeTransaksi(
+        TellerTxnKodeHelper.assignUnique(
+            txnCode, saved.getCreatedAt(), saved.getId(), incomeRepository::existsByKodeTransaksi));
+    saved = incomeRepository.save(saved);
+
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TELLER_INCOME,
-        ketJurnal,
+        TellerTxnCodes.labelOf(txnCode),
+        keterangan,
         coaDebitId,
         coaCreditId,
         nominal,
         JournalEventTypes.SRC_TELLER_INCOME,
         saved.getId(),
         loan != null ? loan.getId() : null,
-        null);
+        null,
+        userTellerId,
+        false);
 
     return toResponse(saved, saldoTitipan);
+  }
+
+  private static String txnCodeOfPendapatan(String channel) {
+    if (TellerIncome.CHANNEL_TUNAI.equals(channel)) {
+      return TellerTxnCodes.PENDAPATAN_TUNAI;
+    }
+    if (TellerIncome.CHANNEL_NON_TUNAI.equals(channel)) {
+      return TellerTxnCodes.PENDAPATAN_NON_TUNAI;
+    }
+    return TellerTxnCodes.PENDAPATAN_TITIPAN;
   }
 
   private void requireSaldoCukup(Long loanContractId, BigDecimal nominal) {
@@ -660,6 +677,8 @@ public class TellerPendapatanService {
         i.getCoaDebitId(),
         i.getCoaCreditId(),
         saldoTitipan,
+        i.getTxnCode(),
+        i.getKodeTransaksi(),
         i.getCreatedAt());
   }
 }

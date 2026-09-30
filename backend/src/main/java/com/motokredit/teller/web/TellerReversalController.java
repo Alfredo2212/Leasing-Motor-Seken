@@ -5,9 +5,8 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.teller.service.TellerReversalService;
 import com.motokredit.teller.web.dto.CreateTellerReversalRequest;
-import com.motokredit.teller.web.dto.TellerReversalEligibleResponse;
+import com.motokredit.teller.web.dto.TellerReversalLookupResponse;
 import com.motokredit.teller.web.dto.TellerReversalMutationResponse;
-import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -30,17 +30,17 @@ public class TellerReversalController {
     this.menuAccessService = menuAccessService;
   }
 
-  /** List setoran POSTED hari ini milik login, belum REVERSED / belum MENUNGGU reverse. */
-  @GetMapping("/eligible")
-  public ResponseEntity<List<TellerReversalEligibleResponse>> listEligible(
-      @AuthenticationPrincipal AppUserDetails principal) {
+  /** Lookup detail transaksi sumber by kode penuh (16 digit). */
+  @GetMapping("/lookup")
+  public ResponseEntity<TellerReversalLookupResponse> lookup(
+      @AuthenticationPrincipal AppUserDetails principal, @RequestParam("kode") String kode) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_REVERSAL);
-    return ResponseEntity.ok(tellerReversalService.listEligible(principal.getUser()));
+    return ResponseEntity.ok(tellerReversalService.lookup(principal.getUser(), kode));
   }
 
   /**
-   * Reverse penuh + alasan. Dalam limit → POSTED; overlimit → REMOTE (MENUNGGU) atau MEJA
-   * (Setuju + POSTED). Bukti selalu tercatat di teller_deposit_reversals.
+   * Reverse by kode + alasan. Dalam limit → POSTED; overlimit → REMOTE/MEJA. Bukti di
+   * teller_reversals (txn_code=14).
    */
   @PostMapping
   public ResponseEntity<TellerReversalMutationResponse> create(

@@ -15,11 +15,8 @@ import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.LoanContract;
-import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
-import com.motokredit.master.teller.domain.MasterTellerCoaMap;
-import com.motokredit.master.teller.service.MasterTellerService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
@@ -30,18 +27,28 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.teller.domain.TellerDeposit;
-import com.motokredit.teller.domain.TellerDepositReversal;
+import com.motokredit.teller.domain.TellerExpense;
+import com.motokredit.teller.domain.TellerIncome;
+import com.motokredit.teller.domain.TellerKasKasanah;
+import com.motokredit.teller.domain.TellerReversal;
+import com.motokredit.teller.domain.TellerTransfer;
+import com.motokredit.teller.domain.TellerTxnCodes;
+import com.motokredit.teller.domain.TellerWithdrawal;
 import com.motokredit.teller.repo.TellerDepositRepository;
-import com.motokredit.teller.repo.TellerDepositReversalRepository;
+import com.motokredit.teller.repo.TellerExpenseRepository;
+import com.motokredit.teller.repo.TellerIncomeRepository;
+import com.motokredit.teller.repo.TellerKasKasanahRepository;
+import com.motokredit.teller.repo.TellerReversalRepository;
+import com.motokredit.teller.repo.TellerTransferRepository;
+import com.motokredit.teller.repo.TellerWithdrawalRepository;
 import com.motokredit.teller.web.dto.CreateTellerReversalRequest;
-import com.motokredit.teller.web.dto.TellerDepositReversalResponse;
-import com.motokredit.teller.web.dto.TellerReversalEligibleResponse;
+import com.motokredit.teller.web.dto.TellerReversalLookupResponse;
 import com.motokredit.teller.web.dto.TellerReversalMutationResponse;
+import com.motokredit.teller.web.dto.TellerReversalResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -50,22 +57,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Section 4A.3 — Reversal setoran POSTED hari ini milik login; overlimit → OTOR_REVERSAL.
- * Bukti: baris {@code teller_deposit_reversals} untuk MENUNGGU / POSTED / DITOLAK / REVISI.
- * Phase 6.3.1 — jurnal AUTO mirror {@code TELLER_DEPOSIT_REVERSED}.
+ * Unified reversal by kode transaksi (XX…ZZ). Bukti di {@code teller_reversals} (txn_code=14).
+ * Overlimit → OTOR_REVERSAL. Reversal tidak bisa di-reversal.
  */
 @Service
 public class TellerReversalService {
 
   private static final Set<String> BLOCKING_REV_STATUS =
-      Set.of(TellerDepositReversal.STATUS_MENUNGGU_OTOR, TellerDepositReversal.STATUS_POSTED);
+      Set.of(TellerReversal.STATUS_MENUNGGU_OTOR, TellerReversal.STATUS_POSTED);
 
   private final TellerDepositRepository depositRepository;
-  private final TellerDepositReversalRepository reversalRepository;
+  private final TellerWithdrawalRepository withdrawalRepository;
+  private final TellerTransferRepository transferRepository;
+  private final TellerIncomeRepository incomeRepository;
+  private final TellerExpenseRepository expenseRepository;
+  private final TellerKasKasanahRepository kasKasanahRepository;
+  private final TellerReversalRepository reversalRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
   private final DebiturRepository debiturRepository;
-  private final MasterTellerService masterTellerService;
   private final HakLimitService hakLimitService;
   private final OtorisasiKandidatService kandidatService;
   private final OtorisasiRequestRepository requestRepository;
@@ -78,11 +88,15 @@ public class TellerReversalService {
 
   public TellerReversalService(
       TellerDepositRepository depositRepository,
-      TellerDepositReversalRepository reversalRepository,
+      TellerWithdrawalRepository withdrawalRepository,
+      TellerTransferRepository transferRepository,
+      TellerIncomeRepository incomeRepository,
+      TellerExpenseRepository expenseRepository,
+      TellerKasKasanahRepository kasKasanahRepository,
+      TellerReversalRepository reversalRepository,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
       DebiturRepository debiturRepository,
-      MasterTellerService masterTellerService,
       HakLimitService hakLimitService,
       OtorisasiKandidatService kandidatService,
       OtorisasiRequestRepository requestRepository,
@@ -93,11 +107,15 @@ public class TellerReversalService {
       SystemDateService systemDateService,
       JurnalService jurnalService) {
     this.depositRepository = depositRepository;
+    this.withdrawalRepository = withdrawalRepository;
+    this.transferRepository = transferRepository;
+    this.incomeRepository = incomeRepository;
+    this.expenseRepository = expenseRepository;
+    this.kasKasanahRepository = kasKasanahRepository;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
-    this.masterTellerService = masterTellerService;
     this.hakLimitService = hakLimitService;
     this.kandidatService = kandidatService;
     this.requestRepository = requestRepository;
@@ -110,45 +128,28 @@ public class TellerReversalService {
   }
 
   @Transactional(readOnly = true)
-  public List<TellerReversalEligibleResponse> listEligible(UserAccount teller) {
-    LocalDate today = systemDate();
-    List<TellerDeposit> posted =
-        depositRepository.findByUserTellerIdAndTanggalSetorAndStatusOrderByCreatedAtDesc(
-            teller.getId(), today, TellerDeposit.STATUS_POSTED);
-    return posted.stream()
-        .filter(d -> !hasBlockingReversal(d.getId()))
-        .map(this::toEligible)
-        .toList();
+  public TellerReversalLookupResponse lookup(UserAccount teller, String kodeRaw) {
+    SourceCtx src = resolveSource(kodeRaw, teller.getId(), false);
+    return toLookup(src);
   }
 
-  /**
-   * Dalam limit → POSTED + deposit REVERSED + saldo turun. Overlimit → REMOTE (MENUNGGU) atau MEJA
-   * (Setuju + POSTED). Bukti reversal selalu dibuat.
-   */
   @Transactional
   public TellerReversalMutationResponse create(
       UserAccount pengaju, CreateTellerReversalRequest request) {
-    if (request == null || request.depositId() == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "depositId wajib diisi.");
+    if (request == null || request.kode() == null || request.kode().isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kode transaksi wajib diisi.");
     }
     String alasan = request.alasan() == null ? "" : request.alasan().trim();
     if (alasan.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Alasan reversal wajib diisi.");
     }
 
-    TellerDeposit deposit = requireEligibleDeposit(request.depositId(), pengaju.getId());
-    LoanContract loan = requireLoanForReverse(deposit.getLoanContractId());
+    SourceCtx src = resolveSource(request.kode(), pengaju.getId(), true);
 
-    // Gate COA — mapping setoran metode asal harus lengkap (mirror pakai snapshot deposit)
-    MasterTellerCoaMap mapping =
-        masterTellerService.requireCompleteForSetoran(pengaju.getId(), deposit.getMetode());
-    Long[] mirror = resolveMirrorCoa(deposit, mapping);
-
-    if (!needsOtorisasi(pengaju.getId(), deposit.getNominal())) {
-      TellerDepositReversalResponse body =
-          applyPosted(deposit, pengaju.getId(), alasan, mirror[0], mirror[1], null, null);
+    if (!needsOtorisasi(pengaju.getId(), src.nominal())) {
+      TellerReversalResponse body = applyPosted(src, pengaju.getId(), alasan, null, null);
       return TellerReversalMutationResponse.posted(
-          "Reversal berhasil. Saldo titipan diperbarui.", body);
+          "Reversal berhasil. Efek transaksi sumber dibatalkan.", body);
     }
 
     if (request.assigneeUserId() == null) {
@@ -156,21 +157,18 @@ public class TellerReversalService {
           HttpStatus.BAD_REQUEST, "Nominal melebihi limit reversal. Pilih tukang otor.");
     }
 
-    UserAccount assignee =
-        requireKandidatAssignee(request.assigneeUserId(), deposit.getNominal());
+    UserAccount assignee = requireKandidatAssignee(request.assigneeUserId(), src.nominal());
     String jalur = normalizeJalur(request.jalur());
 
     if (OtorisasiJalur.REMOTE.equals(jalur)) {
-      TellerDepositReversal pending =
-          newPendingReversal(deposit, pengaju.getId(), alasan);
+      TellerReversal pending = newPending(src, pengaju.getId(), alasan);
       OtorisasiRequest saved =
           createRequest(
               OtorisasiRequestStatus.MENUNGGU,
               OtorisasiJalur.REMOTE,
-              loan,
               pengaju,
               assignee,
-              deposit,
+              src,
               alasan,
               pending.getId(),
               null);
@@ -178,54 +176,41 @@ public class TellerReversalService {
       pending.touchUpdatedAt();
       reversalRepository.save(pending);
       return TellerReversalMutationResponse.menunggu(
-          "Permintaan otorisasi reversal berhasil dikirim. Saldo belum berubah.",
-          toReversalResponse(pending, requireBalance(loan.getId()).getSaldoTitipan()),
+          "Permintaan otorisasi reversal berhasil dikirim. Efek belum diterapkan.",
+          toResponse(pending),
           toRequestResponse(saved));
     }
 
-    // MEJA — password + Setuju langsung
     verifyAssigneePassword(assignee, request.password());
     Instant now = Instant.now();
-    TellerDepositReversal pending =
-        newPendingReversal(deposit, pengaju.getId(), alasan);
+    TellerReversal pending = newPending(src, pengaju.getId(), alasan);
     OtorisasiRequest saved =
         createRequest(
             OtorisasiRequestStatus.DISETUJUI,
             OtorisasiJalur.MEJA,
-            loan,
             pengaju,
             assignee,
-            deposit,
+            src,
             alasan,
             pending.getId(),
             now);
-    writeSnapshot(
-        saved, OtorisasiKeputusan.SETUJU, pengaju.getId(), assignee.getId(), null);
+    writeSnapshot(saved, OtorisasiKeputusan.SETUJU, pengaju.getId(), assignee.getId(), null);
     pending.setOtorisasiRequestId(saved.getId());
     pending.touchUpdatedAt();
     reversalRepository.save(pending);
 
-    TellerDepositReversalResponse body =
-        applyPosted(
-            deposit,
-            pengaju.getId(),
-            alasan,
-            mirror[0],
-            mirror[1],
-            saved.getId(),
-            pending);
+    TellerReversalResponse body =
+        applyPosted(src, pengaju.getId(), alasan, saved.getId(), pending);
     return TellerReversalMutationResponse.posted(
-        "Otorisasi langsung berhasil (Setuju). Reversal POSTED; saldo titipan diperbarui.",
-        body);
+        "Otorisasi langsung berhasil (Setuju). Reversal POSTED.", body);
   }
 
-  /** Inbox Setuju OTOR_REVERSAL — efek REVERSED + saldo turun. */
   @Transactional
-  public TellerDepositReversalResponse applyOtorSetuju(OtorisasiRequest req) {
+  public TellerReversalResponse applyOtorSetuju(OtorisasiRequest req) {
     if (req == null || !HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan OTOR_REVERSAL.");
     }
-    TellerDepositReversal pending =
+    TellerReversal pending =
         reversalRepository
             .findByOtorisasiRequestId(req.getId())
             .orElseThrow(
@@ -233,46 +218,26 @@ public class TellerReversalService {
                     new ApiException(
                         HttpStatus.CONFLICT,
                         "Bukti reversal tidak ditemukan untuk request otorisasi ini."));
-    if (!TellerDepositReversal.STATUS_MENUNGGU_OTOR.equals(pending.getStatus())) {
+    if (!TellerReversal.STATUS_MENUNGGU_OTOR.equals(pending.getStatus())) {
       throw new ApiException(
           HttpStatus.CONFLICT,
           "Reversal sudah diproses (status: " + pending.getStatus() + ").");
     }
 
-    TellerDeposit deposit =
-        depositRepository
-            .findById(pending.getDepositId())
-            .orElseThrow(
-                () -> new ApiException(HttpStatus.CONFLICT, "Setoran asal tidak ditemukan."));
-    if (!TellerDeposit.STATUS_POSTED.equals(deposit.getStatus())) {
-      throw new ApiException(HttpStatus.CONFLICT, "Setoran ini sudah di-reversal.");
-    }
-
-    Long pengajuId = req.getUserPengajuId();
-    MasterTellerCoaMap mapping =
-        masterTellerService.requireCompleteForSetoran(pengajuId, deposit.getMetode());
-    Long[] mirror = resolveMirrorCoa(deposit, mapping);
-
+    SourceCtx src =
+        resolveSource(pending.getSourceKodeTransaksi(), pending.getUserPengajuId(), true);
     return applyPosted(
-        deposit,
-        pengajuId,
-        pending.getAlasan(),
-        mirror[0],
-        mirror[1],
-        req.getId(),
-        pending);
+        src, pending.getUserPengajuId(), pending.getAlasan(), req.getId(), pending);
   }
 
-  /** Tolak — bukti DITOLAK; deposit tetap POSTED. */
   @Transactional
   public void applyOtorTolak(OtorisasiRequest req) {
-    updatePendingStatus(req, TellerDepositReversal.STATUS_DITOLAK);
+    updatePendingStatus(req, TellerReversal.STATUS_DITOLAK);
   }
 
-  /** Revisi — bukti REVISI; deposit tetap POSTED; boleh ajukan ulang. */
   @Transactional
   public void applyOtorRevisi(OtorisasiRequest req) {
-    updatePendingStatus(req, TellerDepositReversal.STATUS_REVISI);
+    updatePendingStatus(req, TellerReversal.STATUS_REVISI);
   }
 
   @Transactional(readOnly = true)
@@ -293,7 +258,7 @@ public class TellerReversalService {
         .findByOtorisasiRequestId(req.getId())
         .ifPresent(
             rev -> {
-              if (TellerDepositReversal.STATUS_MENUNGGU_OTOR.equals(rev.getStatus())) {
+              if (TellerReversal.STATUS_MENUNGGU_OTOR.equals(rev.getStatus())) {
                 rev.setStatus(newStatus);
                 rev.touchUpdatedAt();
                 reversalRepository.save(rev);
@@ -301,130 +266,345 @@ public class TellerReversalService {
             });
   }
 
-  private TellerDepositReversalResponse applyPosted(
-      TellerDeposit deposit,
+  private TellerReversalResponse applyPosted(
+      SourceCtx src,
       Long pengajuId,
       String alasan,
-      Long coaDebitId,
-      Long coaCreditId,
       Long otorisasiRequestId,
-      TellerDepositReversal existingPending) {
-    ContractBalance balance = requireBalance(deposit.getLoanContractId());
-    balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(deposit.getNominal()));
-    balance.touchUpdatedAt();
-    balanceRepository.save(balance);
+      TellerReversal existingPending) {
+    applySourceEffects(src);
 
-    deposit.setStatus(TellerDeposit.STATUS_REVERSED);
-    deposit.touchUpdatedAt();
-    depositRepository.save(deposit);
+    Long mirrorDebit = src.coaCreditId();
+    Long mirrorCredit = src.coaDebitId();
+    boolean sameCoa =
+        mirrorDebit != null && mirrorCredit != null && mirrorDebit.equals(mirrorCredit);
 
-    TellerDepositReversal rev;
+    TellerReversal rev;
     if (existingPending != null) {
       rev = existingPending;
-      rev.setStatus(TellerDepositReversal.STATUS_POSTED);
-      rev.setCoaDebitId(coaDebitId);
-      rev.setCoaCreditId(coaCreditId);
+      rev.setStatus(TellerReversal.STATUS_POSTED);
+      rev.setCoaDebitId(mirrorDebit);
+      rev.setCoaCreditId(mirrorCredit);
       if (otorisasiRequestId != null) {
         rev.setOtorisasiRequestId(otorisasiRequestId);
       }
       rev.touchUpdatedAt();
     } else {
-      rev = new TellerDepositReversal();
-      rev.setDepositId(deposit.getId());
-      rev.setLoanContractId(deposit.getLoanContractId());
+      rev = new TellerReversal();
+      rev.setTxnCode(TellerTxnCodes.REVERSAL);
+      rev.setSourceTxnCode(src.txnCode());
+      rev.setSourceTable(src.sourceTable());
+      rev.setSourceId(src.sourceId());
+      rev.setSourceKodeTransaksi(src.kodeTransaksi());
       rev.setUserPengajuId(pengajuId);
-      rev.setNominal(deposit.getNominal());
+      rev.setLoanContractId(src.loanContractId());
+      rev.setNominal(src.nominal());
       rev.setAlasan(alasan);
-      rev.setStatus(TellerDepositReversal.STATUS_POSTED);
-      rev.setCoaDebitId(coaDebitId);
-      rev.setCoaCreditId(coaCreditId);
+      rev.setStatus(TellerReversal.STATUS_POSTED);
+      rev.setCoaDebitId(mirrorDebit);
+      rev.setCoaCreditId(mirrorCredit);
       rev.setOtorisasiRequestId(otorisasiRequestId);
     }
-    TellerDepositReversal saved = reversalRepository.save(rev);
 
+    // Assign kode setelah id ada
+    if (rev.getKodeTransaksi() == null || rev.getKodeTransaksi().isBlank()) {
+      rev.setKodeTransaksi(null);
+    }
+    TellerReversal saved = reversalRepository.save(rev);
+    if (saved.getKodeTransaksi() == null || saved.getKodeTransaksi().isBlank()) {
+      String kode =
+          TellerTxnKodeHelper.assignUnique(
+              TellerTxnCodes.REVERSAL,
+              saved.getCreatedAt(),
+              saved.getId(),
+              reversalRepository::existsByKodeTransaksi);
+      saved.setKodeTransaksi(kode);
+      saved = reversalRepository.save(saved);
+    }
+
+    String ketSistem =
+        "Reversal — "
+            + TellerTxnCodes.labelOf(src.txnCode())
+            + " ("
+            + src.kodeTransaksi()
+            + ")";
     jurnalService.postPair(
         systemDate(),
-        JournalEventTypes.TELLER_DEPOSIT_REVERSED,
-        "Reversal setoran #" + deposit.getId(),
-        coaDebitId,
-        coaCreditId,
-        deposit.getNominal(),
+        JournalEventTypes.TELLER_REVERSAL,
+        ketSistem,
+        alasan,
+        mirrorDebit,
+        mirrorCredit,
+        src.nominal(),
         JournalEventTypes.SRC_TELLER_REVERSAL,
         saved.getId(),
-        deposit.getLoanContractId(),
-        null);
+        src.loanContractId(),
+        null,
+        pengajuId,
+        sameCoa);
 
-    return toReversalResponse(saved, balance.getSaldoTitipan());
+    return toResponse(saved);
   }
 
-  private TellerDepositReversal newPendingReversal(
-      TellerDeposit deposit, Long pengajuId, String alasan) {
-    TellerDepositReversal rev = new TellerDepositReversal();
-    rev.setDepositId(deposit.getId());
-    rev.setLoanContractId(deposit.getLoanContractId());
+  private void applySourceEffects(SourceCtx src) {
+    switch (src.sourceTable()) {
+      case TellerReversal.SRC_DEPOSIT -> {
+        TellerDeposit d =
+            depositRepository
+                .findById(src.sourceId())
+                .orElseThrow(
+                    () -> new ApiException(HttpStatus.CONFLICT, "Setoran sumber tidak ditemukan."));
+        ContractBalance bal = requireBalance(d.getLoanContractId());
+        bal.setSaldoTitipan(bal.getSaldoTitipan().subtract(d.getNominal()));
+        bal.touchUpdatedAt();
+        balanceRepository.save(bal);
+        d.setStatus(TellerDeposit.STATUS_REVERSED);
+        d.touchUpdatedAt();
+        depositRepository.save(d);
+      }
+      case TellerReversal.SRC_WITHDRAWAL -> {
+        TellerWithdrawal w =
+            withdrawalRepository
+                .findById(src.sourceId())
+                .orElseThrow(
+                    () ->
+                        new ApiException(HttpStatus.CONFLICT, "Penarikan sumber tidak ditemukan."));
+        ContractBalance bal = requireBalance(w.getLoanContractId());
+        bal.setSaldoTitipan(bal.getSaldoTitipan().add(w.getNominal()));
+        bal.touchUpdatedAt();
+        balanceRepository.save(bal);
+        w.setStatus(TellerWithdrawal.STATUS_REVERSED);
+        w.touchUpdatedAt();
+        withdrawalRepository.save(w);
+      }
+      case TellerReversal.SRC_TRANSFER -> {
+        TellerTransfer t =
+            transferRepository
+                .findById(src.sourceId())
+                .orElseThrow(
+                    () ->
+                        new ApiException(
+                            HttpStatus.CONFLICT, "Pemindahbukuan sumber tidak ditemukan."));
+        ContractBalance balSumber = requireBalance(t.getLoanContractIdSumber());
+        ContractBalance balTujuan = requireBalance(t.getLoanContractIdTujuan());
+        balSumber.setSaldoTitipan(balSumber.getSaldoTitipan().add(t.getNominal()));
+        balTujuan.setSaldoTitipan(balTujuan.getSaldoTitipan().subtract(t.getNominal()));
+        balSumber.touchUpdatedAt();
+        balTujuan.touchUpdatedAt();
+        balanceRepository.save(balSumber);
+        balanceRepository.save(balTujuan);
+        t.setStatus(TellerTransfer.STATUS_REVERSED);
+        t.touchUpdatedAt();
+        transferRepository.save(t);
+      }
+      case TellerReversal.SRC_INCOME -> {
+        TellerIncome row =
+            incomeRepository
+                .findById(src.sourceId())
+                .orElseThrow(
+                    () ->
+                        new ApiException(
+                            HttpStatus.CONFLICT, "Pendapatan sumber tidak ditemukan."));
+        if (TellerIncome.CHANNEL_TITIPAN.equals(row.getChannel()) && row.getLoanContractId() != null) {
+          ContractBalance bal = requireBalance(row.getLoanContractId());
+          bal.setSaldoTitipan(bal.getSaldoTitipan().add(row.getNominal()));
+          bal.touchUpdatedAt();
+          balanceRepository.save(bal);
+        }
+        row.setStatus(TellerIncome.STATUS_REVERSED);
+        row.touchUpdatedAt();
+        incomeRepository.save(row);
+      }
+      case TellerReversal.SRC_EXPENSE -> {
+        TellerExpense row =
+            expenseRepository
+                .findById(src.sourceId())
+                .orElseThrow(
+                    () -> new ApiException(HttpStatus.CONFLICT, "Biaya sumber tidak ditemukan."));
+        if (TellerExpense.CHANNEL_TITIPAN.equals(row.getChannel())
+            && row.getLoanContractId() != null) {
+          ContractBalance bal = requireBalance(row.getLoanContractId());
+          bal.setSaldoTitipan(bal.getSaldoTitipan().add(row.getNominal()));
+          bal.touchUpdatedAt();
+          balanceRepository.save(bal);
+        }
+        row.setStatus(TellerExpense.STATUS_REVERSED);
+        row.touchUpdatedAt();
+        expenseRepository.save(row);
+      }
+      case TellerReversal.SRC_KAS_KASANAH -> {
+        TellerKasKasanah row =
+            kasKasanahRepository
+                .findById(src.sourceId())
+                .orElseThrow(
+                    () ->
+                        new ApiException(
+                            HttpStatus.CONFLICT, "Kas Kasanah sumber tidak ditemukan."));
+        row.setStatus(TellerKasKasanah.STATUS_REVERSED);
+        row.touchUpdatedAt();
+        kasKasanahRepository.save(row);
+      }
+      default ->
+          throw new ApiException(
+              HttpStatus.CONFLICT, "Jenis sumber reversal tidak dikenali: " + src.sourceTable());
+    }
+  }
+
+  private TellerReversal newPending(SourceCtx src, Long pengajuId, String alasan) {
+    TellerReversal rev = new TellerReversal();
+    rev.setTxnCode(TellerTxnCodes.REVERSAL);
+    rev.setKodeTransaksi(null);
+    rev.setSourceTxnCode(src.txnCode());
+    rev.setSourceTable(src.sourceTable());
+    rev.setSourceId(src.sourceId());
+    rev.setSourceKodeTransaksi(src.kodeTransaksi());
     rev.setUserPengajuId(pengajuId);
-    rev.setNominal(deposit.getNominal());
+    rev.setLoanContractId(src.loanContractId());
+    rev.setNominal(src.nominal());
     rev.setAlasan(alasan);
-    rev.setStatus(TellerDepositReversal.STATUS_MENUNGGU_OTOR);
-    return reversalRepository.save(rev);
+    rev.setStatus(TellerReversal.STATUS_MENUNGGU_OTOR);
+    TellerReversal saved = reversalRepository.save(rev);
+    String kode =
+        TellerTxnKodeHelper.assignUnique(
+            TellerTxnCodes.REVERSAL,
+            saved.getCreatedAt(),
+            saved.getId(),
+            reversalRepository::existsByKodeTransaksi);
+    saved.setKodeTransaksi(kode);
+    return reversalRepository.save(saved);
   }
 
-  private Long[] resolveMirrorCoa(TellerDeposit deposit, MasterTellerCoaMap mapping) {
-    // Mirror: tukar Dr↔Cr. Prefer snapshot deposit; fallback mapping Master.
-    Long srcDebit = deposit.getCoaDebitId() != null ? deposit.getCoaDebitId() : mapping.getCoaDebitId();
-    Long srcCredit =
-        deposit.getCoaCreditId() != null ? deposit.getCoaCreditId() : mapping.getCoaCreditId();
-    return new Long[] {srcCredit, srcDebit};
-  }
+  /**
+   * @param requireEligible true → throw jika tidak eligible; false → isi ineligibleReason di
+   *     context untuk lookup
+   */
+  private SourceCtx resolveSource(String kodeRaw, Long loginUserId, boolean requireEligible) {
+    var parsed = TellerTxnKodeHelper.parse(kodeRaw);
+    String kode = parsed.full();
 
-  private boolean hasBlockingReversal(Long depositId) {
-    return reversalRepository.existsByDepositIdAndStatusIn(depositId, BLOCKING_REV_STATUS);
-  }
-
-  private TellerDeposit requireEligibleDeposit(Long depositId, Long loginUserId) {
-    TellerDeposit deposit =
-        depositRepository
-            .findById(depositId)
-            .orElseThrow(
-                () -> new ApiException(HttpStatus.NOT_FOUND, "Setoran tidak ditemukan."));
-
-    if (!deposit.getUserTellerId().equals(loginUserId)) {
+    if (TellerTxnCodes.REVERSAL.equals(parsed.xx())) {
       throw new ApiException(
-          HttpStatus.FORBIDDEN, "Hanya setoran milik Anda yang dapat di-reversal.");
+          HttpStatus.BAD_REQUEST, "Transaksi Reversal (kode 14) tidak dapat di-reversal lagi.");
     }
-    if (!TellerDeposit.STATUS_POSTED.equals(deposit.getStatus())) {
-      throw new ApiException(HttpStatus.CONFLICT, "Setoran ini sudah di-reversal.");
-    }
-    if (!systemDate().equals(deposit.getTanggalSetor())) {
+    if (!TellerTxnCodes.isReversibleSource(parsed.xx())) {
       throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Reversal hanya untuk setoran tanggal sistem hari ini.");
+          HttpStatus.BAD_REQUEST,
+          "Jenis transaksi (XX=" + parsed.xx() + ") tidak dapat di-reversal.");
     }
-    if (hasBlockingReversal(deposit.getId())) {
+
+    SourceCtx found = findByKode(kode);
+    if (found == null) {
       throw new ApiException(
-          HttpStatus.CONFLICT,
-          "Setoran ini sudah di-reversal atau masih menunggu otorisasi reversal.");
+          HttpStatus.NOT_FOUND,
+          "Transaksi dengan kode tersebut tidak ditemukan. Pastikan kode benar dan transaksi sudah POSTED.");
     }
-    return deposit;
+
+    String reason = null;
+    if (!loginUserId.equals(found.userTellerId())) {
+      reason = "Hanya transaksi milik Anda yang dapat di-reversal.";
+    } else if (!"POSTED".equals(found.status())) {
+      reason = "Transaksi sudah di-reversal atau status tidak eligible.";
+    } else if (found.tanggal() == null || !systemDate().equals(found.tanggal())) {
+      reason = "Reversal hanya untuk transaksi tanggal sistem hari ini.";
+    } else if (found.kodeTransaksi() == null || found.kodeTransaksi().isBlank()) {
+      reason = "Transaksi tidak punya kode; tidak dapat di-reversal.";
+    } else if (hasBlockingReversal(found.sourceTable(), found.sourceId())) {
+      reason = "Transaksi ini sudah di-reversal atau masih menunggu otorisasi reversal.";
+    } else if (found.coaDebitId() == null || found.coaCreditId() == null) {
+      reason = "Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.";
+    }
+
+    if (reason != null) {
+      if (requireEligible) {
+        throw new ApiException(
+            reason.startsWith("Hanya") ? HttpStatus.FORBIDDEN : HttpStatus.CONFLICT, reason);
+      }
+      return found.withIneligible(reason);
+    }
+    return found.withEligible();
   }
 
-  private LoanContract requireLoanForReverse(Long loanContractId) {
-    LoanContract loan =
-        loanContractRepository
-            .findById(loanContractId)
-            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
-    if (LoanContractStatus.PAID_OFF.equals(loan.getStatus())) {
-      throw new ApiException(HttpStatus.CONFLICT, "Kredit sudah lunas");
+  private SourceCtx findByKode(String kode) {
+    var dep = depositRepository.findByKodeTransaksi(kode);
+    if (dep.isPresent()) {
+      TellerDeposit d = dep.get();
+      return SourceCtx.fromDeposit(d);
     }
-    return loan;
+    var wd = withdrawalRepository.findByKodeTransaksi(kode);
+    if (wd.isPresent()) {
+      return SourceCtx.fromWithdrawal(wd.get());
+    }
+    var tr = transferRepository.findByKodeTransaksi(kode);
+    if (tr.isPresent()) {
+      return SourceCtx.fromTransfer(tr.get());
+    }
+    var inc = incomeRepository.findByKodeTransaksi(kode);
+    if (inc.isPresent()) {
+      return SourceCtx.fromIncome(inc.get());
+    }
+    var exp = expenseRepository.findByKodeTransaksi(kode);
+    if (exp.isPresent()) {
+      return SourceCtx.fromExpense(exp.get());
+    }
+    var kas = kasKasanahRepository.findByKodeTransaksi(kode);
+    if (kas.isPresent()) {
+      return SourceCtx.fromKas(kas.get());
+    }
+    return null;
+  }
+
+  private boolean hasBlockingReversal(String sourceTable, Long sourceId) {
+    return reversalRepository.existsBySourceTableAndSourceIdAndStatusIn(
+        sourceTable, sourceId, BLOCKING_REV_STATUS);
+  }
+
+  private TellerReversalLookupResponse toLookup(SourceCtx src) {
+    String nomorKontrak = null;
+    String cif = null;
+    String nama = null;
+    if (src.loanContractId() != null) {
+      LoanContract loan = loanContractRepository.findById(src.loanContractId()).orElse(null);
+      if (loan != null) {
+        nomorKontrak = loan.getNomorKontrak();
+        Debitur deb = debiturRepository.findById(loan.getDebtorId()).orElse(null);
+        if (deb != null) {
+          cif = deb.getCif();
+          nama = deb.getNamaLengkap();
+        }
+      }
+    }
+    return new TellerReversalLookupResponse(
+        src.kodeTransaksi(),
+        src.txnCode(),
+        TellerTxnCodes.labelOf(src.txnCode()),
+        src.sourceTable(),
+        src.sourceId(),
+        src.status(),
+        src.tanggal(),
+        src.nominal(),
+        src.keterangan(),
+        src.userTellerId(),
+        src.channelOrMetode(),
+        src.norek(),
+        src.norekSumber(),
+        src.norekTujuan(),
+        src.coaDebitId(),
+        src.coaCreditId(),
+        src.loanContractId(),
+        nomorKontrak,
+        cif,
+        nama,
+        src.eligible(),
+        src.ineligibleReason(),
+        src.createdAt());
   }
 
   private OtorisasiRequest createRequest(
       String status,
       String jalur,
-      LoanContract loan,
       UserAccount pengaju,
       UserAccount assignee,
-      TellerDeposit deposit,
+      SourceCtx src,
       String alasan,
       Long reversalId,
       Instant decidedAt) {
@@ -432,11 +612,10 @@ public class TellerReversalService {
     req.setJenis(HakOtorisasiCodes.OTOR_REVERSAL);
     req.setStatus(status);
     req.setJalur(jalur);
-    req.setLoanContractId(loan.getId());
+    req.setLoanContractId(src.loanContractId());
     req.setUserPengajuId(pengaju.getId());
     req.setAssigneeUserId(assignee.getId());
-    req.setSnapshotRingkas(
-        buildSnapshotRingkas(loan, pengaju, assignee, deposit, alasan, reversalId));
+    req.setSnapshotRingkas(buildSnapshotRingkas(pengaju, assignee, src, alasan, reversalId));
     if (decidedAt != null) {
       req.setDecidedAt(decidedAt);
     }
@@ -456,40 +635,34 @@ public class TellerReversalService {
   }
 
   private String buildSnapshotRingkas(
-      LoanContract loan,
       UserAccount pengaju,
       UserAccount assignee,
-      TellerDeposit deposit,
+      SourceCtx src,
       String alasan,
       Long reversalId) {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("jenis", HakOtorisasiCodes.OTOR_REVERSAL);
     map.put("reversalId", reversalId);
-    map.put("depositId", deposit.getId());
-    map.put("loanContractId", loan.getId());
-    map.put("nomorRekeningKredit", deposit.getNomorRekeningKredit());
-    map.put("noReferensiInternal", loan.getNoReferensiInternal());
-    map.put("nomorKontrak", loan.getNomorKontrak());
-    map.put("nominal", deposit.getNominal());
-    map.put("metode", deposit.getMetode());
-    map.put("keteranganSetoran", deposit.getKeterangan());
+    map.put("kode", src.kodeTransaksi());
+    map.put("sourceTable", src.sourceTable());
+    map.put("sourceId", src.sourceId());
+    map.put("sourceTxnCode", src.txnCode());
+    map.put("loanContractId", src.loanContractId());
+    map.put("nominal", src.nominal());
     map.put("alasan", alasan);
-    map.put("tanggalSetor", deposit.getTanggalSetor().toString());
     map.put("tanggalSistem", systemDate().toString());
     if (pengaju != null) {
       map.put("pengajuId", pengaju.getId());
       map.put("pengajuUsername", pengaju.getUsername());
-      map.put("pengajuNama", pengaju.getFullName());
     }
     if (assignee != null) {
       map.put("assigneeId", assignee.getId());
       map.put("assigneeUsername", assignee.getUsername());
-      map.put("assigneeNama", assignee.getFullName());
     }
     try {
       return objectMapper.writeValueAsString(map);
     } catch (JsonProcessingException e) {
-      return "{\"depositId\":" + deposit.getId() + "}";
+      return "{\"kode\":\"" + src.kodeTransaksi() + "\"}";
     }
   }
 
@@ -531,66 +704,251 @@ public class TellerReversalService {
     return balanceRepository
         .findById(loanContractId)
         .orElseThrow(
-            () ->
-                new ApiException(
-                    HttpStatus.CONFLICT,
-                    "Saldo titipan belum tersedia untuk kredit ini (belum aktif?)."));
+            () -> new ApiException(HttpStatus.CONFLICT, "Saldo kontrak tidak ditemukan."));
   }
 
   private LocalDate systemDate() {
     return systemDateService.current();
   }
 
-  private TellerReversalEligibleResponse toEligible(TellerDeposit d) {
-    LoanContract loan = loanContractRepository.findById(d.getLoanContractId()).orElse(null);
-    Debitur debtor =
-        loan == null ? null : debiturRepository.findById(loan.getDebtorId()).orElse(null);
-    ContractBalance balance = balanceRepository.findById(d.getLoanContractId()).orElse(null);
-    return new TellerReversalEligibleResponse(
-        d.getId(),
-        d.getLoanContractId(),
-        d.getNomorRekeningKredit(),
-        loan == null ? null : loan.getNomorKontrak(),
-        loan == null ? null : loan.getNoReferensiInternal(),
-        loan == null ? null : loan.getDebtorId(),
-        debtor == null ? null : debtor.getCif(),
-        debtor == null ? null : debtor.getNamaLengkap(),
-        d.getNominal(),
-        d.getMetode(),
-        d.getKeterangan(),
-        d.getTanggalSetor(),
-        d.getStatus(),
-        balance == null ? null : balance.getSaldoTitipan(),
-        d.getCreatedAt());
+  private TellerReversalResponse toResponse(TellerReversal rev) {
+    return new TellerReversalResponse(
+        rev.getId(),
+        rev.getTxnCode(),
+        rev.getKodeTransaksi(),
+        rev.getSourceTxnCode(),
+        rev.getSourceTable(),
+        rev.getSourceId(),
+        rev.getSourceKodeTransaksi(),
+        rev.getLoanContractId(),
+        rev.getNominal(),
+        rev.getAlasan(),
+        rev.getStatus(),
+        rev.getCoaDebitId(),
+        rev.getCoaCreditId(),
+        rev.getOtorisasiRequestId(),
+        rev.getCreatedAt());
   }
 
-  private TellerDepositReversalResponse toReversalResponse(
-      TellerDepositReversal r, BigDecimal saldoTitipan) {
-    return new TellerDepositReversalResponse(
-        r.getId(),
-        r.getDepositId(),
-        r.getLoanContractId(),
-        r.getNominal(),
-        r.getAlasan(),
-        r.getStatus(),
-        r.getCoaDebitId(),
-        r.getCoaCreditId(),
-        r.getOtorisasiRequestId(),
-        saldoTitipan,
-        r.getCreatedAt());
-  }
-
-  private OtorisasiRequestResponse toRequestResponse(OtorisasiRequest r) {
+  private OtorisasiRequestResponse toRequestResponse(OtorisasiRequest req) {
     return new OtorisasiRequestResponse(
-        r.getId(),
-        r.getJenis(),
-        r.getStatus(),
-        r.getJalur(),
-        r.getLoanContractId(),
-        r.getUserPengajuId(),
-        r.getAssigneeUserId(),
-        r.getKeterangan(),
-        r.getCreatedAt(),
-        r.getDecidedAt());
+        req.getId(),
+        req.getJenis(),
+        req.getStatus(),
+        req.getJalur(),
+        req.getLoanContractId(),
+        req.getUserPengajuId(),
+        req.getAssigneeUserId(),
+        req.getKeterangan(),
+        req.getCreatedAt(),
+        req.getDecidedAt());
+  }
+
+  /** Internal resolved source transaction. */
+  private record SourceCtx(
+      String sourceTable,
+      Long sourceId,
+      String txnCode,
+      String kodeTransaksi,
+      Long userTellerId,
+      String status,
+      LocalDate tanggal,
+      BigDecimal nominal,
+      String keterangan,
+      String channelOrMetode,
+      String norek,
+      String norekSumber,
+      String norekTujuan,
+      Long coaDebitId,
+      Long coaCreditId,
+      Long loanContractId,
+      Instant createdAt,
+      boolean eligible,
+      String ineligibleReason) {
+
+    SourceCtx withEligible() {
+      return new SourceCtx(
+          sourceTable,
+          sourceId,
+          txnCode,
+          kodeTransaksi,
+          userTellerId,
+          status,
+          tanggal,
+          nominal,
+          keterangan,
+          channelOrMetode,
+          norek,
+          norekSumber,
+          norekTujuan,
+          coaDebitId,
+          coaCreditId,
+          loanContractId,
+          createdAt,
+          true,
+          null);
+    }
+
+    SourceCtx withIneligible(String reason) {
+      return new SourceCtx(
+          sourceTable,
+          sourceId,
+          txnCode,
+          kodeTransaksi,
+          userTellerId,
+          status,
+          tanggal,
+          nominal,
+          keterangan,
+          channelOrMetode,
+          norek,
+          norekSumber,
+          norekTujuan,
+          coaDebitId,
+          coaCreditId,
+          loanContractId,
+          createdAt,
+          false,
+          reason);
+    }
+
+    static SourceCtx fromDeposit(TellerDeposit d) {
+      return new SourceCtx(
+          TellerReversal.SRC_DEPOSIT,
+          d.getId(),
+          d.getTxnCode(),
+          d.getKodeTransaksi(),
+          d.getUserTellerId(),
+          d.getStatus(),
+          d.getTanggalSetor(),
+          d.getNominal(),
+          d.getKeterangan(),
+          d.getMetode(),
+          d.getNomorRekeningKredit(),
+          null,
+          null,
+          d.getCoaDebitId(),
+          d.getCoaCreditId(),
+          d.getLoanContractId(),
+          d.getCreatedAt(),
+          false,
+          null);
+    }
+
+    static SourceCtx fromWithdrawal(TellerWithdrawal w) {
+      return new SourceCtx(
+          TellerReversal.SRC_WITHDRAWAL,
+          w.getId(),
+          w.getTxnCode(),
+          w.getKodeTransaksi(),
+          w.getUserTellerId(),
+          w.getStatus(),
+          w.getTanggalTarik(),
+          w.getNominal(),
+          w.getKeterangan(),
+          w.getMetode(),
+          w.getNomorRekeningKredit(),
+          null,
+          null,
+          w.getCoaDebitId(),
+          w.getCoaCreditId(),
+          w.getLoanContractId(),
+          w.getCreatedAt(),
+          false,
+          null);
+    }
+
+    static SourceCtx fromTransfer(TellerTransfer t) {
+      Long coa = t.getCoaTitipanId();
+      return new SourceCtx(
+          TellerReversal.SRC_TRANSFER,
+          t.getId(),
+          t.getTxnCode(),
+          t.getKodeTransaksi(),
+          t.getUserTellerId(),
+          t.getStatus(),
+          t.getTanggalTransfer(),
+          t.getNominal(),
+          t.getKeterangan(),
+          TellerTxnCodes.PEMINDAHBUKUAN,
+          null,
+          t.getNomorRekeningSumber(),
+          t.getNomorRekeningTujuan(),
+          coa,
+          coa,
+          t.getLoanContractIdSumber(),
+          t.getCreatedAt(),
+          false,
+          null);
+    }
+
+    static SourceCtx fromIncome(TellerIncome i) {
+      return new SourceCtx(
+          TellerReversal.SRC_INCOME,
+          i.getId(),
+          i.getTxnCode(),
+          i.getKodeTransaksi(),
+          i.getUserTellerId(),
+          i.getStatus(),
+          i.getTanggalTransaksi(),
+          i.getNominal(),
+          i.getKeterangan(),
+          i.getChannel(),
+          i.getNomorRekeningKredit(),
+          null,
+          null,
+          i.getCoaDebitId(),
+          i.getCoaCreditId(),
+          i.getLoanContractId(),
+          i.getCreatedAt(),
+          false,
+          null);
+    }
+
+    static SourceCtx fromExpense(TellerExpense e) {
+      return new SourceCtx(
+          TellerReversal.SRC_EXPENSE,
+          e.getId(),
+          e.getTxnCode(),
+          e.getKodeTransaksi(),
+          e.getUserTellerId(),
+          e.getStatus(),
+          e.getTanggalTransaksi(),
+          e.getNominal(),
+          e.getKeterangan(),
+          e.getChannel(),
+          e.getNomorRekeningKredit(),
+          null,
+          null,
+          e.getCoaDebitId(),
+          e.getCoaCreditId(),
+          e.getLoanContractId(),
+          e.getCreatedAt(),
+          false,
+          null);
+    }
+
+    static SourceCtx fromKas(TellerKasKasanah k) {
+      return new SourceCtx(
+          TellerReversal.SRC_KAS_KASANAH,
+          k.getId(),
+          k.getTxnCode(),
+          k.getKodeTransaksi(),
+          k.getUserTellerId(),
+          k.getStatus(),
+          k.getTanggalTransaksi(),
+          k.getNominal(),
+          k.getKeterangan(),
+          k.getJenis(),
+          null,
+          null,
+          null,
+          k.getCoaDebitId(),
+          k.getCoaCreditId(),
+          null,
+          k.getCreatedAt(),
+          false,
+          null);
+    }
   }
 }

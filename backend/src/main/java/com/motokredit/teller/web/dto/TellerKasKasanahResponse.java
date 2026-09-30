@@ -14,4 +14,5 @@ public record TellerKasKasanahResponse(
     String status,
     Long coaDebitId,
     Long coaCreditId,
+    String kodeTransaksi,
     Instant createdAt) {}

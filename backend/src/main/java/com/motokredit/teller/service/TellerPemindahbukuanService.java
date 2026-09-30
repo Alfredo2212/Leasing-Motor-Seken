@@ -7,6 +7,8 @@ import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -29,6 +31,7 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.teller.domain.TellerTransfer;
+import com.motokredit.teller.domain.TellerTxnCodes;
 import com.motokredit.teller.repo.TellerTransferRepository;
 import com.motokredit.teller.web.dto.CreateTellerPemindahbukuanRequest;
 import com.motokredit.teller.web.dto.TellerPemindahbukuanMutationResponse;
@@ -46,11 +49,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Pemindahbukuan saldo titipan antar rekening ACTIVE.
- * Gate: Titipan Nasabah global. Tanpa jurnal GL untuk sementara (COA Dr/Cr sama ditolak
- * {@code JurnalService}; pola 2a / nominatif mutasi menyusul).
- */
+/** Pemindahbukuan saldo titipan antar rekening ACTIVE. Gate: Titipan Nasabah global. */
 @Service
 public class TellerPemindahbukuanService {
 
@@ -67,6 +66,7 @@ public class TellerPemindahbukuanService {
   private final PasswordEncoder passwordEncoder;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
+  private final JurnalService jurnalService;
 
   public TellerPemindahbukuanService(
       LoanContractRepository loanContractRepository,
@@ -81,7 +81,8 @@ public class TellerPemindahbukuanService {
       UserAccountRepository userAccountRepository,
       PasswordEncoder passwordEncoder,
       ObjectMapper objectMapper,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      JurnalService jurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -95,6 +96,7 @@ public class TellerPemindahbukuanService {
     this.passwordEncoder = passwordEncoder;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
+    this.jurnalService = jurnalService;
   }
 
   @Transactional(readOnly = true)
@@ -274,7 +276,28 @@ public class TellerPemindahbukuanService {
     transfer.setOtorisasiRequestId(otorisasiRequestId);
     TellerTransfer saved = transferRepository.save(transfer);
 
-    // Jurnal GL same-COA (2a) dan nominatif mutasi sengaja ditunda — postPair menolak COA sama.
+    String txnCode = TellerTxnCodes.PEMINDAHBUKUAN;
+    saved.setTxnCode(txnCode);
+    saved.setKodeTransaksi(
+        TellerTxnKodeHelper.assignUnique(
+            txnCode, saved.getCreatedAt(), saved.getId(), transferRepository::existsByKodeTransaksi));
+    saved = transferRepository.save(saved);
+
+    jurnalService.postPair(
+        systemDate(),
+        JournalEventTypes.TELLER_TRANSFER,
+        TellerTxnCodes.labelOf(txnCode),
+        keterangan,
+        coaTitipanId,
+        coaTitipanId,
+        nominal,
+        JournalEventTypes.SRC_TELLER_TRANSFER,
+        saved.getId(),
+        sumber.getId(),
+        null,
+        userTellerId,
+        true);
+
     return toResponse(saved, balSumber.getSaldoTitipan(), balTujuan.getSaldoTitipan());
   }
 
@@ -532,6 +555,8 @@ public class TellerPemindahbukuanService {
         t.getCoaTitipanId(),
         saldoSumber,
         saldoTujuan,
+        t.getTxnCode(),
+        t.getKodeTransaksi(),
         t.getCreatedAt());
   }
 }

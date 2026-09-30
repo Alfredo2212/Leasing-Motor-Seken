@@ -34,6 +34,7 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.teller.domain.TellerExpense;
+import com.motokredit.teller.domain.TellerTxnCodes;
 import com.motokredit.teller.repo.TellerExpenseRepository;
 import com.motokredit.teller.web.dto.CreateTellerBiayaRequest;
 import com.motokredit.teller.web.dto.TellerBiayaMutationResponse;
@@ -365,23 +366,39 @@ public class TellerBiayaService {
     expense.setOtorisasiRequestId(otorisasiRequestId);
     TellerExpense saved = expenseRepository.save(expense);
 
-    String ketJurnal =
-        "Biaya "
-            + channel
-            + (loan != null ? " norek " + loan.getNomorRekeningKredit() : "");
+    String txnCode = txnCodeOfBiaya(channel);
+    saved.setTxnCode(txnCode);
+    saved.setKodeTransaksi(
+        TellerTxnKodeHelper.assignUnique(
+            txnCode, saved.getCreatedAt(), saved.getId(), expenseRepository::existsByKodeTransaksi));
+    saved = expenseRepository.save(saved);
+
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TELLER_EXPENSE,
-        ketJurnal,
+        TellerTxnCodes.labelOf(txnCode),
+        keterangan,
         coaDebitId,
         coaCreditId,
         nominal,
         JournalEventTypes.SRC_TELLER_EXPENSE,
         saved.getId(),
         loan != null ? loan.getId() : null,
-        null);
+        null,
+        userTellerId,
+        false);
 
     return toResponse(saved, saldoTitipan);
+  }
+
+  private static String txnCodeOfBiaya(String channel) {
+    if (TellerExpense.CHANNEL_TUNAI.equals(channel)) {
+      return TellerTxnCodes.BIAYA_TUNAI;
+    }
+    if (TellerExpense.CHANNEL_NON_TUNAI.equals(channel)) {
+      return TellerTxnCodes.BIAYA_NON_TUNAI;
+    }
+    return TellerTxnCodes.BIAYA_TITIPAN;
   }
 
   private void requireSaldoCukup(Long loanContractId, BigDecimal nominal) {
@@ -661,6 +678,8 @@ public class TellerBiayaService {
         e.getCoaDebitId(),
         e.getCoaCreditId(),
         saldoTitipan,
+        e.getTxnCode(),
+        e.getKodeTransaksi(),
         e.getCreatedAt());
   }
 }
