@@ -6,13 +6,17 @@ import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.teller.domain.MasterTellerCoaMap;
+import com.motokredit.master.teller.domain.MasterTellerGlobal;
 import com.motokredit.master.teller.domain.MasterTellerMappingCodes;
 import com.motokredit.master.teller.repo.MasterTellerCoaMapRepository;
+import com.motokredit.master.teller.repo.MasterTellerGlobalRepository;
 import com.motokredit.master.teller.web.dto.MasterTellerMappingItemResponse;
 import com.motokredit.master.teller.web.dto.MasterTellerMappingResponse;
+import com.motokredit.master.teller.web.dto.MasterTellerTitipanResponse;
 import com.motokredit.master.teller.web.dto.MasterTellerUserOptionResponse;
 import com.motokredit.master.teller.web.dto.UpdateMasterTellerMappingItem;
 import com.motokredit.master.teller.web.dto.UpdateMasterTellerMappingRequest;
+import com.motokredit.master.teller.web.dto.UpdateMasterTellerTitipanRequest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,8 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Master Teller mapping per user — setoran / penarikan / pemindahbukuan / biaya.
- * COA pelunasan pindah ke Produk. Jurnal AUTO = Module 6.3.
+ * Master Teller — mapping per user + Titipan Nasabah global.
+ * Jurnal AUTO = Module 6.3.
  */
 @Service
 public class MasterTellerService {
@@ -32,16 +36,19 @@ public class MasterTellerService {
   public static final String MSG_COA_BELUM_DIATUR = "COA Belum diatur";
 
   private final MasterTellerCoaMapRepository mapRepository;
+  private final MasterTellerGlobalRepository globalRepository;
   private final ChartOfAccountRepository coaRepository;
   private final CoaService coaService;
   private final UserAccountRepository userAccountRepository;
 
   public MasterTellerService(
       MasterTellerCoaMapRepository mapRepository,
+      MasterTellerGlobalRepository globalRepository,
       ChartOfAccountRepository coaRepository,
       CoaService coaService,
       UserAccountRepository userAccountRepository) {
     this.mapRepository = mapRepository;
+    this.globalRepository = globalRepository;
     this.coaRepository = coaRepository;
     this.coaService = coaService;
     this.userAccountRepository = userAccountRepository;
@@ -62,6 +69,39 @@ public class MasterTellerService {
         .toList();
   }
 
+  @Transactional(readOnly = true)
+  public MasterTellerTitipanResponse getTitipanNasabah() {
+    return toTitipanResponse(requireGlobal());
+  }
+
+  @Transactional
+  public MasterTellerTitipanResponse updateTitipanNasabah(
+      Long actorUserId, UpdateMasterTellerTitipanRequest request) {
+    MasterTellerGlobal row = requireGlobal();
+    Long coaId =
+        request == null || request.titipanNasabahCoaId() == null
+            ? null
+            : coaService.requireLeaf(request.titipanNasabahCoaId(), "Titipan Nasabah").getId();
+    row.setTitipanNasabahCoaId(coaId);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    globalRepository.save(row);
+    if (coaId != null) {
+      coaService.markUsed(coaId);
+    }
+    return toTitipanResponse(row);
+  }
+
+  /** COA Titipan Nasabah global — wajib untuk setoran/penarikan/pemindahbukuan. */
+  @Transactional(readOnly = true)
+  public Long requireTitipanNasabahCoaId() {
+    Long id = requireGlobal().getTitipanNasabahCoaId();
+    if (id == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    }
+    return id;
+  }
+
   @Transactional
   public MasterTellerMappingResponse getForUser(Long userId) {
     UserAccount user = requireUser(userId);
@@ -70,14 +110,15 @@ public class MasterTellerService {
   }
 
   /**
-   * Gate setoran TUNAI/TRANSFER — mapping Dr+Cr user login wajib lengkap.
-   * Untuk TRANSFER, sisi bank boleh induk L4 (anak dipilih di transaksi).
+   * Gate setoran TUNAI/NON_TUNAI — mapping sisi master + Titipan Nasabah global wajib lengkap.
+   * Alias metode TRANSFER = NON_TUNAI (histori lama).
    */
   @Transactional(readOnly = true)
   public MasterTellerCoaMap requireCompleteForSetoran(Long userId, String metode) {
+    requireTitipanNasabahCoaId();
     String code = MasterTellerMappingCodes.forSetoranMetode(normalizeMetode(metode));
     MasterTellerCoaMap row = mapRepository.findByUserIdAndMappingCode(userId, code).orElse(null);
-    if (row == null || !row.isComplete()) {
+    if (row == null || !row.isLengkapForCode()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
     }
     return row;
@@ -85,30 +126,38 @@ public class MasterTellerService {
 
   /**
    * Resolve pasangan postable untuk jurnal setoran.
-   * TRANSFER: Debet = leaf bank (anak L4 mapping), Kredit = leaf titipan.
+   * NON_TUNAI/TRANSFER: Debet = leaf bank (anak L4 mapping), Kredit = Titipan Nasabah global.
+   * TUNAI: Debet = leaf mapping, Kredit = Titipan Nasabah global.
    */
   @Transactional(readOnly = true)
   public long[] resolveSetoranPostingPair(
       MasterTellerCoaMap mapping, String metode, Long coaBankLeafId) {
+    Long titipanId = requireTitipanNasabahCoaId();
     String m = normalizeMetode(metode);
-    if ("TRANSFER".equals(m)) {
+    if ("NON_TUNAI".equals(m) || "TRANSFER".equals(m)) {
       Long bankLeaf =
           coaService
-              .requireChildLeafOf(mapping.getCoaDebitId(), coaBankLeafId, "Bank transfer")
+              .requireChildLeafOf(mapping.getCoaDebitId(), coaBankLeafId, "Bank non tunai")
               .getId();
-      return new long[] {bankLeaf, mapping.getCoaCreditId()};
+      return new long[] {bankLeaf, titipanId};
     }
-    return new long[] {mapping.getCoaDebitId(), mapping.getCoaCreditId()};
+    return new long[] {mapping.getCoaDebitId(), titipanId};
   }
 
-  /** Induk L4 bank untuk setoran transfer user — null jika mapping belum lengkap. */
+  /** Induk L4 bank untuk Setoran Non Tunai user — null jika mapping belum lengkap. */
   @Transactional(readOnly = true)
-  public Long transferBankParentId(Long userId) {
+  public Long nonTunaiBankParentId(Long userId) {
     return mapRepository
-        .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.SETORAN_TRANSFER)
-        .filter(MasterTellerCoaMap::isComplete)
+        .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.SETORAN_NON_TUNAI)
+        .filter(MasterTellerCoaMap::isLengkapForCode)
         .map(MasterTellerCoaMap::getCoaDebitId)
         .orElse(null);
+  }
+
+  /** @deprecated gunakan {@link #nonTunaiBankParentId(Long)} */
+  @Transactional(readOnly = true)
+  public Long transferBankParentId(Long userId) {
+    return nonTunaiBankParentId(userId);
   }
 
   @Transactional
@@ -188,6 +237,17 @@ public class MasterTellerService {
     }
   }
 
+  private MasterTellerGlobal requireGlobal() {
+    return globalRepository
+        .findById(MasterTellerGlobal.SINGLETON_ID)
+        .orElseGet(
+            () -> {
+              MasterTellerGlobal created = new MasterTellerGlobal();
+              created.setId(MasterTellerGlobal.SINGLETON_ID);
+              return globalRepository.save(created);
+            });
+  }
+
   private UserAccount requireUser(Long userId) {
     return userAccountRepository
         .findById(userId)
@@ -199,10 +259,17 @@ public class MasterTellerService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Metode pembayaran wajib dipilih.");
     }
     String m = metode.trim().toUpperCase();
-    if (!"TUNAI".equals(m) && !"TRANSFER".equals(m)) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Metode pembayaran harus TUNAI atau TRANSFER.");
+    if ("TRANSFER".equals(m)) {
+      return "TRANSFER";
     }
-    return m;
+    if ("NON_TUNAI".equals(m)) {
+      return "NON_TUNAI";
+    }
+    if ("TUNAI".equals(m)) {
+      return "TUNAI";
+    }
+    throw new ApiException(
+        HttpStatus.BAD_REQUEST, "Metode pembayaran harus TUNAI atau NON_TUNAI.");
   }
 
   private Long resolveSideOrNull(Long coaId, String label, boolean allowsParent) {
@@ -213,6 +280,12 @@ public class MasterTellerService {
       return coaService.requireLevel4Parent(coaId, label).getId();
     }
     return coaService.requireLeaf(coaId, label).getId();
+  }
+
+  private MasterTellerTitipanResponse toTitipanResponse(MasterTellerGlobal row) {
+    Long coaId = row.getTitipanNasabahCoaId();
+    return new MasterTellerTitipanResponse(
+        coaId, labelOf(coaId), row.isTitipanLengkap(), row.getUpdatedAt());
   }
 
   private MasterTellerMappingResponse toResponse(UserAccount user) {
@@ -242,6 +315,8 @@ public class MasterTellerService {
               MasterTellerMappingCodes.creditRequired(code),
               MasterTellerMappingCodes.debitAllowsParent(code),
               MasterTellerMappingCodes.creditAllowsParent(code),
+              MasterTellerMappingCodes.debitUsesGlobalTitipan(code),
+              MasterTellerMappingCodes.creditUsesGlobalTitipan(code),
               lengkap));
     }
     return new MasterTellerMappingResponse(

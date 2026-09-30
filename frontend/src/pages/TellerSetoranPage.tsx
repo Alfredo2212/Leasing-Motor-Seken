@@ -43,9 +43,9 @@ function formatRp(n: number | null | undefined) {
   return `Rp ${n.toLocaleString('id-ID')}`
 }
 
-function needsOtor(limitTeller: number | null | undefined, nominal: number): boolean {
-  if (limitTeller == null) return true
-  return nominal > limitTeller
+function needsOtor(limitSetoran: number | null | undefined, nominal: number): boolean {
+  if (limitSetoran == null) return true
+  return nominal > limitSetoran
 }
 
 export function TellerSetoranPage() {
@@ -62,7 +62,7 @@ export function TellerSetoranPage() {
   const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
   const metode = Form.useWatch('metode', form)
 
-  const limitTeller = user?.limits?.limitTeller ?? null
+  const limitSetoran = user?.limits?.limitSetoran ?? null
 
   useEffect(() => {
     if (metode !== 'TRANSFER') {
@@ -110,7 +110,7 @@ export function TellerSetoranPage() {
 
   const openOtorWindow = async (values: FormValues) => {
     try {
-      const list = await listKandidat('OTOR_TELLER', values.nominal)
+      const list = await listKandidat('OTOR_TELLER', values.nominal, 'SETORAN')
       setKandidat(list)
       setPendingValues(values)
       otorForm.resetFields()
@@ -131,7 +131,7 @@ export function TellerSetoranPage() {
       message.warning('Lookup rekening dulu sebelum setor')
       return
     }
-    if (needsOtor(limitTeller, values.nominal)) {
+    if (needsOtor(limitSetoran, values.nominal)) {
       await openOtorWindow(values)
       return
     }
@@ -207,7 +207,7 @@ export function TellerSetoranPage() {
       <Paragraph type="secondary">
         Skeleton 4A.1–4A.2: lookup → setoran; overlimit → window otor OTOR_TELLER. Gate COA = Master
         Teller. Limit teller Anda:{' '}
-        {limitTeller == null ? 'kosong (semua wajib otor)' : formatRp(limitTeller)}
+        {limitSetoran == null ? 'kosong (semua wajib otor)' : formatRp(limitSetoran)}
       </Paragraph>
 
       <Form form={form} layout="vertical" style={{ maxWidth: 520 }}>

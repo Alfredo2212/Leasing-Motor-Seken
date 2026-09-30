@@ -66,8 +66,24 @@ function buildPrimaryMenu(
   }
 
   const tellerChildren: MenuItem[] = []
-  if (can('TELLER_SETORAN')) tellerChildren.push({ key: '/teller/setoran', label: 'Setoran' })
-  if (can('TELLER_REVERSAL')) tellerChildren.push({ key: '/teller/reversal', label: 'Reversal' })
+  if (can('TELLER_SETORAN')) {
+    tellerChildren.push({ key: '/teller/setoran', label: 'Transaksi Setoran' })
+  }
+  if (can('TELLER_PENARIKAN')) {
+    tellerChildren.push({ key: '/teller/penarikan', label: 'Transaksi Penarikan' })
+  }
+  if (can('TELLER_PEMINDAHBUKUAN')) {
+    tellerChildren.push({ key: '/teller/pemindahbukuan', label: 'Transaksi Pemindahbukuan' })
+  }
+  if (can('TELLER_PENDAPATAN')) {
+    tellerChildren.push({ key: '/teller/pendapatan', label: 'Transaksi Pendapatan' })
+  }
+  if (can('TELLER_BIAYA')) {
+    tellerChildren.push({ key: '/teller/biaya', label: 'Transaksi Biaya' })
+  }
+  if (can('TELLER_REVERSAL')) {
+    tellerChildren.push({ key: '/teller/reversal', label: 'Reversal Transaksi' })
+  }
   if (can('TELLER_PELUNASAN_DIPERCEPAT')) {
     tellerChildren.push({ key: '/teller/pelunasan', label: 'Pelunasan Dipercepat' })
   }

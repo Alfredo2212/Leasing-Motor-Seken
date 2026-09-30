@@ -19,7 +19,7 @@ public class MasterTellerCoaMap {
   @Column(name = "user_id", nullable = false)
   private Long userId;
 
-  @Column(name = "mapping_code", nullable = false, length = 32)
+  @Column(name = "mapping_code", nullable = false, length = 40)
   private String mappingCode;
 
   @Column(name = "coa_debit_id")
@@ -86,13 +86,13 @@ public class MasterTellerCoaMap {
     this.updatedAt = Instant.now();
   }
 
-  /** Kedua sisi terisi — dipakai gate setoran/penarikan yang wajib Dr+Cr. */
-  public boolean isComplete() {
-    return coaDebitId != null && coaCreditId != null;
-  }
-
   /** Lengkap menurut aturan sisi wajib per {@code mappingCode}. */
   public boolean isLengkapForCode() {
     return MasterTellerMappingCodes.isLengkap(mappingCode, coaDebitId, coaCreditId);
+  }
+
+  /** @deprecated gunakan {@link #isLengkapForCode()} — sisi wajib tidak selalu Dr+Cr. */
+  public boolean isComplete() {
+    return isLengkapForCode();
   }
 }

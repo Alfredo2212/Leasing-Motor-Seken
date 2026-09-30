@@ -2,15 +2,12 @@ import { useEffect, useState } from 'react'
 import { Button, Form, InputNumber, message } from 'antd'
 import { ArrowLeftOutlined, WalletOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getUser, updateUserLimits, type UserDetail } from '../../api/users'
+import { getUser, updateUserLimits, type UserDetail, type UserLimits } from '../../api/users'
 import { useAuth } from '../../auth/AuthContext'
 import { SettingPageLayout } from './SettingPageLayout'
 import styles from './SettingPage.module.css'
 
-type LimitFormValues = {
-  limitTeller: number | null
-  limitReversal: number | null
-}
+type LimitFormValues = UserLimits
 
 export function UserLimitPage() {
   const { id } = useParams()
@@ -35,7 +32,11 @@ export function UserLimitPage() {
         if (cancelled) return
         setEditing(detail)
         form.setFieldsValue({
-          limitTeller: detail.limits?.limitTeller ?? null,
+          limitSetoran: detail.limits?.limitSetoran ?? null,
+          limitPenarikan: detail.limits?.limitPenarikan ?? null,
+          limitPemindahbukuan: detail.limits?.limitPemindahbukuan ?? null,
+          limitPendapatan: detail.limits?.limitPendapatan ?? null,
+          limitBiaya: detail.limits?.limitBiaya ?? null,
           limitReversal: detail.limits?.limitReversal ?? null,
         })
       } catch (err) {
@@ -58,14 +59,23 @@ export function UserLimitPage() {
     try {
       const values = await form.validateFields()
       setSaving(true)
-      const result = await updateUserLimits(editing.id, {
-        limitTeller: values.limitTeller ?? null,
+      const payload: UserLimits = {
+        limitSetoran: values.limitSetoran ?? null,
+        limitPenarikan: values.limitPenarikan ?? null,
+        limitPemindahbukuan: values.limitPemindahbukuan ?? null,
+        limitPendapatan: values.limitPendapatan ?? null,
+        limitBiaya: values.limitBiaya ?? null,
         limitReversal: values.limitReversal ?? null,
-      })
+      }
+      const result = await updateUserLimits(editing.id, payload)
       message.success(result.message)
       setEditing(result.user)
       form.setFieldsValue({
-        limitTeller: result.user.limits?.limitTeller ?? null,
+        limitSetoran: result.user.limits?.limitSetoran ?? null,
+        limitPenarikan: result.user.limits?.limitPenarikan ?? null,
+        limitPemindahbukuan: result.user.limits?.limitPemindahbukuan ?? null,
+        limitPendapatan: result.user.limits?.limitPendapatan ?? null,
+        limitBiaya: result.user.limits?.limitBiaya ?? null,
         limitReversal: result.user.limits?.limitReversal ?? null,
       })
       if (me?.id === editing.id) {
@@ -87,7 +97,7 @@ export function UserLimitPage() {
         { label: editing?.username ?? '…' },
       ]}
       title={editing ? `Limit Teller — ${editing.username}` : 'Limit Teller'}
-      description="Kosong (null) = belum diisi — nanti semua nominal wajib otorisasi. Boleh diisi untuk SA."
+      description="Kosong (null) = belum diisi — nominal transaksi jenis itu wajib otorisasi. Hak otor tetap OTOR_TELLER untuk semua jenis."
       icon={<WalletOutlined />}
       actions={
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/setting/limit')}>
@@ -102,10 +112,22 @@ export function UserLimitPage() {
           </div>
         ) : null}
         <Form form={form} layout="vertical" disabled={loading}>
-          <Form.Item name="limitTeller" label="Limit teller">
+          <Form.Item name="limitSetoran" label="Limit Setoran">
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
-          <Form.Item name="limitReversal" label="Limit reversal">
+          <Form.Item name="limitPenarikan" label="Limit Penarikan">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitPemindahbukuan" label="Limit Pemindahbukuan">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitPendapatan" label="Limit Pendapatan">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitBiaya" label="Limit Biaya">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitReversal" label="Limit Reversal">
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
           <div style={{ display: 'flex', gap: 8 }}>

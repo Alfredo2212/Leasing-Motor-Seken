@@ -1,8 +1,8 @@
 package com.motokredit.otorisasi.service;
 
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
-import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -25,21 +25,23 @@ public class OtorisasiKandidatService {
     this.hakLimitService = hakLimitService;
   }
 
-  /**
-   * Dropping / pelunasan: HAK saja tanpa limit. Self-authorize boleh.
-   * Online/offline stub: selalu online sampai ada presence realtime.
-   */
   @Transactional(readOnly = true)
   public List<OtorisasiKandidatItemResponse> listKandidat(String jenis) {
-    return listKandidat(jenis, null);
+    return listKandidat(jenis, null, null);
+  }
+
+  @Transactional(readOnly = true)
+  public List<OtorisasiKandidatItemResponse> listKandidat(String jenis, BigDecimal nominal) {
+    return listKandidat(jenis, nominal, null);
   }
 
   /**
-   * OTOR_TELLER / OTOR_REVERSAL: wajib {@code nominal}; filter HAK + limit jenis ≥ nominal.
-   * Limit NULL atau kurang → tidak muncul. Self-authorize boleh jika lolos filter.
+   * OTOR_TELLER: wajib {@code nominal} + {@code limitJenis} (SETORAN/PENARIKAN/…).
+   * OTOR_REVERSAL: wajib {@code nominal}; limit = Limit Reversal.
    */
   @Transactional(readOnly = true)
-  public List<OtorisasiKandidatItemResponse> listKandidat(String jenis, BigDecimal nominal) {
+  public List<OtorisasiKandidatItemResponse> listKandidat(
+      String jenis, BigDecimal nominal, String limitJenis) {
     String normalized = normalizeJenis(jenis);
 
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(normalized)
@@ -47,31 +49,58 @@ public class OtorisasiKandidatService {
       return mapOnline(userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized));
     }
 
-    if (HakOtorisasiCodes.OTOR_TELLER.equals(normalized)
-        || HakOtorisasiCodes.OTOR_REVERSAL.equals(normalized)) {
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(normalized)) {
       BigDecimal n = requireNominal(nominal, normalized);
       List<UserAccount> users = userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized);
       return mapOnline(
-          users.stream().filter(u -> limitMencukupi(u.getId(), normalized, n)).toList());
+          users.stream()
+              .filter(u -> limitMencukupi(u.getId(), LimitJenisCodes.REVERSAL, n))
+              .toList());
+    }
+
+    if (HakOtorisasiCodes.OTOR_TELLER.equals(normalized)) {
+      BigDecimal n = requireNominal(nominal, normalized);
+      String limKey = normalizeLimitJenisForTeller(limitJenis);
+      List<UserAccount> users = userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized);
+      return mapOnline(
+          users.stream().filter(u -> limitMencukupi(u.getId(), limKey, n)).toList());
     }
 
     throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis otorisasi tidak dikenal: " + jenis);
   }
 
-  /** True jika user aktif, punya HAK (atau SA), dan limit jenis ≥ nominal. */
   @Transactional(readOnly = true)
   public boolean isKandidatDenganLimit(Long userId, String jenis, BigDecimal nominal) {
+    return isKandidatDenganLimit(userId, jenis, nominal, null);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isKandidatDenganLimit(
+      Long userId, String jenis, BigDecimal nominal, String limitJenis) {
     if (userId == null || nominal == null) {
       return false;
     }
-    return listKandidat(jenis, nominal).stream().anyMatch(k -> k.userId().equals(userId));
+    return listKandidat(jenis, nominal, limitJenis).stream()
+        .anyMatch(k -> k.userId().equals(userId));
   }
 
-  private boolean limitMencukupi(Long userId, String jenis, BigDecimal nominal) {
-    UserLimitsDto lim = hakLimitService.resolveLimits(userId);
-    BigDecimal limit =
-        HakOtorisasiCodes.OTOR_TELLER.equals(jenis) ? lim.limitTeller() : lim.limitReversal();
+  private boolean limitMencukupi(Long userId, String limitJenis, BigDecimal nominal) {
+    BigDecimal limit = hakLimitService.resolveLimitByJenis(userId, limitJenis);
     return limit != null && limit.compareTo(nominal) >= 0;
+  }
+
+  private String normalizeLimitJenisForTeller(String limitJenis) {
+    if (limitJenis == null || limitJenis.isBlank()) {
+      // Default setoran agar call lama tetap jalan
+      return LimitJenisCodes.SETORAN;
+    }
+    String key = limitJenis.trim().toUpperCase();
+    if (!LimitJenisCodes.isValid(key) || LimitJenisCodes.REVERSAL.equals(key)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Parameter limitJenis wajib salah satu: SETORAN, PENARIKAN, PEMINDAHBUKUAN, PENDAPATAN, BIAYA.");
+    }
+    return key;
   }
 
   private BigDecimal requireNominal(BigDecimal nominal, String jenis) {

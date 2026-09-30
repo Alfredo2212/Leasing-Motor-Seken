@@ -2,5 +2,10 @@ package com.motokredit.access.web.dto;
 
 import java.math.BigDecimal;
 
-public record UpdateLimitsRequest(BigDecimal limitTeller, BigDecimal limitReversal) {
-}
+public record UpdateLimitsRequest(
+    BigDecimal limitSetoran,
+    BigDecimal limitPenarikan,
+    BigDecimal limitPemindahbukuan,
+    BigDecimal limitPendapatan,
+    BigDecimal limitBiaya,
+    BigDecimal limitReversal) {}

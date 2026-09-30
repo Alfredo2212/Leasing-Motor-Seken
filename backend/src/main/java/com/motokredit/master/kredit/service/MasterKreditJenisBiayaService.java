@@ -12,8 +12,8 @@ import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
 import com.motokredit.master.kredit.repo.MasterKreditJenisBiayaRepository;
 import com.motokredit.master.kredit.web.dto.MasterKreditJenisBiayaResponse;
 import com.motokredit.master.kredit.web.dto.UpsertMasterKreditJenisBiayaRequest;
-import com.motokredit.master.teller.domain.MasterTellerMappingCodes;
-import com.motokredit.master.teller.repo.MasterTellerCoaMapRepository;
+import com.motokredit.master.teller.domain.MasterTellerGlobal;
+import com.motokredit.master.teller.repo.MasterTellerGlobalRepository;
 import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
@@ -44,7 +44,7 @@ public class MasterKreditJenisBiayaService {
   private final CoaService coaService;
   private final LoanContractBiayaRepository kontrakBiayaRepository;
   private final ContractBalanceRepository balanceRepository;
-  private final MasterTellerCoaMapRepository tellerMapRepository;
+  private final MasterTellerGlobalRepository tellerGlobalRepository;
 
   public MasterKreditJenisBiayaService(
       MasterKreditJenisBiayaRepository jenisRepository,
@@ -52,13 +52,13 @@ public class MasterKreditJenisBiayaService {
       CoaService coaService,
       LoanContractBiayaRepository kontrakBiayaRepository,
       ContractBalanceRepository balanceRepository,
-      MasterTellerCoaMapRepository tellerMapRepository) {
+      MasterTellerGlobalRepository tellerGlobalRepository) {
     this.jenisRepository = jenisRepository;
     this.coaRepository = coaRepository;
     this.coaService = coaService;
     this.kontrakBiayaRepository = kontrakBiayaRepository;
     this.balanceRepository = balanceRepository;
-    this.tellerMapRepository = tellerMapRepository;
+    this.tellerGlobalRepository = tellerGlobalRepository;
   }
 
   @Transactional(readOnly = true)
@@ -321,20 +321,15 @@ public class MasterKreditJenisBiayaService {
   }
 
   /**
-   * Leaf titipan operasional = Cr mapping SETORAN_* Master Teller (semua user yang sudah set).
+   * Leaf titipan operasional = Master Teller Titipan Nasabah (global).
    * Pair 1 Debet ke leaf ini = mengurangi saldo titipan.
    */
   private Set<Long> resolveTitipanLeafIds() {
     Set<Long> out = new HashSet<>();
-    for (String code :
-        List.of(MasterTellerMappingCodes.SETORAN_TUNAI, MasterTellerMappingCodes.SETORAN_TRANSFER)) {
-      tellerMapRepository.findByMappingCode(code).forEach(
-          m -> {
-            if (m.getCoaCreditId() != null) {
-              out.add(m.getCoaCreditId());
-            }
-          });
-    }
+    tellerGlobalRepository
+        .findById(MasterTellerGlobal.SINGLETON_ID)
+        .map(MasterTellerGlobal::getTitipanNasabahCoaId)
+        .ifPresent(out::add);
     return out;
   }
 

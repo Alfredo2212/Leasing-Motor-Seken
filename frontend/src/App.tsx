@@ -36,6 +36,7 @@ import { PenggunaAksesPage } from './pages/setting/PenggunaAksesPage'
 import { UsersListPage } from './pages/setting/UsersListPage'
 import { StubPage } from './pages/StubPage'
 import { TellerSetoranPage } from './pages/TellerSetoranPage'
+import { TellerComingSoonPage } from './pages/TellerComingSoonPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
 import { EodPage } from './pages/EodPage'
@@ -165,13 +166,17 @@ function App() {
                   </RequireMenu>
                 }
               >
-                <Route index element={<Navigate to="setoran" replace />} />
+                <Route index element={<Navigate to="titipan-nasabah" replace />} />
+                <Route path="titipan-nasabah" element={<MasterTellerPage />} />
+                <Route path="kas" element={<MasterTellerPage />} />
                 <Route path="setoran" element={<MasterTellerPage />} />
                 <Route path="penarikan" element={<MasterTellerPage />} />
-                <Route path="pemindahbukuan" element={<MasterTellerPage />} />
-                <Route path="biaya-tunai" element={<MasterTellerPage />} />
-                <Route path="biaya-non-tunai" element={<MasterTellerPage />} />
-                <Route path="coa" element={<Navigate to="/master/teller/setoran" replace />} />
+                <Route path="pendapatan" element={<MasterTellerPage />} />
+                <Route path="biaya" element={<MasterTellerPage />} />
+                <Route path="pemindahbukuan" element={<Navigate to="/master/teller/titipan-nasabah" replace />} />
+                <Route path="biaya-tunai" element={<Navigate to="/master/teller/pendapatan" replace />} />
+                <Route path="biaya-non-tunai" element={<Navigate to="/master/teller/biaya" replace />} />
+                <Route path="coa" element={<Navigate to="/master/teller/titipan-nasabah" replace />} />
               </Route>
               <Route
                 path="/master/kredit"
@@ -296,6 +301,38 @@ function App() {
                 element={
                   <RequireMenu>
                     <TellerSetoranPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/teller/penarikan"
+                element={
+                  <RequireMenu>
+                    <TellerComingSoonPage title="Transaksi Penarikan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/teller/pemindahbukuan"
+                element={
+                  <RequireMenu>
+                    <TellerComingSoonPage title="Transaksi Pemindahbukuan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/teller/pendapatan"
+                element={
+                  <RequireMenu>
+                    <TellerComingSoonPage title="Transaksi Pendapatan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/teller/biaya"
+                element={
+                  <RequireMenu>
+                    <TellerComingSoonPage title="Transaksi Biaya" />
                   </RequireMenu>
                 }
               />

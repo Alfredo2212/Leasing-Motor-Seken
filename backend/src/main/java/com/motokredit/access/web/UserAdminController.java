@@ -52,8 +52,12 @@ public class UserAdminController {
       Map.entry(MenuCodes.MASTER_PEMBUKUAN, "Master / Master Pembukuan"),
       Map.entry(MenuCodes.MASTER_TELLER, "Master / Master Teller"),
       Map.entry(MenuCodes.MASTER_KREDIT, "Master / Master Kredit"),
-      Map.entry(MenuCodes.TELLER_SETORAN, "Teller / Setoran"),
-      Map.entry(MenuCodes.TELLER_REVERSAL, "Teller / Reversal"),
+      Map.entry(MenuCodes.TELLER_SETORAN, "Teller / Transaksi Setoran"),
+      Map.entry(MenuCodes.TELLER_PENARIKAN, "Teller / Transaksi Penarikan"),
+      Map.entry(MenuCodes.TELLER_PEMINDAHBUKUAN, "Teller / Transaksi Pemindahbukuan"),
+      Map.entry(MenuCodes.TELLER_PENDAPATAN, "Teller / Transaksi Pendapatan"),
+      Map.entry(MenuCodes.TELLER_BIAYA, "Teller / Transaksi Biaya"),
+      Map.entry(MenuCodes.TELLER_REVERSAL, "Teller / Reversal Transaksi"),
       Map.entry(MenuCodes.TELLER_PELUNASAN_DIPERCEPAT, "Teller / Pelunasan Dipercepat"),
       Map.entry(MenuCodes.NASABAH, "Proses Pinjam / Nasabah"),
       Map.entry(MenuCodes.KREDIT, "Proses Pinjam / Kredit"),
@@ -233,9 +237,14 @@ public class UserAdminController {
       @PathVariable Long id,
       @RequestBody UpdateLimitsRequest request) {
     menuAccessService.requireUserAdmin(principal.getUser());
-    UserLimitsDto limits = new UserLimitsDto(
-        request == null ? null : request.limitTeller(),
-        request == null ? null : request.limitReversal());
+    UserLimitsDto limits =
+        new UserLimitsDto(
+            request == null ? null : request.limitSetoran(),
+            request == null ? null : request.limitPenarikan(),
+            request == null ? null : request.limitPemindahbukuan(),
+            request == null ? null : request.limitPendapatan(),
+            request == null ? null : request.limitBiaya(),
+            request == null ? null : request.limitReversal());
     UserDetailResponse updated = userAdminService.updateLimits(id, limits);
     return ResponseEntity.ok(new UserMutationResponse("Limit user berhasil diperbarui", updated));
   }

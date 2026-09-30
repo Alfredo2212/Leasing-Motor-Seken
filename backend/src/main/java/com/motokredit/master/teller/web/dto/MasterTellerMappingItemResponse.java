@@ -11,4 +11,6 @@ public record MasterTellerMappingItemResponse(
     boolean creditRequired,
     boolean debitAllowsParent,
     boolean creditAllowsParent,
+    boolean debitUsesGlobalTitipan,
+    boolean creditUsesGlobalTitipan,
     boolean lengkap) {}

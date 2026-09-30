@@ -283,7 +283,7 @@ public class TellerSetoranService {
   @Transactional(readOnly = true)
   public boolean needsOtorisasi(Long tellerUserId, BigDecimal nominal) {
     UserLimitsDto lim = hakLimitService.resolveLimits(tellerUserId);
-    BigDecimal limit = lim.limitTeller();
+    BigDecimal limit = lim.limitSetoran();
     if (limit == null) {
       return true;
     }

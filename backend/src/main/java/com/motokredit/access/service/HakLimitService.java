@@ -1,6 +1,7 @@
 package com.motokredit.access.service;
 
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.domain.UserHakOtorisasi;
 import com.motokredit.access.domain.UserLimits;
 import com.motokredit.access.repo.UserHakOtorisasiRepository;
@@ -49,9 +50,25 @@ public class HakLimitService {
 
   @Transactional(readOnly = true)
   public UserLimitsDto resolveLimits(Long userId) {
-    return limitsRepository.findById(userId)
-        .map(row -> new UserLimitsDto(row.getLimitTeller(), row.getLimitReversal()))
-        .orElseGet(() -> new UserLimitsDto(null, null));
+    return limitsRepository
+        .findById(userId)
+        .map(this::toDto)
+        .orElseGet(() -> new UserLimitsDto(null, null, null, null, null, null));
+  }
+
+  @Transactional(readOnly = true)
+  public BigDecimal resolveLimitByJenis(Long userId, String limitJenis) {
+    UserLimitsDto lim = resolveLimits(userId);
+    String key = limitJenis == null ? "" : limitJenis.trim().toUpperCase();
+    return switch (key) {
+      case LimitJenisCodes.SETORAN -> lim.limitSetoran();
+      case LimitJenisCodes.PENARIKAN -> lim.limitPenarikan();
+      case LimitJenisCodes.PEMINDAHBUKUAN -> lim.limitPemindahbukuan();
+      case LimitJenisCodes.PENDAPATAN -> lim.limitPendapatan();
+      case LimitJenisCodes.BIAYA -> lim.limitBiaya();
+      case LimitJenisCodes.REVERSAL -> lim.limitReversal();
+      default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis limit tidak dikenal: " + limitJenis);
+    };
   }
 
   /**
@@ -68,22 +85,25 @@ public class HakLimitService {
         }
         String jenis = raw.trim();
         if (!HakOtorisasiCodes.isValid(jenis)) {
-          throw new ApiException(HttpStatus.BAD_REQUEST,
-              "Jenis HAK OTORISASI tidak dikenal: " + jenis);
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Jenis HAK OTORISASI tidak dikenal: " + jenis);
         }
         desired.add(jenis);
       }
     }
 
-    List<String> current = hakRepository.findByUserId(userId).stream()
-        .map(UserHakOtorisasi::getJenisOtorisasi)
-        .toList();
+    List<String> current =
+        hakRepository.findByUserId(userId).stream()
+            .map(UserHakOtorisasi::getJenisOtorisasi)
+            .toList();
 
     for (String existing : current) {
       if (!desired.contains(existing)
           && pendingOtorisasiChecker.hasPendingForAssignee(userId, existing)) {
-        throw new ApiException(HttpStatus.BAD_REQUEST,
-            "Tidak dapat mencabut HAK " + existing
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Tidak dapat mencabut HAK "
+                + existing
                 + " karena masih ada otorisasi MENUNGGU untuk user ini");
       }
     }
@@ -99,19 +119,42 @@ public class HakLimitService {
   }
 
   @Transactional
-  public UserLimitsDto upsertLimits(Long userId, BigDecimal limitTeller, BigDecimal limitReversal) {
-    if (limitTeller != null && limitTeller.compareTo(BigDecimal.ZERO) < 0) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Limit teller tidak boleh negatif");
-    }
-    if (limitReversal != null && limitReversal.compareTo(BigDecimal.ZERO) < 0) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Limit reversal tidak boleh negatif");
-    }
+  public UserLimitsDto upsertLimits(Long userId, UserLimitsDto limits) {
+    UserLimitsDto src =
+        limits == null
+            ? new UserLimitsDto(null, null, null, null, null, null)
+            : limits;
+    validateNonNegative(src.limitSetoran(), "Limit setoran");
+    validateNonNegative(src.limitPenarikan(), "Limit penarikan");
+    validateNonNegative(src.limitPemindahbukuan(), "Limit pemindahbukuan");
+    validateNonNegative(src.limitPendapatan(), "Limit pendapatan");
+    validateNonNegative(src.limitBiaya(), "Limit biaya");
+    validateNonNegative(src.limitReversal(), "Limit reversal");
 
     UserLimits row = limitsRepository.findById(userId).orElseGet(() -> new UserLimits(userId));
-    row.setLimitTeller(limitTeller);
-    row.setLimitReversal(limitReversal);
+    row.setLimitSetoran(src.limitSetoran());
+    row.setLimitPenarikan(src.limitPenarikan());
+    row.setLimitPemindahbukuan(src.limitPemindahbukuan());
+    row.setLimitPendapatan(src.limitPendapatan());
+    row.setLimitBiaya(src.limitBiaya());
+    row.setLimitReversal(src.limitReversal());
     row.touchUpdatedAt();
-    UserLimits saved = limitsRepository.save(row);
-    return new UserLimitsDto(saved.getLimitTeller(), saved.getLimitReversal());
+    return toDto(limitsRepository.save(row));
+  }
+
+  private void validateNonNegative(BigDecimal value, String label) {
+    if (value != null && value.compareTo(BigDecimal.ZERO) < 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, label + " tidak boleh negatif");
+    }
+  }
+
+  private UserLimitsDto toDto(UserLimits row) {
+    return new UserLimitsDto(
+        row.getLimitSetoran(),
+        row.getLimitPenarikan(),
+        row.getLimitPemindahbukuan(),
+        row.getLimitPendapatan(),
+        row.getLimitBiaya(),
+        row.getLimitReversal());
   }
 }

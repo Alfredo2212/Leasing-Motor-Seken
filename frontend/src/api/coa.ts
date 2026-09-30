@@ -49,6 +49,8 @@ export type MasterTellerMappingItem = {
   creditRequired: boolean
   debitAllowsParent: boolean
   creditAllowsParent: boolean
+  debitUsesGlobalTitipan: boolean
+  creditUsesGlobalTitipan: boolean
   lengkap: boolean
 }
 
@@ -57,6 +59,13 @@ export type MasterTellerMapping = {
   username: string
   fullName: string
   mappings: MasterTellerMappingItem[]
+  updatedAt: string
+}
+
+export type MasterTellerTitipan = {
+  titipanNasabahCoaId: number | null
+  titipanNasabahCoaLabel: string | null
+  lengkap: boolean
   updatedAt: string
 }
 
@@ -189,6 +198,31 @@ export async function updateMasterTellerMapping(
     throw new Error((body.message as string) ?? 'Gagal menyimpan mapping Master Teller')
   }
   return body as unknown as { message: string; mapping: MasterTellerMapping }
+}
+
+export async function getMasterTellerTitipan(): Promise<MasterTellerTitipan> {
+  const response = await fetch('/api/master/teller/titipan-nasabah', { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat Titipan Nasabah')
+  }
+  return body as unknown as MasterTellerTitipan
+}
+
+export async function updateMasterTellerTitipan(
+  titipanNasabahCoaId: number | null,
+): Promise<{ message: string; titipan: MasterTellerTitipan }> {
+  const response = await fetch('/api/master/teller/titipan-nasabah', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ titipanNasabahCoaId }),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan Titipan Nasabah')
+  }
+  return body as unknown as { message: string; titipan: MasterTellerTitipan }
 }
 
 export async function getMasterKreditStub(): Promise<{ message: string; status: string }> {

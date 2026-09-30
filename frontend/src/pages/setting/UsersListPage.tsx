@@ -126,11 +126,11 @@ export function UsersListPage({ section }: UsersListPageProps) {
 
   if (section === 'limit') {
     columns.splice(4, 0, {
-      title: 'Limit Teller',
-      key: 'limitTeller',
+      title: 'Limit Setoran',
+      key: 'limitSetoran',
       width: 140,
       render: (_, row) =>
-        row.limits?.limitTeller != null ? row.limits.limitTeller.toLocaleString('id-ID') : '—',
+        row.limits?.limitSetoran != null ? row.limits.limitSetoran.toLocaleString('id-ID') : '—',
     })
   }
 

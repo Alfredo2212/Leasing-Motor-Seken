@@ -49,9 +49,10 @@ public class OtorisasiController {
   public ResponseEntity<List<OtorisasiKandidatItemResponse>> kandidat(
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestParam("jenis") String jenis,
-      @RequestParam(value = "nominal", required = false) BigDecimal nominal) {
+      @RequestParam(value = "nominal", required = false) BigDecimal nominal,
+      @RequestParam(value = "limitJenis", required = false) String limitJenis) {
     requireMenuForJenis(principal, jenis);
-    return ResponseEntity.ok(kandidatService.listKandidat(jenis, nominal));
+    return ResponseEntity.ok(kandidatService.listKandidat(jenis, nominal, limitJenis));
   }
 
   /** Inbox — assignee = saya, status MENUNGGU. */
@@ -103,7 +104,13 @@ public class OtorisasiController {
       return;
     }
     if (HakOtorisasiCodes.OTOR_TELLER.equals(normalized)) {
-      menuAccessService.requireMenu(principal.getUser(), MenuCodes.TELLER_SETORAN);
+      menuAccessService.requireAnyMenu(
+          principal.getUser(),
+          MenuCodes.TELLER_SETORAN,
+          MenuCodes.TELLER_PENARIKAN,
+          MenuCodes.TELLER_PEMINDAHBUKUAN,
+          MenuCodes.TELLER_PENDAPATAN,
+          MenuCodes.TELLER_BIAYA);
       return;
     }
     if (HakOtorisasiCodes.OTOR_REVERSAL.equals(normalized)) {

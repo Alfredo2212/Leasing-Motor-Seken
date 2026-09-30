@@ -23,6 +23,10 @@ public final class MenuCodes {
   public static final String MASTER_KREDIT = "MASTER_KREDIT";
 
   public static final String TELLER_SETORAN = "TELLER_SETORAN";
+  public static final String TELLER_PENARIKAN = "TELLER_PENARIKAN";
+  public static final String TELLER_PEMINDAHBUKUAN = "TELLER_PEMINDAHBUKUAN";
+  public static final String TELLER_PENDAPATAN = "TELLER_PENDAPATAN";
+  public static final String TELLER_BIAYA = "TELLER_BIAYA";
   public static final String TELLER_REVERSAL = "TELLER_REVERSAL";
   public static final String TELLER_PELUNASAN_DIPERCEPAT = "TELLER_PELUNASAN_DIPERCEPAT";
 
@@ -60,6 +64,10 @@ public final class MenuCodes {
       MASTER_TELLER,
       MASTER_KREDIT,
       TELLER_SETORAN,
+      TELLER_PENARIKAN,
+      TELLER_PEMINDAHBUKUAN,
+      TELLER_PENDAPATAN,
+      TELLER_BIAYA,
       TELLER_REVERSAL,
       TELLER_PELUNASAN_DIPERCEPAT,
       NASABAH,

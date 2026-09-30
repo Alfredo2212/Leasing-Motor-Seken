@@ -9,6 +9,10 @@ export type MenuCode =
   | 'MASTER_TELLER'
   | 'MASTER_KREDIT'
   | 'TELLER_SETORAN'
+  | 'TELLER_PENARIKAN'
+  | 'TELLER_PEMINDAHBUKUAN'
+  | 'TELLER_PENDAPATAN'
+  | 'TELLER_BIAYA'
   | 'TELLER_REVERSAL'
   | 'TELLER_PELUNASAN_DIPERCEPAT'
   | 'NASABAH'
@@ -54,8 +58,16 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'MASTER_TELLER', path: '/master/teller', label: 'Master / Master Teller' },
   { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / Master Kredit' },
-  { code: 'TELLER_SETORAN', path: '/teller/setoran', label: 'Teller / Setoran' },
-  { code: 'TELLER_REVERSAL', path: '/teller/reversal', label: 'Teller / Reversal' },
+  { code: 'TELLER_SETORAN', path: '/teller/setoran', label: 'Teller / Transaksi Setoran' },
+  { code: 'TELLER_PENARIKAN', path: '/teller/penarikan', label: 'Teller / Transaksi Penarikan' },
+  {
+    code: 'TELLER_PEMINDAHBUKUAN',
+    path: '/teller/pemindahbukuan',
+    label: 'Teller / Transaksi Pemindahbukuan',
+  },
+  { code: 'TELLER_PENDAPATAN', path: '/teller/pendapatan', label: 'Teller / Transaksi Pendapatan' },
+  { code: 'TELLER_BIAYA', path: '/teller/biaya', label: 'Teller / Transaksi Biaya' },
+  { code: 'TELLER_REVERSAL', path: '/teller/reversal', label: 'Teller / Reversal Transaksi' },
   { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/teller/pelunasan', label: 'Teller / Pelunasan Dipercepat' },
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Proses Pinjam / Nasabah' },
   { code: 'KREDIT', path: '/proses/kredit', label: 'Proses Pinjam / Kredit' },
@@ -197,6 +209,18 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   }
   if (pathname === '/teller/setoran' || pathname.startsWith('/teller/setoran/')) {
     return 'TELLER_SETORAN'
+  }
+  if (pathname === '/teller/penarikan' || pathname.startsWith('/teller/penarikan/')) {
+    return 'TELLER_PENARIKAN'
+  }
+  if (pathname === '/teller/pemindahbukuan' || pathname.startsWith('/teller/pemindahbukuan/')) {
+    return 'TELLER_PEMINDAHBUKUAN'
+  }
+  if (pathname === '/teller/pendapatan' || pathname.startsWith('/teller/pendapatan/')) {
+    return 'TELLER_PENDAPATAN'
+  }
+  if (pathname === '/teller/biaya' || pathname.startsWith('/teller/biaya/')) {
+    return 'TELLER_BIAYA'
   }
   if (pathname === '/teller/reversal' || pathname.startsWith('/teller/reversal/')) {
     return 'TELLER_REVERSAL'

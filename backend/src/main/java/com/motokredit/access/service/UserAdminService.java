@@ -92,7 +92,8 @@ public class UserAdminService {
     if (request.menuCodes() != null && !request.menuCodes().isEmpty()) {
       menuAccessService.replaceMenus(saved.getId(), request.menuCodes());
     }
-    hakLimitService.upsertLimits(saved.getId(), null, null);
+    hakLimitService.upsertLimits(
+        saved.getId(), new UserLimitsDto(null, null, null, null, null, null));
     return toDetail(saved);
   }
 
@@ -195,8 +196,9 @@ public class UserAdminService {
     UserAccount user = findUser(id);
     hakLimitService.upsertLimits(
         user.getId(),
-        limits == null ? null : limits.limitTeller(),
-        limits == null ? null : limits.limitReversal());
+        limits == null
+            ? new UserLimitsDto(null, null, null, null, null, null)
+            : limits);
     return toDetail(user);
   }
 

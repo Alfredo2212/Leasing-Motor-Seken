@@ -7,7 +7,11 @@ type MessageBody = {
 export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED'
 
 export type UserLimits = {
-  limitTeller: number | null
+  limitSetoran: number | null
+  limitPenarikan: number | null
+  limitPemindahbukuan: number | null
+  limitPendapatan: number | null
+  limitBiaya: number | null
   limitReversal: number | null
 }
 
@@ -187,7 +191,7 @@ export async function replaceUserHak(
 
 export async function updateUserLimits(
   id: number,
-  limits: { limitTeller: number | null; limitReversal: number | null },
+  limits: UserLimits,
 ): Promise<{ message: string; user: UserDetail }> {
   return api(`/api/users/${id}/limits`, {
     method: 'PUT',

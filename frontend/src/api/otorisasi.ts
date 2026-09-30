@@ -72,14 +72,18 @@ export async function listKandidatDropping(): Promise<OtorisasiKandidat[]> {
   return listKandidat('DROPPING_KREDIT')
 }
 
-/** Kandidat otor — OTOR_TELLER / OTOR_REVERSAL wajib nominal. */
+/** Kandidat otor — OTOR_TELLER / OTOR_REVERSAL wajib nominal; OTOR_TELLER wajib limitJenis. */
 export async function listKandidat(
   jenis: string,
   nominal?: number,
+  limitJenis?: string,
 ): Promise<OtorisasiKandidat[]> {
   const qs = new URLSearchParams({ jenis })
   if (nominal != null) {
     qs.set('nominal', String(nominal))
+  }
+  if (limitJenis) {
+    qs.set('limitJenis', limitJenis)
   }
   const response = await fetch(`/api/otorisasi/kandidat?${qs}`, {
     credentials: 'include',

@@ -15,8 +15,20 @@ public class UserLimits {
   @Column(name = "user_id")
   private Long userId;
 
-  @Column(name = "limit_teller", precision = 18, scale = 2)
-  private BigDecimal limitTeller;
+  @Column(name = "limit_setoran", precision = 18, scale = 2)
+  private BigDecimal limitSetoran;
+
+  @Column(name = "limit_penarikan", precision = 18, scale = 2)
+  private BigDecimal limitPenarikan;
+
+  @Column(name = "limit_pemindahbukuan", precision = 18, scale = 2)
+  private BigDecimal limitPemindahbukuan;
+
+  @Column(name = "limit_pendapatan", precision = 18, scale = 2)
+  private BigDecimal limitPendapatan;
+
+  @Column(name = "limit_biaya", precision = 18, scale = 2)
+  private BigDecimal limitBiaya;
 
   @Column(name = "limit_reversal", precision = 18, scale = 2)
   private BigDecimal limitReversal;
@@ -24,8 +36,7 @@ public class UserLimits {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
 
-  protected UserLimits() {
-  }
+  protected UserLimits() {}
 
   public UserLimits(Long userId) {
     this.userId = userId;
@@ -35,12 +46,44 @@ public class UserLimits {
     return userId;
   }
 
-  public BigDecimal getLimitTeller() {
-    return limitTeller;
+  public BigDecimal getLimitSetoran() {
+    return limitSetoran;
   }
 
-  public void setLimitTeller(BigDecimal limitTeller) {
-    this.limitTeller = limitTeller;
+  public void setLimitSetoran(BigDecimal limitSetoran) {
+    this.limitSetoran = limitSetoran;
+  }
+
+  public BigDecimal getLimitPenarikan() {
+    return limitPenarikan;
+  }
+
+  public void setLimitPenarikan(BigDecimal limitPenarikan) {
+    this.limitPenarikan = limitPenarikan;
+  }
+
+  public BigDecimal getLimitPemindahbukuan() {
+    return limitPemindahbukuan;
+  }
+
+  public void setLimitPemindahbukuan(BigDecimal limitPemindahbukuan) {
+    this.limitPemindahbukuan = limitPemindahbukuan;
+  }
+
+  public BigDecimal getLimitPendapatan() {
+    return limitPendapatan;
+  }
+
+  public void setLimitPendapatan(BigDecimal limitPendapatan) {
+    this.limitPendapatan = limitPendapatan;
+  }
+
+  public BigDecimal getLimitBiaya() {
+    return limitBiaya;
+  }
+
+  public void setLimitBiaya(BigDecimal limitBiaya) {
+    this.limitBiaya = limitBiaya;
   }
 
   public BigDecimal getLimitReversal() {
