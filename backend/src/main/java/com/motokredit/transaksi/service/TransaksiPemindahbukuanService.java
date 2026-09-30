@@ -244,7 +244,7 @@ public class TransaksiPemindahbukuanService {
   }
 
   private TransaksiTransferResponse postPosted(
-      Long userTellerId,
+      Long userTransaksiId,
       LoanContract sumber,
       LoanContract tujuan,
       BigDecimal nominal,
@@ -265,7 +265,7 @@ public class TransaksiPemindahbukuanService {
     TransaksiTransfer transfer = new TransaksiTransfer();
     transfer.setLoanContractIdSumber(sumber.getId());
     transfer.setLoanContractIdTujuan(tujuan.getId());
-    transfer.setUserTellerId(userTellerId);
+    transfer.setUserTransaksiId(userTransaksiId);
     transfer.setNomorRekeningSumber(sumber.getNomorRekeningKredit());
     transfer.setNomorRekeningTujuan(tujuan.getNomorRekeningKredit());
     transfer.setNominal(nominal);
@@ -295,7 +295,7 @@ public class TransaksiPemindahbukuanService {
         saved.getId(),
         sumber.getId(),
         null,
-        userTellerId,
+        userTransaksiId,
         true);
 
     return toResponse(saved, balSumber.getSaldoTitipan(), balTujuan.getSaldoTitipan());

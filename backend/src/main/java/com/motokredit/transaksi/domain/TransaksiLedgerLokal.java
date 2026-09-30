@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "teller_ledger_lokal")
+@Table(name = "transaksi_ledger_lokal")
 public class TransaksiLedgerLokal {
 
   public static final String STATUS_POSTED = "POSTED";
@@ -21,8 +21,8 @@ public class TransaksiLedgerLokal {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "user_teller_id", nullable = false)
-  private Long userTellerId;
+  @Column(name = "user_transaksi_id", nullable = false)
+  private Long userTransaksiId;
 
   @Column(name = "txn_code", nullable = false, length = 2)
   private String txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
@@ -61,12 +61,12 @@ public class TransaksiLedgerLokal {
     return id;
   }
 
-  public Long getUserTellerId() {
-    return userTellerId;
+  public Long getUserTransaksiId() {
+    return userTransaksiId;
   }
 
-  public void setUserTellerId(Long userTellerId) {
-    this.userTellerId = userTellerId;
+  public void setUserTransaksiId(Long userTransaksiId) {
+    this.userTransaksiId = userTransaksiId;
   }
 
   public String getTxnCode() {

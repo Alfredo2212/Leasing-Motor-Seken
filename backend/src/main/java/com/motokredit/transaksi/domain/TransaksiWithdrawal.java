@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "teller_withdrawals")
+@Table(name = "transaksi_withdrawals")
 public class TransaksiWithdrawal {
 
   public static final String STATUS_POSTED = "POSTED";
@@ -26,8 +26,8 @@ public class TransaksiWithdrawal {
   @Column(name = "loan_contract_id", nullable = false)
   private Long loanContractId;
 
-  @Column(name = "user_teller_id", nullable = false)
-  private Long userTellerId;
+  @Column(name = "user_transaksi_id", nullable = false)
+  private Long userTransaksiId;
 
   @Column(name = "nomor_rekening_kredit", nullable = false, length = 32)
   private String nomorRekeningKredit;
@@ -80,12 +80,12 @@ public class TransaksiWithdrawal {
     this.loanContractId = loanContractId;
   }
 
-  public Long getUserTellerId() {
-    return userTellerId;
+  public Long getUserTransaksiId() {
+    return userTransaksiId;
   }
 
-  public void setUserTellerId(Long userTellerId) {
-    this.userTellerId = userTellerId;
+  public void setUserTransaksiId(Long userTransaksiId) {
+    this.userTransaksiId = userTransaksiId;
   }
 
   public String getNomorRekeningKredit() {

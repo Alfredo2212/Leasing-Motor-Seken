@@ -40,7 +40,7 @@ public class TransaksiReversalController {
 
   /**
    * Reverse by kode + alasan. Dalam limit → POSTED; overlimit → REMOTE/MEJA. Bukti di
-   * teller_reversals (txn_code=14).
+   * transaksi_reversals (txn_code=14).
    */
   @PostMapping
   public ResponseEntity<TransaksiReversalMutationResponse> create(

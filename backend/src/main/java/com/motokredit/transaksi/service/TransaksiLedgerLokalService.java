@@ -88,7 +88,7 @@ public class TransaksiLedgerLokalService {
   @Transactional(readOnly = true)
   public List<TransaksiLedgerLokalResponse> listHistori(Long tellerUserId) {
     return repository
-        .findByUserTellerIdAndTanggalTransaksiOrderByCreatedAtDesc(tellerUserId, systemDate())
+        .findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(tellerUserId, systemDate())
         .stream()
         .map(this::toResponse)
         .toList();
@@ -209,7 +209,7 @@ public class TransaksiLedgerLokalService {
   }
 
   private TransaksiLedgerLokalResponse postPosted(
-      Long userTellerId,
+      Long userTransaksiId,
       String txnCode,
       BigDecimal nominal,
       String keteranganTeller,
@@ -217,7 +217,7 @@ public class TransaksiLedgerLokalService {
       Long coaCreditId,
       Long otorisasiRequestId) {
     TransaksiLedgerLokal row = new TransaksiLedgerLokal();
-    row.setUserTellerId(userTellerId);
+    row.setUserTransaksiId(userTransaksiId);
     row.setTxnCode(txnCode);
     row.setNominal(nominal);
     row.setKeterangan(keteranganTeller);
@@ -247,7 +247,7 @@ public class TransaksiLedgerLokalService {
         saved.getId(),
         null,
         null,
-        userTellerId,
+        userTransaksiId,
         sameCoa);
 
     return toResponse(saved);

@@ -88,7 +88,7 @@ public class TransaksiKasKasanahService {
   @Transactional(readOnly = true)
   public List<TransaksiKasKasanahResponse> listHistori(Long tellerUserId) {
     return repository
-        .findByUserTellerIdAndTanggalTransaksiOrderByCreatedAtDesc(tellerUserId, systemDate())
+        .findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(tellerUserId, systemDate())
         .stream()
         .map(this::toResponse)
         .toList();
@@ -217,7 +217,7 @@ public class TransaksiKasKasanahService {
   }
 
   private TransaksiKasKasanahResponse postPosted(
-      Long userTellerId,
+      Long userTransaksiId,
       String jenis,
       String txnCode,
       BigDecimal nominal,
@@ -226,7 +226,7 @@ public class TransaksiKasKasanahService {
       Long coaCreditId,
       Long otorisasiRequestId) {
     TransaksiKasKasanah row = new TransaksiKasKasanah();
-    row.setUserTellerId(userTellerId);
+    row.setUserTransaksiId(userTransaksiId);
     row.setJenis(jenis);
     row.setTxnCode(txnCode);
     row.setNominal(nominal);
@@ -256,7 +256,7 @@ public class TransaksiKasKasanahService {
         saved.getId(),
         null,
         null,
-        userTellerId,
+        userTransaksiId,
         false);
 
     return toResponse(saved);

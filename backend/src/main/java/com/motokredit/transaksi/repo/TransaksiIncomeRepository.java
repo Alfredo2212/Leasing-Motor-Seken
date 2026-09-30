@@ -14,6 +14,6 @@ public interface TransaksiIncomeRepository extends JpaRepository<TransaksiIncome
 
   List<TransaksiIncome> findByLoanContractIdOrderByCreatedAtDesc(Long loanContractId);
 
-  List<TransaksiIncome> findByUserTellerIdAndTanggalTransaksiOrderByCreatedAtDesc(
-      Long userTellerId, LocalDate tanggalTransaksi);
+  List<TransaksiIncome> findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(
+      Long userTransaksiId, LocalDate tanggalTransaksi);
 }

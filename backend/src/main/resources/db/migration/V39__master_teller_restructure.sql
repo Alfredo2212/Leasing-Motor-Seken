@@ -80,8 +80,9 @@ SET coa_credit_id = NULL, updated_at = NOW()
 WHERE mapping_code = 'BIAYA_KREDIT_TITIPAN';
 
 -- Seed Kas Kasanah untuk setiap user yang sudah punya mapping teller
+-- NULL harus di-cast: PostgreSQL menginfer NULL tanpa tipe sebagai text.
 INSERT INTO master_teller_coa_maps (user_id, mapping_code, coa_debit_id, coa_credit_id, updated_at)
-SELECT DISTINCT m.user_id, 'KAS_KASANAH', NULL, NULL, NOW()
+SELECT DISTINCT m.user_id, 'KAS_KASANAH', NULL::BIGINT, NULL::BIGINT, NOW()
 FROM master_teller_coa_maps m
 WHERE NOT EXISTS (
     SELECT 1

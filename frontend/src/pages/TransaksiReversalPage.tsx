@@ -218,7 +218,7 @@ export function TransaksiReversalPage() {
               {detail.coaDebitId ?? '-'} / {detail.coaCreditId ?? '-'}
             </Descriptions.Item>
             <Descriptions.Item label="Keterangan transaksi">{detail.keterangan}</Descriptions.Item>
-            <Descriptions.Item label="ID user">{detail.userTellerId}</Descriptions.Item>
+            <Descriptions.Item label="ID user">{detail.userTransaksiId}</Descriptions.Item>
           </Descriptions>
 
           <Form layout="vertical" style={{ maxWidth: 520 }}>

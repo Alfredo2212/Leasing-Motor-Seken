@@ -15,7 +15,7 @@ public record TransaksiReversalLookupResponse(
     LocalDate tanggalTransaksi,
     BigDecimal nominal,
     String keterangan,
-    Long userTellerId,
+    Long userTransaksiId,
     String channelOrMetode,
     String nomorRekening,
     String nomorRekeningSumber,

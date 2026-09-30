@@ -256,7 +256,7 @@ public class TransaksiPenarikanService {
 
   /**
    * Inbox Setuju OTOR_TRANSAKSI (limitJenis=PENARIKAN) — replay payload → POSTED + saldo turun.
-   * Withdrawal dibuat atas nama pengaju (user_teller = pengaju). Cek saldo ulang saat Setuju.
+   * Withdrawal dibuat atas nama pengaju (user_transaksi = pengaju). Cek saldo ulang saat Setuju.
    */
   @Transactional
   public TransaksiWithdrawalResponse applyOtorSetuju(OtorisasiRequest req) {
@@ -306,7 +306,7 @@ public class TransaksiPenarikanService {
   }
 
   private TransaksiWithdrawalResponse postPosted(
-      Long userTellerId,
+      Long userTransaksiId,
       LoanContract loan,
       BigDecimal nominal,
       String metode,
@@ -322,7 +322,7 @@ public class TransaksiPenarikanService {
 
     TransaksiWithdrawal withdrawal = new TransaksiWithdrawal();
     withdrawal.setLoanContractId(loan.getId());
-    withdrawal.setUserTellerId(userTellerId);
+    withdrawal.setUserTransaksiId(userTransaksiId);
     withdrawal.setNomorRekeningKredit(loan.getNomorRekeningKredit());
     withdrawal.setNominal(nominal);
     withdrawal.setMetode(metode);
@@ -353,7 +353,7 @@ public class TransaksiPenarikanService {
         saved.getId(),
         loan.getId(),
         null,
-        userTellerId,
+        userTransaksiId,
         false);
 
     return toResponse(saved, balance.getSaldoTitipan());

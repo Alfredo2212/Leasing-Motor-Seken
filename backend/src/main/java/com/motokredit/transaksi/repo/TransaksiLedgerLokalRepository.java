@@ -12,6 +12,6 @@ public interface TransaksiLedgerLokalRepository extends JpaRepository<TransaksiL
 
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
-  List<TransaksiLedgerLokal> findByUserTellerIdAndTanggalTransaksiOrderByCreatedAtDesc(
-      Long userTellerId, LocalDate tanggalTransaksi);
+  List<TransaksiLedgerLokal> findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(
+      Long userTransaksiId, LocalDate tanggalTransaksi);
 }

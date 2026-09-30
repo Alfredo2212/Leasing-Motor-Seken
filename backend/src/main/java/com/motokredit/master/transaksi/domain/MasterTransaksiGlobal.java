@@ -7,7 +7,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 @Entity
-@Table(name = "master_teller_globals")
+@Table(name = "master_transaksi_globals")
 public class MasterTransaksiGlobal {
 
   public static final short SINGLETON_ID = 1;

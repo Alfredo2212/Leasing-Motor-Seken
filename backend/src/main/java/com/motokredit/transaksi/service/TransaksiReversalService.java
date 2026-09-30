@@ -59,7 +59,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Unified reversal by kode transaksi (XX…ZZ). Bukti di {@code teller_reversals} (txn_code=14).
+ * Unified reversal by kode transaksi (XX…ZZ). Bukti di {@code transaksi_reversals} (txn_code=14).
  * Overlimit → OTOR_REVERSAL. Reversal tidak bisa di-reversal.
  */
 @Service
@@ -517,7 +517,7 @@ public class TransaksiReversalService {
     }
 
     String reason = null;
-    if (!loginUserId.equals(found.userTellerId())) {
+    if (!loginUserId.equals(found.userTransaksiId())) {
       reason = "Hanya transaksi milik Anda yang dapat di-reversal.";
     } else if (!"POSTED".equals(found.status())) {
       reason = "Transaksi sudah di-reversal atau status tidak eligible.";
@@ -604,7 +604,7 @@ public class TransaksiReversalService {
         src.tanggal(),
         src.nominal(),
         src.keterangan(),
-        src.userTellerId(),
+        src.userTransaksiId(),
         src.channelOrMetode(),
         src.norek(),
         src.norekSumber(),
@@ -771,7 +771,7 @@ public class TransaksiReversalService {
       Long sourceId,
       String txnCode,
       String kodeTransaksi,
-      Long userTellerId,
+      Long userTransaksiId,
       String status,
       LocalDate tanggal,
       BigDecimal nominal,
@@ -793,7 +793,7 @@ public class TransaksiReversalService {
           sourceId,
           txnCode,
           kodeTransaksi,
-          userTellerId,
+          userTransaksiId,
           status,
           tanggal,
           nominal,
@@ -816,7 +816,7 @@ public class TransaksiReversalService {
           sourceId,
           txnCode,
           kodeTransaksi,
-          userTellerId,
+          userTransaksiId,
           status,
           tanggal,
           nominal,
@@ -839,7 +839,7 @@ public class TransaksiReversalService {
           d.getId(),
           d.getTxnCode(),
           d.getKodeTransaksi(),
-          d.getUserTellerId(),
+          d.getUserTransaksiId(),
           d.getStatus(),
           d.getTanggalSetor(),
           d.getNominal(),
@@ -862,7 +862,7 @@ public class TransaksiReversalService {
           w.getId(),
           w.getTxnCode(),
           w.getKodeTransaksi(),
-          w.getUserTellerId(),
+          w.getUserTransaksiId(),
           w.getStatus(),
           w.getTanggalTarik(),
           w.getNominal(),
@@ -886,7 +886,7 @@ public class TransaksiReversalService {
           t.getId(),
           t.getTxnCode(),
           t.getKodeTransaksi(),
-          t.getUserTellerId(),
+          t.getUserTransaksiId(),
           t.getStatus(),
           t.getTanggalTransfer(),
           t.getNominal(),
@@ -909,7 +909,7 @@ public class TransaksiReversalService {
           i.getId(),
           i.getTxnCode(),
           i.getKodeTransaksi(),
-          i.getUserTellerId(),
+          i.getUserTransaksiId(),
           i.getStatus(),
           i.getTanggalTransaksi(),
           i.getNominal(),
@@ -932,7 +932,7 @@ public class TransaksiReversalService {
           e.getId(),
           e.getTxnCode(),
           e.getKodeTransaksi(),
-          e.getUserTellerId(),
+          e.getUserTransaksiId(),
           e.getStatus(),
           e.getTanggalTransaksi(),
           e.getNominal(),
@@ -955,7 +955,7 @@ public class TransaksiReversalService {
           k.getId(),
           k.getTxnCode(),
           k.getKodeTransaksi(),
-          k.getUserTellerId(),
+          k.getUserTransaksiId(),
           k.getStatus(),
           k.getTanggalTransaksi(),
           k.getNominal(),
@@ -978,7 +978,7 @@ public class TransaksiReversalService {
           l.getId(),
           l.getTxnCode(),
           l.getKodeTransaksi(),
-          l.getUserTellerId(),
+          l.getUserTransaksiId(),
           l.getStatus(),
           l.getTanggalTransaksi(),
           l.getNominal(),

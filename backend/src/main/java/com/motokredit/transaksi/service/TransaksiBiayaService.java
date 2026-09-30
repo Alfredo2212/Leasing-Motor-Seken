@@ -159,7 +159,7 @@ public class TransaksiBiayaService {
       rows = expenseRepository.findByLoanContractIdOrderByCreatedAtDesc(loanContractId);
     } else {
       rows =
-          expenseRepository.findByUserTellerIdAndTanggalTransaksiOrderByCreatedAtDesc(
+          expenseRepository.findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(
               tellerUserId, systemDate());
     }
     return rows.stream().map(this::toResponseFresh).toList();
@@ -332,7 +332,7 @@ public class TransaksiBiayaService {
   }
 
   private TransaksiExpenseResponse postPosted(
-      Long userTellerId,
+      Long userTransaksiId,
       LoanContract loan,
       BigDecimal nominal,
       String channel,
@@ -351,7 +351,7 @@ public class TransaksiBiayaService {
     }
 
     TransaksiExpense expense = new TransaksiExpense();
-    expense.setUserTellerId(userTellerId);
+    expense.setUserTransaksiId(userTransaksiId);
     if (loan != null) {
       expense.setLoanContractId(loan.getId());
       expense.setNomorRekeningKredit(loan.getNomorRekeningKredit());
@@ -385,7 +385,7 @@ public class TransaksiBiayaService {
         saved.getId(),
         loan != null ? loan.getId() : null,
         null,
-        userTellerId,
+        userTransaksiId,
         false);
 
     return toResponse(saved, saldoTitipan);

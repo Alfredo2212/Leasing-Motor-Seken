@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 @Entity
-@Table(name = "master_teller_coa_maps")
+@Table(name = "master_transaksi_coa_maps")
 public class MasterTransaksiCoaMap {
 
   @Id

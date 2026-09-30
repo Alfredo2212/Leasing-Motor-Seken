@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "teller_early_payoffs")
+@Table(name = "transaksi_early_payoffs")
 public class TransaksiEarlyPayoff {
 
   public static final String STATUS_MENUNGGU_OTOR = "MENUNGGU_OTOR";

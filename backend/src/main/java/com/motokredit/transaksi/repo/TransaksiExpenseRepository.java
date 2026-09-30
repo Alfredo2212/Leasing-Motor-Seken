@@ -14,6 +14,6 @@ public interface TransaksiExpenseRepository extends JpaRepository<TransaksiExpen
 
   List<TransaksiExpense> findByLoanContractIdOrderByCreatedAtDesc(Long loanContractId);
 
-  List<TransaksiExpense> findByUserTellerIdAndTanggalTransaksiOrderByCreatedAtDesc(
-      Long userTellerId, LocalDate tanggalTransaksi);
+  List<TransaksiExpense> findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(
+      Long userTransaksiId, LocalDate tanggalTransaksi);
 }

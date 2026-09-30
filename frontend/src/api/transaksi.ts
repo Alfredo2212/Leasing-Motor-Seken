@@ -54,7 +54,7 @@ export type TransaksiReversalLookup = {
   tanggalTransaksi: string
   nominal: number
   keterangan: string
-  userTellerId: number
+  userTransaksiId: number
   channelOrMetode: string | null
   nomorRekening: string | null
   nomorRekeningSumber: string | null

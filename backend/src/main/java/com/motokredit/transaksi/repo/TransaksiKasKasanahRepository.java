@@ -12,6 +12,6 @@ public interface TransaksiKasKasanahRepository extends JpaRepository<TransaksiKa
 
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
-  List<TransaksiKasKasanah> findByUserTellerIdAndTanggalTransaksiOrderByCreatedAtDesc(
-      Long userTellerId, LocalDate tanggalTransaksi);
+  List<TransaksiKasKasanah> findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(
+      Long userTransaksiId, LocalDate tanggalTransaksi);
 }

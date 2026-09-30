@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
-@Table(name = "teller_reversals")
+@Table(name = "transaksi_reversals")
 public class TransaksiReversal {
 
   public static final String STATUS_MENUNGGU_OTOR = "MENUNGGU_OTOR";

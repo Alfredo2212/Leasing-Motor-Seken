@@ -257,7 +257,7 @@ public class TransaksiSetoranService {
 
   /**
    * Inbox Setuju OTOR_TRANSAKSI — replay payload dari snapshot_ringkas → POSTED + saldo naik.
-   * Deposit dibuat atas nama pengaju (user_teller = pengaju).
+   * Deposit dibuat atas nama pengaju (user_transaksi = pengaju).
    */
   @Transactional
   public TransaksiDepositResponse applyOtorSetuju(OtorisasiRequest req) {
@@ -305,7 +305,7 @@ public class TransaksiSetoranService {
   }
 
   private TransaksiDepositResponse postPosted(
-      Long userTellerId,
+      Long userTransaksiId,
       LoanContract loan,
       BigDecimal nominal,
       String metode,
@@ -320,7 +320,7 @@ public class TransaksiSetoranService {
 
     TransaksiDeposit deposit = new TransaksiDeposit();
     deposit.setLoanContractId(loan.getId());
-    deposit.setUserTellerId(userTellerId);
+    deposit.setUserTransaksiId(userTransaksiId);
     deposit.setNomorRekeningKredit(loan.getNomorRekeningKredit());
     deposit.setNominal(nominal);
     deposit.setMetode(metode);
@@ -351,7 +351,7 @@ public class TransaksiSetoranService {
         saved.getId(),
         loan.getId(),
         null,
-        userTellerId,
+        userTransaksiId,
         false);
 
     return toResponse(saved, balance.getSaldoTitipan());

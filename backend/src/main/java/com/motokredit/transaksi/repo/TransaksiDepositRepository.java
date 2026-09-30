@@ -14,6 +14,6 @@ public interface TransaksiDepositRepository extends JpaRepository<TransaksiDepos
 
   List<TransaksiDeposit> findByLoanContractIdOrderByCreatedAtDesc(Long loanContractId);
 
-  List<TransaksiDeposit> findByUserTellerIdAndTanggalSetorAndStatusOrderByCreatedAtDesc(
-      Long userTellerId, LocalDate tanggalSetor, String status);
+  List<TransaksiDeposit> findByUserTransaksiIdAndTanggalSetorAndStatusOrderByCreatedAtDesc(
+      Long userTransaksiId, LocalDate tanggalSetor, String status);
 }
