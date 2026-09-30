@@ -13,6 +13,7 @@ import { AgunanPage } from './pages/AgunanPage'
 import { NasabahPage } from './pages/NasabahPage'
 import { DroppingPage } from './pages/DroppingPage'
 import { OtorisasiPage } from './pages/OtorisasiPage'
+import { JadwalAngsuranPage } from './pages/JadwalAngsuranPage'
 import { PembukuanCoaRedirect } from './pages/PembukuanCoaRedirect'
 import { PenomoranPage } from './pages/PenomoranPage'
 import { ProdukPage } from './pages/ProdukPage'
@@ -301,6 +302,14 @@ function App() {
                 }
               />
               <Route
+                path="/proses/jadwal"
+                element={
+                  <RequireMenu>
+                    <JadwalAngsuranPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
                 path="/teller/setoran"
                 element={
                   <RequireMenu>
@@ -369,6 +378,7 @@ function App() {
               <Route path="/stub/dropping" element={<Navigate to="/proses/dropping" replace />} />
               <Route path="/stub/otorisasi" element={<Navigate to="/proses/otorisasi" replace />} />
               <Route path="/stub/agunan" element={<Navigate to="/proses/agunan" replace />} />
+              <Route path="/stub/jadwal" element={<Navigate to="/proses/jadwal" replace />} />
               <Route path="/stub/teller-setoran" element={<Navigate to="/teller/setoran" replace />} />
               <Route path="/stub/teller-reversal" element={<Navigate to="/teller/reversal" replace />} />
               <Route path="/stub/teller-pelunasan" element={<Navigate to="/teller/pelunasan" replace />} />

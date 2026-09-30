@@ -56,7 +56,8 @@ public class LoanContractController {
   @GetMapping
   public ResponseEntity<List<LoanContractListItemResponse>> list(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.JADWAL);
     return ResponseEntity.ok(loanContractService.list());
   }
 
@@ -77,7 +78,7 @@ public class LoanContractController {
   public ResponseEntity<LoanContractResponse> get(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
     menuAccessService.requireAnyMenu(
-        principal.getUser(), MenuCodes.KREDIT, MenuCodes.AGUNAN);
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.AGUNAN, MenuCodes.JADWAL);
     return ResponseEntity.ok(loanContractService.get(id));
   }
 
@@ -86,7 +87,7 @@ public class LoanContractController {
   public ResponseEntity<List<InstallmentScheduleItemResponse>> jadwal(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
     menuAccessService.requireAnyMenu(
-        principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
+        principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING, MenuCodes.JADWAL);
     return ResponseEntity.ok(loanContractService.listJadwal(id));
   }
 

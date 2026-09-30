@@ -97,7 +97,7 @@ function buildPrimaryMenu(
   if (can('DROPPING')) prosesChildren.push({ key: '/proses/dropping', label: 'Dropping' })
   if (can('OTORISASI')) prosesChildren.push({ key: '/proses/otorisasi', label: 'Otorisasi' })
   if (can('AGUNAN')) prosesChildren.push({ key: '/proses/agunan', label: 'Agunan' })
-  if (can('JADWAL')) prosesChildren.push({ key: '/stub/jadwal', label: 'Jadwal Angsuran' })
+  if (can('JADWAL')) prosesChildren.push({ key: '/proses/jadwal', label: 'Jadwal Angsuran' })
 
   const pembukuanChildren: MenuItem[] = []
   if (can('PEMBUKUAN_COA')) pembukuanChildren.push({ key: '/pembukuan/coa', label: 'COA' })

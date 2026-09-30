@@ -220,3 +220,31 @@ export async function getJadwalPreview(loanId: number): Promise<JadwalPreview> {
   }
   return body as unknown as JadwalPreview
 }
+
+/** Baris jadwal resmi (persist) setelah otor Setuju → ACTIVE. */
+export type InstallmentScheduleItem = {
+  id: number
+  noAngsuran: number
+  tglJatuhTempo: string
+  pokok: number
+  bunga: number
+  total: number
+  sisaPokok: number
+  sisaBunga: number
+  denda: number
+  hariTunggak: number
+  hariTunggakLibur: number
+  status: string
+}
+
+/** Jadwal angsuran resmi dari DB. */
+export async function getJadwal(loanId: number): Promise<InstallmentScheduleItem[]> {
+  const response = await fetch(`/api/kredit/${loanId}/jadwal`, {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memuat jadwal angsuran')
+  }
+  return (await response.json()) as InstallmentScheduleItem[]
+}

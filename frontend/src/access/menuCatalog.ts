@@ -80,7 +80,7 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'DROPPING', path: '/proses/dropping', label: 'Proses Pinjam / Dropping' },
   { code: 'OTORISASI', path: '/proses/otorisasi', label: 'Proses Pinjam / Otorisasi' },
   { code: 'AGUNAN', path: '/proses/agunan', label: 'Proses Pinjam / Agunan' },
-  { code: 'JADWAL', path: '/stub/jadwal', label: 'Proses Pinjam / Jadwal Angsuran', stubName: 'jadwal' },
+  { code: 'JADWAL', path: '/proses/jadwal', label: 'Proses Pinjam / Jadwal Angsuran' },
   { code: 'PEMBUKUAN_COA', path: '/pembukuan/coa', label: 'Pembukuan / COA' },
   { code: 'PEMBUKUAN_EOD', path: '/pembukuan/eod', label: 'Pembukuan / EOD' },
   { code: 'PEMBUKUAN_JURNAL', path: '/pembukuan/jurnal', label: 'Pembukuan / Jurnal' },

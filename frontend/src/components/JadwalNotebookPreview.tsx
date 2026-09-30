@@ -1,10 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Alert, Modal, Spin, Table, Tag, Typography, message } from 'antd'
+import { Alert, Button, Modal, Space, Spin, Table, Tag, Typography, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { getJadwalPreview, type JadwalPreview, type JadwalPreviewAngsuranRow } from '../api/kredit'
+import {
+  getJadwal,
+  getJadwalPreview,
+  getKredit,
+  type InstallmentScheduleItem,
+  type JadwalPreview,
+  type Kredit,
+  type LoanAgunanRingkas,
+  type LoanBiayaStub,
+} from '../api/kredit'
+import { exportJadwalAngsuranPdf } from '../utils/jadwalExport'
 import styles from './JadwalNotebookPreview.module.css'
 
 const { Title, Text } = Typography
+
+export type JadwalNotebookMode = 'preview' | 'live'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(n)) return '—'
@@ -15,7 +27,6 @@ function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) {
-    // LocalDate "YYYY-MM-DD"
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
     if (!m) return iso
     return `${m[3]}/${m[2]}/${m[1]}`
@@ -23,15 +34,198 @@ function formatDate(iso: string | null | undefined): string {
   return d.toLocaleDateString('id-ID')
 }
 
+/** Label status installment live → Bahasa Indonesia. */
+export function labelStatusAngsuran(status: string | null | undefined): string {
+  switch ((status ?? '').toUpperCase()) {
+    case 'BEFOREDUE':
+      return 'Belum Jatuh Tempo'
+    case 'DUE':
+      return 'Jatuh Tempo'
+    case 'OVERDUE':
+      return 'Tunggak'
+    case 'PARTIAL':
+      return 'Sebagian'
+    case 'PAID':
+      return 'Lunas'
+    default:
+      return status && status.trim() !== '' ? status : '—'
+  }
+}
+
+function statusTagColor(status: string | null | undefined): string {
+  switch ((status ?? '').toUpperCase()) {
+    case 'BEFOREDUE':
+      return 'blue'
+    case 'DUE':
+      return 'orange'
+    case 'OVERDUE':
+      return 'red'
+    case 'PARTIAL':
+      return 'gold'
+    case 'PAID':
+      return 'green'
+    default:
+      return 'default'
+  }
+}
+
+type NotebookRow = {
+  noAngsuran: number
+  tglJatuhTempo: string
+  pokok: number
+  bunga: number
+  total: number
+  sisaPokokSetelah: number
+  statusCode: string | null
+  statusLabel: string
+}
+
+type NotebookView = {
+  noReferensiInternal: string
+  nomorKontrakDisplay: string
+  nomorKontrakMuted: boolean
+  nomorRekeningKredit: string | null
+  debtorCif: string | null
+  debtorNama: string | null
+  productKode: string | null
+  productNama: string | null
+  loanStatus: string
+  metodeBunga: string
+  hargaKendaraan: number | null
+  uangMuka: number | null
+  plafon: number | null
+  tenorBulan: number | null
+  sukuBungaFlat: number | null
+  tanggalPengajuan: string | null
+  targetPencairan: string | null
+  tanggalMulai: string | null
+  biaya: LoanBiayaStub[]
+  agunan: LoanAgunanRingkas[]
+  totalAngsuran: number
+  angsuranPokokBulan: number
+  angsuranBungaBulan: number
+  totalAngsuranBulan: number
+  jadwal: NotebookRow[]
+  catatan: string | null
+}
+
+function fromPreview(data: JadwalPreview): NotebookView {
+  return {
+    noReferensiInternal: data.noReferensiInternal,
+    nomorKontrakDisplay: data.nomorKontrakNote,
+    nomorKontrakMuted: true,
+    nomorRekeningKredit: null,
+    debtorCif: data.debtorCif,
+    debtorNama: data.debtorNama,
+    productKode: data.productKode,
+    productNama: data.productNama,
+    loanStatus: data.loanStatus,
+    metodeBunga: data.metodeBunga,
+    hargaKendaraan: data.hargaKendaraan,
+    uangMuka: data.uangMuka,
+    plafon: data.plafon,
+    tenorBulan: data.tenorBulan,
+    sukuBungaFlat: data.sukuBungaFlat,
+    tanggalPengajuan: data.tanggalPengajuan,
+    targetPencairan: data.targetPencairan,
+    tanggalMulai: data.tanggalMulai,
+    biaya: data.biaya,
+    agunan: data.agunan,
+    totalAngsuran: data.totalAngsuran,
+    angsuranPokokBulan: data.angsuranPokokBulan,
+    angsuranBungaBulan: data.angsuranBungaBulan,
+    totalAngsuranBulan: data.totalAngsuranBulan,
+    jadwal: data.jadwal.map((r) => ({
+      noAngsuran: r.noAngsuran,
+      tglJatuhTempo: r.tglJatuhTempo,
+      pokok: r.pokok,
+      bunga: r.bunga,
+      total: r.total,
+      sisaPokokSetelah: r.sisaPokokSetelah,
+      statusCode: null,
+      statusLabel: r.statusLabel,
+    })),
+    catatan: data.catatan,
+  }
+}
+
+/** Hitung sisa pokok kumulatif (mirip preview) dari plafon − Σ pokok. */
+function runningSisaPokok(
+  plafon: number | null,
+  rows: InstallmentScheduleItem[],
+): number[] {
+  let sisa = plafon ?? 0
+  return rows.map((r) => {
+    sisa -= r.pokok
+    return sisa
+  })
+}
+
+function fromLive(loan: Kredit, rows: InstallmentScheduleItem[]): NotebookView {
+  const sorted = [...rows].sort((a, b) => a.noAngsuran - b.noAngsuran)
+  const sisaList = runningSisaPokok(loan.plafon, sorted)
+  const totalAngsuran = sorted.reduce((acc, r) => acc + r.total, 0)
+  const first = sorted[0]
+  const angsuranPokokBulan = first?.pokok ?? 0
+  const angsuranBungaBulan = first?.bunga ?? 0
+  const totalAngsuranBulan = first?.total ?? 0
+
+  return {
+    noReferensiInternal: loan.noReferensiInternal,
+    nomorKontrakDisplay: loan.nomorKontrak ?? '—',
+    nomorKontrakMuted: false,
+    nomorRekeningKredit: loan.nomorRekeningKredit,
+    debtorCif: loan.debtorCif,
+    debtorNama: loan.debtorNama,
+    productKode: loan.productKode,
+    productNama: loan.productNama,
+    loanStatus: loan.status,
+    metodeBunga: loan.metodeBunga,
+    hargaKendaraan: loan.hargaKendaraan,
+    uangMuka: loan.uangMuka,
+    plafon: loan.plafon,
+    tenorBulan: loan.tenorBulan,
+    sukuBungaFlat: loan.sukuBungaFlat,
+    tanggalPengajuan: loan.tanggalPengajuan,
+    targetPencairan: loan.targetPencairan,
+    tanggalMulai: loan.tanggalMulai,
+    biaya: loan.biaya,
+    agunan: loan.agunan,
+    totalAngsuran,
+    angsuranPokokBulan,
+    angsuranBungaBulan,
+    totalAngsuranBulan,
+    jadwal: sorted.map((r, i) => ({
+      noAngsuran: r.noAngsuran,
+      tglJatuhTempo: r.tglJatuhTempo,
+      pokok: r.pokok,
+      bunga: r.bunga,
+      total: r.total,
+      sisaPokokSetelah: sisaList[i] ?? r.sisaPokok,
+      statusCode: r.status,
+      statusLabel: labelStatusAngsuran(r.status),
+    })),
+    catatan: null,
+  }
+}
+
 type Props = {
   open: boolean
   loanId: number | null
   onClose: () => void
+  /** preview = estimasi Dropping/Otor; live = jadwal resmi ACTIVE */
+  mode?: JadwalNotebookMode
 }
 
-export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
+export function JadwalNotebookPreview({
+  open,
+  loanId,
+  onClose,
+  mode = 'preview',
+}: Props) {
+  const isLive = mode === 'live'
   const [loading, setLoading] = useState(false)
-  const [data, setData] = useState<JadwalPreview | null>(null)
+  const [data, setData] = useState<NotebookView | null>(null)
 
   useEffect(() => {
     if (!open || loanId == null) {
@@ -42,12 +236,23 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
     const run = async () => {
       setLoading(true)
       try {
-        const preview = await getJadwalPreview(loanId)
-        if (!cancelled) setData(preview)
+        if (isLive) {
+          const [loan, jadwal] = await Promise.all([getKredit(loanId), getJadwal(loanId)])
+          if (!cancelled) setData(fromLive(loan, jadwal))
+        } else {
+          const preview = await getJadwalPreview(loanId)
+          if (!cancelled) setData(fromPreview(preview))
+        }
       } catch (err) {
         if (!cancelled) {
           setData(null)
-          message.error(err instanceof Error ? err.message : 'Gagal memuat preview')
+          message.error(
+            err instanceof Error
+              ? err.message
+              : isLive
+                ? 'Gagal memuat jadwal angsuran'
+                : 'Gagal memuat preview',
+          )
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -57,9 +262,9 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
     return () => {
       cancelled = true
     }
-  }, [open, loanId])
+  }, [open, loanId, isLive])
 
-  const columns: ColumnsType<JadwalPreviewAngsuranRow> = [
+  const columns: ColumnsType<NotebookRow> = [
     { title: 'No.', dataIndex: 'noAngsuran', width: 64, align: 'center' },
     {
       title: 'Tanggal Jatuh Tempo',
@@ -93,7 +298,9 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
     {
       title: 'Status',
       dataIndex: 'statusLabel',
-      render: (v: string) => <Tag color="blue">{v}</Tag>,
+      render: (_: string, row) => (
+        <Tag color={isLive ? statusTagColor(row.statusCode) : 'blue'}>{row.statusLabel}</Tag>
+      ),
     },
   ]
 
@@ -102,6 +309,37 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
     agunan == null
       ? null
       : [agunan.merk, agunan.tipe].filter(Boolean).join(' ') || null
+
+  const onCetakPdf = () => {
+    if (!data || !isLive) return
+    try {
+      exportJadwalAngsuranPdf({
+        nomorKontrak: data.nomorKontrakDisplay,
+        nomorRekeningKredit: data.nomorRekeningKredit,
+        noReferensiInternal: data.noReferensiInternal,
+        debtorNama: data.debtorNama,
+        debtorCif: data.debtorCif,
+        productNama: data.productNama,
+        plafon: data.plafon,
+        tenorBulan: data.tenorBulan,
+        sukuBungaFlat: data.sukuBungaFlat,
+        metodeBunga: data.metodeBunga,
+        totalAngsuran: data.totalAngsuran,
+        angsuranPokokBulan: data.angsuranPokokBulan,
+        angsuranBungaBulan: data.angsuranBungaBulan,
+        totalAngsuranBulan: data.totalAngsuranBulan,
+        jadwal: data.jadwal,
+      })
+      message.success('PDF jadwal angsuran berhasil diunduh')
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mencetak PDF')
+    }
+  }
+
+  const emptyMessage = isLive ? 'Jadwal tidak tersedia' : 'Preview tidak tersedia'
+  const emptyDescription = isLive
+    ? 'Kredit mungkin belum aktif atau jadwal belum digenerate setelah otorisasi.'
+    : 'Pastikan plafon, tenor, suku bunga, dan tanggal mulai sudah diisi.'
 
   return (
     <Modal
@@ -116,17 +354,14 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
     >
       <Spin spinning={loading}>
         {!loading && data == null ? (
-          <Alert
-            type="warning"
-            showIcon
-            message="Preview tidak tersedia"
-            description="Pastikan plafon, tenor, suku bunga, dan tanggal mulai sudah diisi."
-          />
+          <Alert type="warning" showIcon message={emptyMessage} description={emptyDescription} />
         ) : data ? (
           <div className={styles.shell}>
-            <div className={styles.watermark} aria-hidden>
-              <span className={styles.watermarkText}>PREVIEW</span>
-            </div>
+            {!isLive ? (
+              <div className={styles.watermark} aria-hidden>
+                <span className={styles.watermarkText}>PREVIEW</span>
+              </div>
+            ) : null}
 
             <div className={styles.header}>
               <div>
@@ -134,12 +369,19 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
                   Jadwal Angsuran Kredit
                 </Title>
                 <p className={styles.subtitle}>
-                  Estimasi jadwal berdasarkan data draft — belum resmi setelah otorisasi.
+                  {isLive
+                    ? 'Jadwal resmi setelah otorisasi Setuju — data dari database.'
+                    : 'Estimasi jadwal berdasarkan data draft — belum resmi setelah otorisasi.'}
                 </p>
               </div>
               <div className={styles.badgeRow}>
-                <Tag color="gold">PREVIEW</Tag>
-                <Tag>{data.loanStatus}</Tag>
+                {!isLive ? <Tag color="gold">PREVIEW</Tag> : null}
+                <Tag color={isLive ? 'green' : undefined}>{data.loanStatus}</Tag>
+                {isLive ? (
+                  <Button type="primary" onClick={onCetakPdf}>
+                    Cetak Tabel Angsuran (PDF)
+                  </Button>
+                ) : null}
               </div>
             </div>
 
@@ -152,10 +394,20 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
                   </div>
                   <div>
                     <span className={styles.fieldLabel}>Nomor Kontrak</span>
-                    <div className={`${styles.fieldValue} ${styles.muted}`}>
-                      {data.nomorKontrakNote}
+                    <div
+                      className={`${styles.fieldValue}${data.nomorKontrakMuted ? ` ${styles.muted}` : ''}`}
+                    >
+                      {data.nomorKontrakDisplay}
                     </div>
                   </div>
+                  {isLive ? (
+                    <div>
+                      <span className={styles.fieldLabel}>No. Rekening Kredit</span>
+                      <div className={styles.fieldValue}>
+                        {data.nomorRekeningKredit ?? '—'}
+                      </div>
+                    </div>
+                  ) : null}
                   <div>
                     <span className={styles.fieldLabel}>Nama Nasabah</span>
                     <div className={styles.fieldValue}>
@@ -259,7 +511,14 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
             </div>
 
             <div className={styles.tableCard}>
-              <h4 className={styles.tableTitle}>Tabel Angsuran (Estimasi)</h4>
+              <Space
+                style={{ width: '100%', justifyContent: 'space-between', marginBottom: 10 }}
+                wrap
+              >
+                <h4 className={styles.tableTitle} style={{ margin: 0 }}>
+                  {isLive ? 'Tabel Angsuran' : 'Tabel Angsuran (Estimasi)'}
+                </h4>
+              </Space>
               <Table
                 size="small"
                 rowKey="noAngsuran"
@@ -267,10 +526,11 @@ export function JadwalNotebookPreview({ open, loanId, onClose }: Props) {
                 dataSource={data.jadwal}
                 pagination={{ pageSize: 12, showSizeChanger: false }}
                 scroll={{ x: 900 }}
+                locale={{ emptyText: 'Belum ada baris angsuran' }}
               />
             </div>
 
-            <p className={styles.note}>{data.catatan}</p>
+            {data.catatan ? <p className={styles.note}>{data.catatan}</p> : null}
           </div>
         ) : (
           <div style={{ minHeight: 160 }} />
