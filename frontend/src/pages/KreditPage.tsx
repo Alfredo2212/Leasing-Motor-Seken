@@ -1,16 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import {
+  BankOutlined,
+  CheckCircleFilled,
+  CloseCircleOutlined,
+  FileTextOutlined,
+  PlusOutlined,
+  SaveOutlined,
+} from '@ant-design/icons'
 import {
   Alert,
   Button,
+  Checkbox,
+  Col,
   DatePicker,
   Form,
   Input,
   InputNumber,
   Modal,
+  Row,
   Select,
   Space,
   Table,
+  Tag,
   Typography,
   message,
 } from 'antd'
@@ -25,6 +37,7 @@ import {
   updateKredit,
   type Kredit,
   type KreditListItem,
+  type KreditPayload,
   type LoanBiayaStub,
 } from '../api/kredit'
 import { listProduk, type Produk } from '../api/master'
@@ -32,8 +45,10 @@ import {
   listMasterKreditJenisBiaya,
   type MasterKreditJenisBiaya,
 } from '../api/coa'
+import { SettingPageLayout } from './setting/SettingPageLayout'
+import styles from './KreditPage.module.css'
 
-const { Title, Text } = Typography
+const { Text } = Typography
 
 type BiayaFormRow = {
   jenisBiayaId?: number | null
@@ -41,32 +56,132 @@ type BiayaFormRow = {
 }
 
 type FormValues = {
-  debtorId: number
+  debtorId?: number
   productId?: number | null
+  tujuanPenggunaan?: string
+  hargaKendaraan?: number | null
+  uangMuka?: number | null
   plafon?: number | null
   tenorBulan?: number | null
   sukuBungaFlat?: number | null
+  tanggalPengajuan?: dayjs.Dayjs | null
+  targetPencairan?: dayjs.Dayjs | null
   tanggalMulai?: dayjs.Dayjs | null
   keterangan?: string
   biaya?: BiayaFormRow[]
+  checkNasabah?: boolean
+  checkPlafon?: boolean
+  checkDokumen?: boolean
+}
+
+const TUJUAN_OPTIONS = [
+  { value: 'Pembelian kendaraan', label: 'Pembelian kendaraan' },
+  { value: 'Refinancing', label: 'Refinancing' },
+  { value: 'Lainnya', label: 'Lainnya' },
+]
+
+function roundRp(n: number): number {
+  return Math.round(n)
+}
+
+function formatRp(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(n)) return '—'
+  return `Rp ${n.toLocaleString('id-ID')}`
+}
+
+function statusTag(status: string) {
+  switch (status) {
+    case 'DRAFT_INPUT':
+      return <Tag color="gold">Draft</Tag>
+    case 'MENUNGGU_OTORISASI_DROPPING':
+      return <Tag color="blue">Menunggu otorisasi</Tag>
+    case 'ACTIVE':
+      return <Tag color="green">Aktif</Tag>
+    case 'DITOLAK':
+      return <Tag color="red">Tolak</Tag>
+    case 'PAID_OFF':
+      return <Tag color="purple">Lunas</Tag>
+    default:
+      return <Tag>{status}</Tag>
+  }
+}
+
+function ValidMark({ ok }: { ok: boolean }) {
+  if (!ok) return null
+  return <CheckCircleFilled style={{ color: '#16a34a', marginInlineStart: 6 }} />
 }
 
 export function KreditPage() {
   const navigate = useNavigate()
+  const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<KreditListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [listQ, setListQ] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [noRef, setNoRef] = useState<string | null>(null)
   const [lastOtor, setLastOtor] = useState<string | null>(null)
+  const [detailSnapshot, setDetailSnapshot] = useState<Kredit | null>(null)
   const [produk, setProduk] = useState<Produk[]>([])
   const [jenisBiaya, setJenisBiaya] = useState<MasterKreditJenisBiaya[]>([])
   const [debtorOptions, setDebtorOptions] = useState<DebiturListItem[]>([])
   const [searchingDebtor, setSearchingDebtor] = useState(false)
+  const [selectedDebtor, setSelectedDebtor] = useState<DebiturListItem | null>(null)
   const [form] = Form.useForm<FormValues>()
   const [detailOpen, setDetailOpen] = useState(false)
   const [detail, setDetail] = useState<Kredit | null>(null)
+
+  const watchedProductId = Form.useWatch('productId', form)
+  const watchedPlafon = Form.useWatch('plafon', form)
+  const watchedTenor = Form.useWatch('tenorBulan', form)
+  const watchedBunga = Form.useWatch('sukuBungaFlat', form)
+  const watchedHarga = Form.useWatch('hargaKendaraan', form)
+  const watchedDp = Form.useWatch('uangMuka', form)
+  const watchedDebtor = Form.useWatch('debtorId', form)
+  const watchedTanggalMulai = Form.useWatch('tanggalMulai', form)
+  const checkNasabah = Form.useWatch('checkNasabah', form)
+  const checkPlafon = Form.useWatch('checkPlafon', form)
+  const checkDokumen = Form.useWatch('checkDokumen', form)
+
+  const selectedProduk = useMemo(
+    () => produk.find((p) => p.id === watchedProductId) ?? null,
+    [produk, watchedProductId],
+  )
+
+  const angsuranPreview = useMemo(() => {
+    const p = typeof watchedPlafon === 'number' ? watchedPlafon : null
+    const n = typeof watchedTenor === 'number' ? watchedTenor : null
+    const r = typeof watchedBunga === 'number' ? watchedBunga : null
+    if (p == null || n == null || r == null || n <= 0) return null
+    const pokok = roundRp(p / n)
+    const bunga = roundRp((p * r) / 100 / 12)
+    return { pokok, bunga, total: pokok + bunga }
+  }, [watchedPlafon, watchedTenor, watchedBunga])
+
+  const suggestedPlafon = useMemo(() => {
+    if (typeof watchedHarga !== 'number') return null
+    const dp = typeof watchedDp === 'number' ? watchedDp : 0
+    return Math.max(0, watchedHarga - dp)
+  }, [watchedHarga, watchedDp])
+
+  const checklistOk = Boolean(checkNasabah && checkPlafon && checkDokumen)
+  const canDrop =
+    watchedDebtor != null && watchedTanggalMulai != null && checklistOk
+
+  const filteredRows = useMemo(() => {
+    const q = listQ.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter(
+      (r) =>
+        r.noReferensiInternal.toLowerCase().includes(q) ||
+        (r.debtorCif ?? '').toLowerCase().includes(q) ||
+        (r.debtorNama ?? '').toLowerCase().includes(q) ||
+        (r.productKode ?? '').toLowerCase().includes(q) ||
+        (r.nomorKontrak ?? '').toLowerCase().includes(q) ||
+        (r.nomorRekeningKredit ?? '').toLowerCase().includes(q) ||
+        r.status.toLowerCase().includes(q),
+    )
+  }, [rows, listQ])
 
   const load = async () => {
     setLoading(true)
@@ -84,12 +199,12 @@ export function KreditPage() {
     void listProduk()
       .then(setProduk)
       .catch(() => {
-        /* butuh MASTER_KREDIT atau KREDIT; jika gagal, dropdown kosong */
+        /* dropdown kosong jika tanpa akses */
       })
     void listMasterKreditJenisBiaya({ aktifOnly: true })
       .then(setJenisBiaya)
       .catch(() => {
-        /* butuh MASTER_KREDIT atau KREDIT */
+        /* ignore */
       })
   }, [])
 
@@ -105,20 +220,130 @@ export function KreditPage() {
     }
   }
 
+  const backToList = () => {
+    setMode('list')
+    setEditingId(null)
+    setNoRef(null)
+    setLastOtor(null)
+    setDetailSnapshot(null)
+    setSelectedDebtor(null)
+    form.resetFields()
+  }
+
   const openCreate = () => {
     setEditingId(null)
     setNoRef(null)
     setLastOtor(null)
+    setDetailSnapshot(null)
+    setSelectedDebtor(null)
     form.resetFields()
-    form.setFieldsValue({ biaya: [{ jenisBiayaId: null, nominal: null }] })
+    form.setFieldsValue({
+      biaya: [{ jenisBiayaId: null, nominal: null }],
+      tanggalPengajuan: dayjs(),
+      checkNasabah: false,
+      checkPlafon: false,
+      checkDokumen: false,
+    })
     setDebtorOptions([])
-    setModalOpen(true)
+    setMode('create')
     void searchDebtor('')
     void listMasterKreditJenisBiaya({ aktifOnly: true })
       .then(setJenisBiaya)
       .catch(() => {
         /* ignore */
       })
+  }
+
+  const mergeJenisBiayaFromDetail = (detail: Kredit) => {
+    setJenisBiaya((prev) => {
+      const next = [...prev]
+      for (const b of detail.biaya ?? []) {
+        if (b.jenisBiayaId == null) continue
+        if (!next.some((j) => j.id === b.jenisBiayaId)) {
+          next.push({
+            id: b.jenisBiayaId,
+            nama: `${b.nama ?? `Jenis #${b.jenisBiayaId}`} (nonaktif)`,
+            pair1CoaDebitId: null,
+            pair1CoaDebitLabel: null,
+            pair1CoaCreditId: null,
+            pair1CoaCreditLabel: null,
+            pair2CoaDebitId: null,
+            pair2CoaDebitLabel: null,
+            pair2CoaCreditId: null,
+            pair2CoaCreditLabel: null,
+            modeAmor: false,
+            pair1Lengkap: false,
+            pair2Lengkap: false,
+            mappingLengkap: false,
+            usedFlag: true,
+            aktif: false,
+            updatedAt: '',
+          })
+        }
+      }
+      return next
+    })
+  }
+
+  const fillFormFromDetail = (detail: Kredit) => {
+    const debtor: DebiturListItem = {
+      id: detail.debtorId,
+      cif: detail.debtorCif ?? '',
+      nik: detail.debtorNik ?? '',
+      namaLengkap: detail.debtorNama ?? '',
+      nomorHandphone: null,
+      aktif: true,
+      status: 'COMPLETE',
+      createdAt: detail.createdAt,
+    }
+    setSelectedDebtor(debtor)
+    setDebtorOptions([debtor])
+    mergeJenisBiayaFromDetail(detail)
+    form.setFieldsValue({
+      debtorId: detail.debtorId,
+      productId: detail.productId,
+      tujuanPenggunaan: detail.tujuanPenggunaan ?? undefined,
+      hargaKendaraan: detail.hargaKendaraan,
+      uangMuka: detail.uangMuka,
+      plafon: detail.plafon,
+      tenorBulan: detail.tenorBulan,
+      sukuBungaFlat: detail.sukuBungaFlat,
+      tanggalPengajuan: detail.tanggalPengajuan ? dayjs(detail.tanggalPengajuan) : null,
+      targetPencairan: detail.targetPencairan ? dayjs(detail.targetPencairan) : null,
+      tanggalMulai: detail.tanggalMulai ? dayjs(detail.tanggalMulai) : null,
+      keterangan: detail.keterangan ?? undefined,
+      biaya:
+        detail.biaya?.length > 0
+          ? detail.biaya.map((b) => ({
+              jenisBiayaId: b.jenisBiayaId,
+              nominal: b.nominal,
+            }))
+          : [{ jenisBiayaId: null, nominal: null }],
+      checkNasabah: false,
+      checkPlafon: false,
+      checkDokumen: false,
+    })
+  }
+
+  const openEdit = async (row: KreditListItem) => {
+    if (row.status !== 'DRAFT_INPUT') {
+      message.warning('Hanya draft yang bisa diedit. Gunakan Detail untuk melihat.')
+      return
+    }
+    setLoading(true)
+    try {
+      const detail = await getKredit(row.id)
+      setEditingId(detail.id)
+      setNoRef(detail.noReferensiInternal)
+      setLastOtor(detail.lastOtorKeterangan)
+      setDetailSnapshot(detail)
+      fillFormFromDetail(detail)
+      setMode('edit')
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const openDetail = async (row: KreditListItem) => {
@@ -130,107 +355,101 @@ export function KreditPage() {
     }
   }
 
-  const openEdit = async (row: KreditListItem) => {
-    try {
-      const detail = await getKredit(row.id)
-      setEditingId(detail.id)
-      setNoRef(detail.noReferensiInternal)
-      setLastOtor(detail.lastOtorKeterangan)
-      setDebtorOptions([
-        {
-          id: detail.debtorId,
-          cif: detail.debtorCif ?? '',
-          nik: detail.debtorNik ?? '',
-          namaLengkap: detail.debtorNama ?? '',
-          nomorHandphone: null,
-          aktif: true,
-          createdAt: detail.createdAt,
-        },
-      ])
-      setJenisBiaya((prev) => {
-        const next = [...prev]
-        for (const b of detail.biaya ?? []) {
-          if (b.jenisBiayaId == null) continue
-          if (!next.some((j) => j.id === b.jenisBiayaId)) {
-            next.push({
-              id: b.jenisBiayaId,
-              nama: `${b.nama ?? `Jenis #${b.jenisBiayaId}`} (nonaktif)`,
-              pair1CoaDebitId: null,
-              pair1CoaDebitLabel: null,
-              pair1CoaCreditId: null,
-              pair1CoaCreditLabel: null,
-              pair2CoaDebitId: null,
-              pair2CoaDebitLabel: null,
-              pair2CoaCreditId: null,
-              pair2CoaCreditLabel: null,
-              modeAmor: false,
-              pair1Lengkap: false,
-              pair2Lengkap: false,
-              mappingLengkap: false,
-              usedFlag: true,
-              aktif: false,
-              updatedAt: '',
-            })
-          }
-        }
-        return next
-      })
-      form.setFieldsValue({
-        debtorId: detail.debtorId,
-        productId: detail.productId,
-        plafon: detail.plafon,
-        tenorBulan: detail.tenorBulan,
-        sukuBungaFlat: detail.sukuBungaFlat,
-        tanggalMulai: detail.tanggalMulai ? dayjs(detail.tanggalMulai) : null,
-        keterangan: detail.keterangan ?? undefined,
-        biaya:
-          detail.biaya?.length > 0
-            ? detail.biaya.map((b) => ({
-                jenisBiayaId: b.jenisBiayaId,
-                nominal: b.nominal,
-              }))
-            : [{ jenisBiayaId: null, nominal: null }],
-      })
-      setModalOpen(true)
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
+  const onProductChange = (productId: number | undefined) => {
+    if (productId == null) return
+    const p = produk.find((x) => x.id === productId)
+    if (!p) return
+    const patch: Partial<FormValues> = {}
+    if (p.sukuBungaFlatDefault != null) {
+      patch.sukuBungaFlat = p.sukuBungaFlatDefault
+    }
+    if (p.biaya?.length) {
+      patch.biaya = p.biaya.map((b) => ({
+        jenisBiayaId: b.jenisBiayaId,
+        nominal: b.nominalDefault,
+      }))
+    }
+    form.setFieldsValue(patch)
+  }
+
+  const onDebtorChange = (id: number | undefined) => {
+    const found = debtorOptions.find((d) => d.id === id) ?? null
+    setSelectedDebtor(found)
+  }
+
+  const buildPayload = (values: FormValues): KreditPayload => {
+    if (values.debtorId == null) {
+      throw new Error('Nasabah wajib dipilih')
+    }
+    const biaya: LoanBiayaStub[] = (values.biaya ?? [])
+      .filter((b) => b.jenisBiayaId != null)
+      .map((b) => ({
+        jenisBiayaId: Number(b.jenisBiayaId),
+        nominal: Number(b.nominal ?? 0),
+      }))
+    return {
+      debtorId: values.debtorId,
+      productId: values.productId ?? null,
+      tujuanPenggunaan: values.tujuanPenggunaan?.trim() || null,
+      hargaKendaraan: values.hargaKendaraan ?? null,
+      uangMuka: values.uangMuka ?? null,
+      plafon: values.plafon ?? null,
+      tenorBulan: values.tenorBulan ?? null,
+      sukuBungaFlat: values.sukuBungaFlat ?? null,
+      tanggalPengajuan: values.tanggalPengajuan
+        ? values.tanggalPengajuan.format('YYYY-MM-DD')
+        : null,
+      targetPencairan: values.targetPencairan
+        ? values.targetPencairan.format('YYYY-MM-DD')
+        : null,
+      tanggalMulai: values.tanggalMulai ? values.tanggalMulai.format('YYYY-MM-DD') : null,
+      keterangan: values.keterangan?.trim() || null,
+      biaya,
     }
   }
 
-  const onSave = async () => {
+  const persist = async (opts: { goDropping?: boolean }) => {
     try {
-      const values = await form.validateFields()
-      setSaving(true)
-      const biaya: LoanBiayaStub[] = (values.biaya ?? [])
-        .filter((b) => b.jenisBiayaId != null)
-        .map((b) => ({
-          jenisBiayaId: Number(b.jenisBiayaId),
-          nominal: Number(b.nominal ?? 0),
-        }))
-      const payload = {
-        debtorId: values.debtorId,
-        productId: values.productId ?? null,
-        plafon: values.plafon ?? null,
-        tenorBulan: values.tenorBulan ?? null,
-        sukuBungaFlat: values.sukuBungaFlat ?? null,
-        tanggalMulai: values.tanggalMulai ? values.tanggalMulai.format('YYYY-MM-DD') : null,
-        keterangan: values.keterangan?.trim() || null,
-        biaya,
+      const debtorId = form.getFieldValue('debtorId') as number | undefined
+      if (debtorId == null) {
+        message.warning('Nasabah wajib dipilih untuk menyimpan draft.')
+        return
       }
+      setSaving(true)
+      const values = form.getFieldsValue(true) as FormValues
+      const payload = buildPayload(values)
       const result =
         editingId == null
           ? await createKredit(payload)
           : await updateKredit(editingId, payload)
       message.success(result.message)
-      setModalOpen(false)
+      setEditingId(result.data.id)
+      setNoRef(result.data.noReferensiInternal)
+      setDetailSnapshot(result.data)
+      setMode('edit')
+
+      if (opts.goDropping) {
+        navigate('/proses/dropping')
+        return
+      }
+      backToList()
       await load()
     } catch (err) {
-      if (err instanceof Error) {
-        message.error(err.message)
-      }
+      if (err instanceof Error) message.error(err.message)
     } finally {
       setSaving(false)
     }
+  }
+
+  const onSimpanDraft = () => void persist({})
+  const onSimpanKeDropping = () => {
+    if (!canDrop) {
+      message.warning(
+        'Lengkapi nasabah, tanggal mulai/JT pertama, dan checklist sebelum ke Dropping.',
+      )
+      return
+    }
+    void persist({ goDropping: true })
   }
 
   const onDelete = (row: KreditListItem) => {
@@ -257,14 +476,26 @@ export function KreditPage() {
   }
 
   const columns: ColumnsType<KreditListItem> = [
-    { title: 'No. Ref', dataIndex: 'noReferensiInternal', key: 'ref' },
+    { title: 'No. Ref', dataIndex: 'noReferensiInternal', key: 'ref', width: 140 },
     {
       title: 'Nasabah',
       key: 'nasabah',
       render: (_, r) => `${r.debtorCif ?? '-'} — ${r.debtorNama ?? '-'}`,
     },
-    { title: 'Produk', dataIndex: 'productKode', key: 'produk', render: (v) => v ?? '-' },
-    { title: 'Status', dataIndex: 'status', key: 'status' },
+    {
+      title: 'Produk',
+      dataIndex: 'productKode',
+      key: 'produk',
+      width: 100,
+      render: (v) => v ?? '-',
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      width: 150,
+      render: (s: string) => statusTag(s),
+    },
     {
       title: 'No. Kontrak',
       dataIndex: 'nomorKontrak',
@@ -272,171 +503,466 @@ export function KreditPage() {
       render: (v: string | null) => v ?? '-',
     },
     {
-      title: 'Rekening',
-      dataIndex: 'nomorRekeningKredit',
-      key: 'norek',
-      render: (v: string | null) => v ?? '-',
-    },
-    {
       title: 'Plafon',
       dataIndex: 'plafon',
       key: 'plafon',
+      width: 120,
       render: (v: number | null) => (v == null ? '-' : v.toLocaleString('id-ID')),
     },
-    { title: 'Tenor', dataIndex: 'tenorBulan', key: 'tenor', render: (v) => (v == null ? '-' : `${v} bln`) },
+    {
+      title: 'Tenor',
+      dataIndex: 'tenorBulan',
+      key: 'tenor',
+      width: 80,
+      render: (v) => (v == null ? '-' : `${v} bln`),
+    },
     {
       title: 'Aksi',
       key: 'aksi',
+      width: 260,
       render: (_, row) => (
-        <Space>
-          <Button size="small" onClick={() => void openDetail(row)}>
+        <Space size="small" wrap>
+          <Button type="link" onClick={() => void openDetail(row)}>
             Detail
           </Button>
-          <Button size="small" onClick={() => void openEdit(row)} disabled={row.status !== 'DRAFT_INPUT'}>
-            Edit
-          </Button>
           {row.status === 'DRAFT_INPUT' && (
-            <Button size="small" type="primary" onClick={() => navigate('/proses/dropping')}>
-              Ajukan Dropping
-            </Button>
+            <>
+              <Button type="link" onClick={() => void openEdit(row)}>
+                Lanjutkan
+              </Button>
+              <Button type="link" onClick={() => navigate('/proses/dropping')}>
+                Dropping
+              </Button>
+              <Button type="link" danger onClick={() => onDelete(row)}>
+                Hapus
+              </Button>
+            </>
           )}
-          <Button size="small" danger onClick={() => onDelete(row)} disabled={row.status !== 'DRAFT_INPUT'}>
-            Hapus
-          </Button>
         </Space>
       ),
     },
   ]
 
-  return (
-    <div style={{ padding: 24 }}>
-      <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={3} style={{ margin: 0 }}>
-          Kredit
-        </Title>
-        <Button type="primary" onClick={openCreate}>
-          Draft Baru
-        </Button>
-      </Space>
-      <Text type="secondary">
-        Draft → Dropping → Setuju (ACTIVE + nomor kontrak / rekening). Isi Tanggal Mulai sebelum Setuju.
-      </Text>
-      <Table
-        style={{ marginTop: 16 }}
-        rowKey="id"
-        loading={loading}
-        columns={columns}
-        dataSource={rows}
-        pagination={{ pageSize: 20 }}
-      />
+  if (mode === 'create' || mode === 'edit') {
+    const pageTitle =
+      mode === 'edit'
+        ? `Edit Draft Kredit — ${noRef ?? ''}`
+        : 'Input Data Kredit'
 
-      <Modal
-        title={editingId == null ? 'Draft Kredit Baru' : `Edit Draft — ${noRef ?? ''}`}
-        open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onOk={() => void onSave()}
-        confirmLoading={saving}
-        okText="Simpan"
-        cancelText="Batal"
-        width={720}
-        destroyOnClose
+    return (
+      <SettingPageLayout
+        crumbs={[
+          { label: 'Dashboard', to: '/' },
+          { label: 'Proses Pinjam' },
+          { label: 'Kredit', to: '/proses/kredit' },
+          { label: mode === 'edit' ? 'Edit Draft' : 'Input Data Kredit' },
+        ]}
+        title={pageTitle}
+        description="Catat kontrak kredit kendaraan (bunga flat) yang sudah diputus di luar sistem. Simpan draft, lalu ajukan dropping di menu Dropping."
+        icon={<FileTextOutlined />}
+        showDate
       >
-        {lastOtor && (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: 12 }}
-            message={`Keterangan Otorisasi : ${lastOtor}`}
-          />
-        )}
-        <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
-          <Form.Item
-            name="debtorId"
-            label="Nasabah"
-            rules={[{ required: true, message: 'Nasabah wajib dipilih' }]}
-          >
-            <Select
-              showSearch
-              filterOption={false}
-              loading={searchingDebtor}
-              placeholder="Cari CIF / NIK / nama (aktif saja)"
-              onSearch={(q) => void searchDebtor(q)}
-              options={debtorOptions.map((d) => ({
-                value: d.id,
-                label: `${d.cif} — ${d.namaLengkap} (${d.nik})`,
-              }))}
+        <div className={styles.wizardBody}>
+          {lastOtor && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={`Keterangan Otorisasi: ${lastOtor}`}
             />
-          </Form.Item>
+          )}
 
-          <Form.Item name="productId" label="Produk">
-            <Select
-              allowClear
-              placeholder="Pilih produk (opsional)"
-              options={produk
-                .filter((p) => p.aktif)
-                .map((p) => ({ value: p.id, label: `${p.kode} — ${p.nama}` }))}
-            />
-          </Form.Item>
+          <Form form={form} layout="vertical" requiredMark="optional">
+            <div className={styles.panel} style={{ marginBottom: 16 }}>
+              <h3 className={styles.cardTitle}>Data Nasabah</h3>
+              <div className={styles.jenisBadge}>Jenis Nasabah: Perorangan</div>
+              <Row gutter={16}>
+                <Col xs={24} md={12} lg={10}>
+                  <Form.Item
+                    name="debtorId"
+                    label="Cari Nasabah"
+                    rules={[{ required: true, message: 'Nasabah wajib dipilih' }]}
+                  >
+                    <Select
+                      showSearch
+                      filterOption={false}
+                      loading={searchingDebtor}
+                      placeholder="Cari CIF / NIK / nama (aktif & lengkap saja)"
+                      onSearch={(q) => void searchDebtor(q)}
+                      onChange={(v) => onDebtorChange(v as number | undefined)}
+                      options={debtorOptions.map((d) => ({
+                        value: d.id,
+                        label: `${d.cif} — ${d.namaLengkap} (${d.nik})`,
+                      }))}
+                      notFoundContent={
+                        searchingDebtor ? 'Mencari…' : 'Nasabah tidak ditemukan / masih draft'
+                      }
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={12} lg={14}>
+                  <div className={styles.readonlyBox}>
+                    <Row gutter={[12, 8]}>
+                      <Col span={8}>
+                        <div className={styles.muted}>No. CIF</div>
+                        <Text strong>{selectedDebtor?.cif || '—'}</Text>
+                      </Col>
+                      <Col span={8}>
+                        <div className={styles.muted}>Nama Nasabah</div>
+                        <Text strong>{selectedDebtor?.namaLengkap || '—'}</Text>
+                      </Col>
+                      <Col span={8}>
+                        <div className={styles.muted}>NIK</div>
+                        <Text strong>{selectedDebtor?.nik || '—'}</Text>
+                      </Col>
+                    </Row>
+                  </div>
+                </Col>
+              </Row>
+              {mode === 'edit' && noRef && (
+                <Text type="secondary">No. Referensi Internal: {noRef}</Text>
+              )}
+            </div>
 
-          <Space wrap style={{ width: '100%' }} size="middle">
-            <Form.Item name="plafon" label="Plafon">
-              <InputNumber min={0} style={{ width: 200 }} placeholder="Rp" />
-            </Form.Item>
-            <Form.Item name="tenorBulan" label="Tenor (bulan)">
-              <InputNumber min={1} style={{ width: 120 }} />
-            </Form.Item>
-            <Form.Item name="sukuBungaFlat" label="Bunga flat % p.a.">
-              <InputNumber min={0} step={0.1} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item
-              name="tanggalMulai"
-              label="Tanggal Mulai / JT pertama"
-              tooltip="Wajib sebelum Setuju dropping — acuan generate jadwal"
-            >
-              <DatePicker format="YYYY-MM-DD" style={{ width: 160 }} />
-            </Form.Item>
-          </Space>
+            <div className={styles.grid3}>
+              <section className={styles.card}>
+                <h3 className={styles.cardTitle}>Detail Pengajuan Kredit</h3>
+                <Form.Item name="productId" label="Produk Kredit">
+                  <Select
+                    allowClear
+                    placeholder="Pilih produk"
+                    options={produk
+                      .filter((p) => p.aktif)
+                      .map((p) => ({ value: p.id, label: `${p.kode} — ${p.nama}` }))}
+                    onChange={(v) => onProductChange(v as number | undefined)}
+                  />
+                </Form.Item>
+                <Form.Item name="tujuanPenggunaan" label="Tujuan Penggunaan">
+                  <Select allowClear options={TUJUAN_OPTIONS} placeholder="Pilih / ketik" />
+                </Form.Item>
+                <Form.Item
+                  name="hargaKendaraan"
+                  label="Harga Kendaraan"
+                >
+                  <InputNumber
+                    min={0}
+                    style={{ width: '100%' }}
+                    formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                    parser={(v) => Number((v ?? '').replace(/\./g, '')) as unknown as 0}
+                    addonBefore="Rp"
+                  />
+                </Form.Item>
+                <Form.Item name="uangMuka" label="Uang Muka (DP)">
+                  <InputNumber
+                    min={0}
+                    style={{ width: '100%' }}
+                    formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                    parser={(v) => Number((v ?? '').replace(/\./g, '')) as unknown as 0}
+                    addonBefore="Rp"
+                  />
+                </Form.Item>
+                {suggestedPlafon != null && (
+                  <p className={styles.muted}>
+                    Saran plafon (Harga − DP): {formatRp(suggestedPlafon)}
+                    {typeof watchedPlafon !== 'number' && (
+                      <>
+                        {' · '}
+                        <Button
+                          type="link"
+                          size="small"
+                          style={{ padding: 0, height: 'auto' }}
+                          onClick={() => form.setFieldsValue({ plafon: suggestedPlafon })}
+                        >
+                          Pakai saran
+                        </Button>
+                      </>
+                    )}
+                  </p>
+                )}
+                <Form.Item
+                  name="plafon"
+                  label={
+                    <span>
+                      Plafon Kredit <ValidMark ok={typeof watchedPlafon === 'number' && watchedPlafon > 0} />
+                    </span>
+                  }
+                >
+                  <InputNumber
+                    min={0}
+                    style={{ width: '100%' }}
+                    formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
+                    parser={(v) => Number((v ?? '').replace(/\./g, '')) as unknown as 0}
+                    addonBefore="Rp"
+                  />
+                </Form.Item>
+              </section>
 
-          <Form.Item name="keterangan" label="Keterangan">
-            <Input.TextArea rows={2} maxLength={500} showCount />
-          </Form.Item>
+              <section className={styles.card}>
+                <h3 className={styles.cardTitle}>Tenor & Bunga</h3>
+                <Form.Item label="Metode Perhitungan Bunga">
+                  <Input value="Flat" disabled />
+                </Form.Item>
+                <Form.Item
+                  name="tenorBulan"
+                  label={
+                    <span>
+                      Jangka Waktu{' '}
+                      <ValidMark ok={typeof watchedTenor === 'number' && watchedTenor > 0} />
+                    </span>
+                  }
+                >
+                  <InputNumber min={1} style={{ width: '100%' }} addonAfter="Bulan" />
+                </Form.Item>
+                <Form.Item
+                  name="sukuBungaFlat"
+                  label={
+                    <span>
+                      Suku Bunga Flat{' '}
+                      <ValidMark ok={typeof watchedBunga === 'number' && watchedBunga >= 0} />
+                    </span>
+                  }
+                  tooltip="% per tahun (p.a.)"
+                >
+                  <InputNumber min={0} step={0.1} style={{ width: '100%' }} addonAfter="% p.a." />
+                </Form.Item>
+                <Form.Item label="Angsuran (preview)">
+                  <Input
+                    disabled
+                    value={
+                      angsuranPreview
+                        ? formatRp(angsuranPreview.total)
+                        : 'Isi plafon, tenor, dan bunga'
+                    }
+                  />
+                </Form.Item>
+                {angsuranPreview && (
+                  <p className={styles.muted}>
+                    Pokok {formatRp(angsuranPreview.pokok)} + bunga{' '}
+                    {formatRp(angsuranPreview.bunga)} / bulan (flat §13; belum disimpan ke jadwal)
+                  </p>
+                )}
+                <Form.Item name="tanggalPengajuan" label="Tanggal Pengajuan">
+                  <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+                </Form.Item>
+                <Form.Item name="targetPencairan" label="Target Pencairan">
+                  <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+                </Form.Item>
+                <Form.Item
+                  name="tanggalMulai"
+                  label={
+                    <span>
+                      Tanggal Mulai / JT Pertama{' '}
+                      <ValidMark ok={watchedTanggalMulai != null} />
+                    </span>
+                  }
+                  tooltip="Wajib sebelum Ajukan Dropping — acuan generate jadwal"
+                >
+                  <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+                </Form.Item>
+              </section>
 
-          <Title level={5}>Biaya</Title>
-          <Text type="secondary">
-            Pilih jenis dari Master Kredit + nominal. Mapping Pair 1/2 di Master → Master Kredit.
-          </Text>
-          <Form.List name="biaya">
-            {(fields, { add, remove }) => (
-              <>
-                {fields.map((field) => (
-                  <Space key={field.key} align="baseline" style={{ display: 'flex', marginTop: 8 }}>
-                    <Form.Item {...field} name={[field.name, 'jenisBiayaId']}>
-                      <Select
-                        allowClear
-                        placeholder="Jenis biaya"
-                        style={{ width: 260 }}
-                        options={jenisBiaya.map((j) => ({
-                          value: j.id,
-                          label: `${j.nama}${j.mappingLengkap ? '' : ' (COA belum lengkap)'}`,
-                        }))}
-                      />
-                    </Form.Item>
-                    <Form.Item {...field} name={[field.name, 'nominal']}>
-                      <InputNumber min={0} placeholder="Nominal" style={{ width: 160 }} />
-                    </Form.Item>
-                    <Button type="link" danger onClick={() => remove(field.name)}>
-                      Hapus
+              <aside className={styles.card}>
+                <h3 className={styles.cardTitle}>Informasi Produk</h3>
+                {selectedProduk ? (
+                  <ul className={styles.infoList}>
+                    <li className={styles.infoRow}>
+                      <span className={styles.infoLabel}>Kode</span>
+                      <span className={styles.infoValue}>{selectedProduk.kode}</span>
+                    </li>
+                    <li className={styles.infoRow}>
+                      <span className={styles.infoLabel}>Nama</span>
+                      <span className={styles.infoValue}>{selectedProduk.nama}</span>
+                    </li>
+                    <li className={styles.infoRow}>
+                      <span className={styles.infoLabel}>Bunga default</span>
+                      <span className={styles.infoValue}>
+                        {selectedProduk.sukuBungaFlatDefault != null
+                          ? `${selectedProduk.sukuBungaFlatDefault} % p.a.`
+                          : '—'}
+                      </span>
+                    </li>
+                    <li className={styles.infoRow}>
+                      <span className={styles.infoLabel}>Jenis biaya default</span>
+                      <span className={styles.infoValue}>
+                        {selectedProduk.biaya?.length
+                          ? `${selectedProduk.biaya.length} item`
+                          : '—'}
+                      </span>
+                    </li>
+                  </ul>
+                ) : (
+                  <p className={styles.muted}>Pilih produk untuk melihat ringkasan ketentuan.</p>
+                )}
+
+                <div className={styles.validCard} style={{ marginTop: 16 }}>
+                  <p className={styles.validTitle}>Validasi cepat</p>
+                  <ul className={styles.validList}>
+                    <li
+                      className={`${styles.validItem} ${watchedDebtor ? '' : styles.validItemMuted}`}
+                    >
+                      {watchedDebtor ? '✓' : '○'} Nasabah terpilih
+                    </li>
+                    <li
+                      className={`${styles.validItem} ${
+                        typeof watchedPlafon === 'number' ? '' : styles.validItemMuted
+                      }`}
+                    >
+                      {typeof watchedPlafon === 'number' ? '✓' : '○'} Plafon terisi
+                    </li>
+                    <li
+                      className={`${styles.validItem} ${
+                        watchedTanggalMulai ? '' : styles.validItemWarn
+                      }`}
+                    >
+                      {watchedTanggalMulai ? '✓' : '!'} Tanggal mulai / JT pertama
+                    </li>
+                    {detailSnapshot?.ltvPercent != null && (
+                      <li
+                        className={`${styles.validItem} ${
+                          detailSnapshot.ltvOver90 ? styles.validItemWarn : ''
+                        }`}
+                      >
+                        LTV {detailSnapshot.ltvPercent.toLocaleString('id-ID')}%
+                        {detailSnapshot.ltvOver90 ? ' (> 90%)' : ''}
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              </aside>
+            </div>
+
+            <div className={styles.panel} style={{ marginTop: 16 }}>
+              <h3 className={styles.cardTitle}>Biaya</h3>
+              <p className={styles.muted}>
+                Pilih jenis dari Master Kredit + nominal. Mapping Pair 1/2 di Master → Master Kredit.
+                Biaya tidak mengubah rumus angsuran flat.
+              </p>
+              <Form.List name="biaya">
+                {(fields, { add, remove }) => (
+                  <>
+                    {fields.map((field) => (
+                      <div key={field.key} className={styles.biayaRow}>
+                        <Form.Item
+                          {...field}
+                          name={[field.name, 'jenisBiayaId']}
+                          style={{ marginBottom: 0, flex: '1 1 260px' }}
+                        >
+                          <Select
+                            allowClear
+                            placeholder="Jenis biaya"
+                            options={jenisBiaya.map((j) => ({
+                              value: j.id,
+                              label: `${j.nama}${j.mappingLengkap ? '' : ' (COA belum lengkap)'}`,
+                            }))}
+                          />
+                        </Form.Item>
+                        <Form.Item
+                          {...field}
+                          name={[field.name, 'nominal']}
+                          style={{ marginBottom: 0, width: 180 }}
+                        >
+                          <InputNumber min={0} placeholder="Nominal" style={{ width: '100%' }} addonBefore="Rp" />
+                        </Form.Item>
+                        <Button type="link" danger onClick={() => remove(field.name)}>
+                          Hapus
+                        </Button>
+                      </div>
+                    ))}
+                    <Button type="dashed" onClick={() => add()} block icon={<PlusOutlined />}>
+                      Tambah baris biaya
                     </Button>
-                  </Space>
-                ))}
-                <Button type="dashed" onClick={() => add()} block style={{ marginTop: 8 }}>
-                  Tambah baris biaya
+                  </>
+                )}
+              </Form.List>
+            </div>
+
+            <div className={styles.panel}>
+              <h3 className={styles.cardTitle}>Catatan & Checklist</h3>
+              <Row gutter={16}>
+                <Col xs={24} lg={14}>
+                  <Form.Item name="keterangan" label="Keterangan / Catatan">
+                    <Input.TextArea rows={4} maxLength={500} showCount placeholder="Catatan bebas…" />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} lg={10}>
+                  <p className={styles.muted}>
+                    Checklist operasional (UX gate menuju Dropping; tidak disimpan ke server).
+                  </p>
+                  <Form.Item name="checkNasabah" valuePropName="checked" style={{ marginBottom: 8 }}>
+                    <Checkbox>Data nasabah sudah lengkap</Checkbox>
+                  </Form.Item>
+                  <Form.Item name="checkPlafon" valuePropName="checked" style={{ marginBottom: 8 }}>
+                    <Checkbox>Plafon dan jangka waktu sesuai putusan</Checkbox>
+                  </Form.Item>
+                  <Form.Item name="checkDokumen" valuePropName="checked" style={{ marginBottom: 0 }}>
+                    <Checkbox>Dokumen pendukung tersedia</Checkbox>
+                  </Form.Item>
+                </Col>
+              </Row>
+            </div>
+
+            <div className={styles.stickyBar}>
+              <Button icon={<CloseCircleOutlined />} onClick={backToList}>
+                Batal
+              </Button>
+              <Space wrap>
+                <Button icon={<SaveOutlined />} loading={saving} onClick={onSimpanDraft}>
+                  Simpan Draft
                 </Button>
-              </>
-            )}
-          </Form.List>
-        </Form>
-      </Modal>
+                <Button
+                  type="primary"
+                  loading={saving}
+                  disabled={!canDrop}
+                  onClick={onSimpanKeDropping}
+                  title={
+                    canDrop
+                      ? 'Simpan lalu buka menu Dropping'
+                      : 'Lengkapi nasabah, tanggal mulai/JT pertama, dan checklist'
+                  }
+                >
+                  Simpan & ke Dropping
+                </Button>
+              </Space>
+            </div>
+          </Form>
+        </div>
+      </SettingPageLayout>
+    )
+  }
+
+  return (
+    <>
+      <SettingPageLayout
+        crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Proses Pinjam' }, { label: 'Kredit' }]}
+        title="Data Kredit"
+        description="Draft kontrak → Dropping → Setuju (ACTIVE + nomor kontrak / rekening). Nasabah draft tidak muncul di lookup."
+        icon={<BankOutlined />}
+        actions={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            Draft Baru
+          </Button>
+        }
+      >
+        <div className={styles.listToolbar}>
+          <Input.Search
+            allowClear
+            placeholder="Cari no. ref, CIF, nama, produk, kontrak…"
+            style={{ maxWidth: 400 }}
+            value={listQ}
+            onChange={(e) => setListQ(e.target.value)}
+          />
+        </div>
+        <div className={styles.listPanel}>
+          <Table
+            rowKey="id"
+            loading={loading}
+            columns={columns}
+            dataSource={filteredRows}
+            pagination={{ pageSize: 10, showSizeChanger: true }}
+            scroll={{ x: 960 }}
+          />
+        </div>
+      </SettingPageLayout>
 
       <Modal
         title={
@@ -472,7 +998,7 @@ export function KreditPage() {
             </div>
             <div>
               <Text strong>Status: </Text>
-              <Text>{detail.status}</Text>
+              {statusTag(detail.status)}
               {detail.nomorKontrak && (
                 <>
                   {' '}
@@ -483,9 +1009,19 @@ export function KreditPage() {
               )}
             </div>
             <div>
-              <Text strong>Plafon: </Text>
+              <Text strong>Produk: </Text>
               <Text>
-                {detail.plafon == null ? '-' : detail.plafon.toLocaleString('id-ID')}
+                {detail.productKode
+                  ? `${detail.productKode} — ${detail.productNama ?? ''}`
+                  : '—'}
+              </Text>
+            </div>
+            <div>
+              <Text strong>Plafon: </Text>
+              <Text>{formatRp(detail.plafon)}</Text>
+              <Text type="secondary">
+                {' '}
+                | Tenor {detail.tenorBulan ?? '—'} bln | Bunga {detail.sukuBungaFlat ?? '—'}% p.a.
               </Text>
             </div>
             <div>
@@ -499,9 +1035,9 @@ export function KreditPage() {
                 </Text>
               )}
             </div>
-            <Title level={5} style={{ marginBottom: 0 }}>
+            <Text strong style={{ marginBottom: 0 }}>
               Daftar Agunan
-            </Title>
+            </Text>
             <Text type="secondary">Kelola di menu Agunan. Bukan syarat dropping.</Text>
             <Table
               size="small"
@@ -533,6 +1069,6 @@ export function KreditPage() {
           </Space>
         )}
       </Modal>
-    </div>
+    </>
   )
 }
