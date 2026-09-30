@@ -390,6 +390,143 @@ public class MasterTellerService {
     return "TUNAI";
   }
 
+  /** Induk L4 bank untuk Biaya Non Tunai — sisi kredit di master; null jika belum lengkap. */
+  @Transactional(readOnly = true)
+  public Long biayaNonTunaiBankParentId(Long userId) {
+    return mapRepository
+        .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.BIAYA_NON_TUNAI)
+        .filter(MasterTellerCoaMap::isLengkapForCode)
+        .map(MasterTellerCoaMap::getCoaCreditId)
+        .orElse(null);
+  }
+
+  /**
+   * Gate biaya menurut channel penempatan: TITIPAN / NON_TUNAI / TUNAI.
+   * Return mapping Non Tunai hanya jika channel NON_TUNAI.
+   */
+  @Transactional(readOnly = true)
+  public MasterTellerCoaMap requireCompleteForBiaya(Long userId, String channel) {
+    String ch = normalizeBiayaChannel(channel);
+    if ("TITIPAN".equals(ch)) {
+      requireTitipanNasabahCoaId();
+      return null;
+    }
+    if ("NON_TUNAI".equals(ch)) {
+      MasterTellerCoaMap row =
+          mapRepository
+              .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.BIAYA_NON_TUNAI)
+              .orElse(null);
+      if (row == null || !row.isLengkapForCode()) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      return row;
+    }
+    requireKasTellerCoaId(userId);
+    return null;
+  }
+
+  /**
+   * Resolve Kredit channel biaya (penempatan UI): Titipan / bank leaf / Kas Teller.
+   */
+  @Transactional(readOnly = true)
+  public Long resolveBiayaChannelCoaId(
+      Long userId,
+      MasterTellerCoaMap nonTunaiMapping,
+      String channel,
+      Long coaBankLeafId) {
+    String ch = normalizeBiayaChannel(channel);
+    if ("TITIPAN".equals(ch)) {
+      return requireTitipanNasabahCoaId();
+    }
+    if ("NON_TUNAI".equals(ch)) {
+      if (nonTunaiMapping == null || nonTunaiMapping.getCoaCreditId() == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      return coaService
+          .requireChildLeafOf(
+              nonTunaiMapping.getCoaCreditId(), coaBankLeafId, "Bank non tunai")
+          .getId();
+    }
+    return requireKasTellerCoaId(userId);
+  }
+
+  /**
+   * Leaf sumber biaya (Debet): bebas kecuali Titipan, channel, Kas Kasanah, dan pohon
+   * Setoran Non Tunai.
+   */
+  @Transactional(readOnly = true)
+  public Long requireBiayaSumberCoaId(Long userId, Long channelCoaId, Long coaSumberId) {
+    if (coaSumberId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA sumber dana wajib dipilih.");
+    }
+    coaService.requireLeaf(coaSumberId, "Sumber dana");
+    if (isExcludedBiayaSumber(userId, channelCoaId, coaSumberId)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA sumber tidak boleh Titipan Nasabah, COA penempatan, Kas Kasanah, atau pohon Setoran Non Tunai.");
+    }
+    return coaSumberId;
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isExcludedBiayaSumber(Long userId, Long channelCoaId, Long leafId) {
+    if (leafId == null) {
+      return true;
+    }
+    if (channelCoaId != null && channelCoaId.equals(leafId)) {
+      return true;
+    }
+    Long titipan = requireGlobal().getTitipanNasabahCoaId();
+    if (titipan != null && titipan.equals(leafId)) {
+      return true;
+    }
+    Long kasKasanah = kasKasanahCoaIdOrNull(userId);
+    if (kasKasanah != null && kasKasanah.equals(leafId)) {
+      return true;
+    }
+    Long setoranL4 = nonTunaiBankParentId(userId);
+    if (setoranL4 != null
+        && coaService.collectSelfAndDescendantIds(setoranL4).contains(leafId)) {
+      return true;
+    }
+    return false;
+  }
+
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listBiayaSumberOptions(Long userId, Long channelCoaId) {
+    return coaService.listLeaves().stream()
+        .filter(n -> !isExcludedBiayaSumber(userId, channelCoaId, n.id()))
+        .toList();
+  }
+
+  public static String normalizeBiayaChannel(String channel) {
+    if (channel == null || channel.isBlank()) {
+      throw new IllegalArgumentException("Channel penempatan biaya wajib.");
+    }
+    String c = channel.trim().toUpperCase();
+    if ("TITIPAN".equals(c) || "TUNAI".equals(c) || "NON_TUNAI".equals(c)) {
+      return c;
+    }
+    throw new IllegalArgumentException("Channel penempatan harus TITIPAN, TUNAI, atau NON_TUNAI.");
+  }
+
+  /** Infer channel penempatan biaya dari norek XOR bank (saling eksklusif). */
+  public static String inferBiayaChannel(String norek, Long coaBankLeafId) {
+    boolean hasNorek = norek != null && !norek.isBlank();
+    boolean hasBank = coaBankLeafId != null;
+    if (hasNorek && hasBank) {
+      throw new IllegalArgumentException(
+          "Penempatan dana tidak boleh mengisi norek dan bank sekaligus.");
+    }
+    if (hasNorek) {
+      return "TITIPAN";
+    }
+    if (hasBank) {
+      return "NON_TUNAI";
+    }
+    return "TUNAI";
+  }
+
   @Transactional
   public MasterTellerMappingResponse update(
       Long userId, Long actorUserId, UpdateMasterTellerMappingRequest request) {

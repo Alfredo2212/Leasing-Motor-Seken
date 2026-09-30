@@ -389,6 +389,101 @@ export async function createPendapatan(payload: {
   return body as unknown as TellerPendapatanMutation
 }
 
+export type TellerExpense = {
+  id: number
+  loanContractId: number | null
+  nomorRekeningKredit: string | null
+  nominal: number
+  channel: string
+  keterangan: string
+  tanggalTransaksi: string
+  status: string
+  coaDebitId: number | null
+  coaCreditId: number | null
+  saldoTitipan: number | null
+  createdAt: string
+}
+
+export type TellerBiayaMutation = {
+  message: string
+  status: 'POSTED' | 'MENUNGGU_OTOR' | string
+  expense: TellerExpense | null
+  otorisasiRequest: TellerSetoranMutation['otorisasiRequest']
+}
+
+export async function lookupRekeningBiaya(norek: string): Promise<TellerRekeningLookup> {
+  const qs = new URLSearchParams({ norek })
+  const response = await fetch(`/api/teller/biaya/lookup?${qs}`, { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal lookup rekening')
+  }
+  return body as unknown as TellerRekeningLookup
+}
+
+export async function listBiayaBankOptions(): Promise<
+  { id: number; kode: string; nama: string }[]
+> {
+  const response = await fetch('/api/teller/biaya/bank-options', { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat pilihan bank')
+  }
+  return (await response.json()) as { id: number; kode: string; nama: string }[]
+}
+
+export async function listBiayaSumberOptions(params: {
+  norek?: string | null
+  coaBankLeafId?: number | null
+}): Promise<{ id: number; kode: string; nama: string }[]> {
+  const qs = new URLSearchParams()
+  if (params.norek) qs.set('norek', params.norek)
+  if (params.coaBankLeafId != null) qs.set('coaBankLeafId', String(params.coaBankLeafId))
+  const response = await fetch(`/api/teller/biaya/sumber-options?${qs}`, {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat pilihan sumber')
+  }
+  return (await response.json()) as { id: number; kode: string; nama: string }[]
+}
+
+export async function listBiayaHistori(loanContractId?: number | null): Promise<TellerExpense[]> {
+  const qs = new URLSearchParams()
+  if (loanContractId != null) qs.set('loanContractId', String(loanContractId))
+  const suffix = qs.toString() ? `?${qs}` : ''
+  const response = await fetch(`/api/teller/biaya${suffix}`, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat histori biaya')
+  }
+  return (await response.json()) as TellerExpense[]
+}
+
+export async function createBiaya(payload: {
+  nomorRekeningKredit?: string | null
+  coaBankLeafId?: number | null
+  coaSumberId: number
+  nominal: number
+  keterangan: string
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}): Promise<TellerBiayaMutation> {
+  const response = await fetch('/api/teller/biaya', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan biaya')
+  }
+  return body as unknown as TellerBiayaMutation
+}
+
 export async function listReversalEligible(): Promise<TellerReversalEligible[]> {
   const response = await fetch('/api/teller/reversal/eligible', { credentials: 'include' })
   if (!response.ok) {

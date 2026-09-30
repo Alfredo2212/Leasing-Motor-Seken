@@ -27,6 +27,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
+import com.motokredit.teller.service.TellerBiayaService;
 import com.motokredit.teller.service.TellerPelunasanService;
 import com.motokredit.teller.service.TellerPemindahbukuanService;
 import com.motokredit.teller.service.TellerPenarikanService;
@@ -63,6 +64,7 @@ public class OtorisasiInboxService {
   private final TellerPenarikanService tellerPenarikanService;
   private final TellerPemindahbukuanService tellerPemindahbukuanService;
   private final TellerPendapatanService tellerPendapatanService;
+  private final TellerBiayaService tellerBiayaService;
   private final TellerReversalService tellerReversalService;
   private final TellerPelunasanService tellerPelunasanService;
   private final ObjectMapper objectMapper;
@@ -81,6 +83,7 @@ public class OtorisasiInboxService {
       TellerPenarikanService tellerPenarikanService,
       TellerPemindahbukuanService tellerPemindahbukuanService,
       TellerPendapatanService tellerPendapatanService,
+      TellerBiayaService tellerBiayaService,
       TellerReversalService tellerReversalService,
       TellerPelunasanService tellerPelunasanService,
       ObjectMapper objectMapper) {
@@ -97,6 +100,7 @@ public class OtorisasiInboxService {
     this.tellerPenarikanService = tellerPenarikanService;
     this.tellerPemindahbukuanService = tellerPemindahbukuanService;
     this.tellerPendapatanService = tellerPendapatanService;
+    this.tellerBiayaService = tellerBiayaService;
     this.tellerReversalService = tellerReversalService;
     this.tellerPelunasanService = tellerPelunasanService;
     this.objectMapper = objectMapper;
@@ -228,6 +232,15 @@ public class OtorisasiInboxService {
             loan != null ? loan.getStatus() : null,
             null,
             income.nomorRekeningKredit());
+      }
+      if (LimitJenisCodes.BIAYA.equals(limitJenis)) {
+        var expense = tellerBiayaService.applyOtorSetuju(req);
+        return new OtorisasiMutationResponse(
+            "Otorisasi biaya disetujui. Biaya POSTED.",
+            toRequestResponse(req),
+            loan != null ? loan.getStatus() : null,
+            null,
+            expense.nomorRekeningKredit());
       }
       if (!LimitJenisCodes.SETORAN.equals(limitJenis)) {
         throw new ApiException(

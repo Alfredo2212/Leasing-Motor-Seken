@@ -39,7 +39,7 @@ import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { TellerPenarikanPage } from './pages/TellerPenarikanPage'
 import { TellerPemindahbukuanPage } from './pages/TellerPemindahbukuanPage'
 import { TellerPendapatanPage } from './pages/TellerPendapatanPage'
-import { TellerComingSoonPage } from './pages/TellerComingSoonPage'
+import { TellerBiayaPage } from './pages/TellerBiayaPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
 import { EodPage } from './pages/EodPage'
@@ -335,7 +335,7 @@ function App() {
                 path="/teller/biaya"
                 element={
                   <RequireMenu>
-                    <TellerComingSoonPage title="Transaksi Biaya" />
+                    <TellerBiayaPage />
                   </RequireMenu>
                 }
               />
