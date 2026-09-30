@@ -76,7 +76,9 @@ export function DroppingPage() {
       const v = await form.validateFields(['assigneeUserId'])
       setBusy(true)
       const res = await mintaOtorisasi(loanId, v.assigneeUserId!)
-      message.success(res.message)
+      message.success(
+        `${res.message} Buka menu Otorisasi → Otorisasi Pending untuk memeriksa atau memutus.`,
+      )
       setOtorOpen(false)
       await load()
     } catch (err) {
@@ -196,7 +198,8 @@ export function DroppingPage() {
         }
       >
         <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
-          Panel ini tidak memblokir halaman. Tutup atau geser fokus ke list untuk cek detail.
+          Tutup panel tanpa otor langsung: permintaan masuk Otorisasi Pending (pengaju & tukang
+          otor melihat layar yang sama).
         </Text>
         <Form form={form} layout="vertical" size="small">
           <Form.Item

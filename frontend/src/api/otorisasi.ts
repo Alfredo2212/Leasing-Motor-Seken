@@ -37,6 +37,18 @@ export type OtorisasiDetail = OtorisasiListItem & {
     userOtorId: number
     createdAt: string
   }>
+  viewerIsAssignee: boolean
+  viewerIsPengaju: boolean
+  canPutus: boolean
+  canCabut: boolean
+  timeline: Array<{
+    key: string
+    label: string
+    state: 'DONE' | 'CURRENT' | 'WAITING' | string
+    at: string | null
+    actorNama: string | null
+    catatan: string | null
+  }>
 }
 
 export type OtorisasiMutation = {
@@ -157,6 +169,15 @@ export async function cabutDropping(loanId: number): Promise<OtorisasiMutation> 
   return body as unknown as OtorisasiMutation
 }
 
+export async function listPending(): Promise<OtorisasiListItem[]> {
+  const response = await fetch('/api/otorisasi/pending', { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat otorisasi pending')
+  }
+  return body as unknown as OtorisasiListItem[]
+}
+
 export async function listInbox(): Promise<OtorisasiListItem[]> {
   const response = await fetch('/api/otorisasi/inbox', { credentials: 'include' })
   const body = await parseJsonSafe(response)
@@ -197,6 +218,18 @@ export async function putusanOtorisasi(
   const body = await parseJsonSafe(response)
   if (!response.ok) {
     throw new Error((body.message as string) ?? 'Gagal memutus otorisasi')
+  }
+  return body as unknown as OtorisasiMutation
+}
+
+export async function cabutOtorisasi(id: number): Promise<OtorisasiMutation> {
+  const response = await fetch(`/api/otorisasi/${id}/cabut`, {
+    method: 'POST',
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mencabut otorisasi')
   }
   return body as unknown as OtorisasiMutation
 }

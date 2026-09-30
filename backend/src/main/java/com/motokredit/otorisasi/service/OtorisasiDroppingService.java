@@ -118,9 +118,9 @@ public class OtorisasiDroppingService {
   }
 
   /**
-   * Otor langsung di meja: password login assignee + Setuju saja.
-   * Putusan DISETUJUI + snapshot; aktivasi ACTIVE ditunda Section 3.3
-   * (kredit tetap MENUNGGU_OTORISASI_DROPPING).
+   * Otor langsung di meja: password login assignee + Setuju.
+   * Putusan DISETUJUI + snapshot, lalu aktivasi ACTIVE dalam transaksi yang sama
+   * (tidak ada langkah aktivasi terpisah).
    */
   @Transactional
   public OtorisasiMutationResponse setujuLangsung(
@@ -165,7 +165,7 @@ public class OtorisasiDroppingService {
 
     writeSnapshot(saved, OtorisasiKeputusan.SETUJU, pengaju.getId(), assignee.getId(), null, loan);
 
-    // Tetap MENUNGGU singkat lalu hook 3.3 → ACTIVE
+    // Gate status untuk aktivasi, lalu hook → ACTIVE dalam transaksi yang sama
     loan.setStatus(LoanContractStatus.MENUNGGU_OTORISASI_DROPPING);
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);

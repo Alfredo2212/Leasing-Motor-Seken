@@ -55,26 +55,34 @@ public class OtorisasiController {
     return ResponseEntity.ok(kandidatService.listKandidat(jenis, nominal, limitJenis));
   }
 
-  /** Inbox — assignee = saya, status MENUNGGU. */
+  /** Pending — MENUNGGU untuk saya (pengaju atau assignee). */
+  @GetMapping("/pending")
+  public ResponseEntity<List<OtorisasiListItemResponse>> pending(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_PENDING);
+    return ResponseEntity.ok(inboxService.pending(principal.getUser()));
+  }
+
+  /** Inbox riwayat — yang pernah saya otor (selesai). */
   @GetMapping("/inbox")
   public ResponseEntity<List<OtorisasiListItemResponse>> inbox(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_INBOX);
     return ResponseEntity.ok(inboxService.inbox(principal.getUser()));
   }
 
-  /** Outbox — pengaju = saya. */
+  /** Outbox riwayat — yang pernah saya ajukan (selesai). */
   @GetMapping("/outbox")
   public ResponseEntity<List<OtorisasiListItemResponse>> outbox(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_OUTBOX);
     return ResponseEntity.ok(inboxService.outbox(principal.getUser()));
   }
 
   @GetMapping("/{id}")
   public ResponseEntity<OtorisasiDetailResponse> detail(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    requireAnyOtorisasiMenu(principal);
     return ResponseEntity.ok(inboxService.detail(id, principal.getUser()));
   }
 
@@ -84,12 +92,28 @@ public class OtorisasiController {
       @AuthenticationPrincipal AppUserDetails principal,
       @PathVariable Long id,
       @RequestBody PutusanOtorisasiRequest request) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_PENDING);
     String aksi = request == null ? null : request.aksi();
     String password = request == null ? null : request.password();
     String keterangan = request == null ? null : request.keterangan();
     return ResponseEntity.ok(
         inboxService.putusan(id, aksi, password, keterangan, principal.getUser()));
+  }
+
+  /** Pengaju cabut permintaan MENUNGGU. */
+  @PostMapping("/{id}/cabut")
+  public ResponseEntity<OtorisasiMutationResponse> cabut(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_PENDING);
+    return ResponseEntity.ok(inboxService.cabut(id, principal.getUser()));
+  }
+
+  private void requireAnyOtorisasiMenu(AppUserDetails principal) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.OTORISASI_PENDING,
+        MenuCodes.OTORISASI_INBOX,
+        MenuCodes.OTORISASI_OUTBOX);
   }
 
   private void requireMenuForJenis(AppUserDetails principal, String jenis) {
@@ -118,6 +142,11 @@ public class OtorisasiController {
       return;
     }
     menuAccessService.requireAnyMenu(
-        principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING, MenuCodes.OTORISASI);
+        principal.getUser(),
+        MenuCodes.KREDIT,
+        MenuCodes.DROPPING,
+        MenuCodes.OTORISASI_PENDING,
+        MenuCodes.OTORISASI_INBOX,
+        MenuCodes.OTORISASI_OUTBOX);
   }
 }

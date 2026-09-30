@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-/** Detail Inbox/Outbox — data kredit ringkas + histori snapshot. */
+/** Detail Pending / Inbox / Outbox — data ringkas + histori + hak aksi viewer. */
 public record OtorisasiDetailResponse(
     Long id,
     String jenis,
@@ -27,4 +27,14 @@ public record OtorisasiDetailResponse(
     String keterangan,
     Instant createdAt,
     Instant decidedAt,
-    List<OtorisasiSnapshotItemResponse> snapshots) {}
+    List<OtorisasiSnapshotItemResponse> snapshots,
+    /** Viewer saat ini adalah assignee (tukang otor). */
+    boolean viewerIsAssignee,
+    /** Viewer saat ini adalah pengaju. */
+    boolean viewerIsPengaju,
+    /** Boleh Setuju / Tolak / Revisi. */
+    boolean canPutus,
+    /** Boleh Cabut permintaan (pengaju + MENUNGGU). */
+    boolean canCabut,
+    /** Langkah timeline generik. */
+    List<OtorisasiTimelineStepResponse> timeline) {}

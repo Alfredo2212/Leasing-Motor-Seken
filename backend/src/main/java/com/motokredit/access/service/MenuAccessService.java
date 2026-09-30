@@ -32,6 +32,18 @@ public class MenuAccessService {
     if (user.isSa()) {
       return MenuCodes.isAssignable(menuCode) || MenuCodes.DASHBOARD.equals(menuCode);
     }
+    // Legacy OTORISASI → akses penuh ke tiga menu baru
+    if (isOtorisasiFamily(menuCode)
+        && userMenuRepository.existsByUserIdAndMenuCode(user.getId(), MenuCodes.OTORISASI)) {
+      return true;
+    }
+    // Pending otomatis jika punya Inbox atau Outbox
+    if (MenuCodes.OTORISASI_PENDING.equals(menuCode)
+        && (userMenuRepository.existsByUserIdAndMenuCode(user.getId(), MenuCodes.OTORISASI_INBOX)
+            || userMenuRepository.existsByUserIdAndMenuCode(
+                user.getId(), MenuCodes.OTORISASI_OUTBOX))) {
+      return true;
+    }
     return userMenuRepository.existsByUserIdAndMenuCode(user.getId(), menuCode);
   }
 
@@ -76,10 +88,23 @@ public class MenuAccessService {
     if (user.isSa()) {
       return List.copyOf(MenuCodes.ASSIGNABLE);
     }
-    return userMenuRepository.findByUserId(user.getId()).stream()
-        .map(UserMenu::getMenuCode)
-        .sorted()
-        .toList();
+    LinkedHashSet<String> codes = new LinkedHashSet<>();
+    for (UserMenu row : userMenuRepository.findByUserId(user.getId())) {
+      String code = row.getMenuCode();
+      if (MenuCodes.OTORISASI.equals(code)) {
+        codes.add(MenuCodes.OTORISASI_PENDING);
+        codes.add(MenuCodes.OTORISASI_INBOX);
+        codes.add(MenuCodes.OTORISASI_OUTBOX);
+        continue;
+      }
+      codes.add(code);
+    }
+    // Inbox/Outbox ⇒ Pending ikut (meski belum tersimpan di DB)
+    if (codes.contains(MenuCodes.OTORISASI_INBOX)
+        || codes.contains(MenuCodes.OTORISASI_OUTBOX)) {
+      codes.add(MenuCodes.OTORISASI_PENDING);
+    }
+    return codes.stream().sorted().toList();
   }
 
   @Transactional
@@ -94,12 +119,28 @@ public class MenuAccessService {
         if (MenuCodes.DASHBOARD.equals(normalized)) {
           continue;
         }
+        // Legacy → expand
+        if (MenuCodes.OTORISASI.equals(normalized)) {
+          unique.add(MenuCodes.OTORISASI_PENDING);
+          unique.add(MenuCodes.OTORISASI_INBOX);
+          unique.add(MenuCodes.OTORISASI_OUTBOX);
+          continue;
+        }
         if (!MenuCodes.isAssignable(normalized)) {
           throw new ApiException(HttpStatus.BAD_REQUEST,
               "Kode menu tidak dikenal: " + normalized);
         }
         unique.add(normalized);
       }
+    }
+
+    // Aturan: Inbox atau Outbox ⇒ Pending wajib
+    if (unique.contains(MenuCodes.OTORISASI_INBOX)
+        || unique.contains(MenuCodes.OTORISASI_OUTBOX)) {
+      unique.add(MenuCodes.OTORISASI_PENDING);
+    } else {
+      // Pending tanpa Inbox/Outbox tidak berguna — buang
+      unique.remove(MenuCodes.OTORISASI_PENDING);
     }
 
     userMenuRepository.deleteByUserId(userId);
@@ -110,5 +151,12 @@ public class MenuAccessService {
     }
     userMenuRepository.saveAll(rows);
     return List.copyOf(unique);
+  }
+
+  private static boolean isOtorisasiFamily(String menuCode) {
+    return MenuCodes.OTORISASI_PENDING.equals(menuCode)
+        || MenuCodes.OTORISASI_INBOX.equals(menuCode)
+        || MenuCodes.OTORISASI_OUTBOX.equals(menuCode)
+        || MenuCodes.OTORISASI.equals(menuCode);
   }
 }

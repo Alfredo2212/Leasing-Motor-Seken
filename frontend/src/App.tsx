@@ -12,7 +12,9 @@ import { KreditPage } from './pages/KreditPage'
 import { AgunanPage } from './pages/AgunanPage'
 import { NasabahPage } from './pages/NasabahPage'
 import { DroppingPage } from './pages/DroppingPage'
-import { OtorisasiPage } from './pages/OtorisasiPage'
+import { OtorisasiPendingPage } from './pages/OtorisasiPendingPage'
+import { OtorisasiPendingDetailPage } from './pages/OtorisasiPendingDetailPage'
+import { OtorisasiHistoryPage } from './pages/OtorisasiHistoryPage'
 import { JadwalAngsuranPage } from './pages/JadwalAngsuranPage'
 import { PembukuanCoaRedirect } from './pages/PembukuanCoaRedirect'
 import { PenomoranPage } from './pages/PenomoranPage'
@@ -286,13 +288,42 @@ function App() {
                 }
               />
               <Route
-                path="/proses/otorisasi"
+                path="/otorisasi/pending"
                 element={
                   <RequireMenu>
-                    <OtorisasiPage />
+                    <OtorisasiPendingPage />
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/otorisasi/pending/:id"
+                element={
+                  <RequireMenu>
+                    <OtorisasiPendingDetailPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/otorisasi/inbox"
+                element={
+                  <RequireMenu>
+                    <OtorisasiHistoryPage mode="inbox" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/otorisasi/outbox"
+                element={
+                  <RequireMenu>
+                    <OtorisasiHistoryPage mode="outbox" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/proses/otorisasi"
+                element={<Navigate to="/otorisasi/pending" replace />}
+              />
+              <Route path="/stub/otorisasi" element={<Navigate to="/otorisasi/pending" replace />} />
               <Route
                 path="/proses/agunan"
                 element={
@@ -376,7 +407,6 @@ function App() {
               <Route path="/stub/nasabah" element={<Navigate to="/proses/nasabah" replace />} />
               <Route path="/stub/kredit" element={<Navigate to="/proses/kredit" replace />} />
               <Route path="/stub/dropping" element={<Navigate to="/proses/dropping" replace />} />
-              <Route path="/stub/otorisasi" element={<Navigate to="/proses/otorisasi" replace />} />
               <Route path="/stub/agunan" element={<Navigate to="/proses/agunan" replace />} />
               <Route path="/stub/jadwal" element={<Navigate to="/proses/jadwal" replace />} />
               <Route path="/stub/teller-setoran" element={<Navigate to="/teller/setoran" replace />} />

@@ -1,5 +1,6 @@
 import {
   ApartmentOutlined,
+  AuditOutlined,
   BarChartOutlined,
   BellOutlined,
   BookOutlined,
@@ -95,9 +96,19 @@ function buildPrimaryMenu(
   if (can('NASABAH')) prosesChildren.push({ key: '/proses/nasabah', label: 'Nasabah' })
   if (can('KREDIT')) prosesChildren.push({ key: '/proses/kredit', label: 'Kredit' })
   if (can('DROPPING')) prosesChildren.push({ key: '/proses/dropping', label: 'Dropping' })
-  if (can('OTORISASI')) prosesChildren.push({ key: '/proses/otorisasi', label: 'Otorisasi' })
   if (can('AGUNAN')) prosesChildren.push({ key: '/proses/agunan', label: 'Agunan' })
   if (can('JADWAL')) prosesChildren.push({ key: '/proses/jadwal', label: 'Jadwal Angsuran' })
+
+  const otorisasiChildren: MenuItem[] = []
+  if (can('OTORISASI_PENDING')) {
+    otorisasiChildren.push({ key: '/otorisasi/pending', label: 'Otorisasi Pending' })
+  }
+  if (can('OTORISASI_INBOX')) {
+    otorisasiChildren.push({ key: '/otorisasi/inbox', label: 'Inbox Otorisasi' })
+  }
+  if (can('OTORISASI_OUTBOX')) {
+    otorisasiChildren.push({ key: '/otorisasi/outbox', label: 'Outbox Otorisasi' })
+  }
 
   const pembukuanChildren: MenuItem[] = []
   if (can('PEMBUKUAN_COA')) pembukuanChildren.push({ key: '/pembukuan/coa', label: 'COA' })
@@ -177,6 +188,14 @@ function buildPrimaryMenu(
       icon: <TeamOutlined />,
       label: 'Proses Pinjam',
       children: prosesChildren,
+    })
+  }
+  if (otorisasiChildren.length > 0) {
+    items.push({
+      key: 'otorisasi',
+      icon: <AuditOutlined />,
+      label: 'Otorisasi',
+      children: otorisasiChildren,
     })
   }
   if (pembukuanChildren.length > 0) {
@@ -313,6 +332,15 @@ export function AppShell() {
     if (path.startsWith('/master/kredit')) {
       return '/master/kredit'
     }
+    if (path.startsWith('/otorisasi/pending')) {
+      return '/otorisasi/pending'
+    }
+    if (path.startsWith('/otorisasi/inbox')) {
+      return '/otorisasi/inbox'
+    }
+    if (path.startsWith('/otorisasi/outbox')) {
+      return '/otorisasi/outbox'
+    }
     return path
   }, [location.pathname])
 
@@ -321,6 +349,7 @@ export function AppShell() {
     if (location.pathname.startsWith('/master')) return ['master']
     if (location.pathname.startsWith('/teller')) return ['teller']
     if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
+    if (location.pathname.startsWith('/otorisasi')) return ['otorisasi']
     if (location.pathname.startsWith('/pembukuan')) return ['pembukuan']
     if (location.pathname.startsWith('/collection')) return ['collection']
     return [] as string[]

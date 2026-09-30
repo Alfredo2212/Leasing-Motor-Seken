@@ -102,7 +102,9 @@ public class LoanContractController {
         principal.getUser(),
         MenuCodes.KREDIT,
         MenuCodes.DROPPING,
-        MenuCodes.OTORISASI);
+        MenuCodes.OTORISASI_PENDING,
+        MenuCodes.OTORISASI_INBOX,
+        MenuCodes.OTORISASI_OUTBOX);
     return ResponseEntity.ok(loanContractService.previewJadwal(id));
   }
 

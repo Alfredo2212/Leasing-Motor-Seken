@@ -63,7 +63,8 @@ public class UserAdminController {
       Map.entry(MenuCodes.NASABAH, "Proses Pinjam / Nasabah"),
       Map.entry(MenuCodes.KREDIT, "Proses Pinjam / Kredit"),
       Map.entry(MenuCodes.DROPPING, "Proses Pinjam / Dropping"),
-      Map.entry(MenuCodes.OTORISASI, "Proses Pinjam / Otorisasi"),
+      Map.entry(MenuCodes.OTORISASI_INBOX, "Otorisasi / Inbox Otorisasi"),
+      Map.entry(MenuCodes.OTORISASI_OUTBOX, "Otorisasi / Outbox Otorisasi"),
       Map.entry(MenuCodes.AGUNAN, "Proses Pinjam / Agunan"),
       Map.entry(MenuCodes.JADWAL, "Proses Pinjam / Jadwal Angsuran"),
       Map.entry(MenuCodes.PEMBUKUAN_COA, "Pembukuan / COA"),
@@ -97,9 +98,12 @@ public class UserAdminController {
   public ResponseEntity<List<MenuCatalogItem>> catalog(
       @AuthenticationPrincipal AppUserDetails principal) {
     menuAccessService.requireUserAdmin(principal.getUser());
-    List<MenuCatalogItem> items = MenuCodes.ASSIGNABLE.stream()
-        .map(code -> new MenuCatalogItem(code, MENU_LABELS.getOrDefault(code, code)))
-        .toList();
+    // Pending tidak di checklist — otomatis jika Inbox atau Outbox dipilih.
+    List<MenuCatalogItem> items =
+        MenuCodes.ASSIGNABLE.stream()
+            .filter(code -> !MenuCodes.OTORISASI_PENDING.equals(code))
+            .map(code -> new MenuCatalogItem(code, MENU_LABELS.getOrDefault(code, code)))
+            .toList();
     return ResponseEntity.ok(items);
   }
 

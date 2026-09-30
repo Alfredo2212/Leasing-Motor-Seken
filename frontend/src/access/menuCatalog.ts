@@ -19,7 +19,9 @@ export type MenuCode =
   | 'NASABAH'
   | 'KREDIT'
   | 'DROPPING'
-  | 'OTORISASI'
+  | 'OTORISASI_PENDING'
+  | 'OTORISASI_INBOX'
+  | 'OTORISASI_OUTBOX'
   | 'AGUNAN'
   | 'JADWAL'
   | 'PEMBUKUAN_COA'
@@ -78,7 +80,22 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Proses Pinjam / Nasabah' },
   { code: 'KREDIT', path: '/proses/kredit', label: 'Proses Pinjam / Kredit' },
   { code: 'DROPPING', path: '/proses/dropping', label: 'Proses Pinjam / Dropping' },
-  { code: 'OTORISASI', path: '/proses/otorisasi', label: 'Proses Pinjam / Otorisasi' },
+  {
+    code: 'OTORISASI_INBOX',
+    path: '/otorisasi/inbox',
+    label: 'Otorisasi / Inbox Otorisasi',
+  },
+  {
+    code: 'OTORISASI_OUTBOX',
+    path: '/otorisasi/outbox',
+    label: 'Otorisasi / Outbox Otorisasi',
+  },
+  // Pending tidak di checklist Setting — otomatis jika Inbox/Outbox dipilih
+  {
+    code: 'OTORISASI_PENDING',
+    path: '/otorisasi/pending',
+    label: 'Otorisasi / Otorisasi Pending',
+  },
   { code: 'AGUNAN', path: '/proses/agunan', label: 'Proses Pinjam / Agunan' },
   { code: 'JADWAL', path: '/proses/jadwal', label: 'Proses Pinjam / Jadwal Angsuran' },
   { code: 'PEMBUKUAN_COA', path: '/pembukuan/coa', label: 'Pembukuan / COA' },
@@ -207,8 +224,19 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   if (pathname === '/proses/dropping' || pathname.startsWith('/proses/dropping/')) {
     return 'DROPPING'
   }
-  if (pathname === '/proses/otorisasi' || pathname.startsWith('/proses/otorisasi/')) {
-    return 'OTORISASI'
+  if (
+    pathname === '/otorisasi/pending' ||
+    pathname.startsWith('/otorisasi/pending/') ||
+    pathname === '/proses/otorisasi' ||
+    pathname.startsWith('/proses/otorisasi/')
+  ) {
+    return 'OTORISASI_PENDING'
+  }
+  if (pathname === '/otorisasi/inbox' || pathname.startsWith('/otorisasi/inbox/')) {
+    return 'OTORISASI_INBOX'
+  }
+  if (pathname === '/otorisasi/outbox' || pathname.startsWith('/otorisasi/outbox/')) {
+    return 'OTORISASI_OUTBOX'
   }
   if (pathname === '/proses/agunan' || pathname.startsWith('/proses/agunan/')) {
     return 'AGUNAN'

@@ -37,9 +37,12 @@ export function UserMenuPage() {
         const [detail, cat] = await Promise.all([getUser(userId), fetchMenuCatalog()])
         if (cancelled) return
         setEditing(detail)
-        setSelectedMenus(detail.menus ?? [])
+        // Pending di-inject otomatis di backend — jangan tampil di checklist
+        setSelectedMenus((detail.menus ?? []).filter((c) => c !== 'OTORISASI_PENDING'))
         setCatalog(
-          cat.length > 0 ? cat : MENU_CATALOG.map((m) => ({ code: m.code, label: m.label })),
+          (cat.length > 0 ? cat : MENU_CATALOG.map((m) => ({ code: m.code, label: m.label }))).filter(
+            (c) => c.code !== 'OTORISASI_PENDING',
+          ),
         )
       } catch (err) {
         if (!cancelled) {
@@ -63,7 +66,7 @@ export function UserMenuPage() {
       const result = await replaceUserMenus(editing.id, selectedMenus)
       message.success(result.message)
       setEditing(result.user)
-      setSelectedMenus(result.user.menus ?? [])
+      setSelectedMenus((result.user.menus ?? []).filter((c) => c !== 'OTORISASI_PENDING'))
       if (me?.id === editing.id) {
         await refresh()
       }
@@ -97,7 +100,10 @@ export function UserMenuPage() {
             {editing.fullName} (@{editing.username})
           </div>
         ) : null}
-        <p className={styles.hint}>Centang menu yang boleh diakses user ini di sidebar.</p>
+        <p className={styles.hint}>
+          Centang menu yang boleh diakses user ini di sidebar. Untuk Otorisasi, centang Inbox
+          dan/atau Outbox — menu Otorisasi Pending ditambahkan otomatis.
+        </p>
         <div className={styles.checkboxScroll}>
           <Checkbox.Group
             style={{ display: 'flex', flexDirection: 'column', gap: 8 }}

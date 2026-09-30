@@ -27,6 +27,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiTimelineStepResponse;
 import com.motokredit.teller.service.TellerBiayaService;
 import com.motokredit.teller.service.TellerKasKasanahService;
 import com.motokredit.teller.service.TellerPelunasanService;
@@ -36,22 +37,29 @@ import com.motokredit.teller.service.TellerPendapatanService;
 import com.motokredit.teller.service.TellerReversalService;
 import com.motokredit.teller.service.TellerSetoranService;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Phase 3.2.3 — Inbox/Outbox + putusan assignee Setuju/Tolak/Revisi.
- * Setuju dropping → aktivasi ACTIVE. Setuju OTOR_TELLER → POST setoran + saldo (4A.2).
- * Setuju OTOR_REVERSAL → deposit REVERSED + saldo turun (4A.3).
- * Setuju OTOR_PELUNASAN_DIPERCEPAT → potong titipan + PAID_OFF (4A.4).
+ * Inbox/Outbox riwayat + Pending bersama + putusan assignee Setuju/Tolak/Revisi.
+ * Setuju dropping → aktivasi ACTIVE langsung. Setuju OTOR_TELLER → POST + saldo.
+ * Setuju OTOR_REVERSAL → deposit REVERSED. Setuju OTOR_PELUNASAN_DIPERCEPAT → PAID_OFF.
  */
 @Service
 public class OtorisasiInboxService {
 
+  private static final Set<String> STATUS_SELESAI =
+      Set.of(
+          OtorisasiRequestStatus.DISETUJUI,
+          OtorisasiRequestStatus.DITOLAK,
+          OtorisasiRequestStatus.REVISI,
+          OtorisasiRequestStatus.DIBATALKAN);
   private final OtorisasiRequestRepository requestRepository;
   private final OtorisasiSnapshotRepository snapshotRepository;
   private final LoanContractRepository loanContractRepository;
@@ -110,19 +118,32 @@ public class OtorisasiInboxService {
     this.objectMapper = objectMapper;
   }
 
+  /** Pending — MENUNGGU di mana saya pengaju atau assignee (layar bersama). */
   @Transactional(readOnly = true)
-  public List<OtorisasiListItemResponse> inbox(UserAccount me) {
+  public List<OtorisasiListItemResponse> pending(UserAccount me) {
     return requestRepository
-        .findByAssigneeUserIdAndStatusOrderByCreatedAtDesc(
-            me.getId(), OtorisasiRequestStatus.MENUNGGU)
+        .findPendingForUser(me.getId(), OtorisasiRequestStatus.MENUNGGU)
         .stream()
         .map(this::toListItem)
         .toList();
   }
 
+  /** Inbox riwayat — yang pernah saya otor (assignee), status selesai (bukan MENUNGGU). */
+  @Transactional(readOnly = true)
+  public List<OtorisasiListItemResponse> inbox(UserAccount me) {
+    return requestRepository
+        .findByAssigneeUserIdAndStatusInOrderByCreatedAtDesc(me.getId(), STATUS_SELESAI)
+        .stream()
+        .map(this::toListItem)
+        .toList();
+  }
+
+  /** Outbox riwayat — yang pernah saya ajukan (pengaju), status selesai. */
   @Transactional(readOnly = true)
   public List<OtorisasiListItemResponse> outbox(UserAccount me) {
-    return requestRepository.findByUserPengajuIdOrderByCreatedAtDesc(me.getId()).stream()
+    return requestRepository
+        .findByUserPengajuIdAndStatusInOrderByCreatedAtDesc(me.getId(), STATUS_SELESAI)
+        .stream()
         .map(this::toListItem)
         .toList();
   }
@@ -131,7 +152,48 @@ public class OtorisasiInboxService {
   public OtorisasiDetailResponse detail(Long requestId, UserAccount me) {
     OtorisasiRequest req = requireRequest(requestId);
     assertCanView(req, me);
-    return toDetail(req);
+    return toDetail(req, me);
+  }
+
+  /**
+   * Pengaju cabut permintaan MENUNGGU (semua jenis). Dropping → kredit kembali DRAFT_INPUT.
+   */
+  @Transactional
+  public OtorisasiMutationResponse cabut(Long requestId, UserAccount actor) {
+    OtorisasiRequest req = requireRequest(requestId);
+    if (!OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Request sudah diputus (status: " + req.getStatus() + ").");
+    }
+    if (!req.getUserPengajuId().equals(actor.getId()) && !actor.isSa()) {
+      throw new ApiException(
+          HttpStatus.FORBIDDEN, "Hanya pengaju (atau SA) yang boleh mencabut permintaan otorisasi.");
+    }
+
+    req.setStatus(OtorisasiRequestStatus.DIBATALKAN);
+    req.setDecidedAt(Instant.now());
+    req.touchUpdatedAt();
+    requestRepository.save(req);
+
+    LoanContract loan =
+        req.getLoanContractId() == null
+            ? null
+            : loanContractRepository.findById(req.getLoanContractId()).orElse(null);
+
+    if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis()) && loan != null) {
+      loan.setStatus(LoanContractStatus.DRAFT_INPUT);
+      loan.touchUpdatedAt();
+      loanContractRepository.save(loan);
+      return new OtorisasiMutationResponse(
+          "Permintaan otorisasi dicabut. Kredit kembali dapat diedit.",
+          toRequestResponse(req),
+          loan.getStatus());
+    }
+
+    return new OtorisasiMutationResponse(
+        "Permintaan otorisasi dicabut.",
+        toRequestResponse(req),
+        loan != null ? loan.getStatus() : null);
   }
 
   /**
@@ -514,7 +576,7 @@ public class OtorisasiInboxService {
         r.getDecidedAt());
   }
 
-  private OtorisasiDetailResponse toDetail(OtorisasiRequest r) {
+  private OtorisasiDetailResponse toDetail(OtorisasiRequest r, UserAccount me) {
     LoanContract loan =
         r.getLoanContractId() == null
             ? null
@@ -536,6 +598,12 @@ public class OtorisasiInboxService {
                         s.getUserOtorId(),
                         s.getCreatedAt()))
             .toList();
+
+    boolean viewerIsAssignee = me != null && r.getAssigneeUserId().equals(me.getId());
+    boolean viewerIsPengaju = me != null && r.getUserPengajuId().equals(me.getId());
+    boolean menunggu = OtorisasiRequestStatus.MENUNGGU.equals(r.getStatus());
+    boolean canPutus = menunggu && viewerIsAssignee;
+    boolean canCabut = menunggu && (viewerIsPengaju || (me != null && me.isSa()));
 
     return new OtorisasiDetailResponse(
         r.getId(),
@@ -559,7 +627,71 @@ public class OtorisasiInboxService {
         r.getKeterangan(),
         r.getCreatedAt(),
         r.getDecidedAt(),
-        snaps);
+        snaps,
+        viewerIsAssignee,
+        viewerIsPengaju,
+        canPutus,
+        canCabut,
+        buildTimeline(r, pengaju, assignee));
+  }
+
+  private List<OtorisasiTimelineStepResponse> buildTimeline(
+      OtorisasiRequest r, UserAccount pengaju, UserAccount assignee) {
+    List<OtorisasiTimelineStepResponse> steps = new ArrayList<>();
+    String pengajuNama = pengaju != null ? pengaju.getFullName() : null;
+    String assigneeNama = assignee != null ? assignee.getFullName() : null;
+
+    steps.add(
+        new OtorisasiTimelineStepResponse(
+            "DIAJUKAN",
+            "Diajukan",
+            "DONE",
+            r.getCreatedAt(),
+            pengajuNama,
+            null));
+
+    boolean menunggu = OtorisasiRequestStatus.MENUNGGU.equals(r.getStatus());
+    if (menunggu) {
+      steps.add(
+          new OtorisasiTimelineStepResponse(
+              "MENUNGGU",
+              "Menunggu Otorisasi",
+              "CURRENT",
+              null,
+              assigneeNama,
+              null));
+      steps.add(
+          new OtorisasiTimelineStepResponse(
+              "SELESAI", "Selesai", "WAITING", null, null, null));
+      return steps;
+    }
+
+    steps.add(
+        new OtorisasiTimelineStepResponse(
+            "MENUNGGU",
+            "Menunggu Otorisasi",
+            "DONE",
+            r.getCreatedAt(),
+            assigneeNama,
+            null));
+
+    String selesaiLabel =
+        switch (r.getStatus()) {
+          case OtorisasiRequestStatus.DISETUJUI -> "Disetujui";
+          case OtorisasiRequestStatus.DITOLAK -> "Ditolak";
+          case OtorisasiRequestStatus.REVISI -> "Revisi";
+          case OtorisasiRequestStatus.DIBATALKAN -> "Dibatalkan";
+          default -> "Selesai";
+        };
+    steps.add(
+        new OtorisasiTimelineStepResponse(
+            "SELESAI",
+            selesaiLabel,
+            "DONE",
+            r.getDecidedAt(),
+            OtorisasiRequestStatus.DIBATALKAN.equals(r.getStatus()) ? pengajuNama : assigneeNama,
+            r.getKeterangan()));
+    return steps;
   }
 
   private OtorisasiRequestResponse toRequestResponse(OtorisasiRequest r) {

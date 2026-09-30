@@ -34,7 +34,12 @@ public final class MenuCodes {
   public static final String NASABAH = "NASABAH";
   public static final String KREDIT = "KREDIT";
   public static final String DROPPING = "DROPPING";
+  /** @deprecated diganti OTORISASI_PENDING / INBOX / OUTBOX — masih dibaca untuk migrasi. */
+  @Deprecated
   public static final String OTORISASI = "OTORISASI";
+  public static final String OTORISASI_PENDING = "OTORISASI_PENDING";
+  public static final String OTORISASI_INBOX = "OTORISASI_INBOX";
+  public static final String OTORISASI_OUTBOX = "OTORISASI_OUTBOX";
   public static final String AGUNAN = "AGUNAN";
   public static final String JADWAL = "JADWAL";
 
@@ -75,7 +80,9 @@ public final class MenuCodes {
       NASABAH,
       KREDIT,
       DROPPING,
-      OTORISASI,
+      OTORISASI_PENDING,
+      OTORISASI_INBOX,
+      OTORISASI_OUTBOX,
       AGUNAN,
       JADWAL,
       PEMBUKUAN_COA,
