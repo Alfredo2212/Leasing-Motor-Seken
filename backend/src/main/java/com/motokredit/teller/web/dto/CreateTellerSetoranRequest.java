@@ -10,7 +10,8 @@ import java.math.BigDecimal;
  * Setoran langsung ATAU overlimit (Section 4A.2).
  * Overlimit: isi {@code assigneeUserId} + {@code jalur} ({@code REMOTE}|{@code MEJA});
  * MEJA wajib {@code password} assignee.
- * TRANSFER: wajib {@code coaBankLeafId} (anak dari induk L4 mapping Master Teller).
+ * NON_TUNAI: wajib {@code coaBankLeafId} (anak dari induk L4 mapping Master Teller).
+ * TUNAI: biarkan {@code coaBankLeafId} kosong (Debet = Kas Teller).
  */
 public record CreateTellerSetoranRequest(
     @NotBlank(message = "Nomor rekening kredit wajib diisi")

@@ -17,7 +17,9 @@ public class TellerDeposit {
   public static final String STATUS_POSTED = "POSTED";
   public static final String STATUS_REVERSED = "REVERSED";
   public static final String METODE_TUNAI = "TUNAI";
+  /** Histori lama; transaksi baru memakai {@link #METODE_NON_TUNAI}. */
   public static final String METODE_TRANSFER = "TRANSFER";
+  public static final String METODE_NON_TUNAI = "NON_TUNAI";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

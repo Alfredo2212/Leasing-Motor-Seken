@@ -109,39 +109,63 @@ public class MasterTellerService {
     return toResponse(user);
   }
 
+  /** COA Kas Teller per user — dipakai semua transaksi Tunai. */
+  @Transactional(readOnly = true)
+  public Long requireKasTellerCoaId(Long userId) {
+    MasterTellerCoaMap row =
+        mapRepository
+            .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.KAS_TELLER)
+            .orElse(null);
+    if (row == null || row.getCoaDebitId() == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    }
+    return row.getCoaDebitId();
+  }
+
   /**
-   * Gate setoran TUNAI/NON_TUNAI — mapping sisi master + Titipan Nasabah global wajib lengkap.
-   * Alias metode TRANSFER = NON_TUNAI (histori lama).
+   * Gate setoran: Titipan + Kas Teller wajib; Non Tunai tambahan L4 Setoran Non Tunai.
+   * Return mapping Non Tunai (boleh null untuk jalur Tunai).
    */
   @Transactional(readOnly = true)
   public MasterTellerCoaMap requireCompleteForSetoran(Long userId, String metode) {
     requireTitipanNasabahCoaId();
-    String code = MasterTellerMappingCodes.forSetoranMetode(normalizeMetode(metode));
-    MasterTellerCoaMap row = mapRepository.findByUserIdAndMappingCode(userId, code).orElse(null);
-    if (row == null || !row.isLengkapForCode()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    requireKasTellerCoaId(userId);
+    String m = normalizeMetode(metode);
+    if ("NON_TUNAI".equals(m)) {
+      MasterTellerCoaMap row =
+          mapRepository
+              .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.SETORAN_NON_TUNAI)
+              .orElse(null);
+      if (row == null || !row.isLengkapForCode()) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      return row;
     }
-    return row;
+    return null;
   }
 
   /**
-   * Resolve pasangan postable untuk jurnal setoran.
-   * NON_TUNAI/TRANSFER: Debet = leaf bank (anak L4 mapping), Kredit = Titipan Nasabah global.
-   * TUNAI: Debet = leaf mapping, Kredit = Titipan Nasabah global.
+   * Resolve pasangan postable setoran.
+   * NON_TUNAI: Debet = leaf bank (anak L4), Kredit = Titipan Nasabah.
+   * TUNAI: Debet = Kas Teller, Kredit = Titipan Nasabah.
    */
   @Transactional(readOnly = true)
   public long[] resolveSetoranPostingPair(
-      MasterTellerCoaMap mapping, String metode, Long coaBankLeafId) {
+      Long userId, MasterTellerCoaMap nonTunaiMapping, String metode, Long coaBankLeafId) {
     Long titipanId = requireTitipanNasabahCoaId();
     String m = normalizeMetode(metode);
-    if ("NON_TUNAI".equals(m) || "TRANSFER".equals(m)) {
+    if ("NON_TUNAI".equals(m)) {
+      if (nonTunaiMapping == null || nonTunaiMapping.getCoaDebitId() == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
       Long bankLeaf =
           coaService
-              .requireChildLeafOf(mapping.getCoaDebitId(), coaBankLeafId, "Bank non tunai")
+              .requireChildLeafOf(
+                  nonTunaiMapping.getCoaDebitId(), coaBankLeafId, "Bank non tunai")
               .getId();
       return new long[] {bankLeaf, titipanId};
     }
-    return new long[] {mapping.getCoaDebitId(), titipanId};
+    return new long[] {requireKasTellerCoaId(userId), titipanId};
   }
 
   /** Induk L4 bank untuk Setoran Non Tunai user — null jika mapping belum lengkap. */
@@ -158,6 +182,62 @@ public class MasterTellerService {
   @Transactional(readOnly = true)
   public Long transferBankParentId(Long userId) {
     return nonTunaiBankParentId(userId);
+  }
+
+  /**
+   * Gate penarikan: Titipan + Kas Teller wajib; Non Tunai tambahan L4 Penarikan Non Tunai.
+   * Return mapping Non Tunai (boleh null untuk jalur Tunai).
+   */
+  @Transactional(readOnly = true)
+  public MasterTellerCoaMap requireCompleteForPenarikan(Long userId, String metode) {
+    requireTitipanNasabahCoaId();
+    requireKasTellerCoaId(userId);
+    String m = normalizeMetode(metode);
+    if ("NON_TUNAI".equals(m)) {
+      MasterTellerCoaMap row =
+          mapRepository
+              .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.PENARIKAN_NON_TUNAI)
+              .orElse(null);
+      if (row == null || !row.isLengkapForCode()) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      return row;
+    }
+    return null;
+  }
+
+  /**
+   * Resolve pasangan postable penarikan.
+   * NON_TUNAI: Debet = Titipan Nasabah, Kredit = leaf bank (anak L4 Penarikan Non Tunai).
+   * TUNAI: Debet = Titipan Nasabah, Kredit = Kas Teller.
+   */
+  @Transactional(readOnly = true)
+  public long[] resolvePenarikanPostingPair(
+      Long userId, MasterTellerCoaMap nonTunaiMapping, String metode, Long coaBankLeafId) {
+    Long titipanId = requireTitipanNasabahCoaId();
+    String m = normalizeMetode(metode);
+    if ("NON_TUNAI".equals(m)) {
+      if (nonTunaiMapping == null || nonTunaiMapping.getCoaCreditId() == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      }
+      Long bankLeaf =
+          coaService
+              .requireChildLeafOf(
+                  nonTunaiMapping.getCoaCreditId(), coaBankLeafId, "Bank non tunai")
+              .getId();
+      return new long[] {titipanId, bankLeaf};
+    }
+    return new long[] {titipanId, requireKasTellerCoaId(userId)};
+  }
+
+  /** Induk L4 bank untuk Penarikan Non Tunai user — null jika mapping belum lengkap. */
+  @Transactional(readOnly = true)
+  public Long penarikanNonTunaiBankParentId(Long userId) {
+    return mapRepository
+        .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.PENARIKAN_NON_TUNAI)
+        .filter(MasterTellerCoaMap::isLengkapForCode)
+        .map(MasterTellerCoaMap::getCoaCreditId)
+        .orElse(null);
   }
 
   @Transactional
@@ -255,21 +335,11 @@ public class MasterTellerService {
   }
 
   private String normalizeMetode(String metode) {
-    if (metode == null || metode.isBlank()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Metode pembayaran wajib dipilih.");
+    try {
+      return MasterTellerMappingCodes.normalizeChannelMetode(metode);
+    } catch (IllegalArgumentException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
-    String m = metode.trim().toUpperCase();
-    if ("TRANSFER".equals(m)) {
-      return "TRANSFER";
-    }
-    if ("NON_TUNAI".equals(m)) {
-      return "NON_TUNAI";
-    }
-    if ("TUNAI".equals(m)) {
-      return "TUNAI";
-    }
-    throw new ApiException(
-        HttpStatus.BAD_REQUEST, "Metode pembayaran harus TUNAI atau NON_TUNAI.");
   }
 
   private Long resolveSideOrNull(Long coaId, String label, boolean allowsParent) {

@@ -147,6 +147,82 @@ export async function listSetoranBankOptions(): Promise<
   return (await response.json()) as { id: number; kode: string; nama: string }[]
 }
 
+export type TellerWithdrawal = {
+  id: number
+  loanContractId: number
+  nomorRekeningKredit: string
+  nominal: number
+  metode: string
+  keterangan: string
+  tanggalTarik: string
+  status: string
+  coaDebitId: number | null
+  coaCreditId: number | null
+  saldoTitipan: number
+  createdAt: string
+}
+
+export type TellerPenarikanMutation = {
+  message: string
+  status: 'POSTED' | 'MENUNGGU_OTOR' | string
+  withdrawal: TellerWithdrawal | null
+  otorisasiRequest: TellerSetoranMutation['otorisasiRequest']
+}
+
+export async function lookupRekeningPenarikan(norek: string): Promise<TellerRekeningLookup> {
+  const qs = new URLSearchParams({ norek })
+  const response = await fetch(`/api/teller/penarikan/lookup?${qs}`, { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal lookup rekening')
+  }
+  return body as unknown as TellerRekeningLookup
+}
+
+export async function listPenarikanByLoan(loanContractId: number): Promise<TellerWithdrawal[]> {
+  const qs = new URLSearchParams({ loanContractId: String(loanContractId) })
+  const response = await fetch(`/api/teller/penarikan?${qs}`, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat histori penarikan')
+  }
+  return (await response.json()) as TellerWithdrawal[]
+}
+
+export async function createPenarikan(payload: {
+  nomorRekeningKredit: string
+  nominal: number
+  metode: string
+  keterangan: string
+  coaBankLeafId?: number | null
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}): Promise<TellerPenarikanMutation> {
+  const response = await fetch('/api/teller/penarikan', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan penarikan')
+  }
+  return body as unknown as TellerPenarikanMutation
+}
+
+export async function listPenarikanBankOptions(): Promise<
+  { id: number; kode: string; nama: string }[]
+> {
+  const response = await fetch('/api/teller/penarikan/bank-options', { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat pilihan bank')
+  }
+  return (await response.json()) as { id: number; kode: string; nama: string }[]
+}
+
 export async function listReversalEligible(): Promise<TellerReversalEligible[]> {
   const response = await fetch('/api/teller/reversal/eligible', { credentials: 'include' })
   if (!response.ok) {

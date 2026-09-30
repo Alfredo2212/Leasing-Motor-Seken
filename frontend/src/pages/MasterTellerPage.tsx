@@ -28,25 +28,25 @@ type RowForm = {
 type TellerTab = 'titipan-nasabah' | 'kas' | 'setoran' | 'penarikan' | 'pendapatan' | 'biaya'
 
 const TAB_CODES: Record<Exclude<TellerTab, 'titipan-nasabah'>, string[]> = {
-  kas: ['KAS_KASANAH'],
-  setoran: ['SETORAN_TUNAI', 'SETORAN_NON_TUNAI'],
-  penarikan: ['PENARIKAN_TUNAI', 'PENARIKAN_NON_TUNAI'],
-  pendapatan: ['PENDAPATAN_TUNAI', 'PENDAPATAN_NON_TUNAI', 'PENDAPATAN_DEBET_TITIPAN'],
-  biaya: ['BIAYA_TUNAI', 'BIAYA_NON_TUNAI', 'BIAYA_KREDIT_TITIPAN'],
+  kas: ['KAS_KASANAH', 'KAS_TELLER'],
+  setoran: ['SETORAN_NON_TUNAI'],
+  penarikan: ['PENARIKAN_NON_TUNAI'],
+  pendapatan: ['PENDAPATAN_NON_TUNAI'],
+  biaya: ['BIAYA_NON_TUNAI'],
 }
 
 const TAB_DESCRIPTIONS: Record<TellerTab, string> = {
   'titipan-nasabah':
     'COA Titipan Nasabah bersifat global (satu untuk semua). Dipakai otomatis pada Setoran, Penarikan, Pemindahbukuan, dan mutasi titipan pendapatan/biaya.',
-  kas: 'Kas Kasanah per user — dipakai nanti di menu Teller Penerimaan/Pengembalian Kas.',
+  kas: 'Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Kas↔Kasanah menyusul.',
   setoran:
-    'Setoran Tunai: Debet kas/teller. Setoran Non Tunai: Debet induk L4 bank. Kredit selalu Titipan Nasabah global.',
+    'Setoran Non Tunai: Debet induk L4 bank (anak dipilih di Teller). Tunai memakai Kas Teller; Kredit selalu Titipan Nasabah global.',
   penarikan:
-    'Penarikan Tunai: Kredit kas/teller. Penarikan Non Tunai: Kredit induk L4 bank. Debet selalu Titipan Nasabah global.',
+    'Penarikan Non Tunai: Kredit induk L4 bank. Tunai memakai Kas Teller; Debet selalu Titipan Nasabah global.',
   pendapatan:
-    'Pendapatan Tunai / Non Tunai: isi Debet di master; sisi lawan dipilih di Teller. Pendebetan Titipan memakai Titipan Nasabah global.',
+    'Pendapatan Non Tunai: Debet induk L4 bank. Tunai memakai Kas Teller; dari rekening = Titipan Nasabah. Penempatan dipilih di Teller.',
   biaya:
-    'Biaya Tunai / Non Tunai: isi Kredit di master; sisi lawan dipilih di Teller. Pengkreditan Titipan memakai Titipan Nasabah global.',
+    'Biaya Non Tunai: Kredit induk L4 bank. Tunai memakai Kas Teller; dari rekening = Titipan Nasabah. Penempatan dipilih di Teller.',
 }
 
 function resolveTab(pathname: string): TellerTab {
@@ -70,7 +70,7 @@ function sideHint(row: MasterTellerMappingItem, side: 'debit' | 'credit'): strin
       return 'Titipan Nasabah (global) — atur di tab Titipan Nasabah'
     }
     if (!row.debitRequired) {
-      return 'Dipilih saat transaksi Teller'
+      return '—'
     }
   }
   if (side === 'credit') {
@@ -78,7 +78,7 @@ function sideHint(row: MasterTellerMappingItem, side: 'debit' | 'credit'): strin
       return 'Titipan Nasabah (global) — atur di tab Titipan Nasabah'
     }
     if (!row.creditRequired) {
-      return 'Dipilih saat transaksi Teller'
+      return '—'
     }
   }
   return null
@@ -366,7 +366,7 @@ export function MasterTellerPage() {
             type="info"
             showIcon
             style={{ marginBottom: 16 }}
-            message="Kredit setoran selalu ke Titipan Nasabah global. Di Teller: kosongkan dropdown bank = Tunai; pilih anak L4 = Non Tunai."
+            message="Tunai memakai Kas Teller (tab Kas). Non Tunai: isi induk L4 di sini; di Teller pilih anak bank atau kosongkan = Tunai. Kredit = Titipan Nasabah global."
           />
           <Alert
             type={tabLengkap ? 'success' : 'warning'}
@@ -374,8 +374,8 @@ export function MasterTellerPage() {
             style={{ marginBottom: 16 }}
             message={
               tabLengkap
-                ? 'Mapping Setoran Tunai + Non Tunai lengkap.'
-                : 'Mapping Setoran belum lengkap — setoran akan ditolak: COA Belum diatur'
+                ? 'Mapping Setoran Non Tunai lengkap (pastikan juga Kas Teller + Titipan Nasabah).'
+                : 'Mapping Setoran Non Tunai belum lengkap — setoran non tunai akan ditolak: COA Belum diatur'
             }
           />
         </>
@@ -388,18 +388,22 @@ export function MasterTellerPage() {
           style={{ marginBottom: 16 }}
           message={
             tabLengkap
-              ? 'Mapping Penarikan Tunai + Non Tunai lengkap.'
-              : 'Mapping Penarikan belum lengkap — penarikan akan ditolak: COA Belum diatur'
+              ? 'Mapping Penarikan Non Tunai lengkap (Tunai memakai Kas Teller).'
+              : 'Mapping Penarikan Non Tunai belum lengkap — penarikan non tunai akan ditolak: COA Belum diatur'
           }
         />
       )}
 
       {tab === 'kas' && (
         <Alert
-          type="info"
+          type={tabLengkap ? 'success' : 'warning'}
           showIcon
           style={{ marginBottom: 16 }}
-          message="Kas Kasanah per user. Transaksi Penerimaan/Pengembalian Kas di Teller akan menyusul."
+          message={
+            tabLengkap
+              ? 'Kas Kasanah + Kas Teller lengkap.'
+              : 'Kas belum lengkap — isi Kas Teller (wajib untuk transaksi Tunai) dan Kas Kasanah.'
+          }
         />
       )}
 
@@ -410,8 +414,8 @@ export function MasterTellerPage() {
           style={{ marginBottom: 16 }}
           message={
             tab === 'pendapatan'
-              ? 'Pendapatan Tunai: Debet leaf. Pendapatan Non Tunai: Debet induk L4. Pendebetan Titipan: COA dari tab Titipan Nasabah; sisi lawan dipilih di Teller.'
-              : 'Biaya Tunai: Kredit leaf. Biaya Non Tunai: Kredit induk L4. Pengkreditan Titipan: COA dari tab Titipan Nasabah; sisi lawan dipilih di Teller.'
+              ? 'Hanya induk L4 Non Tunai di master. Tunai = Kas Teller; dari rekening = Titipan Nasabah. Penempatan COA dipilih di transaksi Teller.'
+              : 'Hanya induk L4 Non Tunai di master. Tunai = Kas Teller; dari rekening = Titipan Nasabah. Penempatan COA dipilih di transaksi Teller.'
           }
         />
       )}

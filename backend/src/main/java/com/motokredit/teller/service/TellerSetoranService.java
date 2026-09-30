@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
@@ -22,6 +23,7 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.teller.domain.MasterTellerCoaMap;
+import com.motokredit.master.teller.domain.MasterTellerMappingCodes;
 import com.motokredit.master.teller.service.MasterTellerService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
@@ -111,7 +113,7 @@ public class TellerSetoranService {
   public List<CoaNodeResponse> listBankTransferOptions(Long tellerUserId) {
     Long parentId = masterTellerService.transferBankParentId(tellerUserId);
     if (parentId == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MasterTellerService.MSG_COA_BELUM_DIATUR);
+      return List.of();
     }
     return coaService.listChildren(parentId);
   }
@@ -157,15 +159,24 @@ public class TellerSetoranService {
     if (keterangan.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Keterangan wajib diisi.");
     }
+    if ("NON_TUNAI".equals(metode) && request.coaBankLeafId() == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "COA bank wajib dipilih untuk setoran non tunai.");
+    }
+    if ("TUNAI".equals(metode) && request.coaBankLeafId() != null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Setoran tunai tidak memakai COA bank.");
+    }
 
     BigDecimal nominal = normalizeNominal(request.nominal());
     LoanContract loan = requireActiveByNorek(request.nomorRekeningKredit());
 
     // Gate COA dulu (4A.1.2) — juga untuk jalur otor (mapping harus siap sebelum Setuju)
-    MasterTellerCoaMap mapping =
+    MasterTellerCoaMap nonTunaiMapping =
         masterTellerService.requireCompleteForSetoran(teller.getId(), metode);
     long[] pair =
-        masterTellerService.resolveSetoranPostingPair(mapping, metode, request.coaBankLeafId());
+        masterTellerService.resolveSetoranPostingPair(
+            teller.getId(), nonTunaiMapping, metode, request.coaBankLeafId());
     Long coaDebitId = pair[0];
     Long coaCreditId = pair[1];
 
@@ -263,10 +274,12 @@ public class TellerSetoranService {
 
     Long pengajuId = req.getUserPengajuId();
     LoanContract loan = requireActiveByNorek(norek);
-    MasterTellerCoaMap mapping =
+    MasterTellerCoaMap nonTunaiMapping =
         masterTellerService.requireCompleteForSetoran(pengajuId, metode);
     Long coaBankLeafId = longVal(payload, "coaBankLeafId");
-    long[] pair = masterTellerService.resolveSetoranPostingPair(mapping, metode, coaBankLeafId);
+    long[] pair =
+        masterTellerService.resolveSetoranPostingPair(
+            pengajuId, nonTunaiMapping, metode, coaBankLeafId);
 
     return postPosted(
         pengajuId,
@@ -382,6 +395,7 @@ public class TellerSetoranService {
       Long coaBankLeafId) {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("jenis", HakOtorisasiCodes.OTOR_TELLER);
+    map.put("limitJenis", LimitJenisCodes.SETORAN);
     map.put("loanContractId", loan.getId());
     map.put("nomorRekeningKredit", loan.getNomorRekeningKredit());
     map.put("noReferensiInternal", loan.getNoReferensiInternal());
@@ -406,7 +420,7 @@ public class TellerSetoranService {
     try {
       return objectMapper.writeValueAsString(map);
     } catch (JsonProcessingException e) {
-      return "{\"loanContractId\":" + loan.getId() + "}";
+      return "{\"loanContractId\":" + loan.getId() + ",\"limitJenis\":\"SETORAN\"}";
     }
   }
 
@@ -453,10 +467,10 @@ public class TellerSetoranService {
 
   private UserAccount requireKandidatAssignee(Long assigneeUserId, BigDecimal nominal) {
     if (!kandidatService.isKandidatDenganLimit(
-        assigneeUserId, HakOtorisasiCodes.OTOR_TELLER, nominal)) {
+        assigneeUserId, HakOtorisasiCodes.OTOR_TELLER, nominal, LimitJenisCodes.SETORAN)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "User bukan kandidat otorisasi OTOR_TELLER dengan limit mencukupi.");
+          "User bukan kandidat otorisasi OTOR_TELLER dengan limit setoran mencukupi.");
     }
     return userAccountRepository
         .findById(assigneeUserId)
@@ -531,14 +545,11 @@ public class TellerSetoranService {
   }
 
   private String normalizeMetode(String metode) {
-    if (metode == null || metode.isBlank()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Metode pembayaran wajib dipilih.");
+    try {
+      return MasterTellerMappingCodes.normalizeChannelMetode(metode);
+    } catch (IllegalArgumentException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
-    String m = metode.trim().toUpperCase();
-    if (!TellerDeposit.METODE_TUNAI.equals(m) && !TellerDeposit.METODE_TRANSFER.equals(m)) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Metode pembayaran harus TUNAI atau TRANSFER.");
-    }
-    return m;
   }
 
   private LocalDate systemDate() {

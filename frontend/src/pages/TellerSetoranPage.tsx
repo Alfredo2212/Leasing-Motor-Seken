@@ -28,7 +28,6 @@ const { Title, Paragraph, Text } = Typography
 type FormValues = {
   nomorRekeningKredit: string
   nominal: number
-  metode: 'TUNAI' | 'TRANSFER'
   keterangan: string
   coaBankLeafId?: number | null
 }
@@ -48,6 +47,15 @@ function needsOtor(limitSetoran: number | null | undefined, nominal: number): bo
   return nominal > limitSetoran
 }
 
+function resolveMetode(coaBankLeafId: number | null | undefined): 'TUNAI' | 'NON_TUNAI' {
+  return coaBankLeafId != null ? 'NON_TUNAI' : 'TUNAI'
+}
+
+function metodeLabel(metode: string) {
+  if (metode === 'TRANSFER' || metode === 'NON_TUNAI') return 'NON TUNAI'
+  return metode
+}
+
 export function TellerSetoranPage() {
   const { user } = useAuth()
   const [lookup, setLookup] = useState<TellerRekeningLookup | null>(null)
@@ -60,25 +68,28 @@ export function TellerSetoranPage() {
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
   const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
-  const metode = Form.useWatch('metode', form)
+  const [bankLoadError, setBankLoadError] = useState<string | null>(null)
+  const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
+  const metode = resolveMetode(coaBankLeafId)
 
   const limitSetoran = user?.limits?.limitSetoran ?? null
 
   useEffect(() => {
-    if (metode !== 'TRANSFER') {
-      form.setFieldsValue({ coaBankLeafId: undefined })
-      return
-    }
     void (async () => {
       try {
         const list = await listSetoranBankOptions()
         setBankOptions(list.map((b) => ({ value: b.id, label: `${b.kode} — ${b.nama}` })))
+        setBankLoadError(null)
       } catch (err) {
         setBankOptions([])
-        message.error(err instanceof Error ? err.message : 'Gagal memuat pilihan bank')
+        setBankLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal memuat pilihan bank (Setoran Non Tunai belum diatur)',
+        )
       }
     })()
-  }, [metode, form])
+  }, [])
 
   const doLookup = async () => {
     const norek = (form.getFieldValue('nomorRekeningKredit') as string | undefined)?.trim()
@@ -105,7 +116,7 @@ export function TellerSetoranPage() {
     const refreshed = await lookupRekeningTeller(norek)
     setLookup(refreshed)
     setHistori(await listSetoranByLoan(refreshed.loanContractId))
-    form.setFieldsValue({ nominal: undefined, keterangan: undefined })
+    form.setFieldsValue({ nominal: undefined, keterangan: undefined, coaBankLeafId: undefined })
   }
 
   const openOtorWindow = async (values: FormValues) => {
@@ -135,14 +146,15 @@ export function TellerSetoranPage() {
       await openOtorWindow(values)
       return
     }
+    const m = resolveMetode(values.coaBankLeafId)
     setSaving(true)
     try {
       const res = await createSetoran({
         nomorRekeningKredit: lookup.nomorRekeningKredit,
         nominal: values.nominal,
-        metode: values.metode,
+        metode: m,
         keterangan: values.keterangan.trim(),
-        coaBankLeafId: values.metode === 'TRANSFER' ? values.coaBankLeafId : null,
+        coaBankLeafId: m === 'NON_TUNAI' ? values.coaBankLeafId : null,
       })
       message.success(res.message)
       await refreshAfterPost(lookup.nomorRekeningKredit)
@@ -156,16 +168,17 @@ export function TellerSetoranPage() {
   const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
     if (!lookup || !pendingValues) return
     try {
-      const fields = jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
+      const fields =
+        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
       const v = await otorForm.validateFields([...fields])
+      const m = resolveMetode(pendingValues.coaBankLeafId)
       setSaving(true)
       const res = await createSetoran({
         nomorRekeningKredit: lookup.nomorRekeningKredit,
         nominal: pendingValues.nominal,
-        metode: pendingValues.metode,
+        metode: m,
         keterangan: pendingValues.keterangan.trim(),
-        coaBankLeafId:
-          pendingValues.metode === 'TRANSFER' ? pendingValues.coaBankLeafId : null,
+        coaBankLeafId: m === 'NON_TUNAI' ? pendingValues.coaBankLeafId : null,
         assigneeUserId: v.assigneeUserId,
         jalur,
         password: v.password,
@@ -176,8 +189,11 @@ export function TellerSetoranPage() {
       if (res.status === 'POSTED') {
         await refreshAfterPost(lookup.nomorRekeningKredit)
       } else {
-        // MENUNGGU — saldo belum naik; histori sama
-        form.setFieldsValue({ nominal: undefined, keterangan: undefined })
+        form.setFieldsValue({
+          nominal: undefined,
+          keterangan: undefined,
+          coaBankLeafId: undefined,
+        })
       }
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
@@ -188,7 +204,12 @@ export function TellerSetoranPage() {
 
   const columns: ColumnsType<TellerDeposit> = [
     { title: 'Tanggal', dataIndex: 'tanggalSetor', width: 120 },
-    { title: 'Metode', dataIndex: 'metode', width: 100 },
+    {
+      title: 'Metode',
+      dataIndex: 'metode',
+      width: 110,
+      render: (v: string) => metodeLabel(v),
+    },
     {
       title: 'Nominal',
       dataIndex: 'nominal',
@@ -202,11 +223,11 @@ export function TellerSetoranPage() {
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
-        Teller — Setoran
+        Transaksi Setoran
       </Title>
       <Paragraph type="secondary">
-        Skeleton 4A.1–4A.2: lookup → setoran; overlimit → window otor OTOR_TELLER. Gate COA = Master
-        Teller. Limit teller Anda:{' '}
+        Lookup rekening → nominal. Kosongkan bank = Setoran Tunai (Kas Teller); pilih bank = Non
+        Tunai. Limit Setoran Anda:{' '}
         {limitSetoran == null ? 'kosong (semua wajib otor)' : formatRp(limitSetoran)}
       </Paragraph>
 
@@ -238,7 +259,8 @@ export function TellerSetoranPage() {
                   Nasabah: {lookup.debtorCif ?? '-'} — {lookup.debtorNama ?? '-'}
                 </div>
                 <div>
-                  Kontrak: {lookup.nomorKontrak ?? '-'} / {lookup.noReferensiInternal} [{lookup.status}]
+                  Kontrak: {lookup.nomorKontrak ?? '-'} / {lookup.noReferensiInternal} [
+                  {lookup.status}]
                 </div>
                 <div>
                   <Text strong>Saldo titipan: {formatRp(lookup.saldoTitipan)}</Text>
@@ -258,34 +280,33 @@ export function TellerSetoranPage() {
         </Form.Item>
 
         <Form.Item
-          name="metode"
-          label="Metode pembayaran"
-          rules={[{ required: true, message: 'Metode pembayaran wajib dipilih' }]}
+          name="coaBankLeafId"
+          label="COA bank (opsional)"
+          extra={
+            bankLoadError
+              ? bankLoadError
+              : 'Kosong = Tunai (Kas Teller). Terisi = Non Tunai (anak L4 Master Setoran Non Tunai).'
+          }
+          validateStatus={bankLoadError ? 'warning' : undefined}
         >
           <Select
-            options={[
-              { value: 'TUNAI', label: 'TUNAI' },
-              { value: 'TRANSFER', label: 'TRANSFER' },
-            ]}
-            placeholder="Pilih metode"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={bankOptions}
+            placeholder="Kosongkan untuk setoran tunai"
+            disabled={bankOptions.length === 0}
           />
         </Form.Item>
 
-        {metode === 'TRANSFER' && (
-          <Form.Item
-            name="coaBankLeafId"
-            label="Bank tujuan (COA)"
-            rules={[{ required: true, message: 'Pilih bank transfer' }]}
-            extra="Daftar anak dari induk L4 mapping Setoran Transfer di Master Teller."
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={bankOptions}
-              placeholder="Pilih bank"
-            />
-          </Form.Item>
-        )}
+        <Alert
+          type={metode === 'TUNAI' ? 'success' : 'info'}
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={
+            metode === 'TUNAI' ? 'Setoran Tunai (Kas Teller → Titipan Nasabah)' : 'Setoran Non Tunai'
+          }
+        />
 
         <Form.Item
           name="keterangan"
@@ -323,7 +344,8 @@ export function TellerSetoranPage() {
         destroyOnClose
       >
         <Paragraph type="secondary">
-          Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
+          Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'} ·{' '}
+          {pendingValues ? resolveMetode(pendingValues.coaBankLeafId) : ''}
         </Paragraph>
         <Form form={otorForm} layout="vertical">
           <Form.Item
@@ -339,7 +361,7 @@ export function TellerSetoranPage() {
               placeholder={
                 kandidat.length === 0
                   ? 'Tidak ada tukang otor dengan limit mencukupi'
-                  : 'User ber-HAK OTOR_TELLER + limit ≥ nominal'
+                  : 'User ber-HAK OTOR_TELLER + limit setoran ≥ nominal'
               }
               disabled={kandidat.length === 0}
             />
