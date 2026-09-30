@@ -8,6 +8,7 @@ import java.util.List;
 public record AgunanResponse(
     Long id,
     Long loanContractId,
+    String status,
     String noReferensiInternal,
     String nomorKontrak,
     String nomorRekeningKredit,

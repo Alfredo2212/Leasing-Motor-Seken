@@ -7,6 +7,7 @@ import java.time.Instant;
 public record AgunanListItemResponse(
     Long id,
     Long loanContractId,
+    String status,
     String noReferensiInternal,
     String nomorKontrak,
     String debtorCif,

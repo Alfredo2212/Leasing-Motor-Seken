@@ -2,6 +2,7 @@ package com.motokredit.agunan.service;
 
 import com.motokredit.agunan.domain.Agunan;
 import com.motokredit.agunan.domain.AgunanFoto;
+import com.motokredit.agunan.domain.AgunanStatus;
 import com.motokredit.agunan.repo.AgunanFotoRepository;
 import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.agunan.web.dto.AgunanFotoItemResponse;
@@ -17,6 +18,7 @@ import com.motokredit.loan.web.dto.LoanAgunanRingkasDto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,6 +69,7 @@ public class AgunanService {
 
   /**
    * LTV (%) = Plafon / Σ Nilai Taksasi × 100. Null jika belum ada taksasi valid atau plafon kosong.
+   * Hanya agunan COMPLETE.
    */
   @Transactional(readOnly = true)
   public BigDecimal computeLtvPercent(Long loanContractId, BigDecimal plafon) {
@@ -83,17 +86,17 @@ public class AgunanService {
   }
 
   @Transactional
-  public AgunanResponse create(CreateAgunanRequest request, MultipartFile[] fotos) {
-    if (request == null || request.loanContractId() == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Kredit terkait wajib dipilih.");
+  public AgunanResponse create(
+      CreateAgunanRequest request, MultipartFile[] fotos, boolean asDraft) {
+    if (request == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Payload tidak valid.");
     }
-    LoanContract loan =
-        loanContractRepository
-            .findById(request.loanContractId())
-            .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Kredit tidak ditemukan."));
+    String status = asDraft ? AgunanStatus.DRAFT : AgunanStatus.COMPLETE;
+    Long loanId = resolveLoanContractId(request.loanContractId(), status);
 
     Agunan a = new Agunan();
-    a.setLoanContractId(loan.getId());
+    a.setLoanContractId(loanId);
+    a.setStatus(status);
     applyFields(a, request);
     a = agunanRepository.save(a);
 
@@ -101,11 +104,98 @@ public class AgunanService {
     return toResponse(a);
   }
 
+  @Transactional
+  public AgunanResponse update(
+      Long id,
+      CreateAgunanRequest request,
+      MultipartFile[] fotos,
+      List<Long> hapusFotoIds,
+      boolean asDraft) {
+    if (request == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Payload tidak valid.");
+    }
+    Agunan a = requireAgunan(id);
+    String status = asDraft ? AgunanStatus.DRAFT : AgunanStatus.COMPLETE;
+    Long loanId = resolveLoanContractId(request.loanContractId(), status);
+
+    a.setLoanContractId(loanId);
+    a.setStatus(status);
+    applyFields(a, request);
+    a = agunanRepository.save(a);
+
+    deleteFotos(a.getId(), hapusFotoIds);
+    saveFotos(a.getId(), fotos);
+    return toResponse(a);
+  }
+
+  @Transactional
+  public void deleteFoto(Long agunanId, Long fotoId) {
+    requireAgunan(agunanId);
+    AgunanFoto foto =
+        fotoRepository
+            .findByIdAndAgunanId(fotoId, agunanId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan."));
+    fileStorageService.deleteFotoFile(foto.getFilePath());
+    fotoRepository.delete(foto);
+  }
+
+  @Transactional(readOnly = true)
+  public Resource loadFotoResource(Long agunanId, Long fotoId) {
+    requireAgunan(agunanId);
+    AgunanFoto foto =
+        fotoRepository
+            .findByIdAndAgunanId(fotoId, agunanId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan."));
+    return fileStorageService.loadFoto(foto.getFilePath());
+  }
+
+  @Transactional(readOnly = true)
+  public String fotoOriginalFilename(Long agunanId, Long fotoId) {
+    return fotoRepository
+        .findByIdAndAgunanId(fotoId, agunanId)
+        .map(AgunanFoto::getOriginalFilename)
+        .orElse(null);
+  }
+
+  private Long resolveLoanContractId(Long loanContractId, String status) {
+    if (AgunanStatus.COMPLETE.equals(status)) {
+      if (loanContractId == null) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Kredit terkait wajib dipilih untuk status Complete.");
+      }
+    }
+    if (loanContractId == null) {
+      return null;
+    }
+    if (!loanContractRepository.existsById(loanContractId)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kredit tidak ditemukan.");
+    }
+    return loanContractId;
+  }
+
+  private void deleteFotos(Long agunanId, List<Long> hapusFotoIds) {
+    if (hapusFotoIds == null || hapusFotoIds.isEmpty()) {
+      return;
+    }
+    for (Long fotoId : hapusFotoIds) {
+      if (fotoId == null) {
+        continue;
+      }
+      fotoRepository
+          .findByIdAndAgunanId(fotoId, agunanId)
+          .ifPresent(
+              foto -> {
+                fileStorageService.deleteFotoFile(foto.getFilePath());
+                fotoRepository.delete(foto);
+              });
+    }
+  }
+
   private void saveFotos(Long agunanId, MultipartFile[] fotos) {
     if (fotos == null || fotos.length == 0) {
       return;
     }
-    int urutan = 0;
+    int urutan = (int) fotoRepository.countByAgunanId(agunanId);
     for (MultipartFile file : fotos) {
       if (file == null || file.isEmpty()) {
         continue;
@@ -151,13 +241,17 @@ public class AgunanService {
   }
 
   private AgunanListItemResponse toListItem(Agunan a) {
-    LoanContract loan = loanContractRepository.findById(a.getLoanContractId()).orElse(null);
+    LoanContract loan =
+        a.getLoanContractId() == null
+            ? null
+            : loanContractRepository.findById(a.getLoanContractId()).orElse(null);
     Debitur d =
         loan == null ? null : debiturRepository.findById(loan.getDebtorId()).orElse(null);
     int jumlahFoto = (int) fotoRepository.countByAgunanId(a.getId());
     return new AgunanListItemResponse(
         a.getId(),
         a.getLoanContractId(),
+        a.getStatus(),
         loan != null ? loan.getNoReferensiInternal() : null,
         loan != null ? loan.getNomorKontrak() : null,
         d != null ? d.getCif() : null,
@@ -185,7 +279,10 @@ public class AgunanService {
   }
 
   private AgunanResponse toResponse(Agunan a) {
-    LoanContract loan = loanContractRepository.findById(a.getLoanContractId()).orElse(null);
+    LoanContract loan =
+        a.getLoanContractId() == null
+            ? null
+            : loanContractRepository.findById(a.getLoanContractId()).orElse(null);
     Debitur d =
         loan == null ? null : debiturRepository.findById(loan.getDebtorId()).orElse(null);
     List<AgunanFotoItemResponse> foto =
@@ -202,6 +299,7 @@ public class AgunanService {
     return new AgunanResponse(
         a.getId(),
         a.getLoanContractId(),
+        a.getStatus(),
         loan != null ? loan.getNoReferensiInternal() : null,
         loan != null ? loan.getNomorKontrak() : null,
         loan != null ? loan.getNomorRekeningKredit() : null,

@@ -1,5 +1,6 @@
 package com.motokredit.agunan.web;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
@@ -10,14 +11,19 @@ import com.motokredit.agunan.web.dto.AgunanResponse;
 import com.motokredit.agunan.web.dto.CreateAgunanRequest;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.common.web.ApiException;
+import java.util.Collections;
 import java.util.List;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -59,15 +65,17 @@ public class AgunanController {
     return ResponseEntity.ok(agunanService.get(id));
   }
 
-  /** Create tanpa foto (smoke / API). */
+  /** Create tanpa foto (smoke / API). {@code asDraft=true} → status DRAFT. */
   @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<AgunanMutationResponse> createJson(
       @AuthenticationPrincipal AppUserDetails principal,
-      @RequestBody CreateAgunanRequest request) {
+      @RequestBody CreateAgunanRequest request,
+      @RequestParam(defaultValue = "false") boolean asDraft) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
-    AgunanResponse created = agunanService.create(request, null);
+    AgunanResponse created = agunanService.create(request, null, asDraft);
+    String msg = asDraft ? "Draft agunan disimpan." : "Agunan berhasil ditambahkan.";
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(new AgunanMutationResponse("Agunan berhasil ditambahkan.", created));
+        .body(new AgunanMutationResponse(msg, created));
   }
 
   /** Create + upload foto (UI) — tanpa GPS. */
@@ -75,12 +83,71 @@ public class AgunanController {
   public ResponseEntity<AgunanMutationResponse> createMultipart(
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestPart("data") String dataJson,
-      @RequestPart(value = "foto", required = false) MultipartFile[] foto) {
+      @RequestPart(value = "foto", required = false) MultipartFile[] foto,
+      @RequestParam(defaultValue = "false") boolean asDraft) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
     CreateAgunanRequest request = parseCreate(dataJson);
-    AgunanResponse created = agunanService.create(request, foto);
+    AgunanResponse created = agunanService.create(request, foto, asDraft);
+    String msg = asDraft ? "Draft agunan disimpan." : "Agunan berhasil ditambahkan.";
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(new AgunanMutationResponse("Agunan berhasil ditambahkan.", created));
+        .body(new AgunanMutationResponse(msg, created));
+  }
+
+  /** Update tanpa foto baru (JSON). */
+  @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<AgunanMutationResponse> updateJson(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestBody CreateAgunanRequest request,
+      @RequestParam(defaultValue = "false") boolean asDraft) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
+    AgunanResponse updated = agunanService.update(id, request, null, null, asDraft);
+    String msg = asDraft ? "Draft agunan diperbarui." : "Agunan berhasil diubah.";
+    return ResponseEntity.ok(new AgunanMutationResponse(msg, updated));
+  }
+
+  /** Update + foto foto baru + hapus foto (opsional). */
+  @PutMapping(path = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  public ResponseEntity<AgunanMutationResponse> updateMultipart(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestPart("data") String dataJson,
+      @RequestPart(value = "foto", required = false) MultipartFile[] foto,
+      @RequestPart(value = "hapusFotoIds", required = false) String hapusFotoIdsJson,
+      @RequestParam(defaultValue = "false") boolean asDraft) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
+    CreateAgunanRequest request = parseCreate(dataJson);
+    List<Long> hapusIds = parseHapusFotoIds(hapusFotoIdsJson);
+    AgunanResponse updated = agunanService.update(id, request, foto, hapusIds, asDraft);
+    String msg = asDraft ? "Draft agunan diperbarui." : "Agunan berhasil diubah.";
+    return ResponseEntity.ok(new AgunanMutationResponse(msg, updated));
+  }
+
+  @DeleteMapping("/{id}/foto/{fotoId}")
+  public ResponseEntity<Void> deleteFoto(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @PathVariable Long fotoId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
+    agunanService.deleteFoto(id, fotoId);
+    return ResponseEntity.noContent().build();
+  }
+
+  @GetMapping("/{id}/foto/{fotoId}")
+  public ResponseEntity<Resource> getFoto(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @PathVariable Long fotoId) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.AGUNAN, MenuCodes.KREDIT);
+    Resource resource = agunanService.loadFotoResource(id, fotoId);
+    String filename = agunanService.fotoOriginalFilename(id, fotoId);
+    return ResponseEntity.ok()
+        .header(
+            HttpHeaders.CONTENT_DISPOSITION,
+            "inline; filename=\"" + (filename != null ? filename : "foto") + "\"")
+        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+        .body(resource);
   }
 
   private CreateAgunanRequest parseCreate(String dataJson) {
@@ -88,6 +155,17 @@ public class AgunanController {
       return objectMapper.readValue(dataJson, CreateAgunanRequest.class);
     } catch (Exception e) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Payload data tidak valid.");
+    }
+  }
+
+  private List<Long> parseHapusFotoIds(String json) {
+    if (json == null || json.isBlank()) {
+      return Collections.emptyList();
+    }
+    try {
+      return objectMapper.readValue(json, new TypeReference<List<Long>>() {});
+    } catch (Exception e) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "hapusFotoIds tidak valid.");
     }
   }
 }

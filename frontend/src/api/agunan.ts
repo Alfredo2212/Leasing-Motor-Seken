@@ -1,6 +1,7 @@
 export type AgunanListItem = {
   id: number
-  loanContractId: number
+  loanContractId: number | null
+  status: 'DRAFT' | 'COMPLETE' | string
   noReferensiInternal: string | null
   nomorKontrak: string | null
   debtorCif: string | null
@@ -25,7 +26,8 @@ export type AgunanFotoItem = {
 
 export type Agunan = {
   id: number
-  loanContractId: number
+  loanContractId: number | null
+  status: 'DRAFT' | 'COMPLETE' | string
   noReferensiInternal: string | null
   nomorKontrak: string | null
   nomorRekeningKredit: string | null
@@ -55,7 +57,7 @@ export type Agunan = {
 }
 
 export type AgunanPayload = {
-  loanContractId: number
+  loanContractId?: number | null
   jenisKendaraan?: string | null
   merk?: string | null
   tipe?: string | null
@@ -107,11 +109,13 @@ export async function getAgunan(id: number): Promise<Agunan> {
   return (await response.json()) as Agunan
 }
 
-/** Create JSON (tanpa foto) — untuk smoke / API. */
+/** Create JSON (tanpa foto). */
 export async function createAgunan(
   payload: AgunanPayload,
+  asDraft = false,
 ): Promise<{ message: string; data: Agunan }> {
-  const response = await fetch('/api/agunan', {
+  const qs = asDraft ? '?asDraft=true' : ''
+  const response = await fetch(`/api/agunan${qs}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -128,13 +132,15 @@ export async function createAgunan(
 export async function createAgunanWithFoto(
   payload: AgunanPayload,
   fotoFiles: File[],
+  asDraft = false,
 ): Promise<{ message: string; data: Agunan }> {
   const form = new FormData()
   form.append('data', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
   for (const f of fotoFiles) {
     form.append('foto', f)
   }
-  const response = await fetch('/api/agunan', {
+  const qs = asDraft ? '?asDraft=true' : ''
+  const response = await fetch(`/api/agunan${qs}`, {
     method: 'POST',
     credentials: 'include',
     body: form,
@@ -144,4 +150,51 @@ export async function createAgunanWithFoto(
     throw new Error(body.message ?? 'Gagal menyimpan agunan')
   }
   return body as { message: string; data: Agunan }
+}
+
+/** Update multipart + foto baru + hapus foto. */
+export async function updateAgunanWithFoto(
+  id: number,
+  payload: AgunanPayload,
+  fotoFiles: File[],
+  hapusFotoIds: number[],
+  asDraft = false,
+): Promise<{ message: string; data: Agunan }> {
+  const form = new FormData()
+  form.append('data', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+  for (const f of fotoFiles) {
+    form.append('foto', f)
+  }
+  if (hapusFotoIds.length > 0) {
+    form.append(
+      'hapusFotoIds',
+      new Blob([JSON.stringify(hapusFotoIds)], { type: 'application/json' }),
+    )
+  }
+  const qs = asDraft ? '?asDraft=true' : ''
+  const response = await fetch(`/api/agunan/${id}${qs}`, {
+    method: 'PUT',
+    credentials: 'include',
+    body: form,
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal mengubah agunan')
+  }
+  return body as { message: string; data: Agunan }
+}
+
+export async function deleteAgunanFoto(agunanId: number, fotoId: number): Promise<void> {
+  const response = await fetch(`/api/agunan/${agunanId}/foto/${fotoId}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal menghapus foto')
+  }
+}
+
+export function agunanFotoUrl(agunanId: number, fotoId: number): string {
+  return `/api/agunan/${agunanId}/foto/${fotoId}`
 }

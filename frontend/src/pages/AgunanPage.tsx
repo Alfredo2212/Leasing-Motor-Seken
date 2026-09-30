@@ -1,14 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  CarOutlined,
+  PlusOutlined,
+  SaveOutlined,
+} from '@ant-design/icons'
 import {
   Button,
+  Col,
   DatePicker,
   Form,
   Input,
   InputNumber,
-  Modal,
+  Row,
   Select,
   Space,
   Table,
+  Tag,
   Typography,
   Upload,
   message,
@@ -17,17 +24,23 @@ import type { ColumnsType } from 'antd/es/table'
 import type { UploadFile } from 'antd/es/upload/interface'
 import dayjs from 'dayjs'
 import {
+  agunanFotoUrl,
   createAgunanWithFoto,
   getAgunan,
   listAgunan,
+  updateAgunanWithFoto,
+  type AgunanFotoItem,
   type AgunanListItem,
+  type AgunanPayload,
 } from '../api/agunan'
 import { lookupKredit, type KreditListItem } from '../api/kredit'
+import { SettingPageLayout } from './setting/SettingPageLayout'
+import styles from './AgunanPage.module.css'
 
-const { Title, Text } = Typography
+const { Text } = Typography
 
 type FormValues = {
-  loanContractId: number
+  loanContractId?: number | null
   jenisKendaraan?: string
   merk?: string
   tipe?: string
@@ -47,15 +60,30 @@ type FormValues = {
   keterangan?: string
 }
 
+function toIsoDate(value: unknown): string | null {
+  if (value == null) return null
+  if (typeof value === 'object' && value !== null && 'format' in value) {
+    const formatFn = (value as { format: (s: string) => string }).format
+    if (typeof formatFn === 'function') {
+      return formatFn('YYYY-MM-DD')
+    }
+  }
+  return null
+}
+
 export function AgunanPage() {
+  const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<AgunanListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [detailOpen, setDetailOpen] = useState(false)
-  const [detailText, setDetailText] = useState<string>('')
+  const [listQ, setListQ] = useState('')
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingStatus, setEditingStatus] = useState<string | null>(null)
   const [kreditOptions, setKreditOptions] = useState<KreditListItem[]>([])
   const [searchingKredit, setSearchingKredit] = useState(false)
+  const [selectedKredit, setSelectedKredit] = useState<KreditListItem | null>(null)
+  const [existingFoto, setExistingFoto] = useState<AgunanFotoItem[]>([])
+  const [hapusFotoIds, setHapusFotoIds] = useState<number[]>([])
   const [fotoList, setFotoList] = useState<UploadFile[]>([])
   const [form] = Form.useForm<FormValues>()
 
@@ -74,6 +102,29 @@ export function AgunanPage() {
     void load()
   }, [])
 
+  const filteredRows = useMemo(() => {
+    const q = listQ.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((r) => {
+      const blob = [
+        r.id,
+        r.noReferensiInternal,
+        r.nomorKontrak,
+        r.debtorCif,
+        r.debtorNama,
+        r.jenisKendaraan,
+        r.merk,
+        r.tipe,
+        r.nomorPolisi,
+        r.status,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return blob.includes(q)
+    })
+  }, [rows, listQ])
+
   const searchKredit = async (q: string) => {
     setSearchingKredit(true)
     try {
@@ -85,78 +136,128 @@ export function AgunanPage() {
     }
   }
 
-  const openCreate = () => {
+  const resetFormState = () => {
     form.resetFields()
     setFotoList([])
+    setExistingFoto([])
+    setHapusFotoIds([])
     setKreditOptions([])
-    setModalOpen(true)
+    setSelectedKredit(null)
+    setEditingId(null)
+    setEditingStatus(null)
+  }
+
+  const openCreate = () => {
+    resetFormState()
+    setMode('create')
     void searchKredit('')
   }
 
-  const openDetail = async (row: AgunanListItem) => {
+  const backToList = () => {
+    resetFormState()
+    setMode('list')
+  }
+
+  const openEdit = async (row: AgunanListItem) => {
     try {
       const d = await getAgunan(row.id)
-      const lines = [
-        `ID: ${d.id}`,
-        `Kredit: ${d.noReferensiInternal ?? '-'} / ${d.nomorKontrak ?? '-'} (${d.loanStatus ?? '-'})`,
-        `Nasabah: ${d.debtorCif ?? '-'} — ${d.debtorNama ?? '-'}`,
-        `Kendaraan: ${[d.jenisKendaraan, d.merk, d.tipe].filter(Boolean).join(' ') || '-'}`,
-        `No. Polisi: ${d.nomorPolisi ?? '-'}`,
-        `No. Mesin: ${d.nomorMesin ?? '-'}`,
-        `No. Rangka: ${d.nomorRangka ?? '-'}`,
-        `Tahun: ${d.tahunPembuatan ?? '-'}  Warna: ${d.warna ?? '-'}`,
-        `STNK: ${d.stnkNomor ?? '-'} (${d.stnkBerlakuMulai ?? '?'} s/d ${d.stnkBerlakuSampai ?? '?'})`,
-        `BPKB: ${d.bpkbNomor ?? '-'} a.n. ${d.bpkbAtasNama ?? '-'} / pemilik ${d.bpkbPemilik ?? '-'}`,
-        `Nilai Taksasi: ${d.nilaiTaksasi == null ? '-' : d.nilaiTaksasi.toLocaleString('id-ID')}`,
-        `Keterangan: ${d.keterangan ?? '-'}`,
-        `Foto: ${d.foto?.length ?? 0} berkas (tanpa GPS)`,
-        ...(d.foto ?? []).map(
-          (f) => `  - ${f.originalFilename ?? f.filePath} (${f.filePath})`,
-        ),
-      ]
-      setDetailText(lines.join('\n'))
-      setDetailOpen(true)
+      setEditingId(d.id)
+      setEditingStatus(d.status)
+      setExistingFoto(d.foto ?? [])
+      setHapusFotoIds([])
+      setFotoList([])
+
+      const kreditHint: KreditListItem | null =
+        d.loanContractId != null
+          ? {
+              id: d.loanContractId,
+              noReferensiInternal: d.noReferensiInternal ?? '',
+              debtorId: 0,
+              debtorCif: d.debtorCif,
+              debtorNama: d.debtorNama,
+              productId: null,
+              productKode: null,
+              status: d.loanStatus ?? '',
+              plafon: null,
+              tenorBulan: null,
+              nomorKontrak: d.nomorKontrak,
+              nomorRekeningKredit: d.nomorRekeningKredit,
+              createdAt: '',
+            }
+          : null
+      setSelectedKredit(kreditHint)
+      setKreditOptions(kreditHint ? [kreditHint] : [])
+
+      form.setFieldsValue({
+        loanContractId: d.loanContractId ?? undefined,
+        jenisKendaraan: d.jenisKendaraan ?? undefined,
+        merk: d.merk ?? undefined,
+        tipe: d.tipe ?? undefined,
+        tahunPembuatan: d.tahunPembuatan,
+        nomorPolisi: d.nomorPolisi ?? undefined,
+        nomorMesin: d.nomorMesin ?? undefined,
+        nomorRangka: d.nomorRangka ?? undefined,
+        warna: d.warna ?? undefined,
+        stnkNomor: d.stnkNomor ?? undefined,
+        stnkBerlakuMulai: d.stnkBerlakuMulai ? dayjs(d.stnkBerlakuMulai) : null,
+        stnkBerlakuSampai: d.stnkBerlakuSampai ? dayjs(d.stnkBerlakuSampai) : null,
+        bpkbAtasNama: d.bpkbAtasNama ?? undefined,
+        bpkbNomor: d.bpkbNomor ?? undefined,
+        bpkbTanggalDikeluarkan: d.bpkbTanggalDikeluarkan
+          ? dayjs(d.bpkbTanggalDikeluarkan)
+          : null,
+        bpkbPemilik: d.bpkbPemilik ?? undefined,
+        nilaiTaksasi: d.nilaiTaksasi,
+        keterangan: d.keterangan ?? undefined,
+      })
+      setMode('edit')
+      void searchKredit(d.noReferensiInternal ?? '')
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
     }
   }
 
-  const onSave = async () => {
+  const buildPayload = (values: FormValues): AgunanPayload => ({
+    loanContractId: values.loanContractId ?? null,
+    jenisKendaraan: values.jenisKendaraan?.trim() || null,
+    merk: values.merk?.trim() || null,
+    tipe: values.tipe?.trim() || null,
+    tahunPembuatan: values.tahunPembuatan ?? null,
+    nomorPolisi: values.nomorPolisi?.trim() || null,
+    nomorMesin: values.nomorMesin?.trim() || null,
+    nomorRangka: values.nomorRangka?.trim() || null,
+    warna: values.warna?.trim() || null,
+    stnkNomor: values.stnkNomor?.trim() || null,
+    stnkBerlakuMulai: toIsoDate(values.stnkBerlakuMulai),
+    stnkBerlakuSampai: toIsoDate(values.stnkBerlakuSampai),
+    bpkbAtasNama: values.bpkbAtasNama?.trim() || null,
+    bpkbNomor: values.bpkbNomor?.trim() || null,
+    bpkbTanggalDikeluarkan: toIsoDate(values.bpkbTanggalDikeluarkan),
+    bpkbPemilik: values.bpkbPemilik?.trim() || null,
+    nilaiTaksasi: values.nilaiTaksasi ?? null,
+    keterangan: values.keterangan?.trim() || null,
+  })
+
+  const persist = async (asDraft: boolean) => {
     try {
       const values = await form.validateFields()
-      setSaving(true)
-      const payload = {
-        loanContractId: values.loanContractId,
-        jenisKendaraan: values.jenisKendaraan?.trim() || null,
-        merk: values.merk?.trim() || null,
-        tipe: values.tipe?.trim() || null,
-        tahunPembuatan: values.tahunPembuatan ?? null,
-        nomorPolisi: values.nomorPolisi?.trim() || null,
-        nomorMesin: values.nomorMesin?.trim() || null,
-        nomorRangka: values.nomorRangka?.trim() || null,
-        warna: values.warna?.trim() || null,
-        stnkNomor: values.stnkNomor?.trim() || null,
-        stnkBerlakuMulai: values.stnkBerlakuMulai
-          ? values.stnkBerlakuMulai.format('YYYY-MM-DD')
-          : null,
-        stnkBerlakuSampai: values.stnkBerlakuSampai
-          ? values.stnkBerlakuSampai.format('YYYY-MM-DD')
-          : null,
-        bpkbAtasNama: values.bpkbAtasNama?.trim() || null,
-        bpkbNomor: values.bpkbNomor?.trim() || null,
-        bpkbTanggalDikeluarkan: values.bpkbTanggalDikeluarkan
-          ? values.bpkbTanggalDikeluarkan.format('YYYY-MM-DD')
-          : null,
-        bpkbPemilik: values.bpkbPemilik?.trim() || null,
-        nilaiTaksasi: values.nilaiTaksasi ?? null,
-        keterangan: values.keterangan?.trim() || null,
+      if (!asDraft && (values.loanContractId == null || values.loanContractId === undefined)) {
+        message.error('Kredit terkait wajib dipilih untuk Simpan (Complete).')
+        return
       }
+      setSaving(true)
+      const payload = buildPayload(values)
       const files = fotoList
         .map((f) => f.originFileObj)
         .filter((f): f is File => f instanceof File)
-      const result = await createAgunanWithFoto(payload, files)
+
+      const result =
+        mode === 'edit' && editingId != null
+          ? await updateAgunanWithFoto(editingId, payload, files, hapusFotoIds, asDraft)
+          : await createAgunanWithFoto(payload, files, asDraft)
+
       message.success(result.message)
-      setModalOpen(false)
+      backToList()
       await load()
     } catch (err) {
       if (err instanceof Error) {
@@ -167,191 +268,351 @@ export function AgunanPage() {
     }
   }
 
+  const onKreditChange = (id: number | null | undefined) => {
+    if (id == null) {
+      setSelectedKredit(null)
+      return
+    }
+    const found = kreditOptions.find((k) => k.id === id) ?? null
+    setSelectedKredit(found)
+  }
+
+  const removeExistingFoto = (fotoId: number) => {
+    setHapusFotoIds((prev) => (prev.includes(fotoId) ? prev : [...prev, fotoId]))
+    setExistingFoto((prev) => prev.filter((f) => f.id !== fotoId))
+  }
+
+  const visibleExistingFoto = existingFoto.filter((f) => !hapusFotoIds.includes(f.id))
+
   const columns: ColumnsType<AgunanListItem> = [
     { title: 'ID', dataIndex: 'id', key: 'id', width: 70 },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (v: string) =>
+        v === 'DRAFT' ? <Tag color="gold">Draft</Tag> : <Tag color="green">Complete</Tag>,
+    },
     {
       title: 'Kredit',
       key: 'kredit',
       render: (_, r) =>
-        `${r.noReferensiInternal ?? '-'} / ${r.nomorKontrak ?? '-'} (${r.loanStatus ?? '-'})`,
+        r.loanContractId == null
+          ? '—'
+          : `${r.noReferensiInternal ?? '-'} / ${r.nomorKontrak ?? '-'}`,
     },
     {
       title: 'Nasabah',
       key: 'nasabah',
-      render: (_, r) => `${r.debtorCif ?? '-'} — ${r.debtorNama ?? '-'}`,
+      render: (_, r) =>
+        r.debtorCif || r.debtorNama
+          ? `${r.debtorCif ?? '-'} — ${r.debtorNama ?? '-'}`
+          : '—',
     },
     {
       title: 'Kendaraan',
       key: 'kendaraan',
       render: (_, r) =>
-        [r.jenisKendaraan, r.merk, r.tipe].filter(Boolean).join(' ') || '-',
+        [r.jenisKendaraan, r.merk, r.tipe].filter(Boolean).join(' ') || '—',
     },
-    { title: 'No. Polisi', dataIndex: 'nomorPolisi', key: 'nopol', render: (v) => v ?? '-' },
+    {
+      title: 'No. Polisi',
+      dataIndex: 'nomorPolisi',
+      key: 'nopol',
+      render: (v) => v ?? '—',
+    },
     {
       title: 'Taksasi',
       dataIndex: 'nilaiTaksasi',
       key: 'taksasi',
-      render: (v: number | null) => (v == null ? '-' : v.toLocaleString('id-ID')),
+      render: (v: number | null) => (v == null ? '—' : v.toLocaleString('id-ID')),
     },
     { title: 'Foto', dataIndex: 'jumlahFoto', key: 'foto', width: 70 },
     {
       title: 'Aksi',
       key: 'aksi',
+      width: 120,
       render: (_, row) => (
-        <Button size="small" onClick={() => void openDetail(row)}>
-          Detail
+        <Button type="link" onClick={() => void openEdit(row)}>
+          {row.status === 'DRAFT' ? 'Lanjutkan' : 'Edit'}
         </Button>
       ),
     },
   ]
 
+  if (mode === 'create' || mode === 'edit') {
+    const pageTitle =
+      mode === 'edit'
+        ? editingStatus === 'DRAFT'
+          ? `Lanjutkan Draft Agunan — #${editingId ?? ''}`
+          : `Edit Agunan — #${editingId ?? ''}`
+        : 'Input Data Agunan Kendaraan'
+
+    return (
+      <SettingPageLayout
+        crumbs={[
+          { label: 'Dashboard', to: '/' },
+          { label: 'Proses Pinjam' },
+          { label: 'Agunan', to: '/proses/agunan' },
+          { label: mode === 'edit' ? 'Edit' : 'Input Data Agunan' },
+        ]}
+        title={pageTitle}
+        description="Lengkapi informasi kendaraan sebagai jaminan pembiayaan. Data dipakai untuk analisa dan perhitungan PPKA (nilai taksasi)."
+        icon={<CarOutlined />}
+        showDate
+        actions={
+          <Button onClick={backToList}>Lihat Daftar Agunan</Button>
+        }
+      >
+        <div className={styles.formBody}>
+          <Form form={form} layout="vertical" requiredMark="optional">
+            <section className={styles.card}>
+              <h3 className={styles.cardTitle}>Informasi Kontrak</h3>
+              <p className={styles.hint}>
+                Draft boleh tanpa kredit. Simpan (Complete) wajib pilih satu kredit terkait.
+              </p>
+              {selectedKredit && (
+                <div className={styles.kreditContext}>
+                  <div>
+                    <div className={styles.kreditLabel}>No. Referensi</div>
+                    <div className={styles.kreditValue}>
+                      {selectedKredit.noReferensiInternal || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className={styles.kreditLabel}>No. Kontrak</div>
+                    <div className={styles.kreditValue}>
+                      {selectedKredit.nomorKontrak || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className={styles.kreditLabel}>Nasabah</div>
+                    <div className={styles.kreditValue}>
+                      {[selectedKredit.debtorCif, selectedKredit.debtorNama]
+                        .filter(Boolean)
+                        .join(' — ') || '—'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className={styles.kreditLabel}>Status Kredit</div>
+                    <div className={styles.kreditValue}>{selectedKredit.status || '—'}</div>
+                  </div>
+                </div>
+              )}
+              <Form.Item name="loanContractId" label="Kredit terkait">
+                <Select
+                  allowClear
+                  showSearch
+                  filterOption={false}
+                  loading={searchingKredit}
+                  placeholder="Cari No. Ref / kontrak / CIF / nama (semua status)"
+                  onSearch={(q) => void searchKredit(q)}
+                  onChange={(v) => onKreditChange(v)}
+                  options={kreditOptions.map((k) => ({
+                    value: k.id,
+                    label: `${k.noReferensiInternal} — ${k.debtorCif ?? '?'} ${k.debtorNama ?? ''} [${k.status}]`,
+                  }))}
+                />
+              </Form.Item>
+            </section>
+
+            <section className={styles.card}>
+              <h3 className={styles.cardTitle}>Data Kendaraan</h3>
+              <div className={styles.grid2}>
+                <Form.Item name="jenisKendaraan" label="Jenis Kendaraan">
+                  <Input placeholder="Contoh: Sepeda Motor" />
+                </Form.Item>
+                <Form.Item name="merk" label="Merk">
+                  <Input placeholder="Contoh: Honda" />
+                </Form.Item>
+                <Form.Item name="tipe" label="Type">
+                  <Input placeholder="Contoh: Beat CBS" />
+                </Form.Item>
+                <Form.Item name="tahunPembuatan" label="Tahun Pembuatan">
+                  <InputNumber min={1980} max={2100} style={{ width: '100%' }} />
+                </Form.Item>
+                <Form.Item name="nomorPolisi" label="Nomor Polisi">
+                  <Input placeholder="Contoh: B 1234 KLM" />
+                </Form.Item>
+                <Form.Item name="warna" label="Warna">
+                  <Input />
+                </Form.Item>
+                <Form.Item name="nomorMesin" label="Nomor Mesin">
+                  <Input />
+                </Form.Item>
+                <Form.Item name="nomorRangka" label="Nomor Rangka">
+                  <Input />
+                </Form.Item>
+              </div>
+            </section>
+
+            <section className={styles.card}>
+              <h3 className={styles.cardTitle}>STNK</h3>
+              <Row gutter={16}>
+                <Col xs={24} md={8}>
+                  <Form.Item name="stnkNomor" label="Nomor STNK">
+                    <Input />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={8}>
+                  <Form.Item name="stnkBerlakuMulai" label="Tanggal Berlaku (mulai)">
+                    <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={8}>
+                  <Form.Item name="stnkBerlakuSampai" label="s/d (Tanggal berakhir)">
+                    <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </section>
+
+            <section className={styles.card}>
+              <h3 className={styles.cardTitle}>BPKB</h3>
+              <div className={styles.grid2}>
+                <Form.Item name="bpkbAtasNama" label="Atas Nama">
+                  <Input />
+                </Form.Item>
+                <Form.Item name="bpkbNomor" label="Nomor BPKB">
+                  <Input />
+                </Form.Item>
+                <Form.Item name="bpkbTanggalDikeluarkan" label="Tanggal Dikeluarkan">
+                  <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
+                </Form.Item>
+                <Form.Item name="bpkbPemilik" label="Pemilik">
+                  <Input />
+                </Form.Item>
+              </div>
+            </section>
+
+            <section className={styles.card}>
+              <h3 className={styles.cardTitle}>Nilai Taksasi & Keterangan</h3>
+              <Row gutter={16}>
+                <Col xs={24} md={8}>
+                  <Form.Item name="nilaiTaksasi" label="Nilai Taksasi">
+                    <InputNumber
+                      min={0}
+                      style={{ width: '100%' }}
+                      formatter={(v) =>
+                        `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+                      }
+                      parser={(v) => Number((v ?? '').replace(/\./g, '')) as unknown as 0}
+                      placeholder="Rp"
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={16}>
+                  <Form.Item name="keterangan" label="Keterangan">
+                    <Input.TextArea rows={3} maxLength={500} showCount placeholder="Catatan bebas" />
+                  </Form.Item>
+                </Col>
+              </Row>
+            </section>
+
+            <section className={styles.card}>
+              <h3 className={styles.cardTitle}>Foto Agunan</h3>
+              <p className={styles.hint}>
+                Upload gambar biasa (JPG/PNG, maks. 2MB per file). Tanpa GPS. Slot bebas.
+              </p>
+              {visibleExistingFoto.length > 0 && (
+                <div className={styles.fotoGrid}>
+                  {visibleExistingFoto.map((f) => (
+                    <div key={f.id} className={styles.fotoCard}>
+                      <img
+                        src={agunanFotoUrl(editingId!, f.id)}
+                        alt={f.originalFilename ?? `foto-${f.id}`}
+                      />
+                      <div className={styles.fotoName}>
+                        {f.originalFilename ?? `Foto ${f.urutan + 1}`}
+                      </div>
+                      <Button
+                        className={styles.fotoRemove}
+                        size="small"
+                        danger
+                        onClick={() => removeExistingFoto(f.id)}
+                      >
+                        Hapus
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <Upload
+                listType="picture-card"
+                multiple
+                accept=".jpg,.jpeg,.png"
+                fileList={fotoList}
+                beforeUpload={() => false}
+                onChange={({ fileList }) => setFotoList(fileList)}
+              >
+                {fotoList.length >= 12 ? null : (
+                  <div>
+                    <PlusOutlined />
+                    <div style={{ marginTop: 8 }}>Upload</div>
+                  </div>
+                )}
+              </Upload>
+              <p className={styles.uploadHint}>Format: JPG/PNG. Maks. 2 MB per file.</p>
+            </section>
+
+            <div className={styles.stickyBar}>
+              <Button onClick={backToList}>Batal</Button>
+              <Space>
+                <Button
+                  icon={<SaveOutlined />}
+                  loading={saving}
+                  onClick={() => void persist(true)}
+                >
+                  Simpan Draft
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<SaveOutlined />}
+                  loading={saving}
+                  onClick={() => void persist(false)}
+                >
+                  Simpan
+                </Button>
+              </Space>
+            </div>
+          </Form>
+        </div>
+      </SettingPageLayout>
+    )
+  }
+
   return (
-    <div style={{ padding: 24 }}>
-      <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={3} style={{ margin: 0 }}>
-          Agunan
-        </Title>
-        <Button type="primary" onClick={openCreate}>
+    <SettingPageLayout
+      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Proses Pinjam' }, { label: 'Agunan' }]}
+      title="Data Agunan"
+      description="Kelola agunan kendaraan per kredit. Draft bisa dilanjutkan kapan saja. Complete wajib terikat satu kredit."
+      icon={<CarOutlined />}
+      actions={
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
           Tambah Agunan
         </Button>
-      </Space>
-      <Text type="secondary">
-        Wajib pilih satu kredit (1 kredit : banyak agunan). Boleh sebelum/sesudah dropping. Foto tanpa
-        GPS.
-      </Text>
-      <Table
-        style={{ marginTop: 16 }}
-        rowKey="id"
-        loading={loading}
-        columns={columns}
-        dataSource={rows}
-        pagination={{ pageSize: 20 }}
-      />
-
-      <Modal
-        title="Tambah Agunan"
-        open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onOk={() => void onSave()}
-        confirmLoading={saving}
-        okText="Simpan"
-        cancelText="Batal"
-        width={780}
-        destroyOnClose
-      >
-        <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
-          <Form.Item
-            name="loanContractId"
-            label="Kredit terkait"
-            rules={[{ required: true, message: 'Kredit wajib dipilih' }]}
-          >
-            <Select
-              showSearch
-              filterOption={false}
-              loading={searchingKredit}
-              placeholder="Cari No. Ref / kontrak / CIF / nama (semua status)"
-              onSearch={(q) => void searchKredit(q)}
-              options={kreditOptions.map((k) => ({
-                value: k.id,
-                label: `${k.noReferensiInternal} — ${k.debtorCif ?? '?'} ${k.debtorNama ?? ''} [${k.status}]`,
-              }))}
-            />
-          </Form.Item>
-
-          <Title level={5}>Informasi Kendaraan</Title>
-          <Space wrap style={{ width: '100%' }} size="middle">
-            <Form.Item name="jenisKendaraan" label="Jenis">
-              <Input style={{ width: 160 }} placeholder="Motor / Mobil" />
-            </Form.Item>
-            <Form.Item name="merk" label="Merk">
-              <Input style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item name="tipe" label="Type">
-              <Input style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item name="tahunPembuatan" label="Tahun">
-              <InputNumber min={1980} max={2100} style={{ width: 100 }} />
-            </Form.Item>
-            <Form.Item name="nomorPolisi" label="No. Polisi">
-              <Input style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item name="warna" label="Warna">
-              <Input style={{ width: 120 }} />
-            </Form.Item>
-            <Form.Item name="nomorMesin" label="No. Mesin">
-              <Input style={{ width: 180 }} />
-            </Form.Item>
-            <Form.Item name="nomorRangka" label="No. Rangka">
-              <Input style={{ width: 180 }} />
-            </Form.Item>
-          </Space>
-
-          <Title level={5}>STNK</Title>
-          <Space wrap size="middle">
-            <Form.Item name="stnkNomor" label="Nomor STNK">
-              <Input style={{ width: 180 }} />
-            </Form.Item>
-            <Form.Item name="stnkBerlakuMulai" label="Berlaku mulai">
-              <DatePicker format="YYYY-MM-DD" />
-            </Form.Item>
-            <Form.Item name="stnkBerlakuSampai" label="s/d">
-              <DatePicker format="YYYY-MM-DD" />
-            </Form.Item>
-          </Space>
-
-          <Title level={5}>BPKB</Title>
-          <Space wrap size="middle">
-            <Form.Item name="bpkbAtasNama" label="Atas Nama">
-              <Input style={{ width: 200 }} />
-            </Form.Item>
-            <Form.Item name="bpkbNomor" label="Nomor BPKB">
-              <Input style={{ width: 160 }} />
-            </Form.Item>
-            <Form.Item name="bpkbTanggalDikeluarkan" label="Tgl. Dikeluarkan">
-              <DatePicker format="YYYY-MM-DD" />
-            </Form.Item>
-            <Form.Item name="bpkbPemilik" label="Pemilik">
-              <Input style={{ width: 180 }} />
-            </Form.Item>
-          </Space>
-
-          <Title level={5}>Nilai Taksasi & Keterangan</Title>
-          <Form.Item name="nilaiTaksasi" label="Nilai Taksasi">
-            <InputNumber min={0} style={{ width: 220 }} placeholder="Rp" />
-          </Form.Item>
-          <Form.Item name="keterangan" label="Keterangan">
-            <Input.TextArea rows={2} />
-          </Form.Item>
-
-          <Title level={5}>Foto (tanpa GPS)</Title>
-          <Text type="secondary">JPG/PNG, maks. 2MB per file. Slot bebas.</Text>
-          <Upload
-            listType="picture"
-            multiple
-            accept=".jpg,.jpeg,.png"
-            fileList={fotoList}
-            beforeUpload={() => false}
-            onChange={({ fileList }) => setFotoList(fileList)}
-            style={{ marginTop: 8 }}
-          >
-            <Button style={{ marginTop: 8 }}>Pilih foto</Button>
-          </Upload>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="Detail Agunan"
-        open={detailOpen}
-        onCancel={() => setDetailOpen(false)}
-        footer={[
-          <Button key="close" onClick={() => setDetailOpen(false)}>
-            Tutup
-          </Button>,
-        ]}
-        width={640}
-      >
-        <pre style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 13 }}>{detailText}</pre>
-      </Modal>
-    </div>
+      }
+    >
+      <div className={styles.listToolbar}>
+        <Input.Search
+          allowClear
+          placeholder="Cari no. ref, kontrak, nasabah, nopol, merk…"
+          style={{ maxWidth: 400 }}
+          value={listQ}
+          onChange={(e) => setListQ(e.target.value)}
+        />
+      </div>
+      <div className={styles.listPanel}>
+        <Table
+          rowKey="id"
+          loading={loading}
+          columns={columns}
+          dataSource={filteredRows}
+          pagination={{ pageSize: 10, showSizeChanger: true }}
+          locale={{ emptyText: 'Belum ada agunan' }}
+        />
+      </div>
+    </SettingPageLayout>
   )
 }

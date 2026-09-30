@@ -13,19 +13,22 @@ public interface AgunanRepository extends JpaRepository<Agunan, Long> {
 
   List<Agunan> findByLoanContractIdOrderByCreatedAtDesc(Long loanContractId);
 
+  /** Σ taksasi hanya agunan COMPLETE (draft tidak ikut LTV / PPKA). */
   @Query("""
       SELECT COALESCE(SUM(a.nilaiTaksasi), 0)
       FROM Agunan a
       WHERE a.loanContractId = :loanId
+        AND a.status = 'COMPLETE'
         AND a.nilaiTaksasi IS NOT NULL
       """)
   BigDecimal sumNilaiTaksasiByLoan(@Param("loanId") Long loanId);
 
-  /** Jumlah agunan linked dengan nilai_taksasi terisi (bukan null). */
+  /** Jumlah agunan COMPLETE linked dengan nilai_taksasi terisi. */
   @Query("""
       SELECT COUNT(a)
       FROM Agunan a
       WHERE a.loanContractId = :loanId
+        AND a.status = 'COMPLETE'
         AND a.nilaiTaksasi IS NOT NULL
       """)
   long countWithValidTaksasi(@Param("loanId") Long loanId);

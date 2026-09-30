@@ -93,11 +93,18 @@ ag2="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk341_ag2.json -w "%{h
 AG2_ID="$(grep -o '"id":[0-9]*' /tmp/mk341_ag2.json | head -1 | cut -d: -f2 || true)"
 [[ "$ag2" == "201" && -n "${AG2_ID:-}" ]] && ok "Agunan #2 id=$AG2_ID" || ko "Create agunan #2 (HTTP $ag2)"
 
-echo "[5] Tolak create tanpa loanContractId"
+echo "[5] Tolak create Complete tanpa loanContractId (asDraft=false default)"
 bad="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk341_bad.json -w "%{http_code}" \
   -H "Content-Type: application/json" -X POST "$API_BASE/api/agunan" \
   -d '{"merk":"TanpaKredit"}' || true)"
-[[ "$bad" == "400" ]] && ok "Tanpa kredit → 400" || ko "Tanpa kredit diharapkan 400 (HTTP $bad)"
+[[ "$bad" == "400" ]] && ok "Complete tanpa kredit → 400" || ko "Complete tanpa kredit diharapkan 400 (HTTP $bad)"
+
+echo "[5b] Draft tanpa loanContractId boleh"
+draft="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk341_draft.json -w "%{http_code}" \
+  -H "Content-Type: application/json" -X POST "$API_BASE/api/agunan?asDraft=true" \
+  -d '{"merk":"DraftTanpaKredit"}' || true)"
+DR_STATUS="$(grep -o '"status":"[^"]*"' /tmp/mk341_draft.json | head -1 | cut -d: -f2 | tr -d '"' || true)"
+[[ "$draft" == "201" && "$DR_STATUS" == "DRAFT" ]] && ok "Draft tanpa kredit OK" || ko "Draft tanpa kredit (HTTP $draft status=$DR_STATUS)"
 
 echo "[6] Overview kredit: daftar agunan + LTV"
 # LTV = 10jt / (8jt+5jt) * 100 = 76.92% — tidak > 90

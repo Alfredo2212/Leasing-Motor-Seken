@@ -48,6 +48,42 @@ public class AgunanFileStorageService {
     }
   }
 
+  public org.springframework.core.io.Resource loadFoto(String relativePath) {
+    if (relativePath == null || relativePath.isBlank()) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+    }
+    try {
+      Path file = root.resolve(relativePath).normalize();
+      if (!file.startsWith(root) || !Files.exists(file) || !Files.isRegularFile(file)) {
+        throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+      }
+      org.springframework.core.io.Resource resource =
+          new org.springframework.core.io.UrlResource(file.toUri());
+      if (!resource.exists() || !resource.isReadable()) {
+        throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+      }
+      return resource;
+    } catch (ApiException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+    }
+  }
+
+  public void deleteFotoFile(String relativePath) {
+    if (relativePath == null || relativePath.isBlank()) {
+      return;
+    }
+    try {
+      Path file = root.resolve(relativePath).normalize();
+      if (file.startsWith(root) && Files.exists(file)) {
+        Files.deleteIfExists(file);
+      }
+    } catch (IOException ignored) {
+      // best-effort
+    }
+  }
+
   private void validateImage(MultipartFile file) {
     if (file.getSize() > MAX_BYTES) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Ukuran file maksimal 2MB.");

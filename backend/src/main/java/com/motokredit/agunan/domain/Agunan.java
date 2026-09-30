@@ -18,8 +18,12 @@ public class Agunan {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "loan_contract_id", nullable = false)
+  @Column(name = "loan_contract_id")
   private Long loanContractId;
+
+  /** DRAFT = simpan partial; COMPLETE = final (wajib terikat kredit). */
+  @Column(nullable = false, length = 16)
+  private String status = AgunanStatus.DRAFT;
 
   @Column(name = "jenis_kendaraan", length = 64)
   private String jenisKendaraan;
@@ -88,6 +92,14 @@ public class Agunan {
 
   public void setLoanContractId(Long loanContractId) {
     this.loanContractId = loanContractId;
+  }
+
+  public String getStatus() {
+    return status;
+  }
+
+  public void setStatus(String status) {
+    this.status = status;
   }
 
   public String getJenisKendaraan() {
