@@ -27,7 +27,7 @@ import {
   Tabs,
   Typography,
   Upload,
-  message,
+  App,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { UploadFile } from 'antd/es/upload/interface'
@@ -188,6 +188,7 @@ function PhotoDragger(props: {
 }
 
 export function NasabahPage() {
+  const { message } = App.useApp()
   const [rows, setRows] = useState<DebiturListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
@@ -617,22 +618,28 @@ export function NasabahPage() {
         setMode('edit')
       }
       setEditingStatus(result.debitur.status)
-      message.success(result.message)
 
       if (opts.leaveToList) {
         backToList()
         await loadList()
+        // Toast setelah kembali ke list agar tidak hilang saat unmount form
+        message.success(result.message)
         return
       }
       if (opts.goNext && step < 3) {
+        message.success(result.message)
         setStep((s) => s + 1)
+        return
       }
       if (!opts.asDraft && !opts.goNext) {
         backToList()
         await loadList()
+        message.success(result.message)
+        return
       }
+      message.success(result.message)
     } catch (err) {
-      if (err instanceof Error) message.error(err.message)
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan nasabah')
     } finally {
       setSaving(false)
     }
@@ -1345,21 +1352,25 @@ export function NasabahPage() {
               </Button>
               <Space>
                 <Button
+                  htmlType="button"
                   icon={<SaveOutlined />}
                   loading={saving}
                   onClick={onSimpanDraft}
-                  disabled={nikStatus === 'error'}
+                  disabled={nikStatus === 'error' || nikStatus === 'checking'}
                 >
                   Simpan Draft
                 </Button>
                 {step > 0 && (
-                  <Button onClick={() => setStep((s) => s - 1)}>Sebelumnya</Button>
+                  <Button htmlType="button" onClick={() => setStep((s) => s - 1)}>
+                    Sebelumnya
+                  </Button>
                 )}
                 <Button
+                  htmlType="button"
                   type="primary"
                   loading={saving}
                   onClick={onSimpanLanjutkan}
-                  disabled={nikStatus === 'error'}
+                  disabled={nikStatus === 'error' || nikStatus === 'checking'}
                 >
                   {step < 3 ? 'Simpan & Lanjutkan' : 'Simpan Final'}
                 </Button>

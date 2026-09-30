@@ -18,7 +18,7 @@ import {
   Tag,
   Typography,
   Upload,
-  message,
+  App,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { UploadFile } from 'antd/es/upload/interface'
@@ -72,6 +72,7 @@ function toIsoDate(value: unknown): string | null {
 }
 
 export function AgunanPage() {
+  const { message } = App.useApp()
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<AgunanListItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -240,7 +241,8 @@ export function AgunanPage() {
 
   const persist = async (asDraft: boolean) => {
     try {
-      const values = await form.validateFields()
+      // Draft longgar: tidak pakai validateFields. Complete: cek kredit terkait.
+      const values = form.getFieldsValue(true) as FormValues
       if (!asDraft && (values.loanContractId == null || values.loanContractId === undefined)) {
         message.error('Kredit terkait wajib dipilih untuk Simpan (Complete).')
         return
@@ -256,13 +258,11 @@ export function AgunanPage() {
           ? await updateAgunanWithFoto(editingId, payload, files, hapusFotoIds, asDraft)
           : await createAgunanWithFoto(payload, files, asDraft)
 
-      message.success(result.message)
       backToList()
       await load()
+      message.success(result.message)
     } catch (err) {
-      if (err instanceof Error) {
-        message.error(err.message)
-      }
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan agunan')
     } finally {
       setSaving(false)
     }
@@ -560,6 +560,7 @@ export function AgunanPage() {
               <Button onClick={backToList}>Batal</Button>
               <Space>
                 <Button
+                  htmlType="button"
                   icon={<SaveOutlined />}
                   loading={saving}
                   onClick={() => void persist(true)}
@@ -567,6 +568,7 @@ export function AgunanPage() {
                   Simpan Draft
                 </Button>
                 <Button
+                  htmlType="button"
                   type="primary"
                   icon={<SaveOutlined />}
                   loading={saving}

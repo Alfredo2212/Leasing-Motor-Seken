@@ -24,7 +24,7 @@ import {
   Table,
   Tag,
   Typography,
-  message,
+  App,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
@@ -112,6 +112,7 @@ function ValidMark({ ok }: { ok: boolean }) {
 }
 
 export function KreditPage() {
+  const { message } = App.useApp()
   const navigate = useNavigate()
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<KreditListItem[]>([])
@@ -422,20 +423,21 @@ export function KreditPage() {
         editingId == null
           ? await createKredit(payload)
           : await updateKredit(editingId, payload)
-      message.success(result.message)
       setEditingId(result.data.id)
       setNoRef(result.data.noReferensiInternal)
       setDetailSnapshot(result.data)
       setMode('edit')
 
       if (opts.goDropping) {
+        message.success(result.message)
         navigate('/proses/dropping')
         return
       }
       backToList()
       await load()
+      message.success(result.message)
     } catch (err) {
-      if (err instanceof Error) message.error(err.message)
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan kredit')
     } finally {
       setSaving(false)
     }
@@ -906,10 +908,16 @@ export function KreditPage() {
                 Batal
               </Button>
               <Space wrap>
-                <Button icon={<SaveOutlined />} loading={saving} onClick={onSimpanDraft}>
+                <Button
+                  htmlType="button"
+                  icon={<SaveOutlined />}
+                  loading={saving}
+                  onClick={onSimpanDraft}
+                >
                   Simpan Draft
                 </Button>
                 <Button
+                  htmlType="button"
                   type="primary"
                   loading={saving}
                   disabled={!canDrop}
