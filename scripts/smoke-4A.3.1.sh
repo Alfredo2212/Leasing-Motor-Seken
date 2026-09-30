@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Smoke Phase 4A.3.1 — Reversal setoran + OTOR_REVERSAL + bukti teller_deposit_reversals
-# Prasyarat: docker compose up -d + backend mvn spring-boot:run (+ mapping Master Teller)
+# Smoke Phase 4A.3.1 — Reversal (legacy pointer) → pakai unified API V48
+# Happy-path lengkap + jurnal ada di scripts/smoke-4C.7.sh (dan reverse per sumber di 4C.1–4C.6).
 # Usage: ./scripts/smoke-4A.3.1.sh
-#
-# Runtime skip (no Docker): script tetap bisa dijalankan; checklist manual di akhir.
 
 set -euo pipefail
 
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 API_BASE="${API_BASE:-http://localhost:8080}"
 COOKIE_JAR="$(mktemp)"
 trap 'rm -f "$COOKIE_JAR"' EXIT
@@ -17,8 +16,11 @@ fail=0
 ok() { echo "  PASS — $1"; pass=$((pass + 1)); }
 ko() { echo "  FAIL — $1"; fail=$((fail + 1)); }
 
-echo "== Smoke 4A.3.1 — Reversal setoran + OTOR_REVERSAL =="
+echo "== Smoke 4A.3.1 — Reversal unified (lookup by kode) =="
 echo "API_BASE=$API_BASE"
+echo
+echo "Catatan: bukti di teller_reversals (txn_code=14). API lama /eligible + depositId sudah diganti."
+echo "  Untuk suite lengkap: ./scripts/smoke-4C.7.sh"
 echo
 
 echo "[0] Health + login"
@@ -27,17 +29,13 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk431_health.json;
   ko "Health (HTTP $health) — skip runtime jika no Docker/backend"
   echo
   echo "Checklist manual (runtime skip):"
-  echo "  [ ] GET /api/teller/reversal/eligible — hanya POSTED hari ini milik login, tanpa MENUNGGU/POSTED reverse"
-  echo "  [ ] POST /api/teller/reversal tanpa alasan → 400 'Alasan reversal wajib diisi'"
-  echo "  [ ] Dalam limit_reversal → POSTED + deposit REVERSED + saldo turun (boleh negatif) + mirror COA"
-  echo "  [ ] Limit kosong / overlimit tanpa assignee → 400 'Nominal melebihi limit reversal...'"
-  echo "  [ ] Overlimit + REMOTE → baris teller_deposit_reversals MENUNGGU_OTOR + otor OTOR_REVERSAL; saldo BELUM turun"
-  echo "  [ ] Inbox Setuju → deposit REVERSED + reversal POSTED + saldo turun"
-  echo "  [ ] Tolak → reversal DITOLAK; deposit tetap POSTED (bukti tetap ada)"
-  echo "  [ ] Revisi → reversal REVISI; boleh ajukan ulang"
-  echo "  [ ] Gate COA: tanpa mapping setoran metode asal → 'COA Belum diatur'"
-  echo "  [ ] FE /teller/reversal list + alasan + window otor; Inbox putusan OTOR_REVERSAL"
-  echo "  [ ] Keputusan 4A.3: bukti reversal selalu (sukses/tolak/revisi/menunggu)"
+  echo "  [ ] GET /api/teller/reversal/lookup?kode= — POSTED hari ini milik login, belum di-reverse"
+  echo "  [ ] POST /api/teller/reversal {kode,alasan} → POSTED txnCode=14 + sumber REVERSED + jurnal TELLER_REVERSAL"
+  echo "  [ ] Limit kosong / overlimit tanpa assignee → 400 pilih tukang otor (OTOR_REVERSAL)"
+  echo "  [ ] Overlimit REMOTE → teller_reversals MENUNGGU_OTOR; saldo belum berubah sampai Setuju"
+  echo "  [ ] Bukti 14 tidak bisa di-reversal lagi"
+  echo "  [ ] FE /teller/reversal lookup by kode"
+  echo "  [ ] Suite: scripts/smoke-4C.1.sh … smoke-4C.7.sh"
   echo
   echo "Hasil: $pass PASS / $fail FAIL (runtime skip)"
   exit 0
@@ -51,33 +49,29 @@ login_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -d '{"username":"admin","password":"Admin@123"}' || true)"
 [[ "$login_code" == "200" ]] && ok "Login SA" || ko "Login (HTTP $login_code)"
 
-echo "[1] GET eligible (menu TELLER_REVERSAL)"
+echo "[1] GET /eligible lama → 404/405"
 el_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk431_el.json -w "%{http_code}" \
   "$API_BASE/api/teller/reversal/eligible" || true)"
-if [[ "$el_code" == "200" ]]; then
-  ok "GET /api/teller/reversal/eligible → 200"
+if [[ "$el_code" == "404" || "$el_code" == "405" ]]; then
+  ok "Endpoint lama /eligible tidak tersedia (HTTP $el_code)"
 else
-  ko "Eligible (HTTP $el_code)"
+  ko "Endpoint lama /eligible unexpected (HTTP $el_code)"
 fi
 
-echo "[2] POST reverse tanpa depositId/alasan → 400"
+echo "[2] POST reverse tanpa kode/alasan → 400"
 bad="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk431_bad.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/teller/reversal" \
   -d '{}' || true)"
-if [[ "$bad" == "400" ]]; then
-  ok "POST kosong ditolak (HTTP 400)"
-else
-  ko "POST kosong (HTTP $bad)"
-fi
+[[ "$bad" == "400" ]] && ok "POST kosong ditolak (HTTP 400)" || ko "POST kosong (HTTP $bad)"
 
-echo "[3] POST reverse depositId invalid → 404"
+echo "[3] POST reverse kode invalid → 404/400"
 miss="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk431_miss.json -w "%{http_code}" \
   -H "Content-Type: application/json" \
   -X POST "$API_BASE/api/teller/reversal" \
-  -d '{"depositId":999999001,"alasan":"smoke"}' || true)"
-if [[ "$miss" == "404" ]] || [[ "$miss" == "400" ]]; then
-  ok "POST deposit invalid ditolak (HTTP $miss)"
+  -d '{"kode":"0000000000000000","alasan":"smoke"}' || true)"
+if [[ "$miss" == "404" || "$miss" == "400" ]]; then
+  ok "POST kode invalid ditolak (HTTP $miss)"
 else
   ko "POST invalid (HTTP $miss)"
 fi
@@ -88,7 +82,6 @@ kr_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk431_kr.json -w "
 [[ "$kr_code" == "200" ]] && ok "Kandidat OTOR_REVERSAL+nominal" || ko "OTOR_REVERSAL (HTTP $kr_code)"
 
 echo
-echo "Catatan happy-path: setoran POSTED hari ini + mapping Master Teller + limit_reversal,"
-echo "  lalu uji dalam-limit / overlimit REMOTE+Inbox Setuju / Tolak (bukti DITOLAK) — lihat checklist."
+echo "Happy-path reverse + jurnal: jalankan ./scripts/smoke-4C.7.sh (atau smoke-4C.sh)."
 echo "Hasil: $pass PASS / $fail FAIL"
 [[ "$fail" -eq 0 ]]
