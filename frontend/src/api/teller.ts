@@ -223,6 +223,77 @@ export async function listPenarikanBankOptions(): Promise<
   return (await response.json()) as { id: number; kode: string; nama: string }[]
 }
 
+export type TellerTransfer = {
+  id: number
+  loanContractIdSumber: number
+  loanContractIdTujuan: number
+  nomorRekeningSumber: string
+  nomorRekeningTujuan: string
+  nominal: number
+  keterangan: string
+  tanggalTransfer: string
+  status: string
+  coaTitipanId: number | null
+  saldoTitipanSumber: number | null
+  saldoTitipanTujuan: number | null
+  createdAt: string
+}
+
+export type TellerPemindahbukuanMutation = {
+  message: string
+  status: 'POSTED' | 'MENUNGGU_OTOR' | string
+  transfer: TellerTransfer | null
+  otorisasiRequest: TellerSetoranMutation['otorisasiRequest']
+}
+
+export async function lookupRekeningPemindahbukuan(
+  norek: string,
+): Promise<TellerRekeningLookup> {
+  const qs = new URLSearchParams({ norek })
+  const response = await fetch(`/api/teller/pemindahbukuan/lookup?${qs}`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal lookup rekening')
+  }
+  return body as unknown as TellerRekeningLookup
+}
+
+export async function listPemindahbukuanByLoan(
+  loanContractId: number,
+): Promise<TellerTransfer[]> {
+  const qs = new URLSearchParams({ loanContractId: String(loanContractId) })
+  const response = await fetch(`/api/teller/pemindahbukuan?${qs}`, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat histori pemindahbukuan')
+  }
+  return (await response.json()) as TellerTransfer[]
+}
+
+export async function createPemindahbukuan(payload: {
+  nomorRekeningSumber: string
+  nomorRekeningTujuan: string
+  nominal: number
+  keterangan: string
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}): Promise<TellerPemindahbukuanMutation> {
+  const response = await fetch('/api/teller/pemindahbukuan', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan pemindahbukuan')
+  }
+  return body as unknown as TellerPemindahbukuanMutation
+}
+
 export async function listReversalEligible(): Promise<TellerReversalEligible[]> {
   const response = await fetch('/api/teller/reversal/eligible', { credentials: 'include' })
   if (!response.ok) {

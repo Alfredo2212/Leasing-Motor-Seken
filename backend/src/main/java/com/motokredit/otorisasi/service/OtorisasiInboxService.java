@@ -28,6 +28,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
 import com.motokredit.teller.service.TellerPelunasanService;
+import com.motokredit.teller.service.TellerPemindahbukuanService;
 import com.motokredit.teller.service.TellerPenarikanService;
 import com.motokredit.teller.service.TellerReversalService;
 import com.motokredit.teller.service.TellerSetoranService;
@@ -59,6 +60,7 @@ public class OtorisasiInboxService {
   private final DroppingAktivasiHook aktivasiHook;
   private final TellerSetoranService tellerSetoranService;
   private final TellerPenarikanService tellerPenarikanService;
+  private final TellerPemindahbukuanService tellerPemindahbukuanService;
   private final TellerReversalService tellerReversalService;
   private final TellerPelunasanService tellerPelunasanService;
   private final ObjectMapper objectMapper;
@@ -75,6 +77,7 @@ public class OtorisasiInboxService {
       DroppingAktivasiHook aktivasiHook,
       TellerSetoranService tellerSetoranService,
       TellerPenarikanService tellerPenarikanService,
+      TellerPemindahbukuanService tellerPemindahbukuanService,
       TellerReversalService tellerReversalService,
       TellerPelunasanService tellerPelunasanService,
       ObjectMapper objectMapper) {
@@ -89,6 +92,7 @@ public class OtorisasiInboxService {
     this.aktivasiHook = aktivasiHook;
     this.tellerSetoranService = tellerSetoranService;
     this.tellerPenarikanService = tellerPenarikanService;
+    this.tellerPemindahbukuanService = tellerPemindahbukuanService;
     this.tellerReversalService = tellerReversalService;
     this.tellerPelunasanService = tellerPelunasanService;
     this.objectMapper = objectMapper;
@@ -202,6 +206,15 @@ public class OtorisasiInboxService {
             loan != null ? loan.getStatus() : null,
             null,
             withdrawal.nomorRekeningKredit());
+      }
+      if (LimitJenisCodes.PEMINDAHBUKUAN.equals(limitJenis)) {
+        var transfer = tellerPemindahbukuanService.applyOtorSetuju(req);
+        return new OtorisasiMutationResponse(
+            "Otorisasi pemindahbukuan disetujui. Transfer POSTED; saldo titipan diperbarui.",
+            toRequestResponse(req),
+            loan != null ? loan.getStatus() : null,
+            null,
+            transfer.nomorRekeningSumber());
       }
       if (!LimitJenisCodes.SETORAN.equals(limitJenis)) {
         throw new ApiException(

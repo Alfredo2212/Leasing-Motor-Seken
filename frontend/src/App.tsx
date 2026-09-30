@@ -37,6 +37,7 @@ import { UsersListPage } from './pages/setting/UsersListPage'
 import { StubPage } from './pages/StubPage'
 import { TellerSetoranPage } from './pages/TellerSetoranPage'
 import { TellerPenarikanPage } from './pages/TellerPenarikanPage'
+import { TellerPemindahbukuanPage } from './pages/TellerPemindahbukuanPage'
 import { TellerComingSoonPage } from './pages/TellerComingSoonPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
@@ -317,7 +318,7 @@ function App() {
                 path="/teller/pemindahbukuan"
                 element={
                   <RequireMenu>
-                    <TellerComingSoonPage title="Transaksi Pemindahbukuan" />
+                    <TellerPemindahbukuanPage />
                   </RequireMenu>
                 }
               />
