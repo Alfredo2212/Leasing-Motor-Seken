@@ -123,6 +123,55 @@ public class MasterTellerService {
     return row.getCoaDebitId();
   }
 
+  /** COA Kas Kasanah per user — mutasi Penerimaan/Pengembalian. */
+  @Transactional(readOnly = true)
+  public Long requireKasKasanahCoaId(Long userId) {
+    MasterTellerCoaMap row =
+        mapRepository
+            .findByUserIdAndMappingCode(userId, MasterTellerMappingCodes.KAS_KASANAH)
+            .orElse(null);
+    if (row == null || row.getCoaDebitId() == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    }
+    return row.getCoaDebitId();
+  }
+
+  /** Gate mutasi Kas Kasanah ↔ Kas Teller. */
+  @Transactional(readOnly = true)
+  public void requireCompleteForKasKasanah(Long userId) {
+    requireKasTellerCoaId(userId);
+    requireKasKasanahCoaId(userId);
+  }
+
+  /**
+   * Resolve pasangan jurnal Kas Kasanah.
+   * Penerimaan: Dr Kas Teller, Cr Kas Kasanah.
+   * Pengembalian: Dr Kas Kasanah, Cr Kas Teller.
+   * Return {@code [coaDebitId, coaCreditId]}.
+   */
+  @Transactional(readOnly = true)
+  public long[] resolveKasKasanahPair(Long userId, String jenis) {
+    requireCompleteForKasKasanah(userId);
+    Long kasTeller = requireKasTellerCoaId(userId);
+    Long kasKasanah = requireKasKasanahCoaId(userId);
+    String j = normalizeKasKasanahJenis(jenis);
+    if ("PENERIMAAN".equals(j)) {
+      return new long[] {kasTeller, kasKasanah};
+    }
+    return new long[] {kasKasanah, kasTeller};
+  }
+
+  public static String normalizeKasKasanahJenis(String jenis) {
+    if (jenis == null || jenis.isBlank()) {
+      throw new IllegalArgumentException("Jenis Kas Kasanah wajib (PENERIMAAN atau PENGEMBALIAN).");
+    }
+    String j = jenis.trim().toUpperCase();
+    if ("PENERIMAAN".equals(j) || "PENGEMBALIAN".equals(j)) {
+      return j;
+    }
+    throw new IllegalArgumentException("Jenis Kas Kasanah harus PENERIMAAN atau PENGEMBALIAN.");
+  }
+
   /**
    * Gate setoran: Titipan + Kas Teller wajib; Non Tunai tambahan L4 Setoran Non Tunai.
    * Return mapping Non Tunai (boleh null untuk jalur Tunai).

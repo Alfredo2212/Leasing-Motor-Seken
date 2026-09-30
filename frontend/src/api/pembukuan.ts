@@ -12,6 +12,7 @@ export type JournalEntry = {
   businessDate: string
   eventType: string
   keterangan: string | null
+  keteranganTeller: string | null
   sourceType: string | null
   sourceId: number | null
   loanContractId: number | null

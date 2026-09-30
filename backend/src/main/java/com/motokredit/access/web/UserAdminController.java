@@ -57,6 +57,7 @@ public class UserAdminController {
       Map.entry(MenuCodes.TELLER_PEMINDAHBUKUAN, "Teller / Transaksi Pemindahbukuan"),
       Map.entry(MenuCodes.TELLER_PENDAPATAN, "Teller / Transaksi Pendapatan"),
       Map.entry(MenuCodes.TELLER_BIAYA, "Teller / Transaksi Biaya"),
+      Map.entry(MenuCodes.TELLER_KAS_KASANAH, "Teller / Transaksi Kas Kasanah"),
       Map.entry(MenuCodes.TELLER_REVERSAL, "Teller / Reversal Transaksi"),
       Map.entry(MenuCodes.TELLER_PELUNASAN_DIPERCEPAT, "Teller / Pelunasan Dipercepat"),
       Map.entry(MenuCodes.NASABAH, "Proses Pinjam / Nasabah"),
@@ -244,6 +245,7 @@ public class UserAdminController {
             request == null ? null : request.limitPemindahbukuan(),
             request == null ? null : request.limitPendapatan(),
             request == null ? null : request.limitBiaya(),
+            request == null ? null : request.limitKasKasanah(),
             request == null ? null : request.limitReversal());
     UserDetailResponse updated = userAdminService.updateLimits(id, limits);
     return ResponseEntity.ok(new UserMutationResponse("Limit user berhasil diperbarui", updated));

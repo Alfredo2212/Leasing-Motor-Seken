@@ -81,6 +81,9 @@ function buildPrimaryMenu(
   if (can('TELLER_BIAYA')) {
     tellerChildren.push({ key: '/teller/biaya', label: 'Transaksi Biaya' })
   }
+  if (can('TELLER_KAS_KASANAH')) {
+    tellerChildren.push({ key: '/teller/kas-kasanah', label: 'Transaksi Kas Kasanah' })
+  }
   if (can('TELLER_REVERSAL')) {
     tellerChildren.push({ key: '/teller/reversal', label: 'Reversal Transaksi' })
   }

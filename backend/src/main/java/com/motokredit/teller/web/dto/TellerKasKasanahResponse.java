@@ -1,0 +1,17 @@
+package com.motokredit.teller.web.dto;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+public record TellerKasKasanahResponse(
+    Long id,
+    String jenis,
+    String txnCode,
+    BigDecimal nominal,
+    String keterangan,
+    LocalDate tanggalTransaksi,
+    String status,
+    Long coaDebitId,
+    Long coaCreditId,
+    Instant createdAt) {}

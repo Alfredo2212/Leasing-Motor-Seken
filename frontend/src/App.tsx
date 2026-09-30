@@ -40,6 +40,7 @@ import { TellerPenarikanPage } from './pages/TellerPenarikanPage'
 import { TellerPemindahbukuanPage } from './pages/TellerPemindahbukuanPage'
 import { TellerPendapatanPage } from './pages/TellerPendapatanPage'
 import { TellerBiayaPage } from './pages/TellerBiayaPage'
+import { TellerKasKasanahPage } from './pages/TellerKasKasanahPage'
 import { TellerReversalPage } from './pages/TellerReversalPage'
 import { TellerPelunasanPage } from './pages/TellerPelunasanPage'
 import { EodPage } from './pages/EodPage'
@@ -336,6 +337,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <TellerBiayaPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/teller/kas-kasanah"
+                element={
+                  <RequireMenu>
+                    <TellerKasKasanahPage />
                   </RequireMenu>
                 }
               />

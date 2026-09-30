@@ -10,6 +10,7 @@ public record JournalEntryResponse(
     LocalDate businessDate,
     String eventType,
     String keterangan,
+    String keteranganTeller,
     String sourceType,
     Long sourceId,
     Long loanContractId,

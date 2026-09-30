@@ -28,6 +28,7 @@ import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
 import com.motokredit.teller.service.TellerBiayaService;
+import com.motokredit.teller.service.TellerKasKasanahService;
 import com.motokredit.teller.service.TellerPelunasanService;
 import com.motokredit.teller.service.TellerPemindahbukuanService;
 import com.motokredit.teller.service.TellerPenarikanService;
@@ -65,6 +66,7 @@ public class OtorisasiInboxService {
   private final TellerPemindahbukuanService tellerPemindahbukuanService;
   private final TellerPendapatanService tellerPendapatanService;
   private final TellerBiayaService tellerBiayaService;
+  private final TellerKasKasanahService tellerKasKasanahService;
   private final TellerReversalService tellerReversalService;
   private final TellerPelunasanService tellerPelunasanService;
   private final ObjectMapper objectMapper;
@@ -84,6 +86,7 @@ public class OtorisasiInboxService {
       TellerPemindahbukuanService tellerPemindahbukuanService,
       TellerPendapatanService tellerPendapatanService,
       TellerBiayaService tellerBiayaService,
+      TellerKasKasanahService tellerKasKasanahService,
       TellerReversalService tellerReversalService,
       TellerPelunasanService tellerPelunasanService,
       ObjectMapper objectMapper) {
@@ -101,6 +104,7 @@ public class OtorisasiInboxService {
     this.tellerPemindahbukuanService = tellerPemindahbukuanService;
     this.tellerPendapatanService = tellerPendapatanService;
     this.tellerBiayaService = tellerBiayaService;
+    this.tellerKasKasanahService = tellerKasKasanahService;
     this.tellerReversalService = tellerReversalService;
     this.tellerPelunasanService = tellerPelunasanService;
     this.objectMapper = objectMapper;
@@ -241,6 +245,15 @@ public class OtorisasiInboxService {
             loan != null ? loan.getStatus() : null,
             null,
             expense.nomorRekeningKredit());
+      }
+      if (LimitJenisCodes.KAS_KASANAH.equals(limitJenis)) {
+        var movement = tellerKasKasanahService.applyOtorSetuju(req);
+        return new OtorisasiMutationResponse(
+            "Otorisasi Kas Kasanah disetujui. Transaksi POSTED.",
+            toRequestResponse(req),
+            loan != null ? loan.getStatus() : null,
+            null,
+            movement.jenis());
       }
       if (!LimitJenisCodes.SETORAN.equals(limitJenis)) {
         throw new ApiException(

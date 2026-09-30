@@ -44,13 +44,40 @@ public class JurnalService {
 
   /**
    * Post satu pasangan Dr/Cr seimbang. Skip jika {@code nominal} null atau ≤ 0. Mark COA
-   * used_flag.
+   * used_flag. {@code keterangan} = keterangan sistem; {@code keteranganTeller} opsional.
    */
   @Transactional
   public JournalEntry postPair(
       LocalDate businessDate,
       String eventType,
       String keterangan,
+      Long coaDebetId,
+      Long coaKreditId,
+      BigDecimal nominal,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId) {
+    return postPair(
+        businessDate,
+        eventType,
+        keterangan,
+        null,
+        coaDebetId,
+        coaKreditId,
+        nominal,
+        sourceType,
+        sourceId,
+        loanContractId,
+        eodRunId);
+  }
+
+  @Transactional
+  public JournalEntry postPair(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganTeller,
       Long coaDebetId,
       Long coaKreditId,
       BigDecimal nominal,
@@ -84,7 +111,8 @@ public class JurnalService {
     JournalEntry entry = new JournalEntry();
     entry.setBusinessDate(businessDate);
     entry.setEventType(eventType.trim());
-    entry.setKeterangan(keterangan);
+    entry.setKeterangan(keteranganSistem);
+    entry.setKeteranganTeller(keteranganTeller);
     entry.setSourceType(sourceType);
     entry.setSourceId(sourceId);
     entry.setLoanContractId(loanContractId);

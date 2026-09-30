@@ -8,6 +8,7 @@ public final class LimitJenisCodes {
   public static final String PEMINDAHBUKUAN = "PEMINDAHBUKUAN";
   public static final String PENDAPATAN = "PENDAPATAN";
   public static final String BIAYA = "BIAYA";
+  public static final String KAS_KASANAH = "KAS_KASANAH";
   public static final String REVERSAL = "REVERSAL";
 
   private LimitJenisCodes() {}
@@ -18,6 +19,7 @@ public final class LimitJenisCodes {
         || PEMINDAHBUKUAN.equals(code)
         || PENDAPATAN.equals(code)
         || BIAYA.equals(code)
+        || KAS_KASANAH.equals(code)
         || REVERSAL.equals(code);
   }
 }

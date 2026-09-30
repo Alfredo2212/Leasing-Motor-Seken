@@ -37,6 +37,7 @@ export function UserLimitPage() {
           limitPemindahbukuan: detail.limits?.limitPemindahbukuan ?? null,
           limitPendapatan: detail.limits?.limitPendapatan ?? null,
           limitBiaya: detail.limits?.limitBiaya ?? null,
+          limitKasKasanah: detail.limits?.limitKasKasanah ?? null,
           limitReversal: detail.limits?.limitReversal ?? null,
         })
       } catch (err) {
@@ -65,6 +66,7 @@ export function UserLimitPage() {
         limitPemindahbukuan: values.limitPemindahbukuan ?? null,
         limitPendapatan: values.limitPendapatan ?? null,
         limitBiaya: values.limitBiaya ?? null,
+        limitKasKasanah: values.limitKasKasanah ?? null,
         limitReversal: values.limitReversal ?? null,
       }
       const result = await updateUserLimits(editing.id, payload)
@@ -76,6 +78,7 @@ export function UserLimitPage() {
         limitPemindahbukuan: result.user.limits?.limitPemindahbukuan ?? null,
         limitPendapatan: result.user.limits?.limitPendapatan ?? null,
         limitBiaya: result.user.limits?.limitBiaya ?? null,
+        limitKasKasanah: result.user.limits?.limitKasKasanah ?? null,
         limitReversal: result.user.limits?.limitReversal ?? null,
       })
       if (me?.id === editing.id) {
@@ -125,6 +128,9 @@ export function UserLimitPage() {
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
           <Form.Item name="limitBiaya" label="Limit Biaya">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitKasKasanah" label="Limit Kas Kasanah">
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
           <Form.Item name="limitReversal" label="Limit Reversal">

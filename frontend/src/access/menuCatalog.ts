@@ -13,6 +13,7 @@ export type MenuCode =
   | 'TELLER_PEMINDAHBUKUAN'
   | 'TELLER_PENDAPATAN'
   | 'TELLER_BIAYA'
+  | 'TELLER_KAS_KASANAH'
   | 'TELLER_REVERSAL'
   | 'TELLER_PELUNASAN_DIPERCEPAT'
   | 'NASABAH'
@@ -67,6 +68,11 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'TELLER_PENDAPATAN', path: '/teller/pendapatan', label: 'Teller / Transaksi Pendapatan' },
   { code: 'TELLER_BIAYA', path: '/teller/biaya', label: 'Teller / Transaksi Biaya' },
+  {
+    code: 'TELLER_KAS_KASANAH',
+    path: '/teller/kas-kasanah',
+    label: 'Teller / Transaksi Kas Kasanah',
+  },
   { code: 'TELLER_REVERSAL', path: '/teller/reversal', label: 'Teller / Reversal Transaksi' },
   { code: 'TELLER_PELUNASAN_DIPERCEPAT', path: '/teller/pelunasan', label: 'Teller / Pelunasan Dipercepat' },
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Proses Pinjam / Nasabah' },
@@ -221,6 +227,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   }
   if (pathname === '/teller/biaya' || pathname.startsWith('/teller/biaya/')) {
     return 'TELLER_BIAYA'
+  }
+  if (pathname === '/teller/kas-kasanah' || pathname.startsWith('/teller/kas-kasanah/')) {
+    return 'TELLER_KAS_KASANAH'
   }
   if (pathname === '/teller/reversal' || pathname.startsWith('/teller/reversal/')) {
     return 'TELLER_REVERSAL'

@@ -38,7 +38,7 @@ const TAB_CODES: Record<Exclude<TellerTab, 'titipan-nasabah'>, string[]> = {
 const TAB_DESCRIPTIONS: Record<TellerTab, string> = {
   'titipan-nasabah':
     'COA Titipan Nasabah bersifat global (satu untuk semua). Dipakai otomatis pada Setoran, Penarikan, Pemindahbukuan, dan mutasi titipan pendapatan/biaya.',
-  kas: 'Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Kas↔Kasanah menyusul.',
+  kas: 'Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
   setoran:
     'Setoran Non Tunai: Debet induk L4 bank (anak dipilih di Teller). Tunai memakai Kas Teller; Kredit selalu Titipan Nasabah global.',
   penarikan:

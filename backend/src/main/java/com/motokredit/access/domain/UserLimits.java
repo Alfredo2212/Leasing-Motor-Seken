@@ -30,6 +30,9 @@ public class UserLimits {
   @Column(name = "limit_biaya", precision = 18, scale = 2)
   private BigDecimal limitBiaya;
 
+  @Column(name = "limit_kas_kasanah", precision = 18, scale = 2)
+  private BigDecimal limitKasKasanah;
+
   @Column(name = "limit_reversal", precision = 18, scale = 2)
   private BigDecimal limitReversal;
 
@@ -84,6 +87,14 @@ public class UserLimits {
 
   public void setLimitBiaya(BigDecimal limitBiaya) {
     this.limitBiaya = limitBiaya;
+  }
+
+  public BigDecimal getLimitKasKasanah() {
+    return limitKasKasanah;
+  }
+
+  public void setLimitKasKasanah(BigDecimal limitKasKasanah) {
+    this.limitKasKasanah = limitKasKasanah;
   }
 
   public BigDecimal getLimitReversal() {

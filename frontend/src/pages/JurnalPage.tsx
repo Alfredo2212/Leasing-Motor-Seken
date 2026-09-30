@@ -106,7 +106,13 @@ export function JurnalPage() {
           { title: 'ID', dataIndex: 'id', width: 72 },
           { title: 'Tanggal', dataIndex: 'businessDate', width: 110 },
           { title: 'Event', dataIndex: 'eventType', width: 180 },
-          { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },
+          { title: 'Keterangan sistem', dataIndex: 'keterangan', ellipsis: true },
+          {
+            title: 'Keterangan teller',
+            dataIndex: 'keteranganTeller',
+            ellipsis: true,
+            render: (v: string | null) => v ?? '—',
+          },
           {
             title: 'Kontrak',
             dataIndex: 'loanContractId',

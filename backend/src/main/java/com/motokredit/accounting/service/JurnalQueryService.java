@@ -84,6 +84,7 @@ public class JurnalQueryService {
               e.getBusinessDate(),
               e.getEventType(),
               e.getKeterangan(),
+              e.getKeteranganTeller(),
               e.getSourceType(),
               e.getSourceId(),
               e.getLoanContractId(),

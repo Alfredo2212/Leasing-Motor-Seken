@@ -8,4 +8,5 @@ public record UpdateLimitsRequest(
     BigDecimal limitPemindahbukuan,
     BigDecimal limitPendapatan,
     BigDecimal limitBiaya,
+    BigDecimal limitKasKasanah,
     BigDecimal limitReversal) {}

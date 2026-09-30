@@ -27,6 +27,7 @@ public final class MenuCodes {
   public static final String TELLER_PEMINDAHBUKUAN = "TELLER_PEMINDAHBUKUAN";
   public static final String TELLER_PENDAPATAN = "TELLER_PENDAPATAN";
   public static final String TELLER_BIAYA = "TELLER_BIAYA";
+  public static final String TELLER_KAS_KASANAH = "TELLER_KAS_KASANAH";
   public static final String TELLER_REVERSAL = "TELLER_REVERSAL";
   public static final String TELLER_PELUNASAN_DIPERCEPAT = "TELLER_PELUNASAN_DIPERCEPAT";
 
@@ -68,6 +69,7 @@ public final class MenuCodes {
       TELLER_PEMINDAHBUKUAN,
       TELLER_PENDAPATAN,
       TELLER_BIAYA,
+      TELLER_KAS_KASANAH,
       TELLER_REVERSAL,
       TELLER_PELUNASAN_DIPERCEPAT,
       NASABAH,

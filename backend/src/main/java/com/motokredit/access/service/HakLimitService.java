@@ -53,7 +53,7 @@ public class HakLimitService {
     return limitsRepository
         .findById(userId)
         .map(this::toDto)
-        .orElseGet(() -> new UserLimitsDto(null, null, null, null, null, null));
+        .orElseGet(() -> new UserLimitsDto(null, null, null, null, null, null, null));
   }
 
   @Transactional(readOnly = true)
@@ -66,6 +66,7 @@ public class HakLimitService {
       case LimitJenisCodes.PEMINDAHBUKUAN -> lim.limitPemindahbukuan();
       case LimitJenisCodes.PENDAPATAN -> lim.limitPendapatan();
       case LimitJenisCodes.BIAYA -> lim.limitBiaya();
+      case LimitJenisCodes.KAS_KASANAH -> lim.limitKasKasanah();
       case LimitJenisCodes.REVERSAL -> lim.limitReversal();
       default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis limit tidak dikenal: " + limitJenis);
     };
@@ -122,13 +123,14 @@ public class HakLimitService {
   public UserLimitsDto upsertLimits(Long userId, UserLimitsDto limits) {
     UserLimitsDto src =
         limits == null
-            ? new UserLimitsDto(null, null, null, null, null, null)
+            ? new UserLimitsDto(null, null, null, null, null, null, null)
             : limits;
     validateNonNegative(src.limitSetoran(), "Limit setoran");
     validateNonNegative(src.limitPenarikan(), "Limit penarikan");
     validateNonNegative(src.limitPemindahbukuan(), "Limit pemindahbukuan");
     validateNonNegative(src.limitPendapatan(), "Limit pendapatan");
     validateNonNegative(src.limitBiaya(), "Limit biaya");
+    validateNonNegative(src.limitKasKasanah(), "Limit Kas Kasanah");
     validateNonNegative(src.limitReversal(), "Limit reversal");
 
     UserLimits row = limitsRepository.findById(userId).orElseGet(() -> new UserLimits(userId));
@@ -137,6 +139,7 @@ public class HakLimitService {
     row.setLimitPemindahbukuan(src.limitPemindahbukuan());
     row.setLimitPendapatan(src.limitPendapatan());
     row.setLimitBiaya(src.limitBiaya());
+    row.setLimitKasKasanah(src.limitKasKasanah());
     row.setLimitReversal(src.limitReversal());
     row.touchUpdatedAt();
     return toDto(limitsRepository.save(row));
@@ -155,6 +158,7 @@ public class HakLimitService {
         row.getLimitPemindahbukuan(),
         row.getLimitPendapatan(),
         row.getLimitBiaya(),
+        row.getLimitKasKasanah(),
         row.getLimitReversal());
   }
 }

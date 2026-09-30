@@ -484,6 +484,56 @@ export async function createBiaya(payload: {
   return body as unknown as TellerBiayaMutation
 }
 
+export type TellerKasKasanah = {
+  id: number
+  jenis: string
+  txnCode: string
+  nominal: number
+  keterangan: string
+  tanggalTransaksi: string
+  status: string
+  coaDebitId: number | null
+  coaCreditId: number | null
+  createdAt: string
+}
+
+export type TellerKasKasanahMutation = {
+  message: string
+  status: 'POSTED' | 'MENUNGGU_OTOR' | string
+  movement: TellerKasKasanah | null
+  otorisasiRequest: TellerSetoranMutation['otorisasiRequest']
+}
+
+export async function listKasKasanahHistori(): Promise<TellerKasKasanah[]> {
+  const response = await fetch('/api/teller/kas-kasanah', { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat histori Kas Kasanah')
+  }
+  return (await response.json()) as TellerKasKasanah[]
+}
+
+export async function createKasKasanah(payload: {
+  jenis: 'PENERIMAAN' | 'PENGEMBALIAN'
+  nominal: number
+  keterangan: string
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}): Promise<TellerKasKasanahMutation> {
+  const response = await fetch('/api/teller/kas-kasanah', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan Kas Kasanah')
+  }
+  return body as unknown as TellerKasKasanahMutation
+}
+
 export async function listReversalEligible(): Promise<TellerReversalEligible[]> {
   const response = await fetch('/api/teller/reversal/eligible', { credentials: 'include' })
   if (!response.ok) {
