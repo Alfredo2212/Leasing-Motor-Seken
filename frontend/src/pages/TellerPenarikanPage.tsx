@@ -129,7 +129,7 @@ export function TellerPenarikanPage() {
       if (list.length === 0) {
         message.warning('Tidak ada tukang otor dengan limit mencukupi.')
       } else {
-        message.info('Nominal melebihi limit teller. Pilih tukang otor.')
+        message.info('Nominal melebihi limit transaksi. Pilih tukang otor.')
       }
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat kandidat otor')

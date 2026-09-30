@@ -30,7 +30,7 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk421_health.json;
   echo "  [ ] GET /api/otorisasi/kandidat?jenis=OTOR_TELLER&nominal=X — filter limit ≥ X"
   echo "  [ ] Kandidat limit < X tidak muncul; limit NULL tidak muncul"
   echo "  [ ] Dalam limit → POST /api/teller/setoran → POSTED + saldo naik"
-  echo "  [ ] Limit kosong / overlimit tanpa assignee → 400 'Nominal melebihi limit teller...'"
+  echo "  [ ] Limit kosong / overlimit tanpa assignee → 400 'Nominal melebihi limit transaksi...'"
   echo "  [ ] Overlimit + jalur REMOTE → MENUNGGU_OTOR; saldo TIDAK naik sampai Setuju"
   echo "  [ ] Inbox Setuju OTOR_TELLER → POSTED + saldo naik (replay snapshot)"
   echo "  [ ] Tolak → tidak posting"

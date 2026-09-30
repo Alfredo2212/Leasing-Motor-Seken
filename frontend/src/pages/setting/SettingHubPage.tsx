@@ -76,8 +76,8 @@ export function SettingHubPage() {
         {
           key: 'limit',
           path: '/setting/limit',
-          title: 'Limit Teller',
-          description: 'Atur batas nominal teller dan reversal per user sebelum wajib otorisasi.',
+          title: 'Limit Transaksi',
+          description: 'Atur batas nominal transaksi dan reversal per user sebelum wajib otorisasi.',
           icon: <WalletOutlined />,
           tone: 'teal' as const,
           visible: canUser,

@@ -96,10 +96,10 @@ export function UserLimitPage() {
       crumbs={[
         { label: 'Dashboard', to: '/' },
         { label: 'Setting', to: '/setting' },
-        { label: 'Limit Teller', to: '/setting/limit' },
+        { label: 'Limit Transaksi', to: '/setting/limit' },
         { label: editing?.username ?? '…' },
       ]}
-      title={editing ? `Limit Teller — ${editing.username}` : 'Limit Teller'}
+      title={editing ? `Limit Transaksi — ${editing.username}` : 'Limit Transaksi'}
       description="Kosong (null) = belum diisi — nominal transaksi jenis itu wajib otorisasi. Hak otor tetap OTOR_TELLER untuk semua jenis."
       icon={<WalletOutlined />}
       actions={

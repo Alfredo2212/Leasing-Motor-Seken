@@ -46,7 +46,7 @@ function buildPrimaryMenu(
     settingChildren.push({ key: '/setting/users', label: 'Pengguna & Akses' })
     settingChildren.push({ key: '/setting/menu', label: 'Aktifkan Menu' })
     settingChildren.push({ key: '/setting/hak', label: 'Hak Otorisasi' })
-    settingChildren.push({ key: '/setting/limit', label: 'Limit Teller' })
+    settingChildren.push({ key: '/setting/limit', label: 'Limit Transaksi' })
   }
   if (can('SETTING_PENOMORAN')) {
     settingChildren.push({ key: '/setting/penomoran', label: 'Penomoran' })
@@ -178,7 +178,7 @@ function buildPrimaryMenu(
     items.push({
       key: 'teller',
       icon: <DollarOutlined />,
-      label: 'Teller',
+      label: 'Transaksi',
       children: tellerChildren,
     })
   }

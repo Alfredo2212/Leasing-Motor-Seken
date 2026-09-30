@@ -199,7 +199,7 @@ public class TellerSetoranService {
     // Overlimit / limit kosong
     if (request.assigneeUserId() == null) {
       throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Nominal melebihi limit teller. Pilih tukang otor.");
+          HttpStatus.BAD_REQUEST, "Nominal melebihi limit transaksi. Pilih tukang otor.");
     }
 
     UserAccount assignee = requireKandidatAssignee(request.assigneeUserId(), nominal);

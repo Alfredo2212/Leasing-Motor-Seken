@@ -56,9 +56,9 @@ const SECTION_META: Record<
     icon: <SafetyCertificateOutlined />,
   },
   limit: {
-    title: 'Limit Teller',
-    description: 'Pilih user lalu atur batas nominal teller dan reversal.',
-    crumb: 'Limit Teller',
+    title: 'Limit Transaksi',
+    description: 'Pilih user lalu atur batas nominal transaksi dan reversal.',
+    crumb: 'Limit Transaksi',
     actionLabel: 'Atur Limit',
     listPath: '/setting/limit',
     editPath: (id) => `/setting/limit/${id}`,

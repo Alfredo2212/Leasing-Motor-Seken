@@ -183,7 +183,7 @@ export function UserProfilPage() {
           <div style={{ marginTop: 24, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <QuickLink to={`/setting/menu/${editing.id}`}>Aktifkan Menu</QuickLink>
             <QuickLink to={`/setting/hak/${editing.id}`}>Hak Otorisasi</QuickLink>
-            <QuickLink to={`/setting/limit/${editing.id}`}>Limit Teller</QuickLink>
+            <QuickLink to={`/setting/limit/${editing.id}`}>Limit Transaksi</QuickLink>
           </div>
         ) : null}
       </div>
