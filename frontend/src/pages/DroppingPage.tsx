@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Drawer, Form, Input, Select, Space, Table, Typography, message } from 'antd'
+import { App, Button, Drawer, Form, Input, Select, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKredit, type KreditListItem } from '../api/kredit'
 import {
@@ -19,8 +19,18 @@ type OtorForm = {
   password?: string
 }
 
+function isFormValidateError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err != null &&
+    'errorFields' in err &&
+    Array.isArray((err as { errorFields?: unknown }).errorFields)
+  )
+}
+
 /** Dropping — list draft + panel otor kompak (non-blocking) + preview jadwal. */
 export function DroppingPage() {
+  const { message, modal } = App.useApp()
   const [rows, setRows] = useState<KreditListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
@@ -28,6 +38,7 @@ export function DroppingPage() {
   const [loanRef, setLoanRef] = useState<string>('')
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [busy, setBusy] = useState(false)
+  const [openingOtorId, setOpeningOtorId] = useState<number | null>(null)
   const [form] = Form.useForm<OtorForm>()
   const [previewLoanId, setPreviewLoanId] = useState<number | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -54,10 +65,20 @@ export function DroppingPage() {
   }
 
   const openOtor = async (row: KreditListItem) => {
+    setOpeningOtorId(row.id)
     try {
       if (row.status === 'DRAFT_INPUT') {
         const pre = await droppingPreflight(row.id)
         setKandidat(pre.kandidat)
+        if (!pre.kandidat.length) {
+          modal.warning({
+            title: 'Belum ada tukang otor',
+            content:
+              'Tidak ada user ber-HAK DROPPING_KREDIT. Atur di Setting → Hak Otorisasi, lalu coba lagi.',
+            okText: 'Mengerti',
+          })
+          return
+        }
       } else {
         setKandidat(await listKandidatDropping())
       }
@@ -66,7 +87,20 @@ export function DroppingPage() {
       form.resetFields()
       setOtorOpen(true)
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Tidak bisa buka panel otor')
+      const text = err instanceof Error ? err.message : 'Tidak bisa buka panel otor'
+      const isPpka =
+        text.toLowerCase().includes('coa belum diatur') ||
+        text.toLowerCase().includes('ppka')
+      modal.error({
+        title: 'Tidak bisa ajukan dropping',
+        content: isPpka
+          ? `${text} Lengkapi mapping di Master → Master Kredit → Kolektabilitas, lalu coba lagi.`
+          : text,
+        okText: 'Mengerti',
+      })
+      message.error(text)
+    } finally {
+      setOpeningOtorId(null)
     }
   }
 
@@ -82,7 +116,11 @@ export function DroppingPage() {
       setOtorOpen(false)
       await load()
     } catch (err) {
-      if (err instanceof Error) message.error(err.message)
+      if (isFormValidateError(err)) {
+        message.warning('Pilih tukang otor terlebih dahulu.')
+        return
+      }
+      message.error(err instanceof Error ? err.message : 'Gagal minta otorisasi')
     } finally {
       setBusy(false)
     }
@@ -98,7 +136,11 @@ export function DroppingPage() {
       setOtorOpen(false)
       await load()
     } catch (err) {
-      if (err instanceof Error) message.error(err.message)
+      if (isFormValidateError(err)) {
+        message.warning('Lengkapi tukang otor dan password login assignee.')
+        return
+      }
+      message.error(err instanceof Error ? err.message : 'Gagal otorisasi langsung')
     } finally {
       setBusy(false)
     }
@@ -134,7 +176,12 @@ export function DroppingPage() {
             Detail / Preview
           </Button>
           {row.status === 'DRAFT_INPUT' && (
-            <Button size="small" type="primary" onClick={() => void openOtor(row)}>
+            <Button
+              size="small"
+              type="primary"
+              loading={openingOtorId === row.id}
+              onClick={() => void openOtor(row)}
+            >
               Ajukan Dropping
             </Button>
           )}
@@ -215,7 +262,7 @@ export function DroppingPage() {
               placeholder="User ber-HAK DROPPING_KREDIT"
             />
           </Form.Item>
-          <Button type="default" loading={busy} onClick={() => void onMinta()} block>
+          <Button htmlType="button" type="default" loading={busy} onClick={() => void onMinta()} block>
             Minta Otorisasi
           </Button>
           <Title level={5} style={{ marginTop: 16, marginBottom: 8 }}>
@@ -224,7 +271,13 @@ export function DroppingPage() {
           <Form.Item name="password" label="Password login assignee">
             <Input.Password />
           </Form.Item>
-          <Button type="primary" loading={busy} onClick={() => void onSetujuLangsung()} block>
+          <Button
+            htmlType="button"
+            type="primary"
+            loading={busy}
+            onClick={() => void onSetujuLangsung()}
+            block
+          >
             Setuju
           </Button>
         </Form>
