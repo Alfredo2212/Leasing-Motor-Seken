@@ -5,6 +5,7 @@ export type DebiturListItem = {
   namaLengkap: string
   nomorHandphone: string | null
   aktif: boolean
+  status: 'DRAFT' | 'COMPLETE' | string
   createdAt: string
 }
 
@@ -76,6 +77,7 @@ export type Debitur = CreateDebiturPayload & {
   cif: string
   jenisNasabah: string
   aktif: boolean
+  status: 'DRAFT' | 'COMPLETE' | string
   totalPenghasilan?: number
   totalPengeluaran?: number
   sisaPenghasilan?: number
@@ -92,6 +94,13 @@ export type Wilayah = {
   level: number
   parentId: number | null
   kodePos: string | null
+}
+
+export type CheckNikResult = {
+  available: boolean
+  message: string
+  conflictId: number | null
+  conflictCif: string | null
 }
 
 type MessageBody = { message?: string }
@@ -131,19 +140,32 @@ export async function lookupDebitur(params?: {
   return (await response.json()) as DebiturListItem[]
 }
 
+export async function checkNik(nik: string, excludeId?: number | null): Promise<CheckNikResult> {
+  const qs = new URLSearchParams({ nik })
+  if (excludeId != null) qs.set('excludeId', String(excludeId))
+  const response = await fetch(`/api/debitur/check-nik?${qs}`, { credentials: 'include' })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memeriksa NIK')
+  }
+  return (await response.json()) as CheckNikResult
+}
+
 export async function createDebitur(payload: {
   data: CreateDebiturPayload
   fotoNasabah?: File | null
   fotoKtp?: File | null
   fotoNpwp?: File | null
+  asDraft?: boolean
 }): Promise<{ message: string; debitur: Debitur }> {
+  const qs = payload.asDraft ? '?asDraft=true' : ''
   const form = new FormData()
   form.append('data', new Blob([JSON.stringify(payload.data)], { type: 'application/json' }))
   if (payload.fotoNasabah) form.append('fotoNasabah', payload.fotoNasabah)
   if (payload.fotoKtp) form.append('fotoKtp', payload.fotoKtp)
   if (payload.fotoNpwp) form.append('fotoNpwp', payload.fotoNpwp)
 
-  const response = await fetch('/api/debitur', {
+  const response = await fetch(`/api/debitur${qs}`, {
     method: 'POST',
     credentials: 'include',
     body: form,
@@ -175,8 +197,10 @@ export async function updateDebitur(
     fotoNasabah?: File | null
     fotoKtp?: File | null
     fotoNpwp?: File | null
+    asDraft?: boolean
   },
 ): Promise<{ message: string; debitur: Debitur }> {
+  const qs = payload.asDraft ? '?asDraft=true' : ''
   const hasFile = Boolean(payload.fotoNasabah || payload.fotoKtp || payload.fotoNpwp)
   if (hasFile) {
     const form = new FormData()
@@ -184,7 +208,7 @@ export async function updateDebitur(
     if (payload.fotoNasabah) form.append('fotoNasabah', payload.fotoNasabah)
     if (payload.fotoKtp) form.append('fotoKtp', payload.fotoKtp)
     if (payload.fotoNpwp) form.append('fotoNpwp', payload.fotoNpwp)
-    const response = await fetch(`/api/debitur/${id}`, {
+    const response = await fetch(`/api/debitur/${id}${qs}`, {
       method: 'PUT',
       credentials: 'include',
       body: form,
@@ -196,7 +220,7 @@ export async function updateDebitur(
     return body as { message: string; debitur: Debitur }
   }
 
-  const response = await fetch(`/api/debitur/${id}`, {
+  const response = await fetch(`/api/debitur/${id}${qs}`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },

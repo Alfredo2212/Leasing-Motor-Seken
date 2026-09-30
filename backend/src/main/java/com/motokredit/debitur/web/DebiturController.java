@@ -6,6 +6,7 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.service.DebiturService;
+import com.motokredit.debitur.web.dto.CheckNikResponse;
 import com.motokredit.debitur.web.dto.CreateDebiturRequest;
 import com.motokredit.debitur.web.dto.DebiturListItemResponse;
 import com.motokredit.debitur.web.dto.DebiturMutationResponse;
@@ -66,6 +67,16 @@ public class DebiturController {
     return ResponseEntity.ok(debiturService.lookup(q, aktifOnly));
   }
 
+  /** Cek NIK unik — dipanggil real-time dari form. Harus sebelum /{id}. */
+  @GetMapping("/check-nik")
+  public ResponseEntity<CheckNikResponse> checkNik(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam String nik,
+      @RequestParam(required = false) Long excludeId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
+    return ResponseEntity.ok(debiturService.checkNik(nik, excludeId));
+  }
+
   @GetMapping("/{id}")
   public ResponseEntity<DebiturResponse> get(
       @AuthenticationPrincipal AppUserDetails principal,
@@ -75,32 +86,41 @@ public class DebiturController {
     return ResponseEntity.ok(debiturService.get(id));
   }
 
-  /** Create tanpa file (smoke / API). */
+  /** Create tanpa file (smoke / API). {@code asDraft=true} → status DRAFT. */
   @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<DebiturMutationResponse> createJson(
       @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(defaultValue = "false") boolean asDraft,
       @RequestBody CreateDebiturRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
-    DebiturResponse created = debiturService.create(request, null, null, null);
+    DebiturResponse created = debiturService.create(request, null, null, null, asDraft);
+    String msg =
+        asDraft
+            ? "Draft nasabah disimpan. CIF: " + created.cif()
+            : "Debitur berhasil ditambahkan. CIF: " + created.cif();
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(new DebiturMutationResponse(
-            "Debitur berhasil ditambahkan. CIF: " + created.cif(), created));
+        .body(new DebiturMutationResponse(msg, created));
   }
 
   /** Create + upload foto (wizard UI). */
   @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<DebiturMutationResponse> createMultipart(
       @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(defaultValue = "false") boolean asDraft,
       @RequestPart("data") String dataJson,
       @RequestPart(value = "fotoNasabah", required = false) MultipartFile fotoNasabah,
       @RequestPart(value = "fotoKtp", required = false) MultipartFile fotoKtp,
       @RequestPart(value = "fotoNpwp", required = false) MultipartFile fotoNpwp) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
     CreateDebiturRequest request = parseCreate(dataJson);
-    DebiturResponse created = debiturService.create(request, fotoNasabah, fotoKtp, fotoNpwp);
+    DebiturResponse created =
+        debiturService.create(request, fotoNasabah, fotoKtp, fotoNpwp, asDraft);
+    String msg =
+        asDraft
+            ? "Draft nasabah disimpan. CIF: " + created.cif()
+            : "Debitur berhasil ditambahkan. CIF: " + created.cif();
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(new DebiturMutationResponse(
-            "Debitur berhasil ditambahkan. CIF: " + created.cif(), created));
+        .body(new DebiturMutationResponse(msg, created));
   }
 
   /** Update tanpa file. */
@@ -108,10 +128,12 @@ public class DebiturController {
   public ResponseEntity<DebiturMutationResponse> updateJson(
       @AuthenticationPrincipal AppUserDetails principal,
       @PathVariable Long id,
+      @RequestParam(defaultValue = "false") boolean asDraft,
       @RequestBody UpdateDebiturRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
-    DebiturResponse updated = debiturService.update(id, request, null, null, null);
-    return ResponseEntity.ok(new DebiturMutationResponse("Debitur berhasil diubah.", updated));
+    DebiturResponse updated = debiturService.update(id, request, null, null, null, asDraft);
+    String msg = asDraft ? "Draft nasabah diperbarui." : "Debitur berhasil diubah.";
+    return ResponseEntity.ok(new DebiturMutationResponse(msg, updated));
   }
 
   /** Update + ganti foto (opsional). */
@@ -119,14 +141,17 @@ public class DebiturController {
   public ResponseEntity<DebiturMutationResponse> updateMultipart(
       @AuthenticationPrincipal AppUserDetails principal,
       @PathVariable Long id,
+      @RequestParam(defaultValue = "false") boolean asDraft,
       @RequestPart("data") String dataJson,
       @RequestPart(value = "fotoNasabah", required = false) MultipartFile fotoNasabah,
       @RequestPart(value = "fotoKtp", required = false) MultipartFile fotoKtp,
       @RequestPart(value = "fotoNpwp", required = false) MultipartFile fotoNpwp) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
     UpdateDebiturRequest request = parseUpdate(dataJson);
-    DebiturResponse updated = debiturService.update(id, request, fotoNasabah, fotoKtp, fotoNpwp);
-    return ResponseEntity.ok(new DebiturMutationResponse("Debitur berhasil diubah.", updated));
+    DebiturResponse updated =
+        debiturService.update(id, request, fotoNasabah, fotoKtp, fotoNpwp, asDraft);
+    String msg = asDraft ? "Draft nasabah diperbarui." : "Debitur berhasil diubah.";
+    return ResponseEntity.ok(new DebiturMutationResponse(msg, updated));
   }
 
   /** Soft nonaktif / aktifkan kembali — data tetap di DB. */

@@ -24,6 +24,7 @@ public interface DebiturRepository extends JpaRepository<Debitur, Long> {
   @Query("""
       SELECT d FROM Debitur d
       WHERE (:aktifOnly = false OR d.aktif = true)
+        AND d.status = 'COMPLETE'
         AND (
           :qBlank = true
           OR LOWER(d.cif) LIKE LOWER(CONCAT('%', :q, '%'))

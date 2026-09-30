@@ -9,5 +9,6 @@ public record DebiturListItemResponse(
     String namaLengkap,
     String nomorHandphone,
     boolean aktif,
+    String status,
     Instant createdAt) {
 }

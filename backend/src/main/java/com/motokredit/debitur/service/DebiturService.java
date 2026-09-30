@@ -6,6 +6,7 @@ import com.motokredit.debitur.domain.DebiturKontakDarurat;
 import com.motokredit.debitur.domain.Wilayah;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.debitur.repo.WilayahRepository;
+import com.motokredit.debitur.web.dto.CheckNikResponse;
 import com.motokredit.debitur.web.dto.CreateDebiturRequest;
 import com.motokredit.debitur.web.dto.DebiturListItemResponse;
 import com.motokredit.debitur.web.dto.DebiturResponse;
@@ -67,6 +68,33 @@ public class DebiturService {
     return toResponse(d);
   }
 
+  /**
+   * Cek NIK unik real-time. {@code excludeId} untuk mode edit (abaikan diri sendiri).
+   */
+  @Transactional(readOnly = true)
+  public CheckNikResponse checkNik(String nikRaw, Long excludeId) {
+    String nik = blankToNull(nikRaw);
+    if (nik == null) {
+      return new CheckNikResponse(false, "NIK wajib diisi.", null, null);
+    }
+    if (!nik.matches("\\d{16}")) {
+      return new CheckNikResponse(false, "NIK harus 16 digit angka.", null, null);
+    }
+    var conflict =
+        excludeId == null
+            ? debiturRepository.findByNik(nik)
+            : debiturRepository.findByNikAndIdNot(nik, excludeId);
+    if (conflict.isPresent()) {
+      Debitur existing = conflict.get();
+      return new CheckNikResponse(
+          false,
+          "NIK sudah terdaftar dengan nomor CIF " + existing.getCif(),
+          existing.getId(),
+          existing.getCif());
+    }
+    return new CheckNikResponse(true, "NIK tersedia, belum terdaftar.", null, null);
+  }
+
   private DebiturListItemResponse toListItem(Debitur d) {
     return new DebiturListItemResponse(
         d.getId(),
@@ -75,6 +103,7 @@ public class DebiturService {
         d.getNamaLengkap(),
         d.getNomorHandphone(),
         d.isAktif(),
+        d.getStatus(),
         d.getCreatedAt());
   }
 
@@ -83,14 +112,22 @@ public class DebiturService {
       CreateDebiturRequest request,
       MultipartFile fotoNasabah,
       MultipartFile fotoKtp,
-      MultipartFile fotoNpwp) {
+      MultipartFile fotoNpwp,
+      boolean asDraft) {
     String nik = blankToNull(request.nik());
     String nama = blankToNull(request.namaLengkap());
     if (nik == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "NIK wajib diisi.");
     }
+    if (!nik.matches("\\d{16}")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "NIK harus 16 digit angka.");
+    }
     if (nama == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Nama lengkap wajib diisi.");
+      if (asDraft) {
+        nama = "Draft — " + nik;
+      } else {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Nama lengkap wajib diisi.");
+      }
     }
 
     debiturRepository.findByNik(nik).ifPresent(existing -> {
@@ -104,6 +141,7 @@ public class DebiturService {
     d.setCif(cif);
     d.setNik(nik);
     d.setNamaLengkap(nama);
+    d.setStatus(asDraft ? "DRAFT" : "COMPLETE");
     applyCreateFields(d, request);
 
     if (!d.isDomisiliBerbedaKtp()) {
@@ -126,7 +164,8 @@ public class DebiturService {
       UpdateDebiturRequest request,
       MultipartFile fotoNasabah,
       MultipartFile fotoKtp,
-      MultipartFile fotoNpwp) {
+      MultipartFile fotoNpwp,
+      boolean asDraft) {
     Debitur d = debiturRepository.findById(id)
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Debitur tidak ditemukan."));
 
@@ -135,8 +174,15 @@ public class DebiturService {
     if (nik == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "NIK wajib diisi.");
     }
+    if (!nik.matches("\\d{16}")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "NIK harus 16 digit angka.");
+    }
     if (nama == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Nama lengkap wajib diisi.");
+      if (asDraft) {
+        nama = "Draft — " + nik;
+      } else {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Nama lengkap wajib diisi.");
+      }
     }
 
     debiturRepository.findByNikAndIdNot(nik, id).ifPresent(existing -> {
@@ -147,6 +193,7 @@ public class DebiturService {
 
     d.setNik(nik);
     d.setNamaLengkap(nama);
+    d.setStatus(asDraft ? "DRAFT" : "COMPLETE");
     applyUpdateFields(d, request);
 
     if (!d.isDomisiliBerbedaKtp()) {
@@ -443,6 +490,7 @@ public class DebiturService {
         d.getFotoKtpPath(),
         d.getFotoNpwpPath(),
         d.isAktif(),
+        d.getStatus(),
         d.getCreatedAt(),
         kontak);
   }

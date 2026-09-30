@@ -69,6 +69,7 @@ public record DebiturResponse(
     String fotoKtpPath,
     String fotoNpwpPath,
     boolean aktif,
+    String status,
     Instant createdAt,
     List<KontakDaruratDto> kontakDarurat) {
 }

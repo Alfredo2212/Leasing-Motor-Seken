@@ -215,6 +215,10 @@ public class Debitur {
   @Column(nullable = false)
   private boolean aktif = true;
 
+  /** DRAFT = simpan partial wizard; COMPLETE = final. */
+  @Column(nullable = false, length = 16)
+  private String status = "COMPLETE";
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -695,6 +699,14 @@ public class Debitur {
 
   public void setAktif(boolean aktif) {
     this.aktif = aktif;
+  }
+
+  public String getStatus() {
+    return status;
+  }
+
+  public void setStatus(String status) {
+    this.status = status;
   }
 
   public Instant getCreatedAt() {
