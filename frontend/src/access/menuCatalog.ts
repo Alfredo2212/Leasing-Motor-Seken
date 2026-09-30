@@ -25,13 +25,16 @@ export type MenuCode =
   | 'OTORISASI_OUTBOX'
   | 'AGUNAN'
   | 'JADWAL'
-  | 'PEMBUKUAN_COA'
-  | 'PEMBUKUAN_EOD'
-  | 'PEMBUKUAN_JURNAL'
-  | 'PEMBUKUAN_GL'
-  | 'COLLECTION_JTO'
-  | 'COLLECTION_KOLEK'
-  | 'LAPORAN'
+  | 'LAPORAN_JURNAL'
+  | 'LAPORAN_BUKU_BESAR'
+  | 'LAPORAN_ANGSURAN'
+  | 'LAPORAN_NOMINATIF_KREDIT'
+  | 'LAPORAN_NASABAH'
+  | 'LAPORAN_AGUNAN'
+  | 'LAPORAN_TRANSAKSI_TELLER'
+  | 'LAPORAN_NERACA'
+  | 'LAPORAN_LABA_RUGI'
+  | 'EOD'
   | 'NOTIFIKASI'
   | 'BANTUAN'
   | 'LOG_AKTIVITAS'
@@ -104,13 +107,28 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'AGUNAN', path: '/proses/agunan', label: 'Proses Pinjam / Agunan' },
   { code: 'JADWAL', path: '/proses/jadwal', label: 'Proses Pinjam / Jadwal Angsuran' },
-  { code: 'PEMBUKUAN_COA', path: '/pembukuan/coa', label: 'Pembukuan / COA' },
-  { code: 'PEMBUKUAN_EOD', path: '/pembukuan/eod', label: 'Pembukuan / EOD' },
-  { code: 'PEMBUKUAN_JURNAL', path: '/pembukuan/jurnal', label: 'Pembukuan / Jurnal' },
-  { code: 'PEMBUKUAN_GL', path: '/pembukuan/gl', label: 'Pembukuan / GL' },
-  { code: 'COLLECTION_JTO', path: '/collection/jto', label: 'Collection / JTO' },
-  { code: 'COLLECTION_KOLEK', path: '/collection/kolek', label: 'Collection / Kolek' },
-  { code: 'LAPORAN', path: '/stub/laporan', label: 'Segera hadir / Laporan', stubName: 'laporan' },
+  { code: 'LAPORAN_JURNAL', path: '/pelaporan/jurnal', label: 'Pelaporan / Laporan Jurnal' },
+  {
+    code: 'LAPORAN_BUKU_BESAR',
+    path: '/pelaporan/buku-besar',
+    label: 'Pelaporan / Laporan Buku Besar',
+  },
+  { code: 'LAPORAN_ANGSURAN', path: '/pelaporan/angsuran', label: 'Pelaporan / Laporan Angsuran' },
+  {
+    code: 'LAPORAN_NOMINATIF_KREDIT',
+    path: '/pelaporan/nominatif-kredit',
+    label: 'Pelaporan / Laporan Nominatif Kredit',
+  },
+  { code: 'LAPORAN_NASABAH', path: '/pelaporan/nasabah', label: 'Pelaporan / Laporan Nasabah' },
+  { code: 'LAPORAN_AGUNAN', path: '/pelaporan/agunan', label: 'Pelaporan / Laporan Agunan' },
+  {
+    code: 'LAPORAN_TRANSAKSI_TELLER',
+    path: '/pelaporan/transaksi-teller',
+    label: 'Pelaporan / Laporan Transaksi Teller',
+  },
+  { code: 'LAPORAN_NERACA', path: '/pelaporan/neraca', label: 'Pelaporan / Laporan Neraca' },
+  { code: 'LAPORAN_LABA_RUGI', path: '/pelaporan/laba-rugi', label: 'Pelaporan / Laporan Laba Rugi' },
+  { code: 'EOD', path: '/eod', label: 'End of Day' },
   { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Segera hadir / Notifikasi', stubName: 'notifikasi' },
   { code: 'BANTUAN', path: '/stub/bantuan', label: 'Segera hadir / Bantuan', stubName: 'bantuan' },
   { code: 'LOG_AKTIVITAS', path: '/stub/log', label: 'Segera hadir / Log Aktivitas', stubName: 'log' },
@@ -209,17 +227,59 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   ) {
     return 'MASTER_KREDIT'
   }
+  // Alias path lama Pembukuan / Collection → Pelaporan / EOD
   if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {
-    return 'PEMBUKUAN_COA'
+    return 'MASTER_PEMBUKUAN'
   }
-  if (pathname === '/pembukuan/eod' || pathname.startsWith('/pembukuan/eod/')) {
-    return 'PEMBUKUAN_EOD'
+  if (pathname === '/pembukuan/eod' || pathname.startsWith('/pembukuan/eod/') || pathname === '/eod' || pathname.startsWith('/eod/')) {
+    return 'EOD'
   }
-  if (pathname === '/pembukuan/jurnal' || pathname.startsWith('/pembukuan/jurnal/')) {
-    return 'PEMBUKUAN_JURNAL'
+  if (
+    pathname === '/pembukuan/jurnal' ||
+    pathname.startsWith('/pembukuan/jurnal/') ||
+    pathname === '/pelaporan/jurnal' ||
+    pathname.startsWith('/pelaporan/jurnal/')
+  ) {
+    return 'LAPORAN_JURNAL'
   }
-  if (pathname === '/pembukuan/gl' || pathname.startsWith('/pembukuan/gl/')) {
-    return 'PEMBUKUAN_GL'
+  if (
+    pathname === '/pembukuan/gl' ||
+    pathname.startsWith('/pembukuan/gl/') ||
+    pathname === '/pelaporan/buku-besar' ||
+    pathname.startsWith('/pelaporan/buku-besar/')
+  ) {
+    return 'LAPORAN_BUKU_BESAR'
+  }
+  if (
+    pathname === '/collection/jto' ||
+    pathname.startsWith('/collection/jto/') ||
+    pathname === '/collection/kolek' ||
+    pathname.startsWith('/collection/kolek/') ||
+    pathname === '/pelaporan/angsuran' ||
+    pathname.startsWith('/pelaporan/angsuran/')
+  ) {
+    return 'LAPORAN_ANGSURAN'
+  }
+  if (pathname === '/pelaporan/nominatif-kredit' || pathname.startsWith('/pelaporan/nominatif-kredit/')) {
+    return 'LAPORAN_NOMINATIF_KREDIT'
+  }
+  if (pathname === '/pelaporan/nasabah' || pathname.startsWith('/pelaporan/nasabah/')) {
+    return 'LAPORAN_NASABAH'
+  }
+  if (pathname === '/pelaporan/agunan' || pathname.startsWith('/pelaporan/agunan/')) {
+    return 'LAPORAN_AGUNAN'
+  }
+  if (
+    pathname === '/pelaporan/transaksi-teller' ||
+    pathname.startsWith('/pelaporan/transaksi-teller/')
+  ) {
+    return 'LAPORAN_TRANSAKSI_TELLER'
+  }
+  if (pathname === '/pelaporan/neraca' || pathname.startsWith('/pelaporan/neraca/')) {
+    return 'LAPORAN_NERACA'
+  }
+  if (pathname === '/pelaporan/laba-rugi' || pathname.startsWith('/pelaporan/laba-rugi/')) {
+    return 'LAPORAN_LABA_RUGI'
   }
   if (pathname === '/proses/nasabah' || pathname.startsWith('/proses/nasabah/')) {
     return 'NASABAH'
@@ -273,12 +333,6 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   }
   if (pathname === '/transaksi/pelunasan' || pathname.startsWith('/transaksi/pelunasan/')) {
     return 'TRANSAKSI_PELUNASAN_DIPERCEPAT'
-  }
-  if (pathname === '/collection/jto' || pathname.startsWith('/collection/jto/')) {
-    return 'COLLECTION_JTO'
-  }
-  if (pathname === '/collection/kolek' || pathname.startsWith('/collection/kolek/')) {
-    return 'COLLECTION_KOLEK'
   }
   const direct = PATH_TO_MENU.get(pathname)
   if (direct) {

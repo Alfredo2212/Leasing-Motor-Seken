@@ -34,10 +34,10 @@ export function GlPage() {
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
-        Buku Besar (GL)
+        Laporan Buku Besar
       </Title>
       <Paragraph type="secondary">
-        Phase 6.3.1 — saldo berjalan per leaf. Cek neraca:{' '}
+        Saldo berjalan per leaf. Cek neraca:{' '}
         <Text strong>Σ Aset = Σ Kewajiban + Σ Modal efektif</Text> (Modal + Pendapatan − Beban).
       </Paragraph>
 

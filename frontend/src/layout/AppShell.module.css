@@ -77,7 +77,8 @@
 }
 
 .primaryMenu,
-.secondaryMenu {
+.secondaryMenu,
+.eodMenu {
   background: transparent !important;
   border: none !important;
   color: rgba(255, 255, 255, 0.82);
@@ -85,7 +86,8 @@
 
 .primaryMenu :global(.ant-menu-item),
 .primaryMenu :global(.ant-menu-submenu-title),
-.secondaryMenu :global(.ant-menu-item) {
+.secondaryMenu :global(.ant-menu-item),
+.eodMenu :global(.ant-menu-item) {
   margin-inline: 0 !important;
   width: 100% !important;
   border-radius: 10px !important;
@@ -99,6 +101,46 @@
 .secondaryMenu :global(.ant-menu-item:hover) {
   color: #fff !important;
   background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.eodMenuLabel {
+  color: #ff4d4f;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.eodMenu :global(.ant-menu-item) {
+  color: #ff4d4f !important;
+  background: rgba(255, 77, 79, 0.12) !important;
+  border: 1px solid rgba(255, 77, 79, 0.45) !important;
+}
+
+.eodMenu :global(.ant-menu-item .anticon) {
+  color: #ff4d4f !important;
+}
+
+.eodMenu :global(.ant-menu-item:hover) {
+  color: #fff !important;
+  background: rgba(255, 77, 79, 0.35) !important;
+  border-color: #ff4d4f !important;
+}
+
+.eodMenu :global(.ant-menu-item:hover .anticon),
+.eodMenu :global(.ant-menu-item:hover) .eodMenuLabel {
+  color: #fff !important;
+}
+
+.eodMenu :global(.ant-menu-item-selected) {
+  background: #cf1322 !important;
+  border-color: #ff7875 !important;
+  color: #fff !important;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(207, 19, 34, 0.45);
+}
+
+.eodMenu :global(.ant-menu-item-selected .anticon),
+.eodMenu :global(.ant-menu-item-selected) .eodMenuLabel {
+  color: #fff !important;
 }
 
 .primaryMenu :global(.ant-menu-item-selected) {

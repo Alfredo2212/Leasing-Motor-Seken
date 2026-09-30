@@ -41,11 +41,11 @@ export function JurnalPage() {
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
-        Jurnal
+        Laporan Jurnal
       </Title>
       <Paragraph type="secondary">
-        Phase 6.3.1 — daftar jurnal <Text strong>AUTO</Text> (tidak ada input manual). Filter
-        default = tanggal sistem.
+        Daftar jurnal <Text strong>AUTO</Text> (tidak ada input manual). Filter default = tanggal
+        sistem.
       </Paragraph>
 
       <Alert

@@ -36,7 +36,7 @@ function formatRp(n: number | null | undefined) {
   return n.toLocaleString('id-ID')
 }
 
-export function CollectionJtoPage() {
+export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) {
   const [rows, setRows] = useState<JtoListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -138,15 +138,24 @@ export function CollectionJtoPage() {
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Collection — JTO
-      </Title>
-      <Paragraph type="secondary">
-        Section 5.1.1: pantau angsuran jatuh tempo dari jadwal live (
-        <Text code>installment_schedules</Text>), bukan snapshot EOD. Default: kontrak{' '}
-        <Text strong>ACTIVE</Text>, <Text code>tgl_jto ≤ tanggal sistem</Text>, status bukan{' '}
-        <Text code>PAID</Text>. Label status waktu tidak ditampilkan.
-      </Paragraph>
+      {!embedded ? (
+        <>
+          <Title level={3} style={{ marginTop: 0 }}>
+            Collection — JTO
+          </Title>
+          <Paragraph type="secondary">
+            Section 5.1.1: pantau angsuran jatuh tempo dari jadwal live (
+            <Text code>installment_schedules</Text>), bukan snapshot EOD. Default: kontrak{' '}
+            <Text strong>ACTIVE</Text>, <Text code>tgl_jto ≤ tanggal sistem</Text>, status bukan{' '}
+            <Text code>PAID</Text>. Label status waktu tidak ditampilkan.
+          </Paragraph>
+        </>
+      ) : (
+        <Paragraph type="secondary" style={{ marginTop: 0 }}>
+          Angsuran jatuh tempo dari jadwal live. Default: kontrak <Text strong>ACTIVE</Text>,{' '}
+          <Text code>tgl_jto ≤ tanggal sistem</Text>, belum <Text code>PAID</Text>.
+        </Paragraph>
+      )}
 
       <Alert
         type="info"

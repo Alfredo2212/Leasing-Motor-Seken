@@ -50,8 +50,8 @@ import { TransaksiPelunasanPage } from './pages/TransaksiPelunasanPage'
 import { EodPage } from './pages/EodPage'
 import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
-import { CollectionJtoPage } from './pages/CollectionJtoPage'
-import { CollectionKolekPage } from './pages/CollectionKolekPage'
+import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
+import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
 
 /** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
 function RedirectTellerToTransaksi() {
@@ -236,8 +236,18 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route path="/pembukuan/eod" element={<Navigate to="/eod" replace />} />
+              <Route path="/pembukuan/jurnal" element={<Navigate to="/pelaporan/jurnal" replace />} />
+              <Route path="/pembukuan/gl" element={<Navigate to="/pelaporan/buku-besar" replace />} />
+              <Route path="/stub/jurnal" element={<Navigate to="/pelaporan/jurnal" replace />} />
+              <Route path="/stub/gl" element={<Navigate to="/pelaporan/buku-besar" replace />} />
+              <Route path="/collection/jto" element={<Navigate to="/pelaporan/angsuran" replace />} />
+              <Route path="/collection/kolek" element={<Navigate to="/pelaporan/angsuran" replace />} />
+              <Route path="/stub/jto" element={<Navigate to="/pelaporan/angsuran" replace />} />
+              <Route path="/stub/kolek" element={<Navigate to="/pelaporan/angsuran" replace />} />
+              <Route path="/stub/laporan" element={<Navigate to="/pelaporan/jurnal" replace />} />
               <Route
-                path="/pembukuan/eod"
+                path="/eod"
                 element={
                   <RequireMenu>
                     <EodPage />
@@ -245,41 +255,95 @@ function App() {
                 }
               />
               <Route
-                path="/pembukuan/jurnal"
+                path="/pelaporan/jurnal"
                 element={
                   <RequireMenu>
                     <JurnalPage />
                   </RequireMenu>
                 }
               />
-              <Route path="/stub/jurnal" element={<Navigate to="/pembukuan/jurnal" replace />} />
               <Route
-                path="/pembukuan/gl"
+                path="/pelaporan/buku-besar"
                 element={
                   <RequireMenu>
                     <GlPage />
                   </RequireMenu>
                 }
               />
-              <Route path="/stub/gl" element={<Navigate to="/pembukuan/gl" replace />} />
               <Route
-                path="/collection/jto"
+                path="/pelaporan/angsuran"
                 element={
                   <RequireMenu>
-                    <CollectionJtoPage />
+                    <LaporanAngsuranPage />
                   </RequireMenu>
                 }
               />
-              <Route path="/stub/jto" element={<Navigate to="/collection/jto" replace />} />
               <Route
-                path="/collection/kolek"
+                path="/pelaporan/nominatif-kredit"
                 element={
                   <RequireMenu>
-                    <CollectionKolekPage />
+                    <LaporanComingSoonPage
+                      title="Laporan Nominatif Kredit"
+                      description="Console semua rekening kredit; nanti bisa pilih satu untuk detail nominatif per nasabah."
+                    />
                   </RequireMenu>
                 }
               />
-              <Route path="/stub/kolek" element={<Navigate to="/collection/kolek" replace />} />
+              <Route
+                path="/pelaporan/nasabah"
+                element={
+                  <RequireMenu>
+                    <LaporanComingSoonPage
+                      title="Laporan Nasabah"
+                      description="Mutasi per nasabah dan ringkasan data nasabah."
+                    />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/agunan"
+                element={
+                  <RequireMenu>
+                    <LaporanComingSoonPage
+                      title="Laporan Agunan"
+                      description="Hanya agunan status complete; draft diabaikan."
+                    />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/transaksi-teller"
+                element={
+                  <RequireMenu>
+                    <LaporanComingSoonPage
+                      title="Laporan Transaksi Teller"
+                      description="Rekap transaksi teller / kasir per periode."
+                    />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/neraca"
+                element={
+                  <RequireMenu>
+                    <LaporanComingSoonPage
+                      title="Laporan Neraca"
+                      description="Laporan posisi keuangan (Aset = Kewajiban + Modal)."
+                    />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/laba-rugi"
+                element={
+                  <RequireMenu>
+                    <LaporanComingSoonPage
+                      title="Laporan Laba Rugi"
+                      description="Laporan pendapatan dan beban periode."
+                    />
+                  </RequireMenu>
+                }
+              />
               <Route
                 path="/proses/nasabah"
                 element={

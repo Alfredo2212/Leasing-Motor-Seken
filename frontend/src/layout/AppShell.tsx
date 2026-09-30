@@ -3,12 +3,11 @@ import {
   AuditOutlined,
   BarChartOutlined,
   BellOutlined,
-  BookOutlined,
+  CalendarOutlined,
   CameraOutlined,
   ClockCircleOutlined,
   DashboardOutlined,
   DollarOutlined,
-  FileSearchOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -113,15 +112,34 @@ function buildPrimaryMenu(
     otorisasiChildren.push({ key: '/otorisasi/outbox', label: 'Outbox Otorisasi' })
   }
 
-  const pembukuanChildren: MenuItem[] = []
-  if (can('PEMBUKUAN_COA')) pembukuanChildren.push({ key: '/pembukuan/coa', label: 'COA' })
-  if (can('PEMBUKUAN_EOD')) pembukuanChildren.push({ key: '/pembukuan/eod', label: 'EOD' })
-  if (can('PEMBUKUAN_JURNAL')) pembukuanChildren.push({ key: '/pembukuan/jurnal', label: 'Jurnal' })
-  if (can('PEMBUKUAN_GL')) pembukuanChildren.push({ key: '/pembukuan/gl', label: 'GL' })
-
-  const collectionChildren: MenuItem[] = []
-  if (can('COLLECTION_JTO')) collectionChildren.push({ key: '/collection/jto', label: 'JTO' })
-  if (can('COLLECTION_KOLEK')) collectionChildren.push({ key: '/collection/kolek', label: 'Kolek' })
+  const pelaporanChildren: MenuItem[] = []
+  if (can('LAPORAN_JURNAL')) {
+    pelaporanChildren.push({ key: '/pelaporan/jurnal', label: 'Laporan Jurnal' })
+  }
+  if (can('LAPORAN_BUKU_BESAR')) {
+    pelaporanChildren.push({ key: '/pelaporan/buku-besar', label: 'Laporan Buku Besar' })
+  }
+  if (can('LAPORAN_ANGSURAN')) {
+    pelaporanChildren.push({ key: '/pelaporan/angsuran', label: 'Laporan Angsuran' })
+  }
+  if (can('LAPORAN_NOMINATIF_KREDIT')) {
+    pelaporanChildren.push({ key: '/pelaporan/nominatif-kredit', label: 'Laporan Nominatif Kredit' })
+  }
+  if (can('LAPORAN_NASABAH')) {
+    pelaporanChildren.push({ key: '/pelaporan/nasabah', label: 'Laporan Nasabah' })
+  }
+  if (can('LAPORAN_AGUNAN')) {
+    pelaporanChildren.push({ key: '/pelaporan/agunan', label: 'Laporan Agunan' })
+  }
+  if (can('LAPORAN_TRANSAKSI_TELLER')) {
+    pelaporanChildren.push({ key: '/pelaporan/transaksi-teller', label: 'Laporan Transaksi Teller' })
+  }
+  if (can('LAPORAN_NERACA')) {
+    pelaporanChildren.push({ key: '/pelaporan/neraca', label: 'Laporan Neraca' })
+  }
+  if (can('LAPORAN_LABA_RUGI')) {
+    pelaporanChildren.push({ key: '/pelaporan/laba-rugi', label: 'Laporan Laba Rugi' })
+  }
 
   const items: MenuItem[] = [{ key: '/', icon: <DashboardOutlined />, label: 'Dashboard' }]
 
@@ -201,27 +219,12 @@ function buildPrimaryMenu(
       children: otorisasiChildren,
     })
   }
-  if (pembukuanChildren.length > 0) {
+  if (pelaporanChildren.length > 0) {
     items.push({
-      key: 'pembukuan',
-      icon: <BookOutlined />,
-      label: 'Pembukuan',
-      children: pembukuanChildren,
-    })
-  }
-  if (collectionChildren.length > 0) {
-    items.push({
-      key: 'collection',
-      icon: <FileSearchOutlined />,
-      label: 'Collection',
-      children: collectionChildren,
-    })
-  }
-  if (can('LAPORAN')) {
-    items.push({
-      key: '/stub/laporan',
+      key: 'pelaporan',
       icon: <BarChartOutlined />,
-      label: 'Laporan',
+      label: 'Pelaporan',
+      children: pelaporanChildren,
     })
   }
 
@@ -262,6 +265,20 @@ function buildSecondaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[
   return items
 }
 
+function buildEodMenu(menus: string[] | undefined, sa: boolean): MenuItem[] {
+  if (!hasMenu(menus, 'EOD', sa)) {
+    return []
+  }
+  return [
+    {
+      key: '/eod',
+      icon: <CalendarOutlined />,
+      label: <span className={styles.eodMenuLabel}>End of Day</span>,
+      className: styles.eodMenuItem,
+    },
+  ]
+}
+
 function MotifMotor() {
   return (
     <svg className={styles.siderFootMotif} viewBox="0 0 120 70" fill="none" aria-hidden>
@@ -297,6 +314,10 @@ export function AppShell() {
   )
   const secondaryItems = useMemo(
     () => buildSecondaryMenu(user?.menus, Boolean(user?.sa)),
+    [user?.menus, user?.sa],
+  )
+  const eodItems = useMemo(
+    () => buildEodMenu(user?.menus, Boolean(user?.sa)),
     [user?.menus, user?.sa],
   )
 
@@ -344,6 +365,9 @@ export function AppShell() {
     if (path.startsWith('/otorisasi/outbox')) {
       return '/otorisasi/outbox'
     }
+    if (path === '/eod' || path.startsWith('/eod/')) {
+      return '/eod'
+    }
     return path
   }, [location.pathname])
 
@@ -353,8 +377,7 @@ export function AppShell() {
     if (location.pathname.startsWith('/transaksi')) return ['transaksi']
     if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
     if (location.pathname.startsWith('/otorisasi')) return ['otorisasi']
-    if (location.pathname.startsWith('/pembukuan')) return ['pembukuan']
-    if (location.pathname.startsWith('/collection')) return ['collection']
+    if (location.pathname.startsWith('/pelaporan')) return ['pelaporan']
     return [] as string[]
   }, [location.pathname])
 
@@ -456,6 +479,20 @@ export function AppShell() {
                 mode="inline"
                 selectedKeys={[selectedKey]}
                 items={secondaryItems}
+                onClick={onMenuClick}
+                inlineCollapsed={collapsed}
+              />
+            </>
+          ) : null}
+          {eodItems.length > 0 ? (
+            <>
+              <div className={styles.menuSpacer} />
+              <Menu
+                className={styles.eodMenu}
+                theme="dark"
+                mode="inline"
+                selectedKeys={[selectedKey]}
+                items={eodItems}
                 onClick={onMenuClick}
                 inlineCollapsed={collapsed}
               />

@@ -30,7 +30,7 @@ public class EodController {
   @GetMapping("/status")
   public ResponseEntity<EodStatusResponse> status(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_EOD);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.EOD);
     return ResponseEntity.ok(eodService.status());
   }
 
@@ -38,7 +38,7 @@ public class EodController {
   public ResponseEntity<EodMutationResponse> run(
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestBody(required = false) RunEodRequest request) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_EOD);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.EOD);
     boolean simulateFailure = request != null && Boolean.TRUE.equals(request.simulateFailure());
     return ResponseEntity.ok(eodService.run(principal.getUser(), simulateFailure));
   }

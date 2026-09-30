@@ -32,7 +32,7 @@ function formatRp(n: number | null | undefined) {
   return n.toLocaleString('id-ID')
 }
 
-export function CollectionKolekPage() {
+export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }) {
   const [rows, setRows] = useState<KolekListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -126,14 +126,23 @@ export function CollectionKolekPage() {
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Collection — Kolek
-      </Title>
-      <Paragraph type="secondary">
-        Section 5.1.2: tampilan <Text strong>per kontrak</Text> (blueprint §5.9). KOL ={' '}
-        <Text code>kol_saat_ini</Text> (band dari MAX hari tunggak di EOD). Default: kontrak{' '}
-        <Text strong>ACTIVE</Text>. Drill-down jadwal menyusul.
-      </Paragraph>
+      {!embedded ? (
+        <>
+          <Title level={3} style={{ marginTop: 0 }}>
+            Collection — Kolek
+          </Title>
+          <Paragraph type="secondary">
+            Section 5.1.2: tampilan <Text strong>per kontrak</Text> (blueprint §5.9). KOL ={' '}
+            <Text code>kol_saat_ini</Text> (band dari MAX hari tunggak di EOD). Default: kontrak{' '}
+            <Text strong>ACTIVE</Text>. Drill-down jadwal menyusul.
+          </Paragraph>
+        </>
+      ) : (
+        <Paragraph type="secondary" style={{ marginTop: 0 }}>
+          Tampilan <Text strong>per kontrak</Text>. KOL dari <Text code>kol_saat_ini</Text> (band
+          hari tunggak EOD). Default: kontrak <Text strong>ACTIVE</Text>.
+        </Paragraph>
+      )}
 
       <Alert
         type="info"

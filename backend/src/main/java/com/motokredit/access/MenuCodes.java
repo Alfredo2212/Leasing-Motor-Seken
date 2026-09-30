@@ -44,18 +44,46 @@ public final class MenuCodes {
   public static final String AGUNAN = "AGUNAN";
   public static final String JADWAL = "JADWAL";
 
+  public static final String LAPORAN_JURNAL = "LAPORAN_JURNAL";
+  public static final String LAPORAN_BUKU_BESAR = "LAPORAN_BUKU_BESAR";
+  public static final String LAPORAN_ANGSURAN = "LAPORAN_ANGSURAN";
+  public static final String LAPORAN_NOMINATIF_KREDIT = "LAPORAN_NOMINATIF_KREDIT";
+  public static final String LAPORAN_NASABAH = "LAPORAN_NASABAH";
+  public static final String LAPORAN_AGUNAN = "LAPORAN_AGUNAN";
+  public static final String LAPORAN_TRANSAKSI_TELLER = "LAPORAN_TRANSAKSI_TELLER";
+  public static final String LAPORAN_NERACA = "LAPORAN_NERACA";
+  public static final String LAPORAN_LABA_RUGI = "LAPORAN_LABA_RUGI";
+
+  /** End of Day — menu khusus di luar parent Pelaporan. */
+  public static final String EOD = "EOD";
+
+  /** @deprecated diganti LAPORAN_* / EOD — masih dibaca untuk migrasi. */
+  @Deprecated
   public static final String PEMBUKUAN_COA = "PEMBUKUAN_COA";
+  /** @deprecated diganti {@link #EOD}. */
+  @Deprecated
   public static final String PEMBUKUAN_EOD = "PEMBUKUAN_EOD";
+  /** @deprecated diganti {@link #LAPORAN_JURNAL}. */
+  @Deprecated
   public static final String PEMBUKUAN_JURNAL = "PEMBUKUAN_JURNAL";
+  /** @deprecated diganti {@link #LAPORAN_BUKU_BESAR}. */
+  @Deprecated
   public static final String PEMBUKUAN_GL = "PEMBUKUAN_GL";
 
+  /** @deprecated diganti {@link #LAPORAN_ANGSURAN}. */
+  @Deprecated
   public static final String COLLECTION_JTO = "COLLECTION_JTO";
+  /** @deprecated diganti {@link #LAPORAN_ANGSURAN}. */
+  @Deprecated
   public static final String COLLECTION_KOLEK = "COLLECTION_KOLEK";
   /** @deprecated PTP dibatalkan — bayar via Transaksi; tidak lagi di ASSIGNABLE. */
   @Deprecated
   public static final String COLLECTION_PTP = "COLLECTION_PTP";
 
+  /** @deprecated diganti menu Pelaporan granular. */
+  @Deprecated
   public static final String LAPORAN = "LAPORAN";
+
   public static final String NOTIFIKASI = "NOTIFIKASI";
   public static final String BANTUAN = "BANTUAN";
   public static final String LOG_AKTIVITAS = "LOG_AKTIVITAS";
@@ -87,13 +115,16 @@ public final class MenuCodes {
       OTORISASI_OUTBOX,
       AGUNAN,
       JADWAL,
-      PEMBUKUAN_COA,
-      PEMBUKUAN_EOD,
-      PEMBUKUAN_JURNAL,
-      PEMBUKUAN_GL,
-      COLLECTION_JTO,
-      COLLECTION_KOLEK,
-      LAPORAN,
+      LAPORAN_JURNAL,
+      LAPORAN_BUKU_BESAR,
+      LAPORAN_ANGSURAN,
+      LAPORAN_NOMINATIF_KREDIT,
+      LAPORAN_NASABAH,
+      LAPORAN_AGUNAN,
+      LAPORAN_TRANSAKSI_TELLER,
+      LAPORAN_NERACA,
+      LAPORAN_LABA_RUGI,
+      EOD,
       NOTIFIKASI,
       BANTUAN,
       LOG_AKTIVITAS);

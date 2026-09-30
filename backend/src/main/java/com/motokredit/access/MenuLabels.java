@@ -5,47 +5,50 @@ import java.util.Map;
 /** Label tampilan menu (Bahasa Indonesia) — terpisah dari menu_code penyimpanan. */
 public final class MenuLabels {
 
-  private static final Map<String, String> LABELS = Map.ofEntries(
-      Map.entry(MenuCodes.SETTING_USER, "Setting / Pengguna & Akses"),
-      Map.entry(MenuCodes.SETTING_MENU, "Setting / Aktifkan Menu"),
-      Map.entry(MenuCodes.SETTING_HAK, "Setting / Hak Otorisasi"),
-      Map.entry(MenuCodes.SETTING_LIMIT_USER, "Setting / Limit Transaksi"),
-      Map.entry(MenuCodes.SETTING_PENOMORAN, "Setting / Penomoran"),
-      Map.entry(MenuCodes.MASTER_OPERASIONAL, "Master / Master Operasional"),
-      Map.entry(MenuCodes.MASTER_PEMBUKUAN, "Master / Master Pembukuan"),
-      Map.entry(MenuCodes.MASTER_TRANSAKSI, "Master / Master Transaksi"),
-      Map.entry(MenuCodes.MASTER_KREDIT, "Master / Master Kredit"),
-      Map.entry(MenuCodes.TRANSAKSI_SETORAN, "Transaksi / Transaksi Setoran"),
-      Map.entry(MenuCodes.TRANSAKSI_PENARIKAN, "Transaksi / Transaksi Penarikan"),
-      Map.entry(MenuCodes.TRANSAKSI_PEMINDAHBUKUAN, "Transaksi / Transaksi Pemindahbukuan"),
-      Map.entry(MenuCodes.TRANSAKSI_PENDAPATAN, "Transaksi / Transaksi Pendapatan"),
-      Map.entry(MenuCodes.TRANSAKSI_BIAYA, "Transaksi / Transaksi Biaya"),
-      Map.entry(MenuCodes.TRANSAKSI_KAS_KASANAH, "Transaksi / Transaksi Kas Kasanah"),
-      Map.entry(MenuCodes.TRANSAKSI_LEDGER_LOKAL, "Transaksi / Transaksi Ledger Lokal"),
-      Map.entry(MenuCodes.TRANSAKSI_REVERSAL, "Transaksi / Reversal Transaksi"),
-      Map.entry(MenuCodes.TRANSAKSI_PELUNASAN_DIPERCEPAT, "Transaksi / Pelunasan Dipercepat"),
-      Map.entry(MenuCodes.NASABAH, "Proses Pinjam / Nasabah"),
-      Map.entry(MenuCodes.KREDIT, "Proses Pinjam / Kredit"),
-      Map.entry(MenuCodes.DROPPING, "Proses Pinjam / Dropping"),
-      Map.entry(MenuCodes.OTORISASI_INBOX, "Otorisasi / Inbox Otorisasi"),
-      Map.entry(MenuCodes.OTORISASI_OUTBOX, "Otorisasi / Outbox Otorisasi"),
-      Map.entry(MenuCodes.AGUNAN, "Proses Pinjam / Agunan"),
-      Map.entry(MenuCodes.JADWAL, "Proses Pinjam / Jadwal Angsuran"),
-      Map.entry(MenuCodes.PEMBUKUAN_COA, "Pembukuan / COA"),
-      Map.entry(MenuCodes.PEMBUKUAN_EOD, "Pembukuan / EOD"),
-      Map.entry(MenuCodes.PEMBUKUAN_JURNAL, "Pembukuan / Jurnal"),
-      Map.entry(MenuCodes.PEMBUKUAN_GL, "Pembukuan / GL"),
-      Map.entry(MenuCodes.COLLECTION_JTO, "Collection / JTO"),
-      Map.entry(MenuCodes.COLLECTION_KOLEK, "Collection / Kolek"),
-      Map.entry(MenuCodes.LAPORAN, "Segera hadir / Laporan"),
-      Map.entry(MenuCodes.NOTIFIKASI, "Segera hadir / Notifikasi"),
-      Map.entry(MenuCodes.BANTUAN, "Segera hadir / Bantuan"),
-      Map.entry(MenuCodes.LOG_AKTIVITAS, "Segera hadir / Log Aktivitas"));
+  private static final Map<String, String> LABELS =
+      Map.ofEntries(
+          Map.entry(MenuCodes.SETTING_USER, "Setting / Pengguna & Akses"),
+          Map.entry(MenuCodes.SETTING_MENU, "Setting / Aktifkan Menu"),
+          Map.entry(MenuCodes.SETTING_HAK, "Setting / Hak Otorisasi"),
+          Map.entry(MenuCodes.SETTING_LIMIT_USER, "Setting / Limit Transaksi"),
+          Map.entry(MenuCodes.SETTING_PENOMORAN, "Setting / Penomoran"),
+          Map.entry(MenuCodes.MASTER_OPERASIONAL, "Master / Master Operasional"),
+          Map.entry(MenuCodes.MASTER_PEMBUKUAN, "Master / Master Pembukuan"),
+          Map.entry(MenuCodes.MASTER_TRANSAKSI, "Master / Master Transaksi"),
+          Map.entry(MenuCodes.MASTER_KREDIT, "Master / Master Kredit"),
+          Map.entry(MenuCodes.TRANSAKSI_SETORAN, "Transaksi / Transaksi Setoran"),
+          Map.entry(MenuCodes.TRANSAKSI_PENARIKAN, "Transaksi / Transaksi Penarikan"),
+          Map.entry(MenuCodes.TRANSAKSI_PEMINDAHBUKUAN, "Transaksi / Transaksi Pemindahbukuan"),
+          Map.entry(MenuCodes.TRANSAKSI_PENDAPATAN, "Transaksi / Transaksi Pendapatan"),
+          Map.entry(MenuCodes.TRANSAKSI_BIAYA, "Transaksi / Transaksi Biaya"),
+          Map.entry(MenuCodes.TRANSAKSI_KAS_KASANAH, "Transaksi / Transaksi Kas Kasanah"),
+          Map.entry(MenuCodes.TRANSAKSI_LEDGER_LOKAL, "Transaksi / Transaksi Ledger Lokal"),
+          Map.entry(MenuCodes.TRANSAKSI_REVERSAL, "Transaksi / Reversal Transaksi"),
+          Map.entry(MenuCodes.TRANSAKSI_PELUNASAN_DIPERCEPAT, "Transaksi / Pelunasan Dipercepat"),
+          Map.entry(MenuCodes.NASABAH, "Proses Pinjam / Nasabah"),
+          Map.entry(MenuCodes.KREDIT, "Proses Pinjam / Kredit"),
+          Map.entry(MenuCodes.DROPPING, "Proses Pinjam / Dropping"),
+          Map.entry(MenuCodes.OTORISASI_INBOX, "Otorisasi / Inbox Otorisasi"),
+          Map.entry(MenuCodes.OTORISASI_OUTBOX, "Otorisasi / Outbox Otorisasi"),
+          Map.entry(MenuCodes.AGUNAN, "Proses Pinjam / Agunan"),
+          Map.entry(MenuCodes.JADWAL, "Proses Pinjam / Jadwal Angsuran"),
+          Map.entry(MenuCodes.LAPORAN_JURNAL, "Pelaporan / Laporan Jurnal"),
+          Map.entry(MenuCodes.LAPORAN_BUKU_BESAR, "Pelaporan / Laporan Buku Besar"),
+          Map.entry(MenuCodes.LAPORAN_ANGSURAN, "Pelaporan / Laporan Angsuran"),
+          Map.entry(MenuCodes.LAPORAN_NOMINATIF_KREDIT, "Pelaporan / Laporan Nominatif Kredit"),
+          Map.entry(MenuCodes.LAPORAN_NASABAH, "Pelaporan / Laporan Nasabah"),
+          Map.entry(MenuCodes.LAPORAN_AGUNAN, "Pelaporan / Laporan Agunan"),
+          Map.entry(MenuCodes.LAPORAN_TRANSAKSI_TELLER, "Pelaporan / Laporan Transaksi Teller"),
+          Map.entry(MenuCodes.LAPORAN_NERACA, "Pelaporan / Laporan Neraca"),
+          Map.entry(MenuCodes.LAPORAN_LABA_RUGI, "Pelaporan / Laporan Laba Rugi"),
+          Map.entry(MenuCodes.EOD, "End of Day"),
+          Map.entry(MenuCodes.NOTIFIKASI, "Segera hadir / Notifikasi"),
+          Map.entry(MenuCodes.BANTUAN, "Segera hadir / Bantuan"),
+          Map.entry(MenuCodes.LOG_AKTIVITAS, "Segera hadir / Log Aktivitas"));
 
   private MenuLabels() {
   }
 
-  /** Label UI; fallback ke kode jika belum terdaftar. */
   public static String labelOf(String menuCode) {
     if (menuCode == null || menuCode.isBlank()) {
       return "";

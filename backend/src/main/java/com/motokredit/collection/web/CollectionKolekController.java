@@ -30,7 +30,7 @@ public class CollectionKolekController {
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestParam(required = false) Short kol,
       @RequestParam(required = false) Integer minHariTunggak) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.COLLECTION_KOLEK);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_ANGSURAN);
     return ResponseEntity.ok(collectionKolekService.list(kol, minHariTunggak));
   }
 }

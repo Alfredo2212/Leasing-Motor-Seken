@@ -41,26 +41,27 @@ public class PembukuanController {
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_JURNAL);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_JURNAL);
     return ResponseEntity.ok(jurnalQueryService.list(from, to));
   }
 
   @GetMapping("/gl")
   public ResponseEntity<List<GlRowResponse>> listGl(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_GL);
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_BUKU_BESAR);
     return ResponseEntity.ok(neracaService.listGlLeaves());
   }
 
   @GetMapping("/neraca")
   public ResponseEntity<NeracaCheckResponse> neraca(
       @AuthenticationPrincipal AppUserDetails principal) {
-    // EOD / GL / Jurnal boleh lihat — pakai EOD menu (cek di halaman EOD) atau GL
+    // EOD / Buku Besar / Jurnal / laporan neraca boleh lihat
     menuAccessService.requireAnyMenu(
         principal.getUser(),
-        MenuCodes.PEMBUKUAN_EOD,
-        MenuCodes.PEMBUKUAN_GL,
-        MenuCodes.PEMBUKUAN_JURNAL);
+        MenuCodes.EOD,
+        MenuCodes.LAPORAN_BUKU_BESAR,
+        MenuCodes.LAPORAN_JURNAL,
+        MenuCodes.LAPORAN_NERACA);
     return ResponseEntity.ok(neracaService.check());
   }
 }
