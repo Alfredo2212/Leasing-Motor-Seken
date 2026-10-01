@@ -56,6 +56,8 @@ import { LaporanAgunanPage } from './pages/pelaporan/LaporanAgunanPage'
 import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
 import { LaporanNasabahDetailPage } from './pages/pelaporan/LaporanNasabahDetailPage'
 import { LaporanNasabahPage } from './pages/pelaporan/LaporanNasabahPage'
+import { LaporanNeracaDetailPage } from './pages/pelaporan/LaporanNeracaDetailPage'
+import { LaporanNeracaPage } from './pages/pelaporan/LaporanNeracaPage'
 import { LaporanTransaksiDetailPage } from './pages/pelaporan/LaporanTransaksiDetailPage'
 import { LaporanTransaksiPage } from './pages/pelaporan/LaporanTransaksiPage'
 import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDetailPage'
@@ -373,10 +375,15 @@ function App() {
                 path="/pelaporan/neraca"
                 element={
                   <RequireMenu>
-                    <LaporanComingSoonPage
-                      title="Laporan Neraca"
-                      description="Laporan posisi keuangan (Aset = Kewajiban + Modal)."
-                    />
+                    <LaporanNeracaPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/neraca/:section"
+                element={
+                  <RequireMenu>
+                    <LaporanNeracaDetailPage />
                   </RequireMenu>
                 }
               />

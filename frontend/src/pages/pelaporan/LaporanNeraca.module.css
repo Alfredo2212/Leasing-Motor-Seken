@@ -1,0 +1,96 @@
+/* Layout khusus Laporan Neraca — kartu filter/header memakai NominatifKredit.module.css */
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sectionCard {
+  background: #fff;
+  border: 1px solid var(--mk-border, #e5e7eb);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  margin-bottom: 16px;
+}
+
+.sectionCard:last-child {
+  margin-bottom: 0;
+}
+
+.sectionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: none;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sectionBar:hover,
+.sectionBar:focus-visible {
+  filter: brightness(1.06);
+  outline: none;
+}
+
+.sectionBarAset {
+  background: #1967d2;
+}
+
+.sectionBarKewajiban {
+  background: #c62828;
+}
+
+.sectionBarModal {
+  background: #2e7d32;
+}
+
+.sectionBarHint {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.9;
+}
+
+.amountNeg {
+  color: #c62828;
+}
+
+.amountCell {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.footerRow td {
+  font-weight: 700 !important;
+  background: #f5f8fc !important;
+}
+
+.syntheticRow td {
+  font-style: italic;
+}
+
+.placeholderBox {
+  background: #fff;
+  border: 1px solid var(--mk-border, #e5e7eb);
+  border-radius: 14px;
+  padding: 24px 18px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}

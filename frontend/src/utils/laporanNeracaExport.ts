@@ -1,0 +1,224 @@
+import * as XLSX from 'xlsx'
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
+import type { LaporanNeracaLayer1, LaporanNeracaRow } from '../api/laporanNeraca'
+
+export type NeracaExportFilters = {
+  periode: string
+  pembanding: string | null
+  periodeLabel: string
+  pembandingLabel: string | null
+}
+
+function formatRpParen(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  const v = Number(n)
+  const abs = Math.abs(v).toLocaleString('id-ID')
+  return v < 0 ? `(${abs})` : abs
+}
+
+function formatRpPlain(n: number | null | undefined): string | number {
+  if (n == null || Number.isNaN(Number(n))) return ''
+  return Number(n)
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const datePart = iso.includes('T') ? iso.slice(0, 10) : iso
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(datePart)
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`
+  return iso
+}
+
+function safeFilenamePart(value: string | null | undefined, fallback: string): string {
+  const cleaned = (value ?? '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '')
+  return cleaned.slice(0, 64) || fallback
+}
+
+function consoleFilename(tanggalSistem: string, periode: string, ext: 'xlsx' | 'pdf'): string {
+  const tgl = safeFilenamePart(tanggalSistem, 'export')
+  const per = safeFilenamePart(periode, 'periode')
+  return `laporan-neraca-${per}-${tgl}.${ext}`
+}
+
+function pctOf(selisih: number, pembanding: number): number | null {
+  if (pembanding === 0) return selisih === 0 ? 0 : null
+  return (selisih / pembanding) * 100
+}
+
+function formatPct(pct: number | null): string {
+  if (pct == null || Number.isNaN(pct)) return '—'
+  return `${pct.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
+}
+
+type FlatRow = {
+  kode: string
+  uraian: string
+  saldo: number
+  kind: 'row' | 'synthetic' | 'footer' | 'section'
+}
+
+function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
+  const out: FlatRow[] = []
+
+  const pushSection = (title: string, rows: LaporanNeracaRow[], footerLabel: string, footerSaldo: number) => {
+    out.push({ kode: '', uraian: title, saldo: 0, kind: 'section' })
+    for (const r of rows) {
+      out.push({ kode: r.kode, uraian: r.nama, saldo: r.saldo, kind: 'row' })
+    }
+    out.push({ kode: '', uraian: footerLabel, saldo: footerSaldo, kind: 'footer' })
+  }
+
+  pushSection('ASET', data.asetRows, 'TOTAL ASET', data.totalAset)
+  pushSection('KEWAJIBAN', data.kewajibanRows, 'TOTAL KEWAJIBAN', data.totalKewajiban)
+
+  out.push({ kode: '', uraian: 'MODAL', saldo: 0, kind: 'section' })
+  for (const r of data.modalRows) {
+    out.push({ kode: r.kode, uraian: r.nama, saldo: r.saldo, kind: 'row' })
+  }
+  out.push({
+    kode: '',
+    uraian: 'Laba Tahun Berjalan',
+    saldo: data.labaTahunBerjalan,
+    kind: 'synthetic',
+  })
+  out.push({ kode: '', uraian: 'Total Modal', saldo: data.totalModal, kind: 'footer' })
+  out.push({
+    kode: '',
+    uraian: 'TOTAL KEWAJIBAN DAN MODAL',
+    saldo: data.totalKewajibanDanModal,
+    kind: 'footer',
+  })
+
+  return out
+}
+
+function amountCells(
+  saldo: number,
+  filters: NeracaExportFilters,
+  asPlain: boolean,
+): (string | number)[] {
+  const showPembanding = Boolean(filters.pembanding)
+  const periodeVal = asPlain ? formatRpPlain(saldo) : formatRpParen(saldo)
+  if (!showPembanding) return [periodeVal]
+
+  const pembandingVal = asPlain ? formatRpPlain(saldo) : formatRpParen(saldo)
+  const selisih = 0
+  const pct = pctOf(selisih, saldo)
+  return [
+    periodeVal,
+    pembandingVal,
+    asPlain ? formatRpPlain(selisih) : formatRpParen(selisih),
+    asPlain ? (pct == null ? '' : pct) : formatPct(pct),
+  ]
+}
+
+function headers(filters: NeracaExportFilters): string[] {
+  const base = ['Kode', 'Uraian', filters.periodeLabel]
+  if (!filters.pembanding || !filters.pembandingLabel) return base
+  return [...base, filters.pembandingLabel, 'Selisih', '%']
+}
+
+export function exportLaporanNeracaLayer1Excel(
+  data: LaporanNeracaLayer1,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const head = headers(filters)
+  const flat = buildFlatRows(data)
+  const body = flat.map((r) => {
+    if (r.kind === 'section') {
+      return [r.uraian, ...Array(head.length - 1).fill('')]
+    }
+    return [r.kode, r.uraian, ...amountCells(r.saldo, filters, true)]
+  })
+
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Laporan Neraca'],
+    [`Posisi per: ${formatDate(data.tanggalSistem)}`],
+    [`Periode: ${filters.periodeLabel}`],
+    ...(filters.pembandingLabel
+      ? [[`Pembanding: ${filters.pembandingLabel}`]]
+      : []),
+    [
+      data.balanced
+        ? 'Status: Neraca seimbang (A = K + M + laba)'
+        : `Status: Neraca belum seimbang · Selisih ${formatRpParen(data.selisihNeraca)}`,
+    ],
+    [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
+    [],
+    head,
+    ...body,
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Neraca')
+  XLSX.writeFile(book, filename ?? consoleFilename(data.tanggalSistem, filters.periode, 'xlsx'))
+}
+
+export function exportLaporanNeracaLayer1Pdf(
+  data: LaporanNeracaLayer1,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const head = headers(filters)
+  const flat = buildFlatRows(data)
+  const body = flat.map((r) => {
+    if (r.kind === 'section') {
+      return [r.uraian, ...Array(head.length - 1).fill('')]
+    }
+    return [r.kode, r.uraian, ...amountCells(r.saldo, filters, false).map(String)]
+  })
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  doc.setFontSize(14)
+  doc.text('Laporan Neraca', 40, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  const meta = [
+    `Posisi per ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+      (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
+    data.balanced
+      ? 'Neraca seimbang (A = K + M + laba)'
+      : `Neraca belum seimbang · Selisih ${formatRpParen(data.selisihNeraca)}`,
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+  let y = 52
+  for (const line of meta) {
+    doc.text(line, 40, y)
+    y += 12
+  }
+  doc.setTextColor(0)
+
+  autoTable(doc, {
+    startY: y + 6,
+    head: [head],
+    body,
+    styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    columnStyles: {
+      0: { cellWidth: 70 },
+      2: { halign: 'right' },
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right' },
+    },
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = flat[hook.row.index]
+      if (!row) return
+      if (row.kind === 'section') {
+        hook.cell.styles.fontStyle = 'bold'
+        hook.cell.styles.fillColor = [30, 64, 110]
+        hook.cell.styles.textColor = 255
+      } else if (row.kind === 'footer') {
+        hook.cell.styles.fontStyle = 'bold'
+        hook.cell.styles.fillColor = [245, 248, 252]
+      } else if (row.kind === 'synthetic') {
+        hook.cell.styles.fontStyle = 'italic'
+      }
+    },
+  })
+
+  doc.save(filename ?? consoleFilename(data.tanggalSistem, filters.periode, 'pdf'))
+}
