@@ -53,7 +53,8 @@ import { GlPage } from './pages/GlPage'
 import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
 import { LaporanAgunanDetailPage } from './pages/pelaporan/LaporanAgunanDetailPage'
 import { LaporanAgunanPage } from './pages/pelaporan/LaporanAgunanPage'
-import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
+import { LaporanLabaRugiDetailPage } from './pages/pelaporan/LaporanLabaRugiDetailPage'
+import { LaporanLabaRugiPage } from './pages/pelaporan/LaporanLabaRugiPage'
 import { LaporanNasabahDetailPage } from './pages/pelaporan/LaporanNasabahDetailPage'
 import { LaporanNasabahPage } from './pages/pelaporan/LaporanNasabahPage'
 import { LaporanNeracaDetailPage } from './pages/pelaporan/LaporanNeracaDetailPage'
@@ -391,10 +392,15 @@ function App() {
                 path="/pelaporan/laba-rugi"
                 element={
                   <RequireMenu>
-                    <LaporanComingSoonPage
-                      title="Laporan Laba Rugi"
-                      description="Laporan pendapatan dan beban periode."
-                    />
+                    <LaporanLabaRugiPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/laba-rugi/:section"
+                element={
+                  <RequireMenu>
+                    <LaporanLabaRugiDetailPage />
                   </RequireMenu>
                 }
               />
