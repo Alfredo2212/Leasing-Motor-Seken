@@ -22,7 +22,7 @@ export function BusinessDayBanner() {
 
   return (
     <Alert
-      type="warning"
+      type="success"
       showIcon
       style={{ marginBottom: 16 }}
       message={`Hari operasional tertutup (tanggal sistem ${formatDateId(tanggalSistem)})`}

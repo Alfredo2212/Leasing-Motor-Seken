@@ -129,7 +129,7 @@ export function EodPage() {
       </Paragraph>
 
       <Alert
-        type={closed ? 'warning' : 'info'}
+        type={closed ? 'success' : 'info'}
         showIcon
         style={{ marginBottom: 16, maxWidth: 640 }}
         message={
