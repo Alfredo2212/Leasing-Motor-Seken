@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Alert,
@@ -17,6 +17,7 @@ import {
   getNominatifKreditDetail,
   type NominatifAgunan,
   type NominatifDetail,
+  type NominatifJadwalRingkas,
 } from '../../api/nominatifKredit'
 import {
   exportNominatifDetailExcel,
@@ -26,9 +27,22 @@ import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
 
+const EMPTY_JADWAL: NominatifJadwalRingkas = {
+  totalAngsuran: 0,
+  lunas: 0,
+  belumJatuhTempo: 0,
+  jatuhTempo: 0,
+  tunggak: 0,
+  sebagian: 0,
+  angsuranPokokBulan: 0,
+  angsuranBungaBulan: 0,
+  totalAngsuranBulan: 0,
+  totalKewajibanAngsuran: 0,
+}
+
 function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(n)) return '—'
-  return `Rp ${n.toLocaleString('id-ID')}`
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  return `Rp ${Number(n).toLocaleString('id-ID')}`
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -53,43 +67,60 @@ function labelStatus(status: string) {
   }
 }
 
+function classifyLoadError(msg: string): { type: 'warning' | 'error'; title: string } {
+  const lower = msg.toLowerCase()
+  if (lower.includes('draft')) {
+    return { type: 'warning', title: 'Kredit draft tidak ditampilkan' }
+  }
+  if (lower.includes('tidak ditemukan') || lower.includes('not found')) {
+    return { type: 'error', title: 'Kredit tidak ditemukan' }
+  }
+  if (lower.includes('akses') || lower.includes('izin') || lower.includes('forbidden')) {
+    return { type: 'error', title: 'Akses ditolak' }
+  }
+  return { type: 'error', title: 'Gagal memuat detail' }
+}
+
 export function NominatifKreditDetailPage() {
   const { loanContractId: rawId } = useParams()
   const navigate = useNavigate()
   const loanContractId = Number(rawId)
+  const idValid = Number.isFinite(loanContractId) && loanContractId > 0
+
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<NominatifDetail | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!Number.isFinite(loanContractId) || loanContractId <= 0) {
-      message.error('ID kredit tidak valid')
+  const load = useCallback(async () => {
+    if (!idValid) {
+      setData(null)
+      setLoadError('ID kredit tidak valid.')
       return
     }
-    let cancelled = false
-    const run = async () => {
-      setLoading(true)
-      try {
-        const detail = await getNominatifKreditDetail(loanContractId)
-        if (!cancelled) setData(detail)
-      } catch (err) {
-        if (!cancelled) {
-          setData(null)
-          message.error(err instanceof Error ? err.message : 'Gagal memuat detail nominatif')
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const detail = await getNominatifKreditDetail(loanContractId)
+      setData(detail)
+    } catch (err) {
+      setData(null)
+      const msg = err instanceof Error ? err.message : 'Gagal memuat detail nominatif'
+      setLoadError(msg)
+      message.error(msg)
+    } finally {
+      setLoading(false)
     }
-    void run()
-    return () => {
-      cancelled = true
-    }
-  }, [loanContractId])
+  }, [idValid, loanContractId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const exportMenu: MenuProps['items'] = [
     {
       key: 'excel',
       label: 'Export Excel',
+      disabled: !data,
       onClick: () => {
         if (!data) return
         try {
@@ -103,6 +134,7 @@ export function NominatifKreditDetailPage() {
     {
       key: 'pdf',
       label: 'Export PDF',
+      disabled: !data,
       onClick: () => {
         if (!data) return
         try {
@@ -157,42 +189,74 @@ export function NominatifKreditDetailPage() {
     },
   ]
 
+  const jadwal = data?.jadwalRingkas ?? EMPTY_JADWAL
+  const agunan = data?.agunan ?? []
+  const errMeta = loadError ? classifyLoadError(loadError) : null
+
   return (
     <div className={styles.page}>
-      <Spin spinning={loading}>
-        {!loading && data == null ? (
-          <Alert
-            type="warning"
-            showIcon
-            message="Detail tidak tersedia"
-            description="Kredit tidak ditemukan, masih draft, atau Anda tidak memiliki akses."
-            action={
-              <Button onClick={() => navigate('/pelaporan/nominatif-kredit')}>Kembali</Button>
-            }
-          />
-        ) : data ? (
-          <>
-            <div className={styles.header}>
-              <div>
-                <Title level={3} className={styles.title}>
-                  Nominatif Kredit — Detail Rekening
-                </Title>
-                <p className={styles.subtitle}>
-                  Posisi per tanggal sistem {formatDateId(data.tanggalSistem)}. Mutasi rekening ada di
-                  Laporan Nasabah.
-                </p>
-              </div>
-              <Space wrap>
-                <Tag color={labelStatus(data.status).color}>{labelStatus(data.status).text}</Tag>
-                {data.kolSaatIni != null ? <Tag color="blue">KOL {data.kolSaatIni}</Tag> : null}
-                <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-                  <Button type="primary">Export</Button>
-                </Dropdown>
-              </Space>
-            </div>
+      <div className={styles.header}>
+        <div>
+          <Title level={3} className={styles.title}>
+            Nominatif Kredit — Detail Rekening
+          </Title>
+          <p className={styles.subtitle}>
+            Satu rekening/kontrak kredit. Mutasi rekening ada di Laporan Nasabah.
+          </p>
+        </div>
+        <Space wrap>
+          {data ? (
+            <>
+              <Tag color={labelStatus(data.status).color}>{labelStatus(data.status).text}</Tag>
+              {data.kolSaatIni != null ? <Tag color="blue">KOL {data.kolSaatIni}</Tag> : null}
+            </>
+          ) : null}
+          <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data}>
+            <Button type="primary" disabled={!data}>
+              Export
+            </Button>
+          </Dropdown>
+        </Space>
+      </div>
 
+      {data ? (
+        <Alert
+          type="info"
+          showIcon
+          className={styles.posisiAlert}
+          message={`Posisi per tanggal sistem: ${formatDateId(data.tanggalSistem)}`}
+          description="Saldo dan ringkasan jadwal mengikuti kondisi terkini di database (tanpa backdate)."
+        />
+      ) : null}
+
+      {loadError && !loading ? (
+        <Alert
+          type={errMeta?.type ?? 'error'}
+          showIcon
+          className={styles.errorAlert}
+          message={errMeta?.title ?? 'Gagal memuat detail'}
+          description={loadError}
+          action={
+            <Space wrap>
+              {idValid ? (
+                <Button size="small" onClick={() => void load()}>
+                  Coba lagi
+                </Button>
+              ) : null}
+              <Button size="small" onClick={() => navigate('/pelaporan/nominatif-kredit')}>
+                Kembali
+              </Button>
+            </Space>
+          }
+        />
+      ) : null}
+
+      <Spin spinning={loading}>
+        {data ? (
+          <>
             <div className={styles.summary}>
               <div className={styles.detailCard}>
+                <p className={styles.sectionTitle}>Identitas Rekening & Nasabah</p>
                 <div className={styles.detailGrid}>
                   <div>
                     <span className={styles.fieldLabel}>No. Rekening Kredit</span>
@@ -220,64 +284,10 @@ export function NominatifKreditDetailPage() {
                     <div className={styles.fieldValue}>{data.debtorNik ?? '—'}</div>
                   </div>
                   <div>
-                    <span className={styles.fieldLabel}>Produk</span>
+                    <span className={styles.fieldLabel}>Status / KOL</span>
                     <div className={styles.fieldValue}>
-                      {data.productNama ?? '—'}
-                      {data.productKode ? (
-                        <Text type="secondary"> ({data.productKode})</Text>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Harga Kendaraan</span>
-                    <div className={styles.fieldValue}>{formatRp(data.hargaKendaraan)}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Uang Muka</span>
-                    <div className={styles.fieldValue}>{formatRp(data.uangMuka)}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Plafon Kredit</span>
-                    <div className={styles.fieldValue}>{formatRp(data.plafon)}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Jangka Waktu</span>
-                    <div className={styles.fieldValue}>
-                      {data.tenorBulan != null ? `${data.tenorBulan} Bulan` : '—'}
-                    </div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Suku Bunga</span>
-                    <div className={styles.fieldValue}>
-                      {data.sukuBungaFlat != null
-                        ? `${data.sukuBungaFlat}% (${data.metodeBunga || 'FLAT'})`
-                        : '—'}
-                    </div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Tanggal Mulai</span>
-                    <div className={styles.fieldValue}>{formatDateId(data.tanggalMulai)}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Tanggal Pengajuan</span>
-                    <div className={styles.fieldValue}>{formatDateId(data.tanggalPengajuan)}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Target Pencairan</span>
-                    <div className={styles.fieldValue}>{formatDateId(data.targetPencairan)}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Tujuan Penggunaan</span>
-                    <div className={styles.fieldValue}>{data.tujuanPenggunaan ?? '—'}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>Max Hari Tunggak</span>
-                    <div className={styles.fieldValue}>{data.maxHariTunggak}</div>
-                  </div>
-                  <div>
-                    <span className={styles.fieldLabel}>LTV</span>
-                    <div className={styles.fieldValue}>
-                      {data.ltvPercent != null ? `${data.ltvPercent}%` : '—'}
+                      {labelStatus(data.status).text}
+                      {data.kolSaatIni != null ? ` · KOL ${data.kolSaatIni}` : ''}
                     </div>
                   </div>
                 </div>
@@ -311,71 +321,130 @@ export function NominatifKreditDetailPage() {
               </div>
             </div>
 
-            <div className={styles.tableCard} style={{ marginBottom: 16 }}>
-              <p className={styles.sectionTitle}>Ringkasan Jadwal Angsuran</p>
-              <div className={styles.detailGrid} style={{ marginBottom: 12 }}>
+            <div className={`${styles.detailCard} ${styles.blockGap}`}>
+              <p className={styles.sectionTitle}>Informasi Kredit</p>
+              <div className={styles.detailGrid}>
                 <div>
-                  <span className={styles.fieldLabel}>Total Angsuran</span>
-                  <div className={styles.fieldValue}>{data.jadwalRingkas.totalAngsuran}</div>
-                </div>
-                <div>
-                  <span className={styles.fieldLabel}>Lunas</span>
-                  <div className={styles.fieldValue}>{data.jadwalRingkas.lunas}</div>
-                </div>
-                <div>
-                  <span className={styles.fieldLabel}>Belum Jatuh Tempo</span>
-                  <div className={styles.fieldValue}>{data.jadwalRingkas.belumJatuhTempo}</div>
-                </div>
-                <div>
-                  <span className={styles.fieldLabel}>Jatuh Tempo</span>
-                  <div className={styles.fieldValue}>{data.jadwalRingkas.jatuhTempo}</div>
-                </div>
-                <div>
-                  <span className={styles.fieldLabel}>Tunggak</span>
-                  <div className={styles.fieldValue}>{data.jadwalRingkas.tunggak}</div>
-                </div>
-                <div>
-                  <span className={styles.fieldLabel}>Sebagian</span>
-                  <div className={styles.fieldValue}>{data.jadwalRingkas.sebagian}</div>
-                </div>
-                <div>
-                  <span className={styles.fieldLabel}>Angsuran Pokok / Bulan</span>
+                  <span className={styles.fieldLabel}>Produk</span>
                   <div className={styles.fieldValue}>
-                    {formatRp(data.jadwalRingkas.angsuranPokokBulan)}
+                    {data.productNama ?? '—'}
+                    {data.productKode ? (
+                      <Text type="secondary"> ({data.productKode})</Text>
+                    ) : null}
                   </div>
                 </div>
                 <div>
-                  <span className={styles.fieldLabel}>Angsuran Bunga / Bulan</span>
+                  <span className={styles.fieldLabel}>Harga Kendaraan</span>
+                  <div className={styles.fieldValue}>{formatRp(data.hargaKendaraan)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Uang Muka</span>
+                  <div className={styles.fieldValue}>{formatRp(data.uangMuka)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Plafon Kredit</span>
+                  <div className={styles.fieldValue}>{formatRp(data.plafon)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Jangka Waktu</span>
                   <div className={styles.fieldValue}>
-                    {formatRp(data.jadwalRingkas.angsuranBungaBulan)}
+                    {data.tenorBulan != null ? `${data.tenorBulan} Bulan` : '—'}
                   </div>
                 </div>
                 <div>
-                  <span className={styles.fieldLabel}>Total Angsuran / Bulan</span>
+                  <span className={styles.fieldLabel}>Suku Bunga</span>
                   <div className={styles.fieldValue}>
-                    {formatRp(data.jadwalRingkas.totalAngsuranBulan)}
+                    {data.sukuBungaFlat != null
+                      ? `${data.sukuBungaFlat}% (${data.metodeBunga || 'FLAT'})`
+                      : '—'}
                   </div>
                 </div>
                 <div>
-                  <span className={styles.fieldLabel}>Total Kewajiban Angsuran</span>
+                  <span className={styles.fieldLabel}>Tanggal Mulai</span>
+                  <div className={styles.fieldValue}>{formatDateId(data.tanggalMulai)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Tanggal Pengajuan</span>
+                  <div className={styles.fieldValue}>{formatDateId(data.tanggalPengajuan)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Target Pencairan</span>
+                  <div className={styles.fieldValue}>{formatDateId(data.targetPencairan)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Tujuan Penggunaan</span>
+                  <div className={styles.fieldValue}>{data.tujuanPenggunaan ?? '—'}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Max Hari Tunggak</span>
+                  <div className={styles.fieldValue}>{data.maxHariTunggak}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>LTV</span>
                   <div className={styles.fieldValue}>
-                    {formatRp(data.jadwalRingkas.totalKewajibanAngsuran)}
+                    {data.ltvPercent != null ? `${data.ltvPercent}%` : '—'}
                   </div>
                 </div>
               </div>
-              <Text type="secondary">
-                Tabel jadwal penuh ada di menu Jadwal Angsuran / Laporan Angsuran — bukan di nominatif.
-              </Text>
             </div>
 
-            <div className={styles.tableCard}>
+            <div className={`${styles.tableCard} ${styles.blockGap}`}>
+              <p className={styles.sectionTitle}>Ringkasan Jadwal Angsuran</p>
+              <div className={styles.ringkasGrid}>
+                <div>
+                  <span className={styles.fieldLabel}>Total Angsuran</span>
+                  <div className={styles.fieldValue}>{jadwal.totalAngsuran}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Lunas</span>
+                  <div className={styles.fieldValue}>{jadwal.lunas}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Belum Jatuh Tempo</span>
+                  <div className={styles.fieldValue}>{jadwal.belumJatuhTempo}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Jatuh Tempo</span>
+                  <div className={styles.fieldValue}>{jadwal.jatuhTempo}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Tunggak</span>
+                  <div className={styles.fieldValue}>{jadwal.tunggak}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Sebagian</span>
+                  <div className={styles.fieldValue}>{jadwal.sebagian}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Angsuran Pokok / Bulan</span>
+                  <div className={styles.fieldValue}>{formatRp(jadwal.angsuranPokokBulan)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Angsuran Bunga / Bulan</span>
+                  <div className={styles.fieldValue}>{formatRp(jadwal.angsuranBungaBulan)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Total Angsuran / Bulan</span>
+                  <div className={styles.fieldValue}>{formatRp(jadwal.totalAngsuranBulan)}</div>
+                </div>
+                <div>
+                  <span className={styles.fieldLabel}>Total Kewajiban Angsuran</span>
+                  <div className={styles.fieldValue}>{formatRp(jadwal.totalKewajibanAngsuran)}</div>
+                </div>
+              </div>
+              <p className={styles.hintText}>
+                Tabel jadwal penuh ada di menu Jadwal Angsuran / Laporan Angsuran — bukan di nominatif.
+              </p>
+            </div>
+
+            <div className={`${styles.tableCard} ${styles.blockGap}`}>
               <p className={styles.sectionTitle}>Agunan (status Complete)</p>
-              {data.agunan.length === 0 ? (
+              {agunan.length === 0 ? (
                 <Alert
                   type="info"
                   showIcon
                   message="Tidak ada agunan complete"
-                  description="Agunan draft tidak ditampilkan di laporan ini."
+                  description="Hanya agunan berstatus Complete yang ditampilkan. Agunan draft tidak termasuk."
                 />
               ) : (
                 <Table
@@ -383,7 +452,7 @@ export function NominatifKreditDetailPage() {
                   size="middle"
                   pagination={false}
                   columns={agunanColumns}
-                  dataSource={data.agunan}
+                  dataSource={agunan}
                   scroll={{ x: 900 }}
                 />
               )}
@@ -391,12 +460,15 @@ export function NominatifKreditDetailPage() {
 
             <div className={styles.footerBar}>
               <Button onClick={() => navigate('/pelaporan/nominatif-kredit')}>Kembali</Button>
-              <Text type="secondary" style={{ marginLeft: 12 }}>
-                Atau buka{' '}
-                <Link to="/pelaporan/nominatif-kredit">console nominatif</Link>
+              <Text type="secondary">
+                Atau buka <Link to="/pelaporan/nominatif-kredit">console nominatif</Link>
               </Text>
             </div>
           </>
+        ) : loading ? (
+          <div className={styles.loadingPlaceholder}>
+            <Text type="secondary">Memuat detail nominatif…</Text>
+          </div>
         ) : null}
       </Spin>
     </div>
