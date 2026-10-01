@@ -55,7 +55,7 @@ export function MasterTransaksiLayout() {
   return (
     <GroupShell
       title="Master Transaksi"
-      description="Titipan Nasabah global, Kas Kasanah, serta mapping COA Setoran / Penarikan / Pendapatan / Biaya per user"
+      description="Titipan Nasabah global, Kas per user, dan satu COA Bank Non Tunai bersama untuk Setoran / Penarikan / Pendapatan / Biaya"
       icon={<WalletOutlined />}
       tabs={[
         {
@@ -64,10 +64,7 @@ export function MasterTransaksiLayout() {
           label: 'Titipan Nasabah',
         },
         { key: 'kas', path: '/master/transaksi/kas', label: 'Kas' },
-        { key: 'setoran', path: '/master/transaksi/setoran', label: 'Setoran' },
-        { key: 'penarikan', path: '/master/transaksi/penarikan', label: 'Penarikan' },
-        { key: 'pendapatan', path: '/master/transaksi/pendapatan', label: 'Pendapatan' },
-        { key: 'biaya', path: '/master/transaksi/biaya', label: 'Biaya' },
+        { key: 'non-tunai', path: '/master/transaksi/non-tunai', label: 'Non Tunai' },
       ]}
     />
   )

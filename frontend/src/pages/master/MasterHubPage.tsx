@@ -64,7 +64,7 @@ export function MasterHubPage() {
           key: 'transaksi',
           path: '/master/transaksi',
           title: 'Master Transaksi',
-          description: 'Mapping COA setoran, penarikan, pemindahbukuan, dan biaya per user.',
+          description: 'Titipan Nasabah, Kas, dan COA Bank Non Tunai bersama per user.',
           icon: <WalletOutlined />,
           tone: 'amber' as const,
           visible: can('MASTER_TRANSAKSI'),

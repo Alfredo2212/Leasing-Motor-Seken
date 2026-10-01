@@ -25,37 +25,25 @@ type RowForm = {
   coaCreditId?: number | null
 }
 
-type TransaksiTab = 'titipan-nasabah' | 'kas' | 'setoran' | 'penarikan' | 'pendapatan' | 'biaya'
+type TransaksiTab = 'titipan-nasabah' | 'kas' | 'non-tunai'
 
 const TAB_CODES: Record<Exclude<TransaksiTab, 'titipan-nasabah'>, string[]> = {
   kas: ['KAS_KASANAH', 'KAS_TELLER'],
-  setoran: ['SETORAN_NON_TUNAI'],
-  penarikan: ['PENARIKAN_NON_TUNAI'],
-  pendapatan: ['PENDAPATAN_NON_TUNAI'],
-  biaya: ['BIAYA_NON_TUNAI'],
+  'non-tunai': ['NON_TUNAI'],
 }
 
 const TAB_DESCRIPTIONS: Record<TransaksiTab, string> = {
   'titipan-nasabah':
     'COA Titipan Nasabah bersifat global (satu untuk semua). Dipakai otomatis pada Setoran, Penarikan, Pemindahbukuan, dan mutasi titipan pendapatan/biaya.',
   kas: 'Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
-  setoran:
-    'Setoran Non Tunai: Debet induk L4 bank (anak dipilih di Transaksi). Tunai memakai Kas Teller; Kredit selalu Titipan Nasabah global.',
-  penarikan:
-    'Penarikan Non Tunai: Kredit induk L4 bank. Tunai memakai Kas Teller; Debet selalu Titipan Nasabah global.',
-  pendapatan:
-    'Pendapatan Non Tunai: Debet induk L4 bank. Tunai memakai Kas Teller; dari rekening = Titipan Nasabah. Penempatan dipilih di Transaksi.',
-  biaya:
-    'Biaya Non Tunai: Kredit induk L4 bank. Tunai memakai Kas Teller; dari rekening = Titipan Nasabah. Penempatan dipilih di Transaksi.',
+  'non-tunai':
+    'Satu induk L4 bank Non Tunai per user. Dipakai bersama oleh Setoran, Penarikan, Pendapatan, dan Biaya Non Tunai (anak bank dipilih di menu Transaksi).',
 }
 
 function resolveTab(pathname: string): TransaksiTab {
   if (pathname.includes('/titipan-nasabah')) return 'titipan-nasabah'
   if (pathname.includes('/kas')) return 'kas'
-  if (pathname.includes('/penarikan')) return 'penarikan'
-  if (pathname.includes('/pendapatan')) return 'pendapatan'
-  if (pathname.includes('/biaya')) return 'biaya'
-  return 'setoran'
+  return 'non-tunai'
 }
 
 function parseUserIdParam(raw: string | null): number | null {
@@ -89,6 +77,7 @@ export function MasterTransaksiPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = resolveTab(location.pathname)
   const isTitipanTab = tab === 'titipan-nasabah'
+  const isNonTunaiTab = tab === 'non-tunai'
   const codes = isTitipanTab ? [] : TAB_CODES[tab]
   const urlUserId = parseUserIdParam(searchParams.get('userId'))
 
@@ -97,6 +86,7 @@ export function MasterTransaksiPage() {
   const [mapping, setMapping] = useState<MasterTransaksiMapping | null>(null)
   const [titipan, setTitipan] = useState<MasterTransaksiTitipan | null>(null)
   const [titipanCoaId, setTitipanCoaId] = useState<number | null>(null)
+  const [nonTunaiCoaId, setNonTunaiCoaId] = useState<number | null>(null)
   const [leaves, setLeaves] = useState<CoaNode[]>([])
   const [parents, setParents] = useState<CoaNode[]>([])
   const [rows, setRows] = useState<RowForm[]>([])
@@ -125,19 +115,20 @@ export function MasterTransaksiPage() {
         setLeaves(leafList)
         setParents(parentList)
         setCatalogReady(true)
-        if (userId == null && userList.length > 0) {
-          setUserAndUrl(userList[0].id)
+        if (!isTitipanTab && userId == null && userList.length > 0) {
+          const first = userList.find((u) => u.active) ?? userList[0]
+          setUserAndUrl(first.id)
         }
       } catch (err) {
         if (!cancelled) {
-          message.error(err instanceof Error ? err.message : 'Gagal memuat Master Transaksi')
+          message.error(err instanceof Error ? err.message : 'Gagal memuat katalog')
         }
       }
     })()
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- bootstrap sekali
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bootstrap once
   }, [])
 
   useEffect(() => {
@@ -151,22 +142,22 @@ export function MasterTransaksiPage() {
           if (cancelled) return
           setTitipan(data)
           setTitipanCoaId(data.titipanNasabahCoaId)
-          setMapping(null)
-          setRows([])
-        } else {
-          if (userId == null) return
+        } else if (userId != null) {
           const data = await getMasterTransaksiMapping(userId)
           if (cancelled) return
           setMapping(data)
+          const filtered = data.mappings.filter((m) => codes.includes(m.mappingCode))
           setRows(
-            data.mappings
-              .filter((m) => codes.includes(m.mappingCode))
-              .map((m) => ({
-                mappingCode: m.mappingCode,
-                coaDebitId: m.coaDebitId,
-                coaCreditId: m.coaCreditId,
-              })),
+            filtered.map((m) => ({
+              mappingCode: m.mappingCode,
+              coaDebitId: m.coaDebitId,
+              coaCreditId: m.coaCreditId,
+            })),
           )
+          if (isNonTunaiTab) {
+            const nt = filtered.find((m) => m.mappingCode === 'NON_TUNAI')
+            setNonTunaiCoaId(nt?.coaDebitId ?? null)
+          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -179,7 +170,7 @@ export function MasterTransaksiPage() {
     return () => {
       cancelled = true
     }
-  }, [userId, tab, catalogReady, isTitipanTab, codes.join('|')])
+  }, [userId, tab, catalogReady, isTitipanTab, isNonTunaiTab, codes.join('|')])
 
   const leafOptions = leaves.map((l) => ({
     value: l.id,
@@ -193,9 +184,11 @@ export function MasterTransaksiPage() {
   const visibleMappings = (mapping?.mappings ?? []).filter((m) => codes.includes(m.mappingCode))
 
   const tabLengkap =
-    tab === 'setoran' || tab === 'penarikan' || tab === 'kas'
+    tab === 'kas'
       ? visibleMappings.every((m) => m.lengkap)
-      : false
+      : tab === 'non-tunai'
+        ? (visibleMappings.find((m) => m.mappingCode === 'NON_TUNAI')?.lengkap ?? false)
+        : false
 
   const onSaveTitipan = async () => {
     setSaving(true)
@@ -203,6 +196,28 @@ export function MasterTransaksiPage() {
       const res = await updateMasterTransaksiTitipan(titipanCoaId)
       setTitipan(res.titipan)
       setTitipanCoaId(res.titipan.titipanNasabahCoaId)
+      message.success(res.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const onSaveNonTunai = async () => {
+    if (userId == null) return
+    setSaving(true)
+    try {
+      const res = await updateMasterTransaksiMapping(userId, [
+        {
+          mappingCode: 'NON_TUNAI',
+          coaDebitId: nonTunaiCoaId,
+          coaCreditId: null,
+        },
+      ])
+      setMapping(res.mapping)
+      const nt = res.mapping.mappings.find((m) => m.mappingCode === 'NON_TUNAI')
+      setNonTunaiCoaId(nt?.coaDebitId ?? null)
       message.success(res.message)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal menyimpan')
@@ -263,11 +278,6 @@ export function MasterTransaksiPage() {
               {row.lengkap ? 'Lengkap' : 'Belum'}
             </Text>
           </Space>
-          {(row.debitAllowsParent || row.creditAllowsParent) && (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Sisi bank = induk L4; anak dipilih di transaksi.
-            </Text>
-          )}
         </Space>
       ),
     },
@@ -356,43 +366,92 @@ export function MasterTransaksiPage() {
     )
   }
 
-  return (
-    <div>
-      <Paragraph type="secondary">{TAB_DESCRIPTIONS[tab]}</Paragraph>
-
-      {tab === 'setoran' && (
-        <>
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="Tunai memakai Kas Teller (tab Kas). Non Tunai: isi induk L4 di sini; di Transaksi pilih anak bank atau kosongkan = Tunai. Kredit = Titipan Nasabah global."
-          />
-          <Alert
-            type={tabLengkap ? 'success' : 'warning'}
-            showIcon
-            style={{ marginBottom: 16 }}
-            message={
-              tabLengkap
-                ? 'Mapping Setoran Non Tunai lengkap (pastikan juga Kas Teller + Titipan Nasabah).'
-                : 'Mapping Setoran Non Tunai belum lengkap — setoran non tunai akan ditolak: COA Belum diatur'
-            }
-          />
-        </>
-      )}
-
-      {tab === 'penarikan' && (
+  if (isNonTunaiTab) {
+    return (
+      <div>
+        <Paragraph type="secondary">{TAB_DESCRIPTIONS[tab]}</Paragraph>
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Pemakaian sisi jurnal (otomatis)"
+          description={
+            <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+              <li>
+                <Text strong>Setoran</Text> — Debet bank, Kredit Titipan Nasabah
+              </li>
+              <li>
+                <Text strong>Penarikan</Text> — Debet Titipan Nasabah, Kredit bank
+              </li>
+              <li>
+                <Text strong>Pendapatan</Text> — Debet bank, Kredit penempatan (dipilih di Transaksi)
+              </li>
+              <li>
+                <Text strong>Biaya</Text> — Debet sumber (dipilih di Transaksi), Kredit bank
+              </li>
+            </ul>
+          }
+        />
         <Alert
           type={tabLengkap ? 'success' : 'warning'}
           showIcon
           style={{ marginBottom: 16 }}
           message={
             tabLengkap
-              ? 'Mapping Penarikan Non Tunai lengkap (Tunai memakai Kas Teller).'
-              : 'Mapping Penarikan Non Tunai belum lengkap — penarikan non tunai akan ditolak: COA Belum diatur'
+              ? 'COA Non Tunai lengkap — Setoran/Penarikan/Pendapatan/Biaya Non Tunai memakai induk L4 ini.'
+              : 'COA Non Tunai belum diatur — transaksi Non Tunai akan ditolak: COA Belum diatur'
           }
         />
-      )}
+        <Form layout="inline" style={{ marginBottom: 16 }}>
+          <Form.Item label="User">
+            <Select
+              style={{ minWidth: 280 }}
+              value={userId ?? undefined}
+              options={users.map((u) => ({
+                value: u.id,
+                label: `${u.fullName} (${u.username})${u.active ? '' : ' [nonaktif]'}`,
+              }))}
+              onChange={(id) => setUserAndUrl(id)}
+              placeholder="Pilih user"
+            />
+          </Form.Item>
+        </Form>
+        <Form layout="vertical" style={{ maxWidth: 520 }}>
+          <Form.Item
+            label="COA Bank Non Tunai (induk L4)"
+            required
+            extra="Anak leaf dipilih saat transaksi Non Tunai."
+          >
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              options={parentOptions}
+              value={nonTunaiCoaId ?? undefined}
+              placeholder="Pilih induk L4"
+              onChange={(v) => setNonTunaiCoaId(v ?? null)}
+              loading={loading}
+              disabled={userId == null}
+            />
+          </Form.Item>
+        </Form>
+        <Space style={{ marginTop: 8 }}>
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={userId == null}
+            onClick={() => void onSaveNonTunai()}
+          >
+            Simpan
+          </Button>
+        </Space>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <Paragraph type="secondary">{TAB_DESCRIPTIONS[tab]}</Paragraph>
 
       {tab === 'kas' && (
         <Alert
@@ -403,19 +462,6 @@ export function MasterTransaksiPage() {
             tabLengkap
               ? 'Kas Kasanah + Kas Teller lengkap.'
               : 'Kas belum lengkap — isi Kas Teller (wajib untuk transaksi Tunai) dan Kas Kasanah.'
-          }
-        />
-      )}
-
-      {(tab === 'pendapatan' || tab === 'biaya') && (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={
-            tab === 'pendapatan'
-              ? 'Hanya induk L4 Non Tunai di master. Tunai = Kas Teller; dari rekening = Titipan Nasabah. Penempatan COA dipilih di menu Transaksi.'
-              : 'Hanya induk L4 Non Tunai di master. Tunai = Kas Teller; dari rekening = Titipan Nasabah. Penempatan COA dipilih di menu Transaksi.'
           }
         />
       )}

@@ -193,13 +193,14 @@ function App() {
                 <Route index element={<Navigate to="titipan-nasabah" replace />} />
                 <Route path="titipan-nasabah" element={<MasterTransaksiPage />} />
                 <Route path="kas" element={<MasterTransaksiPage />} />
-                <Route path="setoran" element={<MasterTransaksiPage />} />
-                <Route path="penarikan" element={<MasterTransaksiPage />} />
-                <Route path="pendapatan" element={<MasterTransaksiPage />} />
-                <Route path="biaya" element={<MasterTransaksiPage />} />
+                <Route path="non-tunai" element={<MasterTransaksiPage />} />
+                <Route path="setoran" element={<Navigate to="/master/transaksi/non-tunai" replace />} />
+                <Route path="penarikan" element={<Navigate to="/master/transaksi/non-tunai" replace />} />
+                <Route path="pendapatan" element={<Navigate to="/master/transaksi/non-tunai" replace />} />
+                <Route path="biaya" element={<Navigate to="/master/transaksi/non-tunai" replace />} />
                 <Route path="pemindahbukuan" element={<Navigate to="/master/transaksi/titipan-nasabah" replace />} />
-                <Route path="biaya-tunai" element={<Navigate to="/master/transaksi/pendapatan" replace />} />
-                <Route path="biaya-non-tunai" element={<Navigate to="/master/transaksi/biaya" replace />} />
+                <Route path="biaya-tunai" element={<Navigate to="/master/transaksi/non-tunai" replace />} />
+                <Route path="biaya-non-tunai" element={<Navigate to="/master/transaksi/non-tunai" replace />} />
                 <Route path="coa" element={<Navigate to="/master/transaksi/titipan-nasabah" replace />} />
               </Route>
               <Route
