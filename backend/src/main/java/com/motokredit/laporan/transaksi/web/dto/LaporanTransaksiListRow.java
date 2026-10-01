@@ -8,7 +8,7 @@ import java.time.LocalDate;
  * Proyeksi JPQL internal (tanpa {@code jenisLabel}); service mengisi label dari {@code
  * TransaksiTxnCodes}.
  */
-public record LaporanTransaksiTellerListRow(
+public record LaporanTransaksiListRow(
     String kodeTransaksi,
     Instant waktu,
     LocalDate tanggalBisnis,

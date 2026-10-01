@@ -11,12 +11,12 @@ import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.eod.service.SystemDateService;
-import com.motokredit.laporan.transaksi.repo.LaporanTransaksiTellerRepository;
-import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerDetailResponse;
-import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerJournalLineResponse;
-import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListItemResponse;
-import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListResponse;
-import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow;
+import com.motokredit.laporan.transaksi.repo.LaporanTransaksiRepository;
+import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiDetailResponse;
+import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiJournalLineResponse;
+import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListItemResponse;
+import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListResponse;
+import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.coa.domain.ChartOfAccount;
@@ -51,7 +51,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class LaporanTransaksiTellerService {
+public class LaporanTransaksiService {
 
   private static final Set<String> DEPOSIT_CODES =
       Set.of(TransaksiTxnCodes.SETORAN_TUNAI, TransaksiTxnCodes.SETORAN_NON_TUNAI);
@@ -78,7 +78,7 @@ public class LaporanTransaksiTellerService {
   private static final String PERINGATAN_JURNAL_HILANG =
       "Jurnal posting tidak ditemukan untuk transaksi ini.";
 
-  private final LaporanTransaksiTellerRepository repository;
+  private final LaporanTransaksiRepository repository;
   private final SystemDateService systemDateService;
   private final TransaksiDepositRepository depositRepository;
   private final TransaksiWithdrawalRepository withdrawalRepository;
@@ -95,8 +95,8 @@ public class LaporanTransaksiTellerService {
   private final LoanContractRepository loanContractRepository;
   private final DebiturRepository debiturRepository;
 
-  public LaporanTransaksiTellerService(
-      LaporanTransaksiTellerRepository repository,
+  public LaporanTransaksiService(
+      LaporanTransaksiRepository repository,
       SystemDateService systemDateService,
       TransaksiDepositRepository depositRepository,
       TransaksiWithdrawalRepository withdrawalRepository,
@@ -131,11 +131,11 @@ public class LaporanTransaksiTellerService {
   }
 
   /**
-   * Layer 1: daftar bukti transaksi teller (XX 01–15). Default {@code from}/{@code to} = tanggal
+   * Layer 1: daftar bukti transaksi (XX 01–15). Default {@code from}/{@code to} = tanggal
    * sistem. Semua user (bukan hanya milik sendiri) bila menu diizinkan.
    */
   @Transactional(readOnly = true)
-  public LaporanTransaksiTellerListResponse list(
+  public LaporanTransaksiListResponse list(
       LocalDate from, LocalDate to, Long userId, String txnCode, String q) {
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate rangeFrom = from != null ? from : tanggalSistem;
@@ -150,7 +150,7 @@ public class LaporanTransaksiTellerService {
     boolean qBlank = needle.isEmpty();
     String like = qBlank ? "%" : "%" + needle + "%";
 
-    List<LaporanTransaksiTellerListRow> rows = new ArrayList<>();
+    List<LaporanTransaksiListRow> rows = new ArrayList<>();
     if (include(txn, DEPOSIT_CODES)) {
       rows.addAll(repository.findDeposits(rangeFrom, rangeTo, userId, txn, qBlank, like));
     }
@@ -176,30 +176,30 @@ public class LaporanTransaksiTellerService {
       rows.addAll(repository.findReversals(rangeFrom, rangeTo, userId, txn, qBlank, like));
     }
 
-    List<LaporanTransaksiTellerListItemResponse> items =
+    List<LaporanTransaksiListItemResponse> items =
         rows.stream()
             .map(this::toItem)
             .sorted(
                 Comparator.comparing(
-                        LaporanTransaksiTellerListItemResponse::waktu,
+                        LaporanTransaksiListItemResponse::waktu,
                         Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(
-                        LaporanTransaksiTellerListItemResponse::tanggalBisnis,
+                        LaporanTransaksiListItemResponse::tanggalBisnis,
                         Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(
-                        LaporanTransaksiTellerListItemResponse::kodeTransaksi,
+                        LaporanTransaksiListItemResponse::kodeTransaksi,
                         Comparator.nullsLast(Comparator.reverseOrder())))
             .toList();
 
-    return new LaporanTransaksiTellerListResponse(tanggalSistem, rangeFrom, rangeTo, items);
+    return new LaporanTransaksiListResponse(tanggalSistem, rangeFrom, rangeTo, items);
   }
 
   /**
    * Layer 2: detail bukti by {@code kodeTransaksi} + lines COA dari journal terkait. 404 jika
-   * tidak ada / bukan cakupan teller / status di luar POSTED|REVERSED (reversal: POSTED saja).
+   * tidak ada / bukan cakupan laporan / status di luar POSTED|REVERSED (reversal: POSTED saja).
    */
   @Transactional(readOnly = true)
-  public LaporanTransaksiTellerDetailResponse detail(String kodeTransaksi) {
+  public LaporanTransaksiDetailResponse detail(String kodeTransaksi) {
     String kode = blankToNull(kodeTransaksi);
     if (kode == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Kode transaksi wajib diisi.");
@@ -211,7 +211,7 @@ public class LaporanTransaksiTellerService {
                 () ->
                     new ApiException(
                         HttpStatus.NOT_FOUND,
-                        "Transaksi teller tidak ditemukan atau di luar cakupan laporan."));
+                        "Transaksi tidak ditemukan atau di luar cakupan laporan."));
 
     LocalDate tanggalSistem = systemDateService.current();
 
@@ -240,7 +240,7 @@ public class LaporanTransaksiTellerService {
             .orElse(null);
 
     boolean journalMissing = journal == null;
-    List<LaporanTransaksiTellerJournalLineResponse> lines = List.of();
+    List<LaporanTransaksiJournalLineResponse> lines = List.of();
     Long journalEntryId = null;
     LocalDate journalBusinessDate = null;
     String journalEventType = null;
@@ -264,7 +264,7 @@ public class LaporanTransaksiTellerService {
     // Reversal tidak punya kolom tanggal di entitas — pakai businessDate jurnal.
     LocalDate tanggal = trx.tanggal() != null ? trx.tanggal() : journalBusinessDate;
 
-    return new LaporanTransaksiTellerDetailResponse(
+    return new LaporanTransaksiDetailResponse(
         tanggalSistem,
         trx.kodeTransaksi(),
         trx.txnCode(),
@@ -311,14 +311,14 @@ public class LaporanTransaksiTellerService {
         lines);
   }
 
-  private List<LaporanTransaksiTellerJournalLineResponse> toJournalLines(Long journalEntryId) {
+  private List<LaporanTransaksiJournalLineResponse> toJournalLines(Long journalEntryId) {
     List<JournalLine> raw =
         journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(journalEntryId);
-    List<LaporanTransaksiTellerJournalLineResponse> out = new ArrayList<>(raw.size());
+    List<LaporanTransaksiJournalLineResponse> out = new ArrayList<>(raw.size());
     for (JournalLine ln : raw) {
       ChartOfAccount c = coaRepository.findById(ln.getCoaId()).orElse(null);
       out.add(
-          new LaporanTransaksiTellerJournalLineResponse(
+          new LaporanTransaksiJournalLineResponse(
               ln.getLineNo(),
               c != null ? c.getKode() : null,
               c != null ? c.getNama() : null,
@@ -629,8 +629,8 @@ public class LaporanTransaksiTellerService {
     return new CoaSnapshot(coaId, c.getKode(), c.getNama());
   }
 
-  private LaporanTransaksiTellerListItemResponse toItem(LaporanTransaksiTellerListRow row) {
-    return new LaporanTransaksiTellerListItemResponse(
+  private LaporanTransaksiListItemResponse toItem(LaporanTransaksiListRow row) {
+    return new LaporanTransaksiListItemResponse(
         row.kodeTransaksi(),
         row.waktu(),
         row.tanggalBisnis(),

@@ -50,7 +50,7 @@ public final class MenuCodes {
   public static final String LAPORAN_NOMINATIF_KREDIT = "LAPORAN_NOMINATIF_KREDIT";
   public static final String LAPORAN_NASABAH = "LAPORAN_NASABAH";
   public static final String LAPORAN_AGUNAN = "LAPORAN_AGUNAN";
-  public static final String LAPORAN_TRANSAKSI_TELLER = "LAPORAN_TRANSAKSI_TELLER";
+  public static final String LAPORAN_TRANSAKSI = "LAPORAN_TRANSAKSI";
   public static final String LAPORAN_NERACA = "LAPORAN_NERACA";
   public static final String LAPORAN_LABA_RUGI = "LAPORAN_LABA_RUGI";
 
@@ -121,7 +121,7 @@ public final class MenuCodes {
       LAPORAN_NOMINATIF_KREDIT,
       LAPORAN_NASABAH,
       LAPORAN_AGUNAN,
-      LAPORAN_TRANSAKSI_TELLER,
+      LAPORAN_TRANSAKSI,
       LAPORAN_NERACA,
       LAPORAN_LABA_RUGI,
       EOD,

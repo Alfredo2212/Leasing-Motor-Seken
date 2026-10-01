@@ -5,12 +5,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Satu baris Layer 1 Laporan Transaksi Teller = satu bukti ({@code kodeTransaksi}).
+ * Satu baris Layer 1 Laporan Transaksi = satu bukti ({@code kodeTransaksi}).
  *
  * <p>Status hanya {@code POSTED} atau {@code REVERSED}. {@code cif}/{@code namaNasabah}/{@code
  * norek} opsional (untuk pencarian q; null bila transaksi tanpa rekening).
  */
-public record LaporanTransaksiTellerListItemResponse(
+public record LaporanTransaksiListItemResponse(
     String kodeTransaksi,
     Instant waktu,
     LocalDate tanggalBisnis,

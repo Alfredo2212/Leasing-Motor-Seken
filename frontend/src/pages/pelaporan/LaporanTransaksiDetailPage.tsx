@@ -14,14 +14,14 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
 import {
-  getTransaksiTellerDetail,
-  type LaporanTransaksiTellerDetail,
-  type LaporanTransaksiTellerJournalLine,
-} from '../../api/laporanTransaksiTeller'
+  getLaporanTransaksiDetail,
+  type LaporanTransaksiDetail,
+  type LaporanTransaksiJournalLine,
+} from '../../api/laporanTransaksi'
 import {
-  exportLaporanTransaksiTellerDetailExcel,
-  exportLaporanTransaksiTellerDetailPdf,
-} from '../../utils/laporanTransaksiTellerExport'
+  exportLaporanTransaksiDetailExcel,
+  exportLaporanTransaksiDetailPdf,
+} from '../../utils/laporanTransaksiExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -62,7 +62,7 @@ function dash(v: string | number | null | undefined) {
   return String(v)
 }
 
-function userDisplay(data: LaporanTransaksiTellerDetail) {
+function userDisplay(data: LaporanTransaksiDetail) {
   const nama = data.userNama?.trim()
   const username = data.userUsername?.trim()
   if (nama && username) return `${nama} (${username})`
@@ -82,7 +82,7 @@ function coaLabel(kode: string | null | undefined, nama: string | null | undefin
   return k || n || '—'
 }
 
-function hasNasabahSection(data: LaporanTransaksiTellerDetail) {
+function hasNasabahSection(data: LaporanTransaksiDetail) {
   return Boolean(
     data.debiturId != null ||
       data.cif?.trim() ||
@@ -96,7 +96,7 @@ function hasNasabahSection(data: LaporanTransaksiTellerDetail) {
   )
 }
 
-function hasReversalSection(data: LaporanTransaksiTellerDetail) {
+function hasReversalSection(data: LaporanTransaksiDetail) {
   return Boolean(
     data.kodeTransaksiAsal?.trim() ||
       data.kodeTransaksiReversal?.trim() ||
@@ -129,7 +129,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function TransaksiLink({ kode }: { kode: string }) {
   return (
     <Link
-      to={`/pelaporan/transaksi-teller/${encodeURIComponent(kode)}`}
+      to={`/pelaporan/transaksi/${encodeURIComponent(kode)}`}
       className={styles.detailLink}
     >
       <span className={styles.cif}>{kode}</span>
@@ -137,14 +137,14 @@ function TransaksiLink({ kode }: { kode: string }) {
   )
 }
 
-export function LaporanTransaksiTellerDetailPage() {
+export function LaporanTransaksiDetailPage() {
   const { kodeTransaksi: rawKode } = useParams()
   const navigate = useNavigate()
   const kodeTransaksi = (rawKode ?? '').trim()
   const kodeValid = Boolean(kodeTransaksi)
 
   const [loading, setLoading] = useState(false)
-  const [data, setData] = useState<LaporanTransaksiTellerDetail | null>(null)
+  const [data, setData] = useState<LaporanTransaksiDetail | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -156,12 +156,12 @@ export function LaporanTransaksiTellerDetailPage() {
     setLoading(true)
     setLoadError(null)
     try {
-      const detail = await getTransaksiTellerDetail(kodeTransaksi)
+      const detail = await getLaporanTransaksiDetail(kodeTransaksi)
       setData(detail)
     } catch (err) {
       setData(null)
       const msg =
-        err instanceof Error ? err.message : 'Gagal memuat detail transaksi teller'
+        err instanceof Error ? err.message : 'Gagal memuat detail transaksi'
       setLoadError(msg)
       message.error(msg)
     } finally {
@@ -186,7 +186,7 @@ export function LaporanTransaksiTellerDetailPage() {
     return { totalDebit: debit, totalKredit: kredit }
   }, [lines])
 
-  const lineColumns: ColumnsType<LaporanTransaksiTellerJournalLine> = [
+  const lineColumns: ColumnsType<LaporanTransaksiJournalLine> = [
     {
       title: 'No',
       width: 56,
@@ -220,7 +220,7 @@ export function LaporanTransaksiTellerDetailPage() {
   ]
 
   const errMeta = loadError ? classifyLoadError(loadError) : null
-  const backToList = () => navigate('/pelaporan/transaksi-teller')
+  const backToList = () => navigate('/pelaporan/transaksi')
 
   const exportMenu: MenuProps['items'] = [
     {
@@ -233,8 +233,8 @@ export function LaporanTransaksiTellerDetailPage() {
           return
         }
         try {
-          exportLaporanTransaksiTellerDetailExcel(data)
-          message.success('Excel detail transaksi teller berhasil diunduh')
+          exportLaporanTransaksiDetailExcel(data)
+          message.success('Excel detail transaksi berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
         }
@@ -250,8 +250,8 @@ export function LaporanTransaksiTellerDetailPage() {
           return
         }
         try {
-          exportLaporanTransaksiTellerDetailPdf(data)
-          message.success('PDF detail transaksi teller berhasil diunduh')
+          exportLaporanTransaksiDetailPdf(data)
+          message.success('PDF detail transaksi berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
         }
@@ -264,10 +264,10 @@ export function LaporanTransaksiTellerDetailPage() {
       <div className={styles.header}>
         <div>
           <Title level={3} className={styles.title}>
-            Laporan Transaksi Teller — Detail
+            Laporan Transaksi — Detail
           </Title>
           <p className={styles.subtitle}>
-            Rincian bukti transaksi teller beserta posting COA (Debit/Kredit).
+            Rincian bukti transaksi beserta posting COA (Debit/Kredit).
           </p>
         </div>
         <Space wrap>
@@ -292,7 +292,7 @@ export function LaporanTransaksiTellerDetailPage() {
           showIcon
           className={styles.errorAlert}
           message="Kode transaksi tidak valid"
-          description="Parameter kode transaksi pada URL kosong. Buka ulang dari console laporan transaksi teller."
+          description="Parameter kode transaksi pada URL kosong. Buka ulang dari console laporan transaksi."
           action={
             <Button size="small" onClick={backToList}>
               Kembali
@@ -509,7 +509,7 @@ export function LaporanTransaksiTellerDetailPage() {
               <Button onClick={backToList}>Kembali</Button>
               <Text type="secondary">
                 Atau buka{' '}
-                <Link to="/pelaporan/transaksi-teller">console laporan transaksi teller</Link>
+                <Link to="/pelaporan/transaksi">console laporan transaksi</Link>
               </Text>
             </div>
           </>

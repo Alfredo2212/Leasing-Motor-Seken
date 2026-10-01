@@ -31,7 +31,7 @@ export type MenuCode =
   | 'LAPORAN_NOMINATIF_KREDIT'
   | 'LAPORAN_NASABAH'
   | 'LAPORAN_AGUNAN'
-  | 'LAPORAN_TRANSAKSI_TELLER'
+  | 'LAPORAN_TRANSAKSI'
   | 'LAPORAN_NERACA'
   | 'LAPORAN_LABA_RUGI'
   | 'EOD'
@@ -122,9 +122,9 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'LAPORAN_NASABAH', path: '/pelaporan/nasabah', label: 'Pelaporan / Laporan Nasabah' },
   { code: 'LAPORAN_AGUNAN', path: '/pelaporan/agunan', label: 'Pelaporan / Laporan Agunan' },
   {
-    code: 'LAPORAN_TRANSAKSI_TELLER',
-    path: '/pelaporan/transaksi-teller',
-    label: 'Pelaporan / Laporan Transaksi Teller',
+    code: 'LAPORAN_TRANSAKSI',
+    path: '/pelaporan/transaksi',
+    label: 'Pelaporan / Laporan Transaksi',
   },
   { code: 'LAPORAN_NERACA', path: '/pelaporan/neraca', label: 'Pelaporan / Laporan Neraca' },
   { code: 'LAPORAN_LABA_RUGI', path: '/pelaporan/laba-rugi', label: 'Pelaporan / Laporan Laba Rugi' },
@@ -270,10 +270,10 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
     return 'LAPORAN_AGUNAN'
   }
   if (
-    pathname === '/pelaporan/transaksi-teller' ||
-    pathname.startsWith('/pelaporan/transaksi-teller/')
+    pathname === '/pelaporan/transaksi' ||
+    pathname.startsWith('/pelaporan/transaksi/')
   ) {
-    return 'LAPORAN_TRANSAKSI_TELLER'
+    return 'LAPORAN_TRANSAKSI'
   }
   if (pathname === '/pelaporan/neraca' || pathname.startsWith('/pelaporan/neraca/')) {
     return 'LAPORAN_NERACA'

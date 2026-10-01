@@ -20,14 +20,14 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { getTanggalSistem } from '../../api/pembukuan'
 import { listUsers } from '../../api/users'
 import {
-  TRANSAKSI_TELLER_JENIS_OPTIONS,
-  listTransaksiTeller,
-  type LaporanTransaksiTellerListItem,
-} from '../../api/laporanTransaksiTeller'
+  TRANSAKSI_JENIS_OPTIONS,
+  listLaporanTransaksi,
+  type LaporanTransaksiListItem,
+} from '../../api/laporanTransaksi'
 import {
-  exportLaporanTransaksiTellerConsoleExcel,
-  exportLaporanTransaksiTellerConsolePdf,
-} from '../../utils/laporanTransaksiTellerExport'
+  exportLaporanTransaksiConsoleExcel,
+  exportLaporanTransaksiConsolePdf,
+} from '../../utils/laporanTransaksiExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -68,7 +68,7 @@ function formatDateTimeId(iso: string | null | undefined) {
   })
 }
 
-function userDisplay(row: LaporanTransaksiTellerListItem) {
+function userDisplay(row: LaporanTransaksiListItem) {
   const nama = row.userNama?.trim()
   const username = row.userUsername?.trim()
   if (nama && username) return `${nama} (${username})`
@@ -87,7 +87,7 @@ function statusTag(status: string) {
 
 function mergeUserOptions(
   prev: UserOption[],
-  items: LaporanTransaksiTellerListItem[],
+  items: LaporanTransaksiListItem[],
 ): UserOption[] {
   const map = new Map(prev.map((o) => [o.value, o]))
   for (const row of items) {
@@ -103,10 +103,10 @@ function mergeUserOptions(
  * Filter User: prioritas GET /api/users (butuh hak admin pengguna).
  * Jika tidak tersedia, opsi diisi dari distinct user pada hasil list laporan.
  */
-export function LaporanTransaksiTellerPage() {
+export function LaporanTransaksiPage() {
   const navigate = useNavigate()
   const [form] = Form.useForm<FilterValues>()
-  const [rows, setRows] = useState<LaporanTransaksiTellerListItem[]>([])
+  const [rows, setRows] = useState<LaporanTransaksiListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
   const [userOptions, setUserOptions] = useState<UserOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -114,7 +114,7 @@ export function LaporanTransaksiTellerPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const goDetail = (kodeTransaksi: string) => {
-    navigate(`/pelaporan/transaksi-teller/${encodeURIComponent(kodeTransaksi)}`)
+    navigate(`/pelaporan/transaksi/${encodeURIComponent(kodeTransaksi)}`)
   }
 
   const load = async (values?: FilterValues) => {
@@ -134,7 +134,7 @@ export function LaporanTransaksiTellerPage() {
         setTanggalSistem(st.tanggalSistem)
       }
 
-      const data = await listTransaksiTeller({
+      const data = await listLaporanTransaksi({
         from: range[0].format('YYYY-MM-DD'),
         to: range[1].format('YYYY-MM-DD'),
         userId: v.userId ?? undefined,
@@ -146,7 +146,7 @@ export function LaporanTransaksiTellerPage() {
       setUserOptions((prev) => mergeUserOptions(prev, data.items))
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal memuat laporan transaksi teller'
+        err instanceof Error ? err.message : 'Gagal memuat laporan transaksi'
       setLoadError(msg)
       setRows([])
       message.error(msg)
@@ -218,7 +218,7 @@ export function LaporanTransaksiTellerPage() {
     const from = range?.[0]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
     const to = range?.[1]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
     const userOpt = userOptions.find((o) => o.value === v.userId)
-    const jenisOpt = TRANSAKSI_TELLER_JENIS_OPTIONS.find((o) => o.value === v.txnCode)
+    const jenisOpt = TRANSAKSI_JENIS_OPTIONS.find((o) => o.value === v.txnCode)
     return {
       tanggalSistem: tanggalSistem ?? '',
       from,
@@ -239,8 +239,8 @@ export function LaporanTransaksiTellerPage() {
           return
         }
         try {
-          exportLaporanTransaksiTellerConsoleExcel(rows, buildExportMeta())
-          message.success('Excel laporan transaksi teller berhasil diunduh')
+          exportLaporanTransaksiConsoleExcel(rows, buildExportMeta())
+          message.success('Excel laporan transaksi berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
         }
@@ -255,8 +255,8 @@ export function LaporanTransaksiTellerPage() {
           return
         }
         try {
-          exportLaporanTransaksiTellerConsolePdf(rows, buildExportMeta())
-          message.success('PDF laporan transaksi teller berhasil diunduh')
+          exportLaporanTransaksiConsolePdf(rows, buildExportMeta())
+          message.success('PDF laporan transaksi berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
         }
@@ -264,7 +264,7 @@ export function LaporanTransaksiTellerPage() {
     },
   ]
 
-  const columns: ColumnsType<LaporanTransaksiTellerListItem> = [
+  const columns: ColumnsType<LaporanTransaksiListItem> = [
     {
       title: 'No',
       width: 52,
@@ -359,10 +359,10 @@ export function LaporanTransaksiTellerPage() {
       <div className={styles.header}>
         <div>
           <Title level={3} className={styles.title}>
-            Laporan Transaksi Teller
+            Laporan Transaksi
           </Title>
           <p className={styles.subtitle}>
-            Console bukti transaksi teller (XX 01–15) per periode. Satu baris = satu nomor
+            Console bukti transaksi (XX 01–15) per periode. Satu baris = satu nomor
             transaksi. Klik No. Transaksi atau Detail untuk melihat rincian.
           </p>
         </div>
@@ -426,7 +426,7 @@ export function LaporanTransaksiTellerPage() {
                 showSearch
                 optionFilterProp="label"
                 placeholder="Semua jenis"
-                options={TRANSAKSI_TELLER_JENIS_OPTIONS}
+                options={TRANSAKSI_JENIS_OPTIONS}
               />
             </Form.Item>
             <Form.Item name="q" label="Cari" className={styles.filterItemWide}>

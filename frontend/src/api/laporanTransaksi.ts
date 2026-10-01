@@ -22,7 +22,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /** Label jenis XX 01–15 (selaras TransaksiTxnCodes.labelOf). */
-export const TRANSAKSI_TELLER_JENIS_OPTIONS: { value: string; label: string }[] = [
+export const TRANSAKSI_JENIS_OPTIONS: { value: string; label: string }[] = [
   { value: '01', label: '01 — Setoran Tunai' },
   { value: '02', label: '02 — Setoran Non Tunai' },
   { value: '03', label: '03 — Penarikan Tunai' },
@@ -40,7 +40,7 @@ export const TRANSAKSI_TELLER_JENIS_OPTIONS: { value: string; label: string }[] 
   { value: '15', label: '15 — Ledger Lokal' },
 ]
 
-export type LaporanTransaksiTellerListItem = {
+export type LaporanTransaksiListItem = {
   kodeTransaksi: string
   waktu: string
   tanggalBisnis: string
@@ -57,14 +57,14 @@ export type LaporanTransaksiTellerListItem = {
   norek: string | null
 }
 
-export type LaporanTransaksiTellerListResponse = {
+export type LaporanTransaksiListResponse = {
   tanggalSistem: string
   from: string
   to: string
-  items: LaporanTransaksiTellerListItem[]
+  items: LaporanTransaksiListItem[]
 }
 
-export type LaporanTransaksiTellerListParams = {
+export type LaporanTransaksiListParams = {
   from?: string
   to?: string
   userId?: number
@@ -72,9 +72,9 @@ export type LaporanTransaksiTellerListParams = {
   q?: string
 }
 
-export async function listTransaksiTeller(
-  params: LaporanTransaksiTellerListParams = {},
-): Promise<LaporanTransaksiTellerListResponse> {
+export async function listLaporanTransaksi(
+  params: LaporanTransaksiListParams = {},
+): Promise<LaporanTransaksiListResponse> {
   const qs = new URLSearchParams()
   if (params.from) qs.set('from', params.from)
   if (params.to) qs.set('to', params.to)
@@ -82,11 +82,11 @@ export async function listTransaksiTeller(
   if (params.txnCode?.trim()) qs.set('txnCode', params.txnCode.trim())
   if (params.q?.trim()) qs.set('q', params.q.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
-  return api(`/api/laporan/transaksi-teller${suffix}`)
+  return api(`/api/laporan/transaksi${suffix}`)
 }
 
 /** Satu baris posting COA (side D = Debit, C = Kredit). */
-export type LaporanTransaksiTellerJournalLine = {
+export type LaporanTransaksiJournalLine = {
   lineNo: number
   coaKode: string | null
   coaNama: string | null
@@ -94,7 +94,7 @@ export type LaporanTransaksiTellerJournalLine = {
   nominal: number
 }
 
-export type LaporanTransaksiTellerDetail = {
+export type LaporanTransaksiDetail = {
   tanggalSistem: string
   kodeTransaksi: string
   txnCode: string
@@ -138,15 +138,15 @@ export type LaporanTransaksiTellerDetail = {
   journalKeterangan: string | null
   journalMissing: boolean
   peringatan: string | null
-  lines: LaporanTransaksiTellerJournalLine[]
+  lines: LaporanTransaksiJournalLine[]
 }
 
-export async function getTransaksiTellerDetail(
+export async function getLaporanTransaksiDetail(
   kodeTransaksi: string,
-): Promise<LaporanTransaksiTellerDetail> {
+): Promise<LaporanTransaksiDetail> {
   const kode = kodeTransaksi.trim()
   if (!kode) {
     throw new Error('Kode transaksi tidak valid')
   }
-  return api(`/api/laporan/transaksi-teller/${encodeURIComponent(kode)}`)
+  return api(`/api/laporan/transaksi/${encodeURIComponent(kode)}`)
 }

@@ -1,6 +1,6 @@
 package com.motokredit.laporan.transaksi.repo;
 
-import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow;
+import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import java.time.LocalDate;
 import java.util.List;
@@ -9,14 +9,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Union logis transaksi teller XX 01–15 (satu query per tabel sumber). Hanya status POSTED /
+ * Union logis transaksi XX 01–15 (satu query per tabel sumber). Hanya status POSTED /
  * REVERSED (reversal: POSTED saja). Filter tanggal bisnis + user + txnCode + q di server.
  */
-public interface LaporanTransaksiTellerRepository extends JpaRepository<TransaksiDeposit, Long> {
+public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDeposit, Long> {
 
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         t.kodeTransaksi,
         t.createdAt,
         t.tanggalSetor,
@@ -49,7 +49,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(t.nomorRekeningKredit, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findDeposits(
+  List<LaporanTransaksiListRow> findDeposits(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,
@@ -59,7 +59,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
 
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         t.kodeTransaksi,
         t.createdAt,
         t.tanggalTarik,
@@ -92,7 +92,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(t.nomorRekeningKredit, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findWithdrawals(
+  List<LaporanTransaksiListRow> findWithdrawals(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,
@@ -102,7 +102,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
 
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         t.kodeTransaksi,
         t.createdAt,
         t.tanggalTransfer,
@@ -136,7 +136,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(t.nomorRekeningTujuan, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findTransfers(
+  List<LaporanTransaksiListRow> findTransfers(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,
@@ -146,7 +146,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
 
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         t.kodeTransaksi,
         t.createdAt,
         t.tanggalTransaksi,
@@ -179,7 +179,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(t.nomorRekeningKredit, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findIncomes(
+  List<LaporanTransaksiListRow> findIncomes(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,
@@ -189,7 +189,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
 
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         t.kodeTransaksi,
         t.createdAt,
         t.tanggalTransaksi,
@@ -222,7 +222,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(t.nomorRekeningKredit, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findExpenses(
+  List<LaporanTransaksiListRow> findExpenses(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,
@@ -232,7 +232,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
 
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         t.kodeTransaksi,
         t.createdAt,
         t.tanggalTransaksi,
@@ -260,7 +260,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(t.keterangan, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findKasKasanah(
+  List<LaporanTransaksiListRow> findKasKasanah(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,
@@ -270,7 +270,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
 
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         t.kodeTransaksi,
         t.createdAt,
         t.tanggalTransaksi,
@@ -298,7 +298,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(t.keterangan, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findLedgerLokal(
+  List<LaporanTransaksiListRow> findLedgerLokal(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,
@@ -312,7 +312,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
    */
   @Query(
       """
-      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiTellerListRow(
+      SELECT new com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiListRow(
         r.kodeTransaksi,
         r.createdAt,
         je.businessDate,
@@ -346,7 +346,7 @@ public interface LaporanTransaksiTellerRepository extends JpaRepository<Transaks
           OR LOWER(COALESCE(l.nomorRekeningKredit, '')) LIKE :q
         )
       """)
-  List<LaporanTransaksiTellerListRow> findReversals(
+  List<LaporanTransaksiListRow> findReversals(
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("userId") Long userId,

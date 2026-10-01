@@ -131,8 +131,8 @@ function buildPrimaryMenu(
   if (can('LAPORAN_AGUNAN')) {
     pelaporanChildren.push({ key: '/pelaporan/agunan', label: 'Laporan Agunan' })
   }
-  if (can('LAPORAN_TRANSAKSI_TELLER')) {
-    pelaporanChildren.push({ key: '/pelaporan/transaksi-teller', label: 'Laporan Transaksi Teller' })
+  if (can('LAPORAN_TRANSAKSI')) {
+    pelaporanChildren.push({ key: '/pelaporan/transaksi', label: 'Laporan Transaksi' })
   }
   if (can('LAPORAN_NERACA')) {
     pelaporanChildren.push({ key: '/pelaporan/neraca', label: 'Laporan Neraca' })

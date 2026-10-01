@@ -56,7 +56,7 @@ public class PembukuanController {
         MenuCodes.LAPORAN_NOMINATIF_KREDIT,
         MenuCodes.LAPORAN_NASABAH,
         MenuCodes.LAPORAN_AGUNAN,
-        MenuCodes.LAPORAN_TRANSAKSI_TELLER,
+        MenuCodes.LAPORAN_TRANSAKSI,
         MenuCodes.LAPORAN_NERACA,
         MenuCodes.LAPORAN_LABA_RUGI,
         MenuCodes.EOD);

@@ -56,8 +56,8 @@ import { LaporanAgunanPage } from './pages/pelaporan/LaporanAgunanPage'
 import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
 import { LaporanNasabahDetailPage } from './pages/pelaporan/LaporanNasabahDetailPage'
 import { LaporanNasabahPage } from './pages/pelaporan/LaporanNasabahPage'
-import { LaporanTransaksiTellerDetailPage } from './pages/pelaporan/LaporanTransaksiTellerDetailPage'
-import { LaporanTransaksiTellerPage } from './pages/pelaporan/LaporanTransaksiTellerPage'
+import { LaporanTransaksiDetailPage } from './pages/pelaporan/LaporanTransaksiDetailPage'
+import { LaporanTransaksiPage } from './pages/pelaporan/LaporanTransaksiPage'
 import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDetailPage'
 import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 
@@ -72,6 +72,16 @@ function RedirectTellerToTransaksi() {
 function RedirectMasterTellerToTransaksi() {
   const location = useLocation()
   const to = `${location.pathname.replace(/^\/master\/teller/, '/master/transaksi')}${location.search}${location.hash}`
+  return <Navigate to={to} replace />
+}
+
+/** Redirect lama /pelaporan/transaksi-teller → /pelaporan/transaksi (preserve subpath + query). */
+function RedirectPelaporanTransaksiTeller() {
+  const location = useLocation()
+  const to = `${location.pathname.replace(
+    /^\/pelaporan\/transaksi-teller/,
+    '/pelaporan/transaksi',
+  )}${location.search}${location.hash}`
   return <Navigate to={to} replace />
 }
 
@@ -336,18 +346,26 @@ function App() {
                 }
               />
               <Route
+                path="/pelaporan/transaksi-teller/*"
+                element={<RedirectPelaporanTransaksiTeller />}
+              />
+              <Route
                 path="/pelaporan/transaksi-teller"
+                element={<RedirectPelaporanTransaksiTeller />}
+              />
+              <Route
+                path="/pelaporan/transaksi"
                 element={
                   <RequireMenu>
-                    <LaporanTransaksiTellerPage />
+                    <LaporanTransaksiPage />
                   </RequireMenu>
                 }
               />
               <Route
-                path="/pelaporan/transaksi-teller/:kodeTransaksi"
+                path="/pelaporan/transaksi/:kodeTransaksi"
                 element={
                   <RequireMenu>
-                    <LaporanTransaksiTellerDetailPage />
+                    <LaporanTransaksiDetailPage />
                   </RequireMenu>
                 }
               />

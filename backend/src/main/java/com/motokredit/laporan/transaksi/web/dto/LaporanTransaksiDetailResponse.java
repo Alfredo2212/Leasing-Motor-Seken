@@ -6,11 +6,11 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Layer 2 detail bukti transaksi teller ({@code kodeTransaksi}). Field nullable OK — isi sesuai
+ * Layer 2 detail bukti transaksi ({@code kodeTransaksi}). Field nullable OK — isi sesuai
  * jenis transaksi. {@code lines} kosong + {@code journalMissing}/{@code peringatan} bila jurnal
  * tidak ketemu (header tetap dikembalikan).
  */
-public record LaporanTransaksiTellerDetailResponse(
+public record LaporanTransaksiDetailResponse(
     LocalDate tanggalSistem,
     String kodeTransaksi,
     String txnCode,
@@ -63,4 +63,4 @@ public record LaporanTransaksiTellerDetailResponse(
     String journalKeterangan,
     boolean journalMissing,
     String peringatan,
-    List<LaporanTransaksiTellerJournalLineResponse> lines) {}
+    List<LaporanTransaksiJournalLineResponse> lines) {}

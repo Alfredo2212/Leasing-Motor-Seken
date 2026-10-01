@@ -2,10 +2,10 @@ import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type {
-  LaporanTransaksiTellerDetail,
-  LaporanTransaksiTellerJournalLine,
-  LaporanTransaksiTellerListItem,
-} from '../api/laporanTransaksiTeller'
+  LaporanTransaksiDetail,
+  LaporanTransaksiJournalLine,
+  LaporanTransaksiListItem,
+} from '../api/laporanTransaksi'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -82,20 +82,20 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
 function consoleFilename(from: string, to: string, ext: 'xlsx' | 'pdf'): string {
   const f = safeFilenamePart(from, 'from')
   const t = safeFilenamePart(to, 'to')
-  return `laporan-transaksi-teller-${f}_${t}.${ext}`
+  return `laporan-transaksi-${f}_${t}.${ext}`
 }
 
-function detailFilename(detail: LaporanTransaksiTellerDetail, ext: 'xlsx' | 'pdf'): string {
+function detailFilename(detail: LaporanTransaksiDetail, ext: 'xlsx' | 'pdf'): string {
   const kode = safeFilenamePart(detail.kodeTransaksi, 'detail')
   const tgl = safeFilenamePart(detail.tanggalSistem || detail.tanggal, '')
   return tgl
-    ? `laporan-transaksi-teller-${kode}-${tgl}.${ext}`
-    : `laporan-transaksi-teller-${kode}.${ext}`
+    ? `laporan-transaksi-${kode}-${tgl}.${ext}`
+    : `laporan-transaksi-${kode}.${ext}`
 }
 
 /* ─── Console (Layer 1) ─── */
 
-export type TransaksiTellerConsoleExportMeta = {
+export type TransaksiConsoleExportMeta = {
   tanggalSistem: string
   from: string
   to: string
@@ -115,7 +115,7 @@ const CONSOLE_HEADERS = [
   'Status',
 ] as const
 
-function filterLines(meta: TransaksiTellerConsoleExportMeta): string[] {
+function filterLines(meta: TransaksiConsoleExportMeta): string[] {
   const lines = [
     `Tanggal sistem: ${formatDate(meta.tanggalSistem)}`,
     `Periode: ${formatDate(meta.from)} – ${formatDate(meta.to)}`,
@@ -129,7 +129,7 @@ function filterLines(meta: TransaksiTellerConsoleExportMeta): string[] {
   return lines
 }
 
-function consoleBodyRow(r: LaporanTransaksiTellerListItem, index: number): (string | number)[] {
+function consoleBodyRow(r: LaporanTransaksiListItem, index: number): (string | number)[] {
   const waktu = formatDateTime(r.waktu)
   const jenis = jenisLabel(r.txnCode, r.jenisLabel)
   const user = userDisplay(r)
@@ -145,7 +145,7 @@ function consoleBodyRow(r: LaporanTransaksiTellerListItem, index: number): (stri
   ]
 }
 
-function consolePdfRow(r: LaporanTransaksiTellerListItem, index: number): string[] {
+function consolePdfRow(r: LaporanTransaksiListItem, index: number): string[] {
   return [
     String(index + 1),
     formatDateTime(r.waktu),
@@ -158,14 +158,14 @@ function consolePdfRow(r: LaporanTransaksiTellerListItem, index: number): string
   ]
 }
 
-export function exportLaporanTransaksiTellerConsoleExcel(
-  rows: LaporanTransaksiTellerListItem[],
-  meta: TransaksiTellerConsoleExportMeta,
+export function exportLaporanTransaksiConsoleExcel(
+  rows: LaporanTransaksiListItem[],
+  meta: TransaksiConsoleExportMeta,
   filename?: string,
 ) {
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
-    ['Laporan Transaksi Teller'],
+    ['Laporan Transaksi'],
     ...filterLines(meta).map((line) => [line]),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah transaksi: ${list.length}`],
@@ -174,19 +174,19 @@ export function exportLaporanTransaksiTellerConsoleExcel(
     ...list.map((r, i) => consoleBodyRow(r, i)),
   ])
   const book = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(book, sheet, 'Transaksi Teller')
+  XLSX.utils.book_append_sheet(book, sheet, 'Transaksi')
   XLSX.writeFile(book, filename ?? consoleFilename(meta.from, meta.to, 'xlsx'))
 }
 
-export function exportLaporanTransaksiTellerConsolePdf(
-  rows: LaporanTransaksiTellerListItem[],
-  meta: TransaksiTellerConsoleExportMeta,
+export function exportLaporanTransaksiConsolePdf(
+  rows: LaporanTransaksiListItem[],
+  meta: TransaksiConsoleExportMeta,
   filename?: string,
 ) {
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   doc.setFontSize(14)
-  doc.text('Laporan Transaksi Teller', 40, 36)
+  doc.text('Laporan Transaksi', 40, 36)
   doc.setFontSize(9)
   doc.setTextColor(100)
 
@@ -233,7 +233,7 @@ export function exportLaporanTransaksiTellerConsolePdf(
 
 const LINE_HEADERS = ['No', 'Kode COA', 'Nama COA', 'Debit', 'Kredit'] as const
 
-function lineTotals(lines: LaporanTransaksiTellerJournalLine[]) {
+function lineTotals(lines: LaporanTransaksiJournalLine[]) {
   let debit = 0
   let kredit = 0
   for (const line of lines) {
@@ -245,7 +245,7 @@ function lineTotals(lines: LaporanTransaksiTellerJournalLine[]) {
 }
 
 function lineBodyRow(
-  line: LaporanTransaksiTellerJournalLine,
+  line: LaporanTransaksiJournalLine,
   index: number,
 ): (string | number)[] {
   return [
@@ -257,7 +257,7 @@ function lineBodyRow(
   ]
 }
 
-function linePdfRow(line: LaporanTransaksiTellerJournalLine, index: number): string[] {
+function linePdfRow(line: LaporanTransaksiJournalLine, index: number): string[] {
   return [
     String(index + 1),
     line.coaKode ?? '—',
@@ -267,7 +267,7 @@ function linePdfRow(line: LaporanTransaksiTellerJournalLine, index: number): str
   ]
 }
 
-function detailFieldRows(detail: LaporanTransaksiTellerDetail): (string | number)[][] {
+function detailFieldRows(detail: LaporanTransaksiDetail): (string | number)[][] {
   const rows: (string | number)[][] = [
     ['No. Transaksi', detail.kodeTransaksi ?? ''],
     ['Status', detail.status ?? ''],
@@ -349,7 +349,7 @@ function detailFieldRows(detail: LaporanTransaksiTellerDetail): (string | number
   return rows
 }
 
-function detailPdfMetaLines(detail: LaporanTransaksiTellerDetail): string[] {
+function detailPdfMetaLines(detail: LaporanTransaksiDetail): string[] {
   const lines = [
     `No. Transaksi: ${dash(detail.kodeTransaksi)} · Status: ${dash(detail.status)} · ${jenisLabel(detail.txnCode, detail.jenisLabel)}`,
     `User: ${userDisplay(detail)} · Tanggal: ${formatDate(detail.tanggal)} · Waktu: ${formatDateTime(detail.waktu)}`,
@@ -383,15 +383,15 @@ function detailPdfMetaLines(detail: LaporanTransaksiTellerDetail): string[] {
   return lines
 }
 
-export function exportLaporanTransaksiTellerDetailExcel(
-  detail: LaporanTransaksiTellerDetail,
+export function exportLaporanTransaksiDetailExcel(
+  detail: LaporanTransaksiDetail,
   filename?: string,
 ) {
   const lines = detail.lines ?? []
   const { debit, kredit } = lineTotals(lines)
 
   const meta: (string | number)[][] = [
-    ['Laporan Transaksi Teller — Detail'],
+    ['Laporan Transaksi — Detail'],
     [`Tanggal sistem: ${formatDate(detail.tanggalSistem)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [],
@@ -417,8 +417,8 @@ export function exportLaporanTransaksiTellerDetailExcel(
   XLSX.writeFile(book, filename ?? detailFilename(detail, 'xlsx'))
 }
 
-export function exportLaporanTransaksiTellerDetailPdf(
-  detail: LaporanTransaksiTellerDetail,
+export function exportLaporanTransaksiDetailPdf(
+  detail: LaporanTransaksiDetail,
   filename?: string,
 ) {
   const lines = detail.lines ?? []
@@ -426,7 +426,7 @@ export function exportLaporanTransaksiTellerDetailPdf(
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
 
   doc.setFontSize(14)
-  doc.text('Laporan Transaksi Teller — Detail', 40, 36)
+  doc.text('Laporan Transaksi — Detail', 40, 36)
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
