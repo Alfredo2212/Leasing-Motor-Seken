@@ -74,7 +74,7 @@ export function EodPage() {
       if (result.status === 'SUCCESS') {
         message.success(result.message)
       } else {
-        message.warning(result.message)
+        message.error(result.message || result.errorMessage || 'EOD gagal')
       }
       await load()
       await refreshDay()
@@ -119,10 +119,11 @@ export function EodPage() {
           </>
         ) : (
           <>
-            Satu klik menutup <Text strong>satu</Text> tanggal sistem. Sukses → tanggal maju D+1 dan
-            hari <Text strong>ditutup</Text> (wajib Start of Day besok). Langkah:{" "}
-            <Text strong>auto debet</Text> → <Text strong>amortisasi</Text> →{" "}
-            <Text strong>tunggak / denda / KOL</Text> → <Text strong>PPKA</Text> →{" "}
+            Satu klik menjalankan EOD penuh. Sukses → tanggal maju dan hari{' '}
+            <Text strong>ditutup</Text> (wajib Start of Day di hari kerja). Hari libur beruntun
+            ditutup otomatis sampai tanggal kerja berikutnya. Langkah tiap hari:{' '}
+            <Text strong>auto debet</Text> → <Text strong>amortisasi</Text> →{' '}
+            <Text strong>tunggak / denda / KOL</Text> → <Text strong>PPKA</Text> →{' '}
             <Text strong>snapshot</Text> → <Text strong>cek neraca</Text>.
           </>
         )}
@@ -163,7 +164,7 @@ export function EodPage() {
               disabled={!open}
               onClick={() => void handleRunEod(false)}
             >
-              Jalankan End of Day (1 hari)
+              Jalankan End of Day
             </Button>
             <Button loading={running} disabled={!open} onClick={() => void handleRunEod(true)}>
               Simulasi gagal (uji)
