@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   DatePicker,
+  Dropdown,
   Form,
   Input,
   Select,
@@ -14,6 +15,7 @@ import {
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { getTanggalSistem } from '../../api/pembukuan'
 import { listUsers } from '../../api/users'
@@ -22,6 +24,10 @@ import {
   listTransaksiTeller,
   type LaporanTransaksiTellerListItem,
 } from '../../api/laporanTransaksiTeller'
+import {
+  exportLaporanTransaksiTellerConsoleExcel,
+  exportLaporanTransaksiTellerConsolePdf,
+} from '../../utils/laporanTransaksiTellerExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -206,6 +212,58 @@ export function LaporanTransaksiTellerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const buildExportMeta = () => {
+    const v = form.getFieldsValue()
+    const range = v.tanggalRange
+    const from = range?.[0]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
+    const to = range?.[1]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
+    const userOpt = userOptions.find((o) => o.value === v.userId)
+    const jenisOpt = TRANSAKSI_TELLER_JENIS_OPTIONS.find((o) => o.value === v.txnCode)
+    return {
+      tanggalSistem: tanggalSistem ?? '',
+      from,
+      to,
+      userLabel: userOpt?.label ?? null,
+      jenisLabel: jenisOpt?.label ?? null,
+      q: v.q ?? null,
+    }
+  }
+
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanTransaksiTellerConsoleExcel(rows, buildExportMeta())
+          message.success('Excel laporan transaksi teller berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanTransaksiTellerConsolePdf(rows, buildExportMeta())
+          message.success('PDF laporan transaksi teller berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   const columns: ColumnsType<LaporanTransaksiTellerListItem> = [
     {
       title: 'No',
@@ -308,6 +366,9 @@ export function LaporanTransaksiTellerPage() {
             transaksi. Klik No. Transaksi atau Detail untuk melihat rincian.
           </p>
         </div>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+          <Button type="primary">Export</Button>
+        </Dropdown>
       </div>
 
       <Alert

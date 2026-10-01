@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Alert,
   Button,
+  Dropdown,
   Space,
   Spin,
   Table,
@@ -11,11 +12,16 @@ import {
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import {
   getTransaksiTellerDetail,
   type LaporanTransaksiTellerDetail,
   type LaporanTransaksiTellerJournalLine,
 } from '../../api/laporanTransaksiTeller'
+import {
+  exportLaporanTransaksiTellerDetailExcel,
+  exportLaporanTransaksiTellerDetailPdf,
+} from '../../utils/laporanTransaksiTellerExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -216,6 +222,43 @@ export function LaporanTransaksiTellerDetailPage() {
   const errMeta = loadError ? classifyLoadError(loadError) : null
   const backToList = () => navigate('/pelaporan/transaksi-teller')
 
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      disabled: !data,
+      onClick: () => {
+        if (!data) {
+          message.warning('Data detail belum tersedia untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanTransaksiTellerDetailExcel(data)
+          message.success('Excel detail transaksi teller berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      disabled: !data,
+      onClick: () => {
+        if (!data) {
+          message.warning('Data detail belum tersedia untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanTransaksiTellerDetailPdf(data)
+          message.success('PDF detail transaksi teller berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   return (
     <div className={styles.page}>
       <div className={styles.header}>
@@ -234,6 +277,11 @@ export function LaporanTransaksiTellerDetailPage() {
               {data.txnCode} — {data.jenisLabel || data.txnCode}
             </Tag>
           ) : null}
+          <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data}>
+            <Button type="primary" disabled={!data}>
+              Export
+            </Button>
+          </Dropdown>
           <Button onClick={backToList}>Kembali</Button>
         </Space>
       </div>

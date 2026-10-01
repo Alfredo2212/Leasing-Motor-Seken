@@ -1,0 +1,479 @@
+import * as XLSX from 'xlsx'
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
+import type {
+  LaporanTransaksiTellerDetail,
+  LaporanTransaksiTellerJournalLine,
+  LaporanTransaksiTellerListItem,
+} from '../api/laporanTransaksiTeller'
+
+function formatRp(n: number | null | undefined): string {
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  return `Rp ${Number(n).toLocaleString('id-ID')}`
+}
+
+/** Angka mentah untuk Excel (supaya bisa dijumlah); kosong jika null. */
+function formatRpPlain(n: number | null | undefined): string | number {
+  if (n == null || Number.isNaN(Number(n))) return ''
+  return Number(n)
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const datePart = iso.includes('T') ? iso.slice(0, 10) : iso
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(datePart)
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`
+  return iso
+}
+
+function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  try {
+    const dt = new Date(iso)
+    if (Number.isNaN(dt.getTime())) return iso
+    return dt.toLocaleString('id-ID', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  } catch {
+    return iso
+  }
+}
+
+function dash(v: string | number | null | undefined): string {
+  if (v == null || v === '') return '—'
+  return String(v)
+}
+
+function userDisplay(row: {
+  userNama?: string | null
+  userUsername?: string | null
+  userId?: number | null
+}): string {
+  const nama = row.userNama?.trim()
+  const username = row.userUsername?.trim()
+  if (nama && username) return `${nama} (${username})`
+  return nama || username || (row.userId != null ? `#${row.userId}` : '—')
+}
+
+function jenisLabel(txnCode: string | null | undefined, label: string | null | undefined): string {
+  const code = (txnCode ?? '').trim()
+  const name = (label ?? '').trim()
+  if (code && name) return `${code} — ${name}`
+  return code || name || '—'
+}
+
+function coaLabel(kode: string | null | undefined, nama: string | null | undefined): string {
+  const k = kode?.trim()
+  const n = nama?.trim()
+  if (k && n) return `${k} — ${n}`
+  return k || n || '—'
+}
+
+function safeFilenamePart(value: string | null | undefined, fallback: string): string {
+  const cleaned = (value ?? '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '')
+  return cleaned.slice(0, 64) || fallback
+}
+
+function consoleFilename(from: string, to: string, ext: 'xlsx' | 'pdf'): string {
+  const f = safeFilenamePart(from, 'from')
+  const t = safeFilenamePart(to, 'to')
+  return `laporan-transaksi-teller-${f}_${t}.${ext}`
+}
+
+function detailFilename(detail: LaporanTransaksiTellerDetail, ext: 'xlsx' | 'pdf'): string {
+  const kode = safeFilenamePart(detail.kodeTransaksi, 'detail')
+  const tgl = safeFilenamePart(detail.tanggalSistem || detail.tanggal, '')
+  return tgl
+    ? `laporan-transaksi-teller-${kode}-${tgl}.${ext}`
+    : `laporan-transaksi-teller-${kode}.${ext}`
+}
+
+/* ─── Console (Layer 1) ─── */
+
+export type TransaksiTellerConsoleExportMeta = {
+  tanggalSistem: string
+  from: string
+  to: string
+  userLabel?: string | null
+  jenisLabel?: string | null
+  q?: string | null
+}
+
+const CONSOLE_HEADERS = [
+  'No',
+  'Waktu',
+  'No. Transaksi',
+  'User',
+  'Menu/Jenis',
+  'Keterangan',
+  'Nominal',
+  'Status',
+] as const
+
+function filterLines(meta: TransaksiTellerConsoleExportMeta): string[] {
+  const lines = [
+    `Tanggal sistem: ${formatDate(meta.tanggalSistem)}`,
+    `Periode: ${formatDate(meta.from)} – ${formatDate(meta.to)}`,
+  ]
+  const user = meta.userLabel?.trim()
+  lines.push(`Filter user: ${user || 'Semua user'}`)
+  const jenis = meta.jenisLabel?.trim()
+  lines.push(`Filter jenis: ${jenis || 'Semua jenis'}`)
+  const q = meta.q?.trim()
+  if (q) lines.push(`Pencarian: ${q}`)
+  return lines
+}
+
+function consoleBodyRow(r: LaporanTransaksiTellerListItem, index: number): (string | number)[] {
+  const waktu = formatDateTime(r.waktu)
+  const jenis = jenisLabel(r.txnCode, r.jenisLabel)
+  const user = userDisplay(r)
+  return [
+    index + 1,
+    waktu === '—' ? '' : waktu,
+    r.kodeTransaksi ?? '',
+    user === '—' ? '' : user,
+    jenis === '—' ? '' : jenis,
+    r.keterangan ?? '',
+    formatRpPlain(r.nominal),
+    r.status ?? '',
+  ]
+}
+
+function consolePdfRow(r: LaporanTransaksiTellerListItem, index: number): string[] {
+  return [
+    String(index + 1),
+    formatDateTime(r.waktu),
+    r.kodeTransaksi ?? '—',
+    userDisplay(r),
+    jenisLabel(r.txnCode, r.jenisLabel),
+    r.keterangan?.trim() || '—',
+    formatRp(r.nominal),
+    r.status ?? '—',
+  ]
+}
+
+export function exportLaporanTransaksiTellerConsoleExcel(
+  rows: LaporanTransaksiTellerListItem[],
+  meta: TransaksiTellerConsoleExportMeta,
+  filename?: string,
+) {
+  const list = rows ?? []
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Laporan Transaksi Teller'],
+    ...filterLines(meta).map((line) => [line]),
+    [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
+    [`Jumlah transaksi: ${list.length}`],
+    [],
+    [...CONSOLE_HEADERS],
+    ...list.map((r, i) => consoleBodyRow(r, i)),
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Transaksi Teller')
+  XLSX.writeFile(book, filename ?? consoleFilename(meta.from, meta.to, 'xlsx'))
+}
+
+export function exportLaporanTransaksiTellerConsolePdf(
+  rows: LaporanTransaksiTellerListItem[],
+  meta: TransaksiTellerConsoleExportMeta,
+  filename?: string,
+) {
+  const list = rows ?? []
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  doc.setFontSize(14)
+  doc.text('Laporan Transaksi Teller', 40, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+
+  const metaLines = [
+    ...filterLines(meta),
+    `${list.length} transaksi · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+  let y = 52
+  const maxWidth = 760
+  for (const line of metaLines) {
+    const wrapped = doc.splitTextToSize(line, maxWidth)
+    doc.text(wrapped, 40, y)
+    y += 12 * (Array.isArray(wrapped) ? wrapped.length : 1)
+  }
+  doc.setTextColor(0)
+
+  autoTable(doc, {
+    startY: y + 8,
+    head: [[...CONSOLE_HEADERS]],
+    body: list.map((r, i) => consolePdfRow(r, i)),
+    styles: { fontSize: 7.5, cellPadding: 3, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 32 },
+      6: { halign: 'right' },
+      7: { halign: 'center', cellWidth: 70 },
+    },
+  })
+
+  if (list.length === 0) {
+    const finalY =
+      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 20
+    doc.setFontSize(8)
+    doc.setTextColor(100)
+    doc.text('Tidak ada transaksi sesuai filter.', 40, finalY + 16)
+    doc.setTextColor(0)
+  }
+
+  doc.save(filename ?? consoleFilename(meta.from, meta.to, 'pdf'))
+}
+
+/* ─── Detail (Layer 2) ─── */
+
+const LINE_HEADERS = ['No', 'Kode COA', 'Nama COA', 'Debit', 'Kredit'] as const
+
+function lineTotals(lines: LaporanTransaksiTellerJournalLine[]) {
+  let debit = 0
+  let kredit = 0
+  for (const line of lines) {
+    const n = Number(line.nominal) || 0
+    if (line.side === 'D') debit += n
+    else if (line.side === 'C') kredit += n
+  }
+  return { debit, kredit }
+}
+
+function lineBodyRow(
+  line: LaporanTransaksiTellerJournalLine,
+  index: number,
+): (string | number)[] {
+  return [
+    index + 1,
+    line.coaKode ?? '',
+    line.coaNama ?? '',
+    line.side === 'D' ? formatRpPlain(line.nominal) : '',
+    line.side === 'C' ? formatRpPlain(line.nominal) : '',
+  ]
+}
+
+function linePdfRow(line: LaporanTransaksiTellerJournalLine, index: number): string[] {
+  return [
+    String(index + 1),
+    line.coaKode ?? '—',
+    line.coaNama ?? '—',
+    line.side === 'D' ? formatRp(line.nominal) : '—',
+    line.side === 'C' ? formatRp(line.nominal) : '—',
+  ]
+}
+
+function detailFieldRows(detail: LaporanTransaksiTellerDetail): (string | number)[][] {
+  const rows: (string | number)[][] = [
+    ['No. Transaksi', detail.kodeTransaksi ?? ''],
+    ['Status', detail.status ?? ''],
+    ['Menu / Jenis', jenisLabel(detail.txnCode, detail.jenisLabel) === '—' ? '' : jenisLabel(detail.txnCode, detail.jenisLabel)],
+    ['User', userDisplay(detail) === '—' ? '' : userDisplay(detail)],
+    ['Tanggal Bisnis', formatDate(detail.tanggal) === '—' ? '' : formatDate(detail.tanggal)],
+    ['Waktu', formatDateTime(detail.waktu) === '—' ? '' : formatDateTime(detail.waktu)],
+    ['Nominal', formatRpPlain(detail.nominal)],
+  ]
+
+  if (detail.metode?.trim()) rows.push(['Metode', detail.metode])
+  if (detail.channel?.trim()) rows.push(['Channel', detail.channel])
+  if (detail.jenis?.trim()) rows.push(['Varian Jenis', detail.jenis])
+  rows.push(['Keterangan', detail.keterangan ?? ''])
+  if (detail.keteranganSistem?.trim()) rows.push(['Keterangan Sistem', detail.keteranganSistem])
+  if (detail.keteranganTeller?.trim()) rows.push(['Keterangan Teller', detail.keteranganTeller])
+  if (detail.coaDebitKode || detail.coaDebitNama) {
+    rows.push(['COA Debit (header)', coaLabel(detail.coaDebitKode, detail.coaDebitNama)])
+  }
+  if (detail.coaCreditKode || detail.coaCreditNama) {
+    rows.push(['COA Kredit (header)', coaLabel(detail.coaCreditKode, detail.coaCreditNama)])
+  }
+  if (detail.journalEntryId != null) rows.push(['ID Jurnal', detail.journalEntryId])
+  if (detail.journalBusinessDate) {
+    rows.push([
+      'Tgl. Jurnal',
+      formatDate(detail.journalBusinessDate) === '—' ? '' : formatDate(detail.journalBusinessDate),
+    ])
+  }
+  if (detail.journalEventType?.trim()) rows.push(['Event Jurnal', detail.journalEventType])
+  if (detail.journalKeterangan?.trim()) rows.push(['Keterangan Jurnal', detail.journalKeterangan])
+
+  if (
+    detail.cif?.trim() ||
+    detail.namaNasabah?.trim() ||
+    detail.debiturId != null ||
+    detail.norek?.trim() ||
+    detail.norekTujuan?.trim() ||
+    detail.noKontrak?.trim() ||
+    detail.noKontrakTujuan?.trim() ||
+    detail.loanContractId != null ||
+    detail.loanContractIdTujuan != null
+  ) {
+    rows.push([])
+    rows.push(['Nasabah / Rekening'])
+    if (detail.cif?.trim()) rows.push(['CIF', detail.cif])
+    if (detail.namaNasabah?.trim()) rows.push(['Nama Nasabah', detail.namaNasabah])
+    if (detail.debiturId != null) rows.push(['ID Debitur', detail.debiturId])
+    if (detail.norek?.trim()) rows.push(['No. Rekening', detail.norek])
+    if (detail.norekTujuan?.trim()) rows.push(['No. Rekening Tujuan', detail.norekTujuan])
+    if (detail.noKontrak?.trim()) rows.push(['No. Kontrak', detail.noKontrak])
+    if (detail.loanContractId != null) rows.push(['ID Kontrak', detail.loanContractId])
+    if (detail.noKontrakTujuan?.trim()) rows.push(['No. Kontrak Tujuan', detail.noKontrakTujuan])
+    if (detail.loanContractIdTujuan != null) {
+      rows.push(['ID Kontrak Tujuan', detail.loanContractIdTujuan])
+    }
+  }
+
+  if (
+    detail.kodeTransaksiAsal?.trim() ||
+    detail.kodeTransaksiReversal?.trim() ||
+    detail.sourceTxnCode?.trim() ||
+    detail.sourceTable?.trim() ||
+    detail.sourceId != null
+  ) {
+    rows.push([])
+    rows.push(['Reversal'])
+    if (detail.kodeTransaksiAsal?.trim()) {
+      rows.push(['Bukti Asal (di-reversal)', detail.kodeTransaksiAsal])
+    }
+    if (detail.kodeTransaksiReversal?.trim()) {
+      rows.push(['Bukti Reversal', detail.kodeTransaksiReversal])
+    }
+    if (detail.sourceTxnCode?.trim()) rows.push(['XX Sumber', detail.sourceTxnCode])
+    if (detail.sourceTable?.trim()) rows.push(['Tabel Sumber', detail.sourceTable])
+    if (detail.sourceId != null) rows.push(['ID Sumber', detail.sourceId])
+  }
+
+  return rows
+}
+
+function detailPdfMetaLines(detail: LaporanTransaksiTellerDetail): string[] {
+  const lines = [
+    `No. Transaksi: ${dash(detail.kodeTransaksi)} · Status: ${dash(detail.status)} · ${jenisLabel(detail.txnCode, detail.jenisLabel)}`,
+    `User: ${userDisplay(detail)} · Tanggal: ${formatDate(detail.tanggal)} · Waktu: ${formatDateTime(detail.waktu)}`,
+    `Nominal: ${formatRp(detail.nominal)} · Keterangan: ${dash(detail.keterangan)}`,
+  ]
+  if (detail.metode?.trim() || detail.channel?.trim()) {
+    lines.push(
+      `Metode: ${dash(detail.metode)} · Channel: ${dash(detail.channel)}${detail.jenis?.trim() ? ` · Varian: ${detail.jenis}` : ''}`,
+    )
+  }
+  if (detail.cif?.trim() || detail.namaNasabah?.trim() || detail.norek?.trim()) {
+    lines.push(
+      `Nasabah: ${dash(detail.namaNasabah)}${detail.cif ? ` · CIF ${detail.cif}` : ''}${detail.norek ? ` · Norek ${detail.norek}` : ''}`,
+    )
+  }
+  if (detail.kodeTransaksiAsal?.trim() || detail.kodeTransaksiReversal?.trim()) {
+    lines.push(
+      `Reversal: asal ${dash(detail.kodeTransaksiAsal)} · bukti reversal ${dash(detail.kodeTransaksiReversal)}`,
+    )
+  }
+  if (detail.journalEntryId != null || detail.journalMissing) {
+    lines.push(
+      detail.journalMissing
+        ? 'Jurnal: tidak ditemukan'
+        : `Jurnal ID: ${detail.journalEntryId}${detail.journalEventType ? ` · ${detail.journalEventType}` : ''}`,
+    )
+  }
+  if (detail.peringatan?.trim()) {
+    lines.push(`Peringatan: ${detail.peringatan}`)
+  }
+  return lines
+}
+
+export function exportLaporanTransaksiTellerDetailExcel(
+  detail: LaporanTransaksiTellerDetail,
+  filename?: string,
+) {
+  const lines = detail.lines ?? []
+  const { debit, kredit } = lineTotals(lines)
+
+  const meta: (string | number)[][] = [
+    ['Laporan Transaksi Teller — Detail'],
+    [`Tanggal sistem: ${formatDate(detail.tanggalSistem)}`],
+    [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
+    [],
+    ['Ringkasan Transaksi'],
+    ...detailFieldRows(detail),
+    [],
+    ['Posting COA'],
+    [...LINE_HEADERS],
+  ]
+
+  if (lines.length === 0) {
+    meta.push(['Tidak ada baris posting', '', '', '', ''])
+  } else {
+    for (let i = 0; i < lines.length; i++) {
+      meta.push(lineBodyRow(lines[i], i))
+    }
+    meta.push(['', '', 'Total', formatRpPlain(debit), formatRpPlain(kredit)])
+  }
+
+  const sheet = XLSX.utils.aoa_to_sheet(meta)
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Detail Transaksi')
+  XLSX.writeFile(book, filename ?? detailFilename(detail, 'xlsx'))
+}
+
+export function exportLaporanTransaksiTellerDetailPdf(
+  detail: LaporanTransaksiTellerDetail,
+  filename?: string,
+) {
+  const lines = detail.lines ?? []
+  const { debit, kredit } = lineTotals(lines)
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+
+  doc.setFontSize(14)
+  doc.text('Laporan Transaksi Teller — Detail', 40, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  doc.text(
+    `Tanggal sistem ${formatDate(detail.tanggalSistem)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    40,
+    52,
+  )
+  doc.setTextColor(0)
+
+  let y = 68
+  doc.setFontSize(8)
+  const maxWidth = 760
+  for (const line of detailPdfMetaLines(detail)) {
+    const wrapped = doc.splitTextToSize(line, maxWidth)
+    doc.text(wrapped, 40, y)
+    y += 12 * (Array.isArray(wrapped) ? wrapped.length : 1)
+  }
+
+  if (lines.length > 0) {
+    autoTable(doc, {
+      startY: y + 10,
+      head: [[...LINE_HEADERS]],
+      body: [
+        ...lines.map((r, i) => linePdfRow(r, i)),
+        ['', '', 'Total', formatRp(debit), formatRp(kredit)],
+      ],
+      styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+      headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+      alternateRowStyles: { fillColor: [245, 247, 250] },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 40 },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+      },
+    })
+  } else {
+    doc.setFontSize(8)
+    doc.setTextColor(100)
+    doc.text(
+      detail.journalMissing
+        ? 'Jurnal terkait tidak ditemukan; tabel Debit/Kredit kosong.'
+        : 'Tidak ada baris posting COA.',
+      40,
+      y + 16,
+    )
+    doc.setTextColor(0)
+  }
+
+  doc.save(filename ?? detailFilename(detail, 'pdf'))
+}
