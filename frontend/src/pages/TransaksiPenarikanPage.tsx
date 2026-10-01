@@ -16,6 +16,7 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createPenarikan,
+  fetchKasTellerSaldo,
   listPenarikanBankOptions,
   listPenarikanByLoan,
   lookupRekeningPenarikan,
@@ -70,12 +71,31 @@ export function TransaksiPenarikanPage() {
   const [otorForm] = Form.useForm<OtorForm>()
   const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
   const [bankLoadError, setBankLoadError] = useState<string | null>(null)
+  const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
+  const nominalWatch = Form.useWatch('nominal', form)
   const metode = resolveMetode(coaBankLeafId)
+  const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
+  const insufficient =
+    metode === 'TUNAI' &&
+    nominal > 0 &&
+    saldoKasTeller != null &&
+    nominal > saldoKasTeller
 
   const limitPenarikan = user?.limits?.limitPenarikan ?? null
 
+  const loadSaldoKasTeller = async () => {
+    try {
+      const res = await fetchKasTellerSaldo()
+      setSaldoKasTeller(res.saldo)
+    } catch (err) {
+      setSaldoKasTeller(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
+    }
+  }
+
   useEffect(() => {
+    void loadSaldoKasTeller()
     void (async () => {
       try {
         const list = await listPenarikanBankOptions()
@@ -90,6 +110,7 @@ export function TransaksiPenarikanPage() {
         )
       }
     })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
   }, [])
 
   const doLookup = async () => {
@@ -118,9 +139,20 @@ export function TransaksiPenarikanPage() {
     setLookup(refreshed)
     setHistori(await listPenarikanByLoan(refreshed.loanContractId))
     form.setFieldsValue({ nominal: undefined, keterangan: undefined, coaBankLeafId: undefined })
+    await loadSaldoKasTeller()
   }
 
   const openOtorWindow = async (values: FormValues) => {
+    const m = resolveMetode(values.coaBankLeafId)
+    if (
+      m === 'TUNAI' &&
+      values.nominal > 0 &&
+      saldoKasTeller != null &&
+      values.nominal > saldoKasTeller
+    ) {
+      message.error('Saldo kas tidak mencukupi')
+      return
+    }
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'PENARIKAN')
       setKandidat(list)
@@ -147,6 +179,16 @@ export function TransaksiPenarikanPage() {
       message.error(
         `Saldo titipan tidak mencukupi. Saldo: ${formatRp(lookup.saldoTitipan)}, nominal: ${formatRp(values.nominal)}.`,
       )
+      return
+    }
+    const mCheck = resolveMetode(values.coaBankLeafId)
+    if (
+      mCheck === 'TUNAI' &&
+      values.nominal > 0 &&
+      saldoKasTeller != null &&
+      values.nominal > saldoKasTeller
+    ) {
+      message.error('Saldo kas tidak mencukupi')
       return
     }
     if (needsOtor(limitPenarikan, values.nominal)) {
@@ -229,9 +271,21 @@ export function TransaksiPenarikanPage() {
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Transaksi Penarikan
-      </Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 8,
+        }}
+      >
+        <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
+          Transaksi Penarikan
+        </Title>
+        <Text strong>Saldo Kas Teller: {formatRp(saldoKasTeller)}</Text>
+      </div>
       <Paragraph type="secondary">
         Lookup rekening → nominal. Kosongkan bank = Penarikan Tunai (Titipan → Kas Teller); pilih
         bank = Non Tunai. Limit Penarikan Anda:{' '}
@@ -307,13 +361,15 @@ export function TransaksiPenarikanPage() {
         </Form.Item>
 
         <Alert
-          type={metode === 'TUNAI' ? 'success' : 'info'}
+          type={insufficient ? 'error' : metode === 'TUNAI' ? 'success' : 'info'}
           showIcon
           style={{ marginBottom: 16 }}
           message={
-            metode === 'TUNAI'
-              ? 'Penarikan Tunai (Titipan Nasabah → Kas Teller)'
-              : 'Penarikan Non Tunai'
+            insufficient
+              ? 'Saldo kas tidak mencukupi'
+              : metode === 'TUNAI'
+                ? 'Penarikan Tunai (Titipan Nasabah → Kas Teller)'
+                : 'Penarikan Non Tunai'
           }
         />
 
@@ -325,7 +381,12 @@ export function TransaksiPenarikanPage() {
           <Input.TextArea rows={2} maxLength={1000} />
         </Form.Item>
 
-        <Button type="primary" loading={saving} onClick={() => void onSubmit()}>
+        <Button
+          type="primary"
+          loading={saving}
+          disabled={insufficient}
+          onClick={() => void onSubmit()}
+        >
           Tarik
         </Button>
       </Form>

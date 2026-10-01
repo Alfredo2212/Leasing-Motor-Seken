@@ -16,6 +16,7 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createSetoran,
+  fetchKasTellerSaldo,
   listSetoranBankOptions,
   listSetoranByLoan,
   lookupRekeningTransaksi,
@@ -70,12 +71,24 @@ export function TransaksiSetoranPage() {
   const [otorForm] = Form.useForm<OtorForm>()
   const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
   const [bankLoadError, setBankLoadError] = useState<string | null>(null)
+  const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
   const metode = resolveMetode(coaBankLeafId)
 
   const limitSetoran = user?.limits?.limitSetoran ?? null
 
+  const loadSaldoKasTeller = async () => {
+    try {
+      const res = await fetchKasTellerSaldo()
+      setSaldoKasTeller(res.saldo)
+    } catch (err) {
+      setSaldoKasTeller(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
+    }
+  }
+
   useEffect(() => {
+    void loadSaldoKasTeller()
     void (async () => {
       try {
         const list = await listSetoranBankOptions()
@@ -90,6 +103,7 @@ export function TransaksiSetoranPage() {
         )
       }
     })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
   }, [])
 
   const doLookup = async () => {
@@ -118,6 +132,7 @@ export function TransaksiSetoranPage() {
     setLookup(refreshed)
     setHistori(await listSetoranByLoan(refreshed.loanContractId))
     form.setFieldsValue({ nominal: undefined, keterangan: undefined, coaBankLeafId: undefined })
+    await loadSaldoKasTeller()
   }
 
   const openOtorWindow = async (values: FormValues) => {
@@ -223,9 +238,21 @@ export function TransaksiSetoranPage() {
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Transaksi Setoran
-      </Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 8,
+        }}
+      >
+        <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
+          Transaksi Setoran
+        </Title>
+        <Text strong>Saldo Kas Teller: {formatRp(saldoKasTeller)}</Text>
+      </div>
       <Paragraph type="secondary">
         Lookup rekening → nominal. Kosongkan bank = Setoran Tunai (Kas Teller); pilih bank = Non
         Tunai. Limit Setoran Anda:{' '}
