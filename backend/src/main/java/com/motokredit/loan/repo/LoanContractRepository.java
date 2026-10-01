@@ -17,6 +17,9 @@ public interface LoanContractRepository extends JpaRepository<LoanContract, Long
 
   Optional<LoanContract> findByNomorRekeningKredit(String nomorRekeningKredit);
 
+  /** Semua kontrak milik debitur (caller memfilter status draft bila perlu). */
+  List<LoanContract> findByDebtorIdOrderByIdAsc(Long debtorId);
+
   /**
    * Lookup untuk form Agunan (Section 3.4). Semua status (termasuk DRAFT / DITOLAK).
    * q cocok No. Ref / nomor kontrak / rekening / CIF / nama nasabah.

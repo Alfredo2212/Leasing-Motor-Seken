@@ -53,3 +53,37 @@ export async function listLaporanNasabah(
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/laporan/nasabah${suffix}`)
 }
+
+/** Ringkasan identitas Layer 2 (Phase 3 API). */
+export type LaporanNasabahIdentitas = {
+  cif: string | null
+  nik: string | null
+  nama: string | null
+  hp: string | null
+  alamatRingkas: string | null
+  aktif: boolean
+  status: string | null
+}
+
+/** Label ringan rekening kredit — tanpa saldo / drill-down. */
+export type LaporanNasabahRekeningKredit = {
+  loanContractId: number
+  nomorRekeningKredit: string | null
+  nomorKontrak: string | null
+  produkKode: string | null
+  produkNama: string | null
+  statusKredit: string
+}
+
+export type LaporanNasabahDetail = {
+  tanggalSistem: string
+  debiturId: number
+  identitas: LaporanNasabahIdentitas
+  rekeningKredit: LaporanNasabahRekeningKredit[]
+}
+
+export async function getLaporanNasabahDetail(
+  debiturId: number,
+): Promise<LaporanNasabahDetail> {
+  return api(`/api/laporan/nasabah/${debiturId}`)
+}
