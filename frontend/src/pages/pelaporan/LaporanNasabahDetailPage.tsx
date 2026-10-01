@@ -38,8 +38,8 @@ const { RangePicker } = DatePicker
 const NOREK_ALL = '__ALL__'
 
 type MutasiFilterValues = {
-  range?: [Dayjs, Dayjs] | null
-  norek?: string | null
+  range?: [Dayjs, Dayjs]
+  norek?: string
 }
 
 function formatDateId(iso: string | null | undefined) {
