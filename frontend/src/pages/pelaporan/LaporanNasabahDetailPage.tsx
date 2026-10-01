@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   DatePicker,
+  Dropdown,
   Form,
   Select,
   Space,
@@ -14,6 +15,7 @@ import {
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
   getLaporanNasabahDetail,
@@ -22,6 +24,12 @@ import {
   type LaporanNasabahMutasiItem,
   type LaporanNasabahRekeningKredit,
 } from '../../api/laporanNasabah'
+import {
+  exportLaporanNasabahDetailExcel,
+  exportLaporanNasabahDetailPdf,
+  exportLaporanNasabahMutasiExcel,
+  exportLaporanNasabahMutasiPdf,
+} from '../../utils/laporanNasabahExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -288,6 +296,96 @@ export function LaporanNasabahDetailPage() {
   const rekening = data?.rekeningKredit ?? []
   const errMeta = loadError ? classifyLoadError(loadError) : null
 
+  const currentNorekFilter = (): string | null => {
+    const norekRaw = mutasiForm.getFieldValue('norek') as string | null | undefined
+    if (
+      typeof norekRaw === 'string' &&
+      norekRaw.trim() &&
+      norekRaw !== NOREK_ALL
+    ) {
+      return norekRaw.trim()
+    }
+    return null
+  }
+
+  const dataNasabahExportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      disabled: !data,
+      onClick: () => {
+        if (!data) return
+        try {
+          exportLaporanNasabahDetailExcel(data)
+          message.success('Excel data nasabah berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      disabled: !data,
+      onClick: () => {
+        if (!data) return
+        try {
+          exportLaporanNasabahDetailPdf(data)
+          message.success('PDF data nasabah berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
+  const mutasiExportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      disabled: !data || !mutasiMeta,
+      onClick: () => {
+        if (!data || !mutasiMeta) return
+        if (!mutasiRows.length) {
+          message.warning('Tidak ada mutasi untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanNasabahMutasiExcel(data, mutasiRows, {
+            from: mutasiMeta.from,
+            to: mutasiMeta.to,
+            norekFilter: currentNorekFilter(),
+          })
+          message.success('Excel mutasi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      disabled: !data || !mutasiMeta,
+      onClick: () => {
+        if (!data || !mutasiMeta) return
+        if (!mutasiRows.length) {
+          message.warning('Tidak ada mutasi untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanNasabahMutasiPdf(data, mutasiRows, {
+            from: mutasiMeta.from,
+            to: mutasiMeta.to,
+            norekFilter: currentNorekFilter(),
+          })
+          message.success('PDF mutasi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   return (
     <div className={styles.page}>
       <div className={styles.header}>
@@ -308,6 +406,15 @@ export function LaporanNasabahDetailPage() {
             )
           ) : null}
           {identitas?.status ? <Tag color="blue">{identitas.status}</Tag> : null}
+          <Dropdown
+            menu={{ items: dataNasabahExportMenu }}
+            placement="bottomRight"
+            disabled={!data}
+          >
+            <Button type="primary" disabled={!data}>
+              Export Data Nasabah
+            </Button>
+          </Dropdown>
         </Space>
       </div>
 
@@ -406,7 +513,27 @@ export function LaporanNasabahDetailPage() {
             </div>
 
             <div className={`${styles.tableCard} ${styles.blockGap}`}>
-              <p className={styles.sectionTitle}>Mutasi</p>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  marginBottom: 4,
+                }}
+              >
+                <p className={styles.sectionTitle} style={{ marginBottom: 0 }}>
+                  Mutasi
+                </p>
+                <Dropdown
+                  menu={{ items: mutasiExportMenu }}
+                  placement="bottomRight"
+                  disabled={!data || !mutasiMeta}
+                >
+                  <Button disabled={!data || !mutasiMeta}>Export Mutasi</Button>
+                </Dropdown>
+              </div>
               <p className={styles.hintText}>
                 Mutasi gabungan terkait kontrak CIF ini (jurnal + transfer masuk). Saldo (dalam
                 periode) dihitung dari nol dalam rentang filter (bukan saldo rekening absolut).
