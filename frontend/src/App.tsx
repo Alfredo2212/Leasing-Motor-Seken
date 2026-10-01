@@ -52,6 +52,8 @@ import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
 import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
 import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
+import { LaporanNasabahDetailPage } from './pages/pelaporan/LaporanNasabahDetailPage'
+import { LaporanNasabahPage } from './pages/pelaporan/LaporanNasabahPage'
 import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDetailPage'
 import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 
@@ -301,10 +303,15 @@ function App() {
                 path="/pelaporan/nasabah"
                 element={
                   <RequireMenu>
-                    <LaporanComingSoonPage
-                      title="Laporan Nasabah"
-                      description="Mutasi per nasabah dan ringkasan data nasabah."
-                    />
+                    <LaporanNasabahPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/nasabah/:debiturId"
+                element={
+                  <RequireMenu>
+                    <LaporanNasabahDetailPage />
                   </RequireMenu>
                 }
               />
