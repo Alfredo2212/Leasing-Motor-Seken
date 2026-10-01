@@ -17,6 +17,7 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createBiaya,
+  fetchKasTellerSaldo,
   listBiayaBankOptions,
   listBiayaHistori,
   listBiayaSumberOptions,
@@ -94,11 +95,29 @@ export function TransaksiBiayaPage() {
   const [bankLoadError, setBankLoadError] = useState<string | null>(null)
   const [sumberOptions, setSumberOptions] = useState<{ value: number; label: string }[]>([])
   const [sumberLoading, setSumberLoading] = useState(false)
+  const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
 
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
   const norekWatch = Form.useWatch('nomorRekeningKredit', form)
+  const nominalWatch = Form.useWatch('nominal', form)
   const channel = resolveChannel(lookup?.nomorRekeningKredit ?? norekWatch, coaBankLeafId)
+  const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
+  const insufficient =
+    channel === 'TUNAI' &&
+    nominal > 0 &&
+    saldoKasTeller != null &&
+    nominal > saldoKasTeller
   const limitBiaya = user?.limits?.limitBiaya ?? null
+
+  const loadSaldoKasTeller = async () => {
+    try {
+      const res = await fetchKasTellerSaldo()
+      setSaldoKasTeller(res.saldo)
+    } catch (err) {
+      setSaldoKasTeller(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
+    }
+  }
 
   const reloadHistori = useCallback(async (loanContractId?: number | null) => {
     setHistori(await listBiayaHistori(loanContractId ?? null))
@@ -122,6 +141,7 @@ export function TransaksiBiayaPage() {
   }, [form, lookup])
 
   useEffect(() => {
+    void loadSaldoKasTeller()
     void (async () => {
       try {
         const list = await listBiayaBankOptions()
@@ -137,6 +157,7 @@ export function TransaksiBiayaPage() {
       }
     })()
     void reloadHistori(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
   }, [reloadHistori])
 
   useEffect(() => {
@@ -201,9 +222,23 @@ export function TransaksiBiayaPage() {
       coaSumberId: undefined,
     })
     void reloadSumber()
+    await loadSaldoKasTeller()
   }
 
   const openOtorWindow = async (values: FormValues) => {
+    const ch = resolveChannel(
+      lookup?.nomorRekeningKredit ?? values.nomorRekeningKredit,
+      values.coaBankLeafId,
+    )
+    if (
+      ch === 'TUNAI' &&
+      values.nominal > 0 &&
+      saldoKasTeller != null &&
+      values.nominal > saldoKasTeller
+    ) {
+      message.error('Saldo kas tidak mencukupi')
+      return
+    }
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'BIAYA')
       setKandidat(list)
@@ -254,6 +289,15 @@ export function TransaksiBiayaPage() {
       message.error(
         `Saldo titipan tidak mencukupi. Saldo: ${formatRp(lookup.saldoTitipan)}, nominal: ${formatRp(values.nominal)}.`,
       )
+      return
+    }
+    if (
+      ch === 'TUNAI' &&
+      values.nominal > 0 &&
+      saldoKasTeller != null &&
+      values.nominal > saldoKasTeller
+    ) {
+      message.error('Saldo kas tidak mencukupi')
       return
     }
     if (needsOtor(limitBiaya, values.nominal)) {
@@ -333,9 +377,21 @@ export function TransaksiBiayaPage() {
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Transaksi Biaya
-      </Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 8,
+        }}
+      >
+        <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
+          Transaksi Biaya
+        </Title>
+        <Text strong>Saldo Kas Teller: {formatRp(saldoKasTeller)}</Text>
+      </div>
       <Paragraph type="secondary">
         Penempatan dana (norek / bank / kosong=tunai) + sumber dana (COA leaf). Limit Biaya Anda:{' '}
         {limitBiaya == null ? 'kosong (semua wajib otor)' : formatRp(limitBiaya)}
@@ -417,10 +473,10 @@ export function TransaksiBiayaPage() {
         </Form.Item>
 
         <Alert
-          type={channel === 'TUNAI' ? 'success' : 'info'}
+          type={insufficient ? 'error' : channel === 'TUNAI' ? 'success' : 'info'}
           showIcon
           style={{ marginBottom: 16 }}
-          message={channelLabel(channel)}
+          message={insufficient ? 'Saldo kas tidak mencukupi' : channelLabel(channel)}
         />
 
         <Divider orientation="left">Sumber dana</Divider>
@@ -457,7 +513,12 @@ export function TransaksiBiayaPage() {
           <Input.TextArea rows={2} maxLength={1000} />
         </Form.Item>
 
-        <Button type="primary" loading={saving} onClick={() => void onSubmit()}>
+        <Button
+          type="primary"
+          loading={saving}
+          disabled={insufficient}
+          onClick={() => void onSubmit()}
+        >
           Catat biaya
         </Button>
       </Form>

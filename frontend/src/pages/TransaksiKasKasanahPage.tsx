@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  Alert,
   App,
   Button,
   Form,
@@ -16,11 +17,12 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createKasKasanah,
+  fetchKasTellerSaldo,
   listKasKasanahHistori,
   type TransaksiKasKasanah,
 } from '../api/transaksi'
 
-const { Title, Paragraph } = Typography
+const { Title, Paragraph, Text } = Typography
 
 type FormValues = {
   nominal: number
@@ -57,24 +59,51 @@ export function TransaksiKasKasanahPage() {
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [pendingJenis, setPendingJenis] = useState<'PENERIMAAN' | 'PENGEMBALIAN' | null>(null)
   const [pendingValues, setPendingValues] = useState<FormValues | null>(null)
+  const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
   const limitKasKasanah = user?.limits?.limitKasKasanah ?? null
+  const nominalWatch = Form.useWatch('nominal', form)
+  const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
+  const insufficientPengembalian =
+    nominal > 0 && saldoKasTeller != null && nominal > saldoKasTeller
+
+  const loadSaldoKasTeller = async () => {
+    try {
+      const res = await fetchKasTellerSaldo()
+      setSaldoKasTeller(res.saldo)
+    } catch (err) {
+      setSaldoKasTeller(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
+    }
+  }
 
   const reloadHistori = useCallback(async () => {
     setHistori(await listKasKasanahHistori())
   }, [])
 
   useEffect(() => {
+    void loadSaldoKasTeller()
     void reloadHistori()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
   }, [reloadHistori])
 
   const refreshAfterPost = async () => {
     await reloadHistori()
     form.setFieldsValue({ nominal: undefined, keterangan: undefined })
+    await loadSaldoKasTeller()
   }
 
   const openOtorWindow = async (jenis: 'PENERIMAAN' | 'PENGEMBALIAN', values: FormValues) => {
+    if (
+      jenis === 'PENGEMBALIAN' &&
+      values.nominal > 0 &&
+      saldoKasTeller != null &&
+      values.nominal > saldoKasTeller
+    ) {
+      message.error('Saldo kas tidak mencukupi')
+      return
+    }
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'KAS_KASANAH')
       setKandidat(list)
@@ -94,6 +123,15 @@ export function TransaksiKasKasanahPage() {
 
   const submitJenis = async (jenis: 'PENERIMAAN' | 'PENGEMBALIAN') => {
     const values = await form.validateFields()
+    if (
+      jenis === 'PENGEMBALIAN' &&
+      values.nominal > 0 &&
+      saldoKasTeller != null &&
+      values.nominal > saldoKasTeller
+    ) {
+      message.error('Saldo kas tidak mencukupi')
+      return
+    }
     if (needsOtor(limitKasKasanah, values.nominal)) {
       await openOtorWindow(jenis, values)
       return
@@ -170,9 +208,21 @@ export function TransaksiKasKasanahPage() {
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Transaksi Kas Kasanah
-      </Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 8,
+        }}
+      >
+        <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
+          Transaksi Kas Kasanah
+        </Title>
+        <Text strong>Saldo Kas Teller: {formatRp(saldoKasTeller)}</Text>
+      </div>
       <Paragraph type="secondary">
         Mutasi antara Kas Kasanah dan Kas Teller (COA dari Master Transaksi). Penerimaan: Dr Kas Teller /
         Cr Kas Kasanah. Pengembalian: sebaliknya. Limit Kas Kasanah Anda:{' '}
@@ -197,11 +247,24 @@ export function TransaksiKasKasanahPage() {
           <Input.TextArea rows={2} maxLength={1000} />
         </Form.Item>
 
+        {insufficientPengembalian && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Saldo kas tidak mencukupi"
+          />
+        )}
+
         <Space wrap>
           <Button type="primary" loading={saving} onClick={() => void submitJenis('PENERIMAAN')}>
             Penerimaan
           </Button>
-          <Button loading={saving} onClick={() => void submitJenis('PENGEMBALIAN')}>
+          <Button
+            loading={saving}
+            disabled={insufficientPengembalian}
+            onClick={() => void submitJenis('PENGEMBALIAN')}
+          >
             Pengembalian
           </Button>
         </Space>
