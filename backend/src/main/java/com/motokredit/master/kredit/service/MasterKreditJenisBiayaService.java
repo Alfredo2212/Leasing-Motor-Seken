@@ -2,9 +2,12 @@ package com.motokredit.master.kredit.service;
 
 import com.motokredit.common.web.ApiException;
 import com.motokredit.loan.domain.ContractBalance;
+import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractBiaya;
+import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.LoanContractBiayaRepository;
+import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.coa.service.CoaService;
@@ -43,6 +46,7 @@ public class MasterKreditJenisBiayaService {
   private final ChartOfAccountRepository coaRepository;
   private final CoaService coaService;
   private final LoanContractBiayaRepository kontrakBiayaRepository;
+  private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
   private final MasterTransaksiGlobalRepository tellerGlobalRepository;
 
@@ -51,12 +55,14 @@ public class MasterKreditJenisBiayaService {
       ChartOfAccountRepository coaRepository,
       CoaService coaService,
       LoanContractBiayaRepository kontrakBiayaRepository,
+      LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
       MasterTransaksiGlobalRepository tellerGlobalRepository) {
     this.jenisRepository = jenisRepository;
     this.coaRepository = coaRepository;
     this.coaService = coaService;
     this.kontrakBiayaRepository = kontrakBiayaRepository;
+    this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.tellerGlobalRepository = tellerGlobalRepository;
   }
@@ -144,13 +150,16 @@ public class MasterKreditJenisBiayaService {
    * Gate dropping / Setuju: tiap biaya nominal &gt; 0 wajib jenis + Pair 1 (dan Pair 2 jika
    * mode amor) lengkap; cek saldo titipan jika Pair 1 Debet = leaf titipan (Cr setoran Master
    * Transaksi).
+   *
+   * <p>Sebelum ACTIVE, saldo efektif = saldo berjalan + plafon (karena {@code LOAN_DISBURSED}
+   * mengkredit titipan sebelum Pair 1).
    */
   @Transactional(readOnly = true)
   public void requireCompleteForLoanBiaya(Long loanContractId) {
     List<LoanContractBiaya> rows =
         kontrakBiayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loanContractId);
     Set<Long> titipanLeafIds = resolveTitipanLeafIds();
-    BigDecimal saldoTitipan = saldoTitipanOf(loanContractId);
+    BigDecimal available = projectedSaldoTitipanForDropGate(loanContractId);
 
     for (LoanContractBiaya b : rows) {
       if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
@@ -163,16 +172,18 @@ public class MasterKreditJenisBiayaService {
       if (!isMappingLengkap(jenis)) {
         throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
       }
-      if (titipanLeafIds.contains(jenis.getPair1CoaDebitId())
-          && saldoTitipan.compareTo(b.getNominal()) < 0) {
-        throw new ApiException(
-            HttpStatus.BAD_REQUEST,
-            MSG_TITIPAN_KURANG
-                + " ("
-                + jenis.getNama()
-                + " "
-                + b.getNominal().toPlainString()
-                + ")");
+      if (titipanLeafIds.contains(jenis.getPair1CoaDebitId())) {
+        if (available.compareTo(b.getNominal()) < 0) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              MSG_TITIPAN_KURANG
+                  + " ("
+                  + jenis.getNama()
+                  + " "
+                  + b.getNominal().toPlainString()
+                  + ")");
+        }
+        available = available.subtract(b.getNominal());
       }
     }
   }
@@ -338,6 +349,23 @@ public class MasterKreditJenisBiayaService {
         .findById(loanContractId)
         .map(ContractBalance::getSaldoTitipan)
         .orElse(BigDecimal.ZERO);
+  }
+
+  /** Saldo titipan + plafon jika kredit belum ACTIVE (proyeksi LOAN_DISBURSED). */
+  private BigDecimal projectedSaldoTitipanForDropGate(Long loanContractId) {
+    BigDecimal saldo = saldoTitipanOf(loanContractId);
+    LoanContract loan = loanContractRepository.findById(loanContractId).orElse(null);
+    if (loan == null) {
+      return saldo;
+    }
+    if (LoanContractStatus.ACTIVE.equals(loan.getStatus())
+        || LoanContractStatus.PAID_OFF.equals(loan.getStatus())) {
+      return saldo;
+    }
+    if (loan.getPlafon() == null || loan.getPlafon().compareTo(BigDecimal.ZERO) <= 0) {
+      return saldo;
+    }
+    return saldo.add(loan.getPlafon());
   }
 
   private MasterKreditJenisBiayaResponse toResponse(MasterKreditJenisBiaya j) {

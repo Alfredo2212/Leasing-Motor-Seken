@@ -6,8 +6,10 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.web.dto.DroppingPreflightResponse;
+import com.motokredit.master.domain.Product;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
+import com.motokredit.master.repo.ProductRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
 import java.util.List;
@@ -22,20 +24,26 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LoanDroppingService {
 
+  private static final String MSG_COA_POKOK =
+      "COA Belum diatur — lengkapi COA Pokok (arah drop) di Master Produk.";
+
   private final LoanContractRepository loanContractRepository;
   private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final OtorisasiKandidatService kandidatService;
+  private final ProductRepository productRepository;
 
   public LoanDroppingService(
       LoanContractRepository loanContractRepository,
       KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
-      OtorisasiKandidatService kandidatService) {
+      OtorisasiKandidatService kandidatService,
+      ProductRepository productRepository) {
     this.loanContractRepository = loanContractRepository;
     this.ppkaService = ppkaService;
     this.jenisBiayaService = jenisBiayaService;
     this.kandidatService = kandidatService;
+    this.productRepository = productRepository;
   }
 
   /**
@@ -57,6 +65,7 @@ public class LoanDroppingService {
               + ").");
     }
 
+    requireProductPokokCoa(loan);
     ppkaService.requireCompleteForDropping();
     jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
 
@@ -70,5 +79,20 @@ public class LoanDroppingService {
         true,
         "Siap ajukan dropping. Pilih tukang otor.",
         kandidat);
+  }
+
+  private void requireProductPokokCoa(LoanContract loan) {
+    if (loan.getProductId() == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Produk kredit wajib terisi sebelum ajukan dropping.");
+    }
+    Product product =
+        productRepository
+            .findById(loan.getProductId())
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.BAD_REQUEST, "Produk kredit tidak ditemukan."));
+    if (!product.isPokokCoaLengkap()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_POKOK);
+    }
   }
 }

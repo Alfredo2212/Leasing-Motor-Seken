@@ -14,6 +14,7 @@ import java.time.Instant;
 @Table(name = "activation_stub_journals")
 public class ActivationStubJournal {
 
+  public static final String JENIS_LOAN_DISBURSED = "LOAN_DISBURSED";
   public static final String JENIS_PPKA_AWAL = "PPKA_AWAL";
   public static final String JENIS_PAIR1_BIAYA = "PAIR1_BIAYA";
 

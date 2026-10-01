@@ -16,6 +16,7 @@ public final class JournalEventTypes {
   public static final String EARLY_PAYOFF_BUNGA = "EARLY_PAYOFF_BUNGA";
   public static final String EARLY_PAYOFF_PENALTY = "EARLY_PAYOFF_PENALTY";
   public static final String EARLY_PAYOFF_DENDA = "EARLY_PAYOFF_DENDA";
+  public static final String LOAN_DISBURSED = "LOAN_DISBURSED";
   public static final String LOAN_FEE_PAIR1 = "LOAN_FEE_PAIR1";
   public static final String LOAN_FEE_AMORT = "LOAN_FEE_AMORT";
   public static final String PPKA_FORM = "PPKA_FORM";

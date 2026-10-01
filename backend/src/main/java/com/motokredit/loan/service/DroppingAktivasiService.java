@@ -16,20 +16,24 @@ import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractBiayaRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.domain.Product;
 import com.motokredit.master.kredit.domain.MasterKreditJenisBiaya;
-import com.motokredit.master.parameter.domain.KolektibilitasPpkaCoa;
-import com.motokredit.master.parameter.repo.KolektibilitasPpkaCoaRepository;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
-import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
 import com.motokredit.master.parameter.domain.AutoDebetSettings;
 import com.motokredit.master.parameter.domain.Kolektibilitas;
+import com.motokredit.master.parameter.domain.KolektibilitasPpkaCoa;
 import com.motokredit.master.parameter.repo.AutoDebetSettingsRepository;
+import com.motokredit.master.parameter.repo.KolektibilitasPpkaCoaRepository;
 import com.motokredit.master.parameter.repo.KolektibilitasRepository;
+import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
+import com.motokredit.master.repo.ProductRepository;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.penomoran.service.PenomoranService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -37,9 +41,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Section 3.3 — Setuju → ACTIVE + nomor + rekening + jadwal + snapshot + PPKA awal + Pair 1 stub.
- * Section 6.2.2 — Pair 1 stub mengisi COA dari Master Kredit; seed amor hanya mode amor.
- * Phase 6.3.1 — jurnal AUTO Pair 1 + PPKA awal ke GL.
+ * Section 3.3 — Setuju → ACTIVE + nomor + rekening + jadwal + snapshot + pencairan + PPKA + Pair
+ * 1. Section 6.2.2 — Pair 1 stub mengisi COA dari Master Kredit; seed amor hanya mode amor. Phase
+ * 6.3.1 — jurnal AUTO pencairan / Pair 1 / PPKA awal ke GL.
  */
 @Service
 public class DroppingAktivasiService implements DroppingAktivasiHook {
@@ -47,6 +51,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private static final Logger log = LoggerFactory.getLogger(DroppingAktivasiService.class);
   private static final short AUTO_DEBET_ID = 1;
   private static final short KOL1 = 1;
+  private static final String MSG_COA_POKOK =
+      "COA Belum diatur — lengkapi COA Pokok (arah drop) di Master Produk.";
 
   private final LoanContractRepository loanContractRepository;
   private final LoanContractBiayaRepository biayaRepository;
@@ -62,6 +68,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final SystemDateService systemDateService;
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final JurnalService jurnalService;
+  private final ProductRepository productRepository;
+  private final MasterTransaksiService masterTransaksiService;
 
   public DroppingAktivasiService(
       LoanContractRepository loanContractRepository,
@@ -77,7 +85,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       KolektibilitasRepository kolekRepository,
       SystemDateService systemDateService,
       AmortisasiBiayaService amortisasiBiayaService,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      ProductRepository productRepository,
+      MasterTransaksiService masterTransaksiService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -92,6 +102,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.systemDateService = systemDateService;
     this.amortisasiBiayaService = amortisasiBiayaService;
     this.jurnalService = jurnalService;
+    this.productRepository = productRepository;
+    this.masterTransaksiService = masterTransaksiService;
   }
 
   @Override
@@ -122,6 +134,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     }
 
     validateAktivasiFields(loan);
+    Product product = requireProductPokokCoa(loan);
     ppkaService.requireCompleteForDropping();
     jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
 
@@ -142,11 +155,11 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
             tanggalSistem);
     scheduleRepository.saveAll(jadwal);
 
-    // 3.3.2 — snapshot thresh/mode + KOL=1 + balances + PPKA + Pair 1 stub
+    // 3.3.2 — snapshot + balances: pencairan naikkan nominatif titipan = plafon
     AutoDebetSettings autoDebet = requireAutoDebet();
     ContractBalance balance = new ContractBalance();
     balance.setLoanContractId(loan.getId());
-    balance.setSaldoTitipan(BigDecimal.ZERO);
+    balance.setSaldoTitipan(loan.getPlafon());
     // Bakidebet awal = plafon; turun saat auto debet potong pokok (4B.2)
     balance.setSaldoBerjalan(loan.getPlafon());
     balance.setThreshDendaPct(autoDebet.getThreshDendaPct());
@@ -154,11 +167,14 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     balanceRepository.save(balance);
 
     loan.setKolSaatIni(KOL1);
+
+    writeLoanDisbursedStub(loan, product, otorisasiRequestId);
+
     BigDecimal targetPpka = hitungPpkaAwal(loan.getPlafon());
     writePpkaAwalStub(loan, otorisasiRequestId, targetPpka);
     loan.setSaldoPpkaTercatat(targetPpka);
 
-    writePair1StubJournals(loan, otorisasiRequestId);
+    writePair1StubJournals(loan, otorisasiRequestId, balance);
 
     // 4B.3 — seed amortisasi state (semua biaya stub; filter mode COA = Module 6)
     List<LoanContractBiaya> biayaList =
@@ -170,14 +186,32 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     loanContractRepository.save(loan);
 
     log.info(
-        "Aktivasi sukses loanId={} nomor={} norek={} jadwal={} ppka={} pair1={}",
+        "Aktivasi sukses loanId={} nomor={} norek={} jadwal={} plafon={} titipan={} ppka={} pair1={}",
         loan.getId(),
         nomorKontrak,
         nomorRekening,
         jadwal.size(),
+        loan.getPlafon(),
+        balance.getSaldoTitipan(),
         targetPpka,
         stubJournalRepository.countByLoanContractIdAndJenis(
             loan.getId(), ActivationStubJournal.JENIS_PAIR1_BIAYA));
+  }
+
+  private Product requireProductPokokCoa(LoanContract loan) {
+    if (loan.getProductId() == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Produk kredit wajib terisi sebelum aktivasi dropping.");
+    }
+    Product product =
+        productRepository
+            .findById(loan.getProductId())
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.BAD_REQUEST, "Produk kredit tidak ditemukan."));
+    if (!product.isPokokCoaLengkap()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_POKOK);
+    }
+    return product;
   }
 
   private void validateAktivasiFields(LoanContract loan) {
@@ -227,6 +261,42 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
   }
 
+  /** Dr kredit yang diberikan / Cr titipan = plafon; nominatif sudah di-set di balance. */
+  private void writeLoanDisbursedStub(
+      LoanContract loan, Product product, Long otorisasiRequestId) {
+    BigDecimal plafon = loan.getPlafon();
+    Long coaDebetId = product.getPokokCoaDebitId();
+    Long coaKreditId = product.getPokokCoaCreditId();
+
+    ActivationStubJournal j = new ActivationStubJournal();
+    j.setLoanContractId(loan.getId());
+    j.setOtorisasiRequestId(otorisasiRequestId);
+    j.setJenis(ActivationStubJournal.JENIS_LOAN_DISBURSED);
+    j.setKeterangan("Pencairan dropping plafon");
+    j.setNominal(plafon);
+    j.setCoaDebetId(coaDebetId);
+    j.setCoaKreditId(coaKreditId);
+    j.setMetaJson(
+        "{\"plafon\":"
+            + plafon.toPlainString()
+            + ",\"norek\":\""
+            + (loan.getNomorRekeningKredit() == null ? "" : loan.getNomorRekeningKredit())
+            + "\"}");
+    ActivationStubJournal saved = stubJournalRepository.save(j);
+
+    jurnalService.postPair(
+        systemDateService.current(),
+        JournalEventTypes.LOAN_DISBURSED,
+        "Pencairan dropping plafon loan#" + loan.getId(),
+        coaDebetId,
+        coaKreditId,
+        plafon,
+        JournalEventTypes.SRC_LOAN_ACTIVATION,
+        saved.getId(),
+        loan.getId(),
+        null);
+  }
+
   private void writePpkaAwalStub(LoanContract loan, Long otorisasiRequestId, BigDecimal target) {
     if (target.compareTo(BigDecimal.ZERO) <= 0) {
       return;
@@ -264,10 +334,12 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         null);
   }
 
-  private void writePair1StubJournals(LoanContract loan, Long otorisasiRequestId) {
+  private void writePair1StubJournals(
+      LoanContract loan, Long otorisasiRequestId, ContractBalance balance) {
     List<LoanContractBiaya> biayaList =
         biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId());
     LocalDate tgl = systemDateService.current();
+    Long titipanCoaId = resolveTitipanCoaIdOrNull();
     for (LoanContractBiaya b : biayaList) {
       if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
         continue;
@@ -309,7 +381,22 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
             saved.getId(),
             loan.getId(),
             null);
+        // Pair 1 Debet ke leaf titipan = potong nominatif rekening kredit
+        if (titipanCoaId != null
+            && Objects.equals(jenis.getPair1CoaDebitId(), titipanCoaId)) {
+          balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(b.getNominal()));
+          balance.touchUpdatedAt();
+          balanceRepository.save(balance);
+        }
       }
+    }
+  }
+
+  private Long resolveTitipanCoaIdOrNull() {
+    try {
+      return masterTransaksiService.requireTitipanNasabahCoaId();
+    } catch (ApiException ex) {
+      return null;
     }
   }
 
