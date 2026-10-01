@@ -1,9 +1,11 @@
 package com.motokredit.loan.repo;
 
 import com.motokredit.loan.domain.LoanContract;
+import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +21,11 @@ public interface LoanContractRepository extends JpaRepository<LoanContract, Long
 
   /** Semua kontrak milik debitur (caller memfilter status draft bila perlu). */
   List<LoanContract> findByDebtorIdOrderByIdAsc(Long debtorId);
+
+  /** Lock baris kredit saat aktivasi dropping — cegah double Setuju paralel. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT l FROM LoanContract l WHERE l.id = :id")
+  Optional<LoanContract> findByIdForUpdate(@Param("id") Long id);
 
   /**
    * Lookup untuk form Agunan (Section 3.4). Semua status (termasuk DRAFT / DITOLAK).

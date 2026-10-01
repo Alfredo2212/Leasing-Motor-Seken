@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Alert,
+  App,
   Button,
   Form,
   Input,
@@ -11,7 +12,6 @@ import {
   Switch,
   Table,
   Typography,
-  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listCoaLeaves, listMasterKreditJenisBiaya, type CoaNode } from '../api/coa'
@@ -42,7 +42,17 @@ type FormValues = {
   biaya: BiayaRow[]
 }
 
+function isValidateError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err != null &&
+    'errorFields' in err &&
+    Array.isArray((err as { errorFields?: unknown }).errorFields)
+  )
+}
+
 export function ProdukPage() {
+  const { message } = App.useApp()
   const [rows, setRows] = useState<Produk[]>([])
   const [leaves, setLeaves] = useState<CoaNode[]>([])
   const [jenisAktifOptions, setJenisAktifOptions] = useState<{ value: number; label: string }[]>(
@@ -53,6 +63,7 @@ export function ProdukPage() {
   const [saving, setSaving] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Produk | null>(null)
+  const pendingRowRef = useRef<Produk | null>(null)
   const [form] = Form.useForm<FormValues>()
 
   const load = async () => {
@@ -84,26 +95,12 @@ export function ProdukPage() {
     label: `${l.kode} — ${l.nama}`,
   }))
 
-  const openCreate = () => {
-    setEditing(null)
-    setJenisOptions(jenisAktifOptions)
+  const fillForm = (row: Produk | null) => {
     form.resetFields()
-    form.setFieldsValue({ aktif: true, biaya: [] })
-    setModalOpen(true)
-  }
-
-  const openEdit = (row: Produk) => {
-    setEditing(row)
-    const merged = [...jenisAktifOptions]
-    for (const b of row.biaya ?? []) {
-      if (!merged.some((o) => o.value === b.jenisBiayaId)) {
-        merged.push({
-          value: b.jenisBiayaId,
-          label: `${b.namaJenisBiaya ?? `Jenis #${b.jenisBiayaId}`} (nonaktif)`,
-        })
-      }
+    if (!row) {
+      form.setFieldsValue({ aktif: true, biaya: [] })
+      return
     }
-    setJenisOptions(merged)
     form.setFieldsValue({
       kode: row.kode,
       nama: row.nama,
@@ -124,13 +121,45 @@ export function ProdukPage() {
             }))
           : [],
     })
+  }
+
+  const openCreate = () => {
+    pendingRowRef.current = null
+    setEditing(null)
+    setJenisOptions(jenisAktifOptions)
     setModalOpen(true)
+  }
+
+  const openEdit = (row: Produk) => {
+    pendingRowRef.current = row
+    setEditing(row)
+    const merged = [...jenisAktifOptions]
+    for (const b of row.biaya ?? []) {
+      if (!merged.some((o) => o.value === b.jenisBiayaId)) {
+        merged.push({
+          value: b.jenisBiayaId,
+          label: `${b.namaJenisBiaya ?? `Jenis #${b.jenisBiayaId}`} (nonaktif)`,
+        })
+      }
+    }
+    setJenisOptions(merged)
+    setModalOpen(true)
+  }
+
+  const onModalOpenChange = (open: boolean) => {
+    if (!open) {
+      form.resetFields()
+      pendingRowRef.current = null
+      return
+    }
+    // Isi form SETELAH Modal/Form termount (hindari race destroyOnClose + initialValues).
+    fillForm(pendingRowRef.current)
   }
 
   const buildPayload = (values: FormValues): ProdukPayload => ({
     kode: values.kode.trim(),
     nama: values.nama.trim(),
-    aktif: values.aktif,
+    aktif: values.aktif ?? true,
     keterangan: values.keterangan?.trim() || null,
     sukuBungaFlatDefault: values.sukuBungaFlatDefault ?? null,
     pokokCoaDebitId: values.pokokCoaDebitId ?? null,
@@ -155,13 +184,15 @@ export function ProdukPage() {
       const result = editing
         ? await updateProduk(editing.id, payload)
         : await createProduk(payload)
-      message.success(result.message)
+      message.success(result.message || 'Data produk berhasil disimpan.')
       setModalOpen(false)
       await load()
     } catch (err) {
-      if (err instanceof Error) {
-        message.error(err.message)
+      if (isValidateError(err)) {
+        message.warning('Lengkapi field yang wajib diisi.')
+        return
       }
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan produk')
     } finally {
       setSaving(false)
     }
@@ -170,6 +201,12 @@ export function ProdukPage() {
   const columns: ColumnsType<Produk> = [
     { title: 'Kode', dataIndex: 'kode', width: 110 },
     { title: 'Nama', dataIndex: 'nama' },
+    {
+      title: 'Biaya',
+      key: 'biaya',
+      width: 80,
+      render: (_, row) => row.biaya?.length ?? 0,
+    },
     {
       title: 'COA',
       key: 'coa',
@@ -234,13 +271,14 @@ export function ProdukPage() {
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={() => void onSave()}
+        afterOpenChange={onModalOpenChange}
         confirmLoading={saving}
         okText="Simpan"
         cancelText="Batal"
         destroyOnClose
         width={720}
       >
-        <Form form={form} layout="vertical" initialValues={{ aktif: true, biaya: [] }}>
+        <Form form={form} layout="vertical" scrollToFirstError>
           <Form.Item
             name="kode"
             label="Kode"
@@ -265,7 +303,7 @@ export function ProdukPage() {
           >
             <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="aktif" label="Aktif" valuePropName="checked">
+          <Form.Item name="aktif" label="Aktif" valuePropName="checked" initialValue={true}>
             <Switch checkedChildren="Aktif" unCheckedChildren="Nonaktif" />
           </Form.Item>
 
@@ -299,17 +337,28 @@ export function ProdukPage() {
             </Form.Item>
           </Space>
 
-          <Text strong>Biaya kredit (subset katalog global)</Text>
+          <Text strong style={{ display: 'block', marginBottom: 8 }}>
+            Biaya kredit (subset katalog global)
+          </Text>
           <Form.List name="biaya">
             {(fields, { add, remove }) => (
               <>
-                {fields.map((field) => (
-                  <Space key={field.key} align="baseline" style={{ display: 'flex', marginBottom: 8 }}>
+                {fields.map(({ key, name, ...restField }) => (
+                  <div
+                    key={key}
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      alignItems: 'flex-start',
+                      marginBottom: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
                     <Form.Item
-                      {...field}
-                      name={[field.name, 'jenisBiayaId']}
+                      {...restField}
+                      name={[name, 'jenisBiayaId']}
                       rules={[{ required: true, message: 'Pilih jenis biaya' }]}
-                      style={{ minWidth: 260 }}
+                      style={{ marginBottom: 0, minWidth: 260, flex: '1 1 260px' }}
                     >
                       <Select
                         placeholder="Jenis biaya"
@@ -319,18 +368,23 @@ export function ProdukPage() {
                       />
                     </Form.Item>
                     <Form.Item
-                      {...field}
-                      name={[field.name, 'nominalDefault']}
+                      {...restField}
+                      name={[name, 'nominalDefault']}
                       rules={[{ required: true, message: 'Nominal wajib' }]}
+                      style={{ marginBottom: 0 }}
                     >
                       <InputNumber min={0} placeholder="Nominal default" style={{ width: 160 }} />
                     </Form.Item>
-                    <Button type="link" danger onClick={() => remove(field.name)}>
+                    <Button type="link" danger onClick={() => remove(name)} style={{ paddingTop: 4 }}>
                       Hapus
                     </Button>
-                  </Space>
+                  </div>
                 ))}
-                <Button type="dashed" onClick={() => add({ jenisBiayaId: null, nominalDefault: 0 })} block>
+                <Button
+                  type="dashed"
+                  onClick={() => add({ jenisBiayaId: null, nominalDefault: 0 })}
+                  block
+                >
                   Tambah biaya
                 </Button>
               </>

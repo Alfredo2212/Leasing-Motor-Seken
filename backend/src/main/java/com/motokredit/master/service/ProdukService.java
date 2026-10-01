@@ -18,6 +18,7 @@ import com.motokredit.master.web.dto.ProdukBiayaItemResponse;
 import com.motokredit.master.web.dto.ProdukResponse;
 import com.motokredit.master.web.dto.UpdateProdukPelunasanRequest;
 import com.motokredit.master.web.dto.UpdateProdukRequest;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -43,18 +44,21 @@ public class ProdukService {
   private final MasterKreditJenisBiayaRepository jenisBiayaRepository;
   private final ChartOfAccountRepository coaRepository;
   private final CoaService coaService;
+  private final EntityManager entityManager;
 
   public ProdukService(
       ProductRepository repository,
       ProductJenisBiayaRepository productJenisBiayaRepository,
       MasterKreditJenisBiayaRepository jenisBiayaRepository,
       ChartOfAccountRepository coaRepository,
-      CoaService coaService) {
+      CoaService coaService,
+      EntityManager entityManager) {
     this.repository = repository;
     this.productJenisBiayaRepository = productJenisBiayaRepository;
     this.jenisBiayaRepository = jenisBiayaRepository;
     this.coaRepository = coaRepository;
     this.coaService = coaService;
+    this.entityManager = entityManager;
   }
 
   @Transactional(readOnly = true)
@@ -191,11 +195,16 @@ public class ProdukService {
   }
 
   private void replaceBiaya(Long productId, List<ProdukBiayaItemRequest> items) {
+    List<ProductJenisBiaya> existing =
+        productJenisBiayaRepository.findByProductIdOrderByIdAsc(productId);
     Set<Long> previouslyLinked =
-        productJenisBiayaRepository.findByProductIdOrderByIdAsc(productId).stream()
-            .map(ProductJenisBiaya::getJenisBiayaId)
-            .collect(Collectors.toSet());
-    productJenisBiayaRepository.deleteByProductId(productId);
+        existing.stream().map(ProductJenisBiaya::getJenisBiayaId).collect(Collectors.toSet());
+    // Hapus via entity manager + flush agar unique (product_id, jenis_biaya_id) bebas sebelum insert.
+    if (!existing.isEmpty()) {
+      productJenisBiayaRepository.deleteAllInBatch(existing);
+      entityManager.flush();
+      entityManager.clear();
+    }
     if (items == null || items.isEmpty()) {
       return;
     }

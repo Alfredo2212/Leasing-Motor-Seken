@@ -111,7 +111,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   public void onDroppingDisetujui(Long loanContractId, Long otorisasiRequestId) {
     LoanContract loan =
         loanContractRepository
-            .findById(loanContractId)
+            .findByIdForUpdate(loanContractId)
             .orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
 

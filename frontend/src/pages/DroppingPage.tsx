@@ -127,13 +127,18 @@ export function DroppingPage() {
   }
 
   const onSetujuLangsung = async () => {
-    if (loanId == null) return
+    if (loanId == null || busy) return
     try {
       const v = await form.validateFields(['assigneeUserId', 'password'])
       setBusy(true)
       const res = await setujuLangsung(loanId, v.assigneeUserId!, v.password!)
-      message.success(res.message)
       setOtorOpen(false)
+      modal.success({
+        title: 'Dropping disetujui — kredit aktif',
+        content: res.message,
+        okText: 'Mengerti',
+      })
+      message.success(res.message)
       await load()
     } catch (err) {
       if (isFormValidateError(err)) {

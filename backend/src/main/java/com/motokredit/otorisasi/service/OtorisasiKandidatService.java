@@ -5,11 +5,14 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +42,9 @@ public class OtorisasiKandidatService {
    * OTOR_TRANSAKSI: wajib {@code nominal} + {@code limitJenis}
    * (SETORAN/PENARIKAN/PEMINDAHBUKUAN/PENDAPATAN/BIAYA/KAS_KASANAH/LEDGER).
    * OTOR_REVERSAL: wajib {@code nominal}; limit = Limit Reversal.
+   *
+   * <p>Requestor (user login) selalu di-exclude — pengaju tidak boleh memilih diri sendiri
+   * sebagai tukang otor (dropdown + validasi assignee).
    */
   @Transactional(readOnly = true)
   public List<OtorisasiKandidatItemResponse> listKandidat(
@@ -114,12 +120,27 @@ public class OtorisasiKandidatService {
   }
 
   private List<OtorisasiKandidatItemResponse> mapOnline(List<UserAccount> users) {
+    Long excludeUserId = currentUserIdOrNull();
     return users.stream()
+        .filter(u -> excludeUserId == null || !excludeUserId.equals(u.getId()))
         .map(
             u ->
                 new OtorisasiKandidatItemResponse(
                     u.getId(), u.getUsername(), u.getFullName(), true))
         .toList();
+  }
+
+  /** User login = pengaju/requestor; tidak boleh muncul sebagai kandidat otor. */
+  private Long currentUserIdOrNull() {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    if (auth == null) {
+      return null;
+    }
+    Object principal = auth.getPrincipal();
+    if (principal instanceof AppUserDetails details) {
+      return details.getUser().getId();
+    }
+    return null;
   }
 
   private String normalizeJenis(String jenis) {

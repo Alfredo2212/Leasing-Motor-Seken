@@ -26,6 +26,7 @@ import { useAuth } from '../auth/AuthContext'
 import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
 import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
 import { BrandMark } from '../components/BrandMark'
+import { OtorisasiAssigneePopup } from '../components/otorisasi/OtorisasiAssigneePopup'
 import styles from './AppShell.module.css'
 
 const { Header, Sider, Content, Footer } = Layout
@@ -574,6 +575,9 @@ function AppShellInner() {
             <Outlet />
           </div>
         </Content>
+
+        {/* Assignee-side otorisasi popup (poll + stack); putusan Phase 2. */}
+        <OtorisasiAssigneePopup />
 
         <Footer className={styles.footer}>
           <span>© {YEAR} MotoKredit. All rights reserved.</span>

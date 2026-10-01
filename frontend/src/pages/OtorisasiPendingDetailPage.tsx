@@ -1,26 +1,24 @@
 import { useEffect, useState } from 'react'
 import {
+  App,
   Breadcrumb,
   Button,
   Card,
   Col,
-  Form,
-  Input,
   Row,
   Space,
   Steps,
   Tag,
   Typography,
-  message,
 } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
   cabutOtorisasi,
   getOtorisasiDetail,
-  putusanOtorisasi,
   type OtorisasiDetail,
 } from '../api/otorisasi'
 import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
+import { OtorisasiPutusanForm } from '../components/otorisasi/OtorisasiPutusanForm'
 import styles from './OtorisasiPendingDetailPage.module.css'
 
 const { Title, Text, Paragraph } = Typography
@@ -67,10 +65,10 @@ export function OtorisasiPendingDetailPage() {
   const { id } = useParams()
   const requestId = Number(id)
   const navigate = useNavigate()
+  const { message, modal } = App.useApp()
   const [detail, setDetail] = useState<OtorisasiDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
-  const [form] = Form.useForm<{ password: string; keterangan?: string }>()
   const [previewOpen, setPreviewOpen] = useState(false)
 
   const load = async () => {
@@ -83,7 +81,6 @@ export function OtorisasiPendingDetailPage() {
     try {
       const d = await getOtorisasiDetail(requestId)
       setDetail(d)
-      form.resetFields()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
       navigate('/otorisasi/pending', { replace: true })
@@ -97,29 +94,8 @@ export function OtorisasiPendingDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestId])
 
-  const doPutusan = async (aksi: 'SETUJU' | 'TOLAK' | 'REVISI') => {
-    if (!detail) return
-    try {
-      const values = await form.validateFields(
-        aksi === 'SETUJU' ? ['password'] : ['password', 'keterangan'],
-      )
-      setActing(true)
-      const res = await putusanOtorisasi(detail.id, {
-        aksi,
-        password: values.password,
-        keterangan: values.keterangan,
-      })
-      message.success(res.message)
-      navigate('/otorisasi/pending', { replace: true })
-    } catch (err) {
-      if (err instanceof Error) message.error(err.message)
-    } finally {
-      setActing(false)
-    }
-  }
-
   const doCabut = async () => {
-    if (!detail) return
+    if (!detail || acting) return
     try {
       setActing(true)
       const res = await cabutOtorisasi(detail.id)
@@ -299,39 +275,24 @@ export function OtorisasiPendingDetailPage() {
             </div>
 
             {detail.canPutus && (
-              <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
-                <Form.Item
-                  name="password"
-                  label="Password login Anda"
-                  rules={[{ required: true, message: 'Password wajib' }]}
-                >
-                  <Input.Password placeholder="Password login" autoComplete="current-password" />
-                </Form.Item>
-                <Form.Item
-                  name="keterangan"
-                  label="Keterangan / catatan"
-                  extra="Wajib untuk Tolak dan Revisi"
-                >
-                  <Input.TextArea rows={3} placeholder="Opsional untuk Setuju" />
-                </Form.Item>
-                <Space direction="vertical" style={{ width: '100%' }} size="middle">
-                  <Button
-                    type="primary"
-                    block
-                    size="large"
-                    loading={acting}
-                    onClick={() => void doPutusan('SETUJU')}
-                  >
-                    Setujui Transaksi
-                  </Button>
-                  <Button danger block loading={acting} onClick={() => void doPutusan('TOLAK')}>
-                    Tolak Transaksi
-                  </Button>
-                  <Button block loading={acting} onClick={() => void doPutusan('REVISI')}>
-                    Minta Revisi
-                  </Button>
-                </Space>
-              </Form>
+              <OtorisasiPutusanForm
+                requestId={detail.id}
+                size="large"
+                showError={(text) => message.error(text)}
+                onSuccess={(res, aksi) => {
+                  if (aksi === 'SETUJU') {
+                    modal.success({
+                      title: 'Otorisasi disetujui',
+                      content: res.message,
+                      okText: 'Mengerti',
+                      onOk: () => navigate('/otorisasi/pending', { replace: true }),
+                    })
+                  } else {
+                    message.success(res.message)
+                    navigate('/otorisasi/pending', { replace: true })
+                  }
+                }}
+              />
             )}
 
             {detail.canCabut && (
