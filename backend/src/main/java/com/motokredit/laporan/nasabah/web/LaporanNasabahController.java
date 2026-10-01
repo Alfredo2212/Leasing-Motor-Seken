@@ -6,6 +6,9 @@ import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.laporan.nasabah.service.LaporanNasabahService;
 import com.motokredit.laporan.nasabah.web.dto.LaporanNasabahDetailResponse;
 import com.motokredit.laporan.nasabah.web.dto.LaporanNasabahListResponse;
+import com.motokredit.laporan.nasabah.web.dto.LaporanNasabahMutasiResponse;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,12 +47,30 @@ public class LaporanNasabahController {
 
   /**
    * Layer 2 detail per debitur COMPLETE. Identitas + daftar norek kredit ringan.
-   * Mutasi belum ada di phase ini.
    */
   @GetMapping("/{debiturId}")
   public ResponseEntity<LaporanNasabahDetailResponse> detail(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long debiturId) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_NASABAH);
     return ResponseEntity.ok(laporanNasabahService.detail(debiturId));
+  }
+
+  /**
+   * Mutasi v1 per debitur: JournalEntry loan-linked, default rentang = tanggal sistem.
+   *
+   * <p>Query: {@code from}, {@code to}, {@code norek} atau {@code loanContractId} (opsional).
+   * Saldo running belum diisi.
+   */
+  @GetMapping("/{debiturId}/mutasi")
+  public ResponseEntity<LaporanNasabahMutasiResponse> mutasi(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long debiturId,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+      @RequestParam(required = false) String norek,
+      @RequestParam(required = false) Long loanContractId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_NASABAH);
+    return ResponseEntity.ok(
+        laporanNasabahService.mutasi(debiturId, from, to, norek, loanContractId));
   }
 }
