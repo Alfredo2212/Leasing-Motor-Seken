@@ -17,12 +17,14 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createKasKasanah,
+  fetchKasKasanahSaldo,
   fetchKasTellerSaldo,
   listKasKasanahHistori,
   type TransaksiKasKasanah,
 } from '../api/transaksi'
+import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 
-const { Title, Paragraph, Text } = Typography
+const { Title, Paragraph } = Typography
 
 type FormValues = {
   nominal: number
@@ -60,11 +62,14 @@ export function TransaksiKasKasanahPage() {
   const [pendingJenis, setPendingJenis] = useState<'PENERIMAAN' | 'PENGEMBALIAN' | null>(null)
   const [pendingValues, setPendingValues] = useState<FormValues | null>(null)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [saldoKasKasanah, setSaldoKasKasanah] = useState<number | null>(null)
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
   const limitKasKasanah = user?.limits?.limitKasKasanah ?? null
   const nominalWatch = Form.useWatch('nominal', form)
   const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
+  const insufficientPenerimaan =
+    nominal > 0 && saldoKasKasanah != null && nominal > saldoKasKasanah
   const insufficientPengembalian =
     nominal > 0 && saldoKasTeller != null && nominal > saldoKasTeller
 
@@ -78,12 +83,26 @@ export function TransaksiKasKasanahPage() {
     }
   }
 
+  const loadSaldoKasKasanah = async () => {
+    try {
+      const res = await fetchKasKasanahSaldo()
+      setSaldoKasKasanah(res.saldo)
+    } catch (err) {
+      setSaldoKasKasanah(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas kasanah')
+    }
+  }
+
+  const loadBothSaldos = async () => {
+    await Promise.all([loadSaldoKasTeller(), loadSaldoKasKasanah()])
+  }
+
   const reloadHistori = useCallback(async () => {
     setHistori(await listKasKasanahHistori())
   }, [])
 
   useEffect(() => {
-    void loadSaldoKasTeller()
+    void loadBothSaldos()
     void reloadHistori()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
   }, [reloadHistori])
@@ -91,19 +110,34 @@ export function TransaksiKasKasanahPage() {
   const refreshAfterPost = async () => {
     await reloadHistori()
     form.setFieldsValue({ nominal: undefined, keterangan: undefined })
-    await loadSaldoKasTeller()
+    await loadBothSaldos()
   }
 
-  const openOtorWindow = async (jenis: 'PENERIMAAN' | 'PENGEMBALIAN', values: FormValues) => {
+  const assertSaldoCukup = (jenis: 'PENERIMAAN' | 'PENGEMBALIAN', values: FormValues): boolean => {
+    if (jenis === 'PENERIMAAN') {
+      if (
+        values.nominal > 0 &&
+        saldoKasKasanah != null &&
+        values.nominal > saldoKasKasanah
+      ) {
+        message.error('Saldo kas kasanah tidak mencukupi')
+        return false
+      }
+      return true
+    }
     if (
-      jenis === 'PENGEMBALIAN' &&
       values.nominal > 0 &&
       saldoKasTeller != null &&
       values.nominal > saldoKasTeller
     ) {
-      message.error('Saldo kas tidak mencukupi')
-      return
+      message.error('Saldo kas teller anda tidak mencukupi')
+      return false
     }
+    return true
+  }
+
+  const openOtorWindow = async (jenis: 'PENERIMAAN' | 'PENGEMBALIAN', values: FormValues) => {
+    if (!assertSaldoCukup(jenis, values)) return
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'KAS_KASANAH')
       setKandidat(list)
@@ -123,15 +157,7 @@ export function TransaksiKasKasanahPage() {
 
   const submitJenis = async (jenis: 'PENERIMAAN' | 'PENGEMBALIAN') => {
     const values = await form.validateFields()
-    if (
-      jenis === 'PENGEMBALIAN' &&
-      values.nominal > 0 &&
-      saldoKasTeller != null &&
-      values.nominal > saldoKasTeller
-    ) {
-      message.error('Saldo kas tidak mencukupi')
-      return
-    }
+    if (!assertSaldoCukup(jenis, values)) return
     if (needsOtor(limitKasKasanah, values.nominal)) {
       await openOtorWindow(jenis, values)
       return
@@ -221,7 +247,22 @@ export function TransaksiKasKasanahPage() {
         <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
           Transaksi Kas Kasanah
         </Title>
-        <Text strong>Saldo Kas Teller: {formatRp(saldoKasTeller)}</Text>
+        <TransaksiSaldoStrip
+          items={[
+            {
+              key: 'kas-teller',
+              label: 'Saldo Kas Teller',
+              saldo: saldoKasTeller,
+              tone: insufficientPengembalian ? 'danger' : 'default',
+            },
+            {
+              key: 'kas-kasanah',
+              label: 'Saldo Kas Kasanah',
+              saldo: saldoKasKasanah,
+              tone: insufficientPenerimaan ? 'danger' : 'default',
+            },
+          ]}
+        />
       </div>
       <Paragraph type="secondary">
         Mutasi antara Kas Kasanah dan Kas Teller (COA dari Master Transaksi). Penerimaan: Dr Kas Teller /
@@ -247,17 +288,30 @@ export function TransaksiKasKasanahPage() {
           <Input.TextArea rows={2} maxLength={1000} />
         </Form.Item>
 
+        {insufficientPenerimaan && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Saldo kas kasanah tidak mencukupi"
+          />
+        )}
         {insufficientPengembalian && (
           <Alert
             type="error"
             showIcon
             style={{ marginBottom: 16 }}
-            message="Saldo kas tidak mencukupi"
+            message="Saldo kas teller anda tidak mencukupi"
           />
         )}
 
         <Space wrap>
-          <Button type="primary" loading={saving} onClick={() => void submitJenis('PENERIMAAN')}>
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={insufficientPenerimaan}
+            onClick={() => void submitJenis('PENERIMAAN')}
+          >
             Penerimaan
           </Button>
           <Button
