@@ -340,7 +340,7 @@ export function MasterTransaksiPage() {
           message={
             titipan?.lengkap
               ? 'COA Titipan Nasabah sudah diatur — gate transaksi terkait boleh lanjut (bersama mapping lain yang wajib).'
-              : 'COA Titipan Nasabah belum diatur — transaksi Setoran/Penarikan/Pemindahbukuan akan ditolak: COA Belum diatur'
+              : 'COA Titipan Nasabah belum diatur — Setuju dropping & transaksi Setoran/Penarikan/Pemindahbukuan akan ditolak: lengkapi COA Titipan Nasabah di Master Transaksi'
           }
         />
         <Form layout="vertical" style={{ maxWidth: 480 }}>

@@ -16,6 +16,7 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.service.DroppingAktivasiHook;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
@@ -69,6 +70,7 @@ public class OtorisasiInboxService {
   private final PasswordEncoder passwordEncoder;
   private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
+  private final MasterTransaksiService masterTransaksiService;
   private final DroppingAktivasiHook aktivasiHook;
   private final TransaksiSetoranService tellerSetoranService;
   private final TransaksiPenarikanService tellerPenarikanService;
@@ -90,6 +92,7 @@ public class OtorisasiInboxService {
       PasswordEncoder passwordEncoder,
       KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
+      MasterTransaksiService masterTransaksiService,
       DroppingAktivasiHook aktivasiHook,
       TransaksiSetoranService tellerSetoranService,
       TransaksiPenarikanService tellerPenarikanService,
@@ -109,6 +112,7 @@ public class OtorisasiInboxService {
     this.passwordEncoder = passwordEncoder;
     this.ppkaService = ppkaService;
     this.jenisBiayaService = jenisBiayaService;
+    this.masterTransaksiService = masterTransaksiService;
     this.aktivasiHook = aktivasiHook;
     this.tellerSetoranService = tellerSetoranService;
     this.tellerPenarikanService = tellerPenarikanService;
@@ -241,6 +245,7 @@ public class OtorisasiInboxService {
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis())) {
       ppkaService.requireCompleteForDropping();
       jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
+      masterTransaksiService.requireTitipanNasabahCoaId();
     }
 
     Instant now = Instant.now();

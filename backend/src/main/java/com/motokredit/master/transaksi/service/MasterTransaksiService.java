@@ -1,8 +1,12 @@
 package com.motokredit.master.transaksi.service;
 
+import com.motokredit.accounting.domain.GlBalance;
+import com.motokredit.accounting.repo.GlBalanceRepository;
+import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
@@ -11,6 +15,7 @@ import com.motokredit.master.transaksi.domain.MasterTransaksiGlobal;
 import com.motokredit.master.transaksi.domain.MasterTransaksiMappingCodes;
 import com.motokredit.master.transaksi.repo.MasterTransaksiCoaMapRepository;
 import com.motokredit.master.transaksi.repo.MasterTransaksiGlobalRepository;
+import com.motokredit.master.transaksi.web.dto.KasTellerSaldoResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiMappingItemResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiMappingResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiTitipanResponse;
@@ -18,6 +23,7 @@ import com.motokredit.master.transaksi.web.dto.MasterTransaksiUserOptionResponse
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiMappingItem;
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiMappingRequest;
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiTitipanRequest;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,23 +42,30 @@ public class MasterTransaksiService {
 
   public static final String MSG_COA_BELUM_DIATUR = "COA Belum diatur";
 
+  /** Gate Setuju dropping / teller — pesan spesifik Titipan Nasabah. */
+  public static final String MSG_TITIPAN_COA_BELUM =
+      "COA Belum diatur — lengkapi COA Titipan Nasabah di Master Transaksi.";
+
   private final MasterTransaksiCoaMapRepository mapRepository;
   private final MasterTransaksiGlobalRepository globalRepository;
   private final ChartOfAccountRepository coaRepository;
   private final CoaService coaService;
   private final UserAccountRepository userAccountRepository;
+  private final GlBalanceRepository glBalanceRepository;
 
   public MasterTransaksiService(
       MasterTransaksiCoaMapRepository mapRepository,
       MasterTransaksiGlobalRepository globalRepository,
       ChartOfAccountRepository coaRepository,
       CoaService coaService,
-      UserAccountRepository userAccountRepository) {
+      UserAccountRepository userAccountRepository,
+      GlBalanceRepository glBalanceRepository) {
     this.mapRepository = mapRepository;
     this.globalRepository = globalRepository;
     this.coaRepository = coaRepository;
     this.coaService = coaService;
     this.userAccountRepository = userAccountRepository;
+    this.glBalanceRepository = glBalanceRepository;
   }
 
   @Transactional(readOnly = true)
@@ -93,12 +106,12 @@ public class MasterTransaksiService {
     return toTitipanResponse(row);
   }
 
-  /** COA Titipan Nasabah global — wajib untuk setoran/penarikan/pemindahbukuan. */
+  /** COA Titipan Nasabah global — wajib untuk dropping Setuju, setoran/penarikan/pemindahbukuan. */
   @Transactional(readOnly = true)
   public Long requireTitipanNasabahCoaId() {
     Long id = requireGlobal().getTitipanNasabahCoaId();
     if (id == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_TITIPAN_COA_BELUM);
     }
     return id;
   }
@@ -121,6 +134,44 @@ public class MasterTransaksiService {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
     }
     return row.getCoaDebitId();
+  }
+
+  /**
+   * Saldo net Kas Teller user (GlBalance + natureNet root COA). 0 jika belum ada baris GL.
+   */
+  @Transactional(readOnly = true)
+  public BigDecimal saldoKasTeller(Long userId) {
+    return getKasTellerSaldo(userId).saldo();
+  }
+
+  /** Saldo Kas Teller + meta COA untuk UI teller. */
+  @Transactional(readOnly = true)
+  public KasTellerSaldoResponse getKasTellerSaldo(Long userId) {
+    Long coaId = requireKasTransaksiCoaId(userId);
+    ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
+    String kode = coa == null ? null : coa.getKode();
+    String nama = coa == null ? null : coa.getNama();
+    GlBalance bal = glBalanceRepository.findById(coaId).orElse(null);
+    BigDecimal debet = bal == null || bal.getSaldoDebet() == null ? BigDecimal.ZERO : bal.getSaldoDebet();
+    BigDecimal kredit =
+        bal == null || bal.getSaldoKredit() == null ? BigDecimal.ZERO : bal.getSaldoKredit();
+    BigDecimal saldo = NeracaService.natureNet(NeracaService.rootDigit(kode), debet, kredit);
+    return new KasTellerSaldoResponse(coaId, saldo, kode, nama);
+  }
+
+  /** Gate uang keluar dari Kas Teller — 400 jika saldo kurang dari nominal. */
+  @Transactional(readOnly = true)
+  public void requireSaldoKasTellerCukup(Long userId, BigDecimal nominal) {
+    BigDecimal saldo = saldoKasTeller(userId);
+    if (saldo.compareTo(nominal) < 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Saldo kas teller tidak mencukupi. Saldo: "
+              + saldo.toPlainString()
+              + ", nominal: "
+              + nominal.toPlainString()
+              + ".");
+    }
   }
 
   /** COA Kas Kasanah per user — mutasi Penerimaan/Pengembalian. */

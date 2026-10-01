@@ -10,6 +10,7 @@ import com.motokredit.master.domain.Product;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
 import com.motokredit.master.repo.ProductRepository;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
 import java.util.List;
@@ -30,6 +31,7 @@ public class LoanDroppingService {
   private final LoanContractRepository loanContractRepository;
   private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
+  private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiKandidatService kandidatService;
   private final ProductRepository productRepository;
 
@@ -37,11 +39,13 @@ public class LoanDroppingService {
       LoanContractRepository loanContractRepository,
       KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
+      MasterTransaksiService masterTransaksiService,
       OtorisasiKandidatService kandidatService,
       ProductRepository productRepository) {
     this.loanContractRepository = loanContractRepository;
     this.ppkaService = ppkaService;
     this.jenisBiayaService = jenisBiayaService;
+    this.masterTransaksiService = masterTransaksiService;
     this.kandidatService = kandidatService;
     this.productRepository = productRepository;
   }
@@ -68,6 +72,7 @@ public class LoanDroppingService {
     requireProductPokokCoa(loan);
     ppkaService.requireCompleteForDropping();
     jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
+    masterTransaksiService.requireTitipanNasabahCoaId();
 
     List<OtorisasiKandidatItemResponse> kandidat =
         kandidatService.listKandidat(HakOtorisasiCodes.DROPPING_KREDIT);

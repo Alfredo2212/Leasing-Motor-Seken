@@ -516,6 +516,22 @@ export type TransaksiKasKasanahMutation = {
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
+export type KasTellerSaldo = {
+  coaId: number
+  saldo: number
+  kode: string | null
+  nama: string | null
+}
+
+export async function fetchKasTellerSaldo(): Promise<KasTellerSaldo> {
+  const response = await fetch('/api/transaksi/kas-teller/saldo', { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat saldo kas teller')
+  }
+  return body as unknown as KasTellerSaldo
+}
+
 export async function listKasKasanahHistori(): Promise<TransaksiKasKasanah[]> {
   const response = await fetch('/api/transaksi/kas-kasanah', { credentials: 'include' })
   if (!response.ok) {

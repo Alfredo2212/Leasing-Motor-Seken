@@ -43,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Mutasi Kas Kasanah ↔ Kas Teller. Overlimit → OTOR_TRANSAKSI + limitJenis=KAS_KASANAH.
- * GL saja (tanpa cek saldo kas operasional).
+ * PENGEMBALIAN (uang keluar Kas Teller) dicek saldo Kas Teller sebelum create/Setuju.
  */
 @Service
 public class TransaksiKasKasanahService {
@@ -113,6 +113,9 @@ public class TransaksiKasKasanahService {
     }
 
     BigDecimal nominal = normalizeNominal(request.nominal());
+    if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
+      masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
+    }
     long[] pair = masterTransaksiService.resolveKasKasanahPair(teller.getId(), jenis);
     Long coaDebitId = pair[0];
     Long coaCreditId = pair[1];
@@ -194,6 +197,9 @@ public class TransaksiKasKasanahService {
     }
 
     Long pengajuId = req.getUserPengajuId();
+    if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
+      masterTransaksiService.requireSaldoKasTellerCukup(pengajuId, nominal);
+    }
     long[] pair = masterTransaksiService.resolveKasKasanahPair(pengajuId, jenis);
     return postPosted(
         pengajuId,

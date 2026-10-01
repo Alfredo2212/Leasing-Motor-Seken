@@ -172,6 +172,9 @@ public class TransaksiPenarikanService {
     BigDecimal nominal = normalizeNominal(request.nominal());
     LoanContract loan = requireActiveByNorek(request.nomorRekeningKredit());
     requireSaldoCukup(loan.getId(), nominal);
+    if (TransaksiWithdrawal.METODE_TUNAI.equals(metode)) {
+      masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
+    }
 
     MasterTransaksiCoaMap nonTunaiMapping =
         masterTransaksiService.requireCompleteForPenarikan(teller.getId(), metode);
@@ -274,7 +277,11 @@ public class TransaksiPenarikanService {
 
     Long pengajuId = req.getUserPengajuId();
     LoanContract loan = requireActiveByNorek(norek);
-    requireSaldoCukup(loan.getId(), normalizeNominal(nominal));
+    BigDecimal nom = normalizeNominal(nominal);
+    requireSaldoCukup(loan.getId(), nom);
+    if (TransaksiWithdrawal.METODE_TUNAI.equals(metode)) {
+      masterTransaksiService.requireSaldoKasTellerCukup(pengajuId, nom);
+    }
 
     MasterTransaksiCoaMap nonTunaiMapping =
         masterTransaksiService.requireCompleteForPenarikan(pengajuId, metode);
@@ -286,7 +293,7 @@ public class TransaksiPenarikanService {
     return postPosted(
         pengajuId,
         loan,
-        normalizeNominal(nominal),
+        nom,
         metode,
         keterangan.trim(),
         pair[0],

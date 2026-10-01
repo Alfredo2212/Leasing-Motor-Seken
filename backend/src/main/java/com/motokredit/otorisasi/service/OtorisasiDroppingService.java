@@ -12,6 +12,7 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.service.DroppingAktivasiHook;
 import com.motokredit.master.kredit.service.MasterKreditJenisBiayaService;
 import com.motokredit.master.parameter.service.KolektibilitasPpkaService;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
@@ -43,6 +44,7 @@ public class OtorisasiDroppingService {
   private final UserAccountRepository userAccountRepository;
   private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
+  private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiKandidatService kandidatService;
   private final PasswordEncoder passwordEncoder;
   private final DroppingAktivasiHook aktivasiHook;
@@ -55,6 +57,7 @@ public class OtorisasiDroppingService {
       UserAccountRepository userAccountRepository,
       KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
+      MasterTransaksiService masterTransaksiService,
       OtorisasiKandidatService kandidatService,
       PasswordEncoder passwordEncoder,
       DroppingAktivasiHook aktivasiHook,
@@ -65,6 +68,7 @@ public class OtorisasiDroppingService {
     this.userAccountRepository = userAccountRepository;
     this.ppkaService = ppkaService;
     this.jenisBiayaService = jenisBiayaService;
+    this.masterTransaksiService = masterTransaksiService;
     this.kandidatService = kandidatService;
     this.passwordEncoder = passwordEncoder;
     this.aktivasiHook = aktivasiHook;
@@ -86,6 +90,7 @@ public class OtorisasiDroppingService {
     LoanContract loan = requireDraftForAjukan(loanId);
     ppkaService.requireCompleteForDropping();
     jenisBiayaService.requireCompleteForLoanBiaya(loanId);
+    masterTransaksiService.requireTitipanNasabahCoaId();
     UserAccount assignee = requireKandidatAssignee(assigneeUserId);
 
     if (requestRepository
@@ -135,6 +140,7 @@ public class OtorisasiDroppingService {
 
     ppkaService.requireCompleteForDropping();
     jenisBiayaService.requireCompleteForLoanBiaya(loanId);
+    masterTransaksiService.requireTitipanNasabahCoaId();
     UserAccount assignee = requireKandidatAssignee(assigneeUserId);
     verifyAssigneePassword(assignee, password);
 

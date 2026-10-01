@@ -191,6 +191,9 @@ public class TransaksiBiayaService {
       loan = requireActiveByNorek(request.nomorRekeningKredit());
       requireSaldoCukup(loan.getId(), nominal);
     }
+    if (TransaksiExpense.CHANNEL_TUNAI.equals(channel)) {
+      masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
+    }
 
     MasterTransaksiCoaMap nonTunai =
         masterTransaksiService.requireCompleteForBiaya(teller.getId(), channel);
@@ -299,6 +302,9 @@ public class TransaksiBiayaService {
     if (TransaksiExpense.CHANNEL_TITIPAN.equals(channel)) {
       loan = requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
       requireSaldoCukup(loan.getId(), nominal);
+    }
+    if (TransaksiExpense.CHANNEL_TUNAI.equals(channel)) {
+      masterTransaksiService.requireSaldoKasTellerCukup(pengajuId, nominal);
     }
 
     MasterTransaksiCoaMap nonTunai =

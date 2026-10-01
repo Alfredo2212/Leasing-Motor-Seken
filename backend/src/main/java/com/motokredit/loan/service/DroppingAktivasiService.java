@@ -137,6 +137,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     Product product = requireProductPokokCoa(loan);
     ppkaService.requireCompleteForDropping();
     jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
+    // Wajib sebelum generate nomor — toast harus jelas jika kosong (jangan catch-and-continue).
+    Long titipanCoaId = masterTransaksiService.requireTitipanNasabahCoaId();
 
     // 3.3.1 — nomor + rekening + jadwal + ACTIVE
     String nomorKontrak = penomoranService.generateNomorKontrak();
@@ -174,7 +176,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     writePpkaAwalStub(loan, otorisasiRequestId, targetPpka);
     loan.setSaldoPpkaTercatat(targetPpka);
 
-    writePair1StubJournals(loan, otorisasiRequestId, balance);
+    writePair1StubJournals(loan, otorisasiRequestId, balance, titipanCoaId);
 
     // 4B.3 — seed amortisasi state (semua biaya stub; filter mode COA = Module 6)
     List<LoanContractBiaya> biayaList =
@@ -335,11 +337,13 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   }
 
   private void writePair1StubJournals(
-      LoanContract loan, Long otorisasiRequestId, ContractBalance balance) {
+      LoanContract loan,
+      Long otorisasiRequestId,
+      ContractBalance balance,
+      Long titipanCoaId) {
     List<LoanContractBiaya> biayaList =
         biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId());
     LocalDate tgl = systemDateService.current();
-    Long titipanCoaId = resolveTitipanCoaIdOrNull();
     for (LoanContractBiaya b : biayaList) {
       if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
         continue;
@@ -389,14 +393,6 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
           balanceRepository.save(balance);
         }
       }
-    }
-  }
-
-  private Long resolveTitipanCoaIdOrNull() {
-    try {
-      return masterTransaksiService.requireTitipanNasabahCoaId();
-    } catch (ApiException ex) {
-      return null;
     }
   }
 
