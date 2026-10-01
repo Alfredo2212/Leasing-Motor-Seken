@@ -5,7 +5,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 public record EodStatusResponse(
-    LocalDate tanggalSistem, EodRunSummary lastRun, NeracaCheckResponse neraca) {
+    LocalDate tanggalSistem,
+    String dayStatus,
+    EodRunSummary lastRun,
+    NeracaCheckResponse neraca) {
 
   public record EodRunSummary(
       Long id,

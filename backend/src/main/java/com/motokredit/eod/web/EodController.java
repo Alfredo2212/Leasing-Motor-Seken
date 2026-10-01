@@ -4,9 +4,11 @@ import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.eod.service.EodService;
+import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.eod.web.dto.EodMutationResponse;
 import com.motokredit.eod.web.dto.EodStatusResponse;
 import com.motokredit.eod.web.dto.RunEodRequest;
+import com.motokredit.eod.web.dto.SystemDayStatusResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,10 +23,28 @@ public class EodController {
 
   private final MenuAccessService menuAccessService;
   private final EodService eodService;
+  private final SystemDateService systemDateService;
 
-  public EodController(MenuAccessService menuAccessService, EodService eodService) {
+  public EodController(
+      MenuAccessService menuAccessService,
+      EodService eodService,
+      SystemDateService systemDateService) {
     this.menuAccessService = menuAccessService;
     this.eodService = eodService;
+    this.systemDateService = systemDateService;
+  }
+
+  /**
+   * Ringkas tanggal + status hari — tanpa menu EOD (untuk banner AppShell & gate UI transaksi).
+   */
+  @GetMapping("/day-status")
+  public ResponseEntity<SystemDayStatusResponse> dayStatus(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    if (principal == null) {
+      return ResponseEntity.status(401).build();
+    }
+    SystemDateService.DaySnapshot snap = systemDateService.snapshot();
+    return ResponseEntity.ok(new SystemDayStatusResponse(snap.tanggalSistem(), snap.dayStatus()));
   }
 
   @GetMapping("/status")
@@ -41,5 +61,12 @@ public class EodController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.EOD);
     boolean simulateFailure = request != null && Boolean.TRUE.equals(request.simulateFailure());
     return ResponseEntity.ok(eodService.run(principal.getUser(), simulateFailure));
+  }
+
+  @PostMapping("/sod")
+  public ResponseEntity<EodMutationResponse> startOfDay(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.EOD);
+    return ResponseEntity.ok(eodService.startOfDay(principal.getUser()));
   }
 }

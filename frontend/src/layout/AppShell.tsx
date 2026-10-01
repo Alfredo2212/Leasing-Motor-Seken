@@ -23,6 +23,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { hasMenu, canAccessSettingHub, canAccessMasterHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
+import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
+import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
 import { BrandMark } from '../components/BrandMark'
 import styles from './AppShell.module.css'
 
@@ -265,15 +267,20 @@ function buildSecondaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[
   return items
 }
 
-function buildEodMenu(menus: string[] | undefined, sa: boolean): MenuItem[] {
+function buildEodMenu(
+  menus: string[] | undefined,
+  sa: boolean,
+  dayStatus: 'OPEN' | 'CLOSED' | null,
+): MenuItem[] {
   if (!hasMenu(menus, 'EOD', sa)) {
     return []
   }
+  const label = dayStatus === 'CLOSED' ? 'Start of Day' : 'End of Day'
   return [
     {
       key: '/eod',
       icon: <CalendarOutlined />,
-      label: <span className={styles.eodMenuLabel}>End of Day</span>,
+      label: <span className={styles.eodMenuLabel}>{label}</span>,
       className: styles.eodMenuItem,
     },
   ]
@@ -294,7 +301,16 @@ function MotifMotor() {
 }
 
 export function AppShell() {
+  return (
+    <BusinessDayProvider>
+      <AppShellInner />
+    </BusinessDayProvider>
+  )
+}
+
+function AppShellInner() {
   const { user, logout } = useAuth()
+  const { dayStatus } = useBusinessDay()
   const navigate = useNavigate()
   const location = useLocation()
   const {
@@ -317,8 +333,8 @@ export function AppShell() {
     [user?.menus, user?.sa],
   )
   const eodItems = useMemo(
-    () => buildEodMenu(user?.menus, Boolean(user?.sa)),
-    [user?.menus, user?.sa],
+    () => buildEodMenu(user?.menus, Boolean(user?.sa), dayStatus),
+    [user?.menus, user?.sa, dayStatus],
   )
 
   const selectedKey = useMemo(() => {
@@ -554,6 +570,7 @@ export function AppShell() {
 
         <Content className={styles.content}>
           <div className={styles.contentInner}>
+            <BusinessDayBanner />
             <Outlet />
           </div>
         </Content>

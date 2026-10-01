@@ -60,7 +60,9 @@ public class PembukuanController {
         MenuCodes.LAPORAN_NERACA,
         MenuCodes.LAPORAN_LABA_RUGI,
         MenuCodes.EOD);
-    return ResponseEntity.ok(new TanggalSistemResponse(systemDateService.current()));
+    return ResponseEntity.ok(
+        new TanggalSistemResponse(
+            systemDateService.current(), systemDateService.dayStatus()));
   }
 
   @GetMapping("/jurnal")

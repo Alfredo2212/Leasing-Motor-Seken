@@ -128,7 +128,7 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'LAPORAN_NERACA', path: '/pelaporan/neraca', label: 'Pelaporan / Laporan Neraca' },
   { code: 'LAPORAN_LABA_RUGI', path: '/pelaporan/laba-rugi', label: 'Pelaporan / Laporan Laba Rugi' },
-  { code: 'EOD', path: '/eod', label: 'End of Day' },
+  { code: 'EOD', path: '/eod', label: 'End of Day / Start of Day' },
   { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Segera hadir / Notifikasi', stubName: 'notifikasi' },
   { code: 'BANTUAN', path: '/stub/bantuan', label: 'Segera hadir / Bantuan', stubName: 'bantuan' },
   { code: 'LOG_AKTIVITAS', path: '/stub/log', label: 'Segera hadir / Log Aktivitas', stubName: 'log' },

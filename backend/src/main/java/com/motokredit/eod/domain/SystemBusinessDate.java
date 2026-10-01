@@ -14,8 +14,15 @@ public class SystemBusinessDate {
   @Id
   private Short id = 1;
 
+  public static final String DAY_OPEN = "OPEN";
+  public static final String DAY_CLOSED = "CLOSED";
+
   @Column(name = "business_date", nullable = false)
   private LocalDate businessDate;
+
+  /** OPEN = transaksi boleh; CLOSED = setelah EOD, menunggu Start of Day. */
+  @Column(name = "day_status", nullable = false, length = 16)
+  private String dayStatus = DAY_OPEN;
 
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
@@ -30,6 +37,14 @@ public class SystemBusinessDate {
 
   public void setBusinessDate(LocalDate businessDate) {
     this.businessDate = businessDate;
+  }
+
+  public String getDayStatus() {
+    return dayStatus;
+  }
+
+  public void setDayStatus(String dayStatus) {
+    this.dayStatus = dayStatus;
   }
 
   public Instant getUpdatedAt() {

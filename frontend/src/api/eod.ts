@@ -18,8 +18,14 @@ export type NeracaCheck = {
   balanced: boolean
 }
 
+export type SystemDayStatus = {
+  tanggalSistem: string
+  dayStatus: 'OPEN' | 'CLOSED' | string
+}
+
 export type EodStatus = {
   tanggalSistem: string
+  dayStatus: 'OPEN' | 'CLOSED' | string
   lastRun: EodRunSummary | null
   neraca: NeracaCheck | null
 }
@@ -29,7 +35,7 @@ export type EodMutation = {
   status: string
   businessDateClosed: string
   tanggalSistem: string
-  eodRunId: number
+  eodRunId: number | null
   errorMessage: string | null
   neraca: NeracaCheck | null
 }
@@ -57,6 +63,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+/** Semua user terautentikasi — untuk banner & gate UI. */
+export async function getSystemDayStatus(): Promise<SystemDayStatus> {
+  return api('/api/eod/day-status')
+}
+
 export async function getEodStatus(): Promise<EodStatus> {
   return api('/api/eod/status')
 }
@@ -65,5 +76,12 @@ export async function runEod(simulateFailure = false): Promise<EodMutation> {
   return api('/api/eod/run', {
     method: 'POST',
     body: JSON.stringify({ simulateFailure }),
+  })
+}
+
+export async function runSod(): Promise<EodMutation> {
+  return api('/api/eod/sod', {
+    method: 'POST',
+    body: JSON.stringify({}),
   })
 }

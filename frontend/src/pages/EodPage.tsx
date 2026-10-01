@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Space, Typography, message } from 'antd'
-import { getEodStatus, runEod, type EodStatus, type NeracaCheck } from '../api/eod'
+import {
+  getEodStatus,
+  runEod,
+  runSod,
+  type EodStatus,
+  type NeracaCheck,
+} from '../api/eod'
+import { useBusinessDay } from '../businessDay/BusinessDayContext'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -37,6 +44,7 @@ function NeracaBlock({ neraca }: { neraca: NeracaCheck | null | undefined }) {
 }
 
 export function EodPage() {
+  const { refresh: refreshDay } = useBusinessDay()
   const [status, setStatus] = useState<EodStatus | null>(null)
   const [loading, setLoading] = useState(false)
   const [running, setRunning] = useState(false)
@@ -56,7 +64,10 @@ export function EodPage() {
     void load()
   }, [])
 
-  const handleRun = async (simulateFailure: boolean) => {
+  const closed = status?.dayStatus === 'CLOSED'
+  const open = status?.dayStatus === 'OPEN'
+
+  const handleRunEod = async (simulateFailure: boolean) => {
     setRunning(true)
     try {
       const result = await runEod(simulateFailure)
@@ -66,9 +77,27 @@ export function EodPage() {
         message.warning(result.message)
       }
       await load()
+      await refreshDay()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'EOD gagal')
       await load()
+      await refreshDay()
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const handleRunSod = async () => {
+    setRunning(true)
+    try {
+      const result = await runSod()
+      message.success(result.message)
+      await load()
+      await refreshDay()
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Start of Day gagal')
+      await load()
+      await refreshDay()
     } finally {
       setRunning(false)
     }
@@ -79,24 +108,36 @@ export function EodPage() {
   return (
     <div>
       <Title level={3} style={{ marginTop: 0 }}>
-        EOD — Tutup Tanggal Sistem
+        {closed ? 'SOD — Start of Day' : 'EOD — End of Day'}
       </Title>
       <Paragraph type="secondary">
-        Section 4B.5 + 6.3.1: satu klik menutup <Text strong>satu</Text> tanggal sistem. Sukses →
-        D+1. Gagal (COA PPKA / taksasi / neraca) → tanggal tetap. Langkah:{' '}
-        <Text strong>auto debet</Text> → <Text strong>amortisasi</Text> (jurnal Pair 2) →{' '}
-        <Text strong>tunggak / denda / KOL</Text> → <Text strong>PPKA</Text> (jurnal delta) →{' '}
-        <Text strong>snapshot</Text> → <Text strong>cek neraca A=K+M</Text>.
+        {closed ? (
+          <>
+            Hari operasional tertutup setelah EOD. Tekan <Text strong>Start of Day</Text> untuk
+            membuka tanggal sistem <Text strong>{formatDateId(status?.tanggalSistem)}</Text> agar
+            transaksi dan jurnal kembali tersedia. Siapa pun yang punya menu ini boleh membuka hari.
+          </>
+        ) : (
+          <>
+            Satu klik menutup <Text strong>satu</Text> tanggal sistem. Sukses → tanggal maju D+1 dan
+            hari <Text strong>ditutup</Text> (wajib Start of Day besok). Langkah:{" "}
+            <Text strong>auto debet</Text> → <Text strong>amortisasi</Text> →{" "}
+            <Text strong>tunggak / denda / KOL</Text> → <Text strong>PPKA</Text> →{" "}
+            <Text strong>snapshot</Text> → <Text strong>cek neraca</Text>.
+          </>
+        )}
       </Paragraph>
 
       <Alert
-        type="info"
+        type={closed ? 'warning' : 'info'}
         showIcon
         style={{ marginBottom: 16, maxWidth: 640 }}
         message={
           loading && !status
             ? 'Memuat tanggal sistem…'
-            : `Tanggal sistem saat ini: ${formatDateId(status?.tanggalSistem)}`
+            : `Tanggal sistem: ${formatDateId(status?.tanggalSistem)} — status ${
+                status?.dayStatus ?? '—'
+              }`
         }
         description={
           last
@@ -107,15 +148,28 @@ export function EodPage() {
         }
       />
 
-      <NeracaBlock neraca={status?.neraca} />
+      {!closed ? <NeracaBlock neraca={status?.neraca} /> : null}
 
       <Space wrap>
-        <Button type="primary" loading={running} onClick={() => void handleRun(false)}>
-          Jalankan EOD (1 hari)
-        </Button>
-        <Button loading={running} onClick={() => void handleRun(true)}>
-          Simulasi gagal (uji)
-        </Button>
+        {closed ? (
+          <Button type="primary" loading={running} onClick={() => void handleRunSod()}>
+            Jalankan Start of Day
+          </Button>
+        ) : (
+          <>
+            <Button
+              type="primary"
+              loading={running}
+              disabled={!open}
+              onClick={() => void handleRunEod(false)}
+            >
+              Jalankan End of Day (1 hari)
+            </Button>
+            <Button loading={running} disabled={!open} onClick={() => void handleRunEod(true)}>
+              Simulasi gagal (uji)
+            </Button>
+          </>
+        )}
         <Button onClick={() => void load()} disabled={loading || running}>
           Muat ulang
         </Button>

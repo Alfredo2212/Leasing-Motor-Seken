@@ -67,6 +67,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export type TanggalSistem = {
   tanggalSistem: string
+  dayStatus?: string
 }
 
 /** Tanggal bisnis sistem — tidak butuh menu EOD (cukup salah satu menu Pelaporan). */

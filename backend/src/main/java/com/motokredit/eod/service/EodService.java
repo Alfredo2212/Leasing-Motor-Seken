@@ -57,7 +57,7 @@ public class EodService {
 
   @Transactional(readOnly = true)
   public EodStatusResponse status() {
-    LocalDate tanggal = systemDateService.current();
+    SystemDateService.DaySnapshot day = systemDateService.snapshot();
     EodStatusResponse.EodRunSummary last =
         eodRunRepository
             .findFirstByOrderByStartedAtDesc()
@@ -72,13 +72,40 @@ public class EodService {
                         r.getErrorMessage()))
             .orElse(null);
     NeracaCheckResponse neraca = neracaService.check();
-    return new EodStatusResponse(tanggal, last, neraca);
+    return new EodStatusResponse(day.tanggalSistem(), day.dayStatus(), last, neraca);
+  }
+
+  /** Start of Day — buka hari operasional (CLOSED → OPEN). */
+  @Transactional
+  public EodMutationResponse startOfDay(UserAccount user) {
+    LocalDate before = systemDateService.current();
+    if (systemDateService.isOpen()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Hari sudah dibuka. Start of Day tidak perlu diulang.");
+    }
+    LocalDate opened = systemDateService.openDay();
+    return new EodMutationResponse(
+        "Start of Day sukses. Hari operasional "
+            + opened
+            + " dibuka. Transaksi dan jurnal kembali tersedia.",
+        "SOD_SUCCESS",
+        before,
+        opened,
+        null,
+        null,
+        neracaService.check());
   }
 
   @Transactional
   public EodMutationResponse run(UserAccount user, boolean simulateFailure) {
     LocalDate d = systemDateService.current();
     Long userId = user != null ? user.getId() : null;
+
+    if (!systemDateService.isOpen()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Hari masih tertutup. Lakukan Start of Day terlebih dahulu sebelum End of Day.");
+    }
 
     if (eodRunRepository.existsByBusinessDateAndStatus(d, EodRun.STATUS_SUCCESS)) {
       throw new ApiException(
@@ -121,7 +148,7 @@ public class EodService {
       // (7) Cek neraca A = K + M (Modal efektif) — gagal → tanggal tidak maju
       NeracaCheckResponse neraca = neracaService.requireBalanced();
 
-      LocalDate next = systemDateService.advanceOneDay();
+      LocalDate next = systemDateService.advanceOneDayAndClose();
       EodRun run = new EodRun();
       run.setBusinessDate(d);
       run.setStartedAt(Instant.now());
@@ -138,7 +165,7 @@ public class EodService {
               + ppkaResult.stepsToken()
               + ";"
               + snapResult.stepsToken()
-              + ";NERACA=OK;ADVANCE=OK");
+              + ";NERACA=OK;ADVANCE=OK;DAY=CLOSED");
       eodRunRepository.save(run);
       autoDebetService.persistAllocations(run.getId(), autoDebetResult);
       amortisasiBiayaService.persistSteps(run.getId(), amorResult);
@@ -150,7 +177,7 @@ public class EodService {
               + d
               + " → "
               + next
-              + ". Auto debet: "
+              + " (hari ditutup). Lakukan Start of Day sebelum transaksi. Auto debet: "
               + autoDebetResult.allocations()
               + " alokasi. Amortisasi: "
               + amorResult.jtoSteps()
