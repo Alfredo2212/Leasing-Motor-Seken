@@ -1,7 +1,12 @@
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { LaporanNeracaLayer1, LaporanNeracaRow } from '../api/laporanNeraca'
+import type {
+  LaporanNeracaLayer1,
+  LaporanNeracaLayer2,
+  LaporanNeracaRow,
+  LaporanNeracaTreeNode,
+} from '../api/laporanNeraca'
 
 export type NeracaExportFilters = {
   periode: string
@@ -221,4 +226,187 @@ export function exportLaporanNeracaLayer1Pdf(
   })
 
   doc.save(filename ?? consoleFilename(data.tanggalSistem, filters.periode, 'pdf'))
+}
+
+/* ─── Layer 2 (detail seksi) ─── */
+
+const SECTION_TITLE: Record<string, string> = {
+  aset: 'ASET',
+  kewajiban: 'KEWAJIBAN',
+  modal: 'MODAL',
+}
+
+type Layer2FlatRow = {
+  level: number
+  kode: string
+  uraian: string
+  saldo: number
+  kind: 'node' | 'synthetic' | 'footer'
+}
+
+function indentUraian(name: string, depth: number): string {
+  return `${'  '.repeat(Math.max(0, depth))}${name}`
+}
+
+function flattenLayer2Tree(nodes: LaporanNeracaTreeNode[], depth = 0): Layer2FlatRow[] {
+  const out: Layer2FlatRow[] = []
+  for (const n of nodes) {
+    out.push({
+      level: n.level,
+      kode: n.kode,
+      uraian: indentUraian(n.nama, depth),
+      saldo: n.saldo,
+      kind: 'node',
+    })
+    if (n.children?.length) {
+      out.push(...flattenLayer2Tree(n.children, depth + 1))
+    }
+  }
+  return out
+}
+
+function buildLayer2FlatRows(data: LaporanNeracaLayer2): Layer2FlatRow[] {
+  const out = flattenLayer2Tree(data.tree)
+  const isModal = data.section === 'modal'
+  if (isModal && data.labaTahunBerjalan != null) {
+    out.push({
+      level: 0,
+      kode: '',
+      uraian: 'Laba Tahun Berjalan',
+      saldo: data.labaTahunBerjalan,
+      kind: 'synthetic',
+    })
+  }
+  const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
+  const totalSaldo =
+    isModal && data.labaTahunBerjalan != null
+      ? data.totalSaldo + data.labaTahunBerjalan
+      : data.totalSaldo
+  out.push({
+    level: 0,
+    kode: '',
+    uraian: `TOTAL ${sectionTitle}`,
+    saldo: totalSaldo,
+    kind: 'footer',
+  })
+  return out
+}
+
+function layer2Filename(
+  data: LaporanNeracaLayer2,
+  periode: string,
+  ext: 'xlsx' | 'pdf',
+): string {
+  const tgl = safeFilenamePart(data.tanggalSistem, 'export')
+  const per = safeFilenamePart(periode, 'periode')
+  const sec = safeFilenamePart(data.section, 'seksi')
+  return `laporan-neraca-${sec}-${per}-${tgl}.${ext}`
+}
+
+function layer2Headers(filters: NeracaExportFilters): string[] {
+  const base = ['Level', 'Kode', 'Uraian', filters.periodeLabel]
+  if (!filters.pembanding || !filters.pembandingLabel) return base
+  return [...base, filters.pembandingLabel, 'Selisih', '%']
+}
+
+export function exportLaporanNeracaLayer2Excel(
+  data: LaporanNeracaLayer2,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const head = layer2Headers(filters)
+  const flat = buildLayer2FlatRows(data)
+  const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
+  const body = flat.map((r) => {
+    const levelCell = r.kind === 'node' ? r.level : ''
+    return [levelCell, r.kode, r.uraian, ...amountCells(r.saldo, filters, true)]
+  })
+
+  const sheet = XLSX.utils.aoa_to_sheet([
+    [`Laporan Neraca — ${sectionTitle}`],
+    [`Root: ${data.rootKode} ${data.rootNama}`],
+    [`Posisi per: ${formatDate(data.tanggalSistem)}`],
+    [`Periode: ${filters.periodeLabel}`],
+    ...(filters.pembandingLabel ? [[`Pembanding: ${filters.pembandingLabel}`]] : []),
+    [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
+    [],
+    head,
+    ...body,
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, sectionTitle.slice(0, 31))
+  XLSX.writeFile(
+    book,
+    filename ?? layer2Filename(data, filters.periode, 'xlsx'),
+  )
+}
+
+export function exportLaporanNeracaLayer2Pdf(
+  data: LaporanNeracaLayer2,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const head = layer2Headers(filters)
+  const flat = buildLayer2FlatRows(data)
+  const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
+  const body = flat.map((r) => {
+    const levelCell = r.kind === 'node' ? String(r.level) : ''
+    return [levelCell, r.kode, r.uraian, ...amountCells(r.saldo, filters, false).map(String)]
+  })
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  doc.setFontSize(14)
+  doc.text(`Laporan Neraca — ${sectionTitle}`, 40, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  const meta = [
+    `Root ${data.rootKode} ${data.rootNama} · Posisi per ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+      (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+  let y = 52
+  for (const line of meta) {
+    doc.text(line, 40, y)
+    y += 12
+  }
+  doc.setTextColor(0)
+
+  const headFill: [number, number, number] =
+    data.section === 'aset'
+      ? [25, 103, 210]
+      : data.section === 'kewajiban'
+        ? [198, 40, 40]
+        : [46, 125, 50]
+
+  autoTable(doc, {
+    startY: y + 6,
+    head: [head],
+    body,
+    styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+    headStyles: { fillColor: headFill, textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    columnStyles: {
+      0: { cellWidth: 40, halign: 'center' },
+      1: { cellWidth: 70 },
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right' },
+      6: { halign: 'right' },
+    },
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = flat[hook.row.index]
+      if (!row) return
+      if (row.kind === 'footer') {
+        hook.cell.styles.fontStyle = 'bold'
+        hook.cell.styles.fillColor = [245, 248, 252]
+      } else if (row.kind === 'synthetic') {
+        hook.cell.styles.fontStyle = 'italic'
+      } else if (row.kind === 'node' && row.level === 2) {
+        hook.cell.styles.fontStyle = 'bold'
+      }
+    },
+  })
+
+  doc.save(filename ?? layer2Filename(data, filters.periode, 'pdf'))
 }

@@ -69,6 +69,15 @@
   opacity: 0.9;
 }
 
+.sectionBarStatic {
+  cursor: default;
+}
+
+.sectionBarStatic:hover,
+.sectionBarStatic:focus-visible {
+  filter: none;
+}
+
 .amountNeg {
   color: #c62828;
 }
@@ -76,6 +85,18 @@
 .amountCell {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.indentUraian {
+  display: inline-block;
+}
+
+.uraianL2 {
+  font-weight: 600;
+}
+
+.l2Row td {
+  background: #fafbfc;
 }
 
 .footerRow td {
