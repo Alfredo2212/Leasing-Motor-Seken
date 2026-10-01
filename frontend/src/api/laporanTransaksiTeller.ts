@@ -84,3 +84,69 @@ export async function listTransaksiTeller(
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/laporan/transaksi-teller${suffix}`)
 }
+
+/** Satu baris posting COA (side D = Debit, C = Kredit). */
+export type LaporanTransaksiTellerJournalLine = {
+  lineNo: number
+  coaKode: string | null
+  coaNama: string | null
+  side: 'D' | 'C' | string
+  nominal: number
+}
+
+export type LaporanTransaksiTellerDetail = {
+  tanggalSistem: string
+  kodeTransaksi: string
+  txnCode: string
+  jenisLabel: string | null
+  status: 'POSTED' | 'REVERSED' | string
+  tanggal: string | null
+  waktu: string | null
+  metode: string | null
+  channel: string | null
+  jenis: string | null
+  userId: number | null
+  userUsername: string | null
+  userNama: string | null
+  debiturId: number | null
+  cif: string | null
+  namaNasabah: string | null
+  norek: string | null
+  norekTujuan: string | null
+  loanContractId: number | null
+  loanContractIdTujuan: number | null
+  noKontrak: string | null
+  noKontrakTujuan: string | null
+  nominal: number
+  keterangan: string | null
+  keteranganSistem: string | null
+  keteranganTeller: string | null
+  coaDebitId: number | null
+  coaDebitKode: string | null
+  coaDebitNama: string | null
+  coaCreditId: number | null
+  coaCreditKode: string | null
+  coaCreditNama: string | null
+  sourceTable: string | null
+  sourceId: number | null
+  sourceTxnCode: string | null
+  kodeTransaksiAsal: string | null
+  kodeTransaksiReversal: string | null
+  journalEntryId: number | null
+  journalBusinessDate: string | null
+  journalEventType: string | null
+  journalKeterangan: string | null
+  journalMissing: boolean
+  peringatan: string | null
+  lines: LaporanTransaksiTellerJournalLine[]
+}
+
+export async function getTransaksiTellerDetail(
+  kodeTransaksi: string,
+): Promise<LaporanTransaksiTellerDetail> {
+  const kode = kodeTransaksi.trim()
+  if (!kode) {
+    throw new Error('Kode transaksi tidak valid')
+  }
+  return api(`/api/laporan/transaksi-teller/${encodeURIComponent(kode)}`)
+}

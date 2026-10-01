@@ -56,6 +56,7 @@ import { LaporanAgunanPage } from './pages/pelaporan/LaporanAgunanPage'
 import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
 import { LaporanNasabahDetailPage } from './pages/pelaporan/LaporanNasabahDetailPage'
 import { LaporanNasabahPage } from './pages/pelaporan/LaporanNasabahPage'
+import { LaporanTransaksiTellerDetailPage } from './pages/pelaporan/LaporanTransaksiTellerDetailPage'
 import { LaporanTransaksiTellerPage } from './pages/pelaporan/LaporanTransaksiTellerPage'
 import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDetailPage'
 import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
@@ -346,10 +347,7 @@ function App() {
                 path="/pelaporan/transaksi-teller/:kodeTransaksi"
                 element={
                   <RequireMenu>
-                    <LaporanComingSoonPage
-                      title="Detail Transaksi Teller"
-                      description="Halaman detail bukti transaksi teller (Layer 2) akan diaktifkan pada tahap berikutnya."
-                    />
+                    <LaporanTransaksiTellerDetailPage />
                   </RequireMenu>
                 }
               />

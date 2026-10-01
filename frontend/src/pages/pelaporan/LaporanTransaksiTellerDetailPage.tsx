@@ -1,0 +1,476 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  Alert,
+  Button,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import {
+  getTransaksiTellerDetail,
+  type LaporanTransaksiTellerDetail,
+  type LaporanTransaksiTellerJournalLine,
+} from '../../api/laporanTransaksiTeller'
+import styles from './NominatifKredit.module.css'
+
+const { Title, Text } = Typography
+
+function formatRp(n: number | null | undefined) {
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  return `Rp ${Number(n).toLocaleString('id-ID')}`
+}
+
+function formatDateId(iso: string | null | undefined) {
+  if (!iso) return '—'
+  const datePart = iso.includes('T') ? iso.slice(0, 10) : iso
+  const [y, m, d] = datePart.split('-')
+  if (!y || !m || !d) return iso
+  return `${d}/${m}/${y}`
+}
+
+function formatDateTimeId(iso: string | null | undefined) {
+  if (!iso) return '—'
+  try {
+    const dt = new Date(iso)
+    if (Number.isNaN(dt.getTime())) return iso
+    return dt.toLocaleString('id-ID', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  } catch {
+    return iso
+  }
+}
+
+function dash(v: string | number | null | undefined) {
+  if (v == null || v === '') return '—'
+  return String(v)
+}
+
+function userDisplay(data: LaporanTransaksiTellerDetail) {
+  const nama = data.userNama?.trim()
+  const username = data.userUsername?.trim()
+  if (nama && username) return `${nama} (${username})`
+  return nama || username || (data.userId != null ? `#${data.userId}` : '—')
+}
+
+function statusTag(status: string) {
+  if (status === 'POSTED') return <Tag color="success">POSTED</Tag>
+  if (status === 'REVERSED') return <Tag color="volcano">REVERSED</Tag>
+  return <Tag>{status}</Tag>
+}
+
+function coaLabel(kode: string | null | undefined, nama: string | null | undefined) {
+  const k = kode?.trim()
+  const n = nama?.trim()
+  if (k && n) return `${k} — ${n}`
+  return k || n || '—'
+}
+
+function hasNasabahSection(data: LaporanTransaksiTellerDetail) {
+  return Boolean(
+    data.debiturId != null ||
+      data.cif?.trim() ||
+      data.namaNasabah?.trim() ||
+      data.norek?.trim() ||
+      data.norekTujuan?.trim() ||
+      data.loanContractId != null ||
+      data.loanContractIdTujuan != null ||
+      data.noKontrak?.trim() ||
+      data.noKontrakTujuan?.trim(),
+  )
+}
+
+function hasReversalSection(data: LaporanTransaksiTellerDetail) {
+  return Boolean(
+    data.kodeTransaksiAsal?.trim() ||
+      data.kodeTransaksiReversal?.trim() ||
+      data.sourceTable?.trim() ||
+      data.sourceId != null ||
+      data.sourceTxnCode?.trim(),
+  )
+}
+
+function classifyLoadError(msg: string): { type: 'warning' | 'error'; title: string } {
+  const lower = msg.toLowerCase()
+  if (lower.includes('tidak ditemukan') || lower.includes('not found')) {
+    return { type: 'error', title: 'Transaksi tidak ditemukan' }
+  }
+  if (lower.includes('akses') || lower.includes('izin') || lower.includes('forbidden')) {
+    return { type: 'error', title: 'Akses ditolak' }
+  }
+  return { type: 'error', title: 'Gagal memuat detail' }
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <span className={styles.fieldLabel}>{label}</span>
+      <div className={styles.fieldValue}>{children}</div>
+    </div>
+  )
+}
+
+function TransaksiLink({ kode }: { kode: string }) {
+  return (
+    <Link
+      to={`/pelaporan/transaksi-teller/${encodeURIComponent(kode)}`}
+      className={styles.detailLink}
+    >
+      <span className={styles.cif}>{kode}</span>
+    </Link>
+  )
+}
+
+export function LaporanTransaksiTellerDetailPage() {
+  const { kodeTransaksi: rawKode } = useParams()
+  const navigate = useNavigate()
+  const kodeTransaksi = (rawKode ?? '').trim()
+  const kodeValid = Boolean(kodeTransaksi)
+
+  const [loading, setLoading] = useState(false)
+  const [data, setData] = useState<LaporanTransaksiTellerDetail | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    if (!kodeValid) {
+      setData(null)
+      setLoadError('Kode transaksi tidak valid.')
+      return
+    }
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const detail = await getTransaksiTellerDetail(kodeTransaksi)
+      setData(detail)
+    } catch (err) {
+      setData(null)
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memuat detail transaksi teller'
+      setLoadError(msg)
+      message.error(msg)
+    } finally {
+      setLoading(false)
+    }
+  }, [kodeValid, kodeTransaksi])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const lines = data?.lines ?? []
+
+  const { totalDebit, totalKredit } = useMemo(() => {
+    let debit = 0
+    let kredit = 0
+    for (const line of lines) {
+      const n = Number(line.nominal) || 0
+      if (line.side === 'D') debit += n
+      else if (line.side === 'C') kredit += n
+    }
+    return { totalDebit: debit, totalKredit: kredit }
+  }, [lines])
+
+  const lineColumns: ColumnsType<LaporanTransaksiTellerJournalLine> = [
+    {
+      title: 'No',
+      width: 56,
+      align: 'center',
+      render: (_v, _r, index) => index + 1,
+    },
+    {
+      title: 'Kode COA',
+      dataIndex: 'coaKode',
+      width: 120,
+      render: (v: string | null) => dash(v),
+    },
+    {
+      title: 'Nama COA',
+      dataIndex: 'coaNama',
+      ellipsis: true,
+      render: (v: string | null) => dash(v),
+    },
+    {
+      title: 'Debit',
+      width: 140,
+      align: 'right',
+      render: (_, row) => (row.side === 'D' ? formatRp(row.nominal) : '—'),
+    },
+    {
+      title: 'Kredit',
+      width: 140,
+      align: 'right',
+      render: (_, row) => (row.side === 'C' ? formatRp(row.nominal) : '—'),
+    },
+  ]
+
+  const errMeta = loadError ? classifyLoadError(loadError) : null
+  const backToList = () => navigate('/pelaporan/transaksi-teller')
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <div>
+          <Title level={3} className={styles.title}>
+            Laporan Transaksi Teller — Detail
+          </Title>
+          <p className={styles.subtitle}>
+            Rincian bukti transaksi teller beserta posting COA (Debit/Kredit).
+          </p>
+        </div>
+        <Space wrap>
+          {data ? statusTag(data.status) : null}
+          {data?.txnCode ? (
+            <Tag color="blue">
+              {data.txnCode} — {data.jenisLabel || data.txnCode}
+            </Tag>
+          ) : null}
+          <Button onClick={backToList}>Kembali</Button>
+        </Space>
+      </div>
+
+      {!kodeValid && !loading ? (
+        <Alert
+          type="error"
+          showIcon
+          className={styles.errorAlert}
+          message="Kode transaksi tidak valid"
+          description="Parameter kode transaksi pada URL kosong. Buka ulang dari console laporan transaksi teller."
+          action={
+            <Button size="small" onClick={backToList}>
+              Kembali
+            </Button>
+          }
+        />
+      ) : null}
+
+      {loadError && kodeValid && !loading ? (
+        <Alert
+          type={errMeta?.type ?? 'error'}
+          showIcon
+          className={styles.errorAlert}
+          message={errMeta?.title ?? 'Gagal memuat detail'}
+          description={loadError}
+          action={
+            <Space wrap>
+              <Button size="small" onClick={() => void load()}>
+                Coba lagi
+              </Button>
+              <Button size="small" onClick={backToList}>
+                Kembali
+              </Button>
+            </Space>
+          }
+        />
+      ) : null}
+
+      <Spin spinning={loading}>
+        {data ? (
+          <>
+            {data.peringatan ? (
+              <Alert
+                type="warning"
+                showIcon
+                className={styles.errorAlert}
+                message="Peringatan"
+                description={data.peringatan}
+              />
+            ) : null}
+
+            {data.journalMissing ? (
+              <Alert
+                type="warning"
+                showIcon
+                className={styles.errorAlert}
+                message="Jurnal tidak ditemukan"
+                description="Header transaksi berhasil dimuat, tetapi posting COA terkait tidak tersedia."
+              />
+            ) : null}
+
+            <div className={`${styles.detailCard} ${styles.blockGap}`}>
+              <p className={styles.sectionTitle}>Identitas Transaksi</p>
+              <div className={styles.detailGrid}>
+                <Field label="No. Transaksi">{data.kodeTransaksi}</Field>
+                <Field label="Status">{statusTag(data.status)}</Field>
+                <Field label="Menu / Jenis">
+                  <Tag color="blue">
+                    {data.txnCode} — {data.jenisLabel || data.txnCode}
+                  </Tag>
+                </Field>
+                <Field label="User">{userDisplay(data)}</Field>
+                <Field label="Tanggal Bisnis">{formatDateId(data.tanggal)}</Field>
+                <Field label="Waktu">{formatDateTimeId(data.waktu)}</Field>
+                <Field label="Nominal">{formatRp(data.nominal)}</Field>
+                {data.metode?.trim() ? (
+                  <Field label="Metode">{dash(data.metode)}</Field>
+                ) : null}
+                {data.channel?.trim() ? (
+                  <Field label="Channel">{dash(data.channel)}</Field>
+                ) : null}
+                {data.jenis?.trim() ? (
+                  <Field label="Varian Jenis">{dash(data.jenis)}</Field>
+                ) : null}
+                <Field label="Keterangan">{dash(data.keterangan)}</Field>
+                {data.keteranganSistem?.trim() ? (
+                  <Field label="Keterangan Sistem">{dash(data.keteranganSistem)}</Field>
+                ) : null}
+                {data.keteranganTeller?.trim() ? (
+                  <Field label="Keterangan Teller">{dash(data.keteranganTeller)}</Field>
+                ) : null}
+                {(data.coaDebitKode || data.coaDebitNama) && (
+                  <Field label="COA Debit (header)">
+                    {coaLabel(data.coaDebitKode, data.coaDebitNama)}
+                  </Field>
+                )}
+                {(data.coaCreditKode || data.coaCreditNama) && (
+                  <Field label="COA Kredit (header)">
+                    {coaLabel(data.coaCreditKode, data.coaCreditNama)}
+                  </Field>
+                )}
+                {data.journalEntryId != null ? (
+                  <Field label="ID Jurnal">{data.journalEntryId}</Field>
+                ) : null}
+                {data.journalBusinessDate ? (
+                  <Field label="Tgl. Jurnal">
+                    {formatDateId(data.journalBusinessDate)}
+                  </Field>
+                ) : null}
+                {data.journalEventType?.trim() ? (
+                  <Field label="Event Jurnal">{dash(data.journalEventType)}</Field>
+                ) : null}
+                {data.journalKeterangan?.trim() ? (
+                  <Field label="Keterangan Jurnal">{dash(data.journalKeterangan)}</Field>
+                ) : null}
+              </div>
+            </div>
+
+            {hasNasabahSection(data) ? (
+              <div className={`${styles.detailCard} ${styles.blockGap}`}>
+                <p className={styles.sectionTitle}>Nasabah / Rekening</p>
+                <div className={styles.detailGrid}>
+                  {data.cif?.trim() || data.namaNasabah?.trim() || data.debiturId != null ? (
+                    <>
+                      <Field label="CIF">{dash(data.cif)}</Field>
+                      <Field label="Nama Nasabah">{dash(data.namaNasabah)}</Field>
+                      {data.debiturId != null ? (
+                        <Field label="ID Debitur">{data.debiturId}</Field>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {data.norek?.trim() ? (
+                    <Field label="No. Rekening">{dash(data.norek)}</Field>
+                  ) : null}
+                  {data.norekTujuan?.trim() ? (
+                    <Field label="No. Rekening Tujuan">{dash(data.norekTujuan)}</Field>
+                  ) : null}
+                  {data.noKontrak?.trim() || data.loanContractId != null ? (
+                    <>
+                      <Field label="No. Kontrak">{dash(data.noKontrak)}</Field>
+                      {data.loanContractId != null ? (
+                        <Field label="ID Kontrak">{data.loanContractId}</Field>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {data.noKontrakTujuan?.trim() || data.loanContractIdTujuan != null ? (
+                    <>
+                      <Field label="No. Kontrak Tujuan">{dash(data.noKontrakTujuan)}</Field>
+                      {data.loanContractIdTujuan != null ? (
+                        <Field label="ID Kontrak Tujuan">{data.loanContractIdTujuan}</Field>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            {hasReversalSection(data) ? (
+              <div className={`${styles.detailCard} ${styles.blockGap}`}>
+                <p className={styles.sectionTitle}>Reversal</p>
+                <div className={styles.detailGrid}>
+                  {data.kodeTransaksiAsal?.trim() ? (
+                    <Field label="Bukti Asal (di-reversal)">
+                      <TransaksiLink kode={data.kodeTransaksiAsal} />
+                    </Field>
+                  ) : null}
+                  {data.kodeTransaksiReversal?.trim() ? (
+                    <Field label="Bukti Reversal">
+                      <TransaksiLink kode={data.kodeTransaksiReversal} />
+                    </Field>
+                  ) : null}
+                  {data.sourceTxnCode?.trim() ? (
+                    <Field label="XX Sumber">{dash(data.sourceTxnCode)}</Field>
+                  ) : null}
+                  {data.sourceTable?.trim() ? (
+                    <Field label="Tabel Sumber">{dash(data.sourceTable)}</Field>
+                  ) : null}
+                  {data.sourceId != null ? (
+                    <Field label="ID Sumber">{data.sourceId}</Field>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
+            <div className={`${styles.detailCard} ${styles.blockGap}`}>
+              <p className={styles.sectionTitle}>Posting COA</p>
+              {!lines.length ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Tidak ada baris posting"
+                  description={
+                    data.journalMissing
+                      ? 'Jurnal terkait tidak ditemukan, sehingga tabel Debit/Kredit kosong.'
+                      : 'Transaksi ini tidak memiliki baris journal line.'
+                  }
+                />
+              ) : (
+                <Table
+                  rowKey={(r) => `${r.lineNo}-${r.coaKode}-${r.side}`}
+                  columns={lineColumns}
+                  dataSource={lines}
+                  pagination={false}
+                  size="middle"
+                  scroll={{ x: 640 }}
+                  summary={() => (
+                    <Table.Summary.Row>
+                      <Table.Summary.Cell index={0} colSpan={3}>
+                        <Text strong>Total</Text>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={3} align="right">
+                        <Text strong>{formatRp(totalDebit)}</Text>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={4} align="right">
+                        <Text strong>{formatRp(totalKredit)}</Text>
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                  )}
+                />
+              )}
+            </div>
+
+            <div className={styles.footerBar}>
+              <Button onClick={backToList}>Kembali</Button>
+              <Text type="secondary">
+                Atau buka{' '}
+                <Link to="/pelaporan/transaksi-teller">console laporan transaksi teller</Link>
+              </Text>
+            </div>
+          </>
+        ) : loading ? (
+          <div className={styles.loadingPlaceholder}>
+            <Text type="secondary">Memuat detail transaksi…</Text>
+          </div>
+        ) : null}
+      </Spin>
+    </div>
+  )
+}
