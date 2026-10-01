@@ -23,6 +23,7 @@ import {
   type TransaksiDeposit,
   type TransaksiRekeningLookup,
 } from '../api/transaksi'
+import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -251,7 +252,9 @@ export function TransaksiSetoranPage() {
         <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
           Transaksi Setoran
         </Title>
-        <Text strong>Saldo Kas Teller: {formatRp(saldoKasTeller)}</Text>
+        <TransaksiSaldoStrip
+          items={[{ key: 'kas-teller', label: 'Saldo Kas Teller', saldo: saldoKasTeller }]}
+        />
       </div>
       <Paragraph type="secondary">
         Lookup rekening → nominal. Kosongkan bank = Setoran Tunai (Kas Teller); pilih bank = Non

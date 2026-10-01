@@ -516,12 +516,16 @@ export type TransaksiKasKasanahMutation = {
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
+/** Saldo COA leaf (kas teller / kas kasanah / bank) — bentuk sama dari BE. */
 export type KasTellerSaldo = {
   coaId: number
   saldo: number
   kode: string | null
   nama: string | null
 }
+
+/** Alias generik untuk saldo COA leaf (kas/giro). */
+export type CoaSaldo = KasTellerSaldo
 
 export async function fetchKasTellerSaldo(): Promise<KasTellerSaldo> {
   const response = await fetch('/api/transaksi/kas-teller/saldo', { credentials: 'include' })
@@ -530,6 +534,24 @@ export async function fetchKasTellerSaldo(): Promise<KasTellerSaldo> {
     throw new Error((body.message as string) ?? 'Gagal memuat saldo kas teller')
   }
   return body as unknown as KasTellerSaldo
+}
+
+export async function fetchKasKasanahSaldo(): Promise<KasTellerSaldo> {
+  const response = await fetch('/api/transaksi/kas-kasanah/saldo', { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat saldo kas kasanah')
+  }
+  return body as unknown as KasTellerSaldo
+}
+
+export async function fetchCoaSaldo(coaId: number): Promise<CoaSaldo> {
+  const response = await fetch(`/api/transaksi/coa/${coaId}/saldo`, { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat saldo COA')
+  }
+  return body as unknown as CoaSaldo
 }
 
 export async function listKasKasanahHistori(): Promise<TransaksiKasKasanah[]> {
