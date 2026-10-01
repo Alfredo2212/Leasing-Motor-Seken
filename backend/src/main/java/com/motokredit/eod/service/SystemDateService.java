@@ -4,6 +4,7 @@ import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.SystemBusinessDate;
 import com.motokredit.eod.repo.SystemBusinessDateRepository;
 import java.time.LocalDate;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,10 +22,29 @@ public class SystemDateService {
   public static final String MSG_DAY_CLOSED =
       "Hari operasional belum dibuka. Lakukan Start of Day terlebih dahulu.";
 
+  public static final String MSG_EOD_BUSY =
+      "End of Day sedang berjalan. Transaksi sementara diblokir.";
+
   private final SystemBusinessDateRepository repository;
+
+  /** Blokir mutasi konkuren selama cascade EOD (termasuk jendela OPEN singkat di hari libur). */
+  private final AtomicBoolean eodBusy = new AtomicBoolean(false);
 
   public SystemDateService(SystemBusinessDateRepository repository) {
     this.repository = repository;
+  }
+
+  /** Ambil kunci cascade; false jika EOD lain sedang berjalan. */
+  public boolean tryBeginEodBusy() {
+    return eodBusy.compareAndSet(false, true);
+  }
+
+  public void endEodBusy() {
+    eodBusy.set(false);
+  }
+
+  public boolean isEodBusy() {
+    return eodBusy.get();
   }
 
   @Transactional(readOnly = true)

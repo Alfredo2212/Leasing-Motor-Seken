@@ -8,18 +8,22 @@ import com.motokredit.eod.domain.EodRun;
 import com.motokredit.eod.repo.EodRunRepository;
 import com.motokredit.eod.web.dto.EodMutationResponse;
 import com.motokredit.eod.web.dto.EodStatusResponse;
+import com.motokredit.master.parameter.service.ParameterService;
 import java.time.Instant;
 import java.time.LocalDate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI + (3)(4) TUNGGAK/DENDA/KOL +
  * (5) PPKA + (6) SNAPSHOT → cek neraca → D+1.
  *
- * <p>Phase 6.3.1 — jurnal AUTO Pair 2 / PPKA di langkah domain; gate neraca A=K+M sebelum maju.
+ * <p>Cascade libur: setelah EOD sukses, jika tanggal sistem berikutnya libur → SOD + EOD otomatis
+ * sampai hari kerja (CLOSED). Tiap hari di-commit terpisah (tanpa rollback hari sebelumnya).
  */
 @Service
 public class EodService {
@@ -33,6 +37,8 @@ public class EodService {
   private final SnapshotAngsuranService snapshotAngsuranService;
   private final EodFailureRecorder failureRecorder;
   private final NeracaService neracaService;
+  private final ParameterService parameterService;
+  private final TransactionTemplate requiresNewTx;
 
   public EodService(
       SystemDateService systemDateService,
@@ -43,7 +49,9 @@ public class EodService {
       PpkaEodService ppkaEodService,
       SnapshotAngsuranService snapshotAngsuranService,
       EodFailureRecorder failureRecorder,
-      NeracaService neracaService) {
+      NeracaService neracaService,
+      ParameterService parameterService,
+      PlatformTransactionManager transactionManager) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
     this.autoDebetService = autoDebetService;
@@ -53,6 +61,9 @@ public class EodService {
     this.snapshotAngsuranService = snapshotAngsuranService;
     this.failureRecorder = failureRecorder;
     this.neracaService = neracaService;
+    this.parameterService = parameterService;
+    this.requiresNewTx = new TransactionTemplate(transactionManager);
+    this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
 
   @Transactional(readOnly = true)
@@ -96,8 +107,22 @@ public class EodService {
         neracaService.check());
   }
 
-  @Transactional
+  /**
+   * End of Day + cascade libur. Satu request: EOD hari OPEN saat ini, lalu otomatis SOD+EOD untuk
+   * setiap tanggal libur berikutnya, berhenti pada hari kerja CLOSED.
+   */
   public EodMutationResponse run(UserAccount user, boolean simulateFailure) {
+    if (!systemDateService.tryBeginEodBusy()) {
+      throw new ApiException(HttpStatus.CONFLICT, SystemDateService.MSG_EOD_BUSY);
+    }
+    try {
+      return runCascade(user, simulateFailure);
+    } finally {
+      systemDateService.endEodBusy();
+    }
+  }
+
+  private EodMutationResponse runCascade(UserAccount user, boolean simulateFailure) {
     LocalDate d = systemDateService.current();
     Long userId = user != null ? user.getId() : null;
 
@@ -113,6 +138,7 @@ public class EodService {
           "Tanggal sistem " + d + " sudah ditutup EOD. Tidak dapat dijalankan ulang.");
     }
 
+    // Smoke-test: gagal hari pertama saja; tidak memicu cascade libur.
     if (simulateFailure) {
       EodRun run = new EodRun();
       run.setBusinessDate(d);
@@ -133,80 +159,113 @@ public class EodService {
           neracaService.check());
     }
 
-    try {
-      // (1) AUTO DEBET — 4B.2 (jurnal AUTO_DEBIT menyusul)
-      AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
-      // (2) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
-      AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
-      // (3)+(4) TUNGGAK / DENDA / KOL — 4B.4
-      TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
-      // (5) PPKA — 4B.5 + jurnal GL
-      PpkaEodService.Result ppkaResult = ppkaEodService.run(d);
-      // (6) SNAPSHOT — 4B.5
-      SnapshotAngsuranService.Result snapResult = snapshotAngsuranService.run(d);
+    DayOutcome last = runOneDayInNewTx(d, userId);
+    if (!last.success()) {
+      return failedResponse(last);
+    }
 
-      // (7) Cek neraca A = K + M (Modal efektif) — gagal → tanggal tidak maju
-      NeracaCheckResponse neraca = neracaService.requireBalanced();
+    // Cascade: selama tanggal sistem (CLOSED) adalah libur → SOD lalu EOD penuh lagi.
+    while (parameterService.isLibur(systemDateService.current())) {
+      LocalDate holiday = systemDateService.current();
+      systemDateService.openDay();
+      last = runOneDayInNewTx(holiday, userId);
+      if (!last.success()) {
+        return failedResponse(last);
+      }
+    }
 
-      LocalDate next = systemDateService.advanceOneDayAndClose();
-      EodRun run = new EodRun();
-      run.setBusinessDate(d);
-      run.setStartedAt(Instant.now());
-      run.setTriggeredByUserId(userId);
-      run.setStatus(EodRun.STATUS_SUCCESS);
-      run.setFinishedAt(Instant.now());
-      run.setStepsSummary(
-          autoDebetResult.stepsToken()
-              + ";"
-              + amorResult.stepsToken()
-              + ";"
-              + tunggakResult.stepsToken()
-              + ";"
-              + ppkaResult.stepsToken()
-              + ";"
-              + snapResult.stepsToken()
-              + ";NERACA=OK;ADVANCE=OK;DAY=CLOSED");
-      eodRunRepository.save(run);
-      autoDebetService.persistAllocations(run.getId(), autoDebetResult);
-      amortisasiBiayaService.persistSteps(run.getId(), amorResult);
-      ppkaEodService.persistJournals(run.getId(), ppkaResult);
-      snapshotAngsuranService.persist(run.getId(), snapResult);
+    LocalDate tanggalSistem = systemDateService.current();
+    return new EodMutationResponse(
+        "EOD sukses. Tanggal sistem maju ke " + tanggalSistem + " (hari ditutup).",
+        EodRun.STATUS_SUCCESS,
+        last.businessDate(),
+        tanggalSistem,
+        last.runId(),
+        null,
+        last.neraca());
+  }
 
-      return new EodMutationResponse(
-          "EOD sukses. Tanggal sistem maju "
-              + d
-              + " → "
-              + next
-              + " (hari ditutup). Lakukan Start of Day sebelum transaksi. Auto debet: "
-              + autoDebetResult.allocations()
-              + " alokasi. Amortisasi: "
-              + amorResult.jtoSteps()
-              + " step JTO. Tunggak/denda: "
-              + tunggakResult.rowsAccrued()
-              + " baris accrue, KOL berubah: "
-              + tunggakResult.kolUpdated()
-              + ". PPKA: "
-              + ppkaResult.journalsWritten()
-              + " jurnal. Snapshot: "
-              + snapResult.rows()
-              + " baris. Neraca klop.",
-          EodRun.STATUS_SUCCESS,
-          d,
-          next,
-          run.getId(),
-          null,
-          neraca);
-    } catch (ApiException ex) {
-      TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-      EodRun failed = failureRecorder.recordFailed(d, userId, ex.getMessage());
-      return new EodMutationResponse(
-          "EOD gagal. Tanggal sistem tetap " + d + ". " + ex.getMessage(),
-          EodRun.STATUS_FAILED,
-          d,
-          d,
-          failed.getId(),
-          ex.getMessage(),
-          null);
+  private EodMutationResponse failedResponse(DayOutcome outcome) {
+    return new EodMutationResponse(
+        "EOD gagal. Tanggal sistem tetap " + outcome.businessDate() + ". " + outcome.errorMessage(),
+        EodRun.STATUS_FAILED,
+        outcome.businessDate(),
+        outcome.businessDate(),
+        outcome.runId(),
+        outcome.errorMessage(),
+        null);
+  }
+
+  /**
+   * Pipeline EOD satu hari dalam transaksi baru. Sukses → commit (termasuk advance+CLOSED). Gagal →
+   * rollback pekerjaan hari ini; bukti FAILED tetap tersimpan via {@link EodFailureRecorder}.
+   */
+  private DayOutcome runOneDayInNewTx(LocalDate d, Long userId) {
+    return requiresNewTx.execute(
+        status -> {
+          try {
+            // (1) AUTO DEBET — 4B.2
+            AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
+            // (2) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
+            AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
+            // (3)+(4) TUNGGAK / DENDA / KOL — 4B.4
+            TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
+            // (5) PPKA — 4B.5 + jurnal GL
+            PpkaEodService.Result ppkaResult = ppkaEodService.run(d);
+            // (6) SNAPSHOT — 4B.5
+            SnapshotAngsuranService.Result snapResult = snapshotAngsuranService.run(d);
+
+            // (7) Cek neraca A = K + M (Modal efektif) — gagal → tanggal tidak maju
+            NeracaCheckResponse neraca = neracaService.requireBalanced();
+
+            LocalDate next = systemDateService.advanceOneDayAndClose();
+            EodRun run = new EodRun();
+            run.setBusinessDate(d);
+            run.setStartedAt(Instant.now());
+            run.setTriggeredByUserId(userId);
+            run.setStatus(EodRun.STATUS_SUCCESS);
+            run.setFinishedAt(Instant.now());
+            run.setStepsSummary(
+                autoDebetResult.stepsToken()
+                    + ";"
+                    + amorResult.stepsToken()
+                    + ";"
+                    + tunggakResult.stepsToken()
+                    + ";"
+                    + ppkaResult.stepsToken()
+                    + ";"
+                    + snapResult.stepsToken()
+                    + ";NERACA=OK;ADVANCE=OK;DAY=CLOSED");
+            eodRunRepository.save(run);
+            autoDebetService.persistAllocations(run.getId(), autoDebetResult);
+            amortisasiBiayaService.persistSteps(run.getId(), amorResult);
+            ppkaEodService.persistJournals(run.getId(), ppkaResult);
+            snapshotAngsuranService.persist(run.getId(), snapResult);
+
+            return DayOutcome.ok(d, next, run.getId(), neraca);
+          } catch (ApiException ex) {
+            status.setRollbackOnly();
+            EodRun failed = failureRecorder.recordFailed(d, userId, ex.getMessage());
+            return DayOutcome.fail(d, failed.getId(), ex.getMessage());
+          }
+        });
+  }
+
+  private record DayOutcome(
+      boolean success,
+      LocalDate businessDate,
+      LocalDate nextDate,
+      Long runId,
+      String errorMessage,
+      NeracaCheckResponse neraca) {
+
+    static DayOutcome ok(
+        LocalDate businessDate, LocalDate nextDate, Long runId, NeracaCheckResponse neraca) {
+      return new DayOutcome(true, businessDate, nextDate, runId, null, neraca);
+    }
+
+    static DayOutcome fail(LocalDate businessDate, Long runId, String errorMessage) {
+      return new DayOutcome(false, businessDate, businessDate, runId, errorMessage, null);
     }
   }
 }

@@ -47,8 +47,19 @@ public class BusinessDayGateInterceptor implements HandlerInterceptor {
       return true;
     }
 
-    // SOD selalu diizinkan (membuka hari)
-    if (path.equals("/api/eod/sod") || path.endsWith("/api/eod/sod")) {
+    boolean sodPath = path.equals("/api/eod/sod") || path.endsWith("/api/eod/sod");
+
+    // Cascade EOD: blokir mutasi (termasuk SOD HTTP) selama pipeline berjalan
+    if (systemDateService.isEodBusy() && (sodPath || isGatedPath(path))) {
+      response.setStatus(HttpServletResponse.SC_CONFLICT);
+      response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+      objectMapper.writeValue(
+          response.getOutputStream(), Map.of("message", SystemDateService.MSG_EOD_BUSY));
+      return false;
+    }
+
+    // SOD selalu diizinkan (membuka hari) kecuali saat EOD busy di atas
+    if (sodPath) {
       return true;
     }
 
