@@ -52,6 +52,8 @@ import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
 import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
 import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
+import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDetailPage'
+import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 
 /** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
 function RedirectTellerToTransaksi() {
@@ -282,10 +284,15 @@ function App() {
                 path="/pelaporan/nominatif-kredit"
                 element={
                   <RequireMenu>
-                    <LaporanComingSoonPage
-                      title="Laporan Nominatif Kredit"
-                      description="Console semua rekening kredit; nanti bisa pilih satu untuk detail nominatif per nasabah."
-                    />
+                    <NominatifKreditPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/nominatif-kredit/:loanContractId"
+                element={
+                  <RequireMenu>
+                    <NominatifKreditDetailPage />
                   </RequireMenu>
                 }
               />
