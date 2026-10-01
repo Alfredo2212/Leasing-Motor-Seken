@@ -13,7 +13,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
  * Saat hari CLOSED: tolak mutasi transaksi / kredit (dropping) / otorisasi (putusan jurnal).
- * Laporan, master, setting, GET, dan Start of Day tetap boleh.
+ * Saat cascade EOD ({@code isEodBusy}): tolak mutasi yang sama + SOD HTTP (jendela OPEN singkat
+ * di hari libur tidak boleh menerima transaksi konkuren).
+ * Laporan, master, setting, dan GET tetap boleh.
  */
 @Component
 public class BusinessDayGateInterceptor implements HandlerInterceptor {

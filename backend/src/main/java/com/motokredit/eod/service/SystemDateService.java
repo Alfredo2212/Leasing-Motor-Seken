@@ -68,9 +68,15 @@ public class SystemDateService {
     return new DaySnapshot(row.getBusinessDate(), row.getDayStatus());
   }
 
-  /** Tolak mutasi transaksi/jurnal jika hari CLOSED. */
+  /**
+   * Tolak mutasi transaksi/jurnal jika hari CLOSED, atau jika cascade EOD sedang berjalan
+   * (hari bisa sebentar OPEN di tanggal libur).
+   */
   @Transactional(readOnly = true)
   public void requireOpen() {
+    if (isEodBusy()) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_EOD_BUSY);
+    }
     if (!isOpen()) {
       throw new ApiException(HttpStatus.CONFLICT, MSG_DAY_CLOSED);
     }
