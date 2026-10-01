@@ -4,9 +4,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * Satu baris mutasi nasabah (Phase 5 v1 — sumber {@code JURNAL}).
+ * Satu baris mutasi nasabah.
  *
- * <p>{@code saldo} sengaja null: running balance belum dihitung di fase ini.
+ * <p>Debet/Kredit one-sided (statement style). {@code saldo} = running balance dalam periode
+ * filter (lihat {@link com.motokredit.laporan.nasabah.service.LaporanNasabahService#mutasi}).
+ *
+ * <p>{@code source}: {@code JURNAL} atau {@code TELLER} (saat ini hanya transfer masuk).
  */
 public record LaporanNasabahMutasiItemDto(
     Long id,

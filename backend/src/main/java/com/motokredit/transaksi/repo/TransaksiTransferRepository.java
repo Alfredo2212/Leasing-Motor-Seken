@@ -1,6 +1,8 @@
 package com.motokredit.transaksi.repo;
 
 import com.motokredit.transaksi.domain.TransaksiTransfer;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,4 +22,21 @@ public interface TransaksiTransferRepository extends JpaRepository<TransaksiTran
       ORDER BY t.createdAt DESC
       """)
   List<TransaksiTransfer> findByLoanInvolvedOrderByCreatedAtDesc(@Param("loanId") Long loanId);
+
+  /**
+   * Transfer masuk (sisi tujuan) untuk mutasi nasabah — jurnal hanya menandai kontrak sumber.
+   */
+  @Query(
+      """
+      SELECT t FROM TransaksiTransfer t
+      WHERE t.loanContractIdTujuan IN :loanIds
+        AND t.tanggalTransfer BETWEEN :from AND :to
+        AND t.status = :status
+      ORDER BY t.tanggalTransfer ASC, t.id ASC
+      """)
+  List<TransaksiTransfer> findPostedMasukByTujuanInAndDateBetween(
+      @Param("loanIds") Collection<Long> loanIds,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to,
+      @Param("status") String status);
 }

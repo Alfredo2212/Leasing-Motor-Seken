@@ -88,7 +88,10 @@ export async function getLaporanNasabahDetail(
   return api(`/api/laporan/nasabah/${debiturId}`)
 }
 
-/** Satu baris mutasi (Phase 5+). `saldo` null sampai running balance diimplementasi. */
+/**
+ * Satu baris mutasi. Debet/Kredit one-sided; `saldo` = running dalam periode (opening 0).
+ * `source`: JURNAL | TELLER (saat ini TELLER = transfer masuk saja).
+ */
 export type LaporanNasabahMutasiItem = {
   id: number
   tanggal: string

@@ -4,11 +4,12 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Mutasi terkonsolidasi per CIF (Phase 5 v1).
+ * Mutasi terkonsolidasi per CIF.
  *
- * <p>Sumber: {@code JournalEntry} dengan {@code loanContractId} milik debitur. Saldo running
- * belum diisi. Gap: transfer masuk (sisi tujuan) tidak muncul karena header jurnal hanya
- * menandai kontrak sumber.
+ * <p>Sumber utama: {@code JournalEntry} loan-linked. Gap diisi teller: transfer masuk (sisi
+ * tujuan) dari {@code TransaksiTransfer} — jurnal hanya menandai kontrak sumber.
+ *
+ * <p>Saldo = running dalam periode (opening 0). Label UI: "Saldo (dalam periode)".
  */
 public record LaporanNasabahMutasiResponse(
     LocalDate tanggalSistem,

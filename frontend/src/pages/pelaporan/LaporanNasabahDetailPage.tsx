@@ -276,9 +276,9 @@ export function LaporanNasabahDetailPage() {
       render: (v: number | null) => formatRp(v),
     },
     {
-      title: 'Saldo',
+      title: 'Saldo (dalam periode)',
       dataIndex: 'saldo',
-      width: 130,
+      width: 160,
       align: 'right',
       render: (v: number | null) => (v == null ? '—' : formatRp(v)),
     },
@@ -408,8 +408,9 @@ export function LaporanNasabahDetailPage() {
             <div className={`${styles.tableCard} ${styles.blockGap}`}>
               <p className={styles.sectionTitle}>Mutasi</p>
               <p className={styles.hintText}>
-                Mutasi gabungan terkait kontrak CIF ini. Saldo berjalan belum dihitung (kolom Saldo
-                = —). Default rentang = tanggal sistem.
+                Mutasi gabungan terkait kontrak CIF ini (jurnal + transfer masuk). Saldo (dalam
+                periode) dihitung dari nol dalam rentang filter (bukan saldo rekening absolut).
+                Default rentang = tanggal sistem.
               </p>
 
               <Form

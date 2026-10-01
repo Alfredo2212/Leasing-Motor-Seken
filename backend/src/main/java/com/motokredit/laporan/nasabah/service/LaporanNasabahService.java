@@ -1,6 +1,7 @@
 package com.motokredit.laporan.nasabah.service;
 
 import com.motokredit.accounting.domain.JournalEntry;
+import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.domain.JournalLine;
 import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.accounting.repo.JournalLineRepository;
@@ -20,6 +21,10 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.domain.Product;
 import com.motokredit.master.repo.ProductRepository;
+import com.motokredit.transaksi.domain.TransaksiReversal;
+import com.motokredit.transaksi.domain.TransaksiTransfer;
+import com.motokredit.transaksi.repo.TransaksiReversalRepository;
+import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -29,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
@@ -39,6 +45,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class LaporanNasabahService {
 
   private static final String SOURCE_JURNAL = "JURNAL";
+  private static final String SOURCE_TELLER = "TELLER";
+  private static final String JENIS_TRANSFER_MASUK = "TRANSFER_MASUK";
+
+  /**
+   * Event yang menambah posisi nasabah (Kredit / masuk) pada statement mutasi.
+   *
+   * <p>Lainnya (penarikan, transfer keluar, pelunasan, dll.) → Debet, kecuali reversal yang
+   * dipetakan lewat {@link #isReversalKredit}.
+   */
+  private static final Set<String> EVENT_KREDIT =
+      Set.of(JournalEventTypes.TRANSAKSI_DEPOSIT);
 
   private final LaporanNasabahRepository laporanNasabahRepository;
   private final DebiturRepository debiturRepository;
@@ -47,6 +64,8 @@ public class LaporanNasabahService {
   private final SystemDateService systemDateService;
   private final JournalEntryRepository journalEntryRepository;
   private final JournalLineRepository journalLineRepository;
+  private final TransaksiTransferRepository transaksiTransferRepository;
+  private final TransaksiReversalRepository transaksiReversalRepository;
 
   public LaporanNasabahService(
       LaporanNasabahRepository laporanNasabahRepository,
@@ -55,7 +74,9 @@ public class LaporanNasabahService {
       ProductRepository productRepository,
       SystemDateService systemDateService,
       JournalEntryRepository journalEntryRepository,
-      JournalLineRepository journalLineRepository) {
+      JournalLineRepository journalLineRepository,
+      TransaksiTransferRepository transaksiTransferRepository,
+      TransaksiReversalRepository transaksiReversalRepository) {
     this.laporanNasabahRepository = laporanNasabahRepository;
     this.debiturRepository = debiturRepository;
     this.loanContractRepository = loanContractRepository;
@@ -63,6 +84,8 @@ public class LaporanNasabahService {
     this.systemDateService = systemDateService;
     this.journalEntryRepository = journalEntryRepository;
     this.journalLineRepository = journalLineRepository;
+    this.transaksiTransferRepository = transaksiTransferRepository;
+    this.transaksiReversalRepository = transaksiReversalRepository;
   }
 
   @Transactional(readOnly = true)
@@ -126,10 +149,23 @@ public class LaporanNasabahService {
   }
 
   /**
-   * Mutasi v1: gabungan gerakan dari JournalEntry loan-linked milik debitur.
+   * Mutasi terkonsolidasi per CIF.
    *
-   * <p>Default {@code from}/{@code to} = tanggal sistem pembukuan. Sort ASC tanggal lalu id.
-   * Saldo running belum dihitung (selalu null). Tidak union tabel teller (hindari double-count).
+   * <h3>Sumber & anti double-count</h3>
+   * Jurnal loan-linked = sumber utama (setoran, penarikan, transfer keluar, pendapatan, biaya,
+   * pelunasan, reversal, aktivasi, PPKA, dll.). Tabel teller setoran/penarikan <b>tidak</b>
+   * di-union (sudah tercermin di jurnal). Gap yang diisi teller: <b>transfer masuk</b> (sisi
+   * tujuan) — header jurnal hanya menandai kontrak sumber.
+   *
+   * <h3>Debet / Kredit (statement style, one-sided)</h3>
+   * Nominal masuk ke satu kolom: Kredit = masuk / naik; Debet = keluar / turun. Mapping event
+   * jelas di {@link #isKreditSide}; sisanya Debet.
+   *
+   * <h3>Saldo (dalam periode) — v1</h3>
+   * Urut kronologis ASC (tanggal bisnis, lalu sumber JURNAL sebelum TELLER, lalu id). Opening = 0
+   * di dalam jendela filter (bukan saldo pembukaan absolut). Running: {@code saldo = prev + kredit
+   * − debet}. Label UI harus "Saldo (dalam periode)" agar tidak disalahartikan sebagai saldo
+   * rekening riil.
    */
   @Transactional(readOnly = true)
   public LaporanNasabahMutasiResponse mutasi(
@@ -162,9 +198,48 @@ public class LaporanNasabahService {
                 loanIds, rangeFrom, rangeTo);
 
     Map<Long, List<JournalLine>> linesByEntry = loadLinesByEntry(entries);
-    List<LaporanNasabahMutasiItemDto> items = new ArrayList<>(entries.size());
+    Map<Long, TransaksiReversal> reversalsById = loadReversalsForEntries(entries);
+
+    List<DraftMutasi> drafts = new ArrayList<>();
     for (JournalEntry e : entries) {
-      items.add(toMutasiItem(e, linesByEntry.getOrDefault(e.getId(), List.of()), norekByLoanId));
+      drafts.add(
+          toJurnalDraft(
+              e,
+              linesByEntry.getOrDefault(e.getId(), List.of()),
+              norekByLoanId,
+              reversalsById));
+    }
+
+    List<TransaksiTransfer> transferMasuk =
+        transaksiTransferRepository.findPostedMasukByTujuanInAndDateBetween(
+            loanIds, rangeFrom, rangeTo, TransaksiTransfer.STATUS_POSTED);
+    for (TransaksiTransfer t : transferMasuk) {
+      drafts.add(toTransferMasukDraft(t, norekByLoanId));
+    }
+
+    drafts.sort(
+        Comparator.comparing(DraftMutasi::tanggal)
+            .thenComparingInt(DraftMutasi::sourceOrder)
+            .thenComparing(DraftMutasi::id));
+
+    BigDecimal running = BigDecimal.ZERO;
+    List<LaporanNasabahMutasiItemDto> items = new ArrayList<>(drafts.size());
+    for (DraftMutasi draft : drafts) {
+      running = running.add(draft.kredit()).subtract(draft.debet());
+      items.add(
+          new LaporanNasabahMutasiItemDto(
+              draft.id(),
+              draft.tanggal(),
+              draft.noBukti(),
+              draft.jenis(),
+              draft.keterangan(),
+              draft.norek(),
+              draft.loanContractId(),
+              draft.debet(),
+              draft.kredit(),
+              draft.nominal(),
+              draft.source(),
+              running));
     }
 
     return new LaporanNasabahMutasiResponse(
@@ -254,19 +329,45 @@ public class LaporanNasabahService {
         .collect(Collectors.groupingBy(JournalLine::getJournalEntryId));
   }
 
-  private static LaporanNasabahMutasiItemDto toMutasiItem(
-      JournalEntry e, List<JournalLine> lines, Map<Long, String> norekByLoanId) {
-    BigDecimal debet = BigDecimal.ZERO;
-    BigDecimal kredit = BigDecimal.ZERO;
+  private Map<Long, TransaksiReversal> loadReversalsForEntries(List<JournalEntry> entries) {
+    List<Long> revIds =
+        entries.stream()
+            .filter(e -> JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(e.getSourceType()))
+            .map(JournalEntry::getSourceId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+    if (revIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, TransaksiReversal> map = new HashMap<>();
+    for (TransaksiReversal r : transaksiReversalRepository.findAllById(revIds)) {
+      map.put(r.getId(), r);
+    }
+    return map;
+  }
+
+  private static DraftMutasi toJurnalDraft(
+      JournalEntry e,
+      List<JournalLine> lines,
+      Map<Long, String> norekByLoanId,
+      Map<Long, TransaksiReversal> reversalsById) {
+    BigDecimal lineDebet = BigDecimal.ZERO;
+    BigDecimal lineKredit = BigDecimal.ZERO;
     for (JournalLine ln : lines) {
       BigDecimal amt = ln.getNominal() == null ? BigDecimal.ZERO : ln.getNominal();
       if (JournalLine.SIDE_DEBET.equals(ln.getSide())) {
-        debet = debet.add(amt);
+        lineDebet = lineDebet.add(amt);
       } else if (JournalLine.SIDE_KREDIT.equals(ln.getSide())) {
-        kredit = kredit.add(amt);
+        lineKredit = lineKredit.add(amt);
       }
     }
-    BigDecimal nominal = debet.max(kredit);
+    BigDecimal nominal = lineDebet.max(lineKredit);
+
+    boolean kreditSide = isKreditSide(e, reversalsById);
+    BigDecimal debet = kreditSide ? BigDecimal.ZERO : nominal;
+    BigDecimal kredit = kreditSide ? nominal : BigDecimal.ZERO;
+
     String keterangan =
         notBlank(e.getKeteranganTeller()) ? e.getKeteranganTeller().trim() : e.getKeterangan();
     String noBukti =
@@ -274,7 +375,7 @@ public class LaporanNasabahService {
             ? e.getSourceType() + "/" + e.getSourceId()
             : "JE-" + e.getId();
 
-    return new LaporanNasabahMutasiItemDto(
+    return new DraftMutasi(
         e.getId(),
         e.getBusinessDate(),
         noBukti,
@@ -286,7 +387,71 @@ public class LaporanNasabahService {
         kredit,
         nominal,
         SOURCE_JURNAL,
-        null);
+        0);
+  }
+
+  private static DraftMutasi toTransferMasukDraft(
+      TransaksiTransfer t, Map<Long, String> norekByLoanId) {
+    BigDecimal nominal = t.getNominal() == null ? BigDecimal.ZERO : t.getNominal();
+    String noBukti =
+        notBlank(t.getKodeTransaksi())
+            ? t.getKodeTransaksi().trim()
+            : JournalEventTypes.SRC_TRANSAKSI_TRANSFER + "/" + t.getId();
+    String ket =
+        notBlank(t.getKeterangan())
+            ? t.getKeterangan().trim()
+            : "Transfer masuk dari " + t.getNomorRekeningSumber();
+
+    return new DraftMutasi(
+        t.getId(),
+        t.getTanggalTransfer(),
+        noBukti,
+        JENIS_TRANSFER_MASUK,
+        ket,
+        norekByLoanId.get(t.getLoanContractIdTujuan()),
+        t.getLoanContractIdTujuan(),
+        BigDecimal.ZERO,
+        nominal,
+        nominal,
+        SOURCE_TELLER,
+        1);
+  }
+
+  /**
+   * True → kolom Kredit (masuk). False → Debet (keluar).
+   *
+   * <p>Reversal: arah mengikuti efek pada titipan di kontrak yang ditandai jurnal (biasanya
+   * sumber). Withdrawal/income/expense/transfer yang di-reversal → Kredit; deposit → Debet.
+   */
+  private static boolean isKreditSide(
+      JournalEntry e, Map<Long, TransaksiReversal> reversalsById) {
+    String event = e.getEventType();
+    if (event != null && EVENT_KREDIT.contains(event)) {
+      return true;
+    }
+    if (JournalEventTypes.TRANSAKSI_REVERSAL.equals(event)
+        || JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(e.getSourceType())) {
+      return isReversalKredit(e.getSourceId(), reversalsById);
+    }
+    return false;
+  }
+
+  private static boolean isReversalKredit(
+      Long reversalId, Map<Long, TransaksiReversal> reversalsById) {
+    if (reversalId == null) {
+      return false;
+    }
+    TransaksiReversal rev = reversalsById.get(reversalId);
+    if (rev == null || rev.getSourceTable() == null) {
+      return false;
+    }
+    return switch (rev.getSourceTable()) {
+      case TransaksiReversal.SRC_WITHDRAWAL,
+          TransaksiReversal.SRC_INCOME,
+          TransaksiReversal.SRC_EXPENSE,
+          TransaksiReversal.SRC_TRANSFER -> true;
+      default -> false;
+    };
   }
 
   private Map<Long, Product> loadProducts(List<LoanContract> loans) {
@@ -338,4 +503,19 @@ public class LaporanNasabahService {
   private static String blankToNull(String s) {
     return notBlank(s) ? s.trim() : null;
   }
+
+  /** Baris mutasi sebelum running saldo diisi. {@code sourceOrder}: 0=JURNAL, 1=TELLER. */
+  private record DraftMutasi(
+      Long id,
+      LocalDate tanggal,
+      String noBukti,
+      String jenis,
+      String keterangan,
+      String norek,
+      Long loanContractId,
+      BigDecimal debet,
+      BigDecimal kredit,
+      BigDecimal nominal,
+      String source,
+      int sourceOrder) {}
 }
