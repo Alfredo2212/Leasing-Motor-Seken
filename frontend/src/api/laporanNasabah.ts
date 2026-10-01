@@ -87,3 +87,47 @@ export async function getLaporanNasabahDetail(
 ): Promise<LaporanNasabahDetail> {
   return api(`/api/laporan/nasabah/${debiturId}`)
 }
+
+/** Satu baris mutasi (Phase 5+). `saldo` null sampai running balance diimplementasi. */
+export type LaporanNasabahMutasiItem = {
+  id: number
+  tanggal: string
+  noBukti: string | null
+  jenis: string | null
+  keterangan: string | null
+  norek: string | null
+  loanContractId: number | null
+  debet: number | null
+  kredit: number | null
+  nominal: number | null
+  source: string | null
+  saldo: number | null
+}
+
+export type LaporanNasabahMutasiResponse = {
+  tanggalSistem: string
+  debiturId: number
+  from: string
+  to: string
+  items: LaporanNasabahMutasiItem[]
+}
+
+export type LaporanNasabahMutasiParams = {
+  from?: string
+  to?: string
+  norek?: string
+  loanContractId?: number
+}
+
+export async function getLaporanNasabahMutasi(
+  debiturId: number,
+  params: LaporanNasabahMutasiParams = {},
+): Promise<LaporanNasabahMutasiResponse> {
+  const qs = new URLSearchParams()
+  if (params.from) qs.set('from', params.from)
+  if (params.to) qs.set('to', params.to)
+  if (params.norek?.trim()) qs.set('norek', params.norek.trim())
+  if (params.loanContractId != null) qs.set('loanContractId', String(params.loanContractId))
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return api(`/api/laporan/nasabah/${debiturId}/mutasi${suffix}`)
+}

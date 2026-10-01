@@ -1,21 +1,49 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Alert, Button, Space, Spin, Table, Tag, Typography, message } from 'antd'
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Form,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import dayjs, { type Dayjs } from 'dayjs'
 import {
   getLaporanNasabahDetail,
+  getLaporanNasabahMutasi,
   type LaporanNasabahDetail,
+  type LaporanNasabahMutasiItem,
   type LaporanNasabahRekeningKredit,
 } from '../../api/laporanNasabah'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
+const { RangePicker } = DatePicker
+
+const NOREK_ALL = '__ALL__'
+
+type MutasiFilterValues = {
+  range?: [Dayjs, Dayjs] | null
+  norek?: string | null
+}
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
   const [y, m, d] = iso.split('-')
   if (!y || !m || !d) return iso
   return `${d}/${m}/${y}`
+}
+
+function formatRp(n: number | null | undefined) {
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  return `Rp ${Number(n).toLocaleString('id-ID')}`
 }
 
 function labelStatusKredit(status: string) {
@@ -57,6 +85,13 @@ export function LaporanNasabahDetailPage() {
   const [data, setData] = useState<LaporanNasabahDetail | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
+  const [mutasiForm] = Form.useForm<MutasiFilterValues>()
+  const [mutasiLoading, setMutasiLoading] = useState(false)
+  const [mutasiRows, setMutasiRows] = useState<LaporanNasabahMutasiItem[]>([])
+  const [mutasiError, setMutasiError] = useState<string | null>(null)
+  const [mutasiMeta, setMutasiMeta] = useState<{ from: string; to: string } | null>(null)
+  const [mutasiReady, setMutasiReady] = useState(false)
+
   const load = useCallback(async () => {
     if (!idValid) {
       setData(null)
@@ -78,9 +113,76 @@ export function LaporanNasabahDetailPage() {
     }
   }, [idValid, debiturId])
 
+  const loadMutasi = useCallback(
+    async (values?: MutasiFilterValues) => {
+      if (!idValid) return
+      const range = values?.range ?? mutasiForm.getFieldValue('range')
+      const norekRaw = values?.norek ?? mutasiForm.getFieldValue('norek')
+      const from = range?.[0]?.isValid() ? range[0].format('YYYY-MM-DD') : undefined
+      const to = range?.[1]?.isValid() ? range[1].format('YYYY-MM-DD') : undefined
+      const norek =
+        typeof norekRaw === 'string' &&
+        norekRaw.trim() &&
+        norekRaw !== NOREK_ALL
+          ? norekRaw.trim()
+          : undefined
+
+      if (!from || !to) {
+        setMutasiError('Rentang tanggal wajib diisi.')
+        return
+      }
+      if (from > to) {
+        setMutasiError('Tanggal dari tidak boleh setelah tanggal sampai.')
+        return
+      }
+
+      setMutasiLoading(true)
+      setMutasiError(null)
+      try {
+        const res = await getLaporanNasabahMutasi(debiturId, { from, to, norek })
+        setMutasiRows(res.items)
+        setMutasiMeta({ from: res.from, to: res.to })
+        setMutasiReady(true)
+      } catch (err) {
+        setMutasiRows([])
+        setMutasiMeta(null)
+        const msg = err instanceof Error ? err.message : 'Gagal memuat mutasi'
+        setMutasiError(msg)
+        message.error(msg)
+      } finally {
+        setMutasiLoading(false)
+      }
+    },
+    [idValid, debiturId, mutasiForm],
+  )
+
   useEffect(() => {
     void load()
   }, [load])
+
+  // Setelah identitas siap: default from=to=tanggal sistem, lalu muat mutasi sekali.
+  useEffect(() => {
+    if (!data?.tanggalSistem) return
+    const tgl = dayjs(data.tanggalSistem)
+    mutasiForm.setFieldsValue({
+      range: [tgl, tgl],
+      norek: NOREK_ALL,
+    })
+    void loadMutasi({ range: [tgl, tgl], norek: NOREK_ALL })
+    // Hanya saat detail (CIF) berubah — jangan ikut filter mutasi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sengaja hanya data.tanggalSistem / debiturId
+  }, [data?.tanggalSistem, debiturId])
+
+  const norekOptions = useMemo(() => {
+    const list = (data?.rekeningKredit ?? [])
+      .map((r) => r.nomorRekeningKredit)
+      .filter((v): v is string => Boolean(v && v.trim()))
+    const unique = Array.from(new Set(list))
+    return [
+      { value: NOREK_ALL, label: 'Semua rekening' },
+      ...unique.map((n) => ({ value: n, label: n })),
+    ]
+  }, [data?.rekeningKredit])
 
   const rekeningColumns: ColumnsType<LaporanNasabahRekeningKredit> = [
     {
@@ -120,6 +222,68 @@ export function LaporanNasabahDetailPage() {
     },
   ]
 
+  const mutasiColumns: ColumnsType<LaporanNasabahMutasiItem> = [
+    {
+      title: 'Tanggal',
+      dataIndex: 'tanggal',
+      width: 110,
+      render: (v: string) => formatDateId(v),
+    },
+    {
+      title: 'No. Bukti / Ref',
+      dataIndex: 'noBukti',
+      width: 160,
+      render: (v: string | null) => v || '—',
+    },
+    {
+      title: 'Jenis',
+      dataIndex: 'jenis',
+      width: 140,
+      ellipsis: true,
+      render: (v: string | null) => v || '—',
+    },
+    {
+      title: 'Keterangan',
+      dataIndex: 'keterangan',
+      ellipsis: true,
+      render: (v: string | null) => v || '—',
+    },
+    {
+      title: 'Norek',
+      dataIndex: 'norek',
+      width: 150,
+      render: (v: string | null) => v || '—',
+    },
+    {
+      title: 'Debet',
+      dataIndex: 'debet',
+      width: 130,
+      align: 'right',
+      render: (v: number | null) => formatRp(v),
+    },
+    {
+      title: 'Kredit',
+      dataIndex: 'kredit',
+      width: 130,
+      align: 'right',
+      render: (v: number | null) => formatRp(v),
+    },
+    {
+      title: 'Nominal',
+      dataIndex: 'nominal',
+      width: 130,
+      align: 'right',
+      render: (v: number | null) => formatRp(v),
+    },
+    {
+      title: 'Saldo',
+      dataIndex: 'saldo',
+      width: 130,
+      align: 'right',
+      render: (v: number | null) => (v == null ? '—' : formatRp(v)),
+    },
+  ]
+
   const identitas = data?.identitas
   const rekening = data?.rekeningKredit ?? []
   const errMeta = loadError ? classifyLoadError(loadError) : null
@@ -132,7 +296,7 @@ export function LaporanNasabahDetailPage() {
             Laporan Nasabah — Detail
           </Title>
           <p className={styles.subtitle}>
-            Ringkasan identitas dan daftar rekening kredit milik satu CIF. Mutasi menyusul.
+            Ringkasan identitas, daftar rekening kredit, dan mutasi gabungan milik satu CIF.
           </p>
         </div>
         <Space wrap>
@@ -153,7 +317,7 @@ export function LaporanNasabahDetailPage() {
           showIcon
           className={styles.posisiAlert}
           message={`Posisi per tanggal sistem: ${formatDateId(data.tanggalSistem)}`}
-          description="Data identitas dan rekening mengikuti kondisi terkini di database."
+          description="Data identitas dan rekening mengikuti kondisi terkini di database. Filter mutasi default = tanggal sistem."
         />
       ) : null}
 
@@ -243,12 +407,97 @@ export function LaporanNasabahDetailPage() {
 
             <div className={`${styles.tableCard} ${styles.blockGap}`}>
               <p className={styles.sectionTitle}>Mutasi</p>
-              <Alert
-                type="info"
-                showIcon
-                message="Mutasi menyusul"
-                description="Tabel mutasi gabungan (jurnal + teller) akan ditambahkan pada fase berikutnya."
-              />
+              <p className={styles.hintText}>
+                Mutasi gabungan terkait kontrak CIF ini. Saldo berjalan belum dihitung (kolom Saldo
+                = —). Default rentang = tanggal sistem.
+              </p>
+
+              <Form
+                form={mutasiForm}
+                layout="vertical"
+                onFinish={(v) => void loadMutasi(v)}
+                style={{ marginBottom: 8 }}
+              >
+                <div className={styles.filterGrid}>
+                  <Form.Item
+                    name="range"
+                    label="Tanggal"
+                    className={styles.filterItemWide}
+                    rules={[{ required: true, message: 'Rentang tanggal wajib diisi' }]}
+                  >
+                    <RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
+                  </Form.Item>
+                  <Form.Item name="norek" label="No. Rekening" className={styles.filterItem}>
+                    <Select
+                      placeholder="Semua rekening"
+                      options={norekOptions}
+                      optionFilterProp="label"
+                      showSearch
+                    />
+                  </Form.Item>
+                  <Form.Item label=" " className={styles.filterActions}>
+                    <Space wrap>
+                      <Button type="primary" htmlType="submit" loading={mutasiLoading}>
+                        Terapkan
+                      </Button>
+                      <Button
+                        disabled={!data.tanggalSistem}
+                        onClick={() => {
+                          const tgl = dayjs(data.tanggalSistem)
+                          const reset: MutasiFilterValues = {
+                            range: [tgl, tgl],
+                            norek: NOREK_ALL,
+                          }
+                          mutasiForm.setFieldsValue(reset)
+                          void loadMutasi(reset)
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    </Space>
+                  </Form.Item>
+                </div>
+              </Form>
+
+              {mutasiError ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  className={styles.errorAlert}
+                  message="Gagal memuat mutasi"
+                  description={mutasiError}
+                  action={
+                    <Button size="small" onClick={() => void loadMutasi()}>
+                      Coba lagi
+                    </Button>
+                  }
+                />
+              ) : null}
+
+              {mutasiMeta && !mutasiError ? (
+                <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                  Periode {formatDateId(mutasiMeta.from)} – {formatDateId(mutasiMeta.to)}
+                  {mutasiReady ? ` · ${mutasiRows.length} baris` : null}
+                </Text>
+              ) : null}
+
+              <Spin spinning={mutasiLoading}>
+                <Table
+                  rowKey={(r) => `${r.source ?? 'X'}-${r.id}`}
+                  size="middle"
+                  pagination={{ pageSize: 20, showSizeChanger: true }}
+                  columns={mutasiColumns}
+                  dataSource={mutasiRows}
+                  scroll={{ x: 1100 }}
+                  locale={{
+                    emptyText: mutasiLoading
+                      ? 'Memuat mutasi…'
+                      : mutasiError
+                        ? ' '
+                        : 'Tidak ada mutasi pada rentang / filter ini',
+                  }}
+                />
+              </Spin>
             </div>
 
             <div className={styles.footerBar}>
