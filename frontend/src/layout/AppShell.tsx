@@ -21,7 +21,7 @@ import { Avatar, Badge, Dropdown, Input, Layout, Menu, message, theme } from 'an
 import type { MenuProps } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { hasMenu, canAccessSettingHub, canAccessMasterHub } from '../access/menuCatalog'
+import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
 import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
 import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
@@ -35,11 +35,41 @@ type MenuItem = Required<MenuProps>['items'][number]
 
 const YEAR = new Date().getFullYear()
 
+function hubParentLabel(text: string, onOpen: () => void) {
+  return (
+    <span
+      role="link"
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          e.stopPropagation()
+          onOpen()
+        }
+      }}
+    >
+      {text}
+    </span>
+  )
+}
+
+type HubOpenHandlers = {
+  onOpenSettingHub: () => void
+  onOpenMasterHub: () => void
+  onOpenTransaksiHub: () => void
+  onOpenProsesPinjamHub: () => void
+  onOpenOtorisasiHub: () => void
+  onOpenPelaporanHub: () => void
+}
+
 function buildPrimaryMenu(
   menus: string[] | undefined,
   sa: boolean,
-  onOpenSettingHub: () => void,
-  onOpenMasterHub: () => void,
+  hubs: HubOpenHandlers,
 ): MenuItem[] {
   const can = (code: string) => hasMenu(menus, code, sa)
 
@@ -150,25 +180,7 @@ function buildPrimaryMenu(
     items.push({
       key: 'setting',
       icon: <SettingOutlined />,
-      label: (
-        <span
-          role="link"
-          tabIndex={0}
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpenSettingHub()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              e.stopPropagation()
-              onOpenSettingHub()
-            }
-          }}
-        >
-          Setting
-        </span>
-      ),
+      label: hubParentLabel('Setting', hubs.onOpenSettingHub),
       children: settingChildren,
     })
   }
@@ -176,57 +188,39 @@ function buildPrimaryMenu(
     items.push({
       key: 'master',
       icon: <ApartmentOutlined />,
-      label: (
-        <span
-          role="link"
-          tabIndex={0}
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpenMasterHub()
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              e.stopPropagation()
-              onOpenMasterHub()
-            }
-          }}
-        >
-          Master
-        </span>
-      ),
+      label: hubParentLabel('Master', hubs.onOpenMasterHub),
       children: masterChildren,
     })
   }
-  if (transaksiChildren.length > 0) {
+  if (transaksiChildren.length > 0 || canAccessTransaksiHub(menus, sa)) {
     items.push({
       key: 'transaksi',
       icon: <DollarOutlined />,
-      label: 'Transaksi',
+      label: hubParentLabel('Transaksi', hubs.onOpenTransaksiHub),
       children: transaksiChildren,
     })
   }
-  if (prosesChildren.length > 0) {
+  if (prosesChildren.length > 0 || canAccessProsesPinjamHub(menus, sa)) {
     items.push({
       key: 'proses-pinjam',
       icon: <TeamOutlined />,
-      label: 'Proses Pinjam',
+      label: hubParentLabel('Proses Pinjam', hubs.onOpenProsesPinjamHub),
       children: prosesChildren,
     })
   }
-  if (otorisasiChildren.length > 0) {
+  if (otorisasiChildren.length > 0 || canAccessOtorisasiHub(menus, sa)) {
     items.push({
       key: 'otorisasi',
       icon: <AuditOutlined />,
-      label: 'Otorisasi',
+      label: hubParentLabel('Otorisasi', hubs.onOpenOtorisasiHub),
       children: otorisasiChildren,
     })
   }
-  if (pelaporanChildren.length > 0) {
+  if (pelaporanChildren.length > 0 || canAccessPelaporanHub(menus, sa)) {
     items.push({
       key: 'pelaporan',
       icon: <BarChartOutlined />,
-      label: 'Pelaporan',
+      label: hubParentLabel('Pelaporan', hubs.onOpenPelaporanHub),
       children: pelaporanChildren,
     })
   }
@@ -321,12 +315,14 @@ function AppShellInner() {
 
   const primaryItems = useMemo(
     () =>
-      buildPrimaryMenu(
-        user?.menus,
-        Boolean(user?.sa),
-        () => navigate('/setting'),
-        () => navigate('/master'),
-      ),
+      buildPrimaryMenu(user?.menus, Boolean(user?.sa), {
+        onOpenSettingHub: () => navigate('/setting'),
+        onOpenMasterHub: () => navigate('/master'),
+        onOpenTransaksiHub: () => navigate('/transaksi'),
+        onOpenProsesPinjamHub: () => navigate('/proses'),
+        onOpenOtorisasiHub: () => navigate('/otorisasi'),
+        onOpenPelaporanHub: () => navigate('/pelaporan'),
+      }),
     [user?.menus, user?.sa, navigate],
   )
   const secondaryItems = useMemo(
@@ -345,6 +341,18 @@ function AppShellInner() {
     }
     if (path === '/master' || path === '/master/') {
       return 'master'
+    }
+    if (path === '/transaksi' || path === '/transaksi/') {
+      return 'transaksi'
+    }
+    if (path === '/proses' || path === '/proses/') {
+      return 'proses-pinjam'
+    }
+    if (path === '/otorisasi' || path === '/otorisasi/') {
+      return 'otorisasi'
+    }
+    if (path === '/pelaporan' || path === '/pelaporan/') {
+      return 'pelaporan'
     }
     if (path.startsWith('/setting/users')) {
       return '/setting/users'
@@ -398,9 +406,7 @@ function AppShellInner() {
     return [] as string[]
   }, [location.pathname])
 
-  const [menuOpenKeys, setMenuOpenKeys] = useState<string[]>(() =>
-    collapsed ? [] : ['setting', 'master'],
-  )
+  const [menuOpenKeys, setMenuOpenKeys] = useState<string[]>([])
 
   useEffect(() => {
     if (collapsed) return

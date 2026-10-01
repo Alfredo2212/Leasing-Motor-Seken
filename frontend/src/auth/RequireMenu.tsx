@@ -3,12 +3,39 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { message } from 'antd'
 import {
   canAccessMasterHub,
+  canAccessOtorisasiHub,
+  canAccessPelaporanHub,
+  canAccessProsesPinjamHub,
   canAccessSettingHub,
+  canAccessTransaksiHub,
   hasMenu,
   MENU_CATALOG,
   menuCodeForPath,
+  type HubMenuCode,
 } from '../access/menuCatalog'
 import { useAuth } from './AuthContext'
+
+const HUB_ACCESS: Record<HubMenuCode, (menus: string[] | undefined, sa?: boolean) => boolean> = {
+  SETTING_HUB: canAccessSettingHub,
+  MASTER_HUB: canAccessMasterHub,
+  TRANSAKSI_HUB: canAccessTransaksiHub,
+  PROSES_PINJAM_HUB: canAccessProsesPinjamHub,
+  OTORISASI_HUB: canAccessOtorisasiHub,
+  PELAPORAN_HUB: canAccessPelaporanHub,
+}
+
+const HUB_LABEL: Record<HubMenuCode, string> = {
+  SETTING_HUB: 'Setting',
+  MASTER_HUB: 'Master',
+  TRANSAKSI_HUB: 'Transaksi',
+  PROSES_PINJAM_HUB: 'Proses Pinjam',
+  OTORISASI_HUB: 'Otorisasi',
+  PELAPORAN_HUB: 'Pelaporan',
+}
+
+function isHubMenuCode(code: string): code is HubMenuCode {
+  return code in HUB_ACCESS
+}
 
 /**
  * Guard route berdasarkan menu aktif user.
@@ -26,11 +53,8 @@ export function RequireMenu({ children }: { children: ReactNode }) {
     if (!menuCode || menuCode === 'DASHBOARD') {
       return true
     }
-    if (menuCode === 'SETTING_HUB') {
-      return canAccessSettingHub(user.menus, user.sa)
-    }
-    if (menuCode === 'MASTER_HUB') {
-      return canAccessMasterHub(user.menus, user.sa)
+    if (isHubMenuCode(menuCode)) {
+      return HUB_ACCESS[menuCode](user.menus, user.sa)
     }
     // Alias Aktifkan Menu / Hak / Limit: cukup punya SETTING_USER (atau SA)
     if (menuCode === 'SETTING_MENU' || menuCode === 'SETTING_HAK' || menuCode === 'SETTING_LIMIT_USER') {
@@ -40,26 +64,18 @@ export function RequireMenu({ children }: { children: ReactNode }) {
   }, [user, menuCode])
 
   useEffect(() => {
-    if (
-      user &&
-      menuCode &&
-      menuCode !== 'DASHBOARD' &&
-      menuCode !== 'SETTING_HUB' &&
-      menuCode !== 'MASTER_HUB' &&
-      !allowed
-    ) {
-      message.error(
-        `Anda tidak memiliki akses menu ${
-          MENU_CATALOG.find((m) => m.code === menuCode)?.label ?? menuCode
-        }`,
-      )
+    if (!user || !menuCode || menuCode === 'DASHBOARD' || allowed) {
+      return
     }
-    if (user && menuCode === 'SETTING_HUB' && !allowed) {
-      message.error('Anda tidak memiliki akses menu Setting')
+    if (isHubMenuCode(menuCode)) {
+      message.error(`Anda tidak memiliki akses menu ${HUB_LABEL[menuCode]}`)
+      return
     }
-    if (user && menuCode === 'MASTER_HUB' && !allowed) {
-      message.error('Anda tidak memiliki akses menu Master')
-    }
+    message.error(
+      `Anda tidak memiliki akses menu ${
+        MENU_CATALOG.find((m) => m.code === menuCode)?.label ?? menuCode
+      }`,
+    )
   }, [user, menuCode, allowed, location.pathname])
 
   if (!allowed) {

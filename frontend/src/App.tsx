@@ -38,6 +38,7 @@ import { UserMenuPage } from './pages/setting/UserMenuPage'
 import { PenggunaAksesPage } from './pages/setting/PenggunaAksesPage'
 import { UsersListPage } from './pages/setting/UsersListPage'
 import { StubPage } from './pages/StubPage'
+import { TransaksiHubPage } from './pages/transaksi/TransaksiHubPage'
 import { TransaksiSetoranPage } from './pages/TransaksiSetoranPage'
 import { TransaksiPenarikanPage } from './pages/TransaksiPenarikanPage'
 import { TransaksiPemindahbukuanPage } from './pages/TransaksiPemindahbukuanPage'
@@ -50,6 +51,9 @@ import { TransaksiPelunasanPage } from './pages/TransaksiPelunasanPage'
 import { EodPage } from './pages/EodPage'
 import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
+import { ProsesPinjamHubPage } from './pages/proses/ProsesPinjamHubPage'
+import { OtorisasiHubPage } from './pages/otorisasi/OtorisasiHubPage'
+import { PelaporanHubPage } from './pages/pelaporan/PelaporanHubPage'
 import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
 import { LaporanAgunanDetailPage } from './pages/pelaporan/LaporanAgunanDetailPage'
 import { LaporanAgunanPage } from './pages/pelaporan/LaporanAgunanPage'
@@ -277,6 +281,14 @@ function App() {
                 }
               />
               <Route
+                path="/pelaporan"
+                element={
+                  <RequireMenu>
+                    <PelaporanHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
                 path="/pelaporan/jurnal"
                 element={
                   <RequireMenu>
@@ -405,6 +417,14 @@ function App() {
                 }
               />
               <Route
+                path="/proses"
+                element={
+                  <RequireMenu>
+                    <ProsesPinjamHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
                 path="/proses/nasabah"
                 element={
                   <RequireMenu>
@@ -425,6 +445,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <DroppingPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/otorisasi"
+                element={
+                  <RequireMenu>
+                    <OtorisasiHubPage />
                   </RequireMenu>
                 }
               />
@@ -478,6 +506,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <JadwalAngsuranPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/transaksi"
+                element={
+                  <RequireMenu>
+                    <TransaksiHubPage />
                   </RequireMenu>
                 }
               />

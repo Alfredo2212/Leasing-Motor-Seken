@@ -157,19 +157,74 @@ const MASTER_MENU_CODES: MenuCode[] = [
   'MASTER_KREDIT',
 ]
 
+const TRANSAKSI_MENU_CODES: MenuCode[] = [
+  'TRANSAKSI_SETORAN',
+  'TRANSAKSI_PENARIKAN',
+  'TRANSAKSI_PEMINDAHBUKUAN',
+  'TRANSAKSI_PENDAPATAN',
+  'TRANSAKSI_BIAYA',
+  'TRANSAKSI_KAS_KASANAH',
+  'TRANSAKSI_LEDGER_LOKAL',
+  'TRANSAKSI_REVERSAL',
+  'TRANSAKSI_PELUNASAN_DIPERCEPAT',
+]
+
+const PROSES_PINJAM_MENU_CODES: MenuCode[] = ['NASABAH', 'KREDIT', 'DROPPING', 'AGUNAN', 'JADWAL']
+
+const OTORISASI_MENU_CODES: MenuCode[] = ['OTORISASI_PENDING', 'OTORISASI_INBOX', 'OTORISASI_OUTBOX']
+
+const PELAPORAN_MENU_CODES: MenuCode[] = [
+  'LAPORAN_JURNAL',
+  'LAPORAN_BUKU_BESAR',
+  'LAPORAN_ANGSURAN',
+  'LAPORAN_NOMINATIF_KREDIT',
+  'LAPORAN_NASABAH',
+  'LAPORAN_AGUNAN',
+  'LAPORAN_TRANSAKSI',
+  'LAPORAN_NERACA',
+  'LAPORAN_LABA_RUGI',
+]
+
+export type HubMenuCode =
+  | 'SETTING_HUB'
+  | 'MASTER_HUB'
+  | 'TRANSAKSI_HUB'
+  | 'PROSES_PINJAM_HUB'
+  | 'OTORISASI_HUB'
+  | 'PELAPORAN_HUB'
+
+function canAccessAny(menus: string[] | undefined, codes: MenuCode[], sa?: boolean): boolean {
+  if (sa) return true
+  return codes.some((code) => (menus ?? []).includes(code))
+}
+
 /** Hub Setting terlihat jika user punya minimal satu menu Setting. */
 export function canAccessSettingHub(menus: string[] | undefined, sa?: boolean): boolean {
-  if (sa) return true
-  return SETTING_MENU_CODES.some((code) => (menus ?? []).includes(code))
+  return canAccessAny(menus, SETTING_MENU_CODES, sa)
 }
 
 /** Hub Master terlihat jika user punya minimal satu menu Master. */
 export function canAccessMasterHub(menus: string[] | undefined, sa?: boolean): boolean {
-  if (sa) return true
-  return MASTER_MENU_CODES.some((code) => (menus ?? []).includes(code))
+  return canAccessAny(menus, MASTER_MENU_CODES, sa)
 }
 
-export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SETTING_HUB' | 'MASTER_HUB' | null {
+export function canAccessTransaksiHub(menus: string[] | undefined, sa?: boolean): boolean {
+  return canAccessAny(menus, TRANSAKSI_MENU_CODES, sa)
+}
+
+export function canAccessProsesPinjamHub(menus: string[] | undefined, sa?: boolean): boolean {
+  return canAccessAny(menus, PROSES_PINJAM_MENU_CODES, sa)
+}
+
+export function canAccessOtorisasiHub(menus: string[] | undefined, sa?: boolean): boolean {
+  return canAccessAny(menus, OTORISASI_MENU_CODES, sa)
+}
+
+export function canAccessPelaporanHub(menus: string[] | undefined, sa?: boolean): boolean {
+  return canAccessAny(menus, PELAPORAN_MENU_CODES, sa)
+}
+
+export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubMenuCode | null {
   if (pathname === '/' || pathname === '') {
     return 'DASHBOARD'
   }
@@ -178,6 +233,18 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | 'SET
   }
   if (pathname === '/master' || pathname === '/master/') {
     return 'MASTER_HUB'
+  }
+  if (pathname === '/transaksi' || pathname === '/transaksi/') {
+    return 'TRANSAKSI_HUB'
+  }
+  if (pathname === '/proses' || pathname === '/proses/') {
+    return 'PROSES_PINJAM_HUB'
+  }
+  if (pathname === '/otorisasi' || pathname === '/otorisasi/') {
+    return 'OTORISASI_HUB'
+  }
+  if (pathname === '/pelaporan' || pathname === '/pelaporan/') {
+    return 'PELAPORAN_HUB'
   }
   if (pathname.startsWith('/setting/users')) {
     return 'SETTING_USER'
