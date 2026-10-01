@@ -1,52 +1,437 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Alert, Button, Typography } from 'antd'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Form,
+  Space,
+  Table,
+  Typography,
+  message,
+} from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import dayjs, { type Dayjs } from 'dayjs'
+import 'dayjs/locale/id'
+import {
+  getLaporanLabaRugiLayer2,
+  type LabaRugiSection,
+  type LaporanLabaRugiLayer2,
+  type LaporanLabaRugiTreeNode,
+} from '../../api/laporanLabaRugi'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanLabaRugi.module.css'
 
-const { Title, Paragraph } = Typography
+dayjs.locale('id')
 
-const SECTION_LABEL: Record<string, string> = {
-  pendapatan: 'Pendapatan',
-  beban: 'Beban',
+const { Title } = Typography
+
+const VALID_SECTIONS: LabaRugiSection[] = ['pendapatan', 'beban']
+
+const SECTION_META: Record<
+  LabaRugiSection,
+  { label: string; title: string; barClass: string }
+> = {
+  pendapatan: {
+    label: 'Pendapatan',
+    title: 'PENDAPATAN',
+    barClass: styles.sectionBarPendapatan,
+  },
+  beban: {
+    label: 'Beban',
+    title: 'BEBAN',
+    barClass: styles.sectionBarBeban,
+  },
 }
 
-/**
- * Stub Layer 2 — rincian penuh menyusul di Phase 3.
- * Route sudah terdaftar agar navigasi dari Layer 1 tidak 404.
- */
-export function LaporanLabaRugiDetailPage() {
-  const navigate = useNavigate()
-  const { section } = useParams<{ section: string }>()
-  const [searchParams] = useSearchParams()
+type FilterValues = {
+  periode?: Dayjs | null
+  pembanding?: Dayjs | null
+}
 
-  const label = section ? (SECTION_LABEL[section] ?? section) : '—'
-  const qs = searchParams.toString()
-  const backTo = qs ? `/pelaporan/laba-rugi?${qs}` : '/pelaporan/laba-rugi'
+type DisplayFilters = {
+  periode: string
+  pembanding: string | null
+}
+
+type TableRow = {
+  key: string
+  kode: string
+  uraian: string
+  level: number
+  depth: number
+  saldo: number
+  kind: 'node' | 'footer'
+}
+
+function monthLabel(yyyyMm: string): string {
+  const d = dayjs(`${yyyyMm}-01`)
+  if (!d.isValid()) return yyyyMm
+  return d.format('MMMM YYYY')
+}
+
+function formatRpParen(n: number | null | undefined) {
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  const v = Number(n)
+  const abs = Math.abs(v).toLocaleString('id-ID')
+  if (v < 0) {
+    return <span className={`${styles.amountCell} ${styles.amountNeg}`}>({abs})</span>
+  }
+  return <span className={styles.amountCell}>{abs}</span>
+}
+
+function formatDateId(iso: string | null | undefined) {
+  if (!iso) return '—'
+  const [y, m, d] = iso.split('-')
+  if (!y || !m || !d) return iso
+  return `${d}/${m}/${y}`
+}
+
+function pctOf(selisih: number, pembanding: number): number | null {
+  if (pembanding === 0) return selisih === 0 ? 0 : null
+  return (selisih / pembanding) * 100
+}
+
+function formatPct(pct: number | null) {
+  if (pct == null || Number.isNaN(pct)) return '—'
+  return `${pct.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
+}
+
+function parseYm(value: string | null): string | null {
+  if (!value) return null
+  return /^\d{4}-\d{2}$/.test(value) ? value : null
+}
+
+function toYm(d: Dayjs | null | undefined): string | null {
+  if (!d || !d.isValid()) return null
+  return d.format('YYYY-MM')
+}
+
+function isLabaRugiSection(value: string): value is LabaRugiSection {
+  return (VALID_SECTIONS as string[]).includes(value)
+}
+
+function flattenTree(nodes: LaporanLabaRugiTreeNode[], depth = 0): TableRow[] {
+  const out: TableRow[] = []
+  for (const n of nodes) {
+    out.push({
+      key: `coa-${n.coaId}`,
+      kode: n.kode,
+      uraian: n.nama,
+      level: n.level,
+      depth,
+      saldo: n.saldo,
+      kind: 'node',
+    })
+    if (n.children?.length) {
+      out.push(...flattenTree(n.children, depth + 1))
+    }
+  }
+  return out
+}
+
+function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
+  const periodeLabel = monthLabel(display.periode)
+  const cols: ColumnsType<TableRow> = [
+    {
+      title: 'Kode',
+      dataIndex: 'kode',
+      width: 110,
+      render: (v: string, row) => (row.kind === 'node' ? v : ''),
+    },
+    {
+      title: 'Uraian',
+      dataIndex: 'uraian',
+      ellipsis: true,
+      render: (v: string, row) => {
+        if (row.kind === 'footer') return <strong>{v}</strong>
+        return (
+          <span
+            className={`${styles.indentUraian} ${row.depth === 0 ? styles.uraianL2 : ''}`}
+            style={{ paddingLeft: row.depth * 18 }}
+          >
+            {v}
+          </span>
+        )
+      },
+    },
+    {
+      title: periodeLabel,
+      dataIndex: 'saldo',
+      width: 150,
+      align: 'right',
+      render: (v: number) => formatRpParen(v),
+    },
+  ]
+
+  if (display.pembanding) {
+    const pembandingLabel = monthLabel(display.pembanding)
+    cols.push(
+      {
+        title: pembandingLabel,
+        key: 'pembanding',
+        width: 150,
+        align: 'right',
+        // Phase-1: kolom pembanding menampilkan saldo berjalan yang sama
+        render: (_v, row) => formatRpParen(row.saldo),
+      },
+      {
+        title: 'Selisih',
+        key: 'selisih',
+        width: 120,
+        align: 'right',
+        render: () => formatRpParen(0),
+      },
+      {
+        title: '%',
+        key: 'pct',
+        width: 80,
+        align: 'right',
+        render: (_v, row) => formatPct(pctOf(0, row.saldo)),
+      },
+    )
+  }
+
+  return cols
+}
+
+export function LaporanLabaRugiDetailPage() {
+  const { section: sectionParam } = useParams<{ section: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [form] = Form.useForm<FilterValues>()
+
+  const sectionKey = (sectionParam ?? '').toLowerCase()
+  const sectionValid = isLabaRugiSection(sectionKey)
+  const meta = sectionValid ? SECTION_META[sectionKey] : null
+
+  const [data, setData] = useState<LaporanLabaRugiLayer2 | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [display, setDisplay] = useState<DisplayFilters | null>(null)
+
+  const syncUrl = (filters: DisplayFilters) => {
+    const next = new URLSearchParams()
+    next.set('periode', filters.periode)
+    if (filters.pembanding) next.set('pembanding', filters.pembanding)
+    setSearchParams(next, { replace: true })
+  }
+
+  const applyDisplay = (periode: string, pembanding: string | null) => {
+    const filters: DisplayFilters = { periode, pembanding }
+    setDisplay(filters)
+    syncUrl(filters)
+    form.setFieldsValue({
+      periode: dayjs(`${periode}-01`),
+      pembanding: pembanding ? dayjs(`${pembanding}-01`) : null,
+    })
+  }
+
+  const load = async (section: LabaRugiSection) => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const res = await getLaporanLabaRugiLayer2(section)
+      setData(res)
+
+      const qPeriode = parseYm(searchParams.get('periode'))
+      const qPembanding = parseYm(searchParams.get('pembanding'))
+      const defaultPeriode = res.tanggalSistem.slice(0, 7)
+      const periode = qPeriode ?? defaultPeriode
+      const pembanding = qPembanding && qPembanding !== periode ? qPembanding : null
+      applyDisplay(periode, pembanding)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memuat rincian laba rugi'
+      setLoadError(msg)
+      setData(null)
+      message.error(msg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!sectionValid) {
+      setData(null)
+      setLoadError('Seksi laba rugi tidak valid. Gunakan: pendapatan atau beban.')
+      return
+    }
+    void load(sectionKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sectionKey])
+
+  const onTampilkan = (values: FilterValues) => {
+    const periode = toYm(values.periode ?? null)
+    if (!periode) {
+      message.warning('Periode wajib diisi')
+      return
+    }
+    const pembandingRaw = toYm(values.pembanding ?? null)
+    const pembanding = pembandingRaw && pembandingRaw !== periode ? pembandingRaw : null
+    applyDisplay(periode, pembanding)
+  }
+
+  const backQs = useMemo(() => {
+    const qs = new URLSearchParams()
+    if (display?.periode) qs.set('periode', display.periode)
+    else {
+      const p = parseYm(searchParams.get('periode'))
+      if (p) qs.set('periode', p)
+    }
+    const pembanding =
+      display?.pembanding ?? parseYm(searchParams.get('pembanding'))
+    if (pembanding) qs.set('pembanding', pembanding)
+    return qs
+  }, [display, searchParams])
+
+  const backTo = `/pelaporan/laba-rugi${backQs.toString() ? `?${backQs.toString()}` : ''}`
+
+  const columns = useMemo(
+    () => (display ? buildColumns(display) : []),
+    [display],
+  )
+
+  const tableRows: TableRow[] = useMemo(() => {
+    if (!data) return []
+    const rows = flattenTree(data.tree)
+    rows.push({
+      key: 'total-section',
+      kode: '',
+      uraian: meta ? `TOTAL ${meta.title}` : 'TOTAL',
+      level: 0,
+      depth: 0,
+      saldo: data.totalSaldo,
+      kind: 'footer',
+    })
+    return rows
+  }, [data, meta])
 
   return (
     <div className={shared.page}>
       <div className={shared.header}>
         <div>
-          <Button type="link" onClick={() => navigate(backTo)} style={{ paddingLeft: 0 }}>
-            ← Kembali ke ringkasan
-          </Button>
           <Title level={3} className={shared.title}>
-            Rincian {label}
+            Laporan Laba Rugi — {meta?.label ?? sectionParam ?? '—'}
           </Title>
-          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Detail pohon COA untuk seksi ini akan tersedia pada tahap berikutnya.
-          </Paragraph>
+          <p className={shared.subtitle}>
+            Rincian hierarki akun aktif (L2→L5) untuk seksi {meta?.label ?? '—'}. Saldo non-leaf
+            adalah roll-up dari leaf aktif.
+          </p>
         </div>
+        <Space wrap>
+          <Link to={backTo}>
+            <Button>Kembali</Button>
+          </Link>
+        </Space>
       </div>
 
-      <div className={styles.placeholderBox}>
+      <Alert
+        type="info"
+        showIcon
+        className={shared.posisiAlert}
+        message={
+          data?.tanggalSistem
+            ? `Posisi per tanggal sistem: ${formatDateId(data.tanggalSistem)}`
+            : loading
+              ? 'Memuat tanggal sistem…'
+              : 'Tanggal sistem belum tersedia'
+        }
+        description="Nominal memakai saldo berjalan (gl_balances). Periode / pembanding hanya label kolom pada fase ini."
+      />
+
+      {loadError ? (
         <Alert
-          type="info"
+          type="error"
           showIcon
-          message="Rincian menyusul"
-          description={`Halaman detail ${label.toLowerCase()} belum diisi. Kembali ke ringkasan untuk melihat Layer 1.`}
+          className={shared.errorAlert}
+          message="Gagal memuat data"
+          description={loadError}
+          action={
+            sectionValid ? (
+              <Space>
+                <Button size="small" onClick={() => void load(sectionKey)}>
+                  Coba lagi
+                </Button>
+                <Button size="small" onClick={() => navigate(backTo)}>
+                  Kembali
+                </Button>
+              </Space>
+            ) : (
+              <Button size="small" onClick={() => navigate('/pelaporan/laba-rugi')}>
+                Kembali
+              </Button>
+            )
+          }
         />
-      </div>
+      ) : null}
+
+      {sectionValid ? (
+        <div className={shared.filterCard}>
+          <Form form={form} layout="vertical" onFinish={onTampilkan}>
+            <div className={shared.filterGrid}>
+              <Form.Item
+                name="periode"
+                label="Periode"
+                className={shared.filterItem}
+                rules={[{ required: true, message: 'Periode wajib diisi' }]}
+              >
+                <DatePicker
+                  picker="month"
+                  format="MMMM YYYY"
+                  style={{ width: '100%' }}
+                  allowClear={false}
+                />
+              </Form.Item>
+              <Form.Item name="pembanding" label="Pembanding" className={shared.filterItem}>
+                <DatePicker picker="month" format="MMMM YYYY" style={{ width: '100%' }} allowClear />
+              </Form.Item>
+              <Form.Item label=" " className={shared.filterActions}>
+                <Space>
+                  <Button type="primary" htmlType="submit" loading={loading}>
+                    Tampilkan
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      if (!data) return
+                      const defaultPeriode = data.tanggalSistem.slice(0, 7)
+                      applyDisplay(defaultPeriode, null)
+                    }}
+                  >
+                    Reset
+                  </Button>
+                </Space>
+              </Form.Item>
+            </div>
+          </Form>
+        </div>
+      ) : null}
+
+      {display && data && meta ? (
+        <div className={styles.sectionCard}>
+          <div className={`${styles.sectionBar} ${styles.sectionBarStatic} ${meta.barClass}`}>
+            <span>
+              {meta.title}
+              {data.rootKode ? ` · ${data.rootKode} ${data.rootNama}` : ''}
+            </span>
+          </div>
+          <Table
+            rowKey="key"
+            size="small"
+            pagination={false}
+            columns={columns}
+            dataSource={tableRows}
+            rowClassName={(row) => {
+              if (row.kind === 'footer') return styles.footerRow
+              if (row.kind === 'node' && row.depth === 0) return styles.l2Row
+              return ''
+            }}
+            locale={{ emptyText: 'Tidak ada akun aktif' }}
+            scroll={{ x: true }}
+          />
+        </div>
+      ) : loading ? (
+        <div className={shared.loadingPlaceholder}>Memuat rincian laba rugi…</div>
+      ) : null}
     </div>
   )
 }
