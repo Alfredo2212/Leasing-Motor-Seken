@@ -1,11 +1,26 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Button, Form, Input, Space, Table, Typography, message } from 'antd'
+import {
+  Alert,
+  Button,
+  Dropdown,
+  Form,
+  Input,
+  Space,
+  Table,
+  Typography,
+  message,
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import {
   listLaporanAgunan,
   type LaporanAgunanListItem,
 } from '../../api/laporanAgunan'
+import {
+  exportLaporanAgunanConsoleExcel,
+  exportLaporanAgunanConsolePdf,
+} from '../../utils/laporanAgunanExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -65,6 +80,41 @@ export function LaporanAgunanPage() {
   const goDetail = (agunanId: number) => {
     navigate(`/pelaporan/agunan/${agunanId}`)
   }
+
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAgunanConsoleExcel(rows, tanggalSistem ?? '')
+          message.success('Excel laporan agunan berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAgunanConsolePdf(rows, tanggalSistem ?? '')
+          message.success('PDF laporan agunan berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
 
   const columns: ColumnsType<LaporanAgunanListItem> = [
     {
@@ -158,6 +208,9 @@ export function LaporanAgunanPage() {
             agunan.
           </p>
         </div>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+          <Button type="primary">Export</Button>
+        </Dropdown>
       </div>
 
       <Alert

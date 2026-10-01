@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Alert, Button, Modal, Space, Spin, Tag, Typography, message } from 'antd'
+import {
+  Alert,
+  Button,
+  Dropdown,
+  Modal,
+  Space,
+  Spin,
+  Tag,
+  Typography,
+  message,
+} from 'antd'
+import type { MenuProps } from 'antd'
 import {
   fetchLaporanAgunanFotoBlob,
   getLaporanAgunanDetail,
   type LaporanAgunanDetail,
   type LaporanAgunanFotoItem,
 } from '../../api/laporanAgunan'
+import {
+  exportLaporanAgunanDetailExcel,
+  exportLaporanAgunanDetailPdf,
+} from '../../utils/laporanAgunanExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -169,6 +184,43 @@ export function LaporanAgunanDetailPage() {
 
   const errMeta = loadError ? classifyLoadError(loadError) : null
 
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      disabled: !data,
+      onClick: () => {
+        if (!data) {
+          message.warning('Data detail belum tersedia untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAgunanDetailExcel(data)
+          message.success('Excel detail agunan berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      disabled: !data,
+      onClick: () => {
+        if (!data) {
+          message.warning('Data detail belum tersedia untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAgunanDetailPdf(data)
+          message.success('PDF detail agunan berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   return (
     <div className={styles.page}>
       <div className={styles.header}>
@@ -185,10 +237,34 @@ export function LaporanAgunanDetailPage() {
           {data?.nomorPolisi ? (
             <Tag color="default">{data.nomorPolisi}</Tag>
           ) : null}
+          <Dropdown
+            menu={{ items: exportMenu }}
+            placement="bottomRight"
+            disabled={!data}
+          >
+            <Button type="primary" disabled={!data}>
+              Export
+            </Button>
+          </Dropdown>
         </Space>
       </div>
 
-      {loadError && !loading ? (
+      {!idValid && !loading ? (
+        <Alert
+          type="error"
+          showIcon
+          className={styles.errorAlert}
+          message="ID agunan tidak valid"
+          description="Parameter ID pada URL kosong atau bukan angka yang valid. Buka ulang dari console laporan agunan."
+          action={
+            <Button size="small" onClick={() => navigate('/pelaporan/agunan')}>
+              Kembali
+            </Button>
+          }
+        />
+      ) : null}
+
+      {loadError && idValid && !loading ? (
         <Alert
           type={errMeta?.type ?? 'error'}
           showIcon
@@ -197,11 +273,9 @@ export function LaporanAgunanDetailPage() {
           description={loadError}
           action={
             <Space wrap>
-              {idValid ? (
-                <Button size="small" onClick={() => void load()}>
-                  Coba lagi
-                </Button>
-              ) : null}
+              <Button size="small" onClick={() => void load()}>
+                Coba lagi
+              </Button>
               <Button size="small" onClick={() => navigate('/pelaporan/agunan')}>
                 Kembali
               </Button>
