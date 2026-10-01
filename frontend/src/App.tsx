@@ -51,6 +51,8 @@ import { EodPage } from './pages/EodPage'
 import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
 import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
+import { LaporanAgunanDetailPage } from './pages/pelaporan/LaporanAgunanDetailPage'
+import { LaporanAgunanPage } from './pages/pelaporan/LaporanAgunanPage'
 import { LaporanComingSoonPage } from './pages/pelaporan/LaporanComingSoonPage'
 import { LaporanNasabahDetailPage } from './pages/pelaporan/LaporanNasabahDetailPage'
 import { LaporanNasabahPage } from './pages/pelaporan/LaporanNasabahPage'
@@ -319,10 +321,15 @@ function App() {
                 path="/pelaporan/agunan"
                 element={
                   <RequireMenu>
-                    <LaporanComingSoonPage
-                      title="Laporan Agunan"
-                      description="Hanya agunan status complete; draft diabaikan."
-                    />
+                    <LaporanAgunanPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/agunan/:agunanId"
+                element={
+                  <RequireMenu>
+                    <LaporanAgunanDetailPage />
                   </RequireMenu>
                 }
               />
