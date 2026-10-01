@@ -149,14 +149,7 @@ public class MasterTransaksiService {
   public KasTellerSaldoResponse getKasTellerSaldo(Long userId) {
     Long coaId = requireKasTransaksiCoaId(userId);
     ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
-    String kode = coa == null ? null : coa.getKode();
-    String nama = coa == null ? null : coa.getNama();
-    GlBalance bal = glBalanceRepository.findById(coaId).orElse(null);
-    BigDecimal debet = bal == null || bal.getSaldoDebet() == null ? BigDecimal.ZERO : bal.getSaldoDebet();
-    BigDecimal kredit =
-        bal == null || bal.getSaldoKredit() == null ? BigDecimal.ZERO : bal.getSaldoKredit();
-    BigDecimal saldo = NeracaService.natureNet(NeracaService.rootDigit(kode), debet, kredit);
-    return new KasTellerSaldoResponse(coaId, saldo, kode, nama);
+    return buildCoaSaldo(coaId, coa == null ? null : coa.getKode(), coa == null ? null : coa.getNama());
   }
 
   /** Gate uang keluar dari Kas Teller — 400 jika saldo kurang dari nominal. */
@@ -166,7 +159,7 @@ public class MasterTransaksiService {
     if (saldo.compareTo(nominal) < 0) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "Saldo kas teller tidak mencukupi. Saldo: "
+          "Saldo kas teller anda tidak mencukupi. Saldo: "
               + saldo.toPlainString()
               + ", nominal: "
               + nominal.toPlainString()
@@ -185,6 +178,64 @@ public class MasterTransaksiService {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
     }
     return row.getCoaDebitId();
+  }
+
+  /** Saldo Kas Kasanah + meta COA untuk UI teller (bentuk sama KasTellerSaldoResponse). */
+  @Transactional(readOnly = true)
+  public KasTellerSaldoResponse getKasKasanahSaldo(Long userId) {
+    Long coaId = requireKasKasanahCoaId(userId);
+    ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
+    return buildCoaSaldo(coaId, coa == null ? null : coa.getKode(), coa == null ? null : coa.getNama());
+  }
+
+  /** Gate uang keluar dari Kas Kasanah (Penerimaan) — 400 jika saldo kurang dari nominal. */
+  @Transactional(readOnly = true)
+  public void requireSaldoKasKasanahCukup(Long userId, BigDecimal nominal) {
+    BigDecimal saldo = getKasKasanahSaldo(userId).saldo();
+    if (saldo.compareTo(nominal) < 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Saldo kas kasanah tidak mencukupi. Saldo: "
+              + saldo.toPlainString()
+              + ", nominal: "
+              + nominal.toPlainString()
+              + ".");
+    }
+  }
+
+  /**
+   * Saldo net leaf COA (GlBalance + natureNet). 400 jika coaId bukan leaf aktif.
+   * Dipakai bank/giro Non Tunai dan strip saldo dinamis.
+   */
+  @Transactional(readOnly = true)
+  public KasTellerSaldoResponse getCoaLeafSaldo(Long coaId) {
+    ChartOfAccount coa = coaService.requireLeaf(coaId, "COA");
+    return buildCoaSaldo(coa.getId(), coa.getKode(), coa.getNama());
+  }
+
+  /** Gate uang keluar dari leaf bank/giro — 400 jika saldo kurang dari nominal. */
+  @Transactional(readOnly = true)
+  public void requireSaldoGiroCukup(Long coaId, BigDecimal nominal) {
+    BigDecimal saldo = getCoaLeafSaldo(coaId).saldo();
+    if (saldo.compareTo(nominal) < 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Saldo giro tidak mencukupi. Saldo: "
+              + saldo.toPlainString()
+              + ", nominal: "
+              + nominal.toPlainString()
+              + ".");
+    }
+  }
+
+  /** Saldo net leaf via GlBalance + natureNet. 0 jika belum ada baris GL. */
+  private KasTellerSaldoResponse buildCoaSaldo(Long coaId, String kode, String nama) {
+    GlBalance bal = glBalanceRepository.findById(coaId).orElse(null);
+    BigDecimal debet = bal == null || bal.getSaldoDebet() == null ? BigDecimal.ZERO : bal.getSaldoDebet();
+    BigDecimal kredit =
+        bal == null || bal.getSaldoKredit() == null ? BigDecimal.ZERO : bal.getSaldoKredit();
+    BigDecimal saldo = NeracaService.natureNet(NeracaService.rootDigit(kode), debet, kredit);
+    return new KasTellerSaldoResponse(coaId, saldo, kode, nama);
   }
 
   /** Gate mutasi Kas Kasanah ↔ Kas Teller. */

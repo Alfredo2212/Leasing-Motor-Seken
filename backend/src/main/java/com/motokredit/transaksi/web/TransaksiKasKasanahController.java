@@ -3,6 +3,8 @@ package com.motokredit.transaksi.web;
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
+import com.motokredit.master.transaksi.web.dto.KasTellerSaldoResponse;
 import com.motokredit.transaksi.service.TransaksiKasKasanahService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiKasKasanahRequest;
 import com.motokredit.transaksi.web.dto.TransaksiKasKasanahMutationResponse;
@@ -23,12 +25,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class TransaksiKasKasanahController {
 
   private final TransaksiKasKasanahService tellerKasKasanahService;
+  private final MasterTransaksiService masterTransaksiService;
   private final MenuAccessService menuAccessService;
 
   public TransaksiKasKasanahController(
-      TransaksiKasKasanahService tellerKasKasanahService, MenuAccessService menuAccessService) {
+      TransaksiKasKasanahService tellerKasKasanahService,
+      MasterTransaksiService masterTransaksiService,
+      MenuAccessService menuAccessService) {
     this.tellerKasKasanahService = tellerKasKasanahService;
+    this.masterTransaksiService = masterTransaksiService;
     this.menuAccessService = menuAccessService;
+  }
+
+  @GetMapping("/saldo")
+  public ResponseEntity<KasTellerSaldoResponse> saldo(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_KAS_KASANAH);
+    return ResponseEntity.ok(
+        masterTransaksiService.getKasKasanahSaldo(principal.getUser().getId()));
   }
 
   @GetMapping

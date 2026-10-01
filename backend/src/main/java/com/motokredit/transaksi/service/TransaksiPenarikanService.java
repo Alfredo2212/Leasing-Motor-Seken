@@ -174,6 +174,8 @@ public class TransaksiPenarikanService {
     requireSaldoCukup(loan.getId(), nominal);
     if (TransaksiWithdrawal.METODE_TUNAI.equals(metode)) {
       masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
+    } else if (TransaksiWithdrawal.METODE_NON_TUNAI.equals(metode)) {
+      masterTransaksiService.requireSaldoGiroCukup(request.coaBankLeafId(), nominal);
     }
 
     MasterTransaksiCoaMap nonTunaiMapping =
@@ -279,13 +281,15 @@ public class TransaksiPenarikanService {
     LoanContract loan = requireActiveByNorek(norek);
     BigDecimal nom = normalizeNominal(nominal);
     requireSaldoCukup(loan.getId(), nom);
+    Long coaBankLeafId = longVal(payload, "coaBankLeafId");
     if (TransaksiWithdrawal.METODE_TUNAI.equals(metode)) {
       masterTransaksiService.requireSaldoKasTellerCukup(pengajuId, nom);
+    } else if (TransaksiWithdrawal.METODE_NON_TUNAI.equals(metode)) {
+      masterTransaksiService.requireSaldoGiroCukup(coaBankLeafId, nom);
     }
 
     MasterTransaksiCoaMap nonTunaiMapping =
         masterTransaksiService.requireCompleteForPenarikan(pengajuId, metode);
-    Long coaBankLeafId = longVal(payload, "coaBankLeafId");
     long[] pair =
         masterTransaksiService.resolvePenarikanPostingPair(
             pengajuId, nonTunaiMapping, metode, coaBankLeafId);

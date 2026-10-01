@@ -193,6 +193,8 @@ public class TransaksiBiayaService {
     }
     if (TransaksiExpense.CHANNEL_TUNAI.equals(channel)) {
       masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
+    } else if (TransaksiExpense.CHANNEL_NON_TUNAI.equals(channel)) {
+      masterTransaksiService.requireSaldoGiroCukup(request.coaBankLeafId(), nominal);
     }
 
     MasterTransaksiCoaMap nonTunai =
@@ -305,6 +307,8 @@ public class TransaksiBiayaService {
     }
     if (TransaksiExpense.CHANNEL_TUNAI.equals(channel)) {
       masterTransaksiService.requireSaldoKasTellerCukup(pengajuId, nominal);
+    } else if (TransaksiExpense.CHANNEL_NON_TUNAI.equals(channel)) {
+      masterTransaksiService.requireSaldoGiroCukup(coaBankLeafId, nominal);
     }
 
     MasterTransaksiCoaMap nonTunai =

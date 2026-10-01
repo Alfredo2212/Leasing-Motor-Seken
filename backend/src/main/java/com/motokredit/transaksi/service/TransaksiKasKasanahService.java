@@ -43,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Mutasi Kas Kasanah ↔ Kas Teller. Overlimit → OTOR_TRANSAKSI + limitJenis=KAS_KASANAH.
- * PENGEMBALIAN (uang keluar Kas Teller) dicek saldo Kas Teller sebelum create/Setuju.
+ * PENERIMAAN dicek saldo Kas Kasanah; PENGEMBALIAN dicek saldo Kas Teller (create/Setuju).
  */
 @Service
 public class TransaksiKasKasanahService {
@@ -113,7 +113,9 @@ public class TransaksiKasKasanahService {
     }
 
     BigDecimal nominal = normalizeNominal(request.nominal());
-    if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
+    if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
+      masterTransaksiService.requireSaldoKasKasanahCukup(teller.getId(), nominal);
+    } else if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
       masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
     }
     long[] pair = masterTransaksiService.resolveKasKasanahPair(teller.getId(), jenis);
@@ -197,7 +199,9 @@ public class TransaksiKasKasanahService {
     }
 
     Long pengajuId = req.getUserPengajuId();
-    if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
+    if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
+      masterTransaksiService.requireSaldoKasKasanahCukup(pengajuId, nominal);
+    } else if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
       masterTransaksiService.requireSaldoKasTellerCukup(pengajuId, nominal);
     }
     long[] pair = masterTransaksiService.resolveKasKasanahPair(pengajuId, jenis);
