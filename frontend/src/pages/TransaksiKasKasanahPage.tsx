@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  App,
   Button,
   Form,
   Input,
@@ -9,7 +10,6 @@ import {
   Space,
   Table,
   Typography,
-  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '../auth/AuthContext'
@@ -49,6 +49,7 @@ function jenisLabel(jenis: string) {
 }
 
 export function TransaksiKasKasanahPage() {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const [histori, setHistori] = useState<TransaksiKasKasanah[]>([])
   const [saving, setSaving] = useState(false)

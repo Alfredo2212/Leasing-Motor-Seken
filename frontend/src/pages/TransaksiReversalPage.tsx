@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Alert,
+  App,
   Button,
   Descriptions,
   Form,
@@ -9,7 +10,6 @@ import {
   Select,
   Space,
   Typography,
-  message,
 } from 'antd'
 import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
@@ -37,6 +37,7 @@ function needsOtor(limitReversal: number | null | undefined, nominal: number): b
 }
 
 export function TransaksiReversalPage() {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const [kode, setKode] = useState('')
   const [detail, setDetail] = useState<TransaksiReversalLookup | null>(null)
