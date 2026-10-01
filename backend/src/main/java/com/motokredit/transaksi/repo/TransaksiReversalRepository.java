@@ -14,5 +14,8 @@ public interface TransaksiReversalRepository extends JpaRepository<TransaksiReve
   boolean existsBySourceTableAndSourceIdAndStatusIn(
       String sourceTable, Long sourceId, Collection<String> statuses);
 
+  Optional<TransaksiReversal> findFirstBySourceTableAndSourceIdAndStatusOrderByIdDesc(
+      String sourceTable, Long sourceId, String status);
+
   Optional<TransaksiReversal> findByOtorisasiRequestId(Long otorisasiRequestId);
 }

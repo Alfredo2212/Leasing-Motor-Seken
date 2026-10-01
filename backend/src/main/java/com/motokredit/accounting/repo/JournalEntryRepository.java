@@ -4,6 +4,7 @@ import com.motokredit.accounting.domain.JournalEntry;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long> {
@@ -16,4 +17,7 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
 
   List<JournalEntry> findByLoanContractIdInAndBusinessDateBetweenOrderByBusinessDateAscIdAsc(
       Collection<Long> loanContractIds, LocalDate from, LocalDate to);
+
+  Optional<JournalEntry> findFirstBySourceTypeAndSourceIdOrderByIdAsc(
+      String sourceType, Long sourceId);
 }
