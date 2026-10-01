@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   DatePicker,
+  Dropdown,
   Form,
   Space,
   Table,
@@ -11,6 +12,7 @@ import {
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/id'
 import {
@@ -19,6 +21,10 @@ import {
   type LaporanLabaRugiLayer2,
   type LaporanLabaRugiTreeNode,
 } from '../../api/laporanLabaRugi'
+import {
+  exportLaporanLabaRugiLayer2Excel,
+  exportLaporanLabaRugiLayer2Pdf,
+} from '../../utils/laporanLabaRugiExport'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanLabaRugi.module.css'
 
@@ -286,6 +292,51 @@ export function LaporanLabaRugiDetailPage() {
 
   const backTo = `/pelaporan/laba-rugi${backQs.toString() ? `?${backQs.toString()}` : ''}`
 
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!data || !display || !sectionValid) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanLabaRugiLayer2Excel(data, {
+            periode: display.periode,
+            pembanding: display.pembanding,
+            periodeLabel: monthLabel(display.periode),
+            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+          })
+          message.success('Excel rincian laba rugi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!data || !display || !sectionValid) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanLabaRugiLayer2Pdf(data, {
+            periode: display.periode,
+            pembanding: display.pembanding,
+            periodeLabel: monthLabel(display.periode),
+            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+          })
+          message.success('PDF rincian laba rugi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   const columns = useMemo(
     () => (display ? buildColumns(display) : []),
     [display],
@@ -322,6 +373,11 @@ export function LaporanLabaRugiDetailPage() {
           <Link to={backTo}>
             <Button>Kembali</Button>
           </Link>
+          <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+            <Button type="primary" disabled={!data || !display}>
+              Export
+            </Button>
+          </Dropdown>
         </Space>
       </div>
 

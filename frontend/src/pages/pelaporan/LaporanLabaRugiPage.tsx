@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   DatePicker,
+  Dropdown,
   Form,
   Space,
   Table,
@@ -11,6 +12,7 @@ import {
   message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/id'
 import {
@@ -19,6 +21,10 @@ import {
   type LaporanLabaRugiLayer1,
   type LaporanLabaRugiRow,
 } from '../../api/laporanLabaRugi'
+import {
+  exportLaporanLabaRugiLayer1Excel,
+  exportLaporanLabaRugiLayer1Pdf,
+} from '../../utils/laporanLabaRugiExport'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanLabaRugi.module.css'
 
@@ -269,6 +275,51 @@ export function LaporanLabaRugiPage() {
     navigate(`/pelaporan/laba-rugi/${section}?${qs.toString()}`)
   }
 
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!data || !display) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanLabaRugiLayer1Excel(data, {
+            periode: display.periode,
+            pembanding: display.pembanding,
+            periodeLabel: monthLabel(display.periode),
+            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+          })
+          message.success('Excel laporan laba rugi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!data || !display) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanLabaRugiLayer1Pdf(data, {
+            periode: display.periode,
+            pembanding: display.pembanding,
+            periodeLabel: monthLabel(display.periode),
+            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+          })
+          message.success('PDF laporan laba rugi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   const pendapatanRows = data ? mapDataRows(data.pendapatanRows) : []
   const bebanRows = data ? mapDataRows(data.bebanRows) : []
 
@@ -283,6 +334,11 @@ export function LaporanLabaRugiPage() {
             Ringkasan pendapatan dan beban. Klik judul seksi untuk melihat rincian akun.
           </p>
         </div>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+          <Button type="primary" disabled={!data}>
+            Export
+          </Button>
+        </Dropdown>
       </div>
 
       <Alert
