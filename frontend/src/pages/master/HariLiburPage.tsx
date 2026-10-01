@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, Form, Select, message } from 'antd'
+import { Button, Checkbox, DatePicker, Form, message } from 'antd'
+import type { Dayjs } from 'dayjs'
+import dayjs from 'dayjs'
 import { getHariLibur, updateHariLibur } from '../../api/parameter'
 import styles from '../setting/SettingPage.module.css'
 
@@ -12,6 +14,14 @@ const HARI_MINGGU = [
   { value: 6, label: 'Sabtu' },
   { value: 7, label: 'Minggu' },
 ]
+
+function datesToDayjs(dates: string[] | undefined): Dayjs[] {
+  return (dates ?? []).map((d) => dayjs(d, 'YYYY-MM-DD')).filter((d) => d.isValid())
+}
+
+function dayjsToDates(dates: Dayjs[] | null | undefined): string[] {
+  return (dates ?? []).map((d) => d.format('YYYY-MM-DD'))
+}
 
 export function HariLiburPage() {
   const [form] = Form.useForm()
@@ -65,16 +75,30 @@ export function HariLiburPage() {
         <Form.Item
           name="liburTambahan"
           label="Libur tambahan"
-          extra="Ketik tanggal YYYY-MM-DD lalu Enter (bisa banyak)."
+          extra="Pilih tanggal libur tambahan (bisa banyak)."
+          getValueProps={(value: string[] | undefined) => ({ value: datesToDayjs(value) })}
+          normalize={dayjsToDates}
         >
-          <Select mode="tags" tokenSeparators={[',']} placeholder="contoh 2026-03-01" />
+          <DatePicker
+            multiple
+            format="YYYY-MM-DD"
+            placeholder="Pilih tanggal"
+            style={{ width: '100%' }}
+          />
         </Form.Item>
         <Form.Item
           name="hariMasukOverride"
           label="Hari masuk override"
-          extra="Tanggal yang biasanya libur fix tetap masuk kerja."
+          extra="Tanggal yang biasanya libur fix tetap masuk kerja (bisa banyak)."
+          getValueProps={(value: string[] | undefined) => ({ value: datesToDayjs(value) })}
+          normalize={dayjsToDates}
         >
-          <Select mode="tags" tokenSeparators={[',']} placeholder="contoh 2026-08-08" />
+          <DatePicker
+            multiple
+            format="YYYY-MM-DD"
+            placeholder="Pilih tanggal"
+            style={{ width: '100%' }}
+          />
         </Form.Item>
         <Button type="primary" loading={saving} onClick={() => void onSave()}>
           Simpan
