@@ -1,0 +1,417 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Form,
+  Input,
+  Select,
+  Space,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import dayjs, { type Dayjs } from 'dayjs'
+import { getTanggalSistem } from '../../api/pembukuan'
+import { listUsers } from '../../api/users'
+import {
+  TRANSAKSI_TELLER_JENIS_OPTIONS,
+  listTransaksiTeller,
+  type LaporanTransaksiTellerListItem,
+} from '../../api/laporanTransaksiTeller'
+import styles from './NominatifKredit.module.css'
+
+const { Title } = Typography
+const { RangePicker } = DatePicker
+
+type FilterValues = {
+  tanggalRange?: [Dayjs, Dayjs] | null
+  userId?: number | null
+  txnCode?: string | null
+  q?: string
+}
+
+type UserOption = { value: number; label: string }
+
+function formatRp(n: number | null | undefined) {
+  if (n == null || Number.isNaN(n)) return '—'
+  return `Rp ${Number(n).toLocaleString('id-ID')}`
+}
+
+function formatDateId(iso: string | null | undefined) {
+  if (!iso) return '—'
+  const [y, m, d] = iso.split('-')
+  if (!y || !m || !d) return iso
+  return `${d}/${m}/${y}`
+}
+
+function formatDateTimeId(iso: string | null | undefined) {
+  if (!iso) return '—'
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return iso
+  return dt.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+}
+
+function userDisplay(row: LaporanTransaksiTellerListItem) {
+  const nama = row.userNama?.trim()
+  const username = row.userUsername?.trim()
+  if (nama && username) return `${nama} (${username})`
+  return nama || username || (row.userId != null ? `#${row.userId}` : '—')
+}
+
+function statusTag(status: string) {
+  if (status === 'POSTED') {
+    return <Tag color="success">POSTED</Tag>
+  }
+  if (status === 'REVERSED') {
+    return <Tag color="volcano">REVERSED</Tag>
+  }
+  return <Tag>{status}</Tag>
+}
+
+function mergeUserOptions(
+  prev: UserOption[],
+  items: LaporanTransaksiTellerListItem[],
+): UserOption[] {
+  const map = new Map(prev.map((o) => [o.value, o]))
+  for (const row of items) {
+    if (row.userId == null) continue
+    if (map.has(row.userId)) continue
+    const label = userDisplay(row)
+    map.set(row.userId, { value: row.userId, label })
+  }
+  return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, 'id'))
+}
+
+/**
+ * Filter User: prioritas GET /api/users (butuh hak admin pengguna).
+ * Jika tidak tersedia, opsi diisi dari distinct user pada hasil list laporan.
+ */
+export function LaporanTransaksiTellerPage() {
+  const navigate = useNavigate()
+  const [form] = Form.useForm<FilterValues>()
+  const [rows, setRows] = useState<LaporanTransaksiTellerListItem[]>([])
+  const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
+  const [userOptions, setUserOptions] = useState<UserOption[]>([])
+  const [loading, setLoading] = useState(false)
+  const [bootstrapping, setBootstrapping] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  const goDetail = (kodeTransaksi: string) => {
+    navigate(`/pelaporan/transaksi-teller/${encodeURIComponent(kodeTransaksi)}`)
+  }
+
+  const load = async (values?: FilterValues) => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const v = values ?? form.getFieldsValue()
+      let range = v.tanggalRange
+      let tglSistem = tanggalSistem
+
+      if (!range?.[0] || !range?.[1]) {
+        const st = await getTanggalSistem()
+        tglSistem = st.tanggalSistem
+        const d = dayjs(st.tanggalSistem)
+        range = [d, d]
+        form.setFieldsValue({ tanggalRange: range })
+        setTanggalSistem(st.tanggalSistem)
+      }
+
+      const data = await listTransaksiTeller({
+        from: range[0].format('YYYY-MM-DD'),
+        to: range[1].format('YYYY-MM-DD'),
+        userId: v.userId ?? undefined,
+        txnCode: v.txnCode ?? undefined,
+        q: v.q,
+      })
+      setTanggalSistem(data.tanggalSistem || tglSistem)
+      setRows(data.items)
+      setUserOptions((prev) => mergeUserOptions(prev, data.items))
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Gagal memuat laporan transaksi teller'
+      setLoadError(msg)
+      setRows([])
+      message.error(msg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const resetFilters = async () => {
+    let tgl = tanggalSistem
+    try {
+      if (!tgl) {
+        const st = await getTanggalSistem()
+        tgl = st.tanggalSistem
+        setTanggalSistem(tgl)
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat tanggal sistem')
+      return
+    }
+    const d = dayjs(tgl)
+    const next: FilterValues = {
+      tanggalRange: [d, d],
+      userId: null,
+      txnCode: null,
+      q: undefined,
+    }
+    form.setFieldsValue(next)
+    void load(next)
+  }
+
+  useEffect(() => {
+    void (async () => {
+      setBootstrapping(true)
+      try {
+        const st = await getTanggalSistem()
+        const d = dayjs(st.tanggalSistem)
+        setTanggalSistem(st.tanggalSistem)
+        form.setFieldsValue({ tanggalRange: [d, d] })
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : 'Gagal memuat tanggal sistem')
+      }
+
+      try {
+        const users = await listUsers({ status: 'ALL' })
+        setUserOptions(
+          users
+            .map((u) => ({
+              value: u.id,
+              label: u.fullName?.trim()
+                ? `${u.fullName} (${u.username})`
+                : u.username,
+            }))
+            .sort((a, b) => a.label.localeCompare(b.label, 'id')),
+        )
+      } catch {
+        /* fallback: distinct user dari hasil list (lihat mergeUserOptions) */
+      }
+
+      await load()
+      setBootstrapping(false)
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const columns: ColumnsType<LaporanTransaksiTellerListItem> = [
+    {
+      title: 'No',
+      width: 52,
+      align: 'center',
+      fixed: 'left',
+      render: (_v, _r, index) => index + 1,
+    },
+    {
+      title: 'Waktu',
+      dataIndex: 'waktu',
+      width: 160,
+      render: (v: string) => formatDateTimeId(v),
+    },
+    {
+      title: 'No. Transaksi',
+      dataIndex: 'kodeTransaksi',
+      width: 170,
+      fixed: 'left',
+      render: (v: string) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={(e) => {
+            e.stopPropagation()
+            goDetail(v)
+          }}
+        >
+          <span className={styles.cif}>{v}</span>
+        </Button>
+      ),
+    },
+    {
+      title: 'User',
+      width: 180,
+      ellipsis: true,
+      render: (_, row) => userDisplay(row),
+    },
+    {
+      title: 'Menu/Jenis',
+      width: 200,
+      render: (_, row) => (
+        <Tag color="blue">
+          {row.txnCode} — {row.jenisLabel || row.txnCode}
+        </Tag>
+      ),
+    },
+    {
+      title: 'Keterangan',
+      dataIndex: 'keterangan',
+      ellipsis: true,
+      render: (v: string | null) => v?.trim() || '—',
+    },
+    {
+      title: 'Nominal',
+      dataIndex: 'nominal',
+      width: 140,
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      width: 110,
+      align: 'center',
+      render: (v: string) => statusTag(v),
+    },
+    {
+      title: 'Aksi',
+      fixed: 'right',
+      width: 80,
+      render: (_, row) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={(e) => {
+            e.stopPropagation()
+            goDetail(row.kodeTransaksi)
+          }}
+        >
+          Detail
+        </Button>
+      ),
+    },
+  ]
+
+  const busy = loading || bootstrapping
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.header}>
+        <div>
+          <Title level={3} className={styles.title}>
+            Laporan Transaksi Teller
+          </Title>
+          <p className={styles.subtitle}>
+            Console bukti transaksi teller (XX 01–15) per periode. Satu baris = satu nomor
+            transaksi. Klik No. Transaksi atau Detail untuk melihat rincian.
+          </p>
+        </div>
+      </div>
+
+      <Alert
+        type="info"
+        showIcon
+        className={styles.posisiAlert}
+        message={
+          tanggalSistem
+            ? `Tanggal sistem: ${formatDateId(tanggalSistem)}`
+            : busy
+              ? 'Memuat tanggal sistem…'
+              : 'Tanggal sistem belum tersedia'
+        }
+        description={`${rows.length} transaksi sesuai filter. Hanya status POSTED dan REVERSED (tanpa MENUNGGU_OTOR).`}
+      />
+
+      {loadError ? (
+        <Alert
+          type="error"
+          showIcon
+          className={styles.errorAlert}
+          message="Gagal memuat data"
+          description={loadError}
+          action={
+            <Button size="small" onClick={() => void load()}>
+              Coba lagi
+            </Button>
+          }
+        />
+      ) : null}
+
+      <div className={styles.filterCard}>
+        <Form form={form} layout="vertical" onFinish={(v) => void load(v)}>
+          <div className={styles.filterGrid}>
+            <Form.Item
+              name="tanggalRange"
+              label="Tanggal"
+              className={styles.filterItemWide}
+              rules={[{ required: true, message: 'Rentang tanggal wajib diisi' }]}
+            >
+              <RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
+            </Form.Item>
+            <Form.Item name="userId" label="User" className={styles.filterItem}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Semua user"
+                options={userOptions}
+              />
+            </Form.Item>
+            <Form.Item name="txnCode" label="Jenis (XX)" className={styles.filterItem}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Semua jenis"
+                options={TRANSAKSI_TELLER_JENIS_OPTIONS}
+              />
+            </Form.Item>
+            <Form.Item name="q" label="Cari" className={styles.filterItemWide}>
+              <Input
+                allowClear
+                placeholder="No. transaksi / keterangan / CIF / nama / norek"
+                onPressEnter={() => form.submit()}
+              />
+            </Form.Item>
+            <Form.Item label=" " className={styles.filterActions}>
+              <Space>
+                <Button type="primary" htmlType="submit" loading={busy}>
+                  Cari
+                </Button>
+                <Button onClick={() => void resetFilters()}>Reset</Button>
+              </Space>
+            </Form.Item>
+          </div>
+        </Form>
+      </div>
+
+      <div className={styles.tableCard}>
+        <Table
+          rowKey="kodeTransaksi"
+          loading={busy}
+          columns={columns}
+          dataSource={rows}
+          scroll={{ x: 1280 }}
+          size="middle"
+          onRow={(row) => ({
+            onClick: () => goDetail(row.kodeTransaksi),
+            style: { cursor: 'pointer' },
+          })}
+          locale={{
+            emptyText: loadError
+              ? 'Data tidak dapat ditampilkan'
+              : 'Tidak ada transaksi sesuai filter',
+          }}
+          pagination={{
+            showSizeChanger: true,
+            showTotal: (total, range) => `${range[0]}–${range[1]} dari ${total} data`,
+            defaultPageSize: 20,
+            pageSizeOptions: ['10', '20', '50', '100'],
+          }}
+        />
+      </div>
+    </div>
+  )
+}
