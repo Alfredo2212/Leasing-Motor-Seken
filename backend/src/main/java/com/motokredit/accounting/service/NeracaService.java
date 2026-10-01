@@ -115,7 +115,7 @@ public class NeracaService {
   }
 
   /** Aset/Beban: Debet−Kredit; Kewajiban/Modal/Pendapatan: Kredit−Debet. */
-  static BigDecimal natureNet(char root, BigDecimal debet, BigDecimal kredit) {
+  public static BigDecimal natureNet(char root, BigDecimal debet, BigDecimal kredit) {
     return switch (root) {
       case '1', '5' -> debet.subtract(kredit);
       case '2', '3', '4' -> kredit.subtract(debet);
@@ -123,14 +123,14 @@ public class NeracaService {
     };
   }
 
-  static char rootDigit(String kode) {
+  public static char rootDigit(String kode) {
     if (kode == null || kode.isEmpty()) {
       return '?';
     }
     return kode.charAt(0);
   }
 
-  static String rootLabel(char root) {
+  public static String rootLabel(char root) {
     return switch (root) {
       case '1' -> "ASET";
       case '2' -> "KEWAJIBAN";
