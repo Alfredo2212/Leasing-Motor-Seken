@@ -17,6 +17,7 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createBiaya,
+  fetchCoaSaldo,
   fetchKasTellerSaldo,
   listBiayaBankOptions,
   listBiayaHistori,
@@ -25,6 +26,7 @@ import {
   type TransaksiExpense,
   type TransaksiRekeningLookup,
 } from '../api/transaksi'
+import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -96,17 +98,26 @@ export function TransaksiBiayaPage() {
   const [sumberOptions, setSumberOptions] = useState<{ value: number; label: string }[]>([])
   const [sumberLoading, setSumberLoading] = useState(false)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [saldoGiro, setSaldoGiro] = useState<number | null>(null)
+  const [namaGiro, setNamaGiro] = useState<string | null>(null)
+  const [loadingGiro, setLoadingGiro] = useState(false)
 
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
   const norekWatch = Form.useWatch('nomorRekeningKredit', form)
   const nominalWatch = Form.useWatch('nominal', form)
   const channel = resolveChannel(lookup?.nomorRekeningKredit ?? norekWatch, coaBankLeafId)
   const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
-  const insufficient =
+  const insufficientTunai =
     channel === 'TUNAI' &&
     nominal > 0 &&
     saldoKasTeller != null &&
     nominal > saldoKasTeller
+  const insufficientGiro =
+    channel === 'NON_TUNAI' &&
+    nominal > 0 &&
+    saldoGiro != null &&
+    nominal > saldoGiro
+  const insufficient = insufficientTunai || insufficientGiro
   const limitBiaya = user?.limits?.limitBiaya ?? null
 
   const loadSaldoKasTeller = async () => {
@@ -117,6 +128,53 @@ export function TransaksiBiayaPage() {
       setSaldoKasTeller(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
     }
+  }
+
+  const loadSaldoGiro = async (coaId: number) => {
+    setLoadingGiro(true)
+    try {
+      const res = await fetchCoaSaldo(coaId)
+      setSaldoGiro(res.saldo)
+      setNamaGiro(res.nama ?? res.kode ?? `COA #${coaId}`)
+    } catch (err) {
+      setSaldoGiro(null)
+      setNamaGiro(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo giro')
+    } finally {
+      setLoadingGiro(false)
+    }
+  }
+
+  const clearSaldoGiro = () => {
+    setSaldoGiro(null)
+    setNamaGiro(null)
+    setLoadingGiro(false)
+  }
+
+  const assertSaldoCukup = (values: FormValues): boolean => {
+    const ch = resolveChannel(
+      lookup?.nomorRekeningKredit ?? values.nomorRekeningKredit,
+      values.coaBankLeafId,
+    )
+    if (
+      ch === 'TUNAI' &&
+      values.nominal > 0 &&
+      saldoKasTeller != null &&
+      values.nominal > saldoKasTeller
+    ) {
+      message.error('Saldo kas teller anda tidak mencukupi')
+      return false
+    }
+    if (
+      ch === 'NON_TUNAI' &&
+      values.nominal > 0 &&
+      saldoGiro != null &&
+      values.nominal > saldoGiro
+    ) {
+      message.error('Saldo giro tidak mencukupi')
+      return false
+    }
+    return true
   }
 
   const reloadHistori = useCallback(async (loanContractId?: number | null) => {
@@ -163,6 +221,15 @@ export function TransaksiBiayaPage() {
   useEffect(() => {
     void reloadSumber()
   }, [reloadSumber, coaBankLeafId, lookup])
+
+  useEffect(() => {
+    if (coaBankLeafId == null) {
+      clearSaldoGiro()
+      return
+    }
+    void loadSaldoGiro(coaBankLeafId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- react to bank select only
+  }, [coaBankLeafId])
 
   const doLookup = async () => {
     const norek = (form.getFieldValue('nomorRekeningKredit') as string | undefined)?.trim()
@@ -223,22 +290,16 @@ export function TransaksiBiayaPage() {
     })
     void reloadSumber()
     await loadSaldoKasTeller()
+    const bankId = form.getFieldValue('coaBankLeafId') as number | null | undefined
+    if (bankId != null) {
+      await loadSaldoGiro(bankId)
+    } else {
+      clearSaldoGiro()
+    }
   }
 
   const openOtorWindow = async (values: FormValues) => {
-    const ch = resolveChannel(
-      lookup?.nomorRekeningKredit ?? values.nomorRekeningKredit,
-      values.coaBankLeafId,
-    )
-    if (
-      ch === 'TUNAI' &&
-      values.nominal > 0 &&
-      saldoKasTeller != null &&
-      values.nominal > saldoKasTeller
-    ) {
-      message.error('Saldo kas tidak mencukupi')
-      return
-    }
+    if (!assertSaldoCukup(values)) return
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'BIAYA')
       setKandidat(list)
@@ -291,15 +352,7 @@ export function TransaksiBiayaPage() {
       )
       return
     }
-    if (
-      ch === 'TUNAI' &&
-      values.nominal > 0 &&
-      saldoKasTeller != null &&
-      values.nominal > saldoKasTeller
-    ) {
-      message.error('Saldo kas tidak mencukupi')
-      return
-    }
+    if (!assertSaldoCukup(values)) return
     if (needsOtor(limitBiaya, values.nominal)) {
       await openOtorWindow(values)
       return
@@ -318,6 +371,7 @@ export function TransaksiBiayaPage() {
 
   const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
     if (!pendingValues) return
+    if (!assertSaldoCukup(pendingValues)) return
     try {
       const fields =
         jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
@@ -375,6 +429,34 @@ export function TransaksiBiayaPage() {
   const bankDisabled = !!lookup || bankOptions.length === 0
   const norekDisabled = coaBankLeafId != null
 
+  const stripItems =
+    channel === 'TITIPAN'
+      ? []
+      : channel === 'NON_TUNAI'
+        ? [
+            {
+              key: 'giro',
+              label: namaGiro ?? 'Saldo Giro',
+              saldo: saldoGiro,
+              loading: loadingGiro,
+              tone: insufficientGiro ? ('danger' as const) : ('default' as const),
+            },
+          ]
+        : [
+            {
+              key: 'kas-teller',
+              label: 'Saldo Kas Teller',
+              saldo: saldoKasTeller,
+              tone: insufficientTunai ? ('danger' as const) : ('default' as const),
+            },
+          ]
+
+  const alertMessage = insufficientTunai
+    ? 'Saldo kas teller anda tidak mencukupi'
+    : insufficientGiro
+      ? 'Saldo giro tidak mencukupi'
+      : channelLabel(channel)
+
   return (
     <div>
       <div
@@ -390,7 +472,7 @@ export function TransaksiBiayaPage() {
         <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
           Transaksi Biaya
         </Title>
-        <Text strong>Saldo Kas Teller: {formatRp(saldoKasTeller)}</Text>
+        <TransaksiSaldoStrip items={stripItems} />
       </div>
       <Paragraph type="secondary">
         Penempatan dana (norek / bank / kosong=tunai) + sumber dana (COA leaf). Limit Biaya Anda:{' '}
@@ -476,7 +558,7 @@ export function TransaksiBiayaPage() {
           type={insufficient ? 'error' : channel === 'TUNAI' ? 'success' : 'info'}
           showIcon
           style={{ marginBottom: 16 }}
-          message={insufficient ? 'Saldo kas tidak mencukupi' : channelLabel(channel)}
+          message={alertMessage}
         />
 
         <Divider orientation="left">Sumber dana</Divider>
