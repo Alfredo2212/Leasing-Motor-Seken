@@ -348,7 +348,7 @@ export function LaporanNeracaPage() {
             Laporan Neraca
           </Title>
           <p className={shared.subtitle}>
-            Ringkasan posisi keuangan: Aset, Kewajiban, dan Modal (termasuk Laba Tahun Berjalan).
+            Ringkasan posisi keuangan: Aset, Kewajiban, dan Ekuitas (termasuk Laba Tahun Berjalan).
             Klik judul seksi untuk melihat rincian akun.
           </p>
         </div>
@@ -379,7 +379,7 @@ export function LaporanNeracaPage() {
           showIcon
           className={shared.errorAlert}
           message="Neraca belum seimbang"
-          description={`Aset ≠ Kewajiban + Modal (incl. laba). Selisih: ${
+          description={`Aset ≠ Kewajiban + Ekuitas (incl. laba). Selisih: ${
             data.selisihNeraca < 0
               ? `(${Math.abs(data.selisihNeraca).toLocaleString('id-ID')})`
               : data.selisihNeraca.toLocaleString('id-ID')
@@ -476,7 +476,7 @@ export function LaporanNeracaPage() {
               onOpenSection={openSection}
             />
             <SectionTable
-              title="Modal"
+              title="Ekuitas"
               barClass={styles.sectionBarModal}
               section="modal"
               rows={modalRows}
@@ -484,14 +484,14 @@ export function LaporanNeracaPage() {
                 {
                   key: 'total-modal',
                   kode: '',
-                  uraian: 'Total Modal',
+                  uraian: 'Total Ekuitas',
                   saldo: data.totalModal,
                   kind: 'footer',
                 },
                 {
                   key: 'total-kewajiban-modal',
                   kode: '',
-                  uraian: 'TOTAL KEWAJIBAN DAN MODAL',
+                  uraian: 'TOTAL KEWAJIBAN DAN EKUITAS',
                   saldo: data.totalKewajibanDanModal,
                   kind: 'footer',
                 },

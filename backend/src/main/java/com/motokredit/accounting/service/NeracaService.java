@@ -134,7 +134,7 @@ public class NeracaService {
     return switch (root) {
       case '1' -> "ASET";
       case '2' -> "KEWAJIBAN";
-      case '3' -> "MODAL";
+      case '3' -> "EKUITAS";
       case '4' -> "PENDAPATAN";
       case '5' -> "BEBAN";
       default -> "LAIN";

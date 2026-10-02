@@ -44,7 +44,7 @@ const SECTION_META: Record<
     title: 'KEWAJIBAN',
     barClass: styles.sectionBarKewajiban,
   },
-  modal: { label: 'Modal', title: 'MODAL', barClass: styles.sectionBarModal },
+  modal: { label: 'Ekuitas', title: 'EKUITAS', barClass: styles.sectionBarModal },
 }
 
 type FilterValues = {

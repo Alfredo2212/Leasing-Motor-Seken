@@ -77,7 +77,7 @@ function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
   pushSection('ASET', data.asetRows, 'TOTAL ASET', data.totalAset)
   pushSection('KEWAJIBAN', data.kewajibanRows, 'TOTAL KEWAJIBAN', data.totalKewajiban)
 
-  out.push({ kode: '', uraian: 'MODAL', saldo: 0, kind: 'section' })
+  out.push({ kode: '', uraian: 'EKUITAS', saldo: 0, kind: 'section' })
   for (const r of data.modalRows) {
     out.push({ kode: r.kode, uraian: r.nama, saldo: r.saldo, kind: 'row' })
   }
@@ -87,10 +87,10 @@ function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
     saldo: data.labaTahunBerjalan,
     kind: 'synthetic',
   })
-  out.push({ kode: '', uraian: 'Total Modal', saldo: data.totalModal, kind: 'footer' })
+  out.push({ kode: '', uraian: 'Total Ekuitas', saldo: data.totalModal, kind: 'footer' })
   out.push({
     kode: '',
-    uraian: 'TOTAL KEWAJIBAN DAN MODAL',
+    uraian: 'TOTAL KEWAJIBAN DAN EKUITAS',
     saldo: data.totalKewajibanDanModal,
     kind: 'footer',
   })
@@ -233,7 +233,7 @@ export function exportLaporanNeracaLayer1Pdf(
 const SECTION_TITLE: Record<string, string> = {
   aset: 'ASET',
   kewajiban: 'KEWAJIBAN',
-  modal: 'MODAL',
+  modal: 'EKUITAS',
 }
 
 type Layer2FlatRow = {
