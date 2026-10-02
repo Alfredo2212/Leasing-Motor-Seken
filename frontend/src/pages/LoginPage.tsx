@@ -6,7 +6,7 @@ import {
   SafetyCertificateOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Alert, Button, Checkbox, Form, Input, message } from 'antd'
+import { Alert, Button, Form, Input, message } from 'antd'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -16,7 +16,6 @@ import styles from './LoginPage.module.css'
 type LoginFormValues = {
   username: string
   password: string
-  remember?: boolean
 }
 
 const FEATURES = [
@@ -67,8 +66,6 @@ export function LoginPage() {
     setSubmitting(true)
     setError(null)
     try {
-      // "Ingat saya" — UI only untuk saat ini (belum persist session khusus)
-      void values.remember
       const msg = await login(values.username.trim(), values.password)
       message.success(msg)
       navigate('/', { replace: true })
@@ -82,7 +79,9 @@ export function LoginPage() {
   }
 
   const onForgotPassword = () => {
-    message.info('Hubungi Administrator untuk reset password.')
+    message.info(
+      'Untuk reset password, hubungi Security Administrator (SA) atau Administrator sistem.',
+    )
   }
 
   return (
@@ -133,7 +132,7 @@ export function LoginPage() {
 
           {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
 
-          <Form layout="vertical" onFinish={onFinish} requiredMark={false} initialValues={{ remember: true }}>
+          <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
             <Form.Item
               label="Username"
               name="username"
@@ -161,9 +160,6 @@ export function LoginPage() {
             </Form.Item>
 
             <div className={styles.formExtras}>
-              <Form.Item name="remember" valuePropName="checked" noStyle>
-                <Checkbox>Ingat saya</Checkbox>
-              </Form.Item>
               <Button type="link" className={styles.forgotLink} onClick={onForgotPassword}>
                 Lupa password?
               </Button>

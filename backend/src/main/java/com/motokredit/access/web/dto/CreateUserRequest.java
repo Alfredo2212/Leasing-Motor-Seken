@@ -10,8 +10,10 @@ public record CreateUserRequest(
     @Size(max = 64, message = "Username maksimal 64 karakter")
     String username,
 
-    @NotBlank(message = "Password wajib diisi")
-    @Size(min = 6, max = 100, message = "Password minimal 6 karakter")
+    /**
+     * Diabaikan. Password awal selalu = username (sementara) + must_change_password.
+     */
+    @Size(max = 100, message = "Password maksimal 100 karakter")
     String password,
 
     @NotBlank(message = "Nama lengkap wajib diisi")

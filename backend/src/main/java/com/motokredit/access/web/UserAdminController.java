@@ -110,9 +110,11 @@ public class UserAdminController {
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody CreateUserRequest request) {
     menuAccessService.requireUserAdmin(principal.getUser());
-    UserDetailResponse created = userAdminService.createUser(request);
+    UserDetailResponse created = userAdminService.createUser(request, principal.getUser());
     return ResponseEntity.status(HttpStatus.CREATED)
-        .body(new UserMutationResponse("Pengguna berhasil dibuat", created));
+        .body(new UserMutationResponse(
+            "Pengguna berhasil dibuat. Password sementara sama dengan username; pengguna wajib mengganti password saat login pertama.",
+            created));
   }
 
   @GetMapping("/users/{id}")
@@ -141,6 +143,28 @@ public class UserAdminController {
     menuAccessService.requireUserAdmin(principal.getUser());
     UserDetailResponse updated = userAdminService.updateStatus(id, request.accountStatus());
     return ResponseEntity.ok(new UserMutationResponse("Status pengguna berhasil diperbarui", updated));
+  }
+
+  @PostMapping("/users/{id}/reset-password")
+  public ResponseEntity<UserMutationResponse> resetPassword(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id) {
+    menuAccessService.requireUserAdmin(principal.getUser());
+    UserDetailResponse updated = userAdminService.resetPassword(id, principal.getUser());
+    return ResponseEntity.ok(new UserMutationResponse(
+        "Password direset. Password sementara sama dengan username; pengguna wajib mengganti password.",
+        updated));
+  }
+
+  @PostMapping("/users/{id}/unlock")
+  public ResponseEntity<UserMutationResponse> unlock(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id) {
+    menuAccessService.requireUserAdmin(principal.getUser());
+    UserDetailResponse updated = userAdminService.unlockAccount(id, principal.getUser());
+    return ResponseEntity.ok(new UserMutationResponse(
+        "Akun dibuka. Password sementara sama dengan username; pengguna wajib mengganti password.",
+        updated));
   }
 
   @PostMapping("/users/{id}/avatar")

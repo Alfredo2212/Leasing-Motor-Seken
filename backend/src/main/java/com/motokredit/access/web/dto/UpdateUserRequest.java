@@ -13,7 +13,7 @@ public record UpdateUserRequest(
     @Size(max = 128, message = "Nama lengkap maksimal 128 karakter")
     String fullName,
 
-    @Size(min = 6, max = 100, message = "Password minimal 6 karakter")
+    @Size(max = 100, message = "Password maksimal 100 karakter")
     String password,
 
     @Size(max = 32, message = "NIK maksimal 32 karakter")

@@ -4,8 +4,11 @@ import com.motokredit.access.web.dto.CreateUserRequest;
 import com.motokredit.access.web.dto.UpdateUserRequest;
 import com.motokredit.access.web.dto.UserDetailResponse;
 import com.motokredit.access.web.dto.UserLimitsDto;
+import com.motokredit.auth.audit.SecurityAuditEventTypes;
+import com.motokredit.auth.audit.SecurityAuditService;
 import com.motokredit.auth.domain.AccountStatus;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.PasswordCredentialService;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import java.time.LocalDate;
@@ -13,7 +16,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -24,19 +26,22 @@ public class UserAdminService {
   private final UserAccountRepository userAccountRepository;
   private final MenuAccessService menuAccessService;
   private final HakLimitService hakLimitService;
-  private final PasswordEncoder passwordEncoder;
+  private final PasswordCredentialService passwordCredentialService;
+  private final SecurityAuditService securityAuditService;
   private final UserAvatarStorageService avatarStorageService;
 
   public UserAdminService(
       UserAccountRepository userAccountRepository,
       MenuAccessService menuAccessService,
       HakLimitService hakLimitService,
-      PasswordEncoder passwordEncoder,
+      PasswordCredentialService passwordCredentialService,
+      SecurityAuditService securityAuditService,
       UserAvatarStorageService avatarStorageService) {
     this.userAccountRepository = userAccountRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
-    this.passwordEncoder = passwordEncoder;
+    this.passwordCredentialService = passwordCredentialService;
+    this.securityAuditService = securityAuditService;
     this.avatarStorageService = avatarStorageService;
   }
 
@@ -68,7 +73,7 @@ public class UserAdminService {
   }
 
   @Transactional
-  public UserDetailResponse createUser(CreateUserRequest request) {
+  public UserDetailResponse createUser(CreateUserRequest request, UserAccount actor) {
     String username = request.username().trim();
     if (userAccountRepository.findByUsername(username).isPresent()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Username sudah dipakai");
@@ -82,8 +87,9 @@ public class UserAdminService {
     UserAccount user = new UserAccount();
     user.setUsername(username);
     user.setFullName(request.fullName().trim());
-    user.setPasswordHash(passwordEncoder.encode(request.password()));
     user.setSa(false);
+    // Password kustom diabaikan — selalu password sementara = username.
+    passwordCredentialService.applyTemporaryUsernamePassword(user);
     applyProfileFields(user, request.nik(), request.email(), request.phone(), request.jabatan(),
         request.departemen(), request.roleLabel(), request.accountStatus(), request.accessStartAt(),
         request.accessEndAt(), request.notes());
@@ -94,6 +100,11 @@ public class UserAdminService {
     }
     hakLimitService.upsertLimits(
         saved.getId(), new UserLimitsDto(null, null, null, null, null, null, null, null));
+    securityAuditService.record(
+        SecurityAuditEventTypes.USER_CREATED_TEMP_PASSWORD,
+        saved,
+        actor,
+        "Pengguna dibuat dengan password sementara (= username)");
     return toDetail(saved);
   }
 
@@ -121,15 +132,28 @@ public class UserAdminService {
 
     user.setUsername(username);
     user.setFullName(request.fullName().trim());
-    if (request.password() != null && !request.password().isBlank()) {
-      user.setPasswordHash(passwordEncoder.encode(request.password()));
-    }
+    // Password kustom lewat update diabaikan — gunakan Reset Password / Buka Kunci.
     applyProfileFields(user, request.nik(), request.email(), request.phone(), request.jabatan(),
         request.departemen(), request.roleLabel(), request.accountStatus(), request.accessStartAt(),
         request.accessEndAt(), request.notes());
     user.touchUpdatedAt();
 
     return toDetail(userAccountRepository.save(user));
+  }
+
+  @Transactional
+  public UserDetailResponse resetPassword(Long id, UserAccount actor) {
+    UserAccount user = findUser(id);
+    return toDetail(passwordCredentialService.resetToTemporaryPassword(user, actor));
+  }
+
+  @Transactional
+  public UserDetailResponse unlockAccount(Long id, UserAccount actor) {
+    UserAccount user = findUser(id);
+    if (user.getAccountStatus() != AccountStatus.LOCKED) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Akun tidak dalam status terkunci");
+    }
+    return toDetail(passwordCredentialService.unlockWithTemporaryPassword(user, actor));
   }
 
   @Transactional
@@ -140,6 +164,10 @@ public class UserAdminService {
     if (user.isSa() && next != AccountStatus.ACTIVE) {
       throw new ApiException(HttpStatus.BAD_REQUEST,
           "User Security Administrator tidak boleh dinonaktifkan atau dikunci");
+    }
+    if (user.getAccountStatus() == AccountStatus.LOCKED && next == AccountStatus.ACTIVE) {
+      throw new ApiException(HttpStatus.BAD_REQUEST,
+          "Gunakan aksi Buka Kunci untuk membuka akun terkunci");
     }
 
     user.setAccountStatus(next);

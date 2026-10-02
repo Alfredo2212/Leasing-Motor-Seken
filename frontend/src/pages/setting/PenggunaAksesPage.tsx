@@ -7,6 +7,7 @@ import {
   Dropdown,
   Form,
   Input,
+  Modal,
   Radio,
   Select,
   Space,
@@ -36,6 +37,8 @@ import {
   createUser,
   exportUsers,
   listUsers,
+  resetUserPassword,
+  unlockUser,
   updateUser,
   updateUserStatus,
   uploadUserAvatar,
@@ -54,8 +57,6 @@ type FormValues = {
   jabatan?: string
   departemen?: string
   username: string
-  password?: string
-  confirmPassword?: string
   accountStatus: AccountStatus
   accessStartAt?: Dayjs | null
   accessEndAt?: Dayjs | null
@@ -205,8 +206,6 @@ export function PenggunaAksesPage() {
       departemen: row.departemen ?? undefined,
       roleLabel: row.roleLabel ?? undefined,
       username: row.username,
-      password: undefined,
-      confirmPassword: undefined,
       accountStatus: row.accountStatus,
       accessStartAt: row.accessStartAt ? dayjs(row.accessStartAt) : null,
       accessEndAt: row.accessEndAt ? dayjs(row.accessEndAt) : null,
@@ -237,14 +236,6 @@ export function PenggunaAksesPage() {
   const onSave = async () => {
     try {
       const values = await form.validateFields()
-      if (!editing && !values.password) {
-        message.error('Password wajib diisi')
-        return
-      }
-      if (values.password && values.password !== values.confirmPassword) {
-        message.error('Konfirmasi password tidak cocok')
-        return
-      }
 
       setSaving(true)
       const payload = {
@@ -260,7 +251,6 @@ export function PenggunaAksesPage() {
         accessStartAt: values.accessStartAt ? values.accessStartAt.format('YYYY-MM-DD') : null,
         accessEndAt: values.accessEndAt ? values.accessEndAt.format('YYYY-MM-DD') : null,
         notes: values.notes?.trim() || null,
-        password: values.password,
       }
 
       let saved: UserDetail
@@ -269,7 +259,7 @@ export function PenggunaAksesPage() {
         message.success(result.message)
         saved = result.user
       } else {
-        const result = await createUser({ ...payload, password: values.password ?? '' })
+        const result = await createUser(payload)
         message.success(result.message)
         saved = result.user
       }
@@ -302,6 +292,44 @@ export function PenggunaAksesPage() {
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memperbarui status')
     }
+  }
+
+  const confirmResetPassword = (row: UserDetail) => {
+    Modal.confirm({
+      title: 'Reset Password?',
+      content: `Password ${row.username} akan direset menjadi sama dengan username. Pengguna wajib mengganti password setelah login.`,
+      okText: 'Reset',
+      cancelText: 'Batal',
+      onOk: async () => {
+        try {
+          const result = await resetUserPassword(row.id)
+          message.success(result.message)
+          await load()
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal mereset password')
+          throw err
+        }
+      },
+    })
+  }
+
+  const confirmUnlock = (row: UserDetail) => {
+    Modal.confirm({
+      title: 'Buka Kunci Akun?',
+      content: `Akun ${row.username} akan diaktifkan kembali. Password sementara sama dengan username; pengguna wajib mengganti password.`,
+      okText: 'Buka Kunci',
+      cancelText: 'Batal',
+      onOk: async () => {
+        try {
+          const result = await unlockUser(row.id)
+          message.success(result.message)
+          await load()
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal membuka kunci akun')
+          throw err
+        }
+      },
+    })
   }
 
   const handleExport = async (format: 'xlsx' | 'pdf') => {
@@ -344,33 +372,32 @@ export function PenggunaAksesPage() {
     ]
 
     if (!row.sa) {
-      if (row.accountStatus !== 'ACTIVE') {
+      if (row.accountStatus === 'INACTIVE') {
         items.push({
           key: 'activate',
           label: 'Aktifkan',
           onClick: () => void changeStatus(row, 'ACTIVE'),
         })
       }
-      if (row.accountStatus !== 'INACTIVE') {
+      if (row.accountStatus === 'ACTIVE') {
         items.push({
           key: 'deactivate',
           label: 'Nonaktifkan',
           onClick: () => void changeStatus(row, 'INACTIVE'),
         })
-      }
-      if (row.accountStatus !== 'LOCKED') {
         items.push({
           key: 'lock',
           icon: <LockOutlined />,
           label: 'Kunci Akun',
           onClick: () => void changeStatus(row, 'LOCKED'),
         })
-      } else {
+      }
+      if (row.accountStatus === 'LOCKED') {
         items.push({
           key: 'unlock',
           icon: <UnlockOutlined />,
           label: 'Buka Kunci',
-          onClick: () => void changeStatus(row, 'ACTIVE'),
+          onClick: () => confirmUnlock(row),
         })
       }
     }
@@ -378,8 +405,7 @@ export function PenggunaAksesPage() {
     items.push({
       key: 'reset-password',
       label: 'Reset Password',
-      disabled: true,
-      title: 'Segera hadir — hanya Security Administrator',
+      onClick: () => confirmResetPassword(row),
     })
 
     return items
@@ -576,31 +602,16 @@ export function PenggunaAksesPage() {
             >
               <Input autoComplete="off" />
             </Form.Item>
-            <Form.Item
-              name="password"
-              label={editing ? 'Password (opsional)' : 'Password'}
-              rules={
-                editing
-                  ? [{ min: 6, message: 'Password minimal 6 karakter' }]
-                  : [
-                      { required: true, message: 'Password wajib diisi' },
-                      { min: 6, message: 'Password minimal 6 karakter' },
-                    ]
-              }
-            >
-              <Input.Password autoComplete="new-password" />
-            </Form.Item>
-            <Form.Item
-              name="confirmPassword"
-              label="Konfirmasi Password"
-              rules={
-                editing
-                  ? []
-                  : [{ required: true, message: 'Konfirmasi password wajib diisi' }]
-              }
-            >
-              <Input.Password autoComplete="new-password" />
-            </Form.Item>
+            {!editing ? (
+              <p style={{ fontSize: 12, color: '#6b7280', marginTop: -8, marginBottom: 16 }}>
+                Password sementara otomatis sama dengan username. Pengguna wajib mengganti password
+                setelah login pertama.
+              </p>
+            ) : (
+              <p style={{ fontSize: 12, color: '#6b7280', marginTop: -8, marginBottom: 16 }}>
+                Untuk mereset password, gunakan aksi <strong>Reset Password</strong> di menu baris.
+              </p>
+            )}
             <Form.Item name="accountStatus" label="Status Akun">
               <Radio.Group disabled={isSaEditing}>
                 <Radio value="ACTIVE">Aktif</Radio>

@@ -15,6 +15,8 @@ export type UserMe = {
   fullName: string
   sa: boolean
   active?: boolean
+  mustChangePassword?: boolean
+  passwordExpired?: boolean
   menus?: string[]
   hakOtorisasi?: string[]
   limits?: UserLimits
@@ -74,4 +76,21 @@ export async function logout(): Promise<string> {
     throw new Error(body.message ?? 'Logout gagal')
   }
   return body.message ?? 'Logout berhasil'
+}
+
+export async function changePassword(
+  oldPassword: string,
+  newPassword: string,
+): Promise<string> {
+  const response = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ oldPassword, newPassword }),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal mengubah password')
+  }
+  return body.message ?? 'Password berhasil diubah'
 }

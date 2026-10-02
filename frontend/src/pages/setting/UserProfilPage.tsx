@@ -72,8 +72,7 @@ export function UserProfilPage() {
         const result = await updateUser(editing.id, {
           username: values.username,
           fullName: values.fullName,
-          password: values.password,
-          active: values.active,
+          accountStatus: values.active ? 'ACTIVE' : 'INACTIVE',
         })
         message.success(result.message)
         setEditing(result.user)
@@ -84,8 +83,7 @@ export function UserProfilPage() {
         const result = await createUser({
           username: values.username,
           fullName: values.fullName,
-          password: values.password ?? '',
-          active: values.active,
+          accountStatus: values.active ? 'ACTIVE' : 'INACTIVE',
         })
         message.success(result.message)
         navigate(`/setting/users/${result.user.id}`, { replace: true })
@@ -145,20 +143,16 @@ export function UserProfilPage() {
           >
             <Input />
           </Form.Item>
-          <Form.Item
-            name="password"
-            label={isCreate ? 'Password' : 'Password (opsional)'}
-            rules={
-              isCreate
-                ? [
-                    { required: true, message: 'Password wajib diisi' },
-                    { min: 6, message: 'Password minimal 6 karakter' },
-                  ]
-                : [{ min: 6, message: 'Password minimal 6 karakter' }]
-            }
-          >
-            <Input.Password autoComplete="new-password" />
-          </Form.Item>
+          {isCreate ? (
+            <Text type="secondary" className={styles.hint}>
+              Password sementara otomatis sama dengan username. Pengguna wajib mengganti password
+              setelah login.
+            </Text>
+          ) : (
+            <Text type="secondary" className={styles.hint}>
+              Reset password dilakukan dari halaman Pengguna &amp; Akses.
+            </Text>
+          )}
           <Form.Item name="active" label="Aktif" valuePropName="checked">
             <Switch
               checkedChildren="Aktif"

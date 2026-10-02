@@ -65,6 +65,15 @@ public class UserAccount {
   @Column(name = "last_login_at")
   private Instant lastLoginAt;
 
+  @Column(name = "failed_password_count", nullable = false)
+  private int failedPasswordCount = 0;
+
+  @Column(name = "must_change_password", nullable = false)
+  private boolean mustChangePassword = false;
+
+  @Column(name = "password_changed_at")
+  private Instant passwordChangedAt;
+
   @Column(columnDefinition = "TEXT")
   private String notes;
 
@@ -200,6 +209,30 @@ public class UserAccount {
 
   public void setLastLoginAt(Instant lastLoginAt) {
     this.lastLoginAt = lastLoginAt;
+  }
+
+  public int getFailedPasswordCount() {
+    return failedPasswordCount;
+  }
+
+  public void setFailedPasswordCount(int failedPasswordCount) {
+    this.failedPasswordCount = Math.max(0, failedPasswordCount);
+  }
+
+  public boolean isMustChangePassword() {
+    return mustChangePassword;
+  }
+
+  public void setMustChangePassword(boolean mustChangePassword) {
+    this.mustChangePassword = mustChangePassword;
+  }
+
+  public Instant getPasswordChangedAt() {
+    return passwordChangedAt;
+  }
+
+  public void setPasswordChangedAt(Instant passwordChangedAt) {
+    this.passwordChangedAt = passwordChangedAt;
   }
 
   public String getNotes() {

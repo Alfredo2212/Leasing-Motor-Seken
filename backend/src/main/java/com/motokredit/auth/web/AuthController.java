@@ -3,12 +3,18 @@ package com.motokredit.auth.web;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.access.service.UserAdminService;
+import com.motokredit.auth.audit.SecurityAuditEventTypes;
+import com.motokredit.auth.audit.SecurityAuditService;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.PasswordCredentialService;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.web.dto.AuthResponse;
+import com.motokredit.auth.web.dto.ChangePasswordRequest;
 import com.motokredit.auth.web.dto.LoginRequest;
 import com.motokredit.auth.web.dto.MessageResponse;
 import com.motokredit.auth.web.dto.UserResponse;
+import com.motokredit.common.web.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -41,18 +47,27 @@ public class AuthController {
   private final MenuAccessService menuAccessService;
   private final HakLimitService hakLimitService;
   private final UserAdminService userAdminService;
+  private final UserAccountRepository userAccountRepository;
+  private final PasswordCredentialService passwordCredentialService;
+  private final SecurityAuditService securityAuditService;
 
   public AuthController(
       AuthenticationManager authenticationManager,
       SecurityContextRepository securityContextRepository,
       MenuAccessService menuAccessService,
       HakLimitService hakLimitService,
-      UserAdminService userAdminService) {
+      UserAdminService userAdminService,
+      UserAccountRepository userAccountRepository,
+      PasswordCredentialService passwordCredentialService,
+      SecurityAuditService securityAuditService) {
     this.authenticationManager = authenticationManager;
     this.securityContextRepository = securityContextRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
     this.userAdminService = userAdminService;
+    this.userAccountRepository = userAccountRepository;
+    this.passwordCredentialService = passwordCredentialService;
+    this.securityAuditService = securityAuditService;
   }
 
   @PostMapping("/auth/login")
@@ -70,15 +85,21 @@ public class AuthController {
       securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
       AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
-      userAdminService.recordLastLogin(principal.getUser().getId());
-      return ResponseEntity.ok(new AuthResponse("Login berhasil", toUserResponse(principal.getUser())));
+      UserAccount user = reloadUser(principal.getUser().getId());
+      userAdminService.recordLastLogin(user.getId());
+      securityAuditService.record(
+          SecurityAuditEventTypes.LOGIN_SUCCESS, user, user, "Login berhasil");
+      return ResponseEntity.ok(new AuthResponse("Login berhasil", toUserResponse(user)));
     } catch (BadCredentialsException ex) {
+      securityAuditService.recordLoginFail(request.username(), "Username atau password salah");
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(new MessageResponse("Username atau password salah"));
     } catch (LockedException ex) {
+      securityAuditService.recordLoginFail(request.username(), "Akun terkunci");
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(new MessageResponse("Akun terkunci"));
     } catch (DisabledException ex) {
+      securityAuditService.recordLoginFail(request.username(), "Akun tidak aktif");
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(new MessageResponse("Akun tidak aktif"));
     }
@@ -101,13 +122,32 @@ public class AuthController {
     return ResponseEntity.ok(new MessageResponse("Logout berhasil"));
   }
 
+  @PostMapping("/auth/change-password")
+  public ResponseEntity<MessageResponse> changePassword(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody ChangePasswordRequest request) {
+    if (principal == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(new MessageResponse("Belum login atau sesi berakhir"));
+    }
+    passwordCredentialService.changeOwnPassword(
+        principal.getUser(), request.oldPassword(), request.newPassword());
+    return ResponseEntity.ok(new MessageResponse("Password berhasil diubah"));
+  }
+
   @GetMapping("/me")
   public ResponseEntity<?> me(@AuthenticationPrincipal AppUserDetails principal) {
     if (principal == null) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(new MessageResponse("Belum login atau sesi berakhir"));
     }
-    return ResponseEntity.ok(toUserResponse(principal.getUser()));
+    UserAccount user = reloadUser(principal.getUser().getId());
+    return ResponseEntity.ok(toUserResponse(user));
+  }
+
+  private UserAccount reloadUser(Long userId) {
+    return userAccountRepository.findById(userId)
+        .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Belum login atau sesi berakhir"));
   }
 
   private UserResponse toUserResponse(UserAccount user) {
@@ -117,6 +157,8 @@ public class AuthController {
         user.getFullName(),
         user.isSa(),
         user.isActive(),
+        user.isMustChangePassword(),
+        passwordCredentialService.isPasswordExpired(user),
         menuAccessService.resolveMenus(user),
         hakLimitService.resolveHak(user),
         hakLimitService.resolveLimits(user.getId()));

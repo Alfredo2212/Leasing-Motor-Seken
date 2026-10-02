@@ -9,6 +9,8 @@ public record UserResponse(
     String fullName,
     boolean sa,
     boolean active,
+    boolean mustChangePassword,
+    boolean passwordExpired,
     List<String> menus,
     List<String> hakOtorisasi,
     UserLimitsDto limits

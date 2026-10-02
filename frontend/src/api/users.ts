@@ -110,7 +110,7 @@ export async function getUser(id: number): Promise<UserDetail> {
   return api<UserDetail>(`/api/users/${id}`)
 }
 
-export async function createUser(payload: UserProfilePayload & { password: string }): Promise<{
+export async function createUser(payload: UserProfilePayload): Promise<{
   message: string
   user: UserDetail
 }> {
@@ -132,6 +132,14 @@ export async function updateUserStatus(
     method: 'PUT',
     body: JSON.stringify({ accountStatus }),
   })
+}
+
+export async function resetUserPassword(id: number): Promise<{ message: string; user: UserDetail }> {
+  return api(`/api/users/${id}/reset-password`, { method: 'POST', body: '{}' })
+}
+
+export async function unlockUser(id: number): Promise<{ message: string; user: UserDetail }> {
+  return api(`/api/users/${id}/unlock`, { method: 'POST', body: '{}' })
 }
 
 export async function uploadUserAvatar(
