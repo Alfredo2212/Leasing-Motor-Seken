@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, DatePicker, Form, message } from 'antd'
+import { App, Button, Checkbox, DatePicker, Form } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import { getHariLibur, updateHariLibur } from '../../api/parameter'
@@ -24,6 +24,7 @@ function dayjsToDates(dates: Dayjs[] | null | undefined): string[] {
 }
 
 export function HariLiburPage() {
+  const { message } = App.useApp()
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)

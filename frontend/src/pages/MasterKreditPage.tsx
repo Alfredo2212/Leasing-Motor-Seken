@@ -10,7 +10,7 @@ import {
   Table,
   Tag,
   Typography,
-  message,
+  App,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
@@ -48,6 +48,7 @@ function computeModeAmor(
 }
 
 export function MasterKreditPage() {
+  const { message } = App.useApp()
   const [leaves, setLeaves] = useState<CoaNode[]>([])
   const [rows, setRows] = useState<MasterKreditJenisBiaya[]>([])
   const [savingJenis, setSavingJenis] = useState(false)

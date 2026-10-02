@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Form, Select, Space, Table, Typography, message } from 'antd'
+import { Alert, App, Button, Form, Select, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import {
@@ -73,6 +73,7 @@ function sideHint(row: MasterTransaksiMappingItem, side: 'debit' | 'credit'): st
 }
 
 export function MasterTransaksiPage() {
+  const { message } = App.useApp()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab = resolveTab(location.pathname)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Form, InputNumber, Select, Space, Typography, message } from 'antd'
+import { Alert, App, Button, Form, InputNumber, Select, Space, Typography } from 'antd'
 import { listCoaLeaves, type CoaNode } from '../../api/coa'
 import {
   listProduk,
@@ -24,6 +24,7 @@ type FormValues = {
 }
 
 export function PelunasanPage() {
+  const { message } = App.useApp()
   const [form] = Form.useForm<FormValues>()
   const [produkList, setProdukList] = useState<Produk[]>([])
   const [productId, setProductId] = useState<number | null>(null)

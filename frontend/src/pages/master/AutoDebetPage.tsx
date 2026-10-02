@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Form, InputNumber, Select, Typography, message } from 'antd'
+import { App, Button, Form, InputNumber, Select, Typography } from 'antd'
 import { getAutoDebet, updateAutoDebet } from '../../api/parameter'
 import styles from '../setting/SettingPage.module.css'
 
@@ -12,6 +12,7 @@ const MODE_DENDA = [
 ]
 
 export function AutoDebetPage() {
+  const { message } = App.useApp()
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)

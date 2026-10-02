@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Form, Select, Typography, message } from 'antd'
+import { App, Button, Form, Select, Typography } from 'antd'
 import { getJto, updateJto } from '../../api/parameter'
 import styles from '../setting/SettingPage.module.css'
 
@@ -11,6 +11,7 @@ const MODE_JTO = [
 ]
 
 export function JadwalKreditPage() {
+  const { message } = App.useApp()
   const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)

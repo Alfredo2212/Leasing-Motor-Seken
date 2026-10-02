@@ -11,7 +11,7 @@ import {
   Tag,
   Tooltip,
   Typography,
-  message,
+  App,
 } from 'antd'
 import type { MenuProps } from 'antd'
 import {
@@ -137,6 +137,7 @@ function flattenVisible(
 }
 
 export function CoaPage() {
+  const { message } = App.useApp()
   const [nodes, setNodes] = useState<CoaNode[]>([])
   const [loading, setLoading] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)

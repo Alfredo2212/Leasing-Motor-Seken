@@ -8,7 +8,7 @@ import {
   Space,
   Table,
   Typography,
-  message,
+  App,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listCoaLeaves, type CoaNode } from '../../api/coa'
@@ -36,6 +36,7 @@ type PpkaFormValues = {
 }
 
 export function KolektibilitasPage() {
+  const { message } = App.useApp()
   const [kolekRows, setKolekRows] = useState<KolekRow[]>([])
   const [ppka, setPpka] = useState<KolektibilitasPpka | null>(null)
   const [leaves, setLeaves] = useState<CoaNode[]>([])

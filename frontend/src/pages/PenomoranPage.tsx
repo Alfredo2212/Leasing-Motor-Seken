@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Form, Input, Space, message } from 'antd'
+import { Alert, App, Button, Form, Input, Space } from 'antd'
 import { NumberOutlined } from '@ant-design/icons'
 import { getPenomoran, updatePenomoran, type PenomoranSettings } from '../api/penomoran'
 import { SettingPageLayout } from './setting/SettingPageLayout'
@@ -11,6 +11,7 @@ type FormValues = {
 }
 
 export function PenomoranPage() {
+  const { message } = App.useApp()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [data, setData] = useState<PenomoranSettings | null>(null)
