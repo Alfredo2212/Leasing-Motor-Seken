@@ -137,6 +137,10 @@
   overflow: auto;
 }
 
+.tableWrap:focus {
+  outline: none;
+}
+
 .treeTable {
   width: 100%;
   border-collapse: collapse;

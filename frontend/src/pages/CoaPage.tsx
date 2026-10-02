@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   Button,
   Checkbox,
   Dropdown,
   Form,
   Input,
+  Modal,
   Select,
   Space,
   Switch,
@@ -137,7 +138,7 @@ function flattenVisible(
 }
 
 export function CoaPage() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const [nodes, setNodes] = useState<CoaNode[]>([])
   const [loading, setLoading] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -148,6 +149,12 @@ export function CoaPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [form] = Form.useForm()
+  const treeWrapRef = useRef<HTMLDivElement>(null)
+  const [addChildOpen, setAddChildOpen] = useState(false)
+  const [addChildParentId, setAddChildParentId] = useState<number | null>(null)
+  const [addChildParentLabel, setAddChildParentLabel] = useState('')
+  const [addChildSuggestedKode, setAddChildSuggestedKode] = useState('')
+  const [addChildNama, setAddChildNama] = useState('')
 
   const selected = useMemo(
     () => nodes.find((n) => n.id === selectedId) ?? null,
@@ -254,6 +261,14 @@ export function CoaPage() {
     }
   }
 
+  const closeAddChildModal = () => {
+    setAddChildOpen(false)
+    setAddChildParentId(null)
+    setAddChildParentLabel('')
+    setAddChildSuggestedKode('')
+    setAddChildNama('')
+  }
+
   const onAddChild = async () => {
     if (!selected) {
       message.warning('Pilih akun induk terlebih dahulu.')
@@ -270,21 +285,11 @@ export function CoaPage() {
     try {
       setSaving(true)
       const suggest = await suggestChildKode(selected.id)
-      const nama = window.prompt(`Nama anak COA (kode usulan ${suggest.suggestedKode}):`)
-      if (nama == null || nama.trim() === '') {
-        return
-      }
-      const res = await createCoa({
-        parentId: selected.id,
-        kode: suggest.suggestedKode,
-        nama: nama.trim(),
-        keterangan: null,
-        amortisasi: false,
-      })
-      message.success(res.message)
-      setExpanded((prev) => new Set(prev).add(selected.id))
-      await load(true)
-      setSelectedId(res.coa.id)
+      setAddChildParentId(selected.id)
+      setAddChildParentLabel(`${selected.kode} — ${selected.nama}`)
+      setAddChildSuggestedKode(suggest.suggestedKode)
+      setAddChildNama('')
+      setAddChildOpen(true)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal menambah COA')
     } finally {
@@ -292,7 +297,39 @@ export function CoaPage() {
     }
   }
 
-  const onDelete = async () => {
+  const submitAddChild = async () => {
+    const nama = addChildNama.trim()
+    if (!nama) {
+      message.warning('Nama akun wajib diisi.')
+      return Promise.reject()
+    }
+    if (addChildParentId == null || !addChildSuggestedKode) {
+      message.error('Data induk tidak valid. Tutup modal dan coba lagi.')
+      return Promise.reject()
+    }
+    try {
+      setSaving(true)
+      const res = await createCoa({
+        parentId: addChildParentId,
+        kode: addChildSuggestedKode,
+        nama,
+        keterangan: null,
+        amortisasi: false,
+      })
+      message.success(res.message)
+      setExpanded((prev) => new Set(prev).add(addChildParentId))
+      closeAddChildModal()
+      await load(true)
+      setSelectedId(res.coa.id)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menambah COA')
+      return Promise.reject(err)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const onDelete = () => {
     if (!selected) return
     if (selected.rootLocked) {
       message.error('Root COA terkunci dan tidak dapat dihapus.')
@@ -302,18 +339,37 @@ export function CoaPage() {
       message.error('COA sudah pernah dipakai, tidak dapat dihapus')
       return
     }
-    if (!window.confirm(`Hapus COA ${selected.kode} — ${selected.nama}?`)) return
-    try {
-      setSaving(true)
-      const res = await deleteCoa(selected.id)
-      message.success(res.message)
-      setSelectedId(null)
-      await load(false)
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal menghapus COA')
-    } finally {
-      setSaving(false)
-    }
+    const targetId = selected.id
+    const targetLabel = `${selected.kode} — ${selected.nama}`
+    modal.confirm({
+      title: 'Hapus COA?',
+      content: `Hapus COA ${targetLabel}? Tindakan ini tidak dapat dibatalkan.`,
+      okText: 'Hapus',
+      cancelText: 'Batal',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          setSaving(true)
+          const res = await deleteCoa(targetId)
+          message.success(res.message)
+          setSelectedId(null)
+          await load(false)
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal menghapus COA')
+          throw err
+        } finally {
+          setSaving(false)
+        }
+      },
+    })
+  }
+
+  const onTreeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+    const target = e.target as HTMLElement
+    if (target.closest('button, input, textarea, select, a')) return
+    e.preventDefault()
+    void onAddChild()
   }
 
   const exportMenu: MenuProps['items'] = [
@@ -431,7 +487,12 @@ export function CoaPage() {
             </Space.Compact>
           </div>
 
-          <div className={styles.tableWrap}>
+          <div
+            ref={treeWrapRef}
+            className={styles.tableWrap}
+            tabIndex={0}
+            onKeyDown={onTreeKeyDown}
+          >
             <table className={styles.treeTable}>
               <thead>
                 <tr>
@@ -454,7 +515,10 @@ export function CoaPage() {
                       ]
                         .filter(Boolean)
                         .join(' ')}
-                      onClick={() => setSelectedId(node.id)}
+                      onClick={() => {
+                        setSelectedId(node.id)
+                        treeWrapRef.current?.focus()
+                      }}
                     >
                       <td>
                         <div className={styles.kodeCell} style={{ paddingLeft: depth * 18 }}>
@@ -610,7 +674,7 @@ export function CoaPage() {
                     <Button
                       danger
                       icon={<DeleteOutlined />}
-                      onClick={() => void onDelete()}
+                      onClick={() => onDelete()}
                       disabled={selected.rootLocked || selected.usedFlag}
                       loading={saving}
                     >
@@ -644,6 +708,45 @@ export function CoaPage() {
           )}
         </aside>
       </div>
+
+      <Modal
+        title="Tambah Akun Anak"
+        open={addChildOpen}
+        onOk={() => submitAddChild()}
+        onCancel={closeAddChildModal}
+        okText="Tambah"
+        cancelText="Batal"
+        confirmLoading={saving}
+        destroyOnClose
+        afterOpenChange={(open) => {
+          if (!open) closeAddChildModal()
+        }}
+      >
+        <div style={{ marginBottom: 12 }}>
+          <Text type="secondary">Induk</Text>
+          <div>{addChildParentLabel || '—'}</div>
+        </div>
+        <div style={{ marginBottom: 12 }}>
+          <Text type="secondary">Kode usulan</Text>
+          <div>
+            <Text strong>{addChildSuggestedKode || '—'}</Text>
+          </div>
+        </div>
+        <div>
+          <Text type="secondary">Nama akun</Text>
+          <Input
+            autoFocus
+            style={{ marginTop: 4 }}
+            placeholder="Masukkan nama akun anak"
+            value={addChildNama}
+            onChange={(e) => setAddChildNama(e.target.value)}
+            onPressEnter={() => {
+              void submitAddChild().catch(() => undefined)
+            }}
+            maxLength={128}
+          />
+        </div>
+      </Modal>
     </div>
   )
 }
