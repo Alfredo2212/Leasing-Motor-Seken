@@ -423,3 +423,125 @@
     width: 100%;
   }
 }
+
+.chatSection {
+  background: #fff;
+  border: 1px solid var(--mk-border);
+  border-radius: 14px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.chatHeadLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chatPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chatList {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.chatLoading {
+  display: flex;
+  justify-content: center;
+  padding: 36px 0;
+}
+
+.chatEmpty {
+  margin: 0;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mk-text-secondary);
+  line-height: 1.45;
+}
+
+.chatBubble {
+  align-self: flex-start;
+  max-width: min(520px, 92%);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--mk-border);
+}
+
+.chatBubbleMine {
+  align-self: flex-end;
+  background: #eff6ff;
+  border-color: rgba(25, 103, 210, 0.22);
+}
+
+.chatBubbleMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.chatBubbleMeta strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mk-text);
+}
+
+.chatBubbleMeta span {
+  font-size: 11px;
+  color: var(--mk-text-secondary);
+  white-space: nowrap;
+}
+
+.chatBubbleBody {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mk-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chatBubbleActions {
+  margin-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.chatComposer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.chatHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mk-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .chatComposer {
+    grid-template-columns: 1fr;
+  }
+
+  .chatComposer > button {
+    width: 100%;
+  }
+}
+

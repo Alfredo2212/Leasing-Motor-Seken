@@ -21,6 +21,7 @@ import {
   type CalendarMeta,
 } from '../api/notes'
 import { useAuth } from '../auth/AuthContext'
+import { DashboardChatPanel } from '../components/dashboard/DashboardChatPanel'
 import styles from './DashboardPage.module.css'
 
 dayjs.locale('id')
@@ -574,7 +575,7 @@ export function DashboardPage() {
       </section>
 
       {/* Slot D — Phase 4: common chatbox */}
-      <div data-dashboard-slot="D" hidden aria-hidden="true" />
+      {user?.id != null ? <DashboardChatPanel currentUserId={user.id} /> : null}
     </div>
   )
 }
