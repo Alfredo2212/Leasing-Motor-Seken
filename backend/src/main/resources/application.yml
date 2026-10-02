@@ -43,6 +43,8 @@ management:
 
 # Path upload lokal (lihat .env.example) — pisah nasabah vs agunan vs avatar vs audit
 # Audit log memakai tanggal lokal JVM (hibernate.jdbc.time_zone = Asia/Jakarta).
+# Log Backend (logback-spring.xml) juga membaca FILE_STORAGE_PATH_AUDIT langsung dari env
+# (default ./data/audit) karena Logback start sebelum Spring resolve property ini.
 app:
   file-storage-path-nasabah: ${FILE_STORAGE_PATH_NASABAH:./data/uploads/nasabah}
   file-storage-path-agunan: ${FILE_STORAGE_PATH_AGUNAN:./data/uploads/agunan}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Audit / Log Backend: full application stream → {FILE_STORAGE_PATH_AUDIT}/backend/yyyy-MM-dd.txt
+
+  Path dibaca langsung dari env/system property (Logback start sebelum Spring resolve
+  application.yml). Default sama dengan app.file-storage-path-audit: ./data/audit
+  Tanggal file = zona default JVM (selaras LocalDate.now() di AuditLogFileService).
+  Appender kustom (bukan RollingFileAppender %d) agar path absolut Windows (C:/...) aman.
+  Tidak ada penghapusan file otomatis.
+-->
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+  <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+  <property name="AUDIT_BASE" value="${FILE_STORAGE_PATH_AUDIT:-./data/audit}"/>
+
+  <appender name="AUDIT_BACKEND" class="com.motokredit.audit.logging.DailyAuditBackendAppender">
+    <auditBase>${AUDIT_BASE}</auditBase>
+    <encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+      <charset>UTF-8</charset>
+      <layout class="com.motokredit.audit.logging.MaskingPatternLayout">
+        <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} | level=%level | logger=%logger | msg=%msg%n%ex</pattern>
+      </layout>
+    </encoder>
+  </appender>
+
+  <!-- Root: full stream seperti default Boot (INFO+), console + file audit backend. -->
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+    <appender-ref ref="AUDIT_BACKEND"/>
+  </root>
+</configuration>

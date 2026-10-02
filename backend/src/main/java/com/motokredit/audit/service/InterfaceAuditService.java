@@ -75,7 +75,8 @@ public class InterfaceAuditService {
     auditLogFileService.appendLine(AuditLogKind.INTERFACE, line);
   }
 
-  static String maskSensitive(String value) {
+  /** Best-effort masking untuk detail UI / baris log backend. */
+  public static String maskSensitive(String value) {
     if (value == null || value.isEmpty()) {
       return value == null ? "" : value;
     }
