@@ -5,9 +5,13 @@ import { onSessionExpired } from './sessionExpiry'
 type AuthContextValue = {
   user: UserMe | null
   loading: boolean
+  /** Bump after avatar upload so header/dashboard refetch the image. */
+  avatarRevision: number
   login: (username: string, password: string) => Promise<{ message: string; user: UserMe }>
   logout: () => Promise<string>
   refresh: () => Promise<void>
+  /** Apply a fresh UserMe from a mutation response and optionally bust avatar cache. */
+  applyUser: (next: UserMe, options?: { avatarChanged?: boolean }) => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -15,10 +19,18 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserMe | null>(null)
   const [loading, setLoading] = useState(true)
+  const [avatarRevision, setAvatarRevision] = useState(0)
 
   const refresh = useCallback(async () => {
     const me = await fetchMe()
     setUser(me)
+  }, [])
+
+  const applyUser = useCallback((next: UserMe, options?: { avatarChanged?: boolean }) => {
+    setUser(next)
+    if (options?.avatarChanged) {
+      setAvatarRevision((v) => v + 1)
+    }
   }, [])
 
   useEffect(() => {
@@ -63,8 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ user, loading, login, logout, refresh }),
-    [user, loading, login, logout, refresh],
+    () => ({ user, loading, avatarRevision, login, logout, refresh, applyUser }),
+    [user, loading, avatarRevision, login, logout, refresh, applyUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

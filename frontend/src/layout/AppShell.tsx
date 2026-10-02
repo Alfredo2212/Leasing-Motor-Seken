@@ -18,11 +18,12 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Badge, Dropdown, Input, Layout, Menu, message, theme } from 'antd'
+import { Avatar, Badge, Button, Dropdown, Input, Layout, Menu, Modal, Upload, message, theme } from 'antd'
 import type { MenuProps } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { meAvatarUrl, uploadOwnAvatar } from '../api/auth'
 import { InterfaceAuditTracker } from '../audit/InterfaceAuditTracker'
 import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub, canAccessAuditHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
@@ -321,7 +322,7 @@ export function AppShell() {
 }
 
 function AppShellInner() {
-  const { user, logout } = useAuth()
+  const { user, logout, avatarRevision, applyUser } = useAuth()
   const { dayStatus } = useBusinessDay()
   const navigate = useNavigate()
   const location = useLocation()
@@ -329,6 +330,8 @@ function AppShellInner() {
     token: { colorBgContainer },
   } = theme.useToken()
   const [collapsed, setCollapsed] = useState(false)
+  const [photoModalOpen, setPhotoModalOpen] = useState(false)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
 
   const primaryItems = useMemo(
     () =>
@@ -449,10 +452,13 @@ function AppShellInner() {
   }, [collapsed, routeOpenKeys])
 
   const displayName = user?.fullName?.trim() || user?.username || 'Pengguna'
-  const roleLabel = user?.sa ? 'Super Admin' : 'Pengguna'
+  const roleLabel =
+    user?.roleLabel?.trim() || (user?.sa ? 'Super Admin' : 'Pengguna')
   const lastLoginLabel = user?.lastLoginAt
     ? dayjs(user.lastLoginAt).format('DD/MM/YYYY HH:mm')
     : null
+  const headerAvatarSrc =
+    user?.hasAvatar ? meAvatarUrl(avatarRevision) : undefined
 
   const onMenuClick: MenuProps['onClick'] = ({ key }) => {
     if (key.startsWith('/')) {
@@ -475,6 +481,20 @@ function AppShellInner() {
     message.info(`${label} — segera hadir.`)
   }
 
+  const onUploadHeaderPhoto = async (file: File) => {
+    setUploadingPhoto(true)
+    try {
+      const result = await uploadOwnAvatar(file)
+      applyUser(result.user, { avatarChanged: true })
+      message.success(result.message)
+      setPhotoModalOpen(false)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mengunggah foto profil')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
   const profileMenu: MenuProps['items'] = [
     {
       key: 'password',
@@ -486,7 +506,7 @@ function AppShellInner() {
       key: 'photo',
       icon: <CameraOutlined />,
       label: 'Ganti foto',
-      onClick: () => onStub('Ganti foto profil'),
+      onClick: () => setPhotoModalOpen(true),
     },
     { type: 'divider' },
     {
@@ -608,7 +628,12 @@ function AppShellInner() {
 
             <Dropdown menu={{ items: profileMenu }} placement="bottomRight" trigger={['click']}>
               <button type="button" className={styles.profileBtn} aria-label="Menu profil">
-                <Avatar size={36} icon={<UserOutlined />} style={{ background: 'var(--mk-primary)' }} />
+                <Avatar
+                  size={36}
+                  src={headerAvatarSrc}
+                  icon={!headerAvatarSrc ? <UserOutlined /> : undefined}
+                  style={{ background: 'var(--mk-primary)' }}
+                />
                 <span className={styles.profileMeta}>
                   <span className={styles.profileName}>{displayName}</span>
                   <span className={styles.profileRole}>{roleLabel}</span>
@@ -621,6 +646,36 @@ function AppShellInner() {
             </Dropdown>
           </div>
         </Header>
+
+        <Modal
+          title="Ganti foto profil"
+          open={photoModalOpen}
+          onCancel={() => setPhotoModalOpen(false)}
+          footer={null}
+          destroyOnHidden
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16, padding: '8px 0 4px' }}>
+            <Avatar
+              size={96}
+              src={headerAvatarSrc}
+              icon={!headerAvatarSrc ? <UserOutlined /> : undefined}
+              style={{ background: 'var(--mk-primary)' }}
+            />
+            <Upload
+              accept="image/jpeg,image/png,image/jpg"
+              maxCount={1}
+              showUploadList={false}
+              beforeUpload={(file) => {
+                void onUploadHeaderPhoto(file)
+                return false
+              }}
+            >
+              <Button type="primary" loading={uploadingPhoto} icon={<CameraOutlined />}>
+                Pilih foto (JPG/PNG, maks. 2MB)
+              </Button>
+            </Upload>
+          </div>
+        </Modal>
 
         <Content className={styles.content}>
           <div className={styles.contentInner}>

@@ -11,6 +11,7 @@ import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.password.PasswordCredentialService;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.session.UserSessionTracker;
+import com.motokredit.auth.web.dto.UpdateOwnProfileRequest;
 import com.motokredit.common.web.ApiException;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -196,6 +197,27 @@ public class UserAdminService {
       avatarStorageService.deleteAvatarFile(oldPath);
     }
     return toDetail(saved);
+  }
+
+  /**
+   * Self-service profile update. Does not allow username, SA, menus, hak, limits,
+   * accountStatus, roleLabel, or access window changes.
+   */
+  @Transactional
+  public UserAccount updateOwnProfile(Long userId, UpdateOwnProfileRequest request) {
+    UserAccount user = findUser(userId);
+    String nik = blankToNull(request.nik());
+    if (nik != null) {
+      ensureNikUnique(nik, userId);
+    }
+    user.setFullName(request.fullName().trim());
+    user.setNik(nik);
+    user.setEmail(blankToNull(request.email()));
+    user.setPhone(blankToNull(request.phone()));
+    user.setJabatan(blankToNull(request.jabatan()));
+    user.setDepartemen(blankToNull(request.departemen()));
+    user.touchUpdatedAt();
+    return userAccountRepository.save(user);
   }
 
   @Transactional

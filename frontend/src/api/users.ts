@@ -213,5 +213,16 @@ export function asUserMe(detail: UserDetail): UserMe {
     menus: detail.menus,
     hakOtorisasi: detail.hakOtorisasi,
     limits: detail.limits,
+    nik: detail.nik,
+    email: detail.email,
+    phone: detail.phone,
+    jabatan: detail.jabatan,
+    departemen: detail.departemen,
+    roleLabel: detail.roleLabel,
+    accountStatus: detail.accountStatus,
+    accessStartAt: detail.accessStartAt,
+    accessEndAt: detail.accessEndAt,
+    lastLoginAt: detail.lastLoginAt,
+    hasAvatar: detail.hasAvatar,
   }
 }

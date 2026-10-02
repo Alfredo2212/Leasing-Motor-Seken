@@ -3,6 +3,8 @@ package com.motokredit.auth.web;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.access.service.UserAdminService;
+import com.motokredit.access.service.UserAvatarStorageService;
+import com.motokredit.access.web.dto.UserDetailResponse;
 import com.motokredit.auth.audit.SecurityAuditEventTypes;
 import com.motokredit.auth.audit.SecurityAuditService;
 import com.motokredit.auth.domain.UserAccount;
@@ -17,6 +19,7 @@ import com.motokredit.auth.web.dto.AuthResponse;
 import com.motokredit.auth.web.dto.ChangePasswordRequest;
 import com.motokredit.auth.web.dto.LoginRequest;
 import com.motokredit.auth.web.dto.MessageResponse;
+import com.motokredit.auth.web.dto.UpdateOwnProfileRequest;
 import com.motokredit.auth.web.dto.UserResponse;
 import com.motokredit.common.web.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,7 +27,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -38,10 +43,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api")
@@ -52,6 +60,7 @@ public class AuthController {
   private final MenuAccessService menuAccessService;
   private final HakLimitService hakLimitService;
   private final UserAdminService userAdminService;
+  private final UserAvatarStorageService avatarStorageService;
   private final UserAccountRepository userAccountRepository;
   private final PasswordCredentialService passwordCredentialService;
   private final PasswordAuthGuard passwordAuthGuard;
@@ -66,6 +75,7 @@ public class AuthController {
       MenuAccessService menuAccessService,
       HakLimitService hakLimitService,
       UserAdminService userAdminService,
+      UserAvatarStorageService avatarStorageService,
       UserAccountRepository userAccountRepository,
       PasswordCredentialService passwordCredentialService,
       PasswordAuthGuard passwordAuthGuard,
@@ -78,6 +88,7 @@ public class AuthController {
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
     this.userAdminService = userAdminService;
+    this.avatarStorageService = avatarStorageService;
     this.userAccountRepository = userAccountRepository;
     this.passwordCredentialService = passwordCredentialService;
     this.passwordAuthGuard = passwordAuthGuard;
@@ -180,6 +191,48 @@ public class AuthController {
     return ResponseEntity.ok(toUserResponse(user));
   }
 
+  @PatchMapping("/me/profile")
+  public ResponseEntity<?> updateOwnProfile(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody UpdateOwnProfileRequest request) {
+    if (principal == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(new MessageResponse("Belum login atau sesi berakhir"));
+    }
+    UserAccount saved = userAdminService.updateOwnProfile(principal.getUser().getId(), request);
+    return ResponseEntity.ok(new AuthResponse("Profil berhasil diperbarui", toUserResponse(saved)));
+  }
+
+  @PostMapping("/me/avatar")
+  public ResponseEntity<?> uploadOwnAvatar(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestPart("avatar") MultipartFile avatar) {
+    if (principal == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+          .body(new MessageResponse("Belum login atau sesi berakhir"));
+    }
+    UserDetailResponse updated =
+        userAdminService.uploadAvatar(principal.getUser().getId(), avatar);
+    UserAccount user = reloadUser(updated.id());
+    return ResponseEntity.ok(new AuthResponse("Foto profil berhasil diunggah", toUserResponse(user)));
+  }
+
+  @GetMapping("/me/avatar")
+  public ResponseEntity<Resource> getOwnAvatar(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    if (principal == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    String avatarPath = userAdminService.getAvatarPath(principal.getUser().getId());
+    if (avatarPath == null || avatarPath.isBlank()) {
+      return ResponseEntity.notFound().build();
+    }
+    Resource resource = avatarStorageService.loadAvatar(avatarPath);
+    return ResponseEntity.ok()
+        .contentType(MediaType.IMAGE_JPEG)
+        .body(resource);
+  }
+
   private void enforceAccessWindow(UserAccount user) {
     LocalDate today = LocalDate.now();
     if (user.getAccessStartAt() != null && today.isBefore(user.getAccessStartAt())) {
@@ -213,6 +266,16 @@ public class AuthController {
         securitySettingService.getSessionIdleMinutes(),
         menuAccessService.resolveMenus(user),
         hakLimitService.resolveHak(user),
-        hakLimitService.resolveLimits(user.getId()));
+        hakLimitService.resolveLimits(user.getId()),
+        user.getNik(),
+        user.getEmail(),
+        user.getPhone(),
+        user.getJabatan(),
+        user.getDepartemen(),
+        user.getRoleLabel(),
+        user.getAccountStatus() == null ? null : user.getAccountStatus().name(),
+        user.getAccessStartAt(),
+        user.getAccessEndAt(),
+        user.getAvatarPath() != null && !user.getAvatarPath().isBlank());
   }
 }

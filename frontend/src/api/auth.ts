@@ -12,6 +12,8 @@ export type UserLimits = {
   limitReversal: number | null
 }
 
+export type AccountStatusMe = 'ACTIVE' | 'INACTIVE' | 'LOCKED'
+
 export type UserMe = {
   id: number
   username: string
@@ -26,6 +28,25 @@ export type UserMe = {
   menus?: string[]
   hakOtorisasi?: string[]
   limits?: UserLimits
+  nik?: string | null
+  email?: string | null
+  phone?: string | null
+  jabatan?: string | null
+  departemen?: string | null
+  roleLabel?: string | null
+  accountStatus?: AccountStatusMe | string | null
+  accessStartAt?: string | null
+  accessEndAt?: string | null
+  hasAvatar?: boolean
+}
+
+export type OwnProfilePayload = {
+  fullName: string
+  nik?: string | null
+  email?: string | null
+  phone?: string | null
+  jabatan?: string | null
+  departemen?: string | null
 }
 
 type MessageBody = {
@@ -41,6 +62,50 @@ export async function fetchMe(): Promise<UserMe | null> {
     return null
   }
   return readJsonOrThrow<UserMe>(response, 'Gagal memeriksa sesi')
+}
+
+export async function updateOwnProfile(
+  payload: OwnProfilePayload,
+): Promise<{ message: string; user: UserMe }> {
+  const response = await fetch('/api/me/profile', {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await readJsonOrThrow<{ message?: string; user?: UserMe }>(
+    response,
+    'Gagal memperbarui profil',
+  )
+  if (!body.user) {
+    throw new Error('Respons profil tidak valid')
+  }
+  return { message: body.message ?? 'Profil berhasil diperbarui', user: body.user }
+}
+
+export async function uploadOwnAvatar(
+  file: File,
+): Promise<{ message: string; user: UserMe }> {
+  const form = new FormData()
+  form.append('avatar', file)
+  const response = await fetch('/api/me/avatar', {
+    method: 'POST',
+    credentials: 'include',
+    body: form,
+  })
+  const body = await readJsonOrThrow<{ message?: string; user?: UserMe }>(
+    response,
+    'Gagal mengunggah foto profil',
+  )
+  if (!body.user) {
+    throw new Error('Respons unggah foto tidak valid')
+  }
+  return { message: body.message ?? 'Foto profil berhasil diunggah', user: body.user }
+}
+
+export function meAvatarUrl(cacheBust?: number): string {
+  const qs = cacheBust != null ? `?t=${cacheBust}` : ''
+  return `/api/me/avatar${qs}`
 }
 
 export async function login(

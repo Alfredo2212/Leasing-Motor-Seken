@@ -181,7 +181,11 @@ public class UserAdminController {
   public ResponseEntity<Resource> getAvatar(
       @AuthenticationPrincipal AppUserDetails principal,
       @PathVariable Long id) {
-    menuAccessService.requireUserAdmin(principal.getUser());
+    // Self may load own avatar without admin menu; admins may load any.
+    boolean self = principal.getUser().getId().equals(id);
+    if (!self) {
+      menuAccessService.requireUserAdmin(principal.getUser());
+    }
     String avatarPath = userAdminService.getAvatarPath(id);
     if (avatarPath == null || avatarPath.isBlank()) {
       return ResponseEntity.notFound().build();
