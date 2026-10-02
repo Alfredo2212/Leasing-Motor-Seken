@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { message } from 'antd'
+import { App } from 'antd'
 import {
   canAccessMasterHub,
   canAccessOtorisasiHub,
@@ -43,8 +43,11 @@ function isHubMenuCode(code: string): code is HubMenuCode {
 /**
  * Guard route berdasarkan menu aktif user.
  * URL tanpa hak → pesan ID + redirect Dashboard.
+ *
+ * Uses App.useApp() — RequireMenu is rendered inside <AntApp> (main.tsx → App.tsx).
  */
 export function RequireMenu({ children }: { children: ReactNode }) {
+  const { message } = App.useApp()
   const { user } = useAuth()
   const location = useLocation()
 
@@ -79,7 +82,7 @@ export function RequireMenu({ children }: { children: ReactNode }) {
         MENU_CATALOG.find((m) => m.code === menuCode)?.label ?? menuCode
       }`,
     )
-  }, [user, menuCode, allowed, location.pathname])
+  }, [user, menuCode, allowed, location.pathname, message])
 
   if (!allowed) {
     return <Navigate to="/" replace />

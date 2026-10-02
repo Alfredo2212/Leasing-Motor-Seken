@@ -1,4 +1,4 @@
-import { message } from 'antd'
+import { App } from 'antd'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchMe } from '../api/auth'
@@ -15,8 +15,11 @@ import {
  * Inside BrowserRouter: redirect ke /login saat sesi berakhir (401 / idle),
  * redirect ke /ganti-password saat must-change/expired terdeteksi,
  * dan pantau /api/me saat tab fokus kembali.
+ *
+ * Uses App.useApp() — SessionGuards is rendered inside <AntApp> (main.tsx → App.tsx).
  */
 export function SessionGuards() {
+  const { message } = App.useApp()
   const { user, refresh } = useAuth()
   const navigate = useNavigate()
 
@@ -27,7 +30,7 @@ export function SessionGuards() {
       }
       navigate('/login', { replace: true })
     })
-  }, [navigate])
+  }, [navigate, message])
 
   useEffect(() => {
     return onMustChangePassword((msg) => {
@@ -43,7 +46,7 @@ export function SessionGuards() {
         navigate('/ganti-password', { replace: true })
       })()
     })
-  }, [navigate, refresh])
+  }, [navigate, refresh, message])
 
   useEffect(() => {
     if (!user) {

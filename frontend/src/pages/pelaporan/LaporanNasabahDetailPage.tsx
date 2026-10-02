@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Alert,
+  App,
   Button,
   DatePicker,
   Dropdown,
@@ -12,7 +13,6 @@ import {
   Table,
   Tag,
   Typography,
-  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
@@ -84,6 +84,7 @@ function classifyLoadError(msg: string): { type: 'warning' | 'error'; title: str
 }
 
 export function LaporanNasabahDetailPage() {
+  const { message } = App.useApp()
   const { debiturId: rawId } = useParams()
   const navigate = useNavigate()
   const debiturId = Number(rawId)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Modal, Space, Table, Tag, Typography, message } from 'antd'
+import { App, Button, Modal, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -44,6 +44,7 @@ function statusColor(status: string) {
 }
 
 export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
+  const { message } = App.useApp()
   const navigate = useNavigate()
   const [rows, setRows] = useState<OtorisasiListItem[]>([])
   const [loading, setLoading] = useState(false)

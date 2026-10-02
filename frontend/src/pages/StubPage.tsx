@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Typography, message } from 'antd'
+import { App, Typography } from 'antd'
 import { useNavigate, useParams } from 'react-router-dom'
 import { menuCodeForPath } from '../access/menuCatalog'
 import { checkStubAccess } from '../api/users'
@@ -7,6 +7,7 @@ import { checkStubAccess } from '../api/users'
 const { Title, Paragraph } = Typography
 
 export function StubPage() {
+  const { message } = App.useApp()
   const { name } = useParams()
   const navigate = useNavigate()
   const [ready, setReady] = useState(false)
@@ -33,7 +34,7 @@ export function StubPage() {
     return () => {
       cancelled = true
     }
-  }, [menuCode, navigate])
+  }, [menuCode, navigate, message])
 
   if (!ready) {
     return <Paragraph type="secondary">Memeriksa akses menu…</Paragraph>

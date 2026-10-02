@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   Alert,
+  App,
   Button,
   Dropdown,
   Modal,
@@ -9,7 +10,6 @@ import {
   Spin,
   Tag,
   Typography,
-  message,
 } from 'antd'
 import type { MenuProps } from 'antd'
 import {
@@ -91,6 +91,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function LaporanAgunanDetailPage() {
+  const { message } = App.useApp()
   const { agunanId: rawId } = useParams()
   const navigate = useNavigate()
   const agunanId = Number(rawId)

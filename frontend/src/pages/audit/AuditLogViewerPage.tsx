@@ -1,5 +1,5 @@
 import { DownloadOutlined, FileSearchOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, DatePicker, Empty, Input, Space, Spin, message } from 'antd'
+import { Alert, App, Button, DatePicker, Empty, Input, Space, Spin } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -37,6 +37,7 @@ type AuditLogViewerPageProps = {
 }
 
 export function AuditLogViewerPage({ kind }: AuditLogViewerPageProps) {
+  const { message } = App.useApp()
   const meta = KIND_META[kind]
   const [date, setDate] = useState<Dayjs>(() => dayjs())
   const [loading, setLoading] = useState(false)
@@ -59,7 +60,7 @@ export function AuditLogViewerPage({ kind }: AuditLogViewerPageProps) {
         setLoading(false)
       }
     },
-    [kind],
+    [kind, message],
   )
 
   useEffect(() => {
