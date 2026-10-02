@@ -1,8 +1,5 @@
 import type { UserMe } from './auth'
-
-type MessageBody = {
-  message?: string
-}
+import { readJsonOrThrow } from './http'
 
 export type AccountStatus = 'ACTIVE' | 'INACTIVE' | 'LOCKED'
 
@@ -67,25 +64,13 @@ export type MenuCatalogItem = {
   label: string
 }
 
-async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
-  try {
-    return await response.json()
-  } catch {
-    return {}
-  }
-}
-
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Permintaan gagal')
-  }
-  return body as T
+  return readJsonOrThrow<T>(response, 'Permintaan gagal')
 }
 
 function buildQuery(filters?: UserListFilters): string {
@@ -99,11 +84,7 @@ function buildQuery(filters?: UserListFilters): string {
 
 export async function listUsers(filters?: UserListFilters): Promise<UserDetail[]> {
   const response = await fetch(`/api/users${buildQuery(filters)}`, { credentials: 'include' })
-  if (!response.ok) {
-    const body = await parseJsonSafe(response)
-    throw new Error((body.message as string) ?? 'Gagal memuat pengguna')
-  }
-  return (await response.json()) as UserDetail[]
+  return readJsonOrThrow<UserDetail[]>(response, 'Gagal memuat pengguna')
 }
 
 export async function getUser(id: number): Promise<UserDetail> {
@@ -153,11 +134,7 @@ export async function uploadUserAvatar(
     credentials: 'include',
     body: form,
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal mengunggah foto profil')
-  }
-  return body as { message: string; user: UserDetail }
+  return readJsonOrThrow(response, 'Gagal mengunggah foto profil')
 }
 
 export function userAvatarUrl(id: number, cacheBust?: number): string {
@@ -173,8 +150,8 @@ export async function exportUsers(format: 'xlsx' | 'pdf', filters?: UserListFilt
   if (filters?.status && filters.status !== 'ALL') params.set('status', filters.status)
   const response = await fetch(`/api/users/export?${params.toString()}`, { credentials: 'include' })
   if (!response.ok) {
-    const body = await parseJsonSafe(response)
-    throw new Error((body.message as string) ?? 'Gagal mengekspor data pengguna')
+    // Throws after 401/must-change handling; never returns on error.
+    await readJsonOrThrow(response, 'Gagal mengekspor data pengguna')
   }
   return response.blob()
 }
@@ -211,30 +188,19 @@ export async function updateUserLimits(
 
 export async function fetchMenuCatalog(): Promise<MenuCatalogItem[]> {
   const response = await fetch('/api/menus/catalog', { credentials: 'include' })
-  if (!response.ok) {
-    const body = await parseJsonSafe(response)
-    throw new Error((body.message as string) ?? 'Gagal memuat katalog menu')
-  }
-  return (await response.json()) as MenuCatalogItem[]
+  return readJsonOrThrow(response, 'Gagal memuat katalog menu')
 }
 
 export async function fetchHakCatalog(): Promise<MenuCatalogItem[]> {
   const response = await fetch('/api/hak-otorisasi/catalog', { credentials: 'include' })
-  if (!response.ok) {
-    const body = await parseJsonSafe(response)
-    throw new Error((body.message as string) ?? 'Gagal memuat katalog HAK')
-  }
-  return (await response.json()) as MenuCatalogItem[]
+  return readJsonOrThrow(response, 'Gagal memuat katalog HAK')
 }
 
 export async function checkStubAccess(menuCode: string): Promise<void> {
   const response = await fetch(`/api/stubs/${encodeURIComponent(menuCode)}`, {
     credentials: 'include',
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Akses menu ditolak')
-  }
+  await readJsonOrThrow(response, 'Akses menu ditolak')
 }
 
 export function asUserMe(detail: UserDetail): UserMe {

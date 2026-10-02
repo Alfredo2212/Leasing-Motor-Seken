@@ -73,6 +73,11 @@ public class PasswordCredentialService {
     return (int) Math.max(0, left);
   }
 
+  /**
+   * Self-service password change. Enforces policy (so plain username fails unless it
+   * already meets complexity). Temp username-password is only set via
+   * {@link #applyTemporaryUsernamePassword} (create / reset / unlock / auto-lock).
+   */
   @Transactional
   public UserAccount changeOwnPassword(UserAccount actor, String oldPassword, String newPassword) {
     UserAccount user = userAccountRepository.findById(actor.getId())
@@ -84,15 +89,20 @@ public class PasswordCredentialService {
     if (newPassword == null || newPassword.isBlank()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Password baru wajib diisi");
     }
+    String trimmedNew = newPassword.trim();
+    if (trimmedNew.isEmpty()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Password baru wajib diisi");
+    }
     if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Password lama tidak sesuai");
     }
-    if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+    if (passwordEncoder.matches(trimmedNew, user.getPasswordHash())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Password baru tidak boleh sama dengan password saat ini");
     }
-    PasswordPolicy.requireValid(newPassword);
+    // Rejects username-as-password when username fails complexity (typical case).
+    PasswordPolicy.requireValid(trimmedNew);
 
-    user.setPasswordHash(passwordEncoder.encode(newPassword));
+    user.setPasswordHash(passwordEncoder.encode(trimmedNew));
     user.setMustChangePassword(false);
     user.setPasswordChangedAt(Instant.now());
     user.setFailedPasswordCount(0);

@@ -4,14 +4,20 @@ import { useNavigate } from 'react-router-dom'
 import { fetchMe } from '../api/auth'
 import { useAuth } from './AuthContext'
 import { IdleSessionTracker } from './IdleSessionTracker'
-import { notifySessionExpired, onSessionExpired } from './sessionExpiry'
+import { requiresPasswordChange } from './passwordGate'
+import {
+  notifySessionExpired,
+  onMustChangePassword,
+  onSessionExpired,
+} from './sessionExpiry'
 
 /**
  * Inside BrowserRouter: redirect ke /login saat sesi berakhir (401 / idle),
+ * redirect ke /ganti-password saat must-change/expired terdeteksi,
  * dan pantau /api/me saat tab fokus kembali.
  */
 export function SessionGuards() {
-  const { user } = useAuth()
+  const { user, refresh } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -24,6 +30,22 @@ export function SessionGuards() {
   }, [navigate])
 
   useEffect(() => {
+    return onMustChangePassword((msg) => {
+      if (msg) {
+        message.warning(msg)
+      }
+      void (async () => {
+        try {
+          await refresh()
+        } catch {
+          // ignore — still force gate screen
+        }
+        navigate('/ganti-password', { replace: true })
+      })()
+    })
+  }, [navigate, refresh])
+
+  useEffect(() => {
     if (!user) {
       return
     }
@@ -33,6 +55,13 @@ export function SessionGuards() {
         const me = await fetchMe()
         if (!me) {
           notifySessionExpired('Belum login atau sesi berakhir')
+          return
+        }
+        if (requiresPasswordChange(me)) {
+          await refresh()
+          if (window.location.pathname !== '/ganti-password') {
+            navigate('/ganti-password', { replace: true })
+          }
         }
       } catch {
         // ignore transient errors
@@ -60,7 +89,7 @@ export function SessionGuards() {
       document.removeEventListener('visibilitychange', onVisibility)
       window.clearInterval(intervalId)
     }
-  }, [user])
+  }, [user, navigate, refresh])
 
   return user ? <IdleSessionTracker /> : null
 }

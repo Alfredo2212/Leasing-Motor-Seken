@@ -61,6 +61,16 @@ export function SessionIdlePage() {
               min: 1,
               message: 'Waktu Session Autokick harus lebih dari 0 menit',
             },
+            {
+              validator: async (_, value) => {
+                if (value === null || value === undefined || value === '') {
+                  throw new Error('Waktu Session Autokick wajib diisi')
+                }
+                if (typeof value !== 'number' || !Number.isFinite(value) || value < 1) {
+                  throw new Error('Waktu Session Autokick harus lebih dari 0 menit')
+                }
+              },
+            },
           ]}
           extra="Dalam menit. Contoh: 15"
         >

@@ -66,7 +66,10 @@ public class PasswordAuthGuard {
       return;
     }
 
-    boolean lockedNow = recordFailure(user, "Verifikasi password gagal");
+    boolean lockedNow = recordFailure(
+        user,
+        SecurityAuditEventTypes.PASSWORD_VERIFY_FAIL,
+        "Verifikasi password gagal");
     if (lockedNow) {
       throw new ApiException(HttpStatus.UNAUTHORIZED, MSG_ACCOUNT_LOCKED);
     }
@@ -86,12 +89,23 @@ public class PasswordAuthGuard {
   }
 
   /**
-   * Increment shared fail counter. At 5 fails, lock non-SA accounts (full lock package).
+   * Increment shared fail counter (login path). At 5 fails, lock non-SA accounts.
    *
    * @return true if account was locked by this call
    */
   @Transactional
   public boolean recordFailure(UserAccount subject, String detail) {
+    return recordFailure(subject, SecurityAuditEventTypes.LOGIN_FAIL, detail);
+  }
+
+  /**
+   * Increment shared fail counter. At 5 fails, lock non-SA accounts (full lock package).
+   * SA accounts never receive LOCKED status (counter may still rise).
+   *
+   * @return true if account was locked by this call
+   */
+  @Transactional
+  public boolean recordFailure(UserAccount subject, String eventType, String detail) {
     UserAccount user = userAccountRepository.findById(subject.getId())
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User tidak ditemukan"));
 
@@ -100,7 +114,9 @@ public class PasswordAuthGuard {
     userAccountRepository.save(user);
 
     securityAuditService.record(
-        SecurityAuditEventTypes.LOGIN_FAIL,
+        eventType == null || eventType.isBlank()
+            ? SecurityAuditEventTypes.LOGIN_FAIL
+            : eventType,
         user,
         null,
         detail == null ? "Password salah" : detail);

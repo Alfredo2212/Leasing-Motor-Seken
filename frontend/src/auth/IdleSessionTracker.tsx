@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { getSessionIdle } from '../api/security'
 import { useAuth } from './AuthContext'
+import { requiresPasswordChange } from './passwordGate'
 import { notifySessionExpired } from './sessionExpiry'
 
 const DEFAULT_IDLE_MINUTES = 15
@@ -36,16 +37,20 @@ export function IdleSessionTracker() {
     kickingRef.current = false
 
     let cancelled = false
-    ;(async () => {
-      try {
-        const settings = await getSessionIdle()
-        if (!cancelled && settings.sessionIdleMinutes > 0) {
-          idleMinutesRef.current = settings.sessionIdleMinutes
+    // During must-change gate, /api/security/session is blocked — use /me value only.
+    const canPollSecuritySession = !requiresPasswordChange(user)
+    if (canPollSecuritySession) {
+      ;(async () => {
+        try {
+          const settings = await getSessionIdle()
+          if (!cancelled && settings.sessionIdleMinutes > 0) {
+            idleMinutesRef.current = settings.sessionIdleMinutes
+          }
+        } catch {
+          // keep login/me value
         }
-      } catch {
-        // keep login/me value
-      }
-    })()
+      })()
+    }
 
     const markActivity = () => {
       lastActivityRef.current = Date.now()
@@ -75,23 +80,27 @@ export function IdleSessionTracker() {
       })()
     }, 5_000)
 
-    const refreshIdleId = window.setInterval(() => {
-      void (async () => {
-        try {
-          const settings = await getSessionIdle()
-          if (!cancelled && settings.sessionIdleMinutes > 0) {
-            idleMinutesRef.current = settings.sessionIdleMinutes
-          }
-        } catch {
-          // ignore
-        }
-      })()
-    }, 60_000)
+    const refreshIdleId = canPollSecuritySession
+      ? window.setInterval(() => {
+          void (async () => {
+            try {
+              const settings = await getSessionIdle()
+              if (!cancelled && settings.sessionIdleMinutes > 0) {
+                idleMinutesRef.current = settings.sessionIdleMinutes
+              }
+            } catch {
+              // ignore
+            }
+          })()
+        }, 60_000)
+      : 0
 
     return () => {
       cancelled = true
       window.clearInterval(intervalId)
-      window.clearInterval(refreshIdleId)
+      if (refreshIdleId) {
+        window.clearInterval(refreshIdleId)
+      }
       for (const eventName of ACTIVITY_EVENTS) {
         window.removeEventListener(eventName, markActivity)
       }

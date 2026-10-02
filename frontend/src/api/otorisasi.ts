@@ -1,3 +1,5 @@
+import { readJsonOrThrow } from './http'
+
 export type OtorisasiKandidat = {
   userId: number
   username: string
@@ -70,16 +72,6 @@ export type OtorisasiMutation = {
   nomorRekeningKredit: string | null
 }
 
-type MessageBody = { message?: string }
-
-async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
-  try {
-    return (await response.json()) as MessageBody & Record<string, unknown>
-  } catch {
-    return {}
-  }
-}
-
 export async function listKandidatDropping(): Promise<OtorisasiKandidat[]> {
   return listKandidat('DROPPING_KREDIT')
 }
@@ -100,11 +92,7 @@ export async function listKandidat(
   const response = await fetch(`/api/otorisasi/kandidat?${qs}`, {
     credentials: 'include',
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat kandidat otorisasi')
-  }
-  return body as unknown as OtorisasiKandidat[]
+  return readJsonOrThrow(response, 'Gagal memuat kandidat otorisasi')
 }
 
 export async function droppingPreflight(loanId: number): Promise<{
@@ -115,11 +103,7 @@ export async function droppingPreflight(loanId: number): Promise<{
   const response = await fetch(`/api/kredit/${loanId}/dropping/preflight`, {
     credentials: 'include',
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Preflight dropping gagal')
-  }
-  return body as unknown as { siap: boolean; message: string; kandidat: OtorisasiKandidat[] }
+  return readJsonOrThrow(response, 'Preflight dropping gagal')
 }
 
 export async function mintaOtorisasi(
@@ -132,11 +116,7 @@ export async function mintaOtorisasi(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ assigneeUserId }),
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal minta otorisasi')
-  }
-  return body as unknown as OtorisasiMutation
+  return readJsonOrThrow(response, 'Gagal minta otorisasi')
 }
 
 export async function setujuLangsung(
@@ -150,11 +130,7 @@ export async function setujuLangsung(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ assigneeUserId, password }),
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal otorisasi langsung')
-  }
-  return body as unknown as OtorisasiMutation
+  return readJsonOrThrow(response, 'Gagal otorisasi langsung')
 }
 
 export async function cabutDropping(loanId: number): Promise<OtorisasiMutation> {
@@ -162,47 +138,27 @@ export async function cabutDropping(loanId: number): Promise<OtorisasiMutation> 
     method: 'POST',
     credentials: 'include',
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal mencabut otorisasi')
-  }
-  return body as unknown as OtorisasiMutation
+  return readJsonOrThrow(response, 'Gagal mencabut otorisasi')
 }
 
 export async function listPending(): Promise<OtorisasiListItem[]> {
   const response = await fetch('/api/otorisasi/pending', { credentials: 'include' })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat otorisasi pending')
-  }
-  return body as unknown as OtorisasiListItem[]
+  return readJsonOrThrow(response, 'Gagal memuat otorisasi pending')
 }
 
 export async function listInbox(): Promise<OtorisasiListItem[]> {
   const response = await fetch('/api/otorisasi/inbox', { credentials: 'include' })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat inbox')
-  }
-  return body as unknown as OtorisasiListItem[]
+  return readJsonOrThrow(response, 'Gagal memuat inbox')
 }
 
 export async function listOutbox(): Promise<OtorisasiListItem[]> {
   const response = await fetch('/api/otorisasi/outbox', { credentials: 'include' })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat outbox')
-  }
-  return body as unknown as OtorisasiListItem[]
+  return readJsonOrThrow(response, 'Gagal memuat outbox')
 }
 
 export async function getOtorisasiDetail(id: number): Promise<OtorisasiDetail> {
   const response = await fetch(`/api/otorisasi/${id}`, { credentials: 'include' })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memuat detail otorisasi')
-  }
-  return body as unknown as OtorisasiDetail
+  return readJsonOrThrow(response, 'Gagal memuat detail otorisasi')
 }
 
 export async function putusanOtorisasi(
@@ -215,11 +171,7 @@ export async function putusanOtorisasi(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal memutus otorisasi')
-  }
-  return body as unknown as OtorisasiMutation
+  return readJsonOrThrow(response, 'Gagal memutus otorisasi')
 }
 
 export async function cabutOtorisasi(id: number): Promise<OtorisasiMutation> {
@@ -227,9 +179,5 @@ export async function cabutOtorisasi(id: number): Promise<OtorisasiMutation> {
     method: 'POST',
     credentials: 'include',
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Gagal mencabut otorisasi')
-  }
-  return body as unknown as OtorisasiMutation
+  return readJsonOrThrow(response, 'Gagal mencabut otorisasi')
 }

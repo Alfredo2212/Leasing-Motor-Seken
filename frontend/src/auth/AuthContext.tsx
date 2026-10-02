@@ -1,5 +1,5 @@
 import { fetchMe, login as apiLogin, logout as apiLogout, type UserMe } from '../api/auth'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { onSessionExpired } from './sessionExpiry'
 
 type AuthContextValue = {
@@ -16,10 +16,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserMe | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     const me = await fetchMe()
     setUser(me)
-  }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -50,23 +50,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const login = async (username: string, password: string) => {
+  const login = useCallback(async (username: string, password: string) => {
     const result = await apiLogin(username, password)
     setUser(result.user)
     return result
-  }
+  }, [])
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     const text = await apiLogout()
     setUser(null)
     return text
-  }
+  }, [])
 
-  return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh }}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, loading, login, logout, refresh }),
+    [user, loading, login, logout, refresh],
   )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {

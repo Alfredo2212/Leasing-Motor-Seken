@@ -7,6 +7,8 @@ public final class SecurityAuditEventTypes {
 
   public static final String LOGIN_SUCCESS = "LOGIN_SUCCESS";
   public static final String LOGIN_FAIL = "LOGIN_FAIL";
+  /** Wrong password during otorisasi / MEJA verify (shared fail-counter). */
+  public static final String PASSWORD_VERIFY_FAIL = "PASSWORD_VERIFY_FAIL";
   public static final String LOCK = "LOCK";
   public static final String UNLOCK = "UNLOCK";
   public static final String RESET_PASSWORD = "RESET_PASSWORD";

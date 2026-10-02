@@ -5,7 +5,11 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { changePassword } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
 import { requiresPasswordChange } from '../auth/passwordGate'
-import { PASSWORD_POLICY_MESSAGE, passwordPolicyRules } from '../auth/passwordPolicy'
+import {
+  PASSWORD_POLICY_MESSAGE,
+  newPasswordDiffersFromOldRules,
+  passwordPolicyRules,
+} from '../auth/passwordPolicy'
 import { BrandMark } from '../components/BrandMark'
 import styles from './ChangePasswordPage.module.css'
 
@@ -103,7 +107,15 @@ export function ChangePasswordPage() {
             />
           </Form.Item>
 
-          <Form.Item label="Password baru" name="newPassword" rules={passwordPolicyRules(true)}>
+          <Form.Item
+            label="Password baru"
+            name="newPassword"
+            dependencies={['oldPassword']}
+            rules={[
+              ...passwordPolicyRules(true, 'Password baru wajib diisi'),
+              ...newPasswordDiffersFromOldRules('oldPassword'),
+            ]}
+          >
             <Input.Password
               prefix={<LockOutlined style={{ color: '#9CA3AF' }} />}
               placeholder="Masukkan password baru"

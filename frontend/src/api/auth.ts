@@ -1,3 +1,5 @@
+import { parseJsonSafe, readJsonOrThrow } from './http'
+
 export type UserLimits = {
   limitSetoran: number | null
   limitPenarikan: number | null
@@ -29,14 +31,6 @@ type MessageBody = {
   message?: string
 }
 
-async function parseJsonSafe(response: Response): Promise<MessageBody & Partial<UserMe> & { user?: UserMe }> {
-  try {
-    return await response.json()
-  } catch {
-    return {}
-  }
-}
-
 export async function fetchMe(): Promise<UserMe | null> {
   const response = await fetch('/api/me', {
     method: 'GET',
@@ -45,14 +39,13 @@ export async function fetchMe(): Promise<UserMe | null> {
   if (response.status === 401) {
     return null
   }
-  if (!response.ok) {
-    const body = await parseJsonSafe(response)
-    throw new Error(body.message ?? 'Gagal memeriksa sesi')
-  }
-  return (await response.json()) as UserMe
+  return readJsonOrThrow<UserMe>(response, 'Gagal memeriksa sesi')
 }
 
-export async function login(username: string, password: string): Promise<{ message: string; user: UserMe }> {
+export async function login(
+  username: string,
+  password: string,
+): Promise<{ message: string; user: UserMe }> {
   const response = await fetch('/api/auth/login', {
     method: 'POST',
     credentials: 'include',
@@ -61,12 +54,18 @@ export async function login(username: string, password: string): Promise<{ messa
   })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
-    throw new Error(body.message ?? 'Login gagal')
+    throw new Error(
+      typeof body.message === 'string' ? body.message : 'Login gagal',
+    )
   }
-  if (!body.user) {
+  const user = body.user as UserMe | undefined
+  if (!user) {
     throw new Error('Respons login tidak valid')
   }
-  return { message: body.message ?? 'Login berhasil', user: body.user }
+  return {
+    message: typeof body.message === 'string' ? body.message : 'Login berhasil',
+    user,
+  }
 }
 
 export async function logout(): Promise<string> {
@@ -76,9 +75,11 @@ export async function logout(): Promise<string> {
   })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
-    throw new Error(body.message ?? 'Logout gagal')
+    throw new Error(
+      typeof body.message === 'string' ? body.message : 'Logout gagal',
+    )
   }
-  return body.message ?? 'Logout berhasil'
+  return typeof body.message === 'string' ? body.message : 'Logout berhasil'
 }
 
 export async function changePassword(
@@ -91,9 +92,6 @@ export async function changePassword(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ oldPassword, newPassword }),
   })
-  const body = await parseJsonSafe(response)
-  if (!response.ok) {
-    throw new Error(body.message ?? 'Gagal mengubah password')
-  }
+  const body = await readJsonOrThrow<MessageBody>(response, 'Gagal mengubah password')
   return body.message ?? 'Password berhasil diubah'
 }

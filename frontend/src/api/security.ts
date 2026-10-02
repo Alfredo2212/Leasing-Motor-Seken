@@ -1,19 +1,7 @@
-import { notifySessionExpired } from '../auth/sessionExpiry'
-
-type MessageBody = {
-  message?: string
-}
+import { readJsonOrThrow } from './http'
 
 export type SessionIdleSettings = {
   sessionIdleMinutes: number
-}
-
-async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
-  try {
-    return await response.json()
-  } catch {
-    return {}
-  }
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -22,19 +10,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
   })
-  const body = await parseJsonSafe(response)
-  if (response.status === 401) {
-    notifySessionExpired(
-      typeof body.message === 'string' ? body.message : 'Belum login atau sesi berakhir',
-    )
-    throw new Error(
-      typeof body.message === 'string' ? body.message : 'Belum login atau sesi berakhir',
-    )
-  }
-  if (!response.ok) {
-    throw new Error((body.message as string) ?? 'Permintaan gagal')
-  }
-  return body as T
+  return readJsonOrThrow<T>(response, 'Permintaan gagal')
 }
 
 export async function getSessionIdle(): Promise<SessionIdleSettings> {
@@ -44,8 +20,15 @@ export async function getSessionIdle(): Promise<SessionIdleSettings> {
 export async function updateSessionIdle(
   sessionIdleMinutes: number,
 ): Promise<{ message: string; session: SessionIdleSettings }> {
+  if (
+    sessionIdleMinutes == null ||
+    !Number.isFinite(sessionIdleMinutes) ||
+    sessionIdleMinutes < 1
+  ) {
+    throw new Error('Waktu Session Autokick harus lebih dari 0 menit')
+  }
   return api('/api/security/session', {
     method: 'PUT',
-    body: JSON.stringify({ sessionIdleMinutes }),
+    body: JSON.stringify({ sessionIdleMinutes: Math.floor(sessionIdleMinutes) }),
   })
 }
