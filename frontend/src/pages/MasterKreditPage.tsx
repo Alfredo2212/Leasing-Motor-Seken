@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Button,
   Form,
@@ -33,9 +33,19 @@ type JenisFormValues = {
   pair2CoaCreditId?: number | null
 }
 
+const EMPTY_JENIS_FORM: JenisFormValues = {
+  nama: '',
+  pair1CoaDebitId: null,
+  pair1CoaCreditId: null,
+  pair2CoaDebitId: null,
+  pair2CoaCreditId: null,
+}
+
 function leafIsAmor(leaves: CoaNode[], id?: number | null): boolean {
   if (id == null) return false
-  return leaves.find((l) => l.id === id)?.amortisasi === true
+  const n = Number(id)
+  if (Number.isNaN(n)) return false
+  return leaves.find((l) => l.id === n)?.amortisasi === true
 }
 
 function computeModeAmor(
@@ -55,6 +65,7 @@ export function MasterKreditPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<MasterKreditJenisBiaya | null>(null)
   const [jenisForm] = Form.useForm<JenisFormValues>()
+  const pendingFormValuesRef = useRef<JenisFormValues | null>(null)
 
   const pair1Debit = Form.useWatch('pair1CoaDebitId', jenisForm)
   const pair1Credit = Form.useWatch('pair1CoaCreditId', jenisForm)
@@ -77,11 +88,15 @@ export function MasterKreditPage() {
     void load()
   }, [])
 
+  // Hanya clear Pair 2 setelah Pair 1 lengkap dan mode bukan amor.
+  // Jangan clear saat Pair 1 masih hydrating (race destroyOnClose / afterOpenChange).
   useEffect(() => {
-    if (!modeAmor && modalOpen) {
+    if (!modalOpen) return
+    if (pair1Debit == null || pair1Credit == null) return
+    if (!modeAmor) {
       jenisForm.setFieldsValue({ pair2CoaDebitId: null, pair2CoaCreditId: null })
     }
-  }, [modeAmor, modalOpen, jenisForm])
+  }, [modeAmor, modalOpen, pair1Debit, pair1Credit, jenisForm])
 
   const leafOptions = leaves.map((l) => ({
     value: l.id,
@@ -90,31 +105,44 @@ export function MasterKreditPage() {
 
   const openCreate = () => {
     setEditing(null)
-    jenisForm.resetFields()
-    jenisForm.setFieldsValue({
-      nama: '',
-      pair1CoaDebitId: null,
-      pair1CoaCreditId: null,
-      pair2CoaDebitId: null,
-      pair2CoaCreditId: null,
-    })
+    pendingFormValuesRef.current = { ...EMPTY_JENIS_FORM }
     setModalOpen(true)
   }
 
   const openEdit = (row: MasterKreditJenisBiaya) => {
     setEditing(row)
-    jenisForm.setFieldsValue({
+    pendingFormValuesRef.current = {
       nama: row.nama,
       pair1CoaDebitId: row.pair1CoaDebitId,
       pair1CoaCreditId: row.pair1CoaCreditId,
       pair2CoaDebitId: row.pair2CoaDebitId,
       pair2CoaCreditId: row.pair2CoaCreditId,
-    })
+    }
     setModalOpen(true)
   }
 
+  const onAfterOpenChange = (open: boolean) => {
+    if (open && pendingFormValuesRef.current) {
+      const values = pendingFormValuesRef.current
+      pendingFormValuesRef.current = null
+      jenisForm.resetFields()
+      jenisForm.setFieldsValue(values)
+      return
+    }
+    if (!open) {
+      pendingFormValuesRef.current = null
+      jenisForm.resetFields()
+    }
+  }
+
   const onSaveJenis = async () => {
-    const values = await jenisForm.validateFields()
+    let values: JenisFormValues
+    try {
+      values = await jenisForm.validateFields()
+    } catch {
+      // Error field Ant Design sudah tampil di form
+      return
+    }
     if (!values.nama.trim()) {
       message.error('Nama biaya wajib diisi.')
       return
@@ -249,7 +277,8 @@ export function MasterKreditPage() {
         title={editing ? 'Ubah jenis biaya' : 'Tambah jenis biaya'}
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
-        onOk={() => void onSaveJenis()}
+        onOk={() => onSaveJenis()}
+        afterOpenChange={onAfterOpenChange}
         confirmLoading={savingJenis}
         okText="Simpan"
         cancelText="Batal"
@@ -285,36 +314,38 @@ export function MasterKreditPage() {
           <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
             Mode: {modeAmor ? 'Amortisasi (Pair 2 wajib)' : 'Langsung'}
           </Text>
-          {modeAmor ? (
-            <>
-              <Form.Item
-                name="pair2CoaDebitId"
-                label="Pair 2 Debet"
-                rules={[{ required: true, message: 'Pair 2 Debet wajib diisi' }]}
-              >
-                <Select
-                  allowClear
-                  options={leafOptions}
-                  placeholder="Pilih leaf COA"
-                  showSearch
-                  optionFilterProp="label"
-                />
-              </Form.Item>
-              <Form.Item
-                name="pair2CoaCreditId"
-                label="Pair 2 Kredit"
-                rules={[{ required: true, message: 'Pair 2 Kredit wajib diisi' }]}
-              >
-                <Select
-                  allowClear
-                  options={leafOptions}
-                  placeholder="Pilih leaf COA"
-                  showSearch
-                  optionFilterProp="label"
-                />
-              </Form.Item>
-            </>
-          ) : null}
+          <Form.Item
+            name="pair2CoaDebitId"
+            label="Pair 2 Debet"
+            hidden={!modeAmor}
+            rules={
+              modeAmor ? [{ required: true, message: 'Pair 2 Debet wajib diisi' }] : undefined
+            }
+          >
+            <Select
+              allowClear
+              options={leafOptions}
+              placeholder="Pilih leaf COA"
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
+          <Form.Item
+            name="pair2CoaCreditId"
+            label="Pair 2 Kredit"
+            hidden={!modeAmor}
+            rules={
+              modeAmor ? [{ required: true, message: 'Pair 2 Kredit wajib diisi' }] : undefined
+            }
+          >
+            <Select
+              allowClear
+              options={leafOptions}
+              placeholder="Pilih leaf COA"
+              showSearch
+              optionFilterProp="label"
+            />
+          </Form.Item>
         </Form>
       </Modal>
     </div>
