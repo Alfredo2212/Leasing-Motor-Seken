@@ -59,6 +59,20 @@ public class PasswordCredentialService {
     return user.isMustChangePassword() || isPasswordExpired(user);
   }
 
+  /**
+   * Calendar days remaining until password expiry (wall-clock Instant).
+   * Returns 0 when already expired or {@code password_changed_at} is null.
+   */
+  public int passwordDaysLeft(UserAccount user) {
+    Instant changedAt = user.getPasswordChangedAt();
+    if (changedAt == null) {
+      return 0;
+    }
+    long daysUsed = ChronoUnit.DAYS.between(changedAt, Instant.now());
+    long left = PASSWORD_EXPIRY_DAYS - daysUsed;
+    return (int) Math.max(0, left);
+  }
+
   @Transactional
   public UserAccount changeOwnPassword(UserAccount actor, String oldPassword, String newPassword) {
     UserAccount user = userAccountRepository.findById(actor.getId())

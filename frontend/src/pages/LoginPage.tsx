@@ -10,6 +10,7 @@ import { Alert, Button, Form, Input, message } from 'antd'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { requiresPasswordChange } from '../auth/passwordGate'
 import { BrandMark } from '../components/BrandMark'
 import styles from './LoginPage.module.css'
 
@@ -59,16 +60,18 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
 
   if (!loading && user) {
-    return <Navigate to="/" replace />
+    return (
+      <Navigate to={requiresPasswordChange(user) ? '/ganti-password' : '/'} replace />
+    )
   }
 
   const onFinish = async (values: LoginFormValues) => {
     setSubmitting(true)
     setError(null)
     try {
-      const msg = await login(values.username.trim(), values.password)
-      message.success(msg)
-      navigate('/', { replace: true })
+      const result = await login(values.username.trim(), values.password)
+      message.success(result.message)
+      navigate(requiresPasswordChange(result.user) ? '/ganti-password' : '/', { replace: true })
     } catch (err) {
       const text = err instanceof Error ? err.message : 'Login gagal'
       setError(text)

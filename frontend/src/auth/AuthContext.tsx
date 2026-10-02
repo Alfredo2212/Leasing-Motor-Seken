@@ -4,7 +4,7 @@ import { fetchMe, login as apiLogin, logout as apiLogout, type UserMe } from '..
 type AuthContextValue = {
   user: UserMe | null
   loading: boolean
-  login: (username: string, password: string) => Promise<string>
+  login: (username: string, password: string) => Promise<{ message: string; user: UserMe }>
   logout: () => Promise<string>
   refresh: () => Promise<void>
 }
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (username: string, password: string) => {
     const result = await apiLogin(username, password)
     setUser(result.user)
-    return result.message
+    return result
   }
 
   const logout = async () => {

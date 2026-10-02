@@ -26,14 +26,17 @@ public class SecurityConfig {
   private final ObjectMapper objectMapper;
   private final UserSessionBindFilter userSessionBindFilter;
   private final LockedAccountFilter lockedAccountFilter;
+  private final MustChangePasswordFilter mustChangePasswordFilter;
 
   public SecurityConfig(
       ObjectMapper objectMapper,
       UserSessionBindFilter userSessionBindFilter,
-      LockedAccountFilter lockedAccountFilter) {
+      LockedAccountFilter lockedAccountFilter,
+      MustChangePasswordFilter mustChangePasswordFilter) {
     this.objectMapper = objectMapper;
     this.userSessionBindFilter = userSessionBindFilter;
     this.lockedAccountFilter = lockedAccountFilter;
+    this.mustChangePasswordFilter = mustChangePasswordFilter;
   }
 
   @Bean
@@ -62,7 +65,8 @@ public class SecurityConfig {
         .httpBasic(AbstractHttpConfigurer::disable)
         .logout(AbstractHttpConfigurer::disable)
         .addFilterAfter(userSessionBindFilter, SecurityContextHolderFilter.class)
-        .addFilterAfter(lockedAccountFilter, UserSessionBindFilter.class);
+        .addFilterAfter(lockedAccountFilter, UserSessionBindFilter.class)
+        .addFilterAfter(mustChangePasswordFilter, LockedAccountFilter.class);
 
     return http.build();
   }

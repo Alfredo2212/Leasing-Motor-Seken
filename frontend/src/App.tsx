@@ -2,8 +2,10 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireMenu } from './auth/RequireMenu'
+import { RequirePasswordOk } from './auth/RequirePasswordOk'
 import { AppShell } from './layout/AppShell'
 import { CoaPage } from './pages/CoaPage'
+import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { MasterKreditPage } from './pages/MasterKreditPage'
@@ -99,7 +101,9 @@ function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireAuth />}>
-            <Route element={<AppShell />}>
+            <Route path="/ganti-password" element={<ChangePasswordPage />} />
+            <Route element={<RequirePasswordOk />}>
+              <Route element={<AppShell />}>
               <Route path="/" element={<DashboardPage />} />
               <Route
                 path="/setting"
@@ -610,6 +614,7 @@ function App() {
                   </RequireMenu>
                 }
               />
+              </Route>
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

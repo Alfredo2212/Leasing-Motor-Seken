@@ -1,6 +1,7 @@
 package com.motokredit.auth.web.dto;
 
 import com.motokredit.access.web.dto.UserLimitsDto;
+import java.time.Instant;
 import java.util.List;
 
 public record UserResponse(
@@ -11,6 +12,8 @@ public record UserResponse(
     boolean active,
     boolean mustChangePassword,
     boolean passwordExpired,
+    Integer passwordDaysLeft,
+    Instant lastLoginAt,
     List<String> menus,
     List<String> hakOtorisasi,
     UserLimitsDto limits

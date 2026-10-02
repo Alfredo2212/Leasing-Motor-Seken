@@ -25,4 +25,13 @@ public class AuthFilterRegistrationConfig {
     registration.setEnabled(false);
     return registration;
   }
+
+  @Bean
+  public FilterRegistrationBean<MustChangePasswordFilter> mustChangePasswordFilterRegistration(
+      MustChangePasswordFilter filter) {
+    FilterRegistrationBean<MustChangePasswordFilter> registration =
+        new FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
 }

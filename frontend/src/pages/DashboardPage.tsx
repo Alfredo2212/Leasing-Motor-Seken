@@ -261,6 +261,11 @@ export function DashboardPage() {
               Selamat Datang, {name}!
             </Typography.Title>
             <p className={styles.heroDate}>{nowLabel}</p>
+            {user?.lastLoginAt ? (
+              <p className={styles.heroSub}>
+                Login terakhir: {dayjs(user.lastLoginAt).format('dddd, D MMMM YYYY HH:mm')}
+              </p>
+            ) : null}
             <p className={styles.heroSub}>
               Pantau pengajuan, pencairan, dan kolektabilitas dalam satu tampilan.
             </p>

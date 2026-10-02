@@ -105,6 +105,7 @@ public class AuthController {
 
       passwordAuthGuard.recordSuccess(user);
       userAdminService.recordLastLogin(user.getId());
+      user = reloadUser(user.getId());
       HttpSession session = httpRequest.getSession(false);
       if (session != null) {
         userSessionTracker.bind(user.getId(), session);
@@ -202,6 +203,8 @@ public class AuthController {
         user.isActive(),
         user.isMustChangePassword(),
         passwordCredentialService.isPasswordExpired(user),
+        passwordCredentialService.passwordDaysLeft(user),
+        user.getLastLoginAt(),
         menuAccessService.resolveMenus(user),
         hakLimitService.resolveHak(user),
         hakLimitService.resolveLimits(user.getId()));

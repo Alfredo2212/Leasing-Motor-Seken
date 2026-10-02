@@ -8,6 +8,7 @@ import {
   ClockCircleOutlined,
   DashboardOutlined,
   DollarOutlined,
+  KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -19,6 +20,7 @@ import {
 } from '@ant-design/icons'
 import { Avatar, Badge, Dropdown, Input, Layout, Menu, message, theme } from 'antd'
 import type { MenuProps } from 'antd'
+import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub } from '../access/menuCatalog'
@@ -416,6 +418,9 @@ function AppShellInner() {
 
   const displayName = user?.fullName?.trim() || user?.username || 'Pengguna'
   const roleLabel = user?.sa ? 'Super Admin' : 'Pengguna'
+  const lastLoginLabel = user?.lastLoginAt
+    ? dayjs(user.lastLoginAt).format('DD/MM/YYYY HH:mm')
+    : null
 
   const onMenuClick: MenuProps['onClick'] = ({ key }) => {
     if (key.startsWith('/')) {
@@ -439,6 +444,12 @@ function AppShellInner() {
   }
 
   const profileMenu: MenuProps['items'] = [
+    {
+      key: 'password',
+      icon: <KeyOutlined />,
+      label: 'Ganti password',
+      onClick: () => navigate('/ganti-password'),
+    },
     {
       key: 'photo',
       icon: <CameraOutlined />,
@@ -568,6 +579,9 @@ function AppShellInner() {
                 <span className={styles.profileMeta}>
                   <span className={styles.profileName}>{displayName}</span>
                   <span className={styles.profileRole}>{roleLabel}</span>
+                  {lastLoginLabel ? (
+                    <span className={styles.profileLastLogin}>Login: {lastLoginLabel}</span>
+                  ) : null}
                 </span>
                 <span className={styles.profileChevron}>▾</span>
               </button>

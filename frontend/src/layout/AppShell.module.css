@@ -376,6 +376,13 @@
   color: var(--mk-text-secondary);
 }
 
+.profileLastLogin {
+  font-size: 10px;
+  color: var(--mk-text-secondary);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
 .profileChevron {
   font-size: 10px;
   color: var(--mk-text-secondary);

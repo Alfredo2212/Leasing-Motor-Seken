@@ -17,6 +17,8 @@ export type UserMe = {
   active?: boolean
   mustChangePassword?: boolean
   passwordExpired?: boolean
+  passwordDaysLeft?: number | null
+  lastLoginAt?: string | null
   menus?: string[]
   hakOtorisasi?: string[]
   limits?: UserLimits
