@@ -9,6 +9,7 @@ import {
   Modal,
   Select,
   Space,
+  Table,
   Typography,
 } from 'antd'
 import { useAuth } from '../auth/AuthContext'
@@ -36,6 +37,12 @@ function needsOtor(limitReversal: number | null | undefined, nominal: number): b
   return nominal > limitReversal
 }
 
+function sideLabel(side: string) {
+  if (side === 'D') return 'Debet'
+  if (side === 'C') return 'Kredit'
+  return side
+}
+
 export function TransaksiReversalPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
@@ -49,6 +56,7 @@ export function TransaksiReversalPage() {
   const [otorForm] = Form.useForm<OtorForm>()
 
   const limitReversal = user?.limits?.limitReversal ?? null
+  const multiLines = detail?.lines && detail.lines.length > 0 ? detail.lines : null
 
   const onLookup = async () => {
     const k = kode.trim()
@@ -215,12 +223,45 @@ export function TransaksiReversalPage() {
               {detail.debtorCif ?? '-'} — {detail.debtorNama ?? '-'}
             </Descriptions.Item>
             <Descriptions.Item label="Kontrak">{detail.nomorKontrak ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="COA Debit / Kredit">
-              {detail.coaDebitId ?? '-'} / {detail.coaCreditId ?? '-'}
-            </Descriptions.Item>
+            {multiLines ? (
+              <Descriptions.Item label="Jurnal sumber">
+                Multi-line ({multiLines.length} baris) — semua baris akan di-reversal (sisi dibalik)
+              </Descriptions.Item>
+            ) : (
+              <Descriptions.Item label="COA Debit / Kredit">
+                {detail.coaDebitId ?? '-'} / {detail.coaCreditId ?? '-'}
+              </Descriptions.Item>
+            )}
             <Descriptions.Item label="Keterangan transaksi">{detail.keterangan}</Descriptions.Item>
             <Descriptions.Item label="ID user">{detail.userTransaksiId}</Descriptions.Item>
           </Descriptions>
+
+          {multiLines ? (
+            <Table
+              size="small"
+              pagination={false}
+              rowKey={(r) => `${r.lineNo}-${r.side}-${r.coaId}`}
+              style={{ maxWidth: 720, marginBottom: 16 }}
+              dataSource={multiLines}
+              columns={[
+                { title: '#', dataIndex: 'lineNo', width: 48 },
+                {
+                  title: 'Sisi',
+                  dataIndex: 'side',
+                  width: 80,
+                  render: (s: string) => sideLabel(s),
+                },
+                { title: 'COA ID', dataIndex: 'coaId', width: 90 },
+                {
+                  title: 'Nominal',
+                  dataIndex: 'nominal',
+                  align: 'right',
+                  render: (n: number) => formatRp(n),
+                },
+                { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },
+              ]}
+            />
+          ) : null}
 
           <Form layout="vertical" style={{ maxWidth: 520 }}>
             <Form.Item label="Alasan reversal" required>
@@ -229,7 +270,11 @@ export function TransaksiReversalPage() {
                 maxLength={1000}
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
-                placeholder="Alasan wajib diisi (menjadi keterangan transaksi di jurnal reversal)"
+                placeholder={
+                  multiLines
+                    ? 'Alasan wajib — diterapkan sebagai keterangan user pada setiap baris jurnal reversal'
+                    : 'Alasan wajib diisi (menjadi keterangan transaksi di jurnal reversal)'
+                }
                 disabled={!detail.eligible}
               />
             </Form.Item>
@@ -257,6 +302,7 @@ export function TransaksiReversalPage() {
         <Paragraph type="secondary">
           Nominal: {detail ? formatRp(detail.nominal) : '-'} · Kode:{' '}
           {detail?.kodeTransaksi ?? '-'}
+          {multiLines ? ` · ${multiLines.length} baris jurnal` : ''}
         </Paragraph>
         <Form form={otorForm} layout="vertical">
           <Form.Item

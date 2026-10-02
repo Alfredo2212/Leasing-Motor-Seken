@@ -44,6 +44,14 @@ export type TransaksiSetoranMutation = {
   } | null
 }
 
+export type TransaksiReversalLookupLine = {
+  lineNo: number
+  side: string
+  coaId: number
+  nominal: number
+  keterangan: string
+}
+
 export type TransaksiReversalLookup = {
   kodeTransaksi: string
   txnCode: string
@@ -68,6 +76,8 @@ export type TransaksiReversalLookup = {
   eligible: boolean
   ineligibleReason: string | null
   createdAt: string
+  /** Baris multi-line (Ledger Lokal); kosong/undefined untuk transaksi 1:1. */
+  lines?: TransaksiReversalLookupLine[] | null
 }
 
 export type TransaksiReversal = {

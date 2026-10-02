@@ -3,6 +3,7 @@ package com.motokredit.transaksi.web.dto;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 /** Detail verbose transaksi sumber untuk preview reversal. */
 public record TransaksiReversalLookupResponse(
@@ -28,4 +29,6 @@ public record TransaksiReversalLookupResponse(
     String debtorNama,
     boolean eligible,
     String ineligibleReason,
-    Instant createdAt) {}
+    Instant createdAt,
+    /** Baris sumber multi-line (Ledger Lokal); kosong untuk transaksi 1:1. */
+    List<TransaksiReversalLookupLineResponse> lines) {}

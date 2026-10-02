@@ -46,12 +46,15 @@ import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiReversalRequest;
+import com.motokredit.transaksi.web.dto.TransaksiReversalLookupLineResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalLookupResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -285,10 +288,14 @@ public class TransaksiReversalService {
       TransaksiReversal existingPending) {
     applySourceEffects(src);
 
-    Long mirrorDebit = src.coaCreditId();
-    Long mirrorCredit = src.coaDebitId();
+    boolean ledgerMulti = TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable());
+    Long mirrorDebit = ledgerMulti ? null : src.coaCreditId();
+    Long mirrorCredit = ledgerMulti ? null : src.coaDebitId();
     boolean sameCoa =
-        mirrorDebit != null && mirrorCredit != null && mirrorDebit.equals(mirrorCredit);
+        !ledgerMulti
+            && mirrorDebit != null
+            && mirrorCredit != null
+            && mirrorDebit.equals(mirrorCredit);
 
     TransaksiReversal rev;
     if (existingPending != null) {
@@ -339,22 +346,52 @@ public class TransaksiReversalService {
             + " ("
             + src.kodeTransaksi()
             + ")";
-    jurnalService.postPair(
-        systemDate(),
-        JournalEventTypes.TRANSAKSI_REVERSAL,
-        ketSistem,
-        alasan,
-        mirrorDebit,
-        mirrorCredit,
-        src.nominal(),
-        JournalEventTypes.SRC_TRANSAKSI_REVERSAL,
-        saved.getId(),
-        src.loanContractId(),
-        null,
-        pengajuId,
-        sameCoa);
+    if (ledgerMulti) {
+      List<JurnalService.MultiLineSpec> reverseLines = new ArrayList<>();
+      for (SourceLine line : src.lines()) {
+        reverseLines.add(
+            new JurnalService.MultiLineSpec(
+                line.coaId(), flipSide(line.side()), line.nominal(), ketSistem, alasan));
+      }
+      jurnalService.postMulti(
+          systemDate(),
+          JournalEventTypes.TRANSAKSI_REVERSAL,
+          ketSistem,
+          alasan,
+          reverseLines,
+          JournalEventTypes.SRC_TRANSAKSI_REVERSAL,
+          saved.getId(),
+          src.loanContractId(),
+          null,
+          pengajuId);
+    } else {
+      jurnalService.postPair(
+          systemDate(),
+          JournalEventTypes.TRANSAKSI_REVERSAL,
+          ketSistem,
+          alasan,
+          mirrorDebit,
+          mirrorCredit,
+          src.nominal(),
+          JournalEventTypes.SRC_TRANSAKSI_REVERSAL,
+          saved.getId(),
+          src.loanContractId(),
+          null,
+          pengajuId,
+          sameCoa);
+    }
 
     return toResponse(saved);
+  }
+
+  private static String flipSide(String side) {
+    if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)) {
+      return TransaksiLedgerLokalLine.SIDE_KREDIT;
+    }
+    if (TransaksiLedgerLokalLine.SIDE_KREDIT.equals(side)) {
+      return TransaksiLedgerLokalLine.SIDE_DEBET;
+    }
+    throw new ApiException(HttpStatus.CONFLICT, "Sisi baris sumber tidak valid: " + side);
   }
 
   private void applySourceEffects(SourceCtx src) {
@@ -533,6 +570,13 @@ public class TransaksiReversalService {
       reason = "Transaksi tidak punya kode; tidak dapat di-reversal.";
     } else if (hasBlockingReversal(found.sourceTable(), found.sourceId())) {
       reason = "Transaksi ini sudah di-reversal atau masih menunggu otorisasi reversal.";
+    } else if (TransaksiReversal.SRC_LEDGER_LOKAL.equals(found.sourceTable())) {
+      if (found.lines() == null || found.lines().isEmpty()) {
+        reason = "Baris Ledger Lokal sumber tidak lengkap; tidak bisa mirror jurnal.";
+      } else if (!hasDebetAndKredit(found.lines())) {
+        reason =
+            "Baris Ledger Lokal sumber harus punya Debet dan Kredit; tidak bisa mirror jurnal.";
+      }
     } else if (found.coaDebitId() == null || found.coaCreditId() == null) {
       reason = "Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.";
     }
@@ -576,13 +620,24 @@ public class TransaksiReversalService {
     var ledger = ledgerLokalRepository.findByKodeTransaksi(kode);
     if (ledger.isPresent()) {
       TransaksiLedgerLokal row = ledger.get();
-      // Phase 2 temporary: first Debet/Kredit line only for 1:1-shaped SourceCtx.
-      // Phase 4 replaces with full multi-line reversal journal.
       List<TransaksiLedgerLokalLine> lines =
           ledgerLokalLineRepository.findByLedgerIdOrderByLineNoAsc(row.getId());
       return SourceCtx.fromLedger(row, lines);
     }
     return null;
+  }
+
+  private static boolean hasDebetAndKredit(List<SourceLine> lines) {
+    boolean hasD = false;
+    boolean hasC = false;
+    for (SourceLine line : lines) {
+      if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(line.side())) {
+        hasD = true;
+      } else if (TransaksiLedgerLokalLine.SIDE_KREDIT.equals(line.side())) {
+        hasC = true;
+      }
+    }
+    return hasD && hasC;
   }
 
   private boolean hasBlockingReversal(String sourceTable, Long sourceId) {
@@ -605,6 +660,13 @@ public class TransaksiReversalService {
         }
       }
     }
+    List<TransaksiReversalLookupLineResponse> lookupLines =
+        src.lines().stream()
+            .map(
+                l ->
+                    new TransaksiReversalLookupLineResponse(
+                        l.lineNo(), l.side(), l.coaId(), l.nominal(), l.keterangan()))
+            .toList();
     return new TransaksiReversalLookupResponse(
         src.kodeTransaksi(),
         src.txnCode(),
@@ -628,7 +690,8 @@ public class TransaksiReversalService {
         nama,
         src.eligible(),
         src.ineligibleReason(),
-        src.createdAt());
+        src.createdAt(),
+        lookupLines);
   }
 
   private OtorisasiRequest createRequest(
@@ -776,6 +839,9 @@ public class TransaksiReversalService {
   }
 
   /** Internal resolved source transaction. */
+  private record SourceLine(
+      int lineNo, String side, Long coaId, BigDecimal nominal, String keterangan) {}
+
   private record SourceCtx(
       String sourceTable,
       Long sourceId,
@@ -795,7 +861,8 @@ public class TransaksiReversalService {
       Long loanContractId,
       Instant createdAt,
       boolean eligible,
-      String ineligibleReason) {
+      String ineligibleReason,
+      List<SourceLine> lines) {
 
     SourceCtx withEligible() {
       return new SourceCtx(
@@ -817,7 +884,8 @@ public class TransaksiReversalService {
           loanContractId,
           createdAt,
           true,
-          null);
+          null,
+          lines);
     }
 
     SourceCtx withIneligible(String reason) {
@@ -840,7 +908,8 @@ public class TransaksiReversalService {
           loanContractId,
           createdAt,
           false,
-          reason);
+          reason,
+          lines);
     }
 
     static SourceCtx fromDeposit(TransaksiDeposit d) {
@@ -863,7 +932,8 @@ public class TransaksiReversalService {
           d.getLoanContractId(),
           d.getCreatedAt(),
           false,
-          null);
+          null,
+          List.of());
     }
 
     static SourceCtx fromWithdrawal(TransaksiWithdrawal w) {
@@ -886,7 +956,8 @@ public class TransaksiReversalService {
           w.getLoanContractId(),
           w.getCreatedAt(),
           false,
-          null);
+          null,
+          List.of());
     }
 
     static SourceCtx fromTransfer(TransaksiTransfer t) {
@@ -910,7 +981,8 @@ public class TransaksiReversalService {
           t.getLoanContractIdSumber(),
           t.getCreatedAt(),
           false,
-          null);
+          null,
+          List.of());
     }
 
     static SourceCtx fromIncome(TransaksiIncome i) {
@@ -933,7 +1005,8 @@ public class TransaksiReversalService {
           i.getLoanContractId(),
           i.getCreatedAt(),
           false,
-          null);
+          null,
+          List.of());
     }
 
     static SourceCtx fromExpense(TransaksiExpense e) {
@@ -956,7 +1029,8 @@ public class TransaksiReversalService {
           e.getLoanContractId(),
           e.getCreatedAt(),
           false,
-          null);
+          null,
+          List.of());
     }
 
     static SourceCtx fromKas(TransaksiKasKasanah k) {
@@ -979,26 +1053,24 @@ public class TransaksiReversalService {
           null,
           k.getCreatedAt(),
           false,
-          null);
+          null,
+          List.of());
     }
 
     static SourceCtx fromLedger(TransaksiLedgerLokal l, List<TransaksiLedgerLokalLine> lines) {
-      Long firstDebit =
-          lines.stream()
-              .filter(x -> TransaksiLedgerLokalLine.SIDE_DEBET.equals(x.getSide()))
-              .map(TransaksiLedgerLokalLine::getCoaId)
-              .findFirst()
-              .orElse(null);
-      Long firstCredit =
-          lines.stream()
-              .filter(x -> TransaksiLedgerLokalLine.SIDE_KREDIT.equals(x.getSide()))
-              .map(TransaksiLedgerLokalLine::getCoaId)
-              .findFirst()
-              .orElse(null);
-      String ket =
-          lines.isEmpty()
-              ? TransaksiTxnCodes.labelOf(TransaksiTxnCodes.LEDGER_LOKAL)
-              : lines.get(0).getKeterangan();
+      List<SourceLine> mirror =
+          lines == null
+              ? List.of()
+              : lines.stream()
+                  .map(
+                      x ->
+                          new SourceLine(
+                              x.getLineNo(),
+                              x.getSide(),
+                              x.getCoaId(),
+                              x.getNominal(),
+                              x.getKeterangan()))
+                  .toList();
       return new SourceCtx(
           TransaksiReversal.SRC_LEDGER_LOKAL,
           l.getId(),
@@ -1008,17 +1080,18 @@ public class TransaksiReversalService {
           l.getStatus(),
           l.getTanggalTransaksi(),
           l.getNominal(),
-          ket,
+          TransaksiTxnCodes.labelOf(TransaksiTxnCodes.LEDGER_LOKAL),
           TransaksiTxnCodes.LEDGER_LOKAL,
           null,
           null,
           null,
-          firstDebit,
-          firstCredit,
+          null,
+          null,
           null,
           l.getCreatedAt(),
           false,
-          null);
+          null,
+          Collections.unmodifiableList(mirror));
     }
   }
 }
