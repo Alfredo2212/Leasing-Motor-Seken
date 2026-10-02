@@ -431,11 +431,11 @@ public class MasterTransaksiService {
     if (coaPenempatanId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA penempatan dana wajib dipilih.");
     }
-    coaService.requireLeaf(coaPenempatanId, "Penempatan dana");
+    coaService.requireLeafForTransaksi(coaPenempatanId, "Penempatan dana");
     if (isExcludedPendapatanPenempatan(userId, sumberCoaId, coaPenempatanId)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "COA penempatan tidak boleh Titipan Nasabah, COA sumber, Kas Kasanah, atau pohon Non Tunai (bank).");
+          "COA penempatan tidak boleh Titipan Nasabah, COA sumber, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi.");
     }
     return coaPenempatanId;
   }
@@ -462,12 +462,12 @@ public class MasterTransaksiService {
         && coaService.collectSelfAndDescendantIds(nonTunaiL4).contains(leafId)) {
       return true;
     }
-    return false;
+    return coaService.isCoaLabaRugi(leafId);
   }
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listPendapatanPenempatanOptions(Long userId, Long sumberCoaId) {
-    return coaService.listLeaves().stream()
+    return coaService.listLeavesForTransaksi().stream()
         .filter(n -> !isExcludedPendapatanPenempatan(userId, sumberCoaId, n.id()))
         .toList();
   }
@@ -554,11 +554,11 @@ public class MasterTransaksiService {
     if (coaSumberId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA sumber dana wajib dipilih.");
     }
-    coaService.requireLeaf(coaSumberId, "Sumber dana");
+    coaService.requireLeafForTransaksi(coaSumberId, "Sumber dana");
     if (isExcludedBiayaSumber(userId, channelCoaId, coaSumberId)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "COA sumber tidak boleh Titipan Nasabah, COA penempatan, Kas Kasanah, atau pohon Non Tunai (bank).");
+          "COA sumber tidak boleh Titipan Nasabah, COA penempatan, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi.");
     }
     return coaSumberId;
   }
@@ -584,12 +584,12 @@ public class MasterTransaksiService {
         && coaService.collectSelfAndDescendantIds(nonTunaiL4).contains(leafId)) {
       return true;
     }
-    return false;
+    return coaService.isCoaLabaRugi(leafId);
   }
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listBiayaSumberOptions(Long userId, Long channelCoaId) {
-    return coaService.listLeaves().stream()
+    return coaService.listLeavesForTransaksi().stream()
         .filter(n -> !isExcludedBiayaSumber(userId, channelCoaId, n.id()))
         .toList();
   }

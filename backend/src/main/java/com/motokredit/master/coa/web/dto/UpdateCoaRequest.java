@@ -10,4 +10,6 @@ public record UpdateCoaRequest(
         String nama,
     @Size(max = 255, message = "Keterangan maksimal 255 karakter") String keterangan,
     Boolean amortisasi,
+    /** Hanya leaf level 5; singleton di seluruh pohon COA. */
+    Boolean coaLabaRugi,
     Boolean aktif) {}

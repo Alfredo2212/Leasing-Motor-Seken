@@ -116,7 +116,7 @@ public class TransaksiSetoranService {
     if (parentId == null) {
       return List.of();
     }
-    return coaService.listChildren(parentId);
+    return coaService.listChildrenForTransaksi(parentId);
   }
 
   @Transactional(readOnly = true)

@@ -18,4 +18,8 @@ public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, 
   boolean existsByParentId(Long parentId);
 
   boolean existsByKode(String kode);
+
+  boolean existsByCoaLabaRugiTrue();
+
+  boolean existsByCoaLabaRugiTrueAndIdNot(Long id);
 }

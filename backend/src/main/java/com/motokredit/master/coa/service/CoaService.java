@@ -71,6 +71,18 @@ public class CoaService {
         .toList();
   }
 
+  /** Anak aktif untuk picker Menu Transaksi — exclude leaf Laba / Rugi. */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listChildrenForTransaksi(Long parentId) {
+    return listChildren(parentId).stream().filter(n -> !n.coaLabaRugi()).toList();
+  }
+
+  /** Leaf aktif untuk picker Menu Transaksi — exclude akun Laba / Rugi. */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listLeavesForTransaksi() {
+    return listLeaves().stream().filter(n -> !n.coaLabaRugi()).toList();
+  }
+
   @Transactional(readOnly = true)
   public SuggestChildKodeResponse suggestChildKode(Long parentId) {
     ChartOfAccount parent = requireCoa(parentId);
@@ -126,6 +138,7 @@ public class CoaService {
     child.setParent(parent);
     child.setRootLocked(false);
     child.setAmortisasi(amor);
+    child.setCoaLabaRugi(false);
     child.setUsedFlag(false);
     child.setAktif(true);
     return toResponse(repository.save(child));
@@ -143,6 +156,10 @@ public class CoaService {
       if (request.amortisasi() != null && request.amortisasi()) {
         throw new ApiException(
             HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang Amortisasi.");
+      }
+      if (request.coaLabaRugi() != null && request.coaLabaRugi()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang Laba / Rugi.");
       }
       if (request.aktif() != null && !request.aktif()) {
         throw new ApiException(
@@ -169,6 +186,10 @@ public class CoaService {
           coa.setAmortisasi(next);
           cascadeAmortisasi(coa, next);
         }
+      }
+
+      if (request.coaLabaRugi() != null) {
+        applyCoaLabaRugi(coa, request.coaLabaRugi());
       }
 
       if (request.aktif() != null) {
@@ -213,6 +234,24 @@ public class CoaService {
     return coa;
   }
 
+  /**
+   * Leaf untuk Menu Transaksi — sama {@link #requireLeaf} + tolak akun Laba / Rugi.
+   */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireLeafForTransaksi(Long coaId, String label) {
+    ChartOfAccount coa = requireLeaf(coaId, label);
+    assertNotLabaRugi(coa, label);
+    return coa;
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isCoaLabaRugi(Long coaId) {
+    if (coaId == null) {
+      return false;
+    }
+    return repository.findById(coaId).map(ChartOfAccount::isCoaLabaRugi).orElse(false);
+  }
+
   /** Validasi induk L4 aktif — sisi bank mapping transfer Master Transaksi. */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLevel4Parent(Long coaId, String label) {
@@ -235,7 +274,7 @@ public class CoaService {
     if (childId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA " + label + " wajib dipilih.");
     }
-    ChartOfAccount child = requireLeaf(childId, label);
+    ChartOfAccount child = requireLeafForTransaksi(childId, label);
     Long actualParentId = child.getParent() == null ? null : child.getParent().getId();
     if (!Objects.equals(actualParentId, parentId)) {
       throw new ApiException(
@@ -301,6 +340,30 @@ public class CoaService {
       }
     }
     coa.setAktif(nextAktif);
+  }
+
+  private void applyCoaLabaRugi(ChartOfAccount coa, boolean next) {
+    if (coa.getLevel() != LEVEL_LEAF) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Flag Laba / Rugi hanya untuk leaf (level 5).");
+    }
+    if (coa.isCoaLabaRugi() == next) {
+      return;
+    }
+    if (next && repository.existsByCoaLabaRugiTrueAndIdNot(coa.getId())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Sudah ada akun Laba / Rugi. Hapus centang di akun yang ada terlebih dahulu.");
+    }
+    coa.setCoaLabaRugi(next);
+  }
+
+  private void assertNotLabaRugi(ChartOfAccount coa, String label) {
+    if (coa.isCoaLabaRugi()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA " + label + " adalah akun Laba / Rugi dan tidak dapat dipilih di transaksi.");
+    }
   }
 
   private boolean anyDescendantUsed(Long parentId) {
@@ -424,6 +487,7 @@ public class CoaService {
         parentId,
         c.isRootLocked(),
         c.isAmortisasi(),
+        c.isCoaLabaRugi(),
         c.isUsedFlag(),
         c.isAktif());
   }

@@ -191,6 +191,7 @@ export function CoaPage() {
       level: selected.level,
       keterangan: selected.keterangan ?? '',
       amortisasi: selected.amortisasi,
+      coaLabaRugi: selected.coaLabaRugi,
       aktif: selected.aktif,
     })
   }, [selected, form, nodes])
@@ -238,6 +239,8 @@ export function CoaPage() {
         keterangan: values.keterangan || null,
         amortisasi:
           selected.rootLocked || selected.level === 5 ? undefined : Boolean(values.amortisasi),
+        coaLabaRugi:
+          selected.level === 5 ? Boolean(values.coaLabaRugi) : undefined,
         aktif: selected.rootLocked ? true : Boolean(values.aktif),
       })
       message.success(res.message)
@@ -350,6 +353,13 @@ export function CoaPage() {
   }
   if (selected?.usedFlag) badges.push(<Tag key="used" color="orange">Terpakai</Tag>)
   if (selected?.amortisasi) badges.push(<Tag key="amor" color="purple">Amortisasi</Tag>)
+  if (selected?.coaLabaRugi) badges.push(<Tag key="laba" color="green">Laba / Rugi</Tag>)
+
+  const labaRugiTakenByOther = nodes.some(
+    (n) => n.coaLabaRugi && n.id !== selected?.id,
+  )
+  const showLabaRugiCheckbox =
+    selected != null && selected.level === 5 && (selected.coaLabaRugi || !labaRugiTakenByOther)
 
   return (
     <div className={styles.page}>
@@ -578,6 +588,11 @@ export function CoaPage() {
                       Leaf ini mewarisi flag Amortisasi dari induk.
                     </Text>
                   ) : null}
+                  {showLabaRugiCheckbox ? (
+                    <Form.Item name="coaLabaRugi" valuePropName="checked">
+                      <Checkbox>Laba / Rugi</Checkbox>
+                    </Form.Item>
+                  ) : null}
                 </Form>
               </div>
               <div className={styles.detailFooter}>
@@ -608,6 +623,7 @@ export function CoaPage() {
                       nama: selected.nama,
                       keterangan: selected.keterangan ?? '',
                       amortisasi: selected.amortisasi,
+                      coaLabaRugi: selected.coaLabaRugi,
                       aktif: selected.aktif,
                     })
                   }}

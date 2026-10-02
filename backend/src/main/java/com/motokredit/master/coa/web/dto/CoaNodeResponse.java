@@ -9,5 +9,6 @@ public record CoaNodeResponse(
     Long parentId,
     boolean rootLocked,
     boolean amortisasi,
+    boolean coaLabaRugi,
     boolean usedFlag,
     boolean aktif) {}

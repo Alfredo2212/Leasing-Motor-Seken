@@ -59,10 +59,12 @@ export function TransaksiLedgerLokalPage() {
 
   const leafOptions = useMemo(
     () =>
-      leaves.map((l) => ({
-        value: l.id,
-        label: `${l.kode} — ${l.nama}`,
-      })),
+      leaves
+        .filter((l) => !l.coaLabaRugi)
+        .map((l) => ({
+          value: l.id,
+          label: `${l.kode} — ${l.nama}`,
+        })),
     [leaves],
   )
 

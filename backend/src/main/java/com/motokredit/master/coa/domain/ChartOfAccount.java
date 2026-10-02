@@ -41,6 +41,10 @@ public class ChartOfAccount {
   @Column(name = "is_amortisasi", nullable = false)
   private boolean amortisasi = false;
 
+  /** Singleton leaf: container hasil pendapatan − beban (Laba / Rugi). */
+  @Column(name = "is_coa_laba_rugi", nullable = false)
+  private boolean coaLabaRugi = false;
+
   @Column(name = "used_flag", nullable = false)
   private boolean usedFlag = false;
 
@@ -111,6 +115,14 @@ public class ChartOfAccount {
 
   public void setAmortisasi(boolean amortisasi) {
     this.amortisasi = amortisasi;
+  }
+
+  public boolean isCoaLabaRugi() {
+    return coaLabaRugi;
+  }
+
+  public void setCoaLabaRugi(boolean coaLabaRugi) {
+    this.coaLabaRugi = coaLabaRugi;
   }
 
   public boolean isUsedFlag() {

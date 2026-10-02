@@ -257,7 +257,7 @@ public class TransaksiLedgerLokalService {
     if (coaId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, label + " wajib dipilih.");
     }
-    return coaService.requireLeaf(coaId, label).getId();
+    return coaService.requireLeafForTransaksi(coaId, label).getId();
   }
 
   private OtorisasiRequest createRequest(

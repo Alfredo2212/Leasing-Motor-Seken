@@ -7,6 +7,7 @@ export type CoaNode = {
   parentId: number | null
   rootLocked: boolean
   amortisasi: boolean
+  coaLabaRugi: boolean
   usedFlag: boolean
   aktif: boolean
 }
@@ -143,7 +144,13 @@ export async function createCoa(payload: {
 
 export async function updateCoa(
   id: number,
-  payload: { nama: string; keterangan?: string | null; amortisasi?: boolean; aktif?: boolean },
+  payload: {
+    nama: string
+    keterangan?: string | null
+    amortisasi?: boolean
+    coaLabaRugi?: boolean
+    aktif?: boolean
+  },
 ): Promise<{ message: string; coa: CoaNode }> {
   const response = await fetch(`/api/master/coa/${id}`, {
     method: 'PUT',
