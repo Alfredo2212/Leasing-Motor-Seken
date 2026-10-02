@@ -12,6 +12,62 @@ export type CoaNode = {
   aktif: boolean
 }
 
+export type CoaWarnaItem = {
+  rootKode: string
+  level: number
+  colorHex: string
+}
+
+export type CoaWarnaPalette = {
+  items: CoaWarnaItem[]
+}
+
+/** Defaults matching Flyway V66 seed. */
+export const DEFAULT_COA_WARNA: CoaWarnaItem[] = [
+  { rootKode: '100000', level: 1, colorHex: '#0B3D91' },
+  { rootKode: '100000', level: 2, colorHex: '#1A56B0' },
+  { rootKode: '100000', level: 3, colorHex: '#2B6CB0' },
+  { rootKode: '100000', level: 4, colorHex: '#3B82C4' },
+  { rootKode: '100000', level: 5, colorHex: '#60A5D8' },
+  { rootKode: '200000', level: 1, colorHex: '#9A3412' },
+  { rootKode: '200000', level: 2, colorHex: '#C2410C' },
+  { rootKode: '200000', level: 3, colorHex: '#EA580C' },
+  { rootKode: '200000', level: 4, colorHex: '#F97316' },
+  { rootKode: '200000', level: 5, colorHex: '#FB923C' },
+  { rootKode: '300000', level: 1, colorHex: '#14532D' },
+  { rootKode: '300000', level: 2, colorHex: '#166534' },
+  { rootKode: '300000', level: 3, colorHex: '#15803D' },
+  { rootKode: '300000', level: 4, colorHex: '#16A34A' },
+  { rootKode: '300000', level: 5, colorHex: '#4ADE80' },
+  { rootKode: '400000', level: 1, colorHex: '#0E7490' },
+  { rootKode: '400000', level: 2, colorHex: '#0891B2' },
+  { rootKode: '400000', level: 3, colorHex: '#06B6D4' },
+  { rootKode: '400000', level: 4, colorHex: '#22D3EE' },
+  { rootKode: '400000', level: 5, colorHex: '#67E8F9' },
+  { rootKode: '500000', level: 1, colorHex: '#9F1239' },
+  { rootKode: '500000', level: 2, colorHex: '#BE123C' },
+  { rootKode: '500000', level: 3, colorHex: '#E11D48' },
+  { rootKode: '500000', level: 4, colorHex: '#F43F5E' },
+  { rootKode: '500000', level: 5, colorHex: '#FB7185' },
+]
+
+export const COA_ROOT_LABELS: Record<string, string> = {
+  '100000': 'ASET',
+  '200000': 'KEWAJIBAN',
+  '300000': 'EKUITAS',
+  '400000': 'PENDAPATAN',
+  '500000': 'BEBAN',
+}
+
+export function coaRootKodeFromAccount(kode: string): string {
+  if (!kode || kode.length < 1) return '100000'
+  return `${kode.charAt(0)}00000`
+}
+
+export function coaWarnaKey(rootKode: string, level: number): string {
+  return `${rootKode}:${level}`
+}
+
 export type MasterKreditJenisBiaya = {
   id: number
   nama: string
@@ -175,6 +231,43 @@ export async function deleteCoa(id: number): Promise<{ message: string }> {
     throw new Error((body.message as string) ?? 'Gagal menghapus COA')
   }
   return body as { message: string }
+}
+
+export async function getCoaWarna(): Promise<CoaWarnaPalette> {
+  const response = await fetch('/api/master/coa/warna', { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat warna COA')
+  }
+  return body as unknown as CoaWarnaPalette
+}
+
+export async function updateCoaWarna(
+  items: CoaWarnaItem[],
+): Promise<{ message: string; data: CoaWarnaPalette }> {
+  const response = await fetch('/api/master/coa/warna', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan warna COA')
+  }
+  return body as unknown as { message: string; data: CoaWarnaPalette }
+}
+
+export async function resetCoaWarna(): Promise<{ message: string; data: CoaWarnaPalette }> {
+  const response = await fetch('/api/master/coa/warna/reset', {
+    method: 'POST',
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal mereset warna COA')
+  }
+  return body as unknown as { message: string; data: CoaWarnaPalette }
 }
 
 export async function listMasterTransaksiUsers(): Promise<MasterTransaksiUserOption[]> {

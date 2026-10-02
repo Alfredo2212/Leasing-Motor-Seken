@@ -169,6 +169,7 @@
 .row {
   cursor: pointer;
   transition: background 0.12s ease;
+  border-left: 3px solid transparent;
 }
 
 .row:hover {

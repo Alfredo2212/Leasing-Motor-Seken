@@ -30,9 +30,12 @@ import {
 import {
   createCoa,
   deleteCoa,
+  getCoaWarna,
   listCoaTree,
   suggestChildKode,
   updateCoa,
+  coaRootKodeFromAccount,
+  coaWarnaKey,
   type CoaNode,
 } from '../api/coa'
 import { exportCoaExcel, exportCoaPdf } from '../utils/coaExport'
@@ -155,17 +158,31 @@ export function CoaPage() {
   const [addChildParentLabel, setAddChildParentLabel] = useState('')
   const [addChildSuggestedKode, setAddChildSuggestedKode] = useState('')
   const [addChildNama, setAddChildNama] = useState('')
+  const [warnaMap, setWarnaMap] = useState<Map<string, string>>(new Map())
 
   const selected = useMemo(
     () => nodes.find((n) => n.id === selectedId) ?? null,
     [nodes, selectedId],
   )
 
+  const colorForNode = (node: CoaNode): string | undefined => {
+    const root = coaRootKodeFromAccount(node.kode)
+    return warnaMap.get(coaWarnaKey(root, node.level))
+  }
+
   const load = async (keepSelection = true) => {
     setLoading(true)
     try {
-      const data = await listCoaTree()
+      const [data, warna] = await Promise.all([listCoaTree(), getCoaWarna()])
       setNodes(data)
+      setWarnaMap(
+        new Map(
+          (warna.items ?? []).map((item) => [
+            coaWarnaKey(item.rootKode, item.level),
+            item.colorHex.toUpperCase(),
+          ]),
+        ),
+      )
       setExpanded((prev) => {
         if (prev.size > 0) return prev
         return new Set(data.filter((n) => n.level <= 2).map((n) => n.id))
@@ -505,6 +522,7 @@ export function CoaPage() {
               <tbody>
                 {rows.map(({ node, depth, hasChildren }) => {
                   const selectedRow = node.id === selectedId
+                  const accent = colorForNode(node)
                   return (
                     <tr
                       key={node.id}
@@ -515,6 +533,7 @@ export function CoaPage() {
                       ]
                         .filter(Boolean)
                         .join(' ')}
+                      style={accent ? { borderLeftColor: accent } : undefined}
                       onClick={() => {
                         setSelectedId(node.id)
                         treeWrapRef.current?.focus()
@@ -538,12 +557,19 @@ export function CoaPage() {
                             <span className={styles.expandSpacer} />
                           )}
                           {node.level >= 5 ? (
-                            <FileOutlined className={`${styles.nodeIcon} ${styles.nodeIconLeaf}`} />
+                            <FileOutlined
+                              className={`${styles.nodeIcon} ${styles.nodeIconLeaf}`}
+                              style={accent ? { color: accent } : undefined}
+                            />
                           ) : (
-                            <FolderOutlined className={styles.nodeIcon} />
+                            <FolderOutlined
+                              className={styles.nodeIcon}
+                              style={accent ? { color: accent } : undefined}
+                            />
                           )}
                           <span
                             className={`${styles.namaText} ${node.level < 5 ? styles.namaHeader : ''}`}
+                            style={accent ? { color: accent } : undefined}
                           >
                             {node.kode} {node.nama}
                           </span>

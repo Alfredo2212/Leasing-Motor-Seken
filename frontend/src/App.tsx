@@ -6,6 +6,7 @@ import { RequirePasswordOk } from './auth/RequirePasswordOk'
 import { SessionGuards } from './auth/SessionGuards'
 import { AppShell } from './layout/AppShell'
 import { CoaPage } from './pages/CoaPage'
+import { CoaWarnaPage } from './pages/master/CoaWarnaPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
@@ -225,6 +226,7 @@ function App() {
               >
                 <Route index element={<Navigate to="coa" replace />} />
                 <Route path="coa" element={<CoaPage />} />
+                <Route path="warna-coa" element={<CoaWarnaPage />} />
               </Route>
               <Route
                 path="/master/transaksi"

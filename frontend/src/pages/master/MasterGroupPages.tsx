@@ -46,6 +46,11 @@ export function MasterPembukuanLayout() {
           path: '/master/pembukuan/coa',
           label: 'Chart of Accounts',
         },
+        {
+          key: 'warna-coa',
+          path: '/master/pembukuan/warna-coa',
+          label: 'Warna COA',
+        },
       ]}
     />
   )
