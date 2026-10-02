@@ -7,10 +7,12 @@ import {
   InputNumber,
   Modal,
   Select,
+  Space,
   Table,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { PlusOutlined } from '@ant-design/icons'
 import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { listCoaLeaves, type CoaNode } from '../api/coa'
@@ -18,15 +20,20 @@ import {
   createLedgerLokal,
   listLedgerLokalHistori,
   type TransaksiLedgerLokal,
+  type TransaksiLedgerLokalLine,
 } from '../api/transaksi'
 
-const { Title, Paragraph } = Typography
+const { Title, Paragraph, Text } = Typography
+
+type LineForm = {
+  coaId?: number
+  nominal?: number
+  keterangan?: string
+}
 
 type FormValues = {
-  coaDebitId: number
-  coaCreditId: number
-  nominal: number
-  keterangan: string
+  debet: LineForm[]
+  kredit: LineForm[]
 }
 
 type OtorForm = {
@@ -34,24 +41,33 @@ type OtorForm = {
   password?: string
 }
 
-/** Phase 2 temporary: map form 1:1 → payload multi-line. Phase 3 = UI multi-row. */
-function toLinesPayload(values: FormValues) {
-  const ket = values.keterangan.trim()
-  return [
-    { side: 'D' as const, coaId: values.coaDebitId, nominal: values.nominal, keterangan: ket },
-    { side: 'C' as const, coaId: values.coaCreditId, nominal: values.nominal, keterangan: ket },
-  ]
+type PendingPayload = {
+  lines: Array<{
+    side: 'D' | 'C'
+    coaId: number
+    nominal: number
+    keterangan: string
+  }>
+  total: number
 }
 
-function firstLineCoa(row: TransaksiLedgerLokal, side: 'D' | 'C'): number | null {
-  return row.lines?.find((l) => l.side === side)?.coaId ?? null
+function emptyLine(): LineForm {
+  return { coaId: undefined, nominal: undefined, keterangan: undefined }
 }
 
-function linesKetSummary(row: TransaksiLedgerLokal): string {
-  if (!row.lines?.length) return '-'
-  if (row.lines.length === 1) return row.lines[0].keterangan
-  const first = row.lines[0].keterangan
-  return `${first} (+${row.lines.length - 1} baris)`
+function money(n: number): number {
+  return Math.round((n + Number.EPSILON) * 100) / 100
+}
+
+function sumNominal(rows: LineForm[] | undefined): number {
+  if (!rows?.length) return 0
+  return money(
+    rows.reduce((acc, r) => acc + (typeof r?.nominal === 'number' && r.nominal > 0 ? r.nominal : 0), 0),
+  )
+}
+
+function countSide(lines: TransaksiLedgerLokalLine[] | undefined, side: 'D' | 'C'): number {
+  return lines?.filter((l) => l.side === side).length ?? 0
 }
 
 function formatRp(n: number | null | undefined) {
@@ -64,6 +80,47 @@ function needsOtor(limit: number | null | undefined, nominal: number): boolean {
   return nominal > limit
 }
 
+function balanceStatus(sumD: number, sumK: number): { label: string; klop: boolean } {
+  if (sumD > 0 && sumK > 0 && sumD === sumK) {
+    return { label: 'Klop', klop: true }
+  }
+  if (sumD < sumK) {
+    return { label: `Debet kurang ${formatRp(money(sumK - sumD))}`, klop: false }
+  }
+  if (sumK < sumD) {
+    return { label: `Kredit kurang ${formatRp(money(sumD - sumK))}`, klop: false }
+  }
+  return { label: 'Isi nominal Debet dan Kredit', klop: false }
+}
+
+function rowsComplete(rows: LineForm[] | undefined): boolean {
+  if (!rows?.length) return false
+  return rows.every(
+    (r) =>
+      r.coaId != null &&
+      typeof r.nominal === 'number' &&
+      r.nominal > 0 &&
+      typeof r.keterangan === 'string' &&
+      r.keterangan.trim().length > 0,
+  )
+}
+
+function toLinesPayload(values: FormValues): PendingPayload['lines'] {
+  const debet = (values.debet ?? []).map((r) => ({
+    side: 'D' as const,
+    coaId: r.coaId as number,
+    nominal: r.nominal as number,
+    keterangan: (r.keterangan as string).trim(),
+  }))
+  const kredit = (values.kredit ?? []).map((r) => ({
+    side: 'C' as const,
+    coaId: r.coaId as number,
+    nominal: r.nominal as number,
+    keterangan: (r.keterangan as string).trim(),
+  }))
+  return [...debet, ...kredit]
+}
+
 export function TransaksiLedgerLokalPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
@@ -72,10 +129,19 @@ export function TransaksiLedgerLokalPage() {
   const [saving, setSaving] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
-  const [pendingValues, setPendingValues] = useState<FormValues | null>(null)
+  const [pending, setPending] = useState<PendingPayload | null>(null)
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
   const limitLedger = user?.limits?.limitLedger ?? null
+
+  const watchedDebet = Form.useWatch('debet', form) as LineForm[] | undefined
+  const watchedKredit = Form.useWatch('kredit', form) as LineForm[] | undefined
+
+  const sumD = useMemo(() => sumNominal(watchedDebet), [watchedDebet])
+  const sumK = useMemo(() => sumNominal(watchedKredit), [watchedKredit])
+  const balance = useMemo(() => balanceStatus(sumD, sumK), [sumD, sumK])
+  const formReady =
+    balance.klop && rowsComplete(watchedDebet) && rowsComplete(watchedKredit)
 
   const leafOptions = useMemo(
     () =>
@@ -116,27 +182,29 @@ export function TransaksiLedgerLokalPage() {
     void reloadHistori()
   }, [reloadHistori])
 
-  const refreshAfterPost = async () => {
-    await reloadHistori()
+  const resetForm = () => {
     form.setFieldsValue({
-      coaDebitId: undefined,
-      coaCreditId: undefined,
-      nominal: undefined,
-      keterangan: undefined,
+      debet: [emptyLine()],
+      kredit: [emptyLine()],
     })
   }
 
-  const openOtorWindow = async (values: FormValues) => {
+  const refreshAfterPost = async () => {
+    await reloadHistori()
+    resetForm()
+  }
+
+  const openOtorWindow = async (payload: PendingPayload) => {
     try {
-      const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'LEDGER')
+      const list = await listKandidat('OTOR_TRANSAKSI', payload.total, 'LEDGER')
       setKandidat(list)
-      setPendingValues(values)
+      setPending(payload)
       otorForm.resetFields()
       setOtorOpen(true)
       if (list.length === 0) {
         message.warning('Tidak ada tukang otor dengan limit mencukupi.')
       } else {
-        message.info('Nominal melebihi limit transaksi. Pilih tukang otor.')
+        message.info('Total melebihi limit transaksi. Pilih tukang otor.')
       }
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat kandidat otor')
@@ -145,15 +213,20 @@ export function TransaksiLedgerLokalPage() {
 
   const onSubmit = async () => {
     const values = await form.validateFields()
-    if (needsOtor(limitLedger, values.nominal)) {
-      await openOtorWindow(values)
+    const lines = toLinesPayload(values)
+    const total = sumNominal(values.debet)
+    if (!balance.klop || total <= 0) {
+      message.error('Jumlah Debet dan Kredit harus sama dan lebih dari 0')
+      return
+    }
+    const payload: PendingPayload = { lines, total }
+    if (needsOtor(limitLedger, total)) {
+      await openOtorWindow(payload)
       return
     }
     setSaving(true)
     try {
-      const res = await createLedgerLokal({
-        lines: toLinesPayload(values),
-      })
+      const res = await createLedgerLokal({ lines })
       message.success(res.message)
       await refreshAfterPost()
     } catch (err) {
@@ -164,30 +237,25 @@ export function TransaksiLedgerLokalPage() {
   }
 
   const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
-    if (!pendingValues) return
+    if (!pending) return
     try {
       const fields =
         jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
       const v = await otorForm.validateFields([...fields])
       setSaving(true)
       const res = await createLedgerLokal({
-        lines: toLinesPayload(pendingValues),
+        lines: pending.lines,
         assigneeUserId: v.assigneeUserId,
         jalur,
         password: v.password,
       })
       message.success(res.message)
       setOtorOpen(false)
-      setPendingValues(null)
+      setPending(null)
       if (res.status === 'POSTED') {
         await refreshAfterPost()
       } else {
-        form.setFieldsValue({
-          coaDebitId: undefined,
-          coaCreditId: undefined,
-          nominal: undefined,
-          keterangan: undefined,
-        })
+        resetForm()
       }
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
@@ -195,6 +263,89 @@ export function TransaksiLedgerLokalPage() {
       setSaving(false)
     }
   }
+
+  const renderLineBlock = (name: 'debet' | 'kredit', title: string) => (
+    <div style={{ marginBottom: 20 }}>
+      <Title level={5} style={{ marginBottom: 8 }}>
+        {title}
+      </Title>
+      <Form.List name={name}>
+        {(fields, { add, remove }) => (
+          <>
+            {fields.map((field) => (
+              <div
+                key={field.key}
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  alignItems: 'flex-start',
+                  marginBottom: 8,
+                }}
+              >
+                <Form.Item
+                  {...field}
+                  name={[field.name, 'coaId']}
+                  rules={[{ required: true, message: 'COA wajib dipilih' }]}
+                  style={{ marginBottom: 0, flex: '1 1 220px', minWidth: 180 }}
+                >
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    options={leafOptions}
+                    placeholder="Pilih COA leaf"
+                    allowClear
+                  />
+                </Form.Item>
+                <Form.Item
+                  {...field}
+                  name={[field.name, 'nominal']}
+                  rules={[{ required: true, message: 'Nominal wajib diisi' }]}
+                  style={{ marginBottom: 0, width: 160 }}
+                >
+                  <InputNumber
+                    style={{ width: '100%' }}
+                    min={0.01}
+                    step={1000}
+                    placeholder="Nominal"
+                  />
+                </Form.Item>
+                <Form.Item
+                  {...field}
+                  name={[field.name, 'keterangan']}
+                  rules={[
+                    { required: true, message: 'Keterangan wajib diisi' },
+                    {
+                      validator: async (_, v: string | undefined) => {
+                        if (v != null && String(v).trim().length === 0) {
+                          throw new Error('Keterangan wajib diisi')
+                        }
+                      },
+                    },
+                  ]}
+                  style={{ marginBottom: 0, flex: '1 1 200px', minWidth: 160 }}
+                >
+                  <Input placeholder="Keterangan baris" maxLength={1000} />
+                </Form.Item>
+                <Button
+                  type="link"
+                  danger
+                  disabled={fields.length <= 1}
+                  onClick={() => remove(field.name)}
+                  style={{ paddingInline: 4 }}
+                >
+                  Hapus
+                </Button>
+              </div>
+            ))}
+            <Button type="dashed" onClick={() => add(emptyLine())} icon={<PlusOutlined />}>
+              Tambah baris {title}
+            </Button>
+          </>
+        )}
+      </Form.List>
+    </div>
+  )
 
   const columns: ColumnsType<TransaksiLedgerLokal> = [
     { title: 'Tanggal', dataIndex: 'tanggalTransaksi', width: 110 },
@@ -205,31 +356,18 @@ export function TransaksiLedgerLokalPage() {
       render: (v: string | null) => v ?? '-',
     },
     {
-      title: 'COA Debet',
-      key: 'coaDebet',
-      width: 200,
-      ellipsis: true,
-      render: (_: unknown, row) => coaLabel(firstLineCoa(row, 'D')),
-    },
-    {
-      title: 'COA Kredit',
-      key: 'coaKredit',
-      width: 200,
-      ellipsis: true,
-      render: (_: unknown, row) => coaLabel(firstLineCoa(row, 'C')),
-    },
-    {
-      title: 'Nominal',
+      title: 'Total',
       dataIndex: 'nominal',
       width: 130,
       render: (v: number) => formatRp(v),
     },
-    { title: 'Status', dataIndex: 'status', width: 100 },
+    { title: 'Status', dataIndex: 'status', width: 110 },
     {
-      title: 'Keterangan',
-      key: 'keterangan',
-      ellipsis: true,
-      render: (_: unknown, row) => linesKetSummary(row),
+      title: 'Ringkas',
+      key: 'ringkas',
+      width: 90,
+      render: (_: unknown, row) =>
+        `${countSide(row.lines, 'D')}D/${countSide(row.lines, 'C')}K`,
     },
   ]
 
@@ -239,58 +377,35 @@ export function TransaksiLedgerLokalPage() {
         Transaksi Ledger Lokal
       </Title>
       <Paragraph type="secondary">
-        Jurnal lokal Debet / Kredit pada COA leaf aktif. Hanya entry jurnal (saldo COA ikut
-        bergeser). Kode transaksi 15*. Limit Ledger Anda:{' '}
+        Jurnal lokal multi Debet / multi Kredit pada COA leaf aktif. Hanya entry jurnal (saldo COA
+        ikut bergeser). Kode transaksi 15*. Limit Ledger Anda:{' '}
         {limitLedger == null ? 'kosong (semua wajib otor)' : formatRp(limitLedger)}
       </Paragraph>
 
-      <Form form={form} layout="vertical" style={{ maxWidth: 560 }}>
-        <Form.Item
-          name="coaDebitId"
-          label="COA Debet"
-          rules={[{ required: true, message: 'COA Debet wajib dipilih' }]}
-        >
-          <Select
-            showSearch
-            optionFilterProp="label"
-            options={leafOptions}
-            placeholder="Pilih COA leaf Debet"
-            allowClear
-          />
-        </Form.Item>
+      <Form
+        form={form}
+        layout="vertical"
+        style={{ maxWidth: 840 }}
+        initialValues={{ debet: [emptyLine()], kredit: [emptyLine()] }}
+      >
+        {renderLineBlock('debet', 'Debet')}
+        {renderLineBlock('kredit', 'Kredit')}
 
-        <Form.Item
-          name="coaCreditId"
-          label="COA Kredit"
-          rules={[{ required: true, message: 'COA Kredit wajib dipilih' }]}
-        >
-          <Select
-            showSearch
-            optionFilterProp="label"
-            options={leafOptions}
-            placeholder="Pilih COA leaf Kredit"
-            allowClear
-          />
-        </Form.Item>
+        <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
+          <Text>
+            Total Debet: {formatRp(sumD)} · Total Kredit: {formatRp(sumK)}
+          </Text>
+          <Text type={balance.klop ? 'success' : 'warning'} strong>
+            {balance.label}
+          </Text>
+        </Space>
 
-        <Form.Item
-          name="nominal"
-          label="Nominal"
-          rules={[{ required: true, message: 'Nominal wajib diisi' }]}
+        <Button
+          type="primary"
+          loading={saving}
+          disabled={!formReady}
+          onClick={() => void onSubmit()}
         >
-          <InputNumber style={{ width: '100%' }} min={0.01} step={1000} />
-        </Form.Item>
-
-        <Form.Item
-          name="keterangan"
-          label="Keterangan"
-          rules={[{ required: true, message: 'Keterangan wajib diisi' }]}
-          extra="Keterangan transaksi (input Anda). Keterangan sistem di jurnal: Ledger Lokal."
-        >
-          <Input.TextArea rows={2} maxLength={1000} />
-        </Form.Item>
-
-        <Button type="primary" loading={saving} onClick={() => void onSubmit()}>
           Posting
         </Button>
       </Form>
@@ -304,7 +419,43 @@ export function TransaksiLedgerLokalPage() {
         pagination={{ pageSize: 8 }}
         columns={columns}
         dataSource={histori}
-        scroll={{ x: 1000 }}
+        scroll={{ x: 700 }}
+        expandable={{
+          expandedRowRender: (row) => (
+            <Table
+              rowKey={(ln) => `${row.id}-${ln.lineNo}`}
+              size="small"
+              pagination={false}
+              dataSource={row.lines ?? []}
+              columns={[
+                { title: '#', dataIndex: 'lineNo', width: 48 },
+                {
+                  title: 'Sisi',
+                  dataIndex: 'side',
+                  width: 72,
+                  render: (s: string) => (s === 'D' ? 'Debet' : s === 'C' ? 'Kredit' : s),
+                },
+                {
+                  title: 'COA',
+                  key: 'coa',
+                  ellipsis: true,
+                  render: (_: unknown, ln: TransaksiLedgerLokalLine) => coaLabel(ln.coaId),
+                },
+                {
+                  title: 'Nominal',
+                  dataIndex: 'nominal',
+                  width: 130,
+                  render: (v: number) => formatRp(v),
+                },
+                {
+                  title: 'Keterangan',
+                  dataIndex: 'keterangan',
+                  ellipsis: true,
+                },
+              ]}
+            />
+          ),
+        }}
       />
 
       <Modal
@@ -313,14 +464,48 @@ export function TransaksiLedgerLokalPage() {
         onCancel={() => setOtorOpen(false)}
         footer={null}
         destroyOnClose
+        width={640}
       >
-        <Paragraph type="secondary">
-          Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
+        <Paragraph type="secondary" style={{ marginBottom: 8 }}>
+          Total: {pending ? formatRp(pending.total) : '-'}
           <br />
-          Debet: {pendingValues ? coaLabel(pendingValues.coaDebitId) : '-'}
-          <br />
-          Kredit: {pendingValues ? coaLabel(pendingValues.coaCreditId) : '-'}
+          Limit Ledger Anda:{' '}
+          {limitLedger == null ? 'kosong (wajib otor)' : formatRp(limitLedger)}
         </Paragraph>
+        {pending && (
+          <Table
+            size="small"
+            pagination={false}
+            rowKey={(_, i) => String(i)}
+            style={{ marginBottom: 16 }}
+            dataSource={pending.lines}
+            columns={[
+              {
+                title: 'Sisi',
+                dataIndex: 'side',
+                width: 72,
+                render: (s: string) => (s === 'D' ? 'Debet' : 'Kredit'),
+              },
+              {
+                title: 'COA',
+                dataIndex: 'coaId',
+                ellipsis: true,
+                render: (id: number) => coaLabel(id),
+              },
+              {
+                title: 'Nominal',
+                dataIndex: 'nominal',
+                width: 120,
+                render: (v: number) => formatRp(v),
+              },
+              {
+                title: 'Keterangan',
+                dataIndex: 'keterangan',
+                ellipsis: true,
+              },
+            ]}
+          />
+        )}
         <Form form={otorForm} layout="vertical">
           <Form.Item
             name="assigneeUserId"
@@ -335,7 +520,7 @@ export function TransaksiLedgerLokalPage() {
               placeholder={
                 kandidat.length === 0
                   ? 'Tidak ada tukang otor dengan limit mencukupi'
-                  : 'User ber-hak otorisasi transaksi + limit Ledger ≥ nominal'
+                  : 'User ber-hak otorisasi transaksi + limit Ledger ≥ total'
               }
               disabled={kandidat.length === 0}
             />
