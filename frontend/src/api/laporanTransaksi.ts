@@ -92,6 +92,8 @@ export type LaporanTransaksiJournalLine = {
   coaNama: string | null
   side: 'D' | 'C' | string
   nominal: number
+  keteranganSistem: string | null
+  keteranganUser: string | null
 }
 
 export type LaporanTransaksiDetail = {

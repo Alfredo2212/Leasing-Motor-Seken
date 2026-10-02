@@ -5,6 +5,8 @@ export type JournalLine = {
   coaNama: string | null
   side: string
   nominal: number
+  keteranganSistem: string | null
+  keteranganUser: string | null
 }
 
 export type JournalEntry = {

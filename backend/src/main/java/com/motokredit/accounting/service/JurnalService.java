@@ -163,6 +163,8 @@ public class JurnalService {
     lineD.setCoaId(debet.getId());
     lineD.setSide(JournalLine.SIDE_DEBET);
     lineD.setNominal(amt);
+    lineD.setKeteranganSistem(keteranganSistem);
+    lineD.setKeteranganUser(keteranganTeller);
     lineRepository.save(lineD);
 
     JournalLine lineC = new JournalLine();
@@ -171,6 +173,8 @@ public class JurnalService {
     lineC.setCoaId(kredit.getId());
     lineC.setSide(JournalLine.SIDE_KREDIT);
     lineC.setNominal(amt);
+    lineC.setKeteranganSistem(keteranganSistem);
+    lineC.setKeteranganUser(keteranganTeller);
     lineRepository.save(lineC);
 
     applyGl(debet.getId(), JournalLine.SIDE_DEBET, amt);

@@ -98,6 +98,18 @@ export function JurnalPage() {
                   align: 'right',
                   render: formatRp,
                 },
+                {
+                  title: 'Keterangan sistem',
+                  dataIndex: 'keteranganSistem',
+                  ellipsis: true,
+                  render: (v: string | null) => v ?? '—',
+                },
+                {
+                  title: 'Keterangan transaksi',
+                  dataIndex: 'keteranganUser',
+                  ellipsis: true,
+                  render: (v: string | null) => v ?? '—',
+                },
               ]}
             />
           ),

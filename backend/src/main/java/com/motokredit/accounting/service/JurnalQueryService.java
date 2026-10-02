@@ -76,7 +76,9 @@ public class JurnalQueryService {
                 c != null ? c.getKode() : null,
                 c != null ? c.getNama() : null,
                 ln.getSide(),
-                ln.getNominal()));
+                ln.getNominal(),
+                ln.getKeteranganSistem(),
+                ln.getKeteranganUser()));
       }
       out.add(
           new JournalEntryResponse(

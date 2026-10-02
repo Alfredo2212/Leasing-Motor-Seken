@@ -37,6 +37,12 @@ public class JournalLine {
   @Column(nullable = false, precision = 18, scale = 2)
   private BigDecimal nominal;
 
+  @Column(name = "keterangan_sistem", length = 255)
+  private String keteranganSistem;
+
+  @Column(name = "keterangan_user", length = 1000)
+  private String keteranganUser;
+
   public Long getId() {
     return id;
   }
@@ -79,5 +85,21 @@ public class JournalLine {
 
   public void setNominal(BigDecimal nominal) {
     this.nominal = nominal;
+  }
+
+  public String getKeteranganSistem() {
+    return keteranganSistem;
+  }
+
+  public void setKeteranganSistem(String keteranganSistem) {
+    this.keteranganSistem = keteranganSistem;
+  }
+
+  public String getKeteranganUser() {
+    return keteranganUser;
+  }
+
+  public void setKeteranganUser(String keteranganUser) {
+    this.keteranganUser = keteranganUser;
   }
 }

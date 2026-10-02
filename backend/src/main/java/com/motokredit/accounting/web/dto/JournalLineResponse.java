@@ -8,4 +8,6 @@ public record JournalLineResponse(
     String coaKode,
     String coaNama,
     String side,
-    BigDecimal nominal) {}
+    BigDecimal nominal,
+    String keteranganSistem,
+    String keteranganUser) {}

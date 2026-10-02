@@ -218,6 +218,18 @@ export function LaporanTransaksiDetailPage() {
       align: 'right',
       render: (_, row) => (row.side === 'C' ? formatRp(row.nominal) : '—'),
     },
+    {
+      title: 'Keterangan sistem',
+      dataIndex: 'keteranganSistem',
+      ellipsis: true,
+      render: (v: string | null) => dash(v),
+    },
+    {
+      title: 'Keterangan transaksi',
+      dataIndex: 'keteranganUser',
+      ellipsis: true,
+      render: (v: string | null) => dash(v),
+    },
   ]
 
   const errMeta = loadError ? classifyLoadError(loadError) : null

@@ -231,7 +231,15 @@ export function exportLaporanTransaksiConsolePdf(
 
 /* ─── Detail (Layer 2) ─── */
 
-const LINE_HEADERS = ['No', 'Kode COA', 'Nama COA', 'Debit', 'Kredit'] as const
+const LINE_HEADERS = [
+  'No',
+  'Kode COA',
+  'Nama COA',
+  'Debit',
+  'Kredit',
+  'Keterangan sistem',
+  'Keterangan transaksi',
+] as const
 
 function lineTotals(lines: LaporanTransaksiJournalLine[]) {
   let debit = 0
@@ -254,6 +262,8 @@ function lineBodyRow(
     line.coaNama ?? '',
     line.side === 'D' ? formatRpPlain(line.nominal) : '',
     line.side === 'C' ? formatRpPlain(line.nominal) : '',
+    line.keteranganSistem ?? '',
+    line.keteranganUser ?? '',
   ]
 }
 
@@ -264,6 +274,8 @@ function linePdfRow(line: LaporanTransaksiJournalLine, index: number): string[] 
     line.coaNama ?? '—',
     line.side === 'D' ? formatRp(line.nominal) : '—',
     line.side === 'C' ? formatRp(line.nominal) : '—',
+    line.keteranganSistem ?? '—',
+    line.keteranganUser ?? '—',
   ]
 }
 
@@ -403,12 +415,12 @@ export function exportLaporanTransaksiDetailExcel(
   ]
 
   if (lines.length === 0) {
-    meta.push(['Tidak ada baris posting', '', '', '', ''])
+    meta.push(['Tidak ada baris posting', '', '', '', '', '', ''])
   } else {
     for (let i = 0; i < lines.length; i++) {
       meta.push(lineBodyRow(lines[i], i))
     }
-    meta.push(['', '', 'Total', formatRpPlain(debit), formatRpPlain(kredit)])
+    meta.push(['', '', 'Total', formatRpPlain(debit), formatRpPlain(kredit), '', ''])
   }
 
   const sheet = XLSX.utils.aoa_to_sheet(meta)
@@ -451,7 +463,7 @@ export function exportLaporanTransaksiDetailPdf(
       head: [[...LINE_HEADERS]],
       body: [
         ...lines.map((r, i) => linePdfRow(r, i)),
-        ['', '', 'Total', formatRp(debit), formatRp(kredit)],
+        ['', '', 'Total', formatRp(debit), formatRp(kredit), '', ''],
       ],
       styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
       headStyles: { fillColor: [25, 103, 210], textColor: 255 },

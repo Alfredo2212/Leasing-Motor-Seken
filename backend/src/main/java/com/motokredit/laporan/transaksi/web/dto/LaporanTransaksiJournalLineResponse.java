@@ -4,4 +4,10 @@ import java.math.BigDecimal;
 
 /** Satu baris posting COA (Dr/Cr) di Layer 2 Laporan Transaksi. */
 public record LaporanTransaksiJournalLineResponse(
-    short lineNo, String coaKode, String coaNama, String side, BigDecimal nominal) {}
+    short lineNo,
+    String coaKode,
+    String coaNama,
+    String side,
+    BigDecimal nominal,
+    String keteranganSistem,
+    String keteranganUser) {}
