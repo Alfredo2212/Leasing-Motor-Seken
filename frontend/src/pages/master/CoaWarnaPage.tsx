@@ -169,8 +169,8 @@ export function CoaWarnaPage() {
     <div className={styles.panel}>
       <Paragraph type="secondary" style={{ marginTop: 0 }}>
         Atur warna tampilan pohon Chart of Accounts per root dan level. Perubahan berlaku untuk
-        semua pengguna setelah disimpan. Warna hanya visual di Master COA (belum diterapkan ke
-        laporan).
+        semua pengguna setelah disimpan. Warna dipakai di Master COA serta Laporan Neraca dan
+        Laporan Laba Rugi (layar; export PDF/Excel tetap monokrom).
       </Paragraph>
 
       <Table<MatrixRow>

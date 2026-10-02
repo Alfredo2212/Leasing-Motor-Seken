@@ -25,6 +25,7 @@ import {
   exportLaporanLabaRugiLayer1Excel,
   exportLaporanLabaRugiLayer1Pdf,
 } from '../../utils/laporanLabaRugiExport'
+import { useCoaWarna } from '../../hooks/useCoaWarna'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanLabaRugi.module.css'
 
@@ -46,9 +47,12 @@ type TableRow = {
   key: string
   kode: string
   uraian: string
+  level: number
   saldo: number
   kind: 'data' | 'footer'
 }
+
+type ColorFor = (kode: string, level: number) => string | undefined
 
 function monthLabel(yyyyMm: string): string {
   const d = dayjs(`${yyyyMm}-01`)
@@ -98,26 +102,36 @@ function mapDataRows(rows: LaporanLabaRugiRow[]): TableRow[] {
     key: `coa-${r.coaId}`,
     kode: r.kode,
     uraian: r.nama,
+    level: r.level,
     saldo: r.saldo,
     kind: 'data' as const,
   }))
 }
 
-function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
+function accentText(value: string, accent: string | undefined) {
+  if (!accent) return value
+  return <span style={{ color: accent }}>{value}</span>
+}
+
+function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<TableRow> {
   const periodeLabel = monthLabel(display.periode)
   const cols: ColumnsType<TableRow> = [
     {
       title: 'Kode',
       dataIndex: 'kode',
       width: 100,
-      render: (v: string, row) => (row.kind === 'data' ? v : ''),
+      render: (v: string, row) =>
+        row.kind === 'data' ? accentText(v, colorFor(row.kode, row.level)) : '',
     },
     {
       title: 'Uraian',
       dataIndex: 'uraian',
       ellipsis: true,
-      render: (v: string, row) =>
-        row.kind === 'footer' ? <strong>{v}</strong> : v,
+      render: (v: string, row) => {
+        if (row.kind === 'footer') return <strong>{v}</strong>
+        if (row.kind === 'data') return accentText(v, colorFor(row.kode, row.level))
+        return v
+      },
     },
     {
       title: periodeLabel,
@@ -162,21 +176,25 @@ function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
 function SectionTable({
   title,
   barClass,
+  barColor,
   section,
   rows,
   footerRows,
   display,
+  colorFor,
   onOpenSection,
 }: {
   title: string
   barClass: string
+  barColor?: string
   section: LabaRugiSection
   rows: TableRow[]
   footerRows: TableRow[]
   display: DisplayFilters
+  colorFor: ColorFor
   onOpenSection: (section: LabaRugiSection) => void
 }) {
-  const columns = useMemo(() => buildColumns(display), [display])
+  const columns = useMemo(() => buildColumns(display, colorFor), [display, colorFor])
   const dataSource = [...rows, ...footerRows]
 
   return (
@@ -184,6 +202,7 @@ function SectionTable({
       <button
         type="button"
         className={`${styles.sectionBar} ${barClass}`}
+        style={barColor ? { background: barColor } : undefined}
         onClick={() => onOpenSection(section)}
       >
         <span>{title}</span>
@@ -195,7 +214,20 @@ function SectionTable({
         pagination={false}
         columns={columns}
         dataSource={dataSource}
-        rowClassName={(row) => (row.kind === 'footer' ? styles.footerRow : '')}
+        rowClassName={(row) => {
+          const parts: string[] = []
+          if (row.kind === 'footer') parts.push(styles.footerRow)
+          if (row.kind === 'data' && colorFor(row.kode, row.level)) {
+            parts.push(styles.coaAccentRow)
+          }
+          return parts.join(' ')
+        }}
+        onRow={(row) => {
+          if (row.kind !== 'data') return {}
+          const accent = colorFor(row.kode, row.level)
+          if (!accent) return {}
+          return { style: { ['--coa-accent' as string]: accent } }
+        }}
         locale={{ emptyText: 'Tidak ada akun aktif' }}
       />
     </div>
@@ -207,6 +239,7 @@ export function LaporanLabaRugiPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [form] = Form.useForm<FilterValues>()
+  const { colorFor, colorForRoot } = useCoaWarna()
   const [data, setData] = useState<LaporanLabaRugiLayer1 | null>(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -412,6 +445,7 @@ export function LaporanLabaRugiPage() {
               <SectionTable
                 title="Pendapatan"
                 barClass={styles.sectionBarPendapatan}
+                barColor={colorForRoot('400000', 1)}
                 section="pendapatan"
                 rows={pendapatanRows}
                 footerRows={[
@@ -419,11 +453,13 @@ export function LaporanLabaRugiPage() {
                     key: 'total-pendapatan',
                     kode: '',
                     uraian: 'TOTAL PENDAPATAN',
+                    level: 0,
                     saldo: data.totalPendapatan,
                     kind: 'footer',
                   },
                 ]}
                 display={display}
+                colorFor={colorFor}
                 onOpenSection={openSection}
               />
             </div>
@@ -431,6 +467,7 @@ export function LaporanLabaRugiPage() {
               <SectionTable
                 title="Beban"
                 barClass={styles.sectionBarBeban}
+                barColor={colorForRoot('500000', 1)}
                 section="beban"
                 rows={bebanRows}
                 footerRows={[
@@ -438,11 +475,13 @@ export function LaporanLabaRugiPage() {
                     key: 'total-beban',
                     kode: '',
                     uraian: 'TOTAL BEBAN',
+                    level: 0,
                     saldo: data.totalBeban,
                     kind: 'footer',
                   },
                 ]}
                 display={display}
+                colorFor={colorFor}
                 onOpenSection={openSection}
               />
             </div>

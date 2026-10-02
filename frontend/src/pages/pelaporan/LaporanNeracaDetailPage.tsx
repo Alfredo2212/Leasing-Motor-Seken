@@ -25,6 +25,7 @@ import {
   exportLaporanNeracaLayer2Excel,
   exportLaporanNeracaLayer2Pdf,
 } from '../../utils/laporanNeracaExport'
+import { useCoaWarna } from '../../hooks/useCoaWarna'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanNeraca.module.css'
 
@@ -36,15 +37,26 @@ const VALID_SECTIONS: NeracaSection[] = ['aset', 'kewajiban', 'modal']
 
 const SECTION_META: Record<
   NeracaSection,
-  { label: string; title: string; barClass: string }
+  { label: string; title: string; barClass: string; rootKode: string }
 > = {
-  aset: { label: 'Aset', title: 'ASET', barClass: styles.sectionBarAset },
+  aset: {
+    label: 'Aset',
+    title: 'ASET',
+    barClass: styles.sectionBarAset,
+    rootKode: '100000',
+  },
   kewajiban: {
     label: 'Kewajiban',
     title: 'KEWAJIBAN',
     barClass: styles.sectionBarKewajiban,
+    rootKode: '200000',
   },
-  modal: { label: 'Ekuitas', title: 'EKUITAS', barClass: styles.sectionBarModal },
+  modal: {
+    label: 'Ekuitas',
+    title: 'EKUITAS',
+    barClass: styles.sectionBarModal,
+    rootKode: '300000',
+  },
 }
 
 type FilterValues = {
@@ -66,6 +78,8 @@ type TableRow = {
   saldo: number
   kind: 'node' | 'synthetic' | 'footer'
 }
+
+type ColorFor = (kode: string, level: number) => string | undefined
 
 function monthLabel(yyyyMm: string): string {
   const d = dayjs(`${yyyyMm}-01`)
@@ -133,14 +147,20 @@ function flattenTree(nodes: LaporanNeracaTreeNode[], depth = 0): TableRow[] {
   return out
 }
 
-function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
+function accentText(value: string, accent: string | undefined) {
+  if (!accent) return value
+  return <span style={{ color: accent }}>{value}</span>
+}
+
+function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<TableRow> {
   const periodeLabel = monthLabel(display.periode)
   const cols: ColumnsType<TableRow> = [
     {
       title: 'Kode',
       dataIndex: 'kode',
       width: 110,
-      render: (v: string, row) => (row.kind === 'node' ? v : ''),
+      render: (v: string, row) =>
+        row.kind === 'node' ? accentText(v, colorFor(row.kode, row.level)) : '',
     },
     {
       title: 'Uraian',
@@ -151,10 +171,11 @@ function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
         if (row.kind === 'synthetic') {
           return <span className={styles.indentUraian}>{v}</span>
         }
+        const accent = colorFor(row.kode, row.level)
         return (
           <span
             className={`${styles.indentUraian} ${row.depth === 0 ? styles.uraianL2 : ''}`}
-            style={{ paddingLeft: row.depth * 18 }}
+            style={{ paddingLeft: row.depth * 18, ...(accent ? { color: accent } : {}) }}
           >
             {v}
           </span>
@@ -207,6 +228,7 @@ export function LaporanNeracaDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const [form] = Form.useForm<FilterValues>()
+  const { colorFor, colorForRoot } = useCoaWarna()
 
   const sectionKey = (sectionParam ?? '').toLowerCase()
   const sectionValid = isNeracaSection(sectionKey)
@@ -339,8 +361,8 @@ export function LaporanNeracaDetailPage() {
   ]
 
   const columns = useMemo(
-    () => (display ? buildColumns(display) : []),
-    [display],
+    () => (display ? buildColumns(display, colorFor) : []),
+    [display, colorFor],
   )
 
   const tableRows: TableRow[] = useMemo(() => {
@@ -479,7 +501,10 @@ export function LaporanNeracaDetailPage() {
 
       {display && data && meta ? (
         <div className={styles.sectionCard}>
-          <div className={`${styles.sectionBar} ${styles.sectionBarStatic} ${meta.barClass}`}>
+          <div
+            className={`${styles.sectionBar} ${styles.sectionBarStatic} ${meta.barClass}`}
+            style={{ background: colorForRoot(meta.rootKode, 1) ?? undefined }}
+          >
             <span>
               {meta.title}
               {data.rootKode ? ` · ${data.rootKode} ${data.rootNama}` : ''}
@@ -492,10 +517,20 @@ export function LaporanNeracaDetailPage() {
             columns={columns}
             dataSource={tableRows}
             rowClassName={(row) => {
-              if (row.kind === 'footer') return styles.footerRow
-              if (row.kind === 'synthetic') return styles.syntheticRow
-              if (row.kind === 'node' && row.depth === 0) return styles.l2Row
-              return ''
+              const parts: string[] = []
+              if (row.kind === 'footer') parts.push(styles.footerRow)
+              if (row.kind === 'synthetic') parts.push(styles.syntheticRow)
+              if (row.kind === 'node' && row.depth === 0) parts.push(styles.l2Row)
+              if (row.kind === 'node' && colorFor(row.kode, row.level)) {
+                parts.push(styles.coaAccentRow)
+              }
+              return parts.join(' ')
+            }}
+            onRow={(row) => {
+              if (row.kind !== 'node') return {}
+              const accent = colorFor(row.kode, row.level)
+              if (!accent) return {}
+              return { style: { ['--coa-accent' as string]: accent } }
             }}
             locale={{ emptyText: 'Tidak ada akun aktif' }}
             scroll={{ x: true }}

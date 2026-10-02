@@ -25,6 +25,7 @@ import {
   exportLaporanLabaRugiLayer2Excel,
   exportLaporanLabaRugiLayer2Pdf,
 } from '../../utils/laporanLabaRugiExport'
+import { useCoaWarna } from '../../hooks/useCoaWarna'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanLabaRugi.module.css'
 
@@ -36,17 +37,19 @@ const VALID_SECTIONS: LabaRugiSection[] = ['pendapatan', 'beban']
 
 const SECTION_META: Record<
   LabaRugiSection,
-  { label: string; title: string; barClass: string }
+  { label: string; title: string; barClass: string; rootKode: string }
 > = {
   pendapatan: {
     label: 'Pendapatan',
     title: 'PENDAPATAN',
     barClass: styles.sectionBarPendapatan,
+    rootKode: '400000',
   },
   beban: {
     label: 'Beban',
     title: 'BEBAN',
     barClass: styles.sectionBarBeban,
+    rootKode: '500000',
   },
 }
 
@@ -69,6 +72,8 @@ type TableRow = {
   saldo: number
   kind: 'node' | 'footer'
 }
+
+type ColorFor = (kode: string, level: number) => string | undefined
 
 function monthLabel(yyyyMm: string): string {
   const d = dayjs(`${yyyyMm}-01`)
@@ -136,14 +141,20 @@ function flattenTree(nodes: LaporanLabaRugiTreeNode[], depth = 0): TableRow[] {
   return out
 }
 
-function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
+function accentText(value: string, accent: string | undefined) {
+  if (!accent) return value
+  return <span style={{ color: accent }}>{value}</span>
+}
+
+function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<TableRow> {
   const periodeLabel = monthLabel(display.periode)
   const cols: ColumnsType<TableRow> = [
     {
       title: 'Kode',
       dataIndex: 'kode',
       width: 110,
-      render: (v: string, row) => (row.kind === 'node' ? v : ''),
+      render: (v: string, row) =>
+        row.kind === 'node' ? accentText(v, colorFor(row.kode, row.level)) : '',
     },
     {
       title: 'Uraian',
@@ -151,10 +162,11 @@ function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
       ellipsis: true,
       render: (v: string, row) => {
         if (row.kind === 'footer') return <strong>{v}</strong>
+        const accent = colorFor(row.kode, row.level)
         return (
           <span
             className={`${styles.indentUraian} ${row.depth === 0 ? styles.uraianL2 : ''}`}
-            style={{ paddingLeft: row.depth * 18 }}
+            style={{ paddingLeft: row.depth * 18, ...(accent ? { color: accent } : {}) }}
           >
             {v}
           </span>
@@ -207,6 +219,7 @@ export function LaporanLabaRugiDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const [form] = Form.useForm<FilterValues>()
+  const { colorFor, colorForRoot } = useCoaWarna()
 
   const sectionKey = (sectionParam ?? '').toLowerCase()
   const sectionValid = isLabaRugiSection(sectionKey)
@@ -339,8 +352,8 @@ export function LaporanLabaRugiDetailPage() {
   ]
 
   const columns = useMemo(
-    () => (display ? buildColumns(display) : []),
-    [display],
+    () => (display ? buildColumns(display, colorFor) : []),
+    [display, colorFor],
   )
 
   const tableRows: TableRow[] = useMemo(() => {
@@ -465,7 +478,10 @@ export function LaporanLabaRugiDetailPage() {
 
       {display && data && meta ? (
         <div className={styles.sectionCard}>
-          <div className={`${styles.sectionBar} ${styles.sectionBarStatic} ${meta.barClass}`}>
+          <div
+            className={`${styles.sectionBar} ${styles.sectionBarStatic} ${meta.barClass}`}
+            style={{ background: colorForRoot(meta.rootKode, 1) ?? undefined }}
+          >
             <span>
               {meta.title}
               {data.rootKode ? ` · ${data.rootKode} ${data.rootNama}` : ''}
@@ -478,9 +494,19 @@ export function LaporanLabaRugiDetailPage() {
             columns={columns}
             dataSource={tableRows}
             rowClassName={(row) => {
-              if (row.kind === 'footer') return styles.footerRow
-              if (row.kind === 'node' && row.depth === 0) return styles.l2Row
-              return ''
+              const parts: string[] = []
+              if (row.kind === 'footer') parts.push(styles.footerRow)
+              if (row.kind === 'node' && row.depth === 0) parts.push(styles.l2Row)
+              if (row.kind === 'node' && colorFor(row.kode, row.level)) {
+                parts.push(styles.coaAccentRow)
+              }
+              return parts.join(' ')
+            }}
+            onRow={(row) => {
+              if (row.kind !== 'node') return {}
+              const accent = colorFor(row.kode, row.level)
+              if (!accent) return {}
+              return { style: { ['--coa-accent' as string]: accent } }
             }}
             locale={{ emptyText: 'Tidak ada akun aktif' }}
             scroll={{ x: true }}

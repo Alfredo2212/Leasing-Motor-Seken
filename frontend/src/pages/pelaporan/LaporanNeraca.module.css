@@ -108,6 +108,11 @@
   font-style: italic;
 }
 
+/* Accent dari Master Warna COA (border kiri baris akun) */
+.coaAccentRow td:first-child {
+  box-shadow: inset 3px 0 0 var(--coa-accent, transparent);
+}
+
 .placeholderBox {
   background: #fff;
   border: 1px solid var(--mk-border, #e5e7eb);

@@ -32,7 +32,12 @@ public class CoaWarnaController {
   @GetMapping
   public ResponseEntity<CoaWarnaResponse> list(
       @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_PEMBUKUAN);
+    // Read-only: master editor + laporan yang menampilkan warna akun
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.MASTER_PEMBUKUAN,
+        MenuCodes.LAPORAN_NERACA,
+        MenuCodes.LAPORAN_LABA_RUGI);
     return ResponseEntity.ok(coaWarnaService.list());
   }
 

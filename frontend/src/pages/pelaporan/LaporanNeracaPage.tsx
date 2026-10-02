@@ -25,6 +25,7 @@ import {
   exportLaporanNeracaLayer1Excel,
   exportLaporanNeracaLayer1Pdf,
 } from '../../utils/laporanNeracaExport'
+import { useCoaWarna } from '../../hooks/useCoaWarna'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanNeraca.module.css'
 
@@ -46,9 +47,12 @@ type TableRow = {
   key: string
   kode: string
   uraian: string
+  level: number
   saldo: number
   kind: 'data' | 'synthetic' | 'footer'
 }
+
+type ColorFor = (kode: string, level: number) => string | undefined
 
 function monthLabel(yyyyMm: string): string {
   const d = dayjs(`${yyyyMm}-01`)
@@ -98,26 +102,36 @@ function mapDataRows(rows: LaporanNeracaRow[]): TableRow[] {
     key: `coa-${r.coaId}`,
     kode: r.kode,
     uraian: r.nama,
+    level: r.level,
     saldo: r.saldo,
     kind: 'data' as const,
   }))
 }
 
-function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
+function accentText(value: string, accent: string | undefined) {
+  if (!accent) return value
+  return <span style={{ color: accent }}>{value}</span>
+}
+
+function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<TableRow> {
   const periodeLabel = monthLabel(display.periode)
   const cols: ColumnsType<TableRow> = [
     {
       title: 'Kode',
       dataIndex: 'kode',
       width: 100,
-      render: (v: string, row) => (row.kind === 'data' ? v : ''),
+      render: (v: string, row) =>
+        row.kind === 'data' ? accentText(v, colorFor(row.kode, row.level)) : '',
     },
     {
       title: 'Uraian',
       dataIndex: 'uraian',
       ellipsis: true,
-      render: (v: string, row) =>
-        row.kind === 'footer' ? <strong>{v}</strong> : v,
+      render: (v: string, row) => {
+        if (row.kind === 'footer') return <strong>{v}</strong>
+        if (row.kind === 'data') return accentText(v, colorFor(row.kode, row.level))
+        return v
+      },
     },
     {
       title: periodeLabel,
@@ -162,21 +176,25 @@ function buildColumns(display: DisplayFilters): ColumnsType<TableRow> {
 function SectionTable({
   title,
   barClass,
+  barColor,
   section,
   rows,
   footerRows,
   display,
+  colorFor,
   onOpenSection,
 }: {
   title: string
   barClass: string
+  barColor?: string
   section: NeracaSection
   rows: TableRow[]
   footerRows: TableRow[]
   display: DisplayFilters
+  colorFor: ColorFor
   onOpenSection: (section: NeracaSection) => void
 }) {
-  const columns = useMemo(() => buildColumns(display), [display])
+  const columns = useMemo(() => buildColumns(display, colorFor), [display, colorFor])
   const dataSource = [...rows, ...footerRows]
 
   return (
@@ -184,6 +202,7 @@ function SectionTable({
       <button
         type="button"
         className={`${styles.sectionBar} ${barClass}`}
+        style={barColor ? { background: barColor } : undefined}
         onClick={() => onOpenSection(section)}
       >
         <span>{title}</span>
@@ -196,9 +215,19 @@ function SectionTable({
         columns={columns}
         dataSource={dataSource}
         rowClassName={(row) => {
-          if (row.kind === 'footer') return styles.footerRow
-          if (row.kind === 'synthetic') return styles.syntheticRow
-          return ''
+          const parts: string[] = []
+          if (row.kind === 'footer') parts.push(styles.footerRow)
+          if (row.kind === 'synthetic') parts.push(styles.syntheticRow)
+          if (row.kind === 'data' && colorFor(row.kode, row.level)) {
+            parts.push(styles.coaAccentRow)
+          }
+          return parts.join(' ')
+        }}
+        onRow={(row) => {
+          if (row.kind !== 'data') return {}
+          const accent = colorFor(row.kode, row.level)
+          if (!accent) return {}
+          return { style: { ['--coa-accent' as string]: accent } }
         }}
         locale={{ emptyText: 'Tidak ada akun aktif' }}
       />
@@ -211,6 +240,7 @@ export function LaporanNeracaPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [form] = Form.useForm<FilterValues>()
+  const { colorFor, colorForRoot } = useCoaWarna()
   const [data, setData] = useState<LaporanNeracaLayer1 | null>(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -334,6 +364,7 @@ export function LaporanNeracaPage() {
           key: 'laba-tahun-berjalan',
           kode: '',
           uraian: 'Laba Tahun Berjalan',
+          level: 0,
           saldo: data.labaTahunBerjalan,
           kind: 'synthetic' as const,
         },
@@ -442,6 +473,7 @@ export function LaporanNeracaPage() {
             <SectionTable
               title="Aset"
               barClass={styles.sectionBarAset}
+              barColor={colorForRoot('100000', 1)}
               section="aset"
               rows={asetRows}
               footerRows={[
@@ -449,11 +481,13 @@ export function LaporanNeracaPage() {
                   key: 'total-aset',
                   kode: '',
                   uraian: 'TOTAL ASET',
+                  level: 0,
                   saldo: data.totalAset,
                   kind: 'footer',
                 },
               ]}
               display={display}
+              colorFor={colorFor}
               onOpenSection={openSection}
             />
           </div>
@@ -461,6 +495,7 @@ export function LaporanNeracaPage() {
             <SectionTable
               title="Kewajiban"
               barClass={styles.sectionBarKewajiban}
+              barColor={colorForRoot('200000', 1)}
               section="kewajiban"
               rows={kewajibanRows}
               footerRows={[
@@ -468,16 +503,19 @@ export function LaporanNeracaPage() {
                   key: 'total-kewajiban',
                   kode: '',
                   uraian: 'TOTAL KEWAJIBAN',
+                  level: 0,
                   saldo: data.totalKewajiban,
                   kind: 'footer',
                 },
               ]}
               display={display}
+              colorFor={colorFor}
               onOpenSection={openSection}
             />
             <SectionTable
               title="Ekuitas"
               barClass={styles.sectionBarModal}
+              barColor={colorForRoot('300000', 1)}
               section="modal"
               rows={modalRows}
               footerRows={[
@@ -485,6 +523,7 @@ export function LaporanNeracaPage() {
                   key: 'total-modal',
                   kode: '',
                   uraian: 'Total Ekuitas',
+                  level: 0,
                   saldo: data.totalModal,
                   kind: 'footer',
                 },
@@ -492,11 +531,13 @@ export function LaporanNeracaPage() {
                   key: 'total-kewajiban-modal',
                   kode: '',
                   uraian: 'TOTAL KEWAJIBAN DAN EKUITAS',
+                  level: 0,
                   saldo: data.totalKewajibanDanModal,
                   kind: 'footer',
                 },
               ]}
               display={display}
+              colorFor={colorFor}
               onOpenSection={openSection}
             />
           </div>

@@ -78,6 +78,11 @@
   color: #c62828;
 }
 
+/* Accent dari Master Warna COA (border kiri baris akun) */
+.coaAccentRow td:first-child {
+  box-shadow: inset 3px 0 0 var(--coa-accent, transparent);
+}
+
 .amountCell {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

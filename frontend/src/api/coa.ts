@@ -68,6 +68,30 @@ export function coaWarnaKey(rootKode: string, level: number): string {
   return `${rootKode}:${level}`
 }
 
+export function buildCoaWarnaMap(items: CoaWarnaItem[]): Map<string, string> {
+  return new Map(items.map((item) => [coaWarnaKey(item.rootKode, item.level), item.colorHex]))
+}
+
+/** Lookup warna tampilan: root dari digit pertama kode × level. */
+export function colorForCoaAccount(
+  kode: string,
+  level: number,
+  warnaMap: Map<string, string>,
+): string | undefined {
+  if (!kode || level < 1) return undefined
+  const root = coaRootKodeFromAccount(kode)
+  return warnaMap.get(coaWarnaKey(root, level))
+}
+
+export function colorForCoaRoot(
+  rootKode: string,
+  level: number,
+  warnaMap: Map<string, string>,
+): string | undefined {
+  if (!rootKode || level < 1) return undefined
+  return warnaMap.get(coaWarnaKey(rootKode, level))
+}
+
 export type MasterKreditJenisBiaya = {
   id: number
   nama: string
