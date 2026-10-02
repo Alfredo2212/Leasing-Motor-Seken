@@ -1,3 +1,4 @@
+import { logInterface } from '../audit/interfaceAudit'
 import { parseJsonSafe, readJsonOrThrow } from './http'
 
 export type UserLimits = {
@@ -62,13 +63,22 @@ export async function login(
   if (!user) {
     throw new Error('Respons login tidak valid')
   }
-  return {
-    message: typeof body.message === 'string' ? body.message : 'Login berhasil',
-    user,
-  }
+  const message =
+    typeof body.message === 'string' ? body.message : 'Login berhasil'
+  logInterface({
+    action: 'LOGIN',
+    page: typeof window !== 'undefined' ? window.location.pathname : '/login',
+    detail: `user=${user.username}`,
+  })
+  return { message, user }
 }
 
 export async function logout(): Promise<string> {
+  // Tunggu singkat agar baris audit tertulis sebelum sesi dihapus.
+  await logInterface({
+    action: 'LOGOUT',
+    page: typeof window !== 'undefined' ? window.location.pathname : '/',
+  })
   const response = await fetch('/api/auth/logout', {
     method: 'POST',
     credentials: 'include',

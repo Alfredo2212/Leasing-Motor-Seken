@@ -23,6 +23,7 @@ import type { MenuProps } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { InterfaceAuditTracker } from '../audit/InterfaceAuditTracker'
 import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub, canAccessAuditHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
 import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
@@ -501,6 +502,7 @@ function AppShellInner() {
 
   return (
     <Layout className={styles.shell}>
+      <InterfaceAuditTracker />
       <Sider
         className={`${styles.sider} ${collapsed ? styles.collapsed : ''}`}
         breakpoint="lg"

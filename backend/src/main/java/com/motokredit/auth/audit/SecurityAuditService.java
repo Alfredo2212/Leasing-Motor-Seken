@@ -49,7 +49,8 @@ public class SecurityAuditService {
     repository.save(event);
   }
 
-  private static String resolveClientIp() {
+  /** IP klien dari X-Forwarded-For (hop pertama) atau remoteAddr; null jika tidak ada request. */
+  public static String resolveClientIp() {
     try {
       ServletRequestAttributes attrs =
           (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();

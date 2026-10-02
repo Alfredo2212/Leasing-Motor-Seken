@@ -1,4 +1,5 @@
 import { notifySessionExpired } from '../auth/sessionExpiry'
+import { logInterface } from '../audit/interfaceAudit'
 import { parseJsonSafe, readJsonOrThrow } from './http'
 
 export type AuditLogKind = 'interface' | 'database' | 'backend'
@@ -50,4 +51,9 @@ export async function downloadAuditLog(kind: AuditLogKind, date: string): Promis
   a.click()
   a.remove()
   URL.revokeObjectURL(url)
+  logInterface({
+    action: 'EXPORT',
+    page: typeof window !== 'undefined' ? window.location.pathname : `/audit/${kind}`,
+    detail: `download ${kind} ${date}`,
+  })
 }
