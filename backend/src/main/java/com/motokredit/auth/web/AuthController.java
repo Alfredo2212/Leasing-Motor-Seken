@@ -6,9 +6,12 @@ import com.motokredit.access.service.UserAdminService;
 import com.motokredit.auth.audit.SecurityAuditEventTypes;
 import com.motokredit.auth.audit.SecurityAuditService;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.LoginIpThrottle;
+import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.password.PasswordCredentialService;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.auth.session.UserSessionTracker;
 import com.motokredit.auth.web.dto.AuthResponse;
 import com.motokredit.auth.web.dto.ChangePasswordRequest;
 import com.motokredit.auth.web.dto.LoginRequest;
@@ -19,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -49,7 +53,10 @@ public class AuthController {
   private final UserAdminService userAdminService;
   private final UserAccountRepository userAccountRepository;
   private final PasswordCredentialService passwordCredentialService;
+  private final PasswordAuthGuard passwordAuthGuard;
   private final SecurityAuditService securityAuditService;
+  private final LoginIpThrottle loginIpThrottle;
+  private final UserSessionTracker userSessionTracker;
 
   public AuthController(
       AuthenticationManager authenticationManager,
@@ -59,7 +66,10 @@ public class AuthController {
       UserAdminService userAdminService,
       UserAccountRepository userAccountRepository,
       PasswordCredentialService passwordCredentialService,
-      SecurityAuditService securityAuditService) {
+      PasswordAuthGuard passwordAuthGuard,
+      SecurityAuditService securityAuditService,
+      LoginIpThrottle loginIpThrottle,
+      UserSessionTracker userSessionTracker) {
     this.authenticationManager = authenticationManager;
     this.securityContextRepository = securityContextRepository;
     this.menuAccessService = menuAccessService;
@@ -67,7 +77,10 @@ public class AuthController {
     this.userAdminService = userAdminService;
     this.userAccountRepository = userAccountRepository;
     this.passwordCredentialService = passwordCredentialService;
+    this.passwordAuthGuard = passwordAuthGuard;
     this.securityAuditService = securityAuditService;
+    this.loginIpThrottle = loginIpThrottle;
+    this.userSessionTracker = userSessionTracker;
   }
 
   @PostMapping("/auth/login")
@@ -75,29 +88,45 @@ public class AuthController {
       @Valid @RequestBody LoginRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
+    loginIpThrottle.checkOrThrow(httpRequest);
+
     try {
       Authentication authentication = authenticationManager.authenticate(
           new UsernamePasswordAuthenticationToken(request.username(), request.password()));
+
+      AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
+      UserAccount user = reloadUser(principal.getUser().getId());
+      enforceAccessWindow(user);
 
       SecurityContext context = SecurityContextHolder.createEmptyContext();
       context.setAuthentication(authentication);
       SecurityContextHolder.setContext(context);
       securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
-      AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
-      UserAccount user = reloadUser(principal.getUser().getId());
+      passwordAuthGuard.recordSuccess(user);
       userAdminService.recordLastLogin(user.getId());
+      HttpSession session = httpRequest.getSession(false);
+      if (session != null) {
+        userSessionTracker.bind(user.getId(), session);
+      }
       securityAuditService.record(
           SecurityAuditEventTypes.LOGIN_SUCCESS, user, user, "Login berhasil");
       return ResponseEntity.ok(new AuthResponse("Login berhasil", toUserResponse(user)));
     } catch (BadCredentialsException ex) {
-      securityAuditService.recordLoginFail(request.username(), "Username atau password salah");
+      userAccountRepository
+          .findByUsername(request.username())
+          .ifPresentOrElse(
+              existing -> passwordAuthGuard.recordFailure(
+                  existing, "Username atau password salah"),
+              () -> securityAuditService.recordLoginFail(
+                  request.username(), "Username atau password salah"));
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
           .body(new MessageResponse("Username atau password salah"));
     } catch (LockedException ex) {
-      securityAuditService.recordLoginFail(request.username(), "Akun terkunci");
+      securityAuditService.recordLoginFail(
+          request.username(), PasswordAuthGuard.MSG_ACCOUNT_LOCKED);
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-          .body(new MessageResponse("Akun terkunci"));
+          .body(new MessageResponse(PasswordAuthGuard.MSG_ACCOUNT_LOCKED));
     } catch (DisabledException ex) {
       securityAuditService.recordLoginFail(request.username(), "Akun tidak aktif");
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -143,6 +172,20 @@ public class AuthController {
     }
     UserAccount user = reloadUser(principal.getUser().getId());
     return ResponseEntity.ok(toUserResponse(user));
+  }
+
+  private void enforceAccessWindow(UserAccount user) {
+    LocalDate today = LocalDate.now();
+    if (user.getAccessStartAt() != null && today.isBefore(user.getAccessStartAt())) {
+      throw new ApiException(
+          HttpStatus.UNAUTHORIZED,
+          "Akses belum berlaku. Hubungi Administrator.");
+    }
+    if (user.getAccessEndAt() != null && today.isAfter(user.getAccessEndAt())) {
+      throw new ApiException(
+          HttpStatus.UNAUTHORIZED,
+          "Masa akses telah berakhir. Hubungi Administrator.");
+    }
   }
 
   private UserAccount reloadUser(Long userId) {

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
@@ -44,7 +45,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,7 +67,7 @@ public class OtorisasiInboxService {
   private final LoanContractRepository loanContractRepository;
   private final UserAccountRepository userAccountRepository;
   private final DebiturRepository debiturRepository;
-  private final PasswordEncoder passwordEncoder;
+  private final PasswordAuthGuard passwordAuthGuard;
   private final KolektibilitasPpkaService ppkaService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final MasterTransaksiService masterTransaksiService;
@@ -89,7 +89,7 @@ public class OtorisasiInboxService {
       LoanContractRepository loanContractRepository,
       UserAccountRepository userAccountRepository,
       DebiturRepository debiturRepository,
-      PasswordEncoder passwordEncoder,
+      PasswordAuthGuard passwordAuthGuard,
       KolektibilitasPpkaService ppkaService,
       MasterKreditJenisBiayaService jenisBiayaService,
       MasterTransaksiService masterTransaksiService,
@@ -109,7 +109,7 @@ public class OtorisasiInboxService {
     this.loanContractRepository = loanContractRepository;
     this.userAccountRepository = userAccountRepository;
     this.debiturRepository = debiturRepository;
-    this.passwordEncoder = passwordEncoder;
+    this.passwordAuthGuard = passwordAuthGuard;
     this.ppkaService = ppkaService;
     this.jenisBiayaService = jenisBiayaService;
     this.masterTransaksiService = masterTransaksiService;
@@ -513,12 +513,11 @@ public class OtorisasiInboxService {
   }
 
   private void verifyPassword(UserAccount user, String password) {
-    if (password == null || password.isBlank()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Password wajib diisi.");
-    }
-    if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-      throw new ApiException(HttpStatus.UNAUTHORIZED, "Password salah.");
-    }
+    passwordAuthGuard.requirePassword(
+        user,
+        password,
+        "Password wajib diisi.",
+        "Password salah.");
   }
 
   private String requireKeterangan(String keterangan, String aksi) {

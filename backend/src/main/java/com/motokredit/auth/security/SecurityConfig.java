@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 
 @Configuration
@@ -23,9 +24,16 @@ import org.springframework.security.web.context.SecurityContextRepository;
 public class SecurityConfig {
 
   private final ObjectMapper objectMapper;
+  private final UserSessionBindFilter userSessionBindFilter;
+  private final LockedAccountFilter lockedAccountFilter;
 
-  public SecurityConfig(ObjectMapper objectMapper) {
+  public SecurityConfig(
+      ObjectMapper objectMapper,
+      UserSessionBindFilter userSessionBindFilter,
+      LockedAccountFilter lockedAccountFilter) {
     this.objectMapper = objectMapper;
+    this.userSessionBindFilter = userSessionBindFilter;
+    this.lockedAccountFilter = lockedAccountFilter;
   }
 
   @Bean
@@ -52,7 +60,9 @@ public class SecurityConfig {
             }))
         .formLogin(AbstractHttpConfigurer::disable)
         .httpBasic(AbstractHttpConfigurer::disable)
-        .logout(AbstractHttpConfigurer::disable);
+        .logout(AbstractHttpConfigurer::disable)
+        .addFilterAfter(userSessionBindFilter, SecurityContextHolderFilter.class)
+        .addFilterAfter(lockedAccountFilter, UserSessionBindFilter.class);
 
     return http.build();
   }

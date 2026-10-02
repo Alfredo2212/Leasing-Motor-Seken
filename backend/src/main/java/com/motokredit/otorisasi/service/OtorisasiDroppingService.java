@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.loan.domain.LoanContract;
@@ -27,7 +28,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,7 +46,7 @@ public class OtorisasiDroppingService {
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiKandidatService kandidatService;
-  private final PasswordEncoder passwordEncoder;
+  private final PasswordAuthGuard passwordAuthGuard;
   private final DroppingAktivasiHook aktivasiHook;
   private final ObjectMapper objectMapper;
 
@@ -59,7 +59,7 @@ public class OtorisasiDroppingService {
       MasterKreditJenisBiayaService jenisBiayaService,
       MasterTransaksiService masterTransaksiService,
       OtorisasiKandidatService kandidatService,
-      PasswordEncoder passwordEncoder,
+      PasswordAuthGuard passwordAuthGuard,
       DroppingAktivasiHook aktivasiHook,
       ObjectMapper objectMapper) {
     this.loanContractRepository = loanContractRepository;
@@ -70,7 +70,7 @@ public class OtorisasiDroppingService {
     this.jenisBiayaService = jenisBiayaService;
     this.masterTransaksiService = masterTransaksiService;
     this.kandidatService = kandidatService;
-    this.passwordEncoder = passwordEncoder;
+    this.passwordAuthGuard = passwordAuthGuard;
     this.aktivasiHook = aktivasiHook;
     this.objectMapper = objectMapper;
   }
@@ -257,12 +257,11 @@ public class OtorisasiDroppingService {
   }
 
   private void verifyAssigneePassword(UserAccount assignee, String password) {
-    if (password == null || password.isBlank()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Password tukang otor wajib diisi.");
-    }
-    if (!passwordEncoder.matches(password, assignee.getPasswordHash())) {
-      throw new ApiException(HttpStatus.UNAUTHORIZED, "Password tukang otor salah.");
-    }
+    passwordAuthGuard.requirePassword(
+        assignee,
+        password,
+        "Password tukang otor wajib diisi.",
+        "Password tukang otor salah.");
   }
 
   private void writeSnapshot(

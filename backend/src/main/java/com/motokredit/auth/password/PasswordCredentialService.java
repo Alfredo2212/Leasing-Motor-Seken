@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Central helpers for temp-password issuance and self-service password change.
- * Fail-counter lock / session invalidate land in Phase 2.
+ * Fail-counter / lock package: {@link PasswordAuthGuard}.
  */
 @Service
 public class PasswordCredentialService {

@@ -10,6 +10,7 @@ import com.motokredit.auth.domain.AccountStatus;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.password.PasswordCredentialService;
 import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.auth.session.UserSessionTracker;
 import com.motokredit.common.web.ApiException;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -29,6 +30,7 @@ public class UserAdminService {
   private final PasswordCredentialService passwordCredentialService;
   private final SecurityAuditService securityAuditService;
   private final UserAvatarStorageService avatarStorageService;
+  private final UserSessionTracker userSessionTracker;
 
   public UserAdminService(
       UserAccountRepository userAccountRepository,
@@ -36,13 +38,15 @@ public class UserAdminService {
       HakLimitService hakLimitService,
       PasswordCredentialService passwordCredentialService,
       SecurityAuditService securityAuditService,
-      UserAvatarStorageService avatarStorageService) {
+      UserAvatarStorageService avatarStorageService,
+      UserSessionTracker userSessionTracker) {
     this.userAccountRepository = userAccountRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
     this.passwordCredentialService = passwordCredentialService;
     this.securityAuditService = securityAuditService;
     this.avatarStorageService = avatarStorageService;
+    this.userSessionTracker = userSessionTracker;
   }
 
   @Transactional(readOnly = true)
@@ -172,7 +176,12 @@ public class UserAdminService {
 
     user.setAccountStatus(next);
     user.touchUpdatedAt();
-    return toDetail(userAccountRepository.save(user));
+    UserAccount saved = userAccountRepository.save(user);
+    if (next == AccountStatus.LOCKED) {
+      // Manual lock from admin UI — kick sessions (fail-closed); password package only on auto-lock.
+      userSessionTracker.invalidateAllForUser(saved.getId());
+    }
+    return toDetail(saved);
   }
 
   @Transactional

@@ -49,7 +49,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import com.motokredit.auth.password.PasswordAuthGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -71,7 +71,7 @@ public class TransaksiPenarikanService {
   private final OtorisasiRequestRepository requestRepository;
   private final OtorisasiSnapshotRepository snapshotRepository;
   private final UserAccountRepository userAccountRepository;
-  private final PasswordEncoder passwordEncoder;
+  private final PasswordAuthGuard passwordAuthGuard;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
@@ -88,7 +88,7 @@ public class TransaksiPenarikanService {
       OtorisasiRequestRepository requestRepository,
       OtorisasiSnapshotRepository snapshotRepository,
       UserAccountRepository userAccountRepository,
-      PasswordEncoder passwordEncoder,
+      PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService) {
@@ -103,7 +103,7 @@ public class TransaksiPenarikanService {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.userAccountRepository = userAccountRepository;
-    this.passwordEncoder = passwordEncoder;
+    this.passwordAuthGuard = passwordAuthGuard;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
@@ -525,12 +525,11 @@ public class TransaksiPenarikanService {
   }
 
   private void verifyAssigneePassword(UserAccount assignee, String password) {
-    if (password == null || password.isBlank()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Password tukang otor wajib diisi.");
-    }
-    if (!passwordEncoder.matches(password, assignee.getPasswordHash())) {
-      throw new ApiException(HttpStatus.UNAUTHORIZED, "Password tukang otor salah.");
-    }
+    passwordAuthGuard.requirePassword(
+        assignee,
+        password,
+        "Password tukang otor wajib diisi.",
+        "Password tukang otor salah.");
   }
 
   private String normalizeJalur(String jalur) {
