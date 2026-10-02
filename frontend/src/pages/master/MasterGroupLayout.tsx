@@ -10,14 +10,27 @@ export type MasterGroupTab = {
   label: string
 }
 
+type Crumb = {
+  label: string
+  to?: string
+}
+
 type MasterGroupLayoutProps = {
   title: string
   description: string
   icon: ReactNode
   tabs: MasterGroupTab[]
+  /** Defaults to Dashboard → Master → title */
+  crumbs?: Crumb[]
 }
 
-export function MasterGroupLayout({ title, description, icon, tabs }: MasterGroupLayoutProps) {
+export function MasterGroupLayout({
+  title,
+  description,
+  icon,
+  tabs,
+  crumbs,
+}: MasterGroupLayoutProps) {
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -26,9 +39,13 @@ export function MasterGroupLayout({ title, description, icon, tabs }: MasterGrou
       (t) => location.pathname === t.path || location.pathname.startsWith(`${t.path}/`),
     )?.key ?? tabs[0]?.key
 
+  const resolvedCrumbs =
+    crumbs ??
+    ([{ label: 'Dashboard', to: '/' }, { label: 'Master', to: '/master' }, { label: title }] as Crumb[])
+
   return (
     <SettingPageLayout
-      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Master', to: '/master' }, { label: title }]}
+      crumbs={resolvedCrumbs}
       title={title}
       description={description}
       icon={icon}

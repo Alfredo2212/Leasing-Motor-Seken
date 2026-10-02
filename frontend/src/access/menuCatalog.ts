@@ -249,6 +249,10 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   if (pathname.startsWith('/setting/users')) {
     return 'SETTING_USER'
   }
+  if (pathname === '/setting/keamanan' || pathname.startsWith('/setting/keamanan/')) {
+    // Reuse SETTING_USER — no SETTING_KEAMANAN menu seed
+    return 'SETTING_USER'
+  }
   if (pathname === '/setting/menu' || pathname.startsWith('/setting/menu/')) {
     return 'SETTING_MENU'
   }

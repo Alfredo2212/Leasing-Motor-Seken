@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireMenu } from './auth/RequireMenu'
 import { RequirePasswordOk } from './auth/RequirePasswordOk'
+import { SessionGuards } from './auth/SessionGuards'
 import { AppShell } from './layout/AppShell'
 import { CoaPage } from './pages/CoaPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
@@ -34,6 +35,8 @@ import {
   MasterTransaksiLayout,
 } from './pages/master/MasterGroupPages'
 import { SettingHubPage } from './pages/setting/SettingHubPage'
+import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
+import { SessionIdlePage } from './pages/setting/SessionIdlePage'
 import { UserHakPage } from './pages/setting/UserHakPage'
 import { UserLimitPage } from './pages/setting/UserLimitPage'
 import { UserMenuPage } from './pages/setting/UserMenuPage'
@@ -98,6 +101,7 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <SessionGuards />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireAuth />}>
@@ -179,6 +183,17 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/setting/keamanan"
+                element={
+                  <RequireMenu>
+                    <SettingKeamananLayout />
+                  </RequireMenu>
+                }
+              >
+                <Route index element={<Navigate to="sesi" replace />} />
+                <Route path="sesi" element={<SessionIdlePage />} />
+              </Route>
               <Route
                 path="/master"
                 element={

@@ -11,6 +11,7 @@ import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.password.PasswordCredentialService;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.auth.security.SecuritySettingService;
 import com.motokredit.auth.session.UserSessionTracker;
 import com.motokredit.auth.web.dto.AuthResponse;
 import com.motokredit.auth.web.dto.ChangePasswordRequest;
@@ -57,6 +58,7 @@ public class AuthController {
   private final SecurityAuditService securityAuditService;
   private final LoginIpThrottle loginIpThrottle;
   private final UserSessionTracker userSessionTracker;
+  private final SecuritySettingService securitySettingService;
 
   public AuthController(
       AuthenticationManager authenticationManager,
@@ -69,7 +71,8 @@ public class AuthController {
       PasswordAuthGuard passwordAuthGuard,
       SecurityAuditService securityAuditService,
       LoginIpThrottle loginIpThrottle,
-      UserSessionTracker userSessionTracker) {
+      UserSessionTracker userSessionTracker,
+      SecuritySettingService securitySettingService) {
     this.authenticationManager = authenticationManager;
     this.securityContextRepository = securityContextRepository;
     this.menuAccessService = menuAccessService;
@@ -81,6 +84,7 @@ public class AuthController {
     this.securityAuditService = securityAuditService;
     this.loginIpThrottle = loginIpThrottle;
     this.userSessionTracker = userSessionTracker;
+    this.securitySettingService = securitySettingService;
   }
 
   @PostMapping("/auth/login")
@@ -108,6 +112,7 @@ public class AuthController {
       user = reloadUser(user.getId());
       HttpSession session = httpRequest.getSession(false);
       if (session != null) {
+        securitySettingService.applyToSession(session);
         userSessionTracker.bind(user.getId(), session);
       }
       securityAuditService.record(
@@ -205,6 +210,7 @@ public class AuthController {
         passwordCredentialService.isPasswordExpired(user),
         passwordCredentialService.passwordDaysLeft(user),
         user.getLastLoginAt(),
+        securitySettingService.getSessionIdleMinutes(),
         menuAccessService.resolveMenus(user),
         hakLimitService.resolveHak(user),
         hakLimitService.resolveLimits(user.getId()));

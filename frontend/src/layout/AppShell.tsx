@@ -81,6 +81,7 @@ function buildPrimaryMenu(
     settingChildren.push({ key: '/setting/menu', label: 'Aktifkan Menu' })
     settingChildren.push({ key: '/setting/hak', label: 'Hak Otorisasi' })
     settingChildren.push({ key: '/setting/limit', label: 'Limit Transaksi' })
+    settingChildren.push({ key: '/setting/keamanan', label: 'Keamanan' })
   }
   if (can('SETTING_PENOMORAN')) {
     settingChildren.push({ key: '/setting/penomoran', label: 'Penomoran' })
@@ -370,6 +371,9 @@ function AppShellInner() {
     }
     if (path.startsWith('/setting/penomoran')) {
       return '/setting/penomoran'
+    }
+    if (path.startsWith('/setting/keamanan')) {
+      return '/setting/keamanan'
     }
     if (path.startsWith('/master/operasional')) {
       return '/master/operasional'

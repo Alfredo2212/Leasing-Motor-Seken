@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { fetchMe, login as apiLogin, logout as apiLogout, type UserMe } from '../api/auth'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { onSessionExpired } from './sessionExpiry'
 
 type AuthContextValue = {
   user: UserMe | null
@@ -43,6 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    return onSessionExpired(() => {
+      setUser(null)
+    })
+  }, [])
+
   const login = async (username: string, password: string) => {
     const result = await apiLogin(username, password)
     setUser(result.user)
@@ -50,9 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = async () => {
-    const message = await apiLogout()
+    const text = await apiLogout()
     setUser(null)
-    return message
+    return text
   }
 
   return (

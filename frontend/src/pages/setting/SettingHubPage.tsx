@@ -91,6 +91,15 @@ export function SettingHubPage() {
           tone: 'slate' as const,
           visible: canPenomoran,
         },
+        {
+          key: 'keamanan',
+          path: '/setting/keamanan/sesi',
+          title: 'Keamanan',
+          description: 'Atur waktu session autokick dan parameter keamanan sesi login.',
+          icon: <SafetyCertificateOutlined />,
+          tone: 'indigo' as const,
+          visible: canUser,
+        },
       ].filter((c) => c.visible),
     [canUser, canPenomoran],
   )

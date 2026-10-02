@@ -14,14 +14,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Keeps UserSessionTracker in sync for authenticated requests (multi-session support).
+ * Also re-applies session_idle_minutes so setting changes take effect on next activity.
  */
 @Component
 public class UserSessionBindFilter extends OncePerRequestFilter {
 
   private final UserSessionTracker userSessionTracker;
+  private final SecuritySettingService securitySettingService;
 
-  public UserSessionBindFilter(UserSessionTracker userSessionTracker) {
+  public UserSessionBindFilter(
+      UserSessionTracker userSessionTracker,
+      SecuritySettingService securitySettingService) {
     this.userSessionTracker = userSessionTracker;
+    this.securitySettingService = securitySettingService;
   }
 
   @Override
@@ -35,6 +40,7 @@ public class UserSessionBindFilter extends OncePerRequestFilter {
         && authentication.getPrincipal() instanceof AppUserDetails principal) {
       HttpSession session = request.getSession(false);
       if (session != null) {
+        securitySettingService.applyToSession(session);
         userSessionTracker.bind(principal.getUser().getId(), session);
       }
     }

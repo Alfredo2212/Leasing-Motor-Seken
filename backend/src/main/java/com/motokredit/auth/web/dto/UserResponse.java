@@ -14,6 +14,7 @@ public record UserResponse(
     boolean passwordExpired,
     Integer passwordDaysLeft,
     Instant lastLoginAt,
+    int sessionIdleMinutes,
     List<String> menus,
     List<String> hakOtorisasi,
     UserLimitsDto limits
