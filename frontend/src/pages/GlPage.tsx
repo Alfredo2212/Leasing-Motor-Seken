@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Space, Table, Tag, Typography, message } from 'antd'
+import { Alert, App, Button, Space, Table, Tag, Typography } from 'antd'
 import { getNeraca, listGl, type GlRow, type NeracaCheck } from '../api/pembukuan'
 
 const { Title, Paragraph, Text } = Typography
@@ -10,6 +10,7 @@ function formatRp(n: number | null | undefined) {
 }
 
 export function GlPage() {
+  const { message } = App.useApp()
   const [rows, setRows] = useState<GlRow[]>([])
   const [neraca, setNeraca] = useState<NeracaCheck | null>(null)
   const [loading, setLoading] = useState(false)

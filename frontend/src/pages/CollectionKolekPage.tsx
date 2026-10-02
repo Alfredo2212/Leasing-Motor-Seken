@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Alert,
+  App,
   Button,
   Form,
   InputNumber,
@@ -8,7 +9,6 @@ import {
   Space,
   Table,
   Typography,
-  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKolek, type KolekListItem } from '../api/collection'
@@ -33,6 +33,7 @@ function formatRp(n: number | null | undefined) {
 }
 
 export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }) {
+  const { message } = App.useApp()
   const [rows, setRows] = useState<KolekListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)

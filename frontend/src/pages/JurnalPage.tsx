@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, DatePicker, Space, Table, Typography, message } from 'antd'
+import { Alert, App, Button, DatePicker, Space, Table, Typography } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { getTanggalSistem, listJurnal, type JournalEntry } from '../api/pembukuan'
 
@@ -11,6 +11,7 @@ function formatRp(n: number | null | undefined) {
 }
 
 export function JurnalPage() {
+  const { message } = App.useApp()
   const [rows, setRows] = useState<JournalEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [tanggal, setTanggal] = useState<Dayjs | null>(null)

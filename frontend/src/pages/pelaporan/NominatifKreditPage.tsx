@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
+  App,
   Button,
   Checkbox,
   DatePicker,
@@ -13,7 +14,6 @@ import {
   Table,
   Tag,
   Typography,
-  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
@@ -78,6 +78,7 @@ function labelStatus(status: string) {
 }
 
 export function NominatifKreditPage() {
+  const { message } = App.useApp()
   const navigate = useNavigate()
   const [form] = Form.useForm<FilterValues>()
   const [rows, setRows] = useState<NominatifListItem[]>([])

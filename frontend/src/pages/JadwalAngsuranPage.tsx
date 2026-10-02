@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Input, Space, Table, Tag, Typography, message } from 'antd'
+import { App, Button, Input, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKredit, type KreditListItem } from '../api/kredit'
 import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
@@ -13,6 +13,7 @@ function formatRp(n: number | null | undefined): string {
 
 /** Menu Jadwal Angsuran — list kredit ACTIVE + detail jadwal resmi. */
 export function JadwalAngsuranPage() {
+  const { message } = App.useApp()
   const [rows, setRows] = useState<KreditListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [q, setQ] = useState('')

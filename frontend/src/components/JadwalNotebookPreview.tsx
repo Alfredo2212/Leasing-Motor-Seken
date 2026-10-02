@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Modal, Space, Spin, Table, Tag, Typography, message } from 'antd'
+import { Alert, App, Button, Modal, Space, Spin, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   getJadwal,
@@ -223,6 +223,7 @@ export function JadwalNotebookPreview({
   onClose,
   mode = 'preview',
 }: Props) {
+  const { message } = App.useApp()
   const isLive = mode === 'live'
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<NotebookView | null>(null)

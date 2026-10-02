@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Alert,
+  App,
   Button,
   DatePicker,
   Dropdown,
@@ -9,7 +10,6 @@ import {
   Space,
   Table,
   Typography,
-  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
@@ -207,6 +207,7 @@ function SectionTable({
 }
 
 export function LaporanNeracaPage() {
+  const { message } = App.useApp()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [form] = Form.useForm<FilterValues>()

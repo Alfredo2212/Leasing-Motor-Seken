@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Space, Typography, message } from 'antd'
+import { Alert, App, Button, Space, Typography } from 'antd'
 import {
   getEodStatus,
   runEod,
@@ -44,6 +44,7 @@ function NeracaBlock({ neraca }: { neraca: NeracaCheck | null | undefined }) {
 }
 
 export function EodPage() {
+  const { message } = App.useApp()
   const { refresh: refreshDay } = useBusinessDay()
   const [status, setStatus] = useState<EodStatus | null>(null)
   const [loading, setLoading] = useState(false)
