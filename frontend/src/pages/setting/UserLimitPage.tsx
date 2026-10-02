@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Form, InputNumber, message } from 'antd'
+import { App, Button, Form, InputNumber } from 'antd'
 import { ArrowLeftOutlined, WalletOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getUser, updateUserLimits, type UserDetail, type UserLimits } from '../../api/users'
@@ -10,6 +10,7 @@ import styles from './SettingPage.module.css'
 type LimitFormValues = UserLimits
 
 export function UserLimitPage() {
+  const { message } = App.useApp()
   const { id } = useParams()
   const userId = Number(id)
   const navigate = useNavigate()

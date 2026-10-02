@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Form, Input, Switch, Typography, message } from 'antd'
+import { App, Button, Form, Input, Switch, Typography } from 'antd'
 import { ArrowLeftOutlined, TeamOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { createUser, getUser, updateUser, type UserDetail } from '../../api/users'
@@ -17,6 +17,7 @@ type FormValues = {
 }
 
 export function UserProfilPage() {
+  const { message } = App.useApp()
   const { id } = useParams()
   const isCreate = id === undefined || id === 'baru'
   const userId = !isCreate ? Number(id) : null

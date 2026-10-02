@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, message } from 'antd'
+import { App, Button, Checkbox } from 'antd'
 import { ArrowLeftOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
@@ -21,6 +21,7 @@ const DEFAULT_HAK = [
 ]
 
 export function UserHakPage() {
+  const { message } = App.useApp()
   const { id } = useParams()
   const userId = Number(id)
   const navigate = useNavigate()

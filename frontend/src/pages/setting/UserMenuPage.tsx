@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Checkbox, message } from 'antd'
+import { App, Button, Checkbox } from 'antd'
 import { ArrowLeftOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { MENU_CATALOG } from '../../access/menuCatalog'
@@ -15,6 +15,7 @@ import { SettingPageLayout } from './SettingPageLayout'
 import styles from './SettingPage.module.css'
 
 export function UserMenuPage() {
+  const { message } = App.useApp()
   const { id } = useParams()
   const userId = Number(id)
   const navigate = useNavigate()

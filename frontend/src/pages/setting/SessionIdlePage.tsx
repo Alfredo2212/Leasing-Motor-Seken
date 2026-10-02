@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Form, InputNumber, Space, message } from 'antd'
+import { Alert, App, Button, Form, InputNumber, Space } from 'antd'
 import { getSessionIdle, updateSessionIdle } from '../../api/security'
 
 type FormValues = {
@@ -7,6 +7,7 @@ type FormValues = {
 }
 
 export function SessionIdlePage() {
+  const { message } = App.useApp()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm<FormValues>()

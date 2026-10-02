@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Table, Tag, message } from 'antd'
+import { App, Button, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   SafetyCertificateOutlined,
@@ -71,6 +71,7 @@ type UsersListPageProps = {
 }
 
 export function UsersListPage({ section }: UsersListPageProps) {
+  const { message } = App.useApp()
   const meta = SECTION_META[section]
   const navigate = useNavigate()
   const [users, setUsers] = useState<UserDetail[]>([])
