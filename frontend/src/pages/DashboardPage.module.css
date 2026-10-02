@@ -316,3 +316,110 @@
     grid-column: auto;
   }
 }
+
+.statsSection {
+  background: #fff;
+  border: 1px solid var(--mk-border);
+  border-radius: 14px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.statsHeadLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.statsMonthPicker {
+  width: 180px;
+}
+
+.statsLoading {
+  display: flex;
+  justify-content: center;
+  padding: 28px 0;
+}
+
+.statsEmpty {
+  margin: 0;
+  padding: 18px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px dashed var(--mk-border);
+  font-size: 13px;
+  color: var(--mk-text-secondary);
+  line-height: 1.45;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.statsCard {
+  border: 1px solid var(--mk-border);
+  border-radius: 12px;
+  padding: 14px;
+  background: #fafbfc;
+  min-width: 0;
+}
+
+.statsCardHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.statsCardHead h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mk-text);
+}
+
+.statsCardHead span {
+  font-size: 11px;
+  color: var(--mk-text-secondary);
+}
+
+.statsCounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 8px;
+}
+
+.statsCountItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.statsCountValue {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--mk-primary, #1967d2);
+  font-variant-numeric: tabular-nums;
+}
+
+.statsCountLabel {
+  font-size: 11px;
+  color: var(--mk-text-secondary);
+  text-align: center;
+  line-height: 1.25;
+}
+
+@media (max-width: 640px) {
+  .statsMonthPicker {
+    width: 100%;
+  }
+}

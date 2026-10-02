@@ -1,6 +1,7 @@
 package com.motokredit.transaksi.repo;
 
 import com.motokredit.transaksi.domain.TransaksiTransfer;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -39,4 +40,16 @@ public interface TransaksiTransferRepository extends JpaRepository<TransaksiTran
       @Param("from") LocalDate from,
       @Param("to") LocalDate to,
       @Param("status") String status);
+
+  @Query(
+      """
+      SELECT t.status, COUNT(t)
+      FROM TransaksiTransfer t
+      WHERE t.userTransaksiId = :userId
+        AND t.createdAt >= :from
+        AND t.createdAt < :to
+      GROUP BY t.status
+      """)
+  List<Object[]> countByUserAndCreatedAtGrouped(
+      @Param("userId") Long userId, @Param("from") Instant from, @Param("to") Instant to);
 }

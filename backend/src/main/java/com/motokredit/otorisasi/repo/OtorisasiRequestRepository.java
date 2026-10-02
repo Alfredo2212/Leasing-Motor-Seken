@@ -1,6 +1,7 @@
 package com.motokredit.otorisasi.repo;
 
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -41,4 +42,38 @@ public interface OtorisasiRequestRepository extends JpaRepository<OtorisasiReque
   /** Outbox riwayat: yang pernah saya ajukan (pengaju), status selesai. */
   List<OtorisasiRequest> findByUserPengajuIdAndStatusInOrderByCreatedAtDesc(
       Long userPengajuId, Collection<String> statuses);
+
+  /** Inbox bulanan: putusan sebagai assignee. */
+  @Query(
+      """
+      SELECT r.status, COUNT(r)
+      FROM OtorisasiRequest r
+      WHERE r.assigneeUserId = :userId
+        AND r.status IN :statuses
+        AND r.decidedAt >= :from
+        AND r.decidedAt < :to
+      GROUP BY r.status
+      """)
+  List<Object[]> countInboxByStatusInPeriod(
+      @Param("userId") Long userId,
+      @Param("statuses") Collection<String> statuses,
+      @Param("from") Instant from,
+      @Param("to") Instant to);
+
+  /** Outbox bulanan: putusan atas pengajuan saya. */
+  @Query(
+      """
+      SELECT r.status, COUNT(r)
+      FROM OtorisasiRequest r
+      WHERE r.userPengajuId = :userId
+        AND r.status IN :statuses
+        AND r.decidedAt >= :from
+        AND r.decidedAt < :to
+      GROUP BY r.status
+      """)
+  List<Object[]> countOutboxByStatusInPeriod(
+      @Param("userId") Long userId,
+      @Param("statuses") Collection<String> statuses,
+      @Param("from") Instant from,
+      @Param("to") Instant to);
 }

@@ -5,12 +5,13 @@ import {
   ThunderboltOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Button, Calendar, Form, Input, Typography, Upload, message } from 'antd'
+import { Avatar, Button, Calendar, DatePicker, Form, Input, Spin, Typography, Upload, message } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
 import { useEffect, useMemo, useState } from 'react'
 import { meAvatarUrl, updateOwnProfile, uploadOwnAvatar } from '../api/auth'
+import { getDashboardStats, type DashboardStatBlock } from '../api/dashboardStats'
 import {
   getCalendarMeta,
   getCalendarNotes,
@@ -74,6 +75,11 @@ export function DashboardPage() {
   const [notesByDate, setNotesByDate] = useState<Record<string, string>>({})
   const [calendarMeta, setCalendarMeta] = useState<CalendarMeta | null>(null)
   const [notesLoading, setNotesLoading] = useState(false)
+
+  const [statsMonth, setStatsMonth] = useState<Dayjs>(() => dayjs())
+  const [statsBlocks, setStatsBlocks] = useState<DashboardStatBlock[]>([])
+  const [statsMonthLabel, setStatsMonthLabel] = useState('')
+  const [statsLoading, setStatsLoading] = useState(false)
 
   const name = user?.fullName?.trim() || user?.username || 'Pengguna'
   const nowLabel = dayjs().format('dddd, D MMMM YYYY | HH:mm [WIB]')
@@ -180,6 +186,31 @@ export function DashboardPage() {
     if (dayNoteDirty) return
     setDayNoteContent(notesByDate[selectedDateKey] ?? '')
   }, [notesByDate, selectedDateKey, dayNoteDirty])
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    ;(async () => {
+      setStatsLoading(true)
+      try {
+        const data = await getDashboardStats(statsMonth.year(), statsMonth.month() + 1)
+        if (cancelled) return
+        setStatsBlocks(data.blocks)
+        setStatsMonthLabel(data.monthLabel)
+      } catch (err) {
+        if (!cancelled) {
+          message.error(err instanceof Error ? err.message : 'Gagal memuat statistik bulanan')
+          setStatsBlocks([])
+          setStatsMonthLabel('')
+        }
+      } finally {
+        if (!cancelled) setStatsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user, statsMonth])
 
   const onSaveProfile = async () => {
     try {
@@ -482,7 +513,65 @@ export function DashboardPage() {
       </section>
 
       {/* Slot C — Phase 3: monthly menu / otorisasi stats */}
-      <div data-dashboard-slot="C" hidden aria-hidden="true" />
+      <section className={styles.statsSection} data-dashboard-slot="C" aria-label="Statistik bulanan">
+        <header className={styles.sectionHead}>
+          <div className={styles.statsHeadLeft}>
+            <h3>Statistik Bulanan</h3>
+            <span>
+              {statsMonthLabel
+                ? `Aktivitas pribadi · ${statsMonthLabel}`
+                : 'Aktivitas pribadi sesuai menu yang Anda miliki'}
+            </span>
+          </div>
+          <DatePicker
+            picker="month"
+            value={statsMonth}
+            allowClear={false}
+            format="MMMM YYYY"
+            disabledDate={(current) => current != null && current.isAfter(dayjs(), 'month')}
+            onChange={(value) => {
+              if (value) setStatsMonth(value)
+            }}
+            className={styles.statsMonthPicker}
+          />
+        </header>
+
+        {statsLoading ? (
+          <div className={styles.statsLoading}>
+            <Spin tip="Memuat statistik…" />
+          </div>
+        ) : statsBlocks.length === 0 ? (
+          <p className={styles.statsEmpty}>
+            Tidak ada menu yang dapat dihitung untuk periode ini. Statistik muncul jika Anda
+            memiliki akses Inbox/Outbox Otorisasi atau menu Transaksi.
+          </p>
+        ) : (
+          <div className={styles.statsGrid}>
+            {statsBlocks.map((block) => (
+              <article key={block.menuCode} className={styles.statsCard}>
+                <div className={styles.statsCardHead}>
+                  <h4>{block.title}</h4>
+                  <span>
+                    {block.kind === 'OTORISASI'
+                      ? 'Otorisasi'
+                      : block.kind === 'TRANSAKSI'
+                        ? 'Transaksi'
+                        : block.kind}
+                  </span>
+                </div>
+                <div className={styles.statsCounts}>
+                  {block.counts.map((c) => (
+                    <div key={c.key} className={styles.statsCountItem}>
+                      <span className={styles.statsCountValue}>{c.value}</span>
+                      <span className={styles.statsCountLabel}>{c.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Slot D — Phase 4: common chatbox */}
       <div data-dashboard-slot="D" hidden aria-hidden="true" />
