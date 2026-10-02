@@ -1,5 +1,5 @@
 import { KeyOutlined, LockOutlined, LogoutOutlined } from '@ant-design/icons'
-import { Alert, Button, Form, Input, Space, message } from 'antd'
+import { Alert, App, Button, Form, Input, Space } from 'antd'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { changePassword } from '../api/auth'
@@ -20,6 +20,7 @@ type FormValues = {
 }
 
 export function ChangePasswordPage() {
+  const { message } = App.useApp()
   const { user, loading, logout, refresh } = useAuth()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)

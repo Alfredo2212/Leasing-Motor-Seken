@@ -6,7 +6,7 @@ import {
   SafetyCertificateOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Alert, Button, Form, Input, message } from 'antd'
+import { Alert, App, Button, Form, Input } from 'antd'
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -54,6 +54,7 @@ function BarChartIcon() {
 }
 
 export function LoginPage() {
+  const { message } = App.useApp()
   const { user, loading, login } = useAuth()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)

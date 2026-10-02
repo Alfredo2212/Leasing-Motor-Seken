@@ -18,7 +18,7 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Badge, Button, Dropdown, Input, Layout, Menu, Modal, Upload, message, theme } from 'antd'
+import { App, Avatar, Badge, Button, Dropdown, Input, Layout, Menu, Modal, Upload, theme } from 'antd'
 import type { MenuProps } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
@@ -322,6 +322,7 @@ export function AppShell() {
 }
 
 function AppShellInner() {
+  const { message } = App.useApp()
   const { user, logout, avatarRevision, applyUser } = useAuth()
   const { dayStatus } = useBusinessDay()
   const navigate = useNavigate()

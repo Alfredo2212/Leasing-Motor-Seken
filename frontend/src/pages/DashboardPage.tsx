@@ -5,7 +5,7 @@ import {
   ThunderboltOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Button, Calendar, DatePicker, Form, Input, Spin, Typography, Upload, message } from 'antd'
+import { App, Avatar, Button, Calendar, DatePicker, Form, Input, Spin, Typography, Upload } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
@@ -59,6 +59,7 @@ function accountStatusLabel(status?: string | null): string {
 }
 
 export function DashboardPage() {
+  const { message } = App.useApp()
   const { user, avatarRevision, applyUser } = useAuth()
   const [form] = Form.useForm<ProfileFormValues>()
   const [saving, setSaving] = useState(false)

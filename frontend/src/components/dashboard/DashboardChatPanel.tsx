@@ -1,5 +1,5 @@
 import { DeleteOutlined, SendOutlined } from '@ant-design/icons'
-import { Button, Input, Popconfirm, Spin, message } from 'antd'
+import { App, Button, Input, Popconfirm, Spin } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -26,6 +26,7 @@ function formatChatTime(iso: string): string {
 }
 
 export function DashboardChatPanel({ currentUserId }: Props) {
+  const { message } = App.useApp()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
