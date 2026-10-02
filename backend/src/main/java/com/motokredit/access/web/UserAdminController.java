@@ -152,7 +152,7 @@ public class UserAdminController {
     menuAccessService.requireUserAdmin(principal.getUser());
     UserDetailResponse updated = userAdminService.resetPassword(id, principal.getUser());
     return ResponseEntity.ok(new UserMutationResponse(
-        "Password direset. Password sementara sama dengan username; pengguna wajib mengganti password.",
+        "Password direset. Password sementara sama dengan username; pengguna wajib mengganti password. Jika akun terkunci, status diaktifkan otomatis.",
         updated));
   }
 

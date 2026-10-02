@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  App,
   Avatar,
   Button,
   DatePicker,
@@ -7,14 +8,12 @@ import {
   Dropdown,
   Form,
   Input,
-  Modal,
   Radio,
   Select,
   Space,
   Table,
   Tag,
   Upload,
-  message,
 } from 'antd'
 import type { MenuProps } from 'antd'
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table'
@@ -130,6 +129,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 export function PenggunaAksesPage() {
+  const { message, modal } = App.useApp()
   const [users, setUsers] = useState<UserDetail[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -294,17 +294,33 @@ export function PenggunaAksesPage() {
     }
   }
 
+  /** Setelah unlock/reset dari filter Terkunci, tampilkan semua agar baris tidak "menghilang". */
+  const reloadAfterLeavingLocked = () => {
+    if (statusFilter === 'LOCKED') {
+      setStatusFilter('ALL')
+    } else {
+      void load()
+    }
+  }
+
   const confirmResetPassword = (row: UserDetail) => {
-    Modal.confirm({
+    const wasLocked = row.accountStatus === 'LOCKED'
+    modal.confirm({
       title: 'Reset Password?',
-      content: `Password ${row.username} akan direset menjadi sama dengan username. Pengguna wajib mengganti password setelah login.`,
+      content: wasLocked
+        ? `Password ${row.username} akan direset menjadi sama dengan username, dan status terkunci akan diaktifkan. Pengguna wajib mengganti password setelah login.`
+        : `Password ${row.username} akan direset menjadi sama dengan username. Pengguna wajib mengganti password setelah login.`,
       okText: 'Reset',
       cancelText: 'Batal',
       onOk: async () => {
         try {
           const result = await resetUserPassword(row.id)
           message.success(result.message)
-          await load()
+          if (wasLocked) {
+            reloadAfterLeavingLocked()
+          } else {
+            await load()
+          }
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal mereset password')
           throw err
@@ -314,7 +330,7 @@ export function PenggunaAksesPage() {
   }
 
   const confirmUnlock = (row: UserDetail) => {
-    Modal.confirm({
+    modal.confirm({
       title: 'Buka Kunci Akun?',
       content: `Akun ${row.username} akan diaktifkan kembali. Password sementara sama dengan username; pengguna wajib mengganti password.`,
       okText: 'Buka Kunci',
@@ -323,7 +339,7 @@ export function PenggunaAksesPage() {
         try {
           const result = await unlockUser(row.id)
           message.success(result.message)
-          await load()
+          reloadAfterLeavingLocked()
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal membuka kunci akun')
           throw err
@@ -397,7 +413,10 @@ export function PenggunaAksesPage() {
           key: 'unlock',
           icon: <UnlockOutlined />,
           label: 'Buka Kunci',
-          onClick: () => confirmUnlock(row),
+          onClick: () => {
+            // Delay supaya dropdown sempat tutup sebelum modal (hindari clash portal antd).
+            window.setTimeout(() => confirmUnlock(row), 0)
+          },
         })
       }
     }
@@ -405,7 +424,9 @@ export function PenggunaAksesPage() {
     items.push({
       key: 'reset-password',
       label: 'Reset Password',
-      onClick: () => confirmResetPassword(row),
+      onClick: () => {
+        window.setTimeout(() => confirmResetPassword(row), 0)
+      },
     })
 
     return items
@@ -536,7 +557,7 @@ export function PenggunaAksesPage() {
         open={drawerOpen}
         onClose={closeDrawer}
         width={520}
-        destroyOnClose
+        destroyOnHidden
         footer={
           <div className={styles.drawerFooter}>
             <Button onClick={closeDrawer}>Batal</Button>

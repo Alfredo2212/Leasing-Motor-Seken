@@ -116,13 +116,22 @@ public class PasswordCredentialService {
 
   @Transactional
   public UserAccount resetToTemporaryPassword(UserAccount subject, UserAccount actor) {
+    boolean unlocked = false;
+    if (subject.getAccountStatus() == AccountStatus.LOCKED) {
+      // Reset password pada akun terkunci ikut membuka kunci (sama efek status dengan Buka Kunci).
+      subject.setAccountStatus(AccountStatus.ACTIVE);
+      subject.setFailedPasswordCount(0);
+      unlocked = true;
+    }
     applyTemporaryUsernamePassword(subject);
     UserAccount saved = userAccountRepository.save(subject);
     securityAuditService.record(
         SecurityAuditEventTypes.RESET_PASSWORD,
         saved,
         actor,
-        "Reset password ke password sementara (= username)");
+        unlocked
+            ? "Reset password + buka kunci (status ACTIVE, password sementara = username)"
+            : "Reset password ke password sementara (= username)");
     return saved;
   }
 
