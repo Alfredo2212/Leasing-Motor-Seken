@@ -171,3 +171,148 @@
     grid-template-columns: 1fr;
   }
 }
+
+.notesSection {
+  background: #fff;
+  border: 1px solid var(--mk-border);
+  border-radius: 14px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.notesGrid {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.1fr) minmax(200px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.stickyCard,
+.calendarCard,
+.dayNoteCard {
+  border: 1px solid var(--mk-border);
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 0;
+  background: #fafbfc;
+}
+
+.stickyCard {
+  background: linear-gradient(165deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #f5e6a8;
+}
+
+.stickyHead,
+.dayNoteHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.stickyHead h4,
+.dayNoteHead h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mk-text);
+}
+
+.stickyHead span,
+.dayNoteDate {
+  font-size: 11px;
+  color: var(--mk-text-secondary);
+  text-transform: capitalize;
+}
+
+.stickyInput,
+.dayNoteCard :global(textarea.ant-input) {
+  background: rgba(255, 255, 255, 0.72) !important;
+}
+
+.notesActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.notesHint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--mk-text-secondary);
+}
+
+.calendarLegend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--mk-text-secondary);
+}
+
+.calendarLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendarCard :global(.ant-picker-calendar) {
+  background: transparent;
+}
+
+.calendarCard :global(.ant-picker-calendar-header) {
+  padding-inline: 0;
+}
+
+.calendarCard :global(.ant-picker-cell) {
+  padding: 2px 0;
+}
+
+.calendarCard :global(.ant-picker-calendar-date-value) {
+  line-height: 1.2;
+}
+
+.calMarks {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  min-height: 6px;
+  margin-top: 2px;
+}
+
+.calDotLibur,
+.calDotNote {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.calDotLibur {
+  background: #ea580c;
+}
+
+.calDotNote {
+  background: var(--mk-primary, #1967d2);
+}
+
+@media (max-width: 1100px) {
+  .notesGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stickyCard {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .notesGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .stickyCard {
+    grid-column: auto;
+  }
+}

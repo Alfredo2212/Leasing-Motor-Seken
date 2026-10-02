@@ -5,11 +5,20 @@ import {
   ThunderboltOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Avatar, Button, Form, Input, Typography, Upload, message } from 'antd'
+import { Avatar, Button, Calendar, Form, Input, Typography, Upload, message } from 'antd'
+import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { meAvatarUrl, updateOwnProfile, uploadOwnAvatar } from '../api/auth'
+import {
+  getCalendarMeta,
+  getCalendarNotes,
+  getStickyNote,
+  saveCalendarNote,
+  saveStickyNote,
+  type CalendarMeta,
+} from '../api/notes'
 import { useAuth } from '../auth/AuthContext'
 import styles from './DashboardPage.module.css'
 
@@ -22,6 +31,16 @@ type ProfileFormValues = {
   phone?: string
   jabatan?: string
   departemen?: string
+}
+
+function isLiburDay(date: Dayjs, meta: CalendarMeta | null): boolean {
+  if (!meta) return false
+  const key = date.format('YYYY-MM-DD')
+  if (meta.hariMasukOverride.includes(key)) return false
+  if (meta.liburTambahan.includes(key)) return true
+  // dayjs: Sunday=0 … Saturday=6 → ISO Monday=1 … Sunday=7
+  const isoDow = date.day() === 0 ? 7 : date.day()
+  return meta.liburFixDays.includes(isoDow)
 }
 
 function accountStatusLabel(status?: string | null): string {
@@ -43,10 +62,29 @@ export function DashboardPage() {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
 
+  const [stickyContent, setStickyContent] = useState('')
+  const [stickySaving, setStickySaving] = useState(false)
+  const [stickyLoaded, setStickyLoaded] = useState(false)
+
+  const [calendarPanel, setCalendarPanel] = useState<Dayjs>(() => dayjs())
+  const [selectedDate, setSelectedDate] = useState<Dayjs>(() => dayjs())
+  const [dayNoteContent, setDayNoteContent] = useState('')
+  const [dayNoteDirty, setDayNoteDirty] = useState(false)
+  const [dayNoteSaving, setDayNoteSaving] = useState(false)
+  const [notesByDate, setNotesByDate] = useState<Record<string, string>>({})
+  const [calendarMeta, setCalendarMeta] = useState<CalendarMeta | null>(null)
+  const [notesLoading, setNotesLoading] = useState(false)
+
   const name = user?.fullName?.trim() || user?.username || 'Pengguna'
   const nowLabel = dayjs().format('dddd, D MMMM YYYY | HH:mm [WIB]')
   const avatarSrc =
     user?.hasAvatar && user.id != null ? meAvatarUrl(avatarRevision) : undefined
+
+  const selectedDateKey = selectedDate.format('YYYY-MM-DD')
+  const selectedIsLibur = useMemo(
+    () => isLiburDay(selectedDate, calendarMeta),
+    [selectedDate, calendarMeta],
+  )
 
   useEffect(() => {
     if (!user) return
@@ -59,6 +97,89 @@ export function DashboardPage() {
       departemen: user.departemen ?? undefined,
     })
   }, [user, form])
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const sticky = await getStickyNote()
+        if (cancelled) return
+        setStickyContent(sticky.content)
+        setStickyLoaded(true)
+      } catch (err) {
+        if (!cancelled) {
+          message.error(err instanceof Error ? err.message : 'Gagal memuat catatan tempel')
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const meta = await getCalendarMeta()
+        if (!cancelled) setCalendarMeta(meta)
+      } catch (err) {
+        if (!cancelled) {
+          message.error(err instanceof Error ? err.message : 'Gagal memuat data hari libur')
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    const from = calendarPanel.startOf('month').format('YYYY-MM-DD')
+    const to = calendarPanel.endOf('month').format('YYYY-MM-DD')
+    ;(async () => {
+      setNotesLoading(true)
+      try {
+        const notes = await getCalendarNotes(from, to)
+        if (cancelled) return
+        const map: Record<string, string> = {}
+        for (const n of notes) {
+          if (n.content?.trim()) map[n.date] = n.content
+        }
+        setNotesByDate((prev) => {
+          // Keep notes outside current month panel so day-switch doesn't flash empty
+          const next: Record<string, string> = {}
+          for (const [k, v] of Object.entries(prev)) {
+            if (k < from || k > to) next[k] = v
+          }
+          return { ...next, ...map }
+        })
+      } catch (err) {
+        if (!cancelled) {
+          message.error(err instanceof Error ? err.message : 'Gagal memuat catatan kalender')
+        }
+      } finally {
+        if (!cancelled) setNotesLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user, calendarPanel])
+
+  useEffect(() => {
+    setDayNoteContent(notesByDate[selectedDateKey] ?? '')
+    setDayNoteDirty(false)
+  }, [selectedDateKey])
+
+  useEffect(() => {
+    if (dayNoteDirty) return
+    setDayNoteContent(notesByDate[selectedDateKey] ?? '')
+  }, [notesByDate, selectedDateKey, dayNoteDirty])
 
   const onSaveProfile = async () => {
     try {
@@ -95,6 +216,54 @@ export function DashboardPage() {
     } finally {
       setUploading(false)
     }
+  }
+
+  const onSaveSticky = async () => {
+    setStickySaving(true)
+    try {
+      const result = await saveStickyNote(stickyContent)
+      setStickyContent(result.data.content)
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan catatan tempel')
+    } finally {
+      setStickySaving(false)
+    }
+  }
+
+  const onSaveDayNote = async () => {
+    setDayNoteSaving(true)
+    try {
+      const result = await saveCalendarNote(selectedDateKey, dayNoteContent)
+      const nextContent = result.data.content ?? ''
+      setDayNoteContent(nextContent)
+      setDayNoteDirty(false)
+      setNotesByDate((prev) => {
+        const next = { ...prev }
+        if (nextContent.trim()) next[selectedDateKey] = nextContent
+        else delete next[selectedDateKey]
+        return next
+      })
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan catatan tanggal')
+    } finally {
+      setDayNoteSaving(false)
+    }
+  }
+
+  const cellRender = (current: Dayjs, info: { type?: string }) => {
+    if (info.type !== 'date') return null
+    const key = current.format('YYYY-MM-DD')
+    const libur = isLiburDay(current, calendarMeta)
+    const hasNote = Boolean(notesByDate[key]?.trim())
+    if (!libur && !hasNote) return null
+    return (
+      <span className={styles.calMarks} aria-hidden={!libur && !hasNote}>
+        {libur ? <span className={styles.calDotLibur} title="Hari libur" /> : null}
+        {hasNote ? <span className={styles.calDotNote} title="Ada catatan" /> : null}
+      </span>
+    )
   }
 
   return (
@@ -229,7 +398,88 @@ export function DashboardPage() {
       </section>
 
       {/* Slot B — Phase 2: sticky note + calendar + day note */}
-      <div data-dashboard-slot="B" hidden aria-hidden="true" />
+      <section className={styles.notesSection} data-dashboard-slot="B" aria-label="Catatan pribadi">
+        <header className={styles.sectionHead}>
+          <h3>Catatan Pribadi</h3>
+          <span>Hanya Anda yang dapat melihat catatan ini</span>
+        </header>
+
+        <div className={styles.notesGrid}>
+          <div className={styles.stickyCard}>
+            <div className={styles.stickyHead}>
+              <h4>Catatan Tempel</h4>
+              <span>{stickyLoaded ? 'Privat' : 'Memuat…'}</span>
+            </div>
+            <Input.TextArea
+              className={styles.stickyInput}
+              value={stickyContent}
+              onChange={(e) => setStickyContent(e.target.value)}
+              placeholder="Tulis catatan cepat di sini…"
+              autoSize={{ minRows: 8, maxRows: 14 }}
+              maxLength={20000}
+            />
+            <div className={styles.notesActions}>
+              <Button type="primary" loading={stickySaving} onClick={() => void onSaveSticky()}>
+                Simpan catatan
+              </Button>
+            </div>
+          </div>
+
+          <div className={styles.calendarCard}>
+            <div className={styles.calendarLegend}>
+              <span>
+                <i className={styles.calDotLibur} /> Libur
+              </span>
+              <span>
+                <i className={styles.calDotNote} /> Ada catatan
+              </span>
+            </div>
+            <Calendar
+              fullscreen={false}
+              value={selectedDate}
+              onSelect={(date) => {
+                setSelectedDate(date)
+                if (!date.isSame(calendarPanel, 'month')) {
+                  setCalendarPanel(date)
+                }
+              }}
+              onPanelChange={(date) => {
+                setCalendarPanel(date)
+              }}
+              cellRender={cellRender}
+            />
+            {notesLoading ? <p className={styles.notesHint}>Memuat catatan bulan ini…</p> : null}
+          </div>
+
+          <div className={styles.dayNoteCard}>
+            <div className={styles.dayNoteHead}>
+              <h4>Catatan Tanggal</h4>
+              <span className={styles.dayNoteDate}>
+                {selectedDate.format('dddd, D MMMM YYYY')}
+                {selectedIsLibur ? ' · Libur' : ''}
+              </span>
+            </div>
+            <Input.TextArea
+              value={dayNoteContent}
+              onChange={(e) => {
+                setDayNoteDirty(true)
+                setDayNoteContent(e.target.value)
+              }}
+              placeholder="Catatan untuk tanggal ini…"
+              autoSize={{ minRows: 8, maxRows: 14 }}
+              maxLength={20000}
+            />
+            <div className={styles.notesActions}>
+              <Button type="primary" loading={dayNoteSaving} onClick={() => void onSaveDayNote()}>
+                Simpan catatan tanggal
+              </Button>
+            </div>
+            <p className={styles.notesHint}>
+              Mengosongkan isi lalu menyimpan akan menghapus catatan tanggal tersebut.
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Slot C — Phase 3: monthly menu / otorisasi stats */}
       <div data-dashboard-slot="C" hidden aria-hidden="true" />
