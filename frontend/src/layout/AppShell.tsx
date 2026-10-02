@@ -5,9 +5,9 @@ import {
   BellOutlined,
   CalendarOutlined,
   CameraOutlined,
-  ClockCircleOutlined,
   DashboardOutlined,
   DollarOutlined,
+  FileSearchOutlined,
   KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -23,7 +23,7 @@ import type { MenuProps } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub } from '../access/menuCatalog'
+import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub, canAccessAuditHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
 import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
 import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
@@ -66,6 +66,7 @@ type HubOpenHandlers = {
   onOpenProsesPinjamHub: () => void
   onOpenOtorisasiHub: () => void
   onOpenPelaporanHub: () => void
+  onOpenAuditHub: () => void
 }
 
 function buildPrimaryMenu(
@@ -177,6 +178,17 @@ function buildPrimaryMenu(
     pelaporanChildren.push({ key: '/pelaporan/laba-rugi', label: 'Laporan Laba Rugi' })
   }
 
+  const auditChildren: MenuItem[] = []
+  if (can('AUDIT_LOG_INTERFACE')) {
+    auditChildren.push({ key: '/audit/interface', label: 'Log Interface' })
+  }
+  if (can('AUDIT_LOG_DATABASE')) {
+    auditChildren.push({ key: '/audit/database', label: 'Log Database' })
+  }
+  if (can('AUDIT_LOG_BACKEND')) {
+    auditChildren.push({ key: '/audit/backend', label: 'Log Backend' })
+  }
+
   const items: MenuItem[] = [{ key: '/', icon: <DashboardOutlined />, label: 'Dashboard' }]
 
   if (settingChildren.length > 0 || canAccessSettingHub(menus, sa)) {
@@ -227,6 +239,14 @@ function buildPrimaryMenu(
       children: pelaporanChildren,
     })
   }
+  if (auditChildren.length > 0 || canAccessAuditHub(menus, sa)) {
+    items.push({
+      key: 'audit',
+      icon: <FileSearchOutlined />,
+      label: hubParentLabel('Audit', hubs.onOpenAuditHub),
+      children: auditChildren,
+    })
+  }
 
   return items
 }
@@ -252,13 +272,6 @@ function buildSecondaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[
       key: '/stub/bantuan',
       icon: <QuestionCircleOutlined />,
       label: 'Bantuan',
-    })
-  }
-  if (can('LOG_AKTIVITAS')) {
-    items.push({
-      key: '/stub/log',
-      icon: <ClockCircleOutlined />,
-      label: 'Log Aktivitas',
     })
   }
 
@@ -325,6 +338,7 @@ function AppShellInner() {
         onOpenProsesPinjamHub: () => navigate('/proses'),
         onOpenOtorisasiHub: () => navigate('/otorisasi'),
         onOpenPelaporanHub: () => navigate('/pelaporan'),
+        onOpenAuditHub: () => navigate('/audit'),
       }),
     [user?.menus, user?.sa, navigate],
   )
@@ -356,6 +370,9 @@ function AppShellInner() {
     }
     if (path === '/pelaporan' || path === '/pelaporan/') {
       return 'pelaporan'
+    }
+    if (path === '/audit' || path === '/audit/') {
+      return 'audit'
     }
     if (path.startsWith('/setting/users')) {
       return '/setting/users'
@@ -399,6 +416,15 @@ function AppShellInner() {
     if (path === '/eod' || path.startsWith('/eod/')) {
       return '/eod'
     }
+    if (path.startsWith('/audit/interface')) {
+      return '/audit/interface'
+    }
+    if (path.startsWith('/audit/database')) {
+      return '/audit/database'
+    }
+    if (path.startsWith('/audit/backend')) {
+      return '/audit/backend'
+    }
     return path
   }, [location.pathname])
 
@@ -409,6 +435,7 @@ function AppShellInner() {
     if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
     if (location.pathname.startsWith('/otorisasi')) return ['otorisasi']
     if (location.pathname.startsWith('/pelaporan')) return ['pelaporan']
+    if (location.pathname.startsWith('/audit')) return ['audit']
     return [] as string[]
   }, [location.pathname])
 

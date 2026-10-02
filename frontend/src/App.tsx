@@ -72,6 +72,8 @@ import { LaporanTransaksiDetailPage } from './pages/pelaporan/LaporanTransaksiDe
 import { LaporanTransaksiPage } from './pages/pelaporan/LaporanTransaksiPage'
 import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDetailPage'
 import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
+import { AuditHubPage } from './pages/audit/AuditHubPage'
+import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 
 /** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
 function RedirectTellerToTransaksi() {
@@ -435,6 +437,39 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/audit"
+                element={
+                  <RequireMenu>
+                    <AuditHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/audit/interface"
+                element={
+                  <RequireMenu>
+                    <AuditLogViewerPage kind="interface" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/audit/database"
+                element={
+                  <RequireMenu>
+                    <AuditLogViewerPage kind="database" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/audit/backend"
+                element={
+                  <RequireMenu>
+                    <AuditLogViewerPage kind="backend" />
+                  </RequireMenu>
+                }
+              />
+              <Route path="/stub/log" element={<Navigate to="/audit" replace />} />
               <Route
                 path="/proses"
                 element={

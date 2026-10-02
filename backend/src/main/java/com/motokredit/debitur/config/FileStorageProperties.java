@@ -8,6 +8,7 @@ public class FileStorageProperties {
   private String fileStoragePathNasabah = "./data/uploads/nasabah";
   private String fileStoragePathAgunan = "./data/uploads/agunan";
   private String fileStoragePathAvatar = "./data/uploads/avatar";
+  private String fileStoragePathAudit = "./data/audit";
 
   public String getFileStoragePathNasabah() {
     return fileStoragePathNasabah;
@@ -31,5 +32,13 @@ public class FileStorageProperties {
 
   public void setFileStoragePathAvatar(String fileStoragePathAvatar) {
     this.fileStoragePathAvatar = fileStoragePathAvatar;
+  }
+
+  public String getFileStoragePathAudit() {
+    return fileStoragePathAudit;
+  }
+
+  public void setFileStoragePathAudit(String fileStoragePathAudit) {
+    this.fileStoragePathAudit = fileStoragePathAudit;
   }
 }

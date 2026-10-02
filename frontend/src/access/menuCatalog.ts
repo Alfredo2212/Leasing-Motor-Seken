@@ -35,9 +35,11 @@ export type MenuCode =
   | 'LAPORAN_NERACA'
   | 'LAPORAN_LABA_RUGI'
   | 'EOD'
+  | 'AUDIT_LOG_INTERFACE'
+  | 'AUDIT_LOG_DATABASE'
+  | 'AUDIT_LOG_BACKEND'
   | 'NOTIFIKASI'
   | 'BANTUAN'
-  | 'LOG_AKTIVITAS'
 
 export type MenuDef = {
   code: MenuCode
@@ -129,9 +131,23 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'LAPORAN_NERACA', path: '/pelaporan/neraca', label: 'Pelaporan / Laporan Neraca' },
   { code: 'LAPORAN_LABA_RUGI', path: '/pelaporan/laba-rugi', label: 'Pelaporan / Laporan Laba Rugi' },
   { code: 'EOD', path: '/eod', label: 'End of Day / Start of Day' },
+  {
+    code: 'AUDIT_LOG_INTERFACE',
+    path: '/audit/interface',
+    label: 'Audit / Log Interface',
+  },
+  {
+    code: 'AUDIT_LOG_DATABASE',
+    path: '/audit/database',
+    label: 'Audit / Log Database',
+  },
+  {
+    code: 'AUDIT_LOG_BACKEND',
+    path: '/audit/backend',
+    label: 'Audit / Log Backend',
+  },
   { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Segera hadir / Notifikasi', stubName: 'notifikasi' },
   { code: 'BANTUAN', path: '/stub/bantuan', label: 'Segera hadir / Bantuan', stubName: 'bantuan' },
-  { code: 'LOG_AKTIVITAS', path: '/stub/log', label: 'Segera hadir / Log Aktivitas', stubName: 'log' },
 ]
 
 const PATH_TO_MENU = new Map<string, MenuCode>(
@@ -185,6 +201,12 @@ const PELAPORAN_MENU_CODES: MenuCode[] = [
   'LAPORAN_LABA_RUGI',
 ]
 
+const AUDIT_MENU_CODES: MenuCode[] = [
+  'AUDIT_LOG_INTERFACE',
+  'AUDIT_LOG_DATABASE',
+  'AUDIT_LOG_BACKEND',
+]
+
 export type HubMenuCode =
   | 'SETTING_HUB'
   | 'MASTER_HUB'
@@ -192,6 +214,7 @@ export type HubMenuCode =
   | 'PROSES_PINJAM_HUB'
   | 'OTORISASI_HUB'
   | 'PELAPORAN_HUB'
+  | 'AUDIT_HUB'
 
 function canAccessAny(menus: string[] | undefined, codes: MenuCode[], sa?: boolean): boolean {
   if (sa) return true
@@ -224,6 +247,10 @@ export function canAccessPelaporanHub(menus: string[] | undefined, sa?: boolean)
   return canAccessAny(menus, PELAPORAN_MENU_CODES, sa)
 }
 
+export function canAccessAuditHub(menus: string[] | undefined, sa?: boolean): boolean {
+  return canAccessAny(menus, AUDIT_MENU_CODES, sa)
+}
+
 export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubMenuCode | null {
   if (pathname === '/' || pathname === '') {
     return 'DASHBOARD'
@@ -245,6 +272,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/pelaporan' || pathname === '/pelaporan/') {
     return 'PELAPORAN_HUB'
+  }
+  if (pathname === '/audit' || pathname === '/audit/') {
+    return 'AUDIT_HUB'
   }
   if (pathname.startsWith('/setting/users')) {
     return 'SETTING_USER'
@@ -351,6 +381,15 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/pelaporan/laba-rugi' || pathname.startsWith('/pelaporan/laba-rugi/')) {
     return 'LAPORAN_LABA_RUGI'
+  }
+  if (pathname === '/audit/interface' || pathname.startsWith('/audit/interface/')) {
+    return 'AUDIT_LOG_INTERFACE'
+  }
+  if (pathname === '/audit/database' || pathname.startsWith('/audit/database/')) {
+    return 'AUDIT_LOG_DATABASE'
+  }
+  if (pathname === '/audit/backend' || pathname.startsWith('/audit/backend/')) {
+    return 'AUDIT_LOG_BACKEND'
   }
   if (pathname === '/proses/nasabah' || pathname.startsWith('/proses/nasabah/')) {
     return 'NASABAH'

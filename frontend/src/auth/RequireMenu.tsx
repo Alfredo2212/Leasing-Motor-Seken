@@ -8,6 +8,7 @@ import {
   canAccessProsesPinjamHub,
   canAccessSettingHub,
   canAccessTransaksiHub,
+  canAccessAuditHub,
   hasMenu,
   MENU_CATALOG,
   menuCodeForPath,
@@ -22,6 +23,7 @@ const HUB_ACCESS: Record<HubMenuCode, (menus: string[] | undefined, sa?: boolean
   PROSES_PINJAM_HUB: canAccessProsesPinjamHub,
   OTORISASI_HUB: canAccessOtorisasiHub,
   PELAPORAN_HUB: canAccessPelaporanHub,
+  AUDIT_HUB: canAccessAuditHub,
 }
 
 const HUB_LABEL: Record<HubMenuCode, string> = {
@@ -31,6 +33,7 @@ const HUB_LABEL: Record<HubMenuCode, string> = {
   PROSES_PINJAM_HUB: 'Proses Pinjam',
   OTORISASI_HUB: 'Otorisasi',
   PELAPORAN_HUB: 'Pelaporan',
+  AUDIT_HUB: 'Audit',
 }
 
 function isHubMenuCode(code: string): code is HubMenuCode {

@@ -42,9 +42,11 @@ public final class MenuLabels {
           Map.entry(MenuCodes.LAPORAN_NERACA, "Pelaporan / Laporan Neraca"),
           Map.entry(MenuCodes.LAPORAN_LABA_RUGI, "Pelaporan / Laporan Laba Rugi"),
           Map.entry(MenuCodes.EOD, "End of Day / Start of Day"),
+          Map.entry(MenuCodes.AUDIT_LOG_INTERFACE, "Audit / Log Interface"),
+          Map.entry(MenuCodes.AUDIT_LOG_DATABASE, "Audit / Log Database"),
+          Map.entry(MenuCodes.AUDIT_LOG_BACKEND, "Audit / Log Backend"),
           Map.entry(MenuCodes.NOTIFIKASI, "Segera hadir / Notifikasi"),
-          Map.entry(MenuCodes.BANTUAN, "Segera hadir / Bantuan"),
-          Map.entry(MenuCodes.LOG_AKTIVITAS, "Segera hadir / Log Aktivitas"));
+          Map.entry(MenuCodes.BANTUAN, "Segera hadir / Bantuan"));
 
   private MenuLabels() {
   }

@@ -86,7 +86,15 @@ public final class MenuCodes {
 
   public static final String NOTIFIKASI = "NOTIFIKASI";
   public static final String BANTUAN = "BANTUAN";
+  /** @deprecated diganti AUDIT_LOG_INTERFACE / DATABASE / BACKEND — masih dibaca untuk migrasi. */
+  @Deprecated
   public static final String LOG_AKTIVITAS = "LOG_AKTIVITAS";
+
+  /** Hub non-assignable (seperti parent Setting/Otorisasi) — tidak di checklist. */
+  public static final String AUDIT = "AUDIT";
+  public static final String AUDIT_LOG_INTERFACE = "AUDIT_LOG_INTERFACE";
+  public static final String AUDIT_LOG_DATABASE = "AUDIT_LOG_DATABASE";
+  public static final String AUDIT_LOG_BACKEND = "AUDIT_LOG_BACKEND";
 
   public static final List<String> ASSIGNABLE = List.of(
       SETTING_USER,
@@ -125,9 +133,11 @@ public final class MenuCodes {
       LAPORAN_NERACA,
       LAPORAN_LABA_RUGI,
       EOD,
+      AUDIT_LOG_INTERFACE,
+      AUDIT_LOG_DATABASE,
+      AUDIT_LOG_BACKEND,
       NOTIFIKASI,
-      BANTUAN,
-      LOG_AKTIVITAS);
+      BANTUAN);
 
   public static final Set<String> ASSIGNABLE_SET = Set.copyOf(ASSIGNABLE);
 
