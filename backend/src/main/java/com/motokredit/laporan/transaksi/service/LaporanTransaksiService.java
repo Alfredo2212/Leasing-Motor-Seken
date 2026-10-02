@@ -26,6 +26,7 @@ import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
 import com.motokredit.transaksi.domain.TransaksiReversal;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
@@ -34,6 +35,7 @@ import com.motokredit.transaksi.repo.TransaksiDepositRepository;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
 import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
 import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
@@ -87,6 +89,7 @@ public class LaporanTransaksiService {
   private final TransaksiExpenseRepository expenseRepository;
   private final TransaksiKasKasanahRepository kasKasanahRepository;
   private final TransaksiLedgerLokalRepository ledgerLokalRepository;
+  private final TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   private final TransaksiReversalRepository reversalRepository;
   private final JournalEntryRepository journalEntryRepository;
   private final JournalLineRepository journalLineRepository;
@@ -105,6 +108,7 @@ public class LaporanTransaksiService {
       TransaksiExpenseRepository expenseRepository,
       TransaksiKasKasanahRepository kasKasanahRepository,
       TransaksiLedgerLokalRepository ledgerLokalRepository,
+      TransaksiLedgerLokalLineRepository ledgerLokalLineRepository,
       TransaksiReversalRepository reversalRepository,
       JournalEntryRepository journalEntryRepository,
       JournalLineRepository journalLineRepository,
@@ -121,6 +125,7 @@ public class LaporanTransaksiService {
     this.expenseRepository = expenseRepository;
     this.kasKasanahRepository = kasKasanahRepository;
     this.ledgerLokalRepository = ledgerLokalRepository;
+    this.ledgerLokalLineRepository = ledgerLokalLineRepository;
     this.reversalRepository = reversalRepository;
     this.journalEntryRepository = journalEntryRepository;
     this.journalLineRepository = journalLineRepository;
@@ -535,6 +540,23 @@ public class LaporanTransaksiService {
       if (!DETAIL_STATUSES_TRX.contains(t.getStatus())) {
         return java.util.Optional.empty();
       }
+      // Phase 2 temporary: first Debet/Kredit line for 1:1-shaped detail fields.
+      // Phase 4 / laporan polish can expose full lines.
+      List<TransaksiLedgerLokalLine> lines =
+          ledgerLokalLineRepository.findByLedgerIdOrderByLineNoAsc(t.getId());
+      Long firstDebit =
+          lines.stream()
+              .filter(x -> TransaksiLedgerLokalLine.SIDE_DEBET.equals(x.getSide()))
+              .map(TransaksiLedgerLokalLine::getCoaId)
+              .findFirst()
+              .orElse(null);
+      Long firstCredit =
+          lines.stream()
+              .filter(x -> TransaksiLedgerLokalLine.SIDE_KREDIT.equals(x.getSide()))
+              .map(TransaksiLedgerLokalLine::getCoaId)
+              .findFirst()
+              .orElse(null);
+      String ket = lines.isEmpty() ? null : lines.get(0).getKeterangan();
       return java.util.Optional.of(
           new ResolvedTrx(
               t.getId(),
@@ -546,7 +568,7 @@ public class LaporanTransaksiService {
               t.getCreatedAt(),
               t.getUserTransaksiId(),
               t.getNominal(),
-              t.getKeterangan(),
+              ket,
               null,
               null,
               null,
@@ -554,8 +576,8 @@ public class LaporanTransaksiService {
               null,
               null,
               null,
-              t.getCoaDebitId(),
-              t.getCoaCreditId(),
+              firstDebit,
+              firstCredit,
               null,
               null,
               null,

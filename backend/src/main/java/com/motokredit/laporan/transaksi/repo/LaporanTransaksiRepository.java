@@ -278,7 +278,7 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         u.username,
         u.fullName,
         t.txnCode,
-        t.keterangan,
+        null,
         t.nominal,
         t.status,
         null,
@@ -295,7 +295,10 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         AND (
           :qBlank = true
           OR LOWER(COALESCE(t.kodeTransaksi, '')) LIKE :q
-          OR LOWER(COALESCE(t.keterangan, '')) LIKE :q
+          OR EXISTS (
+            SELECT 1 FROM TransaksiLedgerLokalLine ln
+            WHERE ln.ledgerId = t.id AND LOWER(ln.keterangan) LIKE :q
+          )
         )
       """)
   List<LaporanTransaksiListRow> findLedgerLokal(

@@ -12,6 +12,9 @@ import com.motokredit.master.coa.service.CoaService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +28,9 @@ public class JurnalService {
 
   public static final String MSG_NOMINAL_INVALID = "Nominal jurnal harus lebih dari 0.";
   public static final String MSG_COA_SAMA = "COA Debet dan Kredit tidak boleh sama.";
+  public static final String MSG_MULTI_EMPTY = "Baris jurnal multi-line wajib diisi.";
+  public static final String MSG_MULTI_UNBALANCED =
+      "Total Debet dan Kredit harus sama dan lebih dari 0.";
 
   private final JournalEntryRepository entryRepository;
   private final JournalLineRepository lineRepository;
@@ -186,6 +192,125 @@ public class JurnalService {
     }
 
     return saved;
+  }
+
+  /**
+   * Post N baris jurnal seimbang (Σ Debet = Σ Kredit &gt; 0). COA boleh berulang / sama di Debet
+   * dan Kredit. {@code keteranganTeller} biasanya null untuk Ledger Lokal (keterangan user per
+   * baris).
+   */
+  @Transactional
+  public JournalEntry postMulti(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganTeller,
+      List<MultiLineSpec> lines,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId,
+      Long createdByUserId) {
+    if (lines == null || lines.isEmpty()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MULTI_EMPTY);
+    }
+    if (businessDate == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Tanggal bisnis jurnal wajib.");
+    }
+    if (eventType == null || eventType.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis event jurnal wajib.");
+    }
+
+    BigDecimal sumDebet = BigDecimal.ZERO;
+    BigDecimal sumKredit = BigDecimal.ZERO;
+    for (MultiLineSpec spec : lines) {
+      if (spec == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Baris jurnal tidak valid.");
+      }
+      if (spec.coaId() == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "COA Belum diatur");
+      }
+      String side = normalizeSide(spec.side());
+      BigDecimal amt = normalizePositive(spec.nominal());
+      if (JournalLine.SIDE_DEBET.equals(side)) {
+        sumDebet = sumDebet.add(amt);
+      } else {
+        sumKredit = sumKredit.add(amt);
+      }
+    }
+    if (sumDebet.compareTo(BigDecimal.ZERO) <= 0
+        || sumKredit.compareTo(BigDecimal.ZERO) <= 0
+        || sumDebet.compareTo(sumKredit) != 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MULTI_UNBALANCED);
+    }
+
+    JournalEntry entry = new JournalEntry();
+    entry.setBusinessDate(businessDate);
+    entry.setEventType(eventType.trim());
+    entry.setKeterangan(keteranganSistem);
+    entry.setKeteranganTeller(keteranganTeller);
+    entry.setSourceType(sourceType);
+    entry.setSourceId(sourceId);
+    entry.setLoanContractId(loanContractId);
+    entry.setEodRunId(eodRunId);
+    entry.setCreatedByUserId(createdByUserId);
+    JournalEntry saved = entryRepository.save(entry);
+
+    Set<Long> marked = new HashSet<>();
+    short lineNo = 1;
+    for (MultiLineSpec spec : lines) {
+      String side = normalizeSide(spec.side());
+      BigDecimal amt = normalizePositive(spec.nominal());
+      ChartOfAccount coa = coaService.requireLeaf(spec.coaId(), "COA");
+
+      JournalLine line = new JournalLine();
+      line.setJournalEntryId(saved.getId());
+      line.setLineNo(lineNo++);
+      line.setCoaId(coa.getId());
+      line.setSide(side);
+      line.setNominal(amt);
+      line.setKeteranganSistem(
+          spec.keteranganSistem() != null ? spec.keteranganSistem() : keteranganSistem);
+      line.setKeteranganUser(spec.keteranganUser());
+      lineRepository.save(line);
+
+      applyGl(coa.getId(), side, amt);
+      if (marked.add(coa.getId())) {
+        coaService.markUsed(coa.getId());
+      }
+    }
+
+    return saved;
+  }
+
+  /** Spesifikasi satu baris untuk {@link #postMulti}. */
+  public record MultiLineSpec(
+      Long coaId,
+      String side,
+      BigDecimal nominal,
+      String keteranganSistem,
+      String keteranganUser) {}
+
+  private static String normalizeSide(String side) {
+    if (side == null || side.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Sisi baris jurnal wajib (D atau C).");
+    }
+    String s = side.trim().toUpperCase();
+    if (JournalLine.SIDE_DEBET.equals(s) || JournalLine.SIDE_KREDIT.equals(s)) {
+      return s;
+    }
+    throw new ApiException(HttpStatus.BAD_REQUEST, "Sisi baris jurnal harus D atau C.");
+  }
+
+  private static BigDecimal normalizePositive(BigDecimal nominal) {
+    if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_NOMINAL_INVALID);
+    }
+    BigDecimal amt = nominal.setScale(2, RoundingMode.HALF_UP);
+    if (amt.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_NOMINAL_INVALID);
+    }
+    return amt;
   }
 
   private void applyGl(Long coaId, String side, BigDecimal amt) {

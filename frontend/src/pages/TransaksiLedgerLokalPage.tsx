@@ -34,6 +34,26 @@ type OtorForm = {
   password?: string
 }
 
+/** Phase 2 temporary: map form 1:1 → payload multi-line. Phase 3 = UI multi-row. */
+function toLinesPayload(values: FormValues) {
+  const ket = values.keterangan.trim()
+  return [
+    { side: 'D' as const, coaId: values.coaDebitId, nominal: values.nominal, keterangan: ket },
+    { side: 'C' as const, coaId: values.coaCreditId, nominal: values.nominal, keterangan: ket },
+  ]
+}
+
+function firstLineCoa(row: TransaksiLedgerLokal, side: 'D' | 'C'): number | null {
+  return row.lines?.find((l) => l.side === side)?.coaId ?? null
+}
+
+function linesKetSummary(row: TransaksiLedgerLokal): string {
+  if (!row.lines?.length) return '-'
+  if (row.lines.length === 1) return row.lines[0].keterangan
+  const first = row.lines[0].keterangan
+  return `${first} (+${row.lines.length - 1} baris)`
+}
+
 function formatRp(n: number | null | undefined) {
   if (n == null) return '-'
   return `Rp ${n.toLocaleString('id-ID')}`
@@ -132,10 +152,7 @@ export function TransaksiLedgerLokalPage() {
     setSaving(true)
     try {
       const res = await createLedgerLokal({
-        coaDebitId: values.coaDebitId,
-        coaCreditId: values.coaCreditId,
-        nominal: values.nominal,
-        keterangan: values.keterangan.trim(),
+        lines: toLinesPayload(values),
       })
       message.success(res.message)
       await refreshAfterPost()
@@ -154,10 +171,7 @@ export function TransaksiLedgerLokalPage() {
       const v = await otorForm.validateFields([...fields])
       setSaving(true)
       const res = await createLedgerLokal({
-        coaDebitId: pendingValues.coaDebitId,
-        coaCreditId: pendingValues.coaCreditId,
-        nominal: pendingValues.nominal,
-        keterangan: pendingValues.keterangan.trim(),
+        lines: toLinesPayload(pendingValues),
         assigneeUserId: v.assigneeUserId,
         jalur,
         password: v.password,
@@ -192,17 +206,17 @@ export function TransaksiLedgerLokalPage() {
     },
     {
       title: 'COA Debet',
-      dataIndex: 'coaDebitId',
+      key: 'coaDebet',
       width: 200,
       ellipsis: true,
-      render: (v: number) => coaLabel(v),
+      render: (_: unknown, row) => coaLabel(firstLineCoa(row, 'D')),
     },
     {
       title: 'COA Kredit',
-      dataIndex: 'coaCreditId',
+      key: 'coaKredit',
       width: 200,
       ellipsis: true,
-      render: (v: number) => coaLabel(v),
+      render: (_: unknown, row) => coaLabel(firstLineCoa(row, 'C')),
     },
     {
       title: 'Nominal',
@@ -211,7 +225,12 @@ export function TransaksiLedgerLokalPage() {
       render: (v: number) => formatRp(v),
     },
     { title: 'Status', dataIndex: 'status', width: 100 },
-    { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },
+    {
+      title: 'Keterangan',
+      key: 'keterangan',
+      ellipsis: true,
+      render: (_: unknown, row) => linesKetSummary(row),
+    },
   ]
 
   return (

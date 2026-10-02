@@ -31,6 +31,7 @@ import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
 import com.motokredit.transaksi.domain.TransaksiReversal;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
@@ -39,6 +40,7 @@ import com.motokredit.transaksi.repo.TransaksiDepositRepository;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
 import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
 import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
@@ -51,6 +53,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -75,6 +78,7 @@ public class TransaksiReversalService {
   private final TransaksiExpenseRepository expenseRepository;
   private final TransaksiKasKasanahRepository kasKasanahRepository;
   private final TransaksiLedgerLokalRepository ledgerLokalRepository;
+  private final TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   private final TransaksiReversalRepository reversalRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
@@ -97,6 +101,7 @@ public class TransaksiReversalService {
       TransaksiExpenseRepository expenseRepository,
       TransaksiKasKasanahRepository kasKasanahRepository,
       TransaksiLedgerLokalRepository ledgerLokalRepository,
+      TransaksiLedgerLokalLineRepository ledgerLokalLineRepository,
       TransaksiReversalRepository reversalRepository,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
@@ -117,6 +122,7 @@ public class TransaksiReversalService {
     this.expenseRepository = expenseRepository;
     this.kasKasanahRepository = kasKasanahRepository;
     this.ledgerLokalRepository = ledgerLokalRepository;
+    this.ledgerLokalLineRepository = ledgerLokalLineRepository;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -569,7 +575,12 @@ public class TransaksiReversalService {
     }
     var ledger = ledgerLokalRepository.findByKodeTransaksi(kode);
     if (ledger.isPresent()) {
-      return SourceCtx.fromLedger(ledger.get());
+      TransaksiLedgerLokal row = ledger.get();
+      // Phase 2 temporary: first Debet/Kredit line only for 1:1-shaped SourceCtx.
+      // Phase 4 replaces with full multi-line reversal journal.
+      List<TransaksiLedgerLokalLine> lines =
+          ledgerLokalLineRepository.findByLedgerIdOrderByLineNoAsc(row.getId());
+      return SourceCtx.fromLedger(row, lines);
     }
     return null;
   }
@@ -971,7 +982,23 @@ public class TransaksiReversalService {
           null);
     }
 
-    static SourceCtx fromLedger(TransaksiLedgerLokal l) {
+    static SourceCtx fromLedger(TransaksiLedgerLokal l, List<TransaksiLedgerLokalLine> lines) {
+      Long firstDebit =
+          lines.stream()
+              .filter(x -> TransaksiLedgerLokalLine.SIDE_DEBET.equals(x.getSide()))
+              .map(TransaksiLedgerLokalLine::getCoaId)
+              .findFirst()
+              .orElse(null);
+      Long firstCredit =
+          lines.stream()
+              .filter(x -> TransaksiLedgerLokalLine.SIDE_KREDIT.equals(x.getSide()))
+              .map(TransaksiLedgerLokalLine::getCoaId)
+              .findFirst()
+              .orElse(null);
+      String ket =
+          lines.isEmpty()
+              ? TransaksiTxnCodes.labelOf(TransaksiTxnCodes.LEDGER_LOKAL)
+              : lines.get(0).getKeterangan();
       return new SourceCtx(
           TransaksiReversal.SRC_LEDGER_LOKAL,
           l.getId(),
@@ -981,13 +1008,13 @@ public class TransaksiReversalService {
           l.getStatus(),
           l.getTanggalTransaksi(),
           l.getNominal(),
-          l.getKeterangan(),
+          ket,
           TransaksiTxnCodes.LEDGER_LOKAL,
           null,
           null,
           null,
-          l.getCoaDebitId(),
-          l.getCoaCreditId(),
+          firstDebit,
+          firstCredit,
           null,
           l.getCreatedAt(),
           false,

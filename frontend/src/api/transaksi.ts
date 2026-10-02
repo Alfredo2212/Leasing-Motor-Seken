@@ -584,17 +584,23 @@ export async function createKasKasanah(payload: {
   return body as unknown as TransaksiKasKasanahMutation
 }
 
+export type TransaksiLedgerLokalLine = {
+  lineNo: number
+  side: 'D' | 'C' | string
+  coaId: number
+  nominal: number
+  keterangan: string
+}
+
 export type TransaksiLedgerLokal = {
   id: number
   txnCode: string
   nominal: number
-  keterangan: string
   tanggalTransaksi: string
   status: string
-  coaDebitId: number
-  coaCreditId: number
   kodeTransaksi: string | null
   createdAt: string
+  lines: TransaksiLedgerLokalLine[]
 }
 
 export type TransaksiLedgerLokalMutation = {
@@ -614,10 +620,12 @@ export async function listLedgerLokalHistori(): Promise<TransaksiLedgerLokal[]> 
 }
 
 export async function createLedgerLokal(payload: {
-  coaDebitId: number
-  coaCreditId: number
-  nominal: number
-  keterangan: string
+  lines: Array<{
+    side: 'D' | 'C'
+    coaId: number
+    nominal: number
+    keterangan: string
+  }>
   assigneeUserId?: number
   jalur?: 'REMOTE' | 'MEJA'
   password?: string

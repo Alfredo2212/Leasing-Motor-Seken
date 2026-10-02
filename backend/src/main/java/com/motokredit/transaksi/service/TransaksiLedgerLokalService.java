@@ -10,6 +10,7 @@ import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
@@ -24,31 +25,37 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
+import com.motokredit.transaksi.web.dto.LedgerLokalLineRequest;
+import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalLineResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
-import com.motokredit.auth.password.PasswordAuthGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Jurnal lokal Dr/Cr COA leaf (tanpa rekening kredit). Overlimit → OTOR_TRANSAKSI +
- * limitJenis=LEDGER.
+ * Jurnal lokal multi Debet/Kredit COA leaf (tanpa rekening kredit). Overlimit → OTOR_TRANSAKSI +
+ * limitJenis=LEDGER (dibandingkan total = Σ Debet = Σ Kredit).
  */
 @Service
 public class TransaksiLedgerLokalService {
 
   private final TransaksiLedgerLokalRepository repository;
+  private final TransaksiLedgerLokalLineRepository lineRepository;
   private final CoaService coaService;
   private final HakLimitService hakLimitService;
   private final OtorisasiKandidatService kandidatService;
@@ -62,6 +69,7 @@ public class TransaksiLedgerLokalService {
 
   public TransaksiLedgerLokalService(
       TransaksiLedgerLokalRepository repository,
+      TransaksiLedgerLokalLineRepository lineRepository,
       CoaService coaService,
       HakLimitService hakLimitService,
       OtorisasiKandidatService kandidatService,
@@ -73,6 +81,7 @@ public class TransaksiLedgerLokalService {
       SystemDateService systemDateService,
       JurnalService jurnalService) {
     this.repository = repository;
+    this.lineRepository = lineRepository;
     this.coaService = coaService;
     this.hakLimitService = hakLimitService;
     this.kandidatService = kandidatService;
@@ -87,10 +96,20 @@ public class TransaksiLedgerLokalService {
 
   @Transactional(readOnly = true)
   public List<TransaksiLedgerLokalResponse> listHistori(Long tellerUserId) {
-    return repository
-        .findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(tellerUserId, systemDate())
-        .stream()
-        .map(this::toResponse)
+    List<TransaksiLedgerLokal> headers =
+        repository.findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(
+            tellerUserId, systemDate());
+    if (headers.isEmpty()) {
+      return List.of();
+    }
+    Map<Long, List<TransaksiLedgerLokalLine>> byLedger =
+        lineRepository
+            .findByLedgerIdInOrderByLedgerIdAscLineNoAsc(
+                headers.stream().map(TransaksiLedgerLokal::getId).toList())
+            .stream()
+            .collect(Collectors.groupingBy(TransaksiLedgerLokalLine::getLedgerId));
+    return headers.stream()
+        .map(h -> toResponse(h, byLedger.getOrDefault(h.getId(), List.of())))
         .toList();
   }
 
@@ -100,20 +119,16 @@ public class TransaksiLedgerLokalService {
     if (request == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request Ledger Lokal wajib diisi.");
     }
-    String keterangan = request.keterangan() == null ? "" : request.keterangan().trim();
-    if (keterangan.isEmpty()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Keterangan wajib diisi.");
-    }
-
-    BigDecimal nominal = normalizeNominal(request.nominal());
-    Long coaDebitId = requireLeafId(request.coaDebitId(), "COA Debet");
-    Long coaCreditId = requireLeafId(request.coaCreditId(), "COA Kredit");
+    List<NormalizedLine> lines = normalizeAndValidateLines(request.lines());
+    BigDecimal total =
+        lines.stream()
+            .filter(l -> TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side()))
+            .map(NormalizedLine::nominal)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     String txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
 
-    if (!needsOtorisasi(teller.getId(), nominal)) {
-      TransaksiLedgerLokalResponse movement =
-          postPosted(
-              teller.getId(), txnCode, nominal, keterangan, coaDebitId, coaCreditId, null);
+    if (!needsOtorisasi(teller.getId(), total)) {
+      TransaksiLedgerLokalResponse movement = postPosted(teller.getId(), txnCode, lines, null);
       return TransaksiLedgerLokalMutationResponse.posted(
           "Transaksi Ledger Lokal berhasil dicatat.", movement);
     }
@@ -123,7 +138,7 @@ public class TransaksiLedgerLokalService {
           HttpStatus.BAD_REQUEST, "Nominal melebihi limit transaksi. Pilih tukang otor.");
     }
 
-    UserAccount assignee = requireKandidatAssignee(request.assigneeUserId(), nominal);
+    UserAccount assignee = requireKandidatAssignee(request.assigneeUserId(), total);
     String jalur = normalizeJalur(request.jalur());
 
     if (OtorisasiJalur.REMOTE.equals(jalur)) {
@@ -133,10 +148,8 @@ public class TransaksiLedgerLokalService {
               OtorisasiJalur.REMOTE,
               teller,
               assignee,
-              nominal,
-              keterangan,
-              coaDebitId,
-              coaCreditId,
+              total,
+              lines,
               null);
       return TransaksiLedgerLokalMutationResponse.menunggu(
           "Permintaan otorisasi Ledger Lokal berhasil dikirim.", toRequestResponse(saved));
@@ -150,22 +163,13 @@ public class TransaksiLedgerLokalService {
             OtorisasiJalur.MEJA,
             teller,
             assignee,
-            nominal,
-            keterangan,
-            coaDebitId,
-            coaCreditId,
+            total,
+            lines,
             now);
     writeSnapshot(saved, OtorisasiKeputusan.SETUJU, teller.getId(), assignee.getId(), null);
 
     TransaksiLedgerLokalResponse movement =
-        postPosted(
-            teller.getId(),
-            txnCode,
-            nominal,
-            keterangan,
-            coaDebitId,
-            coaCreditId,
-            saved.getId());
+        postPosted(teller.getId(), txnCode, lines, saved.getId());
     return TransaksiLedgerLokalMutationResponse.posted(
         "Otorisasi langsung berhasil (Setuju). Ledger Lokal POSTED.", movement);
   }
@@ -176,26 +180,13 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
     }
     Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
-    BigDecimal nominal = normalizeNominal(decimalVal(payload, "nominal"));
-    String keterangan = stringVal(payload, "keterangan");
-    if (keterangan == null || keterangan.isBlank()) {
-      throw new ApiException(HttpStatus.CONFLICT, "Snapshot Ledger Lokal tidak punya keterangan.");
-    }
-    Long coaDebitId = requireLeafId(longVal(payload, "coaDebitId"), "COA Debet");
-    Long coaCreditId = requireLeafId(longVal(payload, "coaCreditId"), "COA Kredit");
+    List<NormalizedLine> lines = parseLinesFromSnapshot(payload);
     String txnCode = stringVal(payload, "txnCode");
     if (txnCode == null || txnCode.isBlank()) {
       txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
     }
 
-    return postPosted(
-        req.getUserPengajuId(),
-        txnCode,
-        nominal,
-        keterangan.trim(),
-        coaDebitId,
-        coaCreditId,
-        req.getId());
+    return postPosted(req.getUserPengajuId(), txnCode, lines, req.getId());
   }
 
   @Transactional(readOnly = true)
@@ -211,20 +202,20 @@ public class TransaksiLedgerLokalService {
   private TransaksiLedgerLokalResponse postPosted(
       Long userTransaksiId,
       String txnCode,
-      BigDecimal nominal,
-      String keteranganTeller,
-      Long coaDebitId,
-      Long coaCreditId,
+      List<NormalizedLine> lines,
       Long otorisasiRequestId) {
+    BigDecimal totalDebet =
+        lines.stream()
+            .filter(l -> TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side()))
+            .map(NormalizedLine::nominal)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
     TransaksiLedgerLokal row = new TransaksiLedgerLokal();
     row.setUserTransaksiId(userTransaksiId);
     row.setTxnCode(txnCode);
-    row.setNominal(nominal);
-    row.setKeterangan(keteranganTeller);
+    row.setNominal(totalDebet);
     row.setTanggalTransaksi(systemDate());
     row.setStatus(TransaksiLedgerLokal.STATUS_POSTED);
-    row.setCoaDebitId(coaDebitId);
-    row.setCoaCreditId(coaCreditId);
     row.setOtorisasiRequestId(otorisasiRequestId);
     TransaksiLedgerLokal saved = repository.save(row);
 
@@ -233,24 +224,113 @@ public class TransaksiLedgerLokalService {
             txnCode, saved.getCreatedAt(), saved.getId(), repository::existsByKodeTransaksi));
     saved = repository.save(saved);
 
-    boolean sameCoa = coaDebitId.equals(coaCreditId);
+    List<TransaksiLedgerLokalLine> savedLines = new ArrayList<>();
+    int lineNo = 1;
+    for (NormalizedLine nl : lines) {
+      TransaksiLedgerLokalLine line = new TransaksiLedgerLokalLine();
+      line.setLedgerId(saved.getId());
+      line.setLineNo(lineNo++);
+      line.setSide(nl.side());
+      line.setCoaId(nl.coaId());
+      line.setNominal(nl.nominal());
+      line.setKeterangan(nl.keterangan());
+      savedLines.add(lineRepository.save(line));
+    }
+
     String ketSistem = TransaksiTxnCodes.labelOf(txnCode);
-    jurnalService.postPair(
+    List<JurnalService.MultiLineSpec> journalLines =
+        savedLines.stream()
+            .map(
+                l ->
+                    new JurnalService.MultiLineSpec(
+                        l.getCoaId(),
+                        l.getSide(),
+                        l.getNominal(),
+                        ketSistem,
+                        l.getKeterangan()))
+            .toList();
+    jurnalService.postMulti(
         systemDate(),
         JournalEventTypes.TRANSAKSI_LEDGER_LOKAL,
         ketSistem,
-        keteranganTeller,
-        coaDebitId,
-        coaCreditId,
-        nominal,
+        null,
+        journalLines,
         JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL,
         saved.getId(),
         null,
         null,
-        userTransaksiId,
-        sameCoa);
+        userTransaksiId);
 
-    return toResponse(saved);
+    return toResponse(saved, savedLines);
+  }
+
+  private List<NormalizedLine> normalizeAndValidateLines(List<LedgerLokalLineRequest> raw) {
+    if (raw == null || raw.isEmpty()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Minimal satu baris Debet dan satu baris Kredit.");
+    }
+    List<NormalizedLine> out = new ArrayList<>();
+    BigDecimal sumDebet = BigDecimal.ZERO;
+    BigDecimal sumKredit = BigDecimal.ZERO;
+    int idx = 0;
+    for (LedgerLokalLineRequest r : raw) {
+      idx++;
+      if (r == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Baris ke-" + idx + " tidak valid.");
+      }
+      String side = r.side() == null ? "" : r.side().trim().toUpperCase();
+      if (!TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)
+          && !TransaksiLedgerLokalLine.SIDE_KREDIT.equals(side)) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Sisi baris ke-" + idx + " harus D atau C.");
+      }
+      String ket = r.keterangan() == null ? "" : r.keterangan().trim();
+      if (ket.isEmpty()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Keterangan baris ke-" + idx + " wajib diisi.");
+      }
+      BigDecimal nominal = normalizeNominal(r.nominal());
+      String label =
+          TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)
+              ? "COA Debet baris ke-" + idx
+              : "COA Kredit baris ke-" + idx;
+      Long coaId = requireLeafId(r.coaId(), label);
+      out.add(new NormalizedLine(side, coaId, nominal, ket));
+      if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)) {
+        sumDebet = sumDebet.add(nominal);
+      } else {
+        sumKredit = sumKredit.add(nominal);
+      }
+    }
+    if (sumDebet.compareTo(BigDecimal.ZERO) <= 0
+        || sumKredit.compareTo(BigDecimal.ZERO) <= 0
+        || sumDebet.compareTo(sumKredit) != 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Total Debet dan Kredit harus sama dan lebih dari 0.");
+    }
+    return out;
+  }
+
+  @SuppressWarnings("unchecked")
+  private List<NormalizedLine> parseLinesFromSnapshot(Map<String, Object> payload) {
+    Object raw = payload.get("lines");
+    if (!(raw instanceof List<?> list) || list.isEmpty()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Snapshot Ledger Lokal tidak punya baris (lines).");
+    }
+    List<LedgerLokalLineRequest> requests = new ArrayList<>();
+    for (Object item : list) {
+      if (!(item instanceof Map<?, ?> m)) {
+        throw new ApiException(HttpStatus.CONFLICT, "Snapshot baris Ledger Lokal tidak valid.");
+      }
+      Map<String, Object> map = (Map<String, Object>) m;
+      String side = stringVal(map, "side");
+      Long coaId = longVal(map, "coaId");
+      BigDecimal nominal = decimalVal(map, "nominal");
+      String keterangan = stringVal(map, "keterangan");
+      requests.add(new LedgerLokalLineRequest(side, coaId, nominal, keterangan));
+    }
+    return normalizeAndValidateLines(requests);
   }
 
   private Long requireLeafId(Long coaId, String label) {
@@ -265,10 +345,8 @@ public class TransaksiLedgerLokalService {
       String jalur,
       UserAccount pengaju,
       UserAccount assignee,
-      BigDecimal nominal,
-      String keterangan,
-      Long coaDebitId,
-      Long coaCreditId,
+      BigDecimal total,
+      List<NormalizedLine> lines,
       Instant decidedAt) {
     OtorisasiRequest req = new OtorisasiRequest();
     req.setJenis(HakOtorisasiCodes.OTOR_TRANSAKSI);
@@ -277,9 +355,7 @@ public class TransaksiLedgerLokalService {
     req.setLoanContractId(null);
     req.setUserPengajuId(pengaju.getId());
     req.setAssigneeUserId(assignee.getId());
-    req.setSnapshotRingkas(
-        buildSnapshotRingkas(
-            pengaju, assignee, nominal, keterangan, coaDebitId, coaCreditId));
+    req.setSnapshotRingkas(buildSnapshotRingkas(pengaju, assignee, total, lines));
     if (decidedAt != null) {
       req.setDecidedAt(decidedAt);
     }
@@ -301,19 +377,24 @@ public class TransaksiLedgerLokalService {
   private String buildSnapshotRingkas(
       UserAccount pengaju,
       UserAccount assignee,
-      BigDecimal nominal,
-      String keterangan,
-      Long coaDebitId,
-      Long coaCreditId) {
+      BigDecimal total,
+      List<NormalizedLine> lines) {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("jenis", HakOtorisasiCodes.OTOR_TRANSAKSI);
     map.put("limitJenis", LimitJenisCodes.LEDGER);
     map.put("txnCode", TransaksiTxnCodes.LEDGER_LOKAL);
-    map.put("nominal", nominal);
-    map.put("keterangan", keterangan);
-    map.put("coaDebitId", coaDebitId);
-    map.put("coaCreditId", coaCreditId);
+    map.put("nominal", total);
     map.put("tanggalSistem", systemDate().toString());
+    List<Map<String, Object>> lineMaps = new ArrayList<>();
+    for (NormalizedLine l : lines) {
+      Map<String, Object> lm = new LinkedHashMap<>();
+      lm.put("side", l.side());
+      lm.put("coaId", l.coaId());
+      lm.put("nominal", l.nominal());
+      lm.put("keterangan", l.keterangan());
+      lineMaps.add(lm);
+    }
+    map.put("lines", lineMaps);
     if (pengaju != null) {
       map.put("pengajuId", pengaju.getId());
       map.put("pengajuUsername", pengaju.getUsername());
@@ -327,11 +408,7 @@ public class TransaksiLedgerLokalService {
     try {
       return objectMapper.writeValueAsString(map);
     } catch (JsonProcessingException e) {
-      return "{\"limitJenis\":\"LEDGER\",\"coaDebitId\":"
-          + coaDebitId
-          + ",\"coaCreditId\":"
-          + coaCreditId
-          + "}";
+      return "{\"limitJenis\":\"LEDGER\",\"nominal\":" + total + "}";
     }
   }
 
@@ -434,17 +511,29 @@ public class TransaksiLedgerLokalService {
         r.getDecidedAt());
   }
 
-  private TransaksiLedgerLokalResponse toResponse(TransaksiLedgerLokal r) {
+  private TransaksiLedgerLokalResponse toResponse(
+      TransaksiLedgerLokal r, List<TransaksiLedgerLokalLine> lines) {
+    List<TransaksiLedgerLokalLineResponse> lineResponses =
+        lines.stream()
+            .map(
+                l ->
+                    new TransaksiLedgerLokalLineResponse(
+                        l.getLineNo(),
+                        l.getSide(),
+                        l.getCoaId(),
+                        l.getNominal(),
+                        l.getKeterangan()))
+            .toList();
     return new TransaksiLedgerLokalResponse(
         r.getId(),
         r.getTxnCode(),
         r.getNominal(),
-        r.getKeterangan(),
         r.getTanggalTransaksi(),
         r.getStatus(),
-        r.getCoaDebitId(),
-        r.getCoaCreditId(),
         r.getKodeTransaksi(),
-        r.getCreatedAt());
+        r.getCreatedAt(),
+        lineResponses);
   }
+
+  private record NormalizedLine(String side, Long coaId, BigDecimal nominal, String keterangan) {}
 }
