@@ -6,7 +6,7 @@ import {
   getMasterTransaksiMapping,
   getMasterTransaksiTitipan,
   listCoaLeaves,
-  listCoaParentsL4,
+  listCoaParentsL2L4,
   listMasterTransaksiUsers,
   updateMasterTransaksiMapping,
   updateMasterTransaksiTitipan,
@@ -37,7 +37,7 @@ const TAB_DESCRIPTIONS: Record<TransaksiTab, string> = {
     'COA Titipan Nasabah bersifat global (satu untuk semua). Dipakai otomatis pada Setoran, Penarikan, Pemindahbukuan, dan mutasi titipan pendapatan/biaya.',
   kas: 'Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
   'non-tunai':
-    'Satu induk L4 bank Non Tunai per user. Dipakai bersama oleh Setoran, Penarikan, Pendapatan, dan Biaya Non Tunai (anak bank dipilih di menu Transaksi).',
+    'Satu induk L2–L4 bank Non Tunai per user. Dipakai bersama oleh Setoran, Penarikan, Pendapatan, dan Biaya Non Tunai (anak bank dipilih di menu Transaksi).',
 }
 
 function resolveTab(pathname: string): TransaksiTab {
@@ -109,7 +109,7 @@ export function MasterTransaksiPage() {
         const [userList, leafList, parentList] = await Promise.all([
           listMasterTransaksiUsers(),
           listCoaLeaves(),
-          listCoaParentsL4(),
+          listCoaParentsL2L4(),
         ])
         if (cancelled) return
         setUsers(userList)
@@ -179,7 +179,7 @@ export function MasterTransaksiPage() {
   }))
   const parentOptions = parents.map((l) => ({
     value: l.id,
-    label: `${l.kode} — ${l.nama} (L4)`,
+    label: `${l.kode} — ${l.nama} (L${l.level})`,
   }))
 
   const visibleMappings = (mapping?.mappings ?? []).filter((m) => codes.includes(m.mappingCode))
@@ -299,7 +299,7 @@ export function MasterTransaksiPage() {
             style={{ width: '100%', minWidth: 220 }}
             options={optionsFor(row.debitAllowsParent)}
             value={formRow?.coaDebitId ?? undefined}
-            placeholder={row.debitAllowsParent ? 'Pilih induk L4' : 'Pilih leaf'}
+            placeholder={row.debitAllowsParent ? 'Pilih induk L2–L4' : 'Pilih leaf'}
             onChange={(v) => updateRow(row.mappingCode, { coaDebitId: v ?? null })}
           />
         )
@@ -322,7 +322,7 @@ export function MasterTransaksiPage() {
             style={{ width: '100%', minWidth: 220 }}
             options={optionsFor(row.creditAllowsParent)}
             value={formRow?.coaCreditId ?? undefined}
-            placeholder={row.creditAllowsParent ? 'Pilih induk L4' : 'Pilih leaf'}
+            placeholder={row.creditAllowsParent ? 'Pilih induk L2–L4' : 'Pilih leaf'}
             onChange={(v) => updateRow(row.mappingCode, { coaCreditId: v ?? null })}
           />
         )
@@ -399,7 +399,7 @@ export function MasterTransaksiPage() {
           style={{ marginBottom: 16 }}
           message={
             tabLengkap
-              ? 'COA Non Tunai lengkap — Setoran/Penarikan/Pendapatan/Biaya Non Tunai memakai induk L4 ini.'
+              ? 'COA Non Tunai lengkap — Setoran/Penarikan/Pendapatan/Biaya Non Tunai memakai induk L2–L4 ini.'
               : 'COA Non Tunai belum diatur — transaksi Non Tunai akan ditolak: COA Belum diatur'
           }
         />
@@ -419,9 +419,9 @@ export function MasterTransaksiPage() {
         </Form>
         <Form layout="vertical" style={{ maxWidth: 520 }}>
           <Form.Item
-            label="COA Bank Non Tunai (induk L4)"
+            label="COA Bank Non Tunai (induk L2–L4)"
             required
-            extra="Anak leaf dipilih saat transaksi Non Tunai."
+            extra="Anak leaf (turunan L5) dipilih saat transaksi Non Tunai."
           >
             <Select
               allowClear
@@ -429,7 +429,7 @@ export function MasterTransaksiPage() {
               optionFilterProp="label"
               options={parentOptions}
               value={nonTunaiCoaId ?? undefined}
-              placeholder="Pilih induk L4"
+              placeholder="Pilih induk L2–L4"
               onChange={(v) => setNonTunaiCoaId(v ?? null)}
               loading={loading}
               disabled={userId == null}

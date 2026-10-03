@@ -63,7 +63,7 @@ public class CoaController {
     return ResponseEntity.ok(coaService.listLeaves());
   }
 
-  /** Induk L4 untuk mapping transfer (bapak bank) di Master Transaksi. */
+  /** Induk L4 untuk mapping transfer (bapak bank) di Master Transaksi (legacy). */
   @GetMapping("/coa/parents-l4")
   public ResponseEntity<List<CoaNodeResponse>> parentsL4(
       @AuthenticationPrincipal AppUserDetails principal) {
@@ -73,6 +73,18 @@ public class CoaController {
         MenuCodes.MASTER_KREDIT,
         MenuCodes.MASTER_TRANSAKSI);
     return ResponseEntity.ok(coaService.listLevel4Parents());
+  }
+
+  /** Induk L2–L4 aktif untuk mapping Non Tunai (bapak bank) di Master Transaksi. */
+  @GetMapping("/coa/parents-l2-l4")
+  public ResponseEntity<List<CoaNodeResponse>> parentsL2L4(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.MASTER_PEMBUKUAN,
+        MenuCodes.MASTER_KREDIT,
+        MenuCodes.MASTER_TRANSAKSI);
+    return ResponseEntity.ok(coaService.listHeaderParentsL2toL4());
   }
 
   /** Anak aktif di bawah induk — dropdown bank di transaksi transfer. */

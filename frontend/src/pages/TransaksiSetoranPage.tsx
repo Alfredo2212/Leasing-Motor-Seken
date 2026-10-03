@@ -316,7 +316,7 @@ export function TransaksiSetoranPage() {
           extra={
             bankLoadError
               ? bankLoadError
-              : 'Kosong = Tunai (Kas Teller). Terisi = Non Tunai (anak L4 Master Setoran Non Tunai).'
+              : 'Kosong = Tunai (Kas Teller). Terisi = Non Tunai (anak dari induk Non Tunai).'
           }
           validateStatus={bankLoadError ? 'warning' : undefined}
         >

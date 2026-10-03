@@ -6,12 +6,12 @@ import java.util.Set;
 /**
  * Mapping Master Transaksi per user (kecuali Titipan Nasabah = global).
  * Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller per user.
- * Non Tunai: satu induk L4 bank bersama (anak dipilih di transaksi).
+ * Non Tunai: satu induk L2–L4 bank bersama (leaf L5 turunan dipilih di transaksi).
  * Kredit/Debet titipan = Titipan Nasabah global.
  */
 public final class MasterTransaksiMappingCodes {
 
-  /** Induk L4 bank bersama — dipakai Setoran / Penarikan / Pendapatan / Biaya Non Tunai. */
+  /** Induk L2–L4 bank bersama — dipakai Setoran / Penarikan / Pendapatan / Biaya Non Tunai. */
   public static final String NON_TUNAI = "NON_TUNAI";
 
   public static final String KAS_KASANAH = "KAS_KASANAH";
@@ -19,15 +19,15 @@ public final class MasterTransaksiMappingCodes {
 
   public static final List<String> ALL = List.of(KAS_KASANAH, KAS_TELLER, NON_TUNAI);
 
-  /** Sisi yang menyimpan induk L4 bank (NON_TUNAI) atau leaf kas. */
+  /** Sisi yang menyimpan induk L2–L4 bank (NON_TUNAI) atau leaf kas. */
   public static final Set<String> DEBIT_ALLOWS_PARENT = Set.of(NON_TUNAI);
 
   public static final Set<String> CREDIT_ALLOWS_PARENT = Set.of();
 
-  /** Debet leaf/L4 wajib di master. */
+  /** Debet leaf / induk Non Tunai wajib di master. */
   public static final Set<String> DEBIT_REQUIRED = Set.of(KAS_KASANAH, KAS_TELLER, NON_TUNAI);
 
-  /** Kredit L4 wajib di master — tidak dipakai setelah Non Tunai digabung. */
+  /** Kredit induk wajib di master — tidak dipakai setelah Non Tunai digabung. */
   public static final Set<String> CREDIT_REQUIRED = Set.of();
 
   public static final Set<String> DEBIT_USES_GLOBAL_TITIPAN = Set.of();

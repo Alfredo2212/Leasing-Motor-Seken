@@ -119,7 +119,7 @@ public class TransaksiPendapatanService {
     if (parentId == null) {
       return List.of();
     }
-    return coaService.listChildrenForTransaksi(parentId);
+    return coaService.listDescendantLeavesForTransaksi(parentId);
   }
 
   @Transactional(readOnly = true)

@@ -9,6 +9,7 @@ import com.motokredit.master.coa.web.dto.SuggestChildKodeResponse;
 import com.motokredit.master.coa.web.dto.UpdateCoaRequest;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -52,13 +53,30 @@ public class CoaService {
         .toList();
   }
 
-  /** Induk L4 aktif — picker “bapak” untuk mapping transfer Master Transaksi. */
+  /** Induk L4 aktif — picker “bapak” untuk mapping transfer Master Transaksi (legacy). */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLevel4Parents() {
     return repository.findByLevelOrderByKodeAsc(LEVEL_PARENT_PICKER).stream()
         .filter(ChartOfAccount::isAktif)
         .map(this::toResponse)
         .toList();
+  }
+
+  /**
+   * Induk header aktif level 2–4 (bukan root L1, bukan leaf L5) — picker Non Tunai Master
+   * Transaksi.
+   */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listHeaderParentsL2toL4() {
+    List<CoaNodeResponse> out = new ArrayList<>();
+    for (short level = 2; level <= 4; level++) {
+      repository.findByLevelOrderByKodeAsc(level).stream()
+          .filter(ChartOfAccount::isAktif)
+          .map(this::toResponse)
+          .forEach(out::add);
+    }
+    out.sort(Comparator.comparing(CoaNodeResponse::kode));
+    return out;
   }
 
   /** Anak langsung aktif di bawah induk (untuk dropdown bank di transaksi transfer). */
@@ -75,6 +93,22 @@ public class CoaService {
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listChildrenForTransaksi(Long parentId) {
     return listChildren(parentId).stream().filter(n -> !n.coaLabaRugi()).toList();
+  }
+
+  /**
+   * Semua leaf L5 aktif di bawah ancestor (keturunan, bukan hanya anak langsung) — picker bank
+   * Non Tunai. Exclude akun Laba / Rugi.
+   */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listDescendantLeavesForTransaksi(Long ancestorId) {
+    requireCoa(ancestorId);
+    Set<Long> treeIds = collectSelfAndDescendantIds(ancestorId);
+    return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream()
+        .filter(ChartOfAccount::isAktif)
+        .filter(c -> treeIds.contains(c.getId()))
+        .filter(c -> !c.isCoaLabaRugi())
+        .map(this::toResponse)
+        .toList();
   }
 
   /** Leaf aktif untuk picker Menu Transaksi — exclude akun Laba / Rugi. */
@@ -252,13 +286,33 @@ public class CoaService {
     return repository.findById(coaId).map(ChartOfAccount::isCoaLabaRugi).orElse(false);
   }
 
-  /** Validasi induk L4 aktif — sisi bank mapping transfer Master Transaksi. */
+  /** Validasi induk L4 aktif — sisi bank mapping transfer Master Transaksi (legacy). */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLevel4Parent(Long coaId, String label) {
     ChartOfAccount coa = requireCoa(coaId);
     if (coa.getLevel() != LEVEL_PARENT_PICKER) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "COA " + label + " harus induk level 4 (bapak).");
+    }
+    if (!coa.isAktif()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA " + label + " nonaktif dan tidak dapat dipakai di mapping.");
+    }
+    return coa;
+  }
+
+  /**
+   * Validasi induk header aktif level 2–4 — mapping Non Tunai Master Transaksi (bukan root L1,
+   * bukan leaf L5).
+   */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireHeaderParentLevel2to4(Long coaId, String label) {
+    ChartOfAccount coa = requireCoa(coaId);
+    short level = coa.getLevel();
+    if (level < 2 || level > 4) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "COA " + label + " harus induk level 2–4.");
     }
     if (!coa.isAktif()) {
       throw new ApiException(
@@ -281,6 +335,25 @@ public class CoaService {
           HttpStatus.BAD_REQUEST, "COA " + label + " harus anak dari induk mapping transfer.");
     }
     return child;
+  }
+
+  /**
+   * Validasi leaf L5 aktif di bawah ancestor (keturunan apa pun), bukan hanya anak langsung.
+   * Ancestor sendiri bukan leaf — ditolak jika leaf di luar pohon atau sama dengan ancestor.
+   */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireDescendantLeafOf(Long ancestorId, Long leafId, String label) {
+    if (leafId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA " + label + " wajib dipilih.");
+    }
+    ChartOfAccount leaf = requireLeafForTransaksi(leafId, label);
+    if (Objects.equals(ancestorId, leafId)
+        || !collectSelfAndDescendantIds(ancestorId).contains(leafId)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA " + label + " harus turunan dari induk mapping Non Tunai.");
+    }
+    return leaf;
   }
 
   /**

@@ -10,7 +10,7 @@ import java.math.BigDecimal;
  * Setoran langsung ATAU overlimit (Section 4A.2).
  * Overlimit: isi {@code assigneeUserId} + {@code jalur} ({@code REMOTE}|{@code MEJA});
  * MEJA wajib {@code password} assignee.
- * NON_TUNAI: wajib {@code coaBankLeafId} (anak dari induk L4 mapping Master Transaksi).
+ * NON_TUNAI: wajib {@code coaBankLeafId} (leaf turunan dari induk Non Tunai Master Transaksi).
  * TUNAI: biarkan {@code coaBankLeafId} kosong (Debet = Kas Teller).
  */
 public record CreateTransaksiSetoranRequest(

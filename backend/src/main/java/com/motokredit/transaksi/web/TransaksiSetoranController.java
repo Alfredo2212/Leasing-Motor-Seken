@@ -42,7 +42,7 @@ public class TransaksiSetoranController {
     return ResponseEntity.ok(tellerSetoranService.lookupByNorek(norek));
   }
 
-  /** Dropdown bank (anak L4) untuk setoran TRANSFER. */
+  /** Dropdown bank (leaf L5 turunan induk Non Tunai) untuk setoran Non Tunai. */
   @GetMapping("/bank-options")
   public ResponseEntity<List<com.motokredit.master.coa.web.dto.CoaNodeResponse>> bankOptions(
       @AuthenticationPrincipal AppUserDetails principal) {

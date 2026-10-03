@@ -185,6 +185,11 @@ export async function listCoaParentsL4(): Promise<CoaNode[]> {
   return apiList('/api/master/coa/parents-l4')
 }
 
+/** Induk header aktif level 2–4 untuk picker Non Tunai Master Transaksi. */
+export async function listCoaParentsL2L4(): Promise<CoaNode[]> {
+  return apiList('/api/master/coa/parents-l2-l4')
+}
+
 export async function listCoaChildren(parentId: number): Promise<CoaNode[]> {
   return apiList(`/api/master/coa/${parentId}/children`)
 }

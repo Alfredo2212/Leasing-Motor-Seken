@@ -275,7 +275,7 @@ public class MasterTransaksiService {
   }
 
   /**
-   * Gate setoran: Titipan + Kas Teller wajib; Non Tunai tambahan L4 Non Tunai bersama.
+   * Gate setoran: Titipan + Kas Teller wajib; Non Tunai tambahan induk Non Tunai bersama.
    * Return mapping Non Tunai (boleh null untuk jalur Tunai).
    */
   @Transactional(readOnly = true)
@@ -291,7 +291,7 @@ public class MasterTransaksiService {
 
   /**
    * Resolve pasangan postable setoran.
-   * NON_TUNAI: Debet = leaf bank (anak L4), Kredit = Titipan Nasabah.
+   * NON_TUNAI: Debet = leaf bank (turunan induk Non Tunai), Kredit = Titipan Nasabah.
    * TUNAI: Debet = Kas Teller, Kredit = Titipan Nasabah.
    */
   @Transactional(readOnly = true)
@@ -302,14 +302,15 @@ public class MasterTransaksiService {
     if ("NON_TUNAI".equals(m)) {
       Long bankLeaf =
           coaService
-              .requireChildLeafOf(requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
+              .requireDescendantLeafOf(
+                  requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
               .getId();
       return new long[] {bankLeaf, titipanId};
     }
     return new long[] {requireKasTransaksiCoaId(userId), titipanId};
   }
 
-  /** Induk L4 bank Non Tunai bersama per user — null jika mapping belum lengkap. */
+  /** Induk L2–L4 bank Non Tunai bersama per user — null jika mapping belum lengkap. */
   @Transactional(readOnly = true)
   public Long nonTunaiBankParentId(Long userId) {
     return mapRepository
@@ -326,7 +327,7 @@ public class MasterTransaksiService {
   }
 
   /**
-   * Gate penarikan: Titipan + Kas Teller wajib; Non Tunai tambahan L4 Non Tunai bersama.
+   * Gate penarikan: Titipan + Kas Teller wajib; Non Tunai tambahan induk Non Tunai bersama.
    * Return mapping Non Tunai (boleh null untuk jalur Tunai).
    */
   @Transactional(readOnly = true)
@@ -342,7 +343,7 @@ public class MasterTransaksiService {
 
   /**
    * Resolve pasangan postable penarikan.
-   * NON_TUNAI: Debet = Titipan Nasabah, Kredit = leaf bank (anak L4 Non Tunai bersama).
+   * NON_TUNAI: Debet = Titipan Nasabah, Kredit = leaf bank (turunan induk Non Tunai bersama).
    * TUNAI: Debet = Titipan Nasabah, Kredit = Kas Teller.
    */
   @Transactional(readOnly = true)
@@ -353,14 +354,15 @@ public class MasterTransaksiService {
     if ("NON_TUNAI".equals(m)) {
       Long bankLeaf =
           coaService
-              .requireChildLeafOf(requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
+              .requireDescendantLeafOf(
+                  requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
               .getId();
       return new long[] {titipanId, bankLeaf};
     }
     return new long[] {titipanId, requireKasTransaksiCoaId(userId)};
   }
 
-  /** Alias — induk L4 bank Non Tunai bersama. */
+  /** Alias — induk L2–L4 bank Non Tunai bersama. */
   @Transactional(readOnly = true)
   public Long penarikanNonTunaiBankParentId(Long userId) {
     return nonTunaiBankParentId(userId);
@@ -375,7 +377,7 @@ public class MasterTransaksiService {
         .orElse(null);
   }
 
-  /** Alias — induk L4 bank Non Tunai bersama. */
+  /** Alias — induk L2–L4 bank Non Tunai bersama. */
   @Transactional(readOnly = true)
   public Long pendapatanNonTunaiBankParentId(Long userId) {
     return nonTunaiBankParentId(userId);
@@ -415,7 +417,8 @@ public class MasterTransaksiService {
     }
     if ("NON_TUNAI".equals(ch)) {
       return coaService
-          .requireChildLeafOf(requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
+          .requireDescendantLeafOf(
+              requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
           .getId();
     }
     return requireKasTransaksiCoaId(userId);
@@ -500,7 +503,7 @@ public class MasterTransaksiService {
     return "TUNAI";
   }
 
-  /** Alias — induk L4 bank Non Tunai bersama. */
+  /** Alias — induk L2–L4 bank Non Tunai bersama. */
   @Transactional(readOnly = true)
   public Long biayaNonTunaiBankParentId(Long userId) {
     return nonTunaiBankParentId(userId);
@@ -539,7 +542,8 @@ public class MasterTransaksiService {
     }
     if ("NON_TUNAI".equals(ch)) {
       return coaService
-          .requireChildLeafOf(requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
+          .requireDescendantLeafOf(
+              requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
           .getId();
     }
     return requireKasTransaksiCoaId(userId);
@@ -699,7 +703,7 @@ public class MasterTransaksiService {
     return row;
   }
 
-  /** Induk L4 bank dari baris NON_TUNAI (disimpan di coa_debit_id). */
+  /** Induk L2–L4 bank dari baris NON_TUNAI (disimpan di coa_debit_id). */
   private Long requireBankParentId(MasterTransaksiCoaMap nonTunaiMapping) {
     if (nonTunaiMapping == null || nonTunaiMapping.getCoaDebitId() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
@@ -748,7 +752,7 @@ public class MasterTransaksiService {
       return null;
     }
     if (allowsParent) {
-      return coaService.requireLevel4Parent(coaId, label).getId();
+      return coaService.requireHeaderParentLevel2to4(coaId, label).getId();
     }
     return coaService.requireLeaf(coaId, label).getId();
   }
