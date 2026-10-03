@@ -217,6 +217,7 @@ export function CoaPage() {
       keterangan: selected.keterangan ?? '',
       amortisasi: selected.amortisasi,
       coaLabaRugi: selected.coaLabaRugi,
+      coaLabaRugiTahunLalu: selected.coaLabaRugiTahunLalu,
       aktif: selected.aktif,
     })
   }, [selected, form, nodes])
@@ -266,6 +267,8 @@ export function CoaPage() {
           selected.rootLocked || selected.level === 5 ? undefined : Boolean(values.amortisasi),
         coaLabaRugi:
           selected.level === 5 ? Boolean(values.coaLabaRugi) : undefined,
+        coaLabaRugiTahunLalu:
+          selected.level === 5 ? Boolean(values.coaLabaRugiTahunLalu) : undefined,
         aktif: selected.rootLocked ? true : Boolean(values.aktif),
       })
       message.success(res.message)
@@ -427,13 +430,27 @@ export function CoaPage() {
   }
   if (selected?.usedFlag) badges.push(<Tag key="used" color="orange">Terpakai</Tag>)
   if (selected?.amortisasi) badges.push(<Tag key="amor" color="purple">Amortisasi</Tag>)
-  if (selected?.coaLabaRugi) badges.push(<Tag key="laba" color="green">Laba / Rugi</Tag>)
+  if (selected?.coaLabaRugi) {
+    badges.push(<Tag key="laba" color="green">Laba / Rugi Tahun Berjalan</Tag>)
+  }
+  if (selected?.coaLabaRugiTahunLalu) {
+    badges.push(<Tag key="laba-lalu" color="cyan">Laba / Rugi Tahun Lalu</Tag>)
+  }
 
-  const labaRugiTakenByOther = nodes.some(
+  const labaRugiBerjalanTakenByOther = nodes.some(
     (n) => n.coaLabaRugi && n.id !== selected?.id,
   )
-  const showLabaRugiCheckbox =
-    selected != null && selected.level === 5 && (selected.coaLabaRugi || !labaRugiTakenByOther)
+  const labaRugiTahunLaluTakenByOther = nodes.some(
+    (n) => n.coaLabaRugiTahunLalu && n.id !== selected?.id,
+  )
+  const showLabaRugiBerjalanCheckbox =
+    selected != null &&
+    selected.level === 5 &&
+    (selected.coaLabaRugi || !labaRugiBerjalanTakenByOther)
+  const showLabaRugiTahunLaluCheckbox =
+    selected != null &&
+    selected.level === 5 &&
+    (selected.coaLabaRugiTahunLalu || !labaRugiTahunLaluTakenByOther)
 
   return (
     <div className={styles.page}>
@@ -679,9 +696,30 @@ export function CoaPage() {
                       Leaf ini mewarisi flag Amortisasi dari induk.
                     </Text>
                   ) : null}
-                  {showLabaRugiCheckbox ? (
+                  {showLabaRugiBerjalanCheckbox ? (
                     <Form.Item name="coaLabaRugi" valuePropName="checked">
-                      <Checkbox>Laba / Rugi</Checkbox>
+                      <Checkbox
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            form.setFieldValue('coaLabaRugiTahunLalu', false)
+                          }
+                        }}
+                      >
+                        Laba / Rugi Tahun Berjalan
+                      </Checkbox>
+                    </Form.Item>
+                  ) : null}
+                  {showLabaRugiTahunLaluCheckbox ? (
+                    <Form.Item name="coaLabaRugiTahunLalu" valuePropName="checked">
+                      <Checkbox
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            form.setFieldValue('coaLabaRugi', false)
+                          }
+                        }}
+                      >
+                        Laba / Rugi Tahun Lalu
+                      </Checkbox>
                     </Form.Item>
                   ) : null}
                 </Form>
@@ -715,6 +753,7 @@ export function CoaPage() {
                       keterangan: selected.keterangan ?? '',
                       amortisasi: selected.amortisasi,
                       coaLabaRugi: selected.coaLabaRugi,
+                      coaLabaRugiTahunLalu: selected.coaLabaRugiTahunLalu,
                       aktif: selected.aktif,
                     })
                   }}

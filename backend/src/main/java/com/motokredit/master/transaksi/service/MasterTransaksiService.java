@@ -438,7 +438,7 @@ public class MasterTransaksiService {
     if (isExcludedPendapatanPenempatan(userId, sumberCoaId, coaPenempatanId)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "COA penempatan tidak boleh Titipan Nasabah, COA sumber, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi.");
+          "COA penempatan tidak boleh Titipan Nasabah, COA sumber, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi Tahun Berjalan/Lalu.");
     }
     return coaPenempatanId;
   }
@@ -465,7 +465,7 @@ public class MasterTransaksiService {
         && coaService.collectSelfAndDescendantIds(nonTunaiL4).contains(leafId)) {
       return true;
     }
-    return coaService.isCoaLabaRugi(leafId);
+    return coaService.isLabaRugiExcludedFromTransaksi(leafId);
   }
 
   @Transactional(readOnly = true)
@@ -562,7 +562,7 @@ public class MasterTransaksiService {
     if (isExcludedBiayaSumber(userId, channelCoaId, coaSumberId)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "COA sumber tidak boleh Titipan Nasabah, COA penempatan, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi.");
+          "COA sumber tidak boleh Titipan Nasabah, COA penempatan, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi Tahun Berjalan/Lalu.");
     }
     return coaSumberId;
   }
@@ -588,7 +588,7 @@ public class MasterTransaksiService {
         && coaService.collectSelfAndDescendantIds(nonTunaiL4).contains(leafId)) {
       return true;
     }
-    return coaService.isCoaLabaRugi(leafId);
+    return coaService.isLabaRugiExcludedFromTransaksi(leafId);
   }
 
   @Transactional(readOnly = true)

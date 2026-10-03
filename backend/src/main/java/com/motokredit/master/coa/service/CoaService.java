@@ -89,15 +89,15 @@ public class CoaService {
         .toList();
   }
 
-  /** Anak aktif untuk picker Menu Transaksi — exclude leaf Laba / Rugi. */
+  /** Anak aktif untuk picker Menu Transaksi — exclude leaf Laba / Rugi (Berjalan & Tahun Lalu). */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listChildrenForTransaksi(Long parentId) {
-    return listChildren(parentId).stream().filter(n -> !n.coaLabaRugi()).toList();
+    return listChildren(parentId).stream().filter(n -> !isLabaRugiExcluded(n)).toList();
   }
 
   /**
    * Semua leaf L5 aktif di bawah ancestor (keturunan, bukan hanya anak langsung) — picker bank
-   * Non Tunai. Exclude akun Laba / Rugi.
+   * Non Tunai. Exclude akun Laba / Rugi (Berjalan & Tahun Lalu).
    */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listDescendantLeavesForTransaksi(Long ancestorId) {
@@ -106,15 +106,15 @@ public class CoaService {
     return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream()
         .filter(ChartOfAccount::isAktif)
         .filter(c -> treeIds.contains(c.getId()))
-        .filter(c -> !c.isCoaLabaRugi())
+        .filter(c -> !c.isCoaLabaRugi() && !c.isCoaLabaRugiTahunLalu())
         .map(this::toResponse)
         .toList();
   }
 
-  /** Leaf aktif untuk picker Menu Transaksi — exclude akun Laba / Rugi. */
+  /** Leaf aktif untuk picker Menu Transaksi — exclude akun Laba / Rugi (Berjalan & Tahun Lalu). */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLeavesForTransaksi() {
-    return listLeaves().stream().filter(n -> !n.coaLabaRugi()).toList();
+    return listLeaves().stream().filter(n -> !isLabaRugiExcluded(n)).toList();
   }
 
   @Transactional(readOnly = true)
@@ -173,6 +173,7 @@ public class CoaService {
     child.setRootLocked(false);
     child.setAmortisasi(amor);
     child.setCoaLabaRugi(false);
+    child.setCoaLabaRugiTahunLalu(false);
     child.setUsedFlag(false);
     child.setAktif(true);
     return toResponse(repository.save(child));
@@ -193,7 +194,13 @@ public class CoaService {
       }
       if (request.coaLabaRugi() != null && request.coaLabaRugi()) {
         throw new ApiException(
-            HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang Laba / Rugi.");
+            HttpStatus.BAD_REQUEST,
+            "Root COA tidak dapat dicentang Laba / Rugi Tahun Berjalan.");
+      }
+      if (request.coaLabaRugiTahunLalu() != null && request.coaLabaRugiTahunLalu()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Root COA tidak dapat dicentang Laba / Rugi Tahun Lalu.");
       }
       if (request.aktif() != null && !request.aktif()) {
         throw new ApiException(
@@ -222,9 +229,7 @@ public class CoaService {
         }
       }
 
-      if (request.coaLabaRugi() != null) {
-        applyCoaLabaRugi(coa, request.coaLabaRugi());
-      }
+      applyLabaRugiFlagsFromRequest(coa, request);
 
       if (request.aktif() != null) {
         applyAktif(coa, request.aktif());
@@ -269,12 +274,13 @@ public class CoaService {
   }
 
   /**
-   * Leaf untuk Menu Transaksi — sama {@link #requireLeaf} + tolak akun Laba / Rugi.
+   * Leaf untuk Menu Transaksi — sama {@link #requireLeaf} + tolak akun Laba / Rugi (Berjalan &
+   * Tahun Lalu).
    */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLeafForTransaksi(Long coaId, String label) {
     ChartOfAccount coa = requireLeaf(coaId, label);
-    assertNotLabaRugi(coa, label);
+    assertNotLabaRugiExcluded(coa, label);
     return coa;
   }
 
@@ -284,6 +290,20 @@ public class CoaService {
       return false;
     }
     return repository.findById(coaId).map(ChartOfAccount::isCoaLabaRugi).orElse(false);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isCoaLabaRugiTahunLalu(Long coaId) {
+    if (coaId == null) {
+      return false;
+    }
+    return repository.findById(coaId).map(ChartOfAccount::isCoaLabaRugiTahunLalu).orElse(false);
+  }
+
+  /** True jika leaf adalah Laba / Rugi Tahun Berjalan atau Tahun Lalu (tidak boleh di transaksi). */
+  @Transactional(readOnly = true)
+  public boolean isLabaRugiExcludedFromTransaksi(Long coaId) {
+    return isCoaLabaRugi(coaId) || isCoaLabaRugiTahunLalu(coaId);
   }
 
   /** Validasi induk L4 aktif — sisi bank mapping transfer Master Transaksi (legacy). */
@@ -415,28 +435,102 @@ public class CoaService {
     coa.setAktif(nextAktif);
   }
 
+  /**
+   * Terapkan flag Laba / Rugi dari request: clear dulu lalu set, agar swap Berjalan ↔ Tahun Lalu
+   * dalam satu save tetap valid. Mutual exclusion dicek terhadap target state.
+   */
+  private void applyLabaRugiFlagsFromRequest(ChartOfAccount coa, UpdateCoaRequest request) {
+    if (request.coaLabaRugi() == null && request.coaLabaRugiTahunLalu() == null) {
+      return;
+    }
+    boolean targetBerjalan =
+        request.coaLabaRugi() != null ? request.coaLabaRugi() : coa.isCoaLabaRugi();
+    boolean targetTahunLalu =
+        request.coaLabaRugiTahunLalu() != null
+            ? request.coaLabaRugiTahunLalu()
+            : coa.isCoaLabaRugiTahunLalu();
+    if (targetBerjalan && targetTahunLalu) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Akun tidak dapat dicentang Laba / Rugi Tahun Berjalan dan Tahun Lalu sekaligus.");
+    }
+    if (request.coaLabaRugi() != null && !request.coaLabaRugi()) {
+      applyCoaLabaRugi(coa, false);
+    }
+    if (request.coaLabaRugiTahunLalu() != null && !request.coaLabaRugiTahunLalu()) {
+      applyCoaLabaRugiTahunLalu(coa, false);
+    }
+    if (request.coaLabaRugi() != null && request.coaLabaRugi()) {
+      applyCoaLabaRugi(coa, true);
+    }
+    if (request.coaLabaRugiTahunLalu() != null && request.coaLabaRugiTahunLalu()) {
+      applyCoaLabaRugiTahunLalu(coa, true);
+    }
+  }
+
   private void applyCoaLabaRugi(ChartOfAccount coa, boolean next) {
     if (coa.getLevel() != LEVEL_LEAF) {
       throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Flag Laba / Rugi hanya untuk leaf (level 5).");
+          HttpStatus.BAD_REQUEST,
+          "Flag Laba / Rugi Tahun Berjalan hanya untuk leaf (level 5).");
     }
     if (coa.isCoaLabaRugi() == next) {
       return;
     }
+    if (next && coa.isCoaLabaRugiTahunLalu()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Akun tidak dapat dicentang Laba / Rugi Tahun Berjalan dan Tahun Lalu sekaligus.");
+    }
     if (next && repository.existsByCoaLabaRugiTrueAndIdNot(coa.getId())) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "Sudah ada akun Laba / Rugi. Hapus centang di akun yang ada terlebih dahulu.");
+          "Sudah ada akun Laba / Rugi Tahun Berjalan. Hapus centang di akun yang ada terlebih dahulu.");
     }
     coa.setCoaLabaRugi(next);
   }
 
-  private void assertNotLabaRugi(ChartOfAccount coa, String label) {
+  private void applyCoaLabaRugiTahunLalu(ChartOfAccount coa, boolean next) {
+    if (coa.getLevel() != LEVEL_LEAF) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Flag Laba / Rugi Tahun Lalu hanya untuk leaf (level 5).");
+    }
+    if (coa.isCoaLabaRugiTahunLalu() == next) {
+      return;
+    }
+    if (next && coa.isCoaLabaRugi()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Akun tidak dapat dicentang Laba / Rugi Tahun Berjalan dan Tahun Lalu sekaligus.");
+    }
+    if (next && repository.existsByCoaLabaRugiTahunLaluTrueAndIdNot(coa.getId())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Sudah ada akun Laba / Rugi Tahun Lalu. Hapus centang di akun yang ada terlebih dahulu.");
+    }
+    coa.setCoaLabaRugiTahunLalu(next);
+  }
+
+  private void assertNotLabaRugiExcluded(ChartOfAccount coa, String label) {
     if (coa.isCoaLabaRugi()) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "COA " + label + " adalah akun Laba / Rugi dan tidak dapat dipilih di transaksi.");
+          "COA "
+              + label
+              + " adalah akun Laba / Rugi Tahun Berjalan dan tidak dapat dipilih di transaksi.");
     }
+    if (coa.isCoaLabaRugiTahunLalu()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "COA "
+              + label
+              + " adalah akun Laba / Rugi Tahun Lalu dan tidak dapat dipilih di transaksi.");
+    }
+  }
+
+  private static boolean isLabaRugiExcluded(CoaNodeResponse n) {
+    return n.coaLabaRugi() || n.coaLabaRugiTahunLalu();
   }
 
   private boolean anyDescendantUsed(Long parentId) {
@@ -561,6 +655,7 @@ public class CoaService {
         c.isRootLocked(),
         c.isAmortisasi(),
         c.isCoaLabaRugi(),
+        c.isCoaLabaRugiTahunLalu(),
         c.isUsedFlag(),
         c.isAktif());
   }

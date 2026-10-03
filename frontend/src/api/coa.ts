@@ -7,7 +7,10 @@ export type CoaNode = {
   parentId: number | null
   rootLocked: boolean
   amortisasi: boolean
+  /** Laba / Rugi Tahun Berjalan (DB: is_coa_laba_rugi) */
   coaLabaRugi: boolean
+  /** Laba / Rugi Tahun Lalu */
+  coaLabaRugiTahunLalu: boolean
   usedFlag: boolean
   aktif: boolean
 }
@@ -234,6 +237,7 @@ export async function updateCoa(
     keterangan?: string | null
     amortisasi?: boolean
     coaLabaRugi?: boolean
+    coaLabaRugiTahunLalu?: boolean
     aktif?: boolean
   },
 ): Promise<{ message: string; coa: CoaNode }> {

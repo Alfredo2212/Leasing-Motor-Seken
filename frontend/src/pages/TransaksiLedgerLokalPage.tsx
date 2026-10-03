@@ -152,7 +152,7 @@ export function TransaksiLedgerLokalPage() {
   const leafOptions = useMemo(
     () =>
       leaves
-        .filter((l) => !l.coaLabaRugi)
+        .filter((l) => !l.coaLabaRugi && !l.coaLabaRugiTahunLalu)
         .map((l) => ({
           value: l.id,
           label: `${l.kode} — ${l.nama}`,
