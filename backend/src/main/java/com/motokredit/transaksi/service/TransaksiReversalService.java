@@ -6,6 +6,7 @@ import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -95,6 +96,7 @@ public class TransaksiReversalService {
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
 
   public TransaksiReversalService(
       TransaksiDepositRepository depositRepository,
@@ -117,7 +119,8 @@ public class TransaksiReversalService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      JurnalPreviewHelper jurnalPreviewHelper) {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
@@ -139,6 +142,7 @@ public class TransaksiReversalService {
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
   }
 
   @Transactional(readOnly = true)
@@ -248,6 +252,73 @@ public class TransaksiReversalService {
             pending.getId());
     return applyPosted(
         src, pending.getUserPengajuId(), pending.getAlasan(), req.getId(), pending);
+  }
+
+  /**
+   * Dry-run jurnal reversal (mirror Dr/Cr sumber, atau flip multi-line Ledger) — tanpa efek
+   * saldo / POST / GL.
+   */
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewJurnalFromOtor(OtorisasiRequest req) {
+    if (req == null || !HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan OTOR_REVERSAL.");
+    }
+    TransaksiReversal pending =
+        reversalRepository
+            .findByOtorisasiRequestId(req.getId())
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.CONFLICT,
+                        "Bukti reversal tidak ditemukan untuk request otorisasi ini."));
+    if (!TransaksiReversal.STATUS_MENUNGGU_OTOR.equals(pending.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Reversal sudah diproses (status: " + pending.getStatus() + ").");
+    }
+    SourceCtx src =
+        resolveSource(
+            pending.getSourceKodeTransaksi(),
+            pending.getUserPengajuId(),
+            true,
+            pending.getId());
+    String alasan = pending.getAlasan();
+    String ketSistem =
+        "Reversal — "
+            + TransaksiTxnCodes.labelOf(src.txnCode())
+            + " ("
+            + src.kodeTransaksi()
+            + ")";
+    boolean ledgerMulti = TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable());
+    if (ledgerMulti) {
+      if (src.lines() == null || src.lines().isEmpty()) {
+        throw new ApiException(
+            HttpStatus.CONFLICT, "Baris Ledger Lokal sumber kosong; tidak bisa mirror jurnal.");
+      }
+      List<JurnalService.MultiLineSpec> reverseLines = new ArrayList<>();
+      for (SourceLine line : src.lines()) {
+        reverseLines.add(
+            new JurnalService.MultiLineSpec(
+                line.coaId(), flipSide(line.side()), line.nominal(), ketSistem, alasan));
+      }
+      return new ArrayList<>(
+          jurnalPreviewHelper.fromMulti(
+              reverseLines, JournalEventTypes.TRANSAKSI_REVERSAL, "REVERSAL"));
+    }
+    Long mirrorDebit = src.coaCreditId();
+    Long mirrorCredit = src.coaDebitId();
+    boolean sameCoa =
+        mirrorDebit != null && mirrorCredit != null && mirrorDebit.equals(mirrorCredit);
+    return new ArrayList<>(
+        jurnalPreviewHelper.fromPair(
+            mirrorDebit,
+            mirrorCredit,
+            src.nominal(),
+            ketSistem,
+            alasan,
+            JournalEventTypes.TRANSAKSI_REVERSAL,
+            "REVERSAL",
+            sameCoa));
   }
 
   @Transactional

@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -33,6 +34,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,7 @@ public class TransaksiKasKasanahService {
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
 
   public TransaksiKasKasanahService(
       TransaksiKasKasanahRepository repository,
@@ -71,7 +74,8 @@ public class TransaksiKasKasanahService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      JurnalPreviewHelper jurnalPreviewHelper) {
     this.repository = repository;
     this.masterTransaksiService = masterTransaksiService;
     this.hakLimitService = hakLimitService;
@@ -83,6 +87,7 @@ public class TransaksiKasKasanahService {
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
   }
 
   @Transactional(readOnly = true)
@@ -214,6 +219,41 @@ public class TransaksiKasKasanahService {
         pair[0],
         pair[1],
         req.getId());
+  }
+
+  /** Dry-run jurnal Kas Kasanah dari snapshot otor — tanpa cek saldo / POST / GL. */
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewJurnalFromOtor(OtorisasiRequest req) {
+    if (req == null || !HakOtorisasiCodes.OTOR_TRANSAKSI.equals(req.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
+    }
+    Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
+    String jenis;
+    try {
+      jenis = MasterTransaksiService.normalizeKasKasanahJenis(stringVal(payload, "jenisKas"));
+    } catch (IllegalArgumentException ex) {
+      throw new ApiException(HttpStatus.CONFLICT, ex.getMessage());
+    }
+    BigDecimal nominal = normalizeNominal(decimalVal(payload, "nominal"));
+    String keterangan = stringVal(payload, "keterangan");
+    if (keterangan == null || keterangan.isBlank()) {
+      throw new ApiException(HttpStatus.CONFLICT, "Snapshot Kas Kasanah tidak punya keterangan.");
+    }
+    String txnCode = stringVal(payload, "txnCode");
+    if (txnCode == null || txnCode.isBlank()) {
+      txnCode = txnCodeOf(jenis);
+    }
+    long[] pair = masterTransaksiService.resolveKasKasanahPair(req.getUserPengajuId(), jenis);
+    return new ArrayList<>(
+        jurnalPreviewHelper.fromPair(
+            pair[0],
+            pair[1],
+            nominal,
+            TransaksiTxnCodes.labelOf(txnCode),
+            keterangan.trim(),
+            JournalEventTypes.TRANSAKSI_KAS_KASANAH,
+            "KAS_KASANAH",
+            false));
   }
 
   @Transactional(readOnly = true)

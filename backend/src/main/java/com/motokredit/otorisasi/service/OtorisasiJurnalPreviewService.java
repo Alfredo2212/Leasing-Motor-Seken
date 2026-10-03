@@ -1,0 +1,202 @@
+package com.motokredit.otorisasi.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.access.LimitJenisCodes;
+import com.motokredit.accounting.domain.JournalLine;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
+import com.motokredit.common.web.ApiException;
+import com.motokredit.loan.service.DroppingAktivasiService;
+import com.motokredit.otorisasi.domain.OtorisasiRequest;
+import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
+import com.motokredit.otorisasi.web.dto.OtorisasiJurnalBlockResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiJurnalLineResponse;
+import com.motokredit.transaksi.service.TransaksiBiayaService;
+import com.motokredit.transaksi.service.TransaksiKasKasanahService;
+import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
+import com.motokredit.transaksi.service.TransaksiPelunasanService;
+import com.motokredit.transaksi.service.TransaksiPemindahbukuanService;
+import com.motokredit.transaksi.service.TransaksiPenarikanService;
+import com.motokredit.transaksi.service.TransaksiPendapatanService;
+import com.motokredit.transaksi.service.TransaksiReversalService;
+import com.motokredit.transaksi.service.TransaksiSetoranService;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Dry-run / blok jurnal untuk detail otorisasi.
+ *
+ * <p>Dipilih extend {@code GET /api/otorisasi/{id}} (bukan endpoint sibling) agar auth/menu +
+ * assertCanView detail dipakai ulang tanpa duplikasi. Soft-fail: gagal bangun preview → {@code
+ * available=false} + pesan Indonesia; HTTP detail tetap 200.
+ *
+ * <p>Phase 1: hanya mode {@code PREVIEW} untuk MENUNGGU. Mode {@code ACTUAL} (inbox/outbox) →
+ * Phase 2.
+ */
+@Service
+public class OtorisasiJurnalPreviewService {
+
+  private final DroppingAktivasiService droppingAktivasiService;
+  private final TransaksiSetoranService setoranService;
+  private final TransaksiPenarikanService penarikanService;
+  private final TransaksiPemindahbukuanService pemindahbukuanService;
+  private final TransaksiPendapatanService pendapatanService;
+  private final TransaksiBiayaService biayaService;
+  private final TransaksiKasKasanahService kasKasanahService;
+  private final TransaksiLedgerLokalService ledgerLokalService;
+  private final TransaksiReversalService reversalService;
+  private final TransaksiPelunasanService pelunasanService;
+  private final ObjectMapper objectMapper;
+
+  public OtorisasiJurnalPreviewService(
+      DroppingAktivasiService droppingAktivasiService,
+      TransaksiSetoranService setoranService,
+      TransaksiPenarikanService penarikanService,
+      TransaksiPemindahbukuanService pemindahbukuanService,
+      TransaksiPendapatanService pendapatanService,
+      TransaksiBiayaService biayaService,
+      TransaksiKasKasanahService kasKasanahService,
+      TransaksiLedgerLokalService ledgerLokalService,
+      TransaksiReversalService reversalService,
+      TransaksiPelunasanService pelunasanService,
+      ObjectMapper objectMapper) {
+    this.droppingAktivasiService = droppingAktivasiService;
+    this.setoranService = setoranService;
+    this.penarikanService = penarikanService;
+    this.pemindahbukuanService = pemindahbukuanService;
+    this.pendapatanService = pendapatanService;
+    this.biayaService = biayaService;
+    this.kasKasanahService = kasKasanahService;
+    this.ledgerLokalService = ledgerLokalService;
+    this.reversalService = reversalService;
+    this.pelunasanService = pelunasanService;
+    this.objectMapper = objectMapper;
+  }
+
+  @Transactional(readOnly = true)
+  public OtorisasiJurnalBlockResponse buildForDetail(OtorisasiRequest req) {
+    if (req == null) {
+      return OtorisasiJurnalBlockResponse.none("Request otorisasi tidak valid.");
+    }
+    if (!OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
+      // Phase 2: isi ACTUAL untuk DISETUJUI dari journal_entries.
+      return OtorisasiJurnalBlockResponse.none(
+          "Preview jurnal hanya tersedia untuk permintaan yang masih menunggu.");
+    }
+    try {
+      List<JurnalPreviewHelper.PreviewLine> drafts = buildPreviewLines(req);
+      if (drafts == null || drafts.isEmpty()) {
+        return OtorisasiJurnalBlockResponse.previewUnavailable(
+            "Tidak ada baris jurnal yang dapat di-preview untuk permintaan ini.");
+      }
+      return OtorisasiJurnalBlockResponse.preview(toResponseLines(drafts));
+    } catch (ApiException ex) {
+      String msg = ex.getMessage();
+      if (msg == null || msg.isBlank()) {
+        msg = "Preview jurnal tidak dapat dibangun.";
+      }
+      return OtorisasiJurnalBlockResponse.previewUnavailable(msg);
+    } catch (RuntimeException ex) {
+      String msg = ex.getMessage();
+      if (msg == null || msg.isBlank()) {
+        msg = "Preview jurnal gagal dibangun karena data tidak lengkap.";
+      }
+      return OtorisasiJurnalBlockResponse.previewUnavailable(msg);
+    }
+  }
+
+  private List<JurnalPreviewHelper.PreviewLine> buildPreviewLines(OtorisasiRequest req) {
+    String jenis = req.getJenis() == null ? "" : req.getJenis().trim();
+    if (HakOtorisasiCodes.DROPPING_KREDIT.equals(jenis)) {
+      if (req.getLoanContractId() == null) {
+        throw new ApiException(
+            HttpStatus.CONFLICT, "Kredit tidak terhubung ke permintaan otorisasi dropping.");
+      }
+      return droppingAktivasiService.previewJurnalAktivasi(req.getLoanContractId());
+    }
+    if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(jenis)) {
+      return buildOtorTransaksiPreview(req);
+    }
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(jenis)) {
+      return reversalService.previewJurnalFromOtor(req);
+    }
+    if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(jenis)) {
+      return pelunasanService.previewJurnalFromOtor(req);
+    }
+    throw new ApiException(
+        HttpStatus.CONFLICT, "Jenis otorisasi belum didukung untuk preview jurnal: " + jenis + ".");
+  }
+
+  private List<JurnalPreviewHelper.PreviewLine> buildOtorTransaksiPreview(OtorisasiRequest req) {
+    String limitJenis = resolveTransaksiLimitJenis(req);
+    return switch (limitJenis) {
+      case LimitJenisCodes.PENARIKAN -> penarikanService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.PEMINDAHBUKUAN -> pemindahbukuanService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.PENDAPATAN -> pendapatanService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.BIAYA -> biayaService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.KAS_KASANAH -> kasKasanahService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.LEDGER -> ledgerLokalService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.SETORAN -> setoranService.previewJurnalFromOtor(req);
+      default -> throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Jenis transaksi belum didukung untuk preview jurnal: " + limitJenis + ".");
+    };
+  }
+
+  private String resolveTransaksiLimitJenis(OtorisasiRequest req) {
+    String json = req.getSnapshotRingkas();
+    if (json == null || json.isBlank()) {
+      return LimitJenisCodes.SETORAN;
+    }
+    try {
+      Map<String, Object> map = objectMapper.readValue(json, new TypeReference<>() {});
+      Object v = map.get("limitJenis");
+      if (v == null || String.valueOf(v).isBlank()) {
+        return LimitJenisCodes.SETORAN;
+      }
+      String key = String.valueOf(v).trim().toUpperCase();
+      if (!LimitJenisCodes.isValid(key) || LimitJenisCodes.REVERSAL.equals(key)) {
+        throw new ApiException(
+            HttpStatus.CONFLICT,
+            "Snapshot otorisasi transaksi punya limitJenis tidak valid: " + key);
+      }
+      return key;
+    } catch (ApiException ex) {
+      throw ex;
+    } catch (JsonProcessingException e) {
+      throw new ApiException(HttpStatus.CONFLICT, "Snapshot otorisasi transaksi tidak valid.");
+    }
+  }
+
+  private static List<OtorisasiJurnalLineResponse> toResponseLines(
+      List<JurnalPreviewHelper.PreviewLine> drafts) {
+    List<OtorisasiJurnalLineResponse> out = new ArrayList<>(drafts.size());
+    for (JurnalPreviewHelper.PreviewLine d : drafts) {
+      BigDecimal debit =
+          JournalLine.SIDE_DEBET.equals(d.side()) ? d.nominal() : BigDecimal.ZERO.setScale(2);
+      BigDecimal kredit =
+          JournalLine.SIDE_KREDIT.equals(d.side()) ? d.nominal() : BigDecimal.ZERO.setScale(2);
+      out.add(
+          new OtorisasiJurnalLineResponse(
+              d.coaId(),
+              d.coaKode(),
+              d.coaNama(),
+              d.side(),
+              debit,
+              kredit,
+              d.nominal(),
+              d.keteranganSistem(),
+              d.keteranganUser(),
+              d.eventType(),
+              d.groupKey()));
+    }
+    return out;
+  }
+}

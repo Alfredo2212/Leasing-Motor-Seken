@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.password.PasswordAuthGuard;
@@ -66,6 +67,7 @@ public class TransaksiLedgerLokalService {
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
 
   public TransaksiLedgerLokalService(
       TransaksiLedgerLokalRepository repository,
@@ -79,7 +81,8 @@ public class TransaksiLedgerLokalService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      JurnalPreviewHelper jurnalPreviewHelper) {
     this.repository = repository;
     this.lineRepository = lineRepository;
     this.coaService = coaService;
@@ -92,6 +95,7 @@ public class TransaksiLedgerLokalService {
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
   }
 
   @Transactional(readOnly = true)
@@ -187,6 +191,30 @@ public class TransaksiLedgerLokalService {
     }
 
     return postPosted(req.getUserPengajuId(), txnCode, lines, req.getId());
+  }
+
+  /** Dry-run jurnal Ledger Lokal multi-line dari snapshot otor — tanpa POST/GL. */
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewJurnalFromOtor(OtorisasiRequest req) {
+    if (req == null || !HakOtorisasiCodes.OTOR_TRANSAKSI.equals(req.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
+    }
+    Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
+    List<NormalizedLine> lines = parseLinesFromSnapshot(payload);
+    String txnCode = stringVal(payload, "txnCode");
+    if (txnCode == null || txnCode.isBlank()) {
+      txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
+    }
+    String ketSistem = TransaksiTxnCodes.labelOf(txnCode);
+    List<JurnalService.MultiLineSpec> specs =
+        lines.stream()
+            .map(
+                l ->
+                    new JurnalService.MultiLineSpec(
+                        l.coaId(), l.side(), l.nominal(), ketSistem, l.keterangan()))
+            .toList();
+    return new ArrayList<>(
+        jurnalPreviewHelper.fromMulti(specs, JournalEventTypes.TRANSAKSI_LEDGER_LOKAL, "LEDGER"));
   }
 
   @Transactional(readOnly = true)

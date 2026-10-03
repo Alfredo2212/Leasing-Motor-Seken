@@ -1,6 +1,7 @@
 package com.motokredit.eod.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.eod.domain.LoanFeeAmortStep;
 import com.motokredit.eod.repo.LoanFeeAmortStepRepository;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Section 4B.3 — Langkah AMORTISASI BIAYA di dalam EOD (§5.12 / §13.7).
@@ -37,6 +39,7 @@ public class AmortisasiBiayaService {
   private final LoanFeeAmortStepRepository stepRepository;
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final JurnalService jurnalService;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
 
   public AmortisasiBiayaService(
       LoanContractRepository loanContractRepository,
@@ -44,13 +47,15 @@ public class AmortisasiBiayaService {
       LoanFeeAmortStateRepository stateRepository,
       LoanFeeAmortStepRepository stepRepository,
       MasterKreditJenisBiayaService jenisBiayaService,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      JurnalPreviewHelper jurnalPreviewHelper) {
     this.loanContractRepository = loanContractRepository;
     this.scheduleRepository = scheduleRepository;
     this.stateRepository = stateRepository;
     this.stepRepository = stepRepository;
     this.jenisBiayaService = jenisBiayaService;
     this.jurnalService = jurnalService;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
   }
 
   public record Result(
@@ -212,6 +217,41 @@ public class AmortisasiBiayaService {
       s.setEodRunId(eodRunId);
     }
     stepRepository.saveAll(result.pendingSteps());
+  }
+
+  /**
+   * Dry-run Pair 2 untuk sisa amortisasi yang akan diakui saat pelunasan — tanpa tulis step/GL.
+   */
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewRemainingOnPayoff(Long loanContractId) {
+    List<LoanFeeAmortState> states =
+        stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
+            loanContractId, BigDecimal.ZERO);
+    List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
+    int n = 0;
+    for (LoanFeeAmortState state : states) {
+      BigDecimal sisa = nz(state.getSisaBelumDiamor());
+      if (sisa.compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+      n++;
+      MasterKreditJenisBiaya jenis =
+          jenisBiayaService.requirePair2ForBiayaId(state.getLoanContractBiayaId());
+      lines.addAll(
+          jurnalPreviewHelper.fromPair(
+              jenis.getPair2CoaDebitId(),
+              jenis.getPair2CoaCreditId(),
+              sisa,
+              "Amortisasi "
+                  + LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN
+                  + " biaya#"
+                  + state.getLoanContractBiayaId(),
+              null,
+              JournalEventTypes.LOAN_FEE_AMORT,
+              "AMORT_PELUNASAN#" + n,
+              false));
+    }
+    return lines;
   }
 
   /**

@@ -37,4 +37,9 @@ public record OtorisasiDetailResponse(
     /** Boleh Cabut permintaan (pengaju + MENUNGGU). */
     boolean canCabut,
     /** Langkah timeline generik. */
-    List<OtorisasiTimelineStepResponse> timeline) {}
+    List<OtorisasiTimelineStepResponse> timeline,
+    /**
+     * Blok jurnal: PREVIEW (MENUNGGU dry-run), ACTUAL (Phase 2), atau NONE. Soft-fail di dalam
+     * blok — detail HTTP tetap 200.
+     */
+    OtorisasiJurnalBlockResponse jurnal) {}

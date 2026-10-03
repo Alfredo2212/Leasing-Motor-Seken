@@ -25,6 +25,7 @@ import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.web.dto.OtorisasiDetailResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiJurnalBlockResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
@@ -81,6 +82,7 @@ public class OtorisasiInboxService {
   private final TransaksiLedgerLokalService tellerLedgerLokalService;
   private final TransaksiReversalService tellerReversalService;
   private final TransaksiPelunasanService tellerPelunasanService;
+  private final OtorisasiJurnalPreviewService jurnalPreviewService;
   private final ObjectMapper objectMapper;
 
   public OtorisasiInboxService(
@@ -103,6 +105,7 @@ public class OtorisasiInboxService {
       TransaksiLedgerLokalService tellerLedgerLokalService,
       TransaksiReversalService tellerReversalService,
       TransaksiPelunasanService tellerPelunasanService,
+      OtorisasiJurnalPreviewService jurnalPreviewService,
       ObjectMapper objectMapper) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
@@ -123,6 +126,7 @@ public class OtorisasiInboxService {
     this.tellerLedgerLokalService = tellerLedgerLokalService;
     this.tellerReversalService = tellerReversalService;
     this.tellerPelunasanService = tellerPelunasanService;
+    this.jurnalPreviewService = jurnalPreviewService;
     this.objectMapper = objectMapper;
   }
 
@@ -621,6 +625,7 @@ public class OtorisasiInboxService {
     boolean menunggu = OtorisasiRequestStatus.MENUNGGU.equals(r.getStatus());
     boolean canPutus = menunggu && viewerIsAssignee;
     boolean canCabut = menunggu && (viewerIsPengaju || (me != null && me.isSa()));
+    OtorisasiJurnalBlockResponse jurnal = jurnalPreviewService.buildForDetail(r);
 
     return new OtorisasiDetailResponse(
         r.getId(),
@@ -649,7 +654,8 @@ public class OtorisasiInboxService {
         viewerIsPengaju,
         canPutus,
         canCabut,
-        buildTimeline(r, pengaju, assignee));
+        buildTimeline(r, pengaju, assignee),
+        jurnal);
   }
 
   private List<OtorisasiTimelineStepResponse> buildTimeline(

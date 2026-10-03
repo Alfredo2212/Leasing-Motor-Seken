@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -44,6 +45,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +76,7 @@ public class TransaksiPendapatanService {
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
 
   public TransaksiPendapatanService(
       LoanContractRepository loanContractRepository,
@@ -90,7 +93,8 @@ public class TransaksiPendapatanService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      JurnalPreviewHelper jurnalPreviewHelper) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -106,6 +110,7 @@ public class TransaksiPendapatanService {
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
   }
 
   @Transactional(readOnly = true)
@@ -318,6 +323,49 @@ public class TransaksiPendapatanService {
         coaDebitId,
         coaCreditId,
         req.getId());
+  }
+
+  /** Dry-run jurnal pendapatan dari snapshot otor — tanpa POST/saldo/GL. */
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewJurnalFromOtor(OtorisasiRequest req) {
+    if (req == null || !HakOtorisasiCodes.OTOR_TRANSAKSI.equals(req.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
+    }
+    Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
+    String channel = normalizeChannel(stringVal(payload, "channel"));
+    BigDecimal nominal = normalizeNominal(decimalVal(payload, "nominal"));
+    String keterangan = stringVal(payload, "keterangan");
+    if (keterangan == null || keterangan.isBlank()) {
+      throw new ApiException(HttpStatus.CONFLICT, "Snapshot pendapatan tidak punya keterangan.");
+    }
+    Long coaBankLeafId = longVal(payload, "coaBankLeafId");
+    Long coaPenempatanId = longVal(payload, "coaPenempatanId");
+    if (coaPenempatanId == null) {
+      throw new ApiException(HttpStatus.CONFLICT, "Snapshot pendapatan tidak punya COA penempatan.");
+    }
+    Long pengajuId = req.getUserPengajuId();
+    if (TransaksiIncome.CHANNEL_TITIPAN.equals(channel)) {
+      requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
+    }
+    MasterTransaksiCoaMap nonTunai =
+        masterTransaksiService.requireCompleteForPendapatan(pengajuId, channel);
+    Long coaDebitId =
+        masterTransaksiService.resolvePendapatanSumberCoaId(
+            pengajuId, nonTunai, channel, coaBankLeafId);
+    Long coaCreditId =
+        masterTransaksiService.requirePendapatanPenempatanCoaId(
+            pengajuId, coaDebitId, coaPenempatanId);
+    String txnCode = txnCodeOfPendapatan(channel);
+    return new ArrayList<>(
+        jurnalPreviewHelper.fromPair(
+            coaDebitId,
+            coaCreditId,
+            nominal,
+            TransaksiTxnCodes.labelOf(txnCode),
+            keterangan.trim(),
+            JournalEventTypes.TRANSAKSI_INCOME,
+            "PENDAPATAN",
+            false));
   }
 
   @Transactional(readOnly = true)

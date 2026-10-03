@@ -1,6 +1,7 @@
 package com.motokredit.loan.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.AmortisasiBiayaService;
@@ -32,6 +33,7 @@ import com.motokredit.penomoran.service.PenomoranService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -68,6 +70,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final SystemDateService systemDateService;
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final JurnalService jurnalService;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
   private final ProductRepository productRepository;
   private final MasterTransaksiService masterTransaksiService;
 
@@ -86,6 +89,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       SystemDateService systemDateService,
       AmortisasiBiayaService amortisasiBiayaService,
       JurnalService jurnalService,
+      JurnalPreviewHelper jurnalPreviewHelper,
       ProductRepository productRepository,
       MasterTransaksiService masterTransaksiService) {
     this.loanContractRepository = loanContractRepository;
@@ -102,8 +106,94 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.systemDateService = systemDateService;
     this.amortisasiBiayaService = amortisasiBiayaService;
     this.jurnalService = jurnalService;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.productRepository = productRepository;
     this.masterTransaksiService = masterTransaksiService;
+  }
+
+  /**
+   * Dry-run jurnal aktivasi dropping (pencairan + PPKA awal + Pair 1) tanpa menulis stub/GL.
+   * Gate sama Setuju: PPKA, jenis biaya, COA pokok, titipan.
+   */
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewJurnalAktivasi(Long loanContractId) {
+    LoanContract loan =
+        loanContractRepository
+            .findById(loanContractId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+    if (loan.getPlafon() == null || loan.getPlafon().compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Plafon wajib terisi (> 0) sebelum aktivasi.");
+    }
+    Product product = requireProductPokokCoa(loan);
+    ppkaService.requireCompleteForDropping();
+    jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
+    masterTransaksiService.requireTitipanNasabahCoaId();
+
+    List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
+    lines.addAll(
+        jurnalPreviewHelper.fromPair(
+            product.getPokokCoaDebitId(),
+            product.getPokokCoaCreditId(),
+            loan.getPlafon(),
+            "Pencairan dropping plafon loan#" + loan.getId(),
+            null,
+            JournalEventTypes.LOAN_DISBURSED,
+            ActivationStubJournal.JENIS_LOAN_DISBURSED,
+            false));
+
+    BigDecimal targetPpka = hitungPpkaAwal(loan.getPlafon());
+    if (targetPpka.compareTo(BigDecimal.ZERO) > 0) {
+      KolektibilitasPpkaCoa mapping =
+          ppkaCoaRepository
+              .findById(KolektibilitasPpkaCoa.SINGLETON_ID)
+              .orElseThrow(
+                  () ->
+                      new ApiException(
+                          HttpStatus.INTERNAL_SERVER_ERROR, "Mapping PPKA belum diinisialisasi."));
+      lines.addAll(
+          jurnalPreviewHelper.fromPair(
+              mapping.getCoaBebanPencadanganId(),
+              mapping.getCoaAsetPencadanganId(),
+              targetPpka,
+              "PPKA awal KOL=1 loan#" + loan.getId(),
+              null,
+              JournalEventTypes.PPKA_FORM,
+              ActivationStubJournal.JENIS_PPKA_AWAL,
+              false));
+    }
+
+    List<LoanContractBiaya> biayaList =
+        biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId());
+    int idx = 0;
+    for (LoanContractBiaya b : biayaList) {
+      idx++;
+      if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+      MasterKreditJenisBiaya jenis =
+          b.getMasterKreditJenisBiayaId() == null
+              ? null
+              : jenisBiayaService.requireJenis(b.getMasterKreditJenisBiayaId());
+      if (jenis == null || !jenis.isPair1Complete()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "COA Belum diatur — Pair 1 biaya \""
+                + (b.getNama() == null ? "#" + idx : b.getNama())
+                + "\" belum lengkap.");
+      }
+      lines.addAll(
+          jurnalPreviewHelper.fromPair(
+              jenis.getPair1CoaDebitId(),
+              jenis.getPair1CoaCreditId(),
+              b.getNominal(),
+              "Pair 1: " + b.getNama(),
+              null,
+              JournalEventTypes.LOAN_FEE_PAIR1,
+              ActivationStubJournal.JENIS_PAIR1_BIAYA + "#" + idx,
+              false));
+    }
+    return lines;
   }
 
   @Override

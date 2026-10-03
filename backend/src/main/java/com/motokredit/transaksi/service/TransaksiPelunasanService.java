@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -49,6 +50,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +90,7 @@ public class TransaksiPelunasanService {
   private final SystemDateService systemDateService;
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final JurnalService jurnalService;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
   private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
 
   public TransaksiPelunasanService(
@@ -108,6 +111,7 @@ public class TransaksiPelunasanService {
       SystemDateService systemDateService,
       AmortisasiBiayaService amortisasiBiayaService,
       JurnalService jurnalService,
+      JurnalPreviewHelper jurnalPreviewHelper,
       KolektibilitasPpkaCoaRepository ppkaCoaRepository) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -126,6 +130,7 @@ public class TransaksiPelunasanService {
     this.systemDateService = systemDateService;
     this.amortisasiBiayaService = amortisasiBiayaService;
     this.jurnalService = jurnalService;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.ppkaCoaRepository = ppkaCoaRepository;
   }
 
@@ -279,6 +284,125 @@ public class TransaksiPelunasanService {
     ProductPelunasanCoaBundle coaBundle =
         produkService.requireCompleteForPelunasan(loan.getProductId());
     return applyPosted(pending, coaBundle, req.getId());
+  }
+
+  /**
+   * Dry-run jurnal pelunasan: 4 komponen + PPKA muntah (jika ada) + Pair 2 sisa amortisasi —
+   * tanpa potong saldo / PAID_OFF / GL.
+   */
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewJurnalFromOtor(OtorisasiRequest req) {
+    if (req == null || !HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan OTOR_PELUNASAN_DIPERCEPAT.");
+    }
+    TransaksiEarlyPayoff pending =
+        earlyPayoffRepository
+            .findByOtorisasiRequestId(req.getId())
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.CONFLICT,
+                        "Bukti pelunasan tidak ditemukan untuk request otorisasi ini."));
+    if (!TransaksiEarlyPayoff.STATUS_MENUNGGU_OTOR.equals(pending.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Pelunasan sudah diproses (status: " + pending.getStatus() + ").");
+    }
+    LoanContract loan =
+        loanContractRepository
+            .findById(pending.getLoanContractId())
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+    if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          LoanContractStatus.PAID_OFF.equals(loan.getStatus())
+              ? "Kredit sudah lunas"
+              : "Kredit tidak aktif.");
+    }
+    ProductPelunasanCoaBundle coaBundle =
+        produkService.requireCompleteForPelunasan(loan.getProductId());
+    ProductCoaPair pokok = coaBundle.pokokBayar();
+    ProductCoaPair bunga = coaBundle.bungaBayar();
+    ProductCoaPair penalty = coaBundle.penaltyPelunasan();
+    ProductCoaPair denda = coaBundle.dendaBayar();
+
+    List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
+    lines.addAll(
+        previewKomponen(
+            JournalEventTypes.EARLY_PAYOFF_POKOK,
+            "Pelunasan pokok",
+            "PELUNASAN_POKOK",
+            pokok,
+            pending.getPokokComponent()));
+    lines.addAll(
+        previewKomponen(
+            JournalEventTypes.EARLY_PAYOFF_BUNGA,
+            "Pelunasan bunga",
+            "PELUNASAN_BUNGA",
+            bunga,
+            pending.getBungaComponent()));
+    lines.addAll(
+        previewKomponen(
+            JournalEventTypes.EARLY_PAYOFF_PENALTY,
+            "Pelunasan penalty",
+            "PELUNASAN_PENALTY",
+            penalty,
+            pending.getPenaltyAmount()));
+    lines.addAll(
+        previewKomponen(
+            JournalEventTypes.EARLY_PAYOFF_DENDA,
+            "Pelunasan denda",
+            "PELUNASAN_DENDA",
+            denda,
+            pending.getDendaComponent()));
+
+    BigDecimal ppkaSebelum =
+        loan.getSaldoPpkaTercatat() == null ? BigDecimal.ZERO : loan.getSaldoPpkaTercatat();
+    if (ppkaSebelum.compareTo(BigDecimal.ZERO) > 0) {
+      KolektibilitasPpkaCoa mapping =
+          ppkaCoaRepository
+              .findById(KolektibilitasPpkaCoa.SINGLETON_ID)
+              .orElseThrow(
+                  () ->
+                      new ApiException(
+                          HttpStatus.INTERNAL_SERVER_ERROR, "Mapping PPKA belum diinisialisasi."));
+      lines.addAll(
+          jurnalPreviewHelper.fromPair(
+              mapping.getCoaAsetPencadanganId(),
+              mapping.getCoaPendapatanPemulihanId(),
+              ppkaSebelum,
+              "PPKA muntah pelunasan loan#" + loan.getId(),
+              null,
+              JournalEventTypes.PPKA_ADJUST,
+              "PPKA_MUNTAH",
+              false));
+    }
+    lines.addAll(amortisasiBiayaService.previewRemainingOnPayoff(loan.getId()));
+    if (lines.isEmpty()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Tidak ada baris jurnal yang dapat di-preview untuk pelunasan ini.");
+    }
+    return lines;
+  }
+
+  private List<JurnalPreviewHelper.PreviewLine> previewKomponen(
+      String eventType,
+      String ket,
+      String groupKey,
+      ProductCoaPair pair,
+      BigDecimal nominal) {
+    if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
+      return List.of();
+    }
+    return jurnalPreviewHelper.fromPair(
+        pair.coaDebitId(),
+        pair.coaCreditId(),
+        nominal,
+        ket,
+        null,
+        eventType,
+        groupKey,
+        false);
   }
 
   @Transactional
