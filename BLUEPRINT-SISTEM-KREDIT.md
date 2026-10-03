@@ -1305,7 +1305,7 @@ Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appe
 
 | Field | Tipe UI | Aturan | Status |
 |-------|---------|--------|--------|
-| Alamat Identitas (KTP) | Form hierarki | Provinsi → Kab/Kota → Kecamatan → Kelurahan → Kode Pos; RT; RW; Alamat Lengkap. Master wilayah penuh = menyusul | `MVP` |
+| Alamat Identitas (KTP) | Form hierarki | Provinsi → Kab/Kota → Kecamatan → Kelurahan → Kode Pos; RT; RW; Alamat Lengkap. Master wilayah nasional offline di Postgres (`wilayah`, Flyway V70 / `scripts/import-wilayah.sh`; bukan wilayah.id) | `MVP` |
 | Sama dengan domisili | Checkbox | Pewarisan KTP ↔ domisili | `MVP` |
 | Alamat Domisili | Form hierarki | Sama struktur dengan KTP | `MVP` |
 | Status Kepemilikan Rumah | Dropdown | Milik Sendiri, Milik Orang Tua, Sewa/Kontrak, Rumah Dinas | `MVP` |

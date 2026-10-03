@@ -55,5 +55,5 @@ app_meta schema_wilayah_national=2.1.3-national
 
 - FE cascade (`NasabahPage` / `listWilayah`) should work nationally without code changes; smoke KTP+Domisili + kode pos autofill.
 - Old smoke `scripts/smoke-2.1.3.sh` still assumes sample chain names/codes in places — update expectations to dotted national codes if assertions break.
-- Docs/overview “master wilayah penuh = menyusul” → mark done in docs phase.
+- Docs/overview “master wilayah penuh = menyusul” → **done** (Phase 4: `OVERVIEW-MVP-STATUS.md`, root `README.md`, blueprint Step 2 alamat).
 - No API contract change expected.

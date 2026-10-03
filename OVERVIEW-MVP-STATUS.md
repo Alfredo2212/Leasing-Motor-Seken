@@ -3,7 +3,7 @@
 > **Fungsi dokumen ini:** peta besar + status progress. **Tanpa** katalog field / rumus detail.  
 > **Detail teknis / menu / field:** `BLUEPRINT-SISTEM-KREDIT.md` (**v0.28**) — **satu file**, tersegmentasi (jangan pecah menu ke MD baru).  
 > **Cara pakai:** minta **satu Section** per sesi coding; isi Section = beberapa **Phase**; centang phase selesai + smoke lulus sebelum lanjut.  
-> **Update terakhir:** 28 September 2026 (Module **6.3** Jurnal AUTO + GL + neraca EOD ✅)
+> **Update terakhir:** 3 Oktober 2026 (Master **wilayah nasional offline** Option A ✅ — Flyway V70 + smoke-2.1.4)
 
 ---
 
@@ -281,7 +281,8 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 |-------|-----|-------|
 | **2.1.1** ✅ | List + create wizard skeleton (field sesuai blueprint, validasi longgar); CIF auto `00001+`; NIK unik; upload lokal via `FILE_STORAGE_PATH_NASABAH`; wilayah cascade | Create nasabah → muncul di list — `scripts/smoke-2.1.1.sh` |
 | **2.1.2** ✅ | Detail / edit / soft-nonaktif (tetap di DB & list) | Edit tersimpan; nonaktif tidak hilang — `scripts/smoke-2.1.2.sh` |
-| **2.1.3** ✅ | **Handoff Module 3:** kontrak naming; `GET /api/debitur/lookup` (q + `aktifOnly`); GET detail boleh menu `KREDIT`; seed wilayah sample 1 rantai cascade | Lookup hanya aktif; wilayah level=1 tidak kosong — `scripts/smoke-2.1.3.sh` |
+| **2.1.3** ✅ | **Handoff Module 3:** kontrak naming; `GET /api/debitur/lookup` (q + `aktifOnly`); GET detail boleh menu `KREDIT`; (wilayah sample V10 diganti master nasional di **2.1.4**) | Lookup hanya aktif; wilayah level=1 tidak kosong — `scripts/smoke-2.1.3.sh` |
+| **2.1.4** ✅ | **Master wilayah nasional offline (Option A):** artifact `wilayah_master.csv.gz`; Flyway **V70** + `scripts/import-wilayah.sh`; kode Kemendagri bertitik; kode pos di kelurahan; cascade KTP+Domisili via `/api/wilayah` (tanpa wilayah.id) | Provinsi 38; cascade 4 level + kodePos — `scripts/smoke-2.1.4-wilayah.sh` |
 
 **Kontrak Module 2 → 3 (terkunci — jangan dipecah):**
 
@@ -295,7 +296,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 | Detail ringkas | `GET /api/debitur/{id}` — hak sama (`NASABAH` \| `KREDIT`) |
 | CRUD list/wizard | Tetap menu `NASABAH` saja; list menampilkan nonaktif juga |
 | CIF | Sequence sendiri `debitur_cif_seq` (bukan Penomoran `KRD`/`01`) |
-| Wilayah | Sample cascade seed cukup untuk uji; master wilayah penuh nasional = menyusul |
+| Wilayah | Master nasional offline di Postgres (`wilayah`, **~91.599** baris, kode bertitik); load sekali per DB via Flyway **V70** atau `scripts/import-wilayah.sh`; runtime hanya `/api/wilayah` (bukan wilayah.id); cascade KTP+Domisili + autofill kode pos — `scripts/smoke-2.1.4-wilayah.sh`; sumber/atrtribusi: `data/wilayah/README.md` |
 | Nonaktif | Soft flag `aktif=false`; **boleh** histori/link kredit lama; **jangan** pilih untuk draft kredit baru |
 | Dropdown master di form kredit | Endpoint master tetap gate `MASTER_*`; SA punya semua menu — cukup untuk smoke; user operasional diberi menu master bila perlu |
 | Produk smoke | Seed dummy `products` (kode `PRD-SMOKE`) — migrasi V11 |
@@ -605,6 +606,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-10-03 | **Phase 2.1.4 ✅ Master wilayah nasional offline (Option A):** ganti seed sample V10; artifact `wilayah_master.csv.gz` (cahyadsn/wilayah + wilayah_kodepos); Flyway **V70** + `scripts/import-wilayah.sh`; smoke `scripts/smoke-2.1.4-wilayah.sh`; runtime tanpa internet / tanpa wilayah.id |
 | 2026-09-29 | **PPKA mapping 3 leaf** dipindah dari Master Kredit → **Kolektabilitas** (V37 `kolektibilitas_ppka_coa`; `GET/PUT /api/master/parameter/kolektibilitas/ppka`; FE KolektibilitasPage) |
 | 2026-09-28 | **Section 6.3 ✅:** 6.3.1 V29 jurnal+GL; AUTO wire setoran/reversal/pelunasan/Pair1/Pair2/PPKA; EOD gate neraca; FE Jurnal/GL; smoke **runtime skip** |
 | 2026-09-28 | **Section 6.2 ✅:** 6.2.1 `CoaService.markUsed` + smoke; 6.2.2 V28 jenis biaya Pair 1/2 + binding kredit + gate drop; FE Master Kredit; smoke **runtime skip** → lanjut **Section 6.3** |

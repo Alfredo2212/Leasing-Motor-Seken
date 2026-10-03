@@ -103,7 +103,11 @@ backend/src/main/resources/wilayah/
   wilayah_master.csv       # local only (gitignored)
 ```
 
-## Non-goals (handled later)
+## Status phases
 
-- Nasabah UI smoke / smoke-script updates → Phase 3
-- OVERVIEW-MVP-STATUS.md refresh → docs phase
+| Phase | Status |
+|-------|--------|
+| 1 — download + transform + artifact `.gz` | ✅ |
+| 2 — Flyway V70 + `scripts/import-wilayah.sh` | ✅ |
+| 3 — FE cascade / smoke `scripts/smoke-2.1.4-wilayah.sh` | ✅ |
+| 4 — docs (overview + README setup) | ✅ |

@@ -144,21 +144,40 @@ function WilayahSelect(props: {
   name: string
   options: Wilayah[]
   disabled?: boolean
+  loading?: boolean
+  /** Pesan saat induk belum dipilih (select dinonaktifkan). */
+  waitParentHint?: string
   onChange?: (id: number | undefined) => void
   placeholder?: string
 }) {
+  const emptyHint = props.disabled
+    ? (props.waitParentHint ?? 'Pilih wilayah induk terlebih dahulu')
+    : props.loading
+      ? 'Memuat data wilayah…'
+      : props.options.length === 0
+        ? 'Data wilayah tidak tersedia'
+        : 'Tidak ditemukan'
+
   return (
     <Form.Item name={props.name} label={props.label}>
       <Select
         allowClear
         showSearch
         optionFilterProp="label"
-        disabled={props.disabled}
-        placeholder={props.placeholder ?? 'Pilih…'}
-        options={props.options.map((w) => ({ value: w.id, label: w.nama }))}
-        notFoundContent={
-          props.options.length === 0 ? 'Belum ada seed wilayah' : 'Tidak ditemukan'
+        filterOption={(input, option) =>
+          String(option?.label ?? '')
+            .toLowerCase()
+            .includes(input.trim().toLowerCase())
         }
+        disabled={props.disabled}
+        loading={props.loading}
+        placeholder={
+          props.disabled
+            ? (props.waitParentHint ?? 'Pilih wilayah induk terlebih dahulu')
+            : (props.placeholder ?? 'Pilih…')
+        }
+        options={props.options.map((w) => ({ value: w.id, label: w.nama }))}
+        notFoundContent={emptyHint}
         onChange={(v) => props.onChange?.(v as number | undefined)}
       />
     </Form.Item>
@@ -202,12 +221,19 @@ export function NasabahPage() {
   const [form] = Form.useForm<FormValues>()
 
   const [provinsi, setProvinsi] = useState<Wilayah[]>([])
+  const [provinsiLoading, setProvinsiLoading] = useState(true)
   const [ktpKab, setKtpKab] = useState<Wilayah[]>([])
   const [ktpKec, setKtpKec] = useState<Wilayah[]>([])
   const [ktpKel, setKtpKel] = useState<Wilayah[]>([])
   const [domKab, setDomKab] = useState<Wilayah[]>([])
   const [domKec, setDomKec] = useState<Wilayah[]>([])
   const [domKel, setDomKel] = useState<Wilayah[]>([])
+  const [ktpKabLoading, setKtpKabLoading] = useState(false)
+  const [ktpKecLoading, setKtpKecLoading] = useState(false)
+  const [ktpKelLoading, setKtpKelLoading] = useState(false)
+  const [domKabLoading, setDomKabLoading] = useState(false)
+  const [domKecLoading, setDomKecLoading] = useState(false)
+  const [domKelLoading, setDomKelLoading] = useState(false)
 
   const [nikStatus, setNikStatus] = useState<NikStatus>('idle')
   const [nikMessage, setNikMessage] = useState('')
@@ -226,6 +252,12 @@ export function NasabahPage() {
   const watchedNama = Form.useWatch('namaLengkap', form)
   const watchedHp = Form.useWatch('nomorHandphone', form)
   const watchedKk = Form.useWatch('nomorKk', form)
+  const ktpProvinsiId = Form.useWatch('ktpProvinsiId', form) as number | undefined
+  const ktpKabkotaId = Form.useWatch('ktpKabkotaId', form) as number | undefined
+  const ktpKecamatanId = Form.useWatch('ktpKecamatanId', form) as number | undefined
+  const domProvinsiId = Form.useWatch('domProvinsiId', form) as number | undefined
+  const domKabkotaId = Form.useWatch('domKabkotaId', form) as number | undefined
+  const domKecamatanId = Form.useWatch('domKecamatanId', form) as number | undefined
 
   const totalPenghasilan = useMemo(() => {
     const vals = [
@@ -274,9 +306,11 @@ export function NasabahPage() {
 
   useEffect(() => {
     void loadList()
+    setProvinsiLoading(true)
     void listWilayah({ level: 1 })
       .then(setProvinsi)
       .catch(() => setProvinsi([]))
+      .finally(() => setProvinsiLoading(false))
   }, [])
 
   useEffect(() => {
@@ -474,15 +508,20 @@ export function NasabahPage() {
   const loadChildren = async (
     parentId: number | undefined,
     setter: (rows: Wilayah[]) => void,
+    setLoading?: (v: boolean) => void,
   ) => {
     if (parentId == null) {
       setter([])
+      setLoading?.(false)
       return
     }
+    setLoading?.(true)
     try {
       setter(await listWilayah({ parentId }))
     } catch {
       setter([])
+    } finally {
+      setLoading?.(false)
     }
   }
 
@@ -491,10 +530,13 @@ export function NasabahPage() {
     options: Wilayah[],
     field: 'ktpKodePos' | 'domKodePos',
   ) => {
-    const found = options.find((w) => w.id === kelurahanId)
-    if (found?.kodePos) {
-      form.setFieldsValue({ [field]: found.kodePos })
+    if (kelurahanId == null) {
+      form.setFieldsValue({ [field]: undefined })
+      return
     }
+    const found = options.find((w) => w.id === kelurahanId)
+    // Isi otomatis bila ada; kosongkan bila kelurahan tanpa kode pos (user tetap bisa isi manual).
+    form.setFieldsValue({ [field]: found?.kodePos ?? undefined })
   }
 
   const buildPayload = (values: FormValues): CreateDebiturPayload => {
@@ -859,6 +901,8 @@ export function NasabahPage() {
                     name="ktpProvinsiId"
                     label="Provinsi"
                     options={provinsi}
+                    loading={provinsiLoading}
+                    placeholder="Cari / pilih provinsi"
                     onChange={(id) => {
                       form.setFieldsValue({
                         ktpKabkotaId: undefined,
@@ -868,13 +912,17 @@ export function NasabahPage() {
                       })
                       setKtpKec([])
                       setKtpKel([])
-                      void loadChildren(id, setKtpKab)
+                      void loadChildren(id, setKtpKab, setKtpKabLoading)
                     }}
                   />
                   <WilayahSelect
                     name="ktpKabkotaId"
                     label="Kabupaten / Kota"
                     options={ktpKab}
+                    disabled={ktpProvinsiId == null}
+                    loading={ktpKabLoading}
+                    waitParentHint="Pilih provinsi terlebih dahulu"
+                    placeholder="Cari / pilih kab/kota"
                     onChange={(id) => {
                       form.setFieldsValue({
                         ktpKecamatanId: undefined,
@@ -882,22 +930,30 @@ export function NasabahPage() {
                         ktpKodePos: undefined,
                       })
                       setKtpKel([])
-                      void loadChildren(id, setKtpKec)
+                      void loadChildren(id, setKtpKec, setKtpKecLoading)
                     }}
                   />
                   <WilayahSelect
                     name="ktpKecamatanId"
                     label="Kecamatan"
                     options={ktpKec}
+                    disabled={ktpKabkotaId == null}
+                    loading={ktpKecLoading}
+                    waitParentHint="Pilih kab/kota terlebih dahulu"
+                    placeholder="Cari / pilih kecamatan"
                     onChange={(id) => {
                       form.setFieldsValue({ ktpKelurahanId: undefined, ktpKodePos: undefined })
-                      void loadChildren(id, setKtpKel)
+                      void loadChildren(id, setKtpKel, setKtpKelLoading)
                     }}
                   />
                   <WilayahSelect
                     name="ktpKelurahanId"
                     label="Kelurahan / Desa"
                     options={ktpKel}
+                    disabled={ktpKecamatanId == null}
+                    loading={ktpKelLoading}
+                    waitParentHint="Pilih kecamatan terlebih dahulu"
+                    placeholder="Cari / pilih kelurahan"
                     onChange={(id) => applyKelurahanKodePos(id, ktpKel, 'ktpKodePos')}
                   />
                   <Row gutter={12}>
@@ -1073,6 +1129,8 @@ export function NasabahPage() {
                         name="domProvinsiId"
                         label="Provinsi Domisili"
                         options={provinsi}
+                        loading={provinsiLoading}
+                        placeholder="Cari / pilih provinsi"
                         onChange={(id) => {
                           form.setFieldsValue({
                             domKabkotaId: undefined,
@@ -1082,7 +1140,7 @@ export function NasabahPage() {
                           })
                           setDomKec([])
                           setDomKel([])
-                          void loadChildren(id, setDomKab)
+                          void loadChildren(id, setDomKab, setDomKabLoading)
                         }}
                       />
                     </Col>
@@ -1091,6 +1149,10 @@ export function NasabahPage() {
                         name="domKabkotaId"
                         label="Kab/Kota Domisili"
                         options={domKab}
+                        disabled={domProvinsiId == null}
+                        loading={domKabLoading}
+                        waitParentHint="Pilih provinsi terlebih dahulu"
+                        placeholder="Cari / pilih kab/kota"
                         onChange={(id) => {
                           form.setFieldsValue({
                             domKecamatanId: undefined,
@@ -1098,7 +1160,7 @@ export function NasabahPage() {
                             domKodePos: undefined,
                           })
                           setDomKel([])
-                          void loadChildren(id, setDomKec)
+                          void loadChildren(id, setDomKec, setDomKecLoading)
                         }}
                       />
                     </Col>
@@ -1107,12 +1169,16 @@ export function NasabahPage() {
                         name="domKecamatanId"
                         label="Kecamatan Domisili"
                         options={domKec}
+                        disabled={domKabkotaId == null}
+                        loading={domKecLoading}
+                        waitParentHint="Pilih kab/kota terlebih dahulu"
+                        placeholder="Cari / pilih kecamatan"
                         onChange={(id) => {
                           form.setFieldsValue({
                             domKelurahanId: undefined,
                             domKodePos: undefined,
                           })
-                          void loadChildren(id, setDomKel)
+                          void loadChildren(id, setDomKel, setDomKelLoading)
                         }}
                       />
                     </Col>
@@ -1121,6 +1187,10 @@ export function NasabahPage() {
                         name="domKelurahanId"
                         label="Kelurahan Domisili"
                         options={domKel}
+                        disabled={domKecamatanId == null}
+                        loading={domKelLoading}
+                        waitParentHint="Pilih kecamatan terlebih dahulu"
+                        placeholder="Cari / pilih kelurahan"
                         onChange={(id) => applyKelurahanKodePos(id, domKel, 'domKodePos')}
                       />
                     </Col>

@@ -26,6 +26,8 @@ mvn spring-boot:run
 
 On start, Flyway applies pending migrations. App fails clearly if Postgres is unreachable.
 
+**Wilayah nasional (offline):** migrasi Java **V70** memuat `src/main/resources/wilayah/wilayah_master.csv.gz` ke tabel `wilayah` (sekali per DB). Runtime API hanya `GET /api/wilayah` — tanpa panggilan ke wilayah.id. Re-seed manual: `../scripts/import-wilayah.sh`. Sumber/atrtribusi: [`data/wilayah/README.md`](../data/wilayah/README.md).
+
 | Item | Default |
 |------|---------|
 | JDBC URL | `jdbc:postgresql://localhost:8888/motokredit` |

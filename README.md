@@ -51,6 +51,7 @@ mvn spring-boot:run
 - Seed SA (dev): `admin` / `Admin@123`
 - Schema: Flyway (`backend/src/main/resources/db/migration/`). Hibernate `ddl-auto=validate`.
 - Env datasource (opsional): `DATABASE_URL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
+- **Master wilayah nasional (offline):** Flyway **V70** memuat `wilayah_master.csv.gz` sekali per DB saat start (lihat bagian di bawah).
 
 Cek migrasi + seed SA:
 
@@ -70,6 +71,20 @@ npm run dev
 
 UI: http://localhost:5173  
 Vite mem-proxy `/api` dan `/actuator` ke `localhost:8080` (cookie sesi same-origin).
+
+## Master wilayah nasional (offline)
+
+Dropdown alamat Nasabah (KTP + Domisili) memakai tabel lokal Postgres `wilayah` (4 level). **Runtime tidak memanggil wilayah.id atau API eksternal** — cukup Postgres + backend.
+
+| Item | Nilai |
+|------|--------|
+| Load sekali per DB | Flyway **V70** saat `mvn spring-boot:run` (classpath `wilayah/wilayah_master.csv.gz`) |
+| Re-import / PC baru | `./scripts/import-wilayah.sh` (idempotent; men-null-kan FK alamat debitur, baris debitur tetap) |
+| Smoke | `./scripts/smoke-2.1.4-wilayah.sh` |
+| Regenerasi artifact | `bash scripts/wilayah/download_sources.sh` (sekali, butuh jaringan) → `python3 scripts/wilayah/transform_wilayah.py` (offline) |
+| Docs sumber + atrtribusi | [`data/wilayah/README.md`](data/wilayah/README.md) — [cahyadsn/wilayah](https://github.com/cahyadsn/wilayah) + [cahyadsn/wilayah_kodepos](https://github.com/cahyadsn/wilayah_kodepos) (MIT) |
+
+Hitungan master: **38** provinsi / **514** kab-kota / **7.285** kecamatan / **83.762** kelurahan (~91.599 baris). Kode Kemendagri bertitik; `kode_pos` di level kelurahan.
 
 ## Smoke Section 1.2 (Mac)
 
