@@ -10,8 +10,8 @@ import styles from './OtorisasiAssigneeModal.module.css'
 const { Text } = Typography
 
 /**
- * @deprecated Prefer {@link OtorisasiDetailSections}. Popup already migrated (Phase 4);
- * kept until Phase 5–6 migrate pending / history call sites.
+ * @deprecated Prefer {@link OtorisasiDetailSections}. Popup + pending detail migrated
+ * (Phase 4–5); remove when history (Phase 6) no longer needs a fallback.
  * Read-only transaction summary (blueprint §0 11i / §12.6 D).
  */
 export function OtorisasiTransactionReadonly({ detail }: { detail: OtorisasiDetail }) {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Alert, Collapse, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { OtorisasiDetail, OtorisasiJurnalBlock, OtorisasiJurnalLine } from '../../api/otorisasi'
@@ -25,6 +26,8 @@ export type OtorisasiDetailSectionsProps = {
    * Key: `transaksi` | `jurnal` | `snapshot`.
    */
   defaultActiveKeys?: OtorisasiDetailSectionKey[]
+  /** Extra content under Info Transaksi KV (e.g. Preview Jadwal on pending page). */
+  transaksiExtra?: ReactNode
   className?: string
 }
 
@@ -188,6 +191,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
 export function OtorisasiDetailSections({
   detail,
   defaultActiveKeys = [OTORISASI_DETAIL_SECTION_KEYS.transaksi],
+  transaksiExtra,
   className,
 }: OtorisasiDetailSectionsProps) {
   const snap = parseOtorisasiSnapshot(detail.snapshotRingkas)
@@ -213,6 +217,7 @@ export function OtorisasiDetailSections({
               </div>
             ))}
           </div>
+          {transaksiExtra ? <div className={styles.transaksiExtra}>{transaksiExtra}</div> : null}
         </>
       ),
     },

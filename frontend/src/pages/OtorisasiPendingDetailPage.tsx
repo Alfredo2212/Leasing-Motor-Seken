@@ -6,7 +6,6 @@ import {
   Card,
   Col,
   Row,
-  Space,
   Steps,
   Tag,
   Typography,
@@ -18,48 +17,16 @@ import {
   type OtorisasiDetail,
 } from '../api/otorisasi'
 import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
+import { OtorisasiDetailSections } from '../components/otorisasi/OtorisasiDetailSections'
 import { OtorisasiPutusanForm } from '../components/otorisasi/OtorisasiPutusanForm'
+import {
+  formatOtorisasiDt,
+  formatOtorisasiRp,
+  jenisOtorisasiLabel,
+} from '../components/otorisasi/otorisasiUi'
 import styles from './OtorisasiPendingDetailPage.module.css'
 
 const { Title, Text, Paragraph } = Typography
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return `Rp ${n.toLocaleString('id-ID')}`
-}
-
-function formatDt(iso: string | null | undefined) {
-  if (!iso) return '-'
-  try {
-    return new Date(iso).toLocaleString('id-ID')
-  } catch {
-    return iso
-  }
-}
-
-function jenisLabel(jenis: string) {
-  switch (jenis) {
-    case 'DROPPING_KREDIT':
-      return 'Dropping Kredit'
-    case 'OTOR_TRANSAKSI':
-      return 'Otorisasi Transaksi'
-    case 'OTOR_REVERSAL':
-      return 'Otorisasi Reversal'
-    case 'OTOR_PELUNASAN_DIPERCEPAT':
-      return 'Pelunasan Dipercepat'
-    default:
-      return jenis
-  }
-}
-
-function parseSnapshot(json: string | null | undefined): Record<string, unknown> | null {
-  if (!json) return null
-  try {
-    return JSON.parse(json) as Record<string, unknown>
-  } catch {
-    return null
-  }
-}
 
 export function OtorisasiPendingDetailPage() {
   const { id } = useParams()
@@ -116,7 +83,6 @@ export function OtorisasiPendingDetailPage() {
     )
   }
 
-  const snap = parseSnapshot(detail.snapshotRingkas)
   const currentStepIndex = detail.timeline.findIndex((s) => s.state === 'CURRENT')
   const stepsCurrent = currentStepIndex >= 0 ? currentStepIndex : detail.timeline.length - 1
 
@@ -147,86 +113,29 @@ export function OtorisasiPendingDetailPage() {
             </div>
 
             <Paragraph className={styles.lead}>
-              Permintaan <Text strong>{jenisLabel(detail.jenis)}</Text>
+              Permintaan <Text strong>{jenisOtorisasiLabel(detail.jenis)}</Text>
               {detail.debtorNama ? (
                 <>
                   {' '}
                   untuk debitur <Text strong>{detail.debtorNama}</Text>
                 </>
               ) : null}
-              {detail.plafon != null ? <> · plafon {formatRp(detail.plafon)}</> : null}. Diajukan oleh{' '}
-              <Text strong>{detail.pengajuNama ?? '-'}</Text> pada {formatDt(detail.createdAt)}.
+              {detail.plafon != null ? <> · plafon {formatOtorisasiRp(detail.plafon)}</> : null}.
+              Diajukan oleh <Text strong>{detail.pengajuNama ?? '-'}</Text> pada{' '}
+              {formatOtorisasiDt(detail.createdAt)}.
             </Paragraph>
 
-            <div className={styles.section}>
-              <Text strong>Informasi Transaksi</Text>
-              <div className={styles.kvGrid}>
-                <div>
-                  <Text type="secondary">Jenis</Text>
-                  <div>{jenisLabel(detail.jenis)}</div>
-                </div>
-                <div>
-                  <Text type="secondary">Jalur</Text>
-                  <div>{detail.jalur}</div>
-                </div>
-                <div>
-                  <Text type="secondary">No. Referensi</Text>
-                  <div>{detail.noReferensiInternal ?? '-'}</div>
-                </div>
-                <div>
-                  <Text type="secondary">Status kredit</Text>
-                  <div>{detail.loanStatus ?? '-'}</div>
-                </div>
-                <div>
-                  <Text type="secondary">Pengaju</Text>
-                  <div>{detail.pengajuNama ?? '-'}</div>
-                </div>
-                <div>
-                  <Text type="secondary">Assignee (tukang otor)</Text>
-                  <div>{detail.assigneeNama ?? '-'}</div>
-                </div>
-                {detail.tenorBulan != null && (
-                  <div>
-                    <Text type="secondary">Tenor</Text>
-                    <div>{detail.tenorBulan} bulan</div>
-                  </div>
-                )}
-                {detail.sukuBungaFlat != null && (
-                  <div>
-                    <Text type="secondary">Bunga flat</Text>
-                    <div>{detail.sukuBungaFlat}% p.a.</div>
-                  </div>
-                )}
-                {detail.plafon != null && (
-                  <div>
-                    <Text type="secondary">Plafon</Text>
-                    <div>{formatRp(detail.plafon)}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {detail.jenis === 'DROPPING_KREDIT' && detail.loanContractId != null && (
-              <div className={styles.section}>
-                <Space>
-                  <Button onClick={() => setPreviewOpen(true)}>Lihat Preview Jadwal</Button>
-                </Space>
-              </div>
-            )}
-
-            {snap && (
-              <div className={styles.section}>
-                <Text strong>Ringkasan Snapshot</Text>
-                <pre className={styles.snapshot}>{JSON.stringify(snap, null, 2)}</pre>
-              </div>
-            )}
-
-            {!snap && detail.snapshotRingkas && (
-              <div className={styles.section}>
-                <Text strong>Snapshot</Text>
-                <Paragraph type="secondary">{detail.snapshotRingkas}</Paragraph>
-              </div>
-            )}
+            {/* Jurnal mode mengikuti API (PREVIEW untuk MENUNGGU; ACTUAL/NONE jika sudah diputus). */}
+            <OtorisasiDetailSections
+              detail={detail}
+              transaksiExtra={
+                detail.jenis === 'DROPPING_KREDIT' && detail.loanContractId != null ? (
+                  <Button size="small" onClick={() => setPreviewOpen(true)}>
+                    Lihat Preview Jadwal
+                  </Button>
+                ) : null
+              }
+            />
 
             <div className={styles.section}>
               <Text strong>Riwayat Proses</Text>
@@ -240,7 +149,7 @@ export function OtorisasiPendingDetailPage() {
                   description: (
                     <span>
                       {s.actorNama ? `${s.actorNama}` : ''}
-                      {s.at ? ` · ${formatDt(s.at)}` : ''}
+                      {s.at ? ` · ${formatOtorisasiDt(s.at)}` : ''}
                       {s.catatan ? ` — ${s.catatan}` : ''}
                       {s.state === 'WAITING' ? ' (belum)' : ''}
                     </span>
