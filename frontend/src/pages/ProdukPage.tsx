@@ -298,10 +298,11 @@ export function ProdukPage() {
           </Form.Item>
           <Form.Item
             name="sukuBungaFlatDefault"
-            label="Suku bunga flat default (% / bulan)"
+            label="Suku bunga flat default"
+            tooltip="% per tahun (p.a.)"
             extra="Boleh di-override saat drop kredit."
           >
-            <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+            <InputNumber min={0} step={0.01} style={{ width: '100%' }} addonAfter="% p.a." />
           </Form.Item>
           <Form.Item name="aktif" label="Aktif" valuePropName="checked" initialValue={true}>
             <Switch checkedChildren="Aktif" unCheckedChildren="Nonaktif" />
