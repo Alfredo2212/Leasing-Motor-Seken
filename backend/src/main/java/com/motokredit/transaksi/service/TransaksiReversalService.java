@@ -238,8 +238,14 @@ public class TransaksiReversalService {
           "Reversal sudah diproses (status: " + pending.getStatus() + ").");
     }
 
+    // Abaikan pending ini sendiri saat cek blocking — jika tidak, MENUNGGU_OTOR
+    // milik request yang sedang di-Setuju akan menolak dirinya sendiri (jalur REMOTE).
     SourceCtx src =
-        resolveSource(pending.getSourceKodeTransaksi(), pending.getUserPengajuId(), true);
+        resolveSource(
+            pending.getSourceKodeTransaksi(),
+            pending.getUserPengajuId(),
+            true,
+            pending.getId());
     return applyPosted(
         src, pending.getUserPengajuId(), pending.getAlasan(), req.getId(), pending);
   }
@@ -347,6 +353,10 @@ public class TransaksiReversalService {
             + src.kodeTransaksi()
             + ")";
     if (ledgerMulti) {
+      if (src.lines() == null || src.lines().isEmpty()) {
+        throw new ApiException(
+            HttpStatus.CONFLICT, "Baris Ledger Lokal sumber kosong; tidak bisa mirror jurnal.");
+      }
       List<JurnalService.MultiLineSpec> reverseLines = new ArrayList<>();
       for (SourceLine line : src.lines()) {
         reverseLines.add(
@@ -539,6 +549,15 @@ public class TransaksiReversalService {
    *     context untuk lookup
    */
   private SourceCtx resolveSource(String kodeRaw, Long loginUserId, boolean requireEligible) {
+    return resolveSource(kodeRaw, loginUserId, requireEligible, null);
+  }
+
+  /**
+   * @param ignoreReversalId jika non-null, abaikan id ini saat cek blocking (pending otor yang
+   *     sedang di-Setuju)
+   */
+  private SourceCtx resolveSource(
+      String kodeRaw, Long loginUserId, boolean requireEligible, Long ignoreReversalId) {
     var parsed = TransaksiTxnKodeHelper.parse(kodeRaw);
     String kode = parsed.full();
 
@@ -568,7 +587,7 @@ public class TransaksiReversalService {
       reason = "Reversal hanya untuk transaksi tanggal sistem hari ini.";
     } else if (found.kodeTransaksi() == null || found.kodeTransaksi().isBlank()) {
       reason = "Transaksi tidak punya kode; tidak dapat di-reversal.";
-    } else if (hasBlockingReversal(found.sourceTable(), found.sourceId())) {
+    } else if (hasBlockingReversal(found.sourceTable(), found.sourceId(), ignoreReversalId)) {
       reason = "Transaksi ini sudah di-reversal atau masih menunggu otorisasi reversal.";
     } else if (TransaksiReversal.SRC_LEDGER_LOKAL.equals(found.sourceTable())) {
       if (found.lines() == null || found.lines().isEmpty()) {
@@ -576,6 +595,9 @@ public class TransaksiReversalService {
       } else if (!hasDebetAndKredit(found.lines())) {
         reason =
             "Baris Ledger Lokal sumber harus punya Debet dan Kredit; tidak bisa mirror jurnal.";
+      } else if (!linesBalanced(found.lines())) {
+        reason =
+            "Baris Ledger Lokal sumber tidak seimbang (Σ Debet ≠ Σ Kredit); tidak bisa mirror jurnal.";
       }
     } else if (found.coaDebitId() == null || found.coaCreditId() == null) {
       reason = "Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.";
@@ -640,9 +662,32 @@ public class TransaksiReversalService {
     return hasD && hasC;
   }
 
-  private boolean hasBlockingReversal(String sourceTable, Long sourceId) {
-    return reversalRepository.existsBySourceTableAndSourceIdAndStatusIn(
-        sourceTable, sourceId, BLOCKING_REV_STATUS);
+  private static boolean linesBalanced(List<SourceLine> lines) {
+    BigDecimal sumD = BigDecimal.ZERO;
+    BigDecimal sumC = BigDecimal.ZERO;
+    for (SourceLine line : lines) {
+      if (line.nominal() == null || line.nominal().compareTo(BigDecimal.ZERO) <= 0) {
+        return false;
+      }
+      if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(line.side())) {
+        sumD = sumD.add(line.nominal());
+      } else if (TransaksiLedgerLokalLine.SIDE_KREDIT.equals(line.side())) {
+        sumC = sumC.add(line.nominal());
+      } else {
+        return false;
+      }
+    }
+    return sumD.compareTo(BigDecimal.ZERO) > 0 && sumD.compareTo(sumC) == 0;
+  }
+
+  private boolean hasBlockingReversal(
+      String sourceTable, Long sourceId, Long ignoreReversalId) {
+    if (ignoreReversalId == null) {
+      return reversalRepository.existsBySourceTableAndSourceIdAndStatusIn(
+          sourceTable, sourceId, BLOCKING_REV_STATUS);
+    }
+    return reversalRepository.existsBySourceTableAndSourceIdAndStatusInAndIdNot(
+        sourceTable, sourceId, BLOCKING_REV_STATUS, ignoreReversalId);
   }
 
   private TransaksiReversalLookupResponse toLookup(SourceCtx src) {

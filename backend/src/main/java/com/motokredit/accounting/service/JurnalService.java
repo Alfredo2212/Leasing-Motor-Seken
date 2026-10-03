@@ -214,6 +214,10 @@ public class JurnalService {
     if (lines == null || lines.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MULTI_EMPTY);
     }
+    if (lines.size() > Short.MAX_VALUE) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Jumlah baris jurnal melebihi batas yang diizinkan.");
+    }
     if (businessDate == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tanggal bisnis jurnal wajib.");
     }

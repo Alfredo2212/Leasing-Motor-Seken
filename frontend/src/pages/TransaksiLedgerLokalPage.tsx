@@ -56,14 +56,19 @@ function emptyLine(): LineForm {
 }
 
 function money(n: number): number {
+  // Samakan dengan BE: HALF_UP scale 2 per nilai, lalu jumlah (hindari Klop palsu).
   return Math.round((n + Number.EPSILON) * 100) / 100
 }
 
 function sumNominal(rows: LineForm[] | undefined): number {
   if (!rows?.length) return 0
-  return money(
-    rows.reduce((acc, r) => acc + (typeof r?.nominal === 'number' && r.nominal > 0 ? r.nominal : 0), 0),
-  )
+  let total = 0
+  for (const r of rows) {
+    if (typeof r?.nominal === 'number' && Number.isFinite(r.nominal) && r.nominal > 0) {
+      total = money(total + money(r.nominal))
+    }
+  }
+  return total
 }
 
 function countSide(lines: TransaksiLedgerLokalLine[] | undefined, side: 'D' | 'C'): number {
@@ -99,7 +104,8 @@ function rowsComplete(rows: LineForm[] | undefined): boolean {
     (r) =>
       r.coaId != null &&
       typeof r.nominal === 'number' &&
-      r.nominal > 0 &&
+      Number.isFinite(r.nominal) &&
+      money(r.nominal) > 0 &&
       typeof r.keterangan === 'string' &&
       r.keterangan.trim().length > 0,
   )
@@ -109,13 +115,13 @@ function toLinesPayload(values: FormValues): PendingPayload['lines'] {
   const debet = (values.debet ?? []).map((r) => ({
     side: 'D' as const,
     coaId: r.coaId as number,
-    nominal: r.nominal as number,
+    nominal: money(r.nominal as number),
     keterangan: (r.keterangan as string).trim(),
   }))
   const kredit = (values.kredit ?? []).map((r) => ({
     side: 'C' as const,
     coaId: r.coaId as number,
-    nominal: r.nominal as number,
+    nominal: money(r.nominal as number),
     keterangan: (r.keterangan as string).trim(),
   }))
   return [...debet, ...kredit]
@@ -307,6 +313,7 @@ export function TransaksiLedgerLokalPage() {
                     style={{ width: '100%' }}
                     min={0.01}
                     step={1000}
+                    precision={2}
                     placeholder="Nominal"
                   />
                 </Form.Item>

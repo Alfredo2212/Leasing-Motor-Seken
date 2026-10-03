@@ -269,9 +269,15 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Minimal satu baris Debet dan satu baris Kredit.");
     }
+    if (raw.size() > Short.MAX_VALUE) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Jumlah baris jurnal melebihi batas yang diizinkan.");
+    }
     List<NormalizedLine> out = new ArrayList<>();
     BigDecimal sumDebet = BigDecimal.ZERO;
     BigDecimal sumKredit = BigDecimal.ZERO;
+    int countDebet = 0;
+    int countKredit = 0;
     int idx = 0;
     for (LedgerLokalLineRequest r : raw) {
       idx++;
@@ -289,6 +295,10 @@ public class TransaksiLedgerLokalService {
         throw new ApiException(
             HttpStatus.BAD_REQUEST, "Keterangan baris ke-" + idx + " wajib diisi.");
       }
+      if (ket.length() > 1000) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Keterangan baris ke-" + idx + " maksimal 1000 karakter.");
+      }
       BigDecimal nominal = normalizeNominal(r.nominal());
       String label =
           TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)
@@ -298,9 +308,15 @@ public class TransaksiLedgerLokalService {
       out.add(new NormalizedLine(side, coaId, nominal, ket));
       if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)) {
         sumDebet = sumDebet.add(nominal);
+        countDebet++;
       } else {
         sumKredit = sumKredit.add(nominal);
+        countKredit++;
       }
+    }
+    if (countDebet == 0 || countKredit == 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Minimal satu baris Debet dan satu baris Kredit.");
     }
     if (sumDebet.compareTo(BigDecimal.ZERO) <= 0
         || sumKredit.compareTo(BigDecimal.ZERO) <= 0
