@@ -87,7 +87,7 @@ function needsOtor(limit: number | null | undefined, nominal: number): boolean {
 
 function balanceStatus(sumD: number, sumK: number): { label: string; klop: boolean } {
   if (sumD > 0 && sumK > 0 && sumD === sumK) {
-    return { label: 'Klop', klop: true }
+    return { label: 'Balance!', klop: true }
   }
   if (sumD < sumK) {
     return { label: `Debet kurang ${formatRp(money(sumK - sumD))}`, klop: false }
