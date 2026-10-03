@@ -15,9 +15,7 @@ import { getDashboardStats, type DashboardStatBlock } from '../api/dashboardStat
 import {
   getCalendarMeta,
   getCalendarNotes,
-  getStickyNote,
   saveCalendarNote,
-  saveStickyNote,
   type CalendarMeta,
 } from '../api/notes'
 import { useAuth } from '../auth/AuthContext'
@@ -65,10 +63,6 @@ export function DashboardPage() {
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
 
-  const [stickyContent, setStickyContent] = useState('')
-  const [stickySaving, setStickySaving] = useState(false)
-  const [stickyLoaded, setStickyLoaded] = useState(false)
-
   const [calendarPanel, setCalendarPanel] = useState<Dayjs>(() => dayjs())
   const [selectedDate, setSelectedDate] = useState<Dayjs>(() => dayjs())
   const [dayNoteContent, setDayNoteContent] = useState('')
@@ -105,26 +99,6 @@ export function DashboardPage() {
       departemen: user.departemen ?? undefined,
     })
   }, [user, form])
-
-  useEffect(() => {
-    if (!user) return
-    let cancelled = false
-    ;(async () => {
-      try {
-        const sticky = await getStickyNote()
-        if (cancelled) return
-        setStickyContent(sticky.content)
-        setStickyLoaded(true)
-      } catch (err) {
-        if (!cancelled) {
-          message.error(err instanceof Error ? err.message : 'Gagal memuat catatan tempel')
-        }
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [user])
 
   useEffect(() => {
     if (!user) return
@@ -248,19 +222,6 @@ export function DashboardPage() {
       message.error(err instanceof Error ? err.message : 'Gagal mengunggah foto profil')
     } finally {
       setUploading(false)
-    }
-  }
-
-  const onSaveSticky = async () => {
-    setStickySaving(true)
-    try {
-      const result = await saveStickyNote(stickyContent)
-      setStickyContent(result.data.content)
-      message.success(result.message)
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal menyimpan catatan tempel')
-    } finally {
-      setStickySaving(false)
     }
   }
 
@@ -430,7 +391,7 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Slot B — Phase 2: sticky note + calendar + day note */}
+      {/* Slot B — calendar + day note */}
       <section className={styles.notesSection} data-dashboard-slot="B" aria-label="Catatan pribadi">
         <header className={styles.sectionHead}>
           <h3>Catatan Pribadi</h3>
@@ -438,26 +399,6 @@ export function DashboardPage() {
         </header>
 
         <div className={styles.notesGrid}>
-          <div className={styles.stickyCard}>
-            <div className={styles.stickyHead}>
-              <h4>Catatan Tempel</h4>
-              <span>{stickyLoaded ? 'Privat' : 'Memuat…'}</span>
-            </div>
-            <Input.TextArea
-              className={styles.stickyInput}
-              value={stickyContent}
-              onChange={(e) => setStickyContent(e.target.value)}
-              placeholder="Tulis catatan cepat di sini…"
-              autoSize={{ minRows: 8, maxRows: 14 }}
-              maxLength={20000}
-            />
-            <div className={styles.notesActions}>
-              <Button type="primary" loading={stickySaving} onClick={() => void onSaveSticky()}>
-                Simpan catatan
-              </Button>
-            </div>
-          </div>
-
           <div className={styles.calendarCard}>
             <div className={styles.calendarLegend}>
               <span>

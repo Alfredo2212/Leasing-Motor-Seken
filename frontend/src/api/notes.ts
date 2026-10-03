@@ -1,10 +1,5 @@
 import { readJsonOrThrow } from './http'
 
-export type StickyNote = {
-  content: string
-  updatedAt: string | null
-}
-
 export type CalendarNoteItem = {
   date: string
   content: string
@@ -15,40 +10,6 @@ export type CalendarMeta = {
   liburFixDays: number[]
   liburTambahan: string[]
   hariMasukOverride: string[]
-}
-
-export async function getStickyNote(): Promise<StickyNote> {
-  const response = await fetch('/api/me/notes/sticky', {
-    method: 'GET',
-    credentials: 'include',
-  })
-  const body = await readJsonOrThrow<StickyNote>(response, 'Gagal memuat catatan tempel')
-  return {
-    content: typeof body.content === 'string' ? body.content : '',
-    updatedAt: body.updatedAt ?? null,
-  }
-}
-
-export async function saveStickyNote(
-  content: string,
-): Promise<{ message: string; data: StickyNote }> {
-  const response = await fetch('/api/me/notes/sticky', {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content }),
-  })
-  const body = await readJsonOrThrow<{ message?: string; data?: StickyNote }>(
-    response,
-    'Gagal menyimpan catatan tempel',
-  )
-  return {
-    message: body.message ?? 'Catatan tempel disimpan',
-    data: {
-      content: body.data?.content ?? content,
-      updatedAt: body.data?.updatedAt ?? null,
-    },
-  }
 }
 
 export async function getCalendarNotes(

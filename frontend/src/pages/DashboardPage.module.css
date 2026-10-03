@@ -182,12 +182,11 @@
 
 .notesGrid {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) minmax(260px, 1.1fr) minmax(200px, 1fr);
+  grid-template-columns: minmax(260px, 1.1fr) minmax(240px, 1fr);
   gap: 16px;
   align-items: start;
 }
 
-.stickyCard,
 .calendarCard,
 .dayNoteCard {
   border: 1px solid var(--mk-border);
@@ -197,12 +196,6 @@
   background: #fafbfc;
 }
 
-.stickyCard {
-  background: linear-gradient(165deg, #fffbeb 0%, #fef3c7 100%);
-  border-color: #f5e6a8;
-}
-
-.stickyHead,
 .dayNoteHead {
   display: flex;
   flex-direction: column;
@@ -210,7 +203,6 @@
   margin-bottom: 10px;
 }
 
-.stickyHead h4,
 .dayNoteHead h4 {
   margin: 0;
   font-size: 13px;
@@ -218,14 +210,12 @@
   color: var(--mk-text);
 }
 
-.stickyHead span,
 .dayNoteDate {
   font-size: 11px;
   color: var(--mk-text-secondary);
   text-transform: capitalize;
 }
 
-.stickyInput,
 .dayNoteCard :global(textarea.ant-input) {
   background: rgba(255, 255, 255, 0.72) !important;
 }
@@ -297,23 +287,9 @@
   background: var(--mk-primary, #1967d2);
 }
 
-@media (max-width: 1100px) {
-  .notesGrid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .stickyCard {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 720px) {
   .notesGrid {
     grid-template-columns: 1fr;
-  }
-
-  .stickyCard {
-    grid-column: auto;
   }
 }
 

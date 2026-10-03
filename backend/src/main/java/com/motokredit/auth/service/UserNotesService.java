@@ -1,12 +1,9 @@
 package com.motokredit.auth.service;
 
 import com.motokredit.auth.domain.UserCalendarNote;
-import com.motokredit.auth.domain.UserStickyNote;
 import com.motokredit.auth.repo.UserCalendarNoteRepository;
-import com.motokredit.auth.repo.UserStickyNoteRepository;
 import com.motokredit.auth.web.dto.CalendarNoteItemResponse;
 import com.motokredit.auth.web.dto.CalendarNotesResponse;
-import com.motokredit.auth.web.dto.StickyNoteResponse;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.parameter.service.ParameterService;
 import com.motokredit.master.parameter.web.dto.HariLiburResponse;
@@ -19,34 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserNotesService {
 
-  private final UserStickyNoteRepository stickyNoteRepository;
   private final UserCalendarNoteRepository calendarNoteRepository;
   private final ParameterService parameterService;
 
   public UserNotesService(
-      UserStickyNoteRepository stickyNoteRepository,
-      UserCalendarNoteRepository calendarNoteRepository,
-      ParameterService parameterService) {
-    this.stickyNoteRepository = stickyNoteRepository;
+      UserCalendarNoteRepository calendarNoteRepository, ParameterService parameterService) {
     this.calendarNoteRepository = calendarNoteRepository;
     this.parameterService = parameterService;
-  }
-
-  @Transactional(readOnly = true)
-  public StickyNoteResponse getSticky(Long userId) {
-    return stickyNoteRepository
-        .findById(userId)
-        .map(this::toStickyResponse)
-        .orElse(new StickyNoteResponse("", null));
-  }
-
-  @Transactional
-  public StickyNoteResponse upsertSticky(Long userId, String content) {
-    String normalized = normalizeContent(content);
-    UserStickyNote note = stickyNoteRepository.findById(userId).orElseGet(() -> new UserStickyNote(userId));
-    note.setContent(normalized);
-    note.touchUpdatedAt();
-    return toStickyResponse(stickyNoteRepository.save(note));
   }
 
   @Transactional(readOnly = true)
@@ -97,10 +73,6 @@ public class UserNotesService {
   @Transactional(readOnly = true)
   public HariLiburResponse getCalendarMeta() {
     return parameterService.getHariLibur();
-  }
-
-  private StickyNoteResponse toStickyResponse(UserStickyNote note) {
-    return new StickyNoteResponse(note.getContent(), note.getUpdatedAt());
   }
 
   private CalendarNoteItemResponse toCalendarItem(UserCalendarNote note) {

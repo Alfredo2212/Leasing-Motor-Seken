@@ -4,12 +4,8 @@ import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.service.UserNotesService;
 import com.motokredit.auth.web.dto.CalendarNoteItemResponse;
 import com.motokredit.auth.web.dto.CalendarNoteMutationResponse;
-import com.motokredit.auth.web.dto.CalendarNotesResponse;
 import com.motokredit.auth.web.dto.MessageResponse;
-import com.motokredit.auth.web.dto.StickyNoteMutationResponse;
-import com.motokredit.auth.web.dto.StickyNoteResponse;
 import com.motokredit.auth.web.dto.UpdateCalendarNoteRequest;
-import com.motokredit.auth.web.dto.UpdateStickyNoteRequest;
 import com.motokredit.master.parameter.web.dto.HariLiburResponse;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -34,27 +30,6 @@ public class MeNotesController {
 
   public MeNotesController(UserNotesService userNotesService) {
     this.userNotesService = userNotesService;
-  }
-
-  @GetMapping("/notes/sticky")
-  public ResponseEntity<?> getSticky(@AuthenticationPrincipal AppUserDetails principal) {
-    Long userId = requireUserId(principal);
-    if (userId == null) {
-      return unauthorized();
-    }
-    return ResponseEntity.ok(userNotesService.getSticky(userId));
-  }
-
-  @PutMapping("/notes/sticky")
-  public ResponseEntity<?> putSticky(
-      @AuthenticationPrincipal AppUserDetails principal,
-      @Valid @RequestBody UpdateStickyNoteRequest request) {
-    Long userId = requireUserId(principal);
-    if (userId == null) {
-      return unauthorized();
-    }
-    StickyNoteResponse data = userNotesService.upsertSticky(userId, request.content());
-    return ResponseEntity.ok(new StickyNoteMutationResponse("Catatan tempel disimpan", data));
   }
 
   @GetMapping("/notes/calendar")
