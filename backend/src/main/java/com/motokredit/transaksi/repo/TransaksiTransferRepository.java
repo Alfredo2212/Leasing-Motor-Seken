@@ -14,6 +14,8 @@ public interface TransaksiTransferRepository extends JpaRepository<TransaksiTran
 
   Optional<TransaksiTransfer> findByKodeTransaksi(String kodeTransaksi);
 
+  Optional<TransaksiTransfer> findByOtorisasiRequestId(Long otorisasiRequestId);
+
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
   @Query(

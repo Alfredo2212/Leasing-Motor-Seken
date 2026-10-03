@@ -13,6 +13,8 @@ public interface TransaksiExpenseRepository extends JpaRepository<TransaksiExpen
 
   Optional<TransaksiExpense> findByKodeTransaksi(String kodeTransaksi);
 
+  Optional<TransaksiExpense> findByOtorisasiRequestId(Long otorisasiRequestId);
+
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
   List<TransaksiExpense> findByLoanContractIdOrderByCreatedAtDesc(Long loanContractId);

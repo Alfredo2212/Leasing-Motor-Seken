@@ -20,4 +20,9 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
 
   Optional<JournalEntry> findFirstBySourceTypeAndSourceIdOrderByIdAsc(
       String sourceType, Long sourceId);
+
+  List<JournalEntry> findBySourceTypeAndSourceIdOrderByIdAsc(String sourceType, Long sourceId);
+
+  List<JournalEntry> findBySourceTypeAndSourceIdInOrderByIdAsc(
+      String sourceType, Collection<Long> sourceIds);
 }

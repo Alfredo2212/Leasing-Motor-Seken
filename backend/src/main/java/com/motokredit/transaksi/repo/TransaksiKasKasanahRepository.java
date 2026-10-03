@@ -13,6 +13,8 @@ public interface TransaksiKasKasanahRepository extends JpaRepository<TransaksiKa
 
   Optional<TransaksiKasKasanah> findByKodeTransaksi(String kodeTransaksi);
 
+  Optional<TransaksiKasKasanah> findByOtorisasiRequestId(Long otorisasiRequestId);
+
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
   List<TransaksiKasKasanah> findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(

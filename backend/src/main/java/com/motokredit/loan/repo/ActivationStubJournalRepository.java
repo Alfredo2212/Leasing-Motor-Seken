@@ -9,5 +9,7 @@ public interface ActivationStubJournalRepository
 
   List<ActivationStubJournal> findByLoanContractIdOrderByIdAsc(Long loanContractId);
 
+  List<ActivationStubJournal> findByOtorisasiRequestIdOrderByIdAsc(Long otorisasiRequestId);
+
   long countByLoanContractIdAndJenis(Long loanContractId, String jenis);
 }

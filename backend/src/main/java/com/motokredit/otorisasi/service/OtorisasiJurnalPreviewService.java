@@ -37,8 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
  * assertCanView detail dipakai ulang tanpa duplikasi. Soft-fail: gagal bangun preview → {@code
  * available=false} + pesan Indonesia; HTTP detail tetap 200.
  *
- * <p>Phase 1: hanya mode {@code PREVIEW} untuk MENUNGGU. Mode {@code ACTUAL} (inbox/outbox) →
- * Phase 2.
+ * <p>MENUNGGU → mode {@code PREVIEW} (dry-run). Status lain → {@link
+ * OtorisasiJurnalActualService} ({@code ACTUAL} jika DISETUJUI + jurnal ada, selainnya {@code
+ * NONE}).
  */
 @Service
 public class OtorisasiJurnalPreviewService {
@@ -53,6 +54,7 @@ public class OtorisasiJurnalPreviewService {
   private final TransaksiLedgerLokalService ledgerLokalService;
   private final TransaksiReversalService reversalService;
   private final TransaksiPelunasanService pelunasanService;
+  private final OtorisasiJurnalActualService jurnalActualService;
   private final ObjectMapper objectMapper;
 
   public OtorisasiJurnalPreviewService(
@@ -66,6 +68,7 @@ public class OtorisasiJurnalPreviewService {
       TransaksiLedgerLokalService ledgerLokalService,
       TransaksiReversalService reversalService,
       TransaksiPelunasanService pelunasanService,
+      OtorisasiJurnalActualService jurnalActualService,
       ObjectMapper objectMapper) {
     this.droppingAktivasiService = droppingAktivasiService;
     this.setoranService = setoranService;
@@ -77,6 +80,7 @@ public class OtorisasiJurnalPreviewService {
     this.ledgerLokalService = ledgerLokalService;
     this.reversalService = reversalService;
     this.pelunasanService = pelunasanService;
+    this.jurnalActualService = jurnalActualService;
     this.objectMapper = objectMapper;
   }
 
@@ -86,9 +90,7 @@ public class OtorisasiJurnalPreviewService {
       return OtorisasiJurnalBlockResponse.none("Request otorisasi tidak valid.");
     }
     if (!OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
-      // Phase 2: isi ACTUAL untuk DISETUJUI dari journal_entries.
-      return OtorisasiJurnalBlockResponse.none(
-          "Preview jurnal hanya tersedia untuk permintaan yang masih menunggu.");
+      return jurnalActualService.buildForDetail(req);
     }
     try {
       List<JurnalPreviewHelper.PreviewLine> drafts = buildPreviewLines(req);

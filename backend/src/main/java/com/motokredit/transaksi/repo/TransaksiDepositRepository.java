@@ -13,6 +13,8 @@ public interface TransaksiDepositRepository extends JpaRepository<TransaksiDepos
 
   Optional<TransaksiDeposit> findByKodeTransaksi(String kodeTransaksi);
 
+  Optional<TransaksiDeposit> findByOtorisasiRequestId(Long otorisasiRequestId);
+
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
   List<TransaksiDeposit> findByLoanContractIdOrderByCreatedAtDesc(Long loanContractId);

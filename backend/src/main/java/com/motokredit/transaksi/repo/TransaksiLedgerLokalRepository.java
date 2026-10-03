@@ -13,6 +13,8 @@ public interface TransaksiLedgerLokalRepository extends JpaRepository<TransaksiL
 
   Optional<TransaksiLedgerLokal> findByKodeTransaksi(String kodeTransaksi);
 
+  Optional<TransaksiLedgerLokal> findByOtorisasiRequestId(Long otorisasiRequestId);
+
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
   List<TransaksiLedgerLokal> findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(

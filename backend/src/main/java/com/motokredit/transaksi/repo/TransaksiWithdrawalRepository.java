@@ -12,6 +12,8 @@ public interface TransaksiWithdrawalRepository extends JpaRepository<TransaksiWi
 
   Optional<TransaksiWithdrawal> findByKodeTransaksi(String kodeTransaksi);
 
+  Optional<TransaksiWithdrawal> findByOtorisasiRequestId(Long otorisasiRequestId);
+
   boolean existsByKodeTransaksi(String kodeTransaksi);
 
   List<TransaksiWithdrawal> findByLoanContractIdOrderByCreatedAtDesc(Long loanContractId);

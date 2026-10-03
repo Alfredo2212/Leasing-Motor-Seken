@@ -29,6 +29,10 @@ public record OtorisasiJurnalBlockResponse(
     return new OtorisasiJurnalBlockResponse(MODE_PREVIEW, false, message, List.of());
   }
 
+  public static OtorisasiJurnalBlockResponse actual(List<OtorisasiJurnalLineResponse> lines) {
+    return new OtorisasiJurnalBlockResponse(MODE_ACTUAL, true, null, lines == null ? List.of() : lines);
+  }
+
   public static OtorisasiJurnalBlockResponse none(String message) {
     return new OtorisasiJurnalBlockResponse(MODE_NONE, false, message, List.of());
   }
