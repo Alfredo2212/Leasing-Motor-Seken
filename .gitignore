@@ -42,9 +42,14 @@ temp/
 # Docker
 docker-data/
 
-# Upload lokal (foto nasabah, dll.)
+# Upload lokal (foto nasabah, dll.) + cache transform wilayah
 data/uploads/
-data/
+data/**
+!data/wilayah/
+!data/wilayah/README.md
+
+# Derived uncompressed CSV regenerable from .gz (commit .gz only)
+backend/src/main/resources/wilayah/wilayah_master.csv
 
 # OS
 Thumbs.db
