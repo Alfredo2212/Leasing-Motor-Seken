@@ -10,9 +10,9 @@ import styles from './OtorisasiAssigneeModal.module.css'
 const { Text } = Typography
 
 /**
- * @deprecated Prefer {@link OtorisasiDetailSections} (Phase 3+). Kept as thin consumer of
- * shared KV helpers until Phase 4–6 migrate popup / pending / history call sites.
- * Read-only transaction summary for assignee popup (blueprint §0 11i / §12.6 D).
+ * @deprecated Prefer {@link OtorisasiDetailSections}. Popup already migrated (Phase 4);
+ * kept until Phase 5–6 migrate pending / history call sites.
+ * Read-only transaction summary (blueprint §0 11i / §12.6 D).
  */
 export function OtorisasiTransactionReadonly({ detail }: { detail: OtorisasiDetail }) {
   const snap = parseOtorisasiSnapshot(detail.snapshotRingkas)

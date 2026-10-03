@@ -1,8 +1,8 @@
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { App, Button, Modal, Space, Spin, Tag, Typography } from 'antd'
 import type { OtorisasiDetail, OtorisasiListItem, OtorisasiMutation } from '../../api/otorisasi'
+import { OtorisasiDetailSections } from './OtorisasiDetailSections'
 import { OtorisasiPutusanForm, type PutusanAksi } from './OtorisasiPutusanForm'
-import { OtorisasiTransactionReadonly } from './OtorisasiTransactionReadonly'
 import { formatOtorisasiDt, formatOtorisasiRp, jenisOtorisasiLabel } from './otorisasiUi'
 import styles from './OtorisasiAssigneeModal.module.css'
 
@@ -68,7 +68,7 @@ export function OtorisasiAssigneeModal({
       onCancel={onDismiss}
       footer={footer}
       destroyOnClose
-      width={560}
+      width={760}
       maskClosable={false}
       centered
       styles={{ body: { maxHeight: 'min(70vh, 640px)', overflowY: 'auto' } }}
@@ -157,15 +157,16 @@ function DetailView({
   return (
     <div className={styles.detailBody}>
       <div>
-        <Title level={5} style={{ margin: '0 0 4px' }}>
+        <Title level={5} style={{ margin: '0 0 2px' }}>
           {jenisOtorisasiLabel(detail.jenis)}
         </Title>
-        <Text type="secondary">
+        <Text type="secondary" style={{ fontSize: 12 }}>
           No. Request <Text code>#{detail.id}</Text> · <Tag color="processing">{detail.status}</Tag>
         </Text>
       </div>
 
-      <OtorisasiTransactionReadonly detail={detail} />
+      {/* MENUNGGU assignee: jurnal.mode=PREVIEW dari GET /api/otorisasi/{id} */}
+      <OtorisasiDetailSections detail={detail} />
 
       {detail.canPutus ? (
         <div className={styles.putusanPanel}>
