@@ -1,0 +1,42 @@
+/* ~70% of Ant Design default (~14px) — floor kept usable for dense COA labels */
+.select {
+  font-size: 10px;
+}
+
+.select :global(.ant-select-selection-item),
+.select :global(.ant-select-selection-placeholder) {
+  font-size: inherit;
+  line-height: 1.4;
+}
+
+.selectedLabel {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.popup {
+  font-size: 10px;
+}
+
+.popup :global(.ant-select-item) {
+  font-size: inherit;
+  line-height: 1.35;
+  min-height: auto;
+  padding-block: 5px;
+}
+
+.popup :global(.ant-select-item-option-content) {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.optionLabel {
+  display: block;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.35;
+}

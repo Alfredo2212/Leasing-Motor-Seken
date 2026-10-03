@@ -8,12 +8,12 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
   Table,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
+import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import {
   createPelunasan,
   previewPelunasan,
@@ -303,7 +303,7 @@ export function TransaksiPelunasanPage() {
             label="Tukang otor"
             rules={[{ required: true, message: 'Tukang otor wajib dipilih' }]}
           >
-            <Select
+            <LongLabelSelect
               placeholder="Pilih tukang otor"
               options={kandidat.map((k) => ({
                 value: k.userId,

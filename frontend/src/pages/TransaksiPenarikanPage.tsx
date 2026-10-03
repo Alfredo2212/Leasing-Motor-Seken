@@ -7,7 +7,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
   Table,
   Typography,
 } from 'antd'
@@ -24,6 +23,7 @@ import {
   type TransaksiRekeningLookup,
   type TransaksiWithdrawal,
 } from '../api/transaksi'
+import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 
 const { Title, Paragraph, Text } = Typography
@@ -428,7 +428,7 @@ export function TransaksiPenarikanPage() {
           }
           validateStatus={bankLoadError ? 'warning' : undefined}
         >
-          <Select
+          <LongLabelSelect
             allowClear
             showSearch
             optionFilterProp="label"
@@ -495,7 +495,7 @@ export function TransaksiPenarikanPage() {
             label="Tukang otor"
             rules={[{ required: true, message: 'Pilih assignee' }]}
           >
-            <Select
+            <LongLabelSelect
               options={kandidat.map((k) => ({
                 value: k.userId,
                 label: `${k.fullName} (${k.username})`,

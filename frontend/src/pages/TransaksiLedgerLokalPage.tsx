@@ -6,7 +6,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
   Space,
   Table,
   Typography,
@@ -16,6 +15,7 @@ import { PlusOutlined } from '@ant-design/icons'
 import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { listCoaLeaves, type CoaNode } from '../api/coa'
+import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import {
   createLedgerLokal,
   listLedgerLokalHistori,
@@ -295,7 +295,7 @@ export function TransaksiLedgerLokalPage() {
                   rules={[{ required: true, message: 'COA wajib dipilih' }]}
                   style={{ marginBottom: 0, flex: '1 1 220px', minWidth: 180 }}
                 >
-                  <Select
+                  <LongLabelSelect
                     showSearch
                     optionFilterProp="label"
                     options={leafOptions}
@@ -519,7 +519,7 @@ export function TransaksiLedgerLokalPage() {
             label="Tukang otor"
             rules={[{ required: true, message: 'Pilih assignee' }]}
           >
-            <Select
+            <LongLabelSelect
               options={kandidat.map((k) => ({
                 value: k.userId,
                 label: `${k.fullName} (${k.username})`,

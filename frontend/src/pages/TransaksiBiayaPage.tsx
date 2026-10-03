@@ -8,7 +8,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
   Table,
   Typography,
 } from 'antd'
@@ -26,6 +25,7 @@ import {
   type TransaksiExpense,
   type TransaksiRekeningLookup,
 } from '../api/transaksi'
+import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 
 const { Title, Paragraph, Text } = Typography
@@ -543,7 +543,7 @@ export function TransaksiBiayaPage() {
           }
           validateStatus={bankLoadError ? 'warning' : undefined}
         >
-          <Select
+          <LongLabelSelect
             allowClear
             showSearch
             optionFilterProp="label"
@@ -569,7 +569,7 @@ export function TransaksiBiayaPage() {
           rules={[{ required: true, message: 'COA sumber dana wajib dipilih' }]}
           extra="Leaf bebas kecuali Titipan, COA penempatan, Kas Kasanah, dan pohon Setoran Non Tunai."
         >
-          <Select
+          <LongLabelSelect
             showSearch
             optionFilterProp="label"
             options={sumberOptions}
@@ -640,7 +640,7 @@ export function TransaksiBiayaPage() {
             label="Tukang otor"
             rules={[{ required: true, message: 'Pilih assignee' }]}
           >
-            <Select
+            <LongLabelSelect
               options={kandidat.map((k) => ({
                 value: k.userId,
                 label: `${k.fullName} (${k.username})`,

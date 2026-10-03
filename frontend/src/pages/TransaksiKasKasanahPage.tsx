@@ -7,7 +7,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
   Space,
   Table,
   Typography,
@@ -22,6 +21,7 @@ import {
   listKasKasanahHistori,
   type TransaksiKasKasanah,
 } from '../api/transaksi'
+import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 
 const { Title, Paragraph } = Typography
@@ -351,7 +351,7 @@ export function TransaksiKasKasanahPage() {
             label="Tukang otor"
             rules={[{ required: true, message: 'Pilih assignee' }]}
           >
-            <Select
+            <LongLabelSelect
               options={kandidat.map((k) => ({
                 value: k.userId,
                 label: `${k.fullName} (${k.username})`,
