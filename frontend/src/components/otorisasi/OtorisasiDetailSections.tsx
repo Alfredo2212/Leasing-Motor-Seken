@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Alert, Collapse, Table, Tag } from 'antd'
+import { Alert, Collapse, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { OtorisasiDetail, OtorisasiJurnalBlock, OtorisasiJurnalLine } from '../../api/otorisasi'
 import { formatOtorisasiRp } from './otorisasiUi'
@@ -9,6 +9,22 @@ import {
   parseOtorisasiSnapshot,
 } from './otorisasiDetailKv'
 import styles from './OtorisasiDetailSections.module.css'
+
+const JOURNAL_TOOLTIP_MAX_WIDTH = 440
+
+/** 2–3 line clamp in cell; Tooltip shows full text (no native title). */
+function renderClampedText(value: string | null | undefined) {
+  const text = value?.trim()
+  if (!text) return '—'
+  return (
+    <Tooltip
+      title={<span style={{ whiteSpace: 'pre-wrap' }}>{text}</span>}
+      styles={{ root: { maxWidth: JOURNAL_TOOLTIP_MAX_WIDTH } }}
+    >
+      <span className={styles.clampText}>{text}</span>
+    </Tooltip>
+  )
+}
 
 export const OTORISASI_DETAIL_SECTION_KEYS = {
   transaksi: 'transaksi',
@@ -93,18 +109,19 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
     {
       title: 'Kode/No COA',
       dataIndex: 'coaKode',
-      width: 100,
+      width: 90,
       render: (v: string | null) => dash(v),
     },
     {
       title: 'Nama COA',
       dataIndex: 'coaNama',
-      ellipsis: true,
-      render: (v: string | null) => dash(v),
+      width: 140,
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
     {
       title: 'Debet',
-      width: 110,
+      width: 96,
       align: 'right',
       render: (_: unknown, row) => {
         if (row.debit != null && Number(row.debit) !== 0) return formatLineAmount(row.debit)
@@ -114,7 +131,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
     },
     {
       title: 'Kredit',
-      width: 110,
+      width: 96,
       align: 'right',
       render: (_: unknown, row) => {
         if (row.kredit != null && Number(row.kredit) !== 0) return formatLineAmount(row.kredit)
@@ -125,14 +142,16 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
     {
       title: 'Keterangan sistem',
       dataIndex: 'keteranganSistem',
-      ellipsis: true,
-      render: (v: string | null) => dash(v),
+      width: 180,
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
     {
       title: 'Keterangan user',
       dataIndex: 'keteranganUser',
-      ellipsis: true,
-      render: (v: string | null) => dash(v),
+      width: 180,
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
   ]
 
@@ -155,7 +174,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
           rowKey={(_, i) => String(i)}
           columns={columns}
           dataSource={lines}
-          scroll={{ x: 640 }}
+          scroll={{ x: 780 }}
         />
       </div>
     )
@@ -176,7 +195,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
             rowKey={(_, i) => `${key}-${i}`}
             columns={columns}
             dataSource={groupLines}
-            scroll={{ x: 640 }}
+            scroll={{ x: 780 }}
           />
         </div>
       ))}
