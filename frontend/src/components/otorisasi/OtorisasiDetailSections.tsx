@@ -1,0 +1,266 @@
+import { Alert, Collapse, Table, Tag } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import type { OtorisasiDetail, OtorisasiJurnalBlock, OtorisasiJurnalLine } from '../../api/otorisasi'
+import { formatOtorisasiRp } from './otorisasiUi'
+import {
+  buildOtorisasiPrimaryRows,
+  buildOtorisasiSnapshotExtras,
+  parseOtorisasiSnapshot,
+} from './otorisasiDetailKv'
+import styles from './OtorisasiDetailSections.module.css'
+
+export const OTORISASI_DETAIL_SECTION_KEYS = {
+  transaksi: 'transaksi',
+  jurnal: 'jurnal',
+  snapshot: 'snapshot',
+} as const
+
+export type OtorisasiDetailSectionKey =
+  (typeof OTORISASI_DETAIL_SECTION_KEYS)[keyof typeof OTORISASI_DETAIL_SECTION_KEYS]
+
+export type OtorisasiDetailSectionsProps = {
+  detail: OtorisasiDetail
+  /**
+   * Panel yang terbuka awal. Default: hanya Info Transaksi.
+   * Key: `transaksi` | `jurnal` | `snapshot`.
+   */
+  defaultActiveKeys?: OtorisasiDetailSectionKey[]
+  className?: string
+}
+
+function dash(v: string | null | undefined) {
+  const t = v?.trim()
+  return t ? t : '—'
+}
+
+function formatLineAmount(n: number | null | undefined) {
+  if (n == null || Number(n) === 0) return '—'
+  return formatOtorisasiRp(Number(n))
+}
+
+function journalSectionTitle(jurnal: OtorisasiJurnalBlock | null | undefined): string {
+  if (jurnal?.mode === 'PREVIEW') return 'Preview Jurnal'
+  return 'Jurnal'
+}
+
+function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefined }) {
+  if (!jurnal) {
+    return (
+      <Alert
+        type="info"
+        showIcon
+        message="Blok jurnal belum tersedia untuk request ini."
+      />
+    )
+  }
+
+  if (!jurnal.available) {
+    const isPreviewFail = jurnal.mode === 'PREVIEW'
+    return (
+      <Alert
+        type={isPreviewFail ? 'error' : 'info'}
+        showIcon
+        message={
+          jurnal.message?.trim() ||
+          (isPreviewFail
+            ? 'Preview jurnal tidak dapat dibuat.'
+            : 'Tidak ada jurnal ter-post untuk request ini.')
+        }
+      />
+    )
+  }
+
+  const lines = jurnal.lines ?? []
+  if (lines.length === 0) {
+    return (
+      <Alert
+        type="info"
+        showIcon
+        message={
+          jurnal.mode === 'PREVIEW'
+            ? 'Preview jurnal kosong (tidak ada baris).'
+            : 'Tidak ada jurnal ter-post untuk request ini.'
+        }
+      />
+    )
+  }
+
+  const columns: ColumnsType<OtorisasiJurnalLine> = [
+    {
+      title: 'Kode/No COA',
+      dataIndex: 'coaKode',
+      width: 100,
+      render: (v: string | null) => dash(v),
+    },
+    {
+      title: 'Nama COA',
+      dataIndex: 'coaNama',
+      ellipsis: true,
+      render: (v: string | null) => dash(v),
+    },
+    {
+      title: 'Debet',
+      width: 110,
+      align: 'right',
+      render: (_: unknown, row) => {
+        if (row.debit != null && Number(row.debit) !== 0) return formatLineAmount(row.debit)
+        if (row.side === 'D') return formatLineAmount(row.nominal)
+        return '—'
+      },
+    },
+    {
+      title: 'Kredit',
+      width: 110,
+      align: 'right',
+      render: (_: unknown, row) => {
+        if (row.kredit != null && Number(row.kredit) !== 0) return formatLineAmount(row.kredit)
+        if (row.side === 'C') return formatLineAmount(row.nominal)
+        return '—'
+      },
+    },
+    {
+      title: 'Keterangan sistem',
+      dataIndex: 'keteranganSistem',
+      ellipsis: true,
+      render: (v: string | null) => dash(v),
+    },
+    {
+      title: 'Keterangan user',
+      dataIndex: 'keteranganUser',
+      ellipsis: true,
+      render: (v: string | null) => dash(v),
+    },
+  ]
+
+  // Group by groupKey when pairs present (dropping: pencairan / PPKA / Pair1).
+  const groups = new Map<string, OtorisasiJurnalLine[]>()
+  for (const line of lines) {
+    const key = line.groupKey?.trim() || ''
+    const list = groups.get(key) ?? []
+    list.push(line)
+    groups.set(key, list)
+  }
+  const onlyAnonymous = groups.size === 1 && groups.has('')
+
+  if (onlyAnonymous) {
+    return (
+      <div className={styles.journalTable}>
+        <Table<OtorisasiJurnalLine>
+          size="small"
+          pagination={false}
+          rowKey={(_, i) => String(i)}
+          columns={columns}
+          dataSource={lines}
+          scroll={{ x: 640 }}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className={styles.journalTable}>
+      {[...groups.entries()].map(([key, groupLines], gi) => (
+        <div key={key || `g-${gi}`} style={{ marginBottom: gi < groups.size - 1 ? 10 : 0 }}>
+          {key ? (
+            <Tag className={styles.groupTag} color="default">
+              {key}
+            </Tag>
+          ) : null}
+          <Table<OtorisasiJurnalLine>
+            size="small"
+            pagination={false}
+            rowKey={(_, i) => `${key}-${i}`}
+            columns={columns}
+            dataSource={groupLines}
+            scroll={{ x: 640 }}
+          />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Shared readonly detail composition for otorisasi:
+ * Info Transaksi (open) · Preview Jurnal / Jurnal (closed) · Ringkasan Snapshot (closed).
+ * Putusan / cabut tetap di parent.
+ */
+export function OtorisasiDetailSections({
+  detail,
+  defaultActiveKeys = [OTORISASI_DETAIL_SECTION_KEYS.transaksi],
+  className,
+}: OtorisasiDetailSectionsProps) {
+  const snap = parseOtorisasiSnapshot(detail.snapshotRingkas)
+  const primary = buildOtorisasiPrimaryRows(detail, snap)
+  const extras = buildOtorisasiSnapshotExtras(detail, snap)
+  const jurnal = detail.jurnal
+  const jurnalTitle = journalSectionTitle(jurnal)
+
+  const items = [
+    {
+      key: OTORISASI_DETAIL_SECTION_KEYS.transaksi,
+      label: 'Info Transaksi',
+      children: (
+        <>
+          <p className={styles.hint}>
+            Data baca saja. Putusan tidak mengubah input transaksi di sini.
+          </p>
+          <div className={styles.kvGrid}>
+            {primary.map((row, i) => (
+              <div key={`tx-${row.label}-${i}`}>
+                <span className={styles.kvLabel}>{row.label}</span>
+                <div className={styles.kvValue}>{row.value}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      ),
+    },
+    {
+      key: OTORISASI_DETAIL_SECTION_KEYS.jurnal,
+      label: jurnalTitle,
+      children: <JournalPanel jurnal={jurnal} />,
+    },
+    {
+      key: OTORISASI_DETAIL_SECTION_KEYS.snapshot,
+      label: 'Ringkasan Snapshot',
+      children: (
+        <>
+          {extras.length > 0 ? (
+            <div className={styles.kvGrid}>
+              {extras.map((row, i) => (
+                <div key={`snap-${row.label}-${i}`}>
+                  <span className={styles.kvLabel}>{row.label}</span>
+                  <div className={styles.kvValue}>{row.value}</div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {!snap && detail.snapshotRingkas ? (
+            <>
+              {extras.length > 0 ? <div style={{ height: 8 }} /> : null}
+              <p className={styles.hint}>Snapshot tidak dapat diparse — menampilkan teks mentah.</p>
+              <pre className={styles.snapshotRaw}>{detail.snapshotRingkas}</pre>
+            </>
+          ) : null}
+
+          {extras.length === 0 && (snap || !detail.snapshotRingkas) ? (
+            <p className={styles.emptyNote}>Tidak ada ringkasan snapshot tambahan.</p>
+          ) : null}
+        </>
+      ),
+    },
+  ]
+
+  return (
+    <div className={[styles.root, className].filter(Boolean).join(' ')}>
+      <Collapse
+        size="small"
+        bordered={false}
+        defaultActiveKey={defaultActiveKeys}
+        items={items}
+      />
+    </div>
+  )
+}

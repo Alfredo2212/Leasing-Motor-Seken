@@ -24,6 +24,37 @@ export type OtorisasiListItem = {
   decidedAt: string | null
 }
 
+/** Mode blok jurnal di detail otorisasi (mirror backend OtorisasiJurnalBlockResponse). */
+export type OtorisasiJurnalMode = 'PREVIEW' | 'ACTUAL' | 'NONE'
+
+export type OtorisasiJurnalLine = {
+  coaId: number | null
+  coaKode: string | null
+  coaNama: string | null
+  /** `D` atau `C`. */
+  side: string | null
+  debit: number | null
+  kredit: number | null
+  nominal: number | null
+  keteranganSistem: string | null
+  keteranganUser: string | null
+  eventType: string | null
+  /** Pengelompokan pasangan (mis. pencairan / PPKA / Pair1). */
+  groupKey: string | null
+}
+
+/**
+ * Blok jurnal pada GET /api/otorisasi/{id}.
+ * PREVIEW = dry-run MENUNGGU; ACTUAL = jurnal ter-post; NONE = tidak tersedia.
+ * Soft-fail: available=false + message, tanpa gagalkan detail HTTP.
+ */
+export type OtorisasiJurnalBlock = {
+  mode: OtorisasiJurnalMode | string
+  available: boolean
+  message: string | null
+  lines: OtorisasiJurnalLine[]
+}
+
 export type OtorisasiDetail = OtorisasiListItem & {
   debtorId: number | null
   debtorNama: string | null
@@ -51,6 +82,8 @@ export type OtorisasiDetail = OtorisasiListItem & {
     actorNama: string | null
     catatan: string | null
   }>
+  /** Blok jurnal (Phase 1–2 backend). Opsional agar consumer lama tetap aman. */
+  jurnal?: OtorisasiJurnalBlock | null
 }
 
 export type OtorisasiMutation = {
