@@ -107,8 +107,10 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
     },
     {
       title: 'Debet',
-      width: 96,
+      width: 128,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (_: unknown, row) => {
         if (row.debit != null && Number(row.debit) !== 0) return formatLineAmount(row.debit)
         if (row.side === 'D') return formatLineAmount(row.nominal)
@@ -117,8 +119,10 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
     },
     {
       title: 'Kredit',
-      width: 96,
+      width: 128,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (_: unknown, row) => {
         if (row.kredit != null && Number(row.kredit) !== 0) return formatLineAmount(row.kredit)
         if (row.side === 'C') return formatLineAmount(row.nominal)
@@ -160,7 +164,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
           rowKey={(_, i) => String(i)}
           columns={columns}
           dataSource={lines}
-          scroll={{ x: 780 }}
+          scroll={{ x: 860 }}
         />
       </div>
     )
@@ -181,7 +185,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
             rowKey={(_, i) => `${key}-${i}`}
             columns={columns}
             dataSource={groupLines}
-            scroll={{ x: 780 }}
+            scroll={{ x: 860 }}
           />
         </div>
       ))}

@@ -1,21 +1,19 @@
 /*
- * Dense journal / keterangan review tables (~70% of prior ~12px body).
+ * Dense journal / keterangan review tables.
+ * Header ~90% / body ~80% of the table base font-size.
  * Also lifts ant Table ellipsis nowrap so ClampedText multi-line clamp works.
  */
 
-.root :global(.ant-table) {
-  font-size: 8.5px;
-}
-
 .root :global(.ant-table-thead > tr > th) {
   padding: 4px 6px !important;
-  font-size: 8px;
+  font-size: 90%;
   line-height: 1.25;
   background: #fafafa;
 }
 
 .root :global(.ant-table-tbody > tr > td) {
   padding: 4px 6px !important;
+  font-size: 80%;
   line-height: 1.3;
   vertical-align: top;
 }
@@ -24,4 +22,9 @@
 .clampCells :global(.ant-table-tbody > tr > td.ant-table-cell-ellipsis) {
   white-space: normal;
   word-break: break-word;
+}
+
+/* Debet / Kredit / amount columns: never wrap "Rp …" */
+.amountCell {
+  white-space: nowrap !important;
 }

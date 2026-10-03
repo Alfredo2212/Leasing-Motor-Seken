@@ -1,11 +1,16 @@
-/* ~70% of Ant Design default (~14px) — floor kept usable for dense COA labels */
-.select {
-  font-size: 10px;
+/*
+ * ~80% of Ant Design default (~14px → 11px).
+ * !important needed so ant Select CSS-in-JS does not keep 14px on the closed value.
+ */
+
+.select:global(.ant-select) {
+  font-size: 11px !important;
 }
 
-.select :global(.ant-select-selection-item),
-.select :global(.ant-select-selection-placeholder) {
-  font-size: inherit;
+.select:global(.ant-select) :global(.ant-select-selection-item),
+.select:global(.ant-select) :global(.ant-select-selection-placeholder),
+.select:global(.ant-select) :global(.ant-select-selection-search-input) {
+  font-size: 11px !important;
   line-height: 1.4;
 }
 
@@ -16,20 +21,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: bottom;
+  font-size: 11px !important;
 }
 
-.popup {
-  font-size: 10px;
+.popup:global(.ant-select-dropdown) {
+  font-size: 11px !important;
 }
 
-.popup :global(.ant-select-item) {
-  font-size: inherit;
+.popup:global(.ant-select-dropdown) :global(.ant-select-item) {
+  font-size: 11px !important;
   line-height: 1.35;
   min-height: auto;
   padding-block: 5px;
 }
 
-.popup :global(.ant-select-item-option-content) {
+.popup:global(.ant-select-dropdown) :global(.ant-select-item-option-content) {
   white-space: normal;
   word-break: break-word;
 }
@@ -39,4 +45,5 @@
   white-space: normal;
   word-break: break-word;
   line-height: 1.35;
+  font-size: 11px !important;
 }

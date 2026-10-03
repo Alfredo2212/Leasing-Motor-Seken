@@ -26,7 +26,7 @@ export type LongLabelSelectProps<
  * Ant Design Select tuned for long option labels (COA kode+nama, assignee, dll):
  * - closed: single-line ellipsis + Tooltip full text
  * - open: wrapping options; popup may be wider than the trigger
- * - denser option/selected text (~70% of default)
+ * - denser option/selected text (~80% of default Ant Design size)
  */
 export function LongLabelSelect<
   ValueType = unknown,

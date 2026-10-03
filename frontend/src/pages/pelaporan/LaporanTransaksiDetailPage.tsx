@@ -212,12 +212,16 @@ export function LaporanTransaksiDetailPage() {
       title: 'Debit',
       width: 140,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (_, row) => (row.side === 'D' ? formatRp(row.nominal) : '—'),
     },
     {
       title: 'Kredit',
       width: 140,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (_, row) => (row.side === 'C' ? formatRp(row.nominal) : '—'),
     },
     {
