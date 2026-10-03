@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
-import { Alert, Collapse, Table, Tag, Tooltip } from 'antd'
+import { Alert, Collapse, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { OtorisasiDetail, OtorisasiJurnalBlock, OtorisasiJurnalLine } from '../../api/otorisasi'
+import { renderClampedText } from '../table/ClampedText'
+import journalDenseStyles from '../table/journalDenseTable.module.css'
 import { formatOtorisasiRp } from './otorisasiUi'
 import {
   buildOtorisasiPrimaryRows,
@@ -9,22 +11,6 @@ import {
   parseOtorisasiSnapshot,
 } from './otorisasiDetailKv'
 import styles from './OtorisasiDetailSections.module.css'
-
-const JOURNAL_TOOLTIP_MAX_WIDTH = 440
-
-/** 2–3 line clamp in cell; Tooltip shows full text (no native title). */
-function renderClampedText(value: string | null | undefined) {
-  const text = value?.trim()
-  if (!text) return '—'
-  return (
-    <Tooltip
-      title={<span style={{ whiteSpace: 'pre-wrap' }}>{text}</span>}
-      styles={{ root: { maxWidth: JOURNAL_TOOLTIP_MAX_WIDTH } }}
-    >
-      <span className={styles.clampText}>{text}</span>
-    </Tooltip>
-  )
-}
 
 export const OTORISASI_DETAIL_SECTION_KEYS = {
   transaksi: 'transaksi',
@@ -167,7 +153,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
 
   if (onlyAnonymous) {
     return (
-      <div className={styles.journalTable}>
+      <div className={journalDenseStyles.root}>
         <Table<OtorisasiJurnalLine>
           size="small"
           pagination={false}
@@ -181,7 +167,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
   }
 
   return (
-    <div className={styles.journalTable}>
+    <div className={journalDenseStyles.root}>
       {[...groups.entries()].map(([key, groupLines], gi) => (
         <div key={key || `g-${gi}`} style={{ marginBottom: gi < groups.size - 1 ? 10 : 0 }}>
           {key ? (

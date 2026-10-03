@@ -1,0 +1,27 @@
+/*
+ * Dense journal / keterangan review tables (~70% of prior ~12px body).
+ * Also lifts ant Table ellipsis nowrap so ClampedText multi-line clamp works.
+ */
+
+.root :global(.ant-table) {
+  font-size: 8.5px;
+}
+
+.root :global(.ant-table-thead > tr > th) {
+  padding: 4px 6px !important;
+  font-size: 8px;
+  line-height: 1.25;
+  background: #fafafa;
+}
+
+.root :global(.ant-table-tbody > tr > td) {
+  padding: 4px 6px !important;
+  line-height: 1.3;
+  vertical-align: top;
+}
+
+.root :global(.ant-table-tbody > tr > td.ant-table-cell-ellipsis),
+.clampCells :global(.ant-table-tbody > tr > td.ant-table-cell-ellipsis) {
+  white-space: normal;
+  word-break: break-word;
+}

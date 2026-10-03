@@ -18,6 +18,8 @@ import {
   type LaporanTransaksiDetail,
   type LaporanTransaksiJournalLine,
 } from '../../api/laporanTransaksi'
+import { renderClampedText } from '../../components/table/ClampedText'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import {
   exportLaporanTransaksiDetailExcel,
   exportLaporanTransaksiDetailPdf,
@@ -203,8 +205,8 @@ export function LaporanTransaksiDetailPage() {
     {
       title: 'Nama COA',
       dataIndex: 'coaNama',
-      ellipsis: true,
-      render: (v: string | null) => dash(v),
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
     {
       title: 'Debit',
@@ -221,14 +223,14 @@ export function LaporanTransaksiDetailPage() {
     {
       title: 'Keterangan sistem',
       dataIndex: 'keteranganSistem',
-      ellipsis: true,
-      render: (v: string | null) => dash(v),
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
     {
       title: 'Keterangan transaksi',
       dataIndex: 'keteranganUser',
-      ellipsis: true,
-      render: (v: string | null) => dash(v),
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
   ]
 
@@ -494,27 +496,29 @@ export function LaporanTransaksiDetailPage() {
                   }
                 />
               ) : (
-                <Table
-                  rowKey={(r) => `${r.lineNo}-${r.coaKode}-${r.side}`}
-                  columns={lineColumns}
-                  dataSource={lines}
-                  pagination={false}
-                  size="middle"
-                  scroll={{ x: 640 }}
-                  summary={() => (
-                    <Table.Summary.Row>
-                      <Table.Summary.Cell index={0} colSpan={3}>
-                        <Text strong>Total</Text>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={3} align="right">
-                        <Text strong>{formatRp(totalDebit)}</Text>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={4} align="right">
-                        <Text strong>{formatRp(totalKredit)}</Text>
-                      </Table.Summary.Cell>
-                    </Table.Summary.Row>
-                  )}
-                />
+                <div className={journalDenseStyles.root}>
+                  <Table
+                    rowKey={(r) => `${r.lineNo}-${r.coaKode}-${r.side}`}
+                    columns={lineColumns}
+                    dataSource={lines}
+                    pagination={false}
+                    size="small"
+                    scroll={{ x: 640 }}
+                    summary={() => (
+                      <Table.Summary.Row>
+                        <Table.Summary.Cell index={0} colSpan={3}>
+                          <Text strong>Total</Text>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={3} align="right">
+                          <Text strong>{formatRp(totalDebit)}</Text>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={4} align="right">
+                          <Text strong>{formatRp(totalKredit)}</Text>
+                        </Table.Summary.Cell>
+                      </Table.Summary.Row>
+                    )}
+                  />
+                </div>
               )}
             </div>
 

@@ -69,40 +69,6 @@
   word-break: break-word;
 }
 
-.journalTable :global(.ant-table) {
-  font-size: 8.5px;
-}
-
-.journalTable :global(.ant-table-thead > tr > th) {
-  padding: 4px 6px !important;
-  font-size: 8px;
-  line-height: 1.25;
-  background: #fafafa;
-}
-
-.journalTable :global(.ant-table-tbody > tr > td) {
-  padding: 4px 6px !important;
-  line-height: 1.3;
-  vertical-align: top;
-}
-
-/* Allow 2–3 line clamp; ant ellipsis defaults to nowrap + single-line. */
-.journalTable :global(.ant-table-tbody > tr > td.ant-table-cell-ellipsis) {
-  white-space: normal;
-  word-break: break-word;
-}
-
-.clampText {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  word-break: break-word;
-  line-height: 1.3;
-  cursor: default;
-  max-width: 100%;
-}
-
 .groupTag {
   margin-bottom: 6px;
   font-size: 11px;
