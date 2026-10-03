@@ -167,6 +167,13 @@
   color: var(--mk-navy, #002d62);
 }
 
+.totalRow td {
+  background: #f0f5ff !important;
+  border-top: 2px solid #c5d8f5 !important;
+  font-weight: 700;
+  color: var(--mk-navy, #002d62);
+}
+
 .note {
   position: relative;
   z-index: 1;

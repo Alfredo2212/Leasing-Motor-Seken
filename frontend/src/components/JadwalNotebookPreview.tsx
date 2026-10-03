@@ -342,6 +342,17 @@ export function JadwalNotebookPreview({
     ? 'Kredit mungkin belum aktif atau jadwal belum digenerate setelah otorisasi.'
     : 'Pastikan plafon, tenor, suku bunga, dan tanggal mulai sudah diisi.'
 
+  const jadwalTotals = data
+    ? data.jadwal.reduce(
+        (acc, row) => ({
+          pokok: acc.pokok + row.pokok,
+          bunga: acc.bunga + row.bunga,
+          total: acc.total + row.total,
+        }),
+        { pokok: 0, bunga: 0, total: 0 },
+      )
+    : { pokok: 0, bunga: 0, total: 0 }
+
   return (
     <Modal
       open={open}
@@ -528,6 +539,30 @@ export function JadwalNotebookPreview({
                 pagination={{ pageSize: 12, showSizeChanger: false }}
                 scroll={{ x: 900 }}
                 locale={{ emptyText: 'Belum ada baris angsuran' }}
+                summary={() =>
+                  data.jadwal.length === 0 ? null : (
+                    <Table.Summary>
+                      <Table.Summary.Row className={styles.totalRow}>
+                        <Table.Summary.Cell index={0} colSpan={2} align="right">
+                          <Text strong>Total</Text>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={2} align="right">
+                          <Text strong>{formatRp(jadwalTotals.pokok)}</Text>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={3} align="right">
+                          <Text strong>{formatRp(jadwalTotals.bunga)}</Text>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={4} align="right">
+                          <Text strong>{formatRp(jadwalTotals.total)}</Text>
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={5} align="right">
+                          —
+                        </Table.Summary.Cell>
+                        <Table.Summary.Cell index={6} />
+                      </Table.Summary.Row>
+                    </Table.Summary>
+                  )
+                }
               />
             </div>
 
