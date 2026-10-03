@@ -8,9 +8,11 @@ import com.motokredit.eod.domain.EodRun;
 import com.motokredit.eod.repo.EodRunRepository;
 import com.motokredit.eod.web.dto.EodMutationResponse;
 import com.motokredit.eod.web.dto.EodStatusResponse;
+import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.parameter.service.ParameterService;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Month;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,6 +40,7 @@ public class EodService {
   private final EodFailureRecorder failureRecorder;
   private final NeracaService neracaService;
   private final ParameterService parameterService;
+  private final CoaService coaService;
   private final TransactionTemplate requiresNewTx;
 
   public EodService(
@@ -51,6 +54,7 @@ public class EodService {
       EodFailureRecorder failureRecorder,
       NeracaService neracaService,
       ParameterService parameterService,
+      CoaService coaService,
       PlatformTransactionManager transactionManager) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
@@ -62,6 +66,7 @@ public class EodService {
     this.failureRecorder = failureRecorder;
     this.neracaService = neracaService;
     this.parameterService = parameterService;
+    this.coaService = coaService;
     this.requiresNewTx = new TransactionTemplate(transactionManager);
     this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
@@ -204,6 +209,12 @@ public class EodService {
     return requiresNewTx.execute(
         status -> {
           try {
+            // Gate tahun fiskal kalender: 31 Des wajib punya COA Laba/Rugi Tahun Lalu (aktif).
+            // Early fail — sebelum langkah berat; tanggal tidak maju (path FAILED sama seperti gate lain).
+            if (d.getMonth() == Month.DECEMBER && d.getDayOfMonth() == 31) {
+              coaService.requireAktifCoaLabaRugiTahunLalu();
+            }
+
             // (1) AUTO DEBET — 4B.2
             AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
             // (2) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2

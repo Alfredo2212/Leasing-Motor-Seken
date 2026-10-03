@@ -25,5 +25,7 @@ public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, 
 
   boolean existsByCoaLabaRugiTahunLaluTrue();
 
+  boolean existsByCoaLabaRugiTahunLaluTrueAndAktifTrue();
+
   boolean existsByCoaLabaRugiTahunLaluTrueAndIdNot(Long id);
 }

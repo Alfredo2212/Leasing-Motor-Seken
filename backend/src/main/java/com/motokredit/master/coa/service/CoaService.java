@@ -306,6 +306,18 @@ public class CoaService {
     return isCoaLabaRugi(coaId) || isCoaLabaRugiTahunLalu(coaId);
   }
 
+  /**
+   * Gate EOD 31 Des: wajib ada satu leaf aktif bertanda Laba / Rugi Tahun Lalu.
+   * Pesan user-facing harus exact (dipakai toast EOD).
+   */
+  @Transactional(readOnly = true)
+  public void requireAktifCoaLabaRugiTahunLalu() {
+    if (!repository.existsByCoaLabaRugiTahunLaluTrueAndAktifTrue()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Laba / Rugi Tahun Lalu belum di set di COA");
+    }
+  }
+
   /** Validasi induk L4 aktif — sisi bank mapping transfer Master Transaksi (legacy). */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLevel4Parent(Long coaId, String label) {
