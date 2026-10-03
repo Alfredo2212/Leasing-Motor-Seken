@@ -1,36 +1,59 @@
-# Phase 2 handoff — load national wilayah into Postgres
+# Phase 2 complete — national wilayah in Postgres
 
-Phase 1 delivered offline transform + committed `wilayah_master.csv.gz`.
+## What landed
 
-## Commands Phase 2 should run
+| Artifact | Role |
+|----------|------|
+| `backend/src/main/java/db/migration/V70__WilayahNationalMaster.java` | Flyway: null debitur FKs → wipe `wilayah` → load `wilayah_master.csv.gz` from classpath → verify |
+| `scripts/import-wilayah.sh` | Offline re-run / PC baru via `psql` `\copy` (idempotent reload) |
+| `backend/src/main/resources/wilayah/wilayah_master.csv.gz` | Phase 1 load artifact (unchanged) |
+
+Schema tweak: **none** — `wilayah.kode VARCHAR(16)` fits max dotted len 13.
+
+## Commands (PC baru)
 
 ```bash
-# Optional: refresh derived artifacts (offline if raw already present)
-python3 scripts/wilayah/transform_wilayah.py
+docker compose up -d
 
-# Confirm artifact + validation PASS
-gunzip -t backend/src/main/resources/wilayah/wilayah_master.csv.gz
-cat backend/src/main/resources/wilayah/validation_report.txt | tail -20
+# Pastikan artifact ada (offline jika raw sudah ada)
+python3 scripts/wilayah/transform_wilayah.py   # optional jika .gz sudah ada
 
-# Decompress for COPY / staging (example)
-gunzip -ck backend/src/main/resources/wilayah/wilayah_master.csv.gz \
-  > /tmp/wilayah_master.csv
+# Opsi A — otomatis saat backend start (Flyway V70, sekali per DB)
+cd backend && mvn -DskipTests spring-boot:run
+
+# Opsi B — reload manual / re-seed tanpa bump Flyway (aman diulang)
+./scripts/import-wilayah.sh
 ```
 
-## Migration expectations (Phase 2)
+Env untuk skrip: `PGHOST` `PGPORT` `PGUSER` `PGPASSWORD` `PGDATABASE` `WILAYAH_GZ`.
 
-1. Next Flyway: **V70__…** (verify no newer than V69).
-2. Null debitur `ktp_*_id` / `dom_*_id` (+ related kode pos fields) that point at old sample wilayah; keep debitur rows.
-3. Clear old sample wilayah (undotted `31`/`3171`/… chain from V10).
-4. Import CSV levels 1→4 using `parent_kode` → `parent_id`; set `aktif=true`.
-5. No runtime network; no FE contract change.
+## Re-run caveats
 
-## Expected counts after load
+- Flyway **V70 runs once** per DB. Setelah sukses, re-load pakai `./scripts/import-wilayah.sh`.
+- Kedua path **null-kan** `ktp_*_id` / `dom_*_id` + kode pos terkait (baris debitur tetap).
+- Jangan `TRUNCATE wilayah CASCADE` (bisa menyapu debitur).
 
-| level | count |
-|------:|------:|
-| 1 | 38 |
-| 2 | 514 |
-| 3 | 7285 |
-| 4 | 83762 |
-| **total** | **91599** |
+## Verification (executed 2026-10-03)
+
+```text
+level 1 = 38
+level 2 = 514
+level 3 = 7285
+level 4 = 83762
+total   = 91599
+orphans = 0
+dup kode = 0
+kelurahan with kode_pos = 83762
+old undotted 3171 = gone
+spot 31.71.01.1001 Gambir kode_pos=10110
+GET /api/wilayah?level=1 → 38 provinces
+flyway_schema_history version 70 success=true
+app_meta schema_wilayah_national=2.1.3-national
+```
+
+## Handoff → Phase 3
+
+- FE cascade (`NasabahPage` / `listWilayah`) should work nationally without code changes; smoke KTP+Domisili + kode pos autofill.
+- Old smoke `scripts/smoke-2.1.3.sh` still assumes sample chain names/codes in places — update expectations to dotted national codes if assertions break.
+- Docs/overview “master wilayah penuh = menyusul” → mark done in docs phase.
+- No API contract change expected.

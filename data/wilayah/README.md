@@ -73,29 +73,19 @@ spot: 32 Jawa Barat → 32.01 Kab. Bogor → …
 RESULT=PASS
 ```
 
-## How Phase 2 should load into Postgres
+## Load into Postgres (Phase 2 — implemented)
 
-**Do not** call external APIs. Prefer Flyway next free version (**V70** as of this note; confirm latest under `backend/src/main/resources/db/migration/`).
-
-Recommended steps for Phase 2:
-
-1. Null debitur wilayah FKs + kode pos that reference old undotted sample ids (preserve debitur rows).
-2. Delete/truncate old sample `wilayah` rows (or wipe table).
-3. Load `wilayah_master.csv.gz` in parent-first order (levels 1→4), resolving `parent_id` via `parent_kode` → `wilayah.kode`.
-4. Widen `wilayah.kode` if needed (current `varchar(16)` is enough for 13-char dotted codes; confirm before load).
-5. Mark `app_meta` that national master is loaded.
-6. Smoke: `GET /api/wilayah?level=1` returns 38; cascade DKI→Gambir; FE autofill kode pos `10110`.
-
-Example load sketch (Phase 2 implements for real — **do not run against prod yet**):
+**Do not** call external APIs at runtime.
 
 ```bash
-# decompress next to migration helper or COPY FROM PROGRAM
-gunzip -c backend/src/main/resources/wilayah/wilayah_master.csv.gz \
-  > /tmp/wilayah_master.csv
+# Otomatis sekali per DB: Flyway V70 saat backend start
+cd backend && mvn -DskipTests spring-boot:run
 
-# Then psql / Flyway: staging table → INSERT ordered by level,
-# joining parent_kode to parent.id
+# Atau re-seed / PC baru tanpa bump Flyway (idempotent; null-kan FK alamat debitur)
+./scripts/import-wilayah.sh
 ```
+
+Detail: `backend/src/main/resources/wilayah/PHASE2_HANDOFF.md`.
 
 ## Layout
 
@@ -115,6 +105,5 @@ backend/src/main/resources/wilayah/
 
 ## Non-goals (handled later)
 
-- Flyway migration / live DB wipe-import → Phase 2
-- Nasabah UI changes → none expected
+- Nasabah UI smoke / smoke-script updates → Phase 3
 - OVERVIEW-MVP-STATUS.md refresh → docs phase
