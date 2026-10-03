@@ -56,11 +56,8 @@ type NikStatus = 'idle' | 'checking' | 'ok' | 'error'
 
 function toIsoDate(value: unknown): string | null {
   if (value == null) return null
-  if (typeof value === 'object' && value !== null && 'format' in value) {
-    const formatFn = (value as { format: (s: string) => string }).format
-    if (typeof formatFn === 'function') {
-      return formatFn('YYYY-MM-DD')
-    }
+  if (dayjs.isDayjs(value)) {
+    return value.isValid() ? value.format('YYYY-MM-DD') : null
   }
   return null
 }
