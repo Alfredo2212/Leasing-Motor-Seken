@@ -23,7 +23,7 @@ import type { MenuProps } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { meAvatarUrl, uploadOwnAvatar } from '../api/auth'
+import { fetchMeAvatarBlob, uploadOwnAvatar } from '../api/auth'
 import { InterfaceAuditTracker } from '../audit/InterfaceAuditTracker'
 import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub, canAccessAuditHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
@@ -333,6 +333,35 @@ function AppShellInner() {
   const [collapsed, setCollapsed] = useState(false)
   const [photoModalOpen, setPhotoModalOpen] = useState(false)
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null)
+  const [localAvatarPreview, setLocalAvatarPreview] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!user?.hasAvatar) {
+      setAvatarBlobUrl(null)
+      return
+    }
+    let cancelled = false
+    let created: string | null = null
+    ;(async () => {
+      try {
+        const blob = await fetchMeAvatarBlob(avatarRevision)
+        if (cancelled) return
+        created = URL.createObjectURL(blob)
+        if (cancelled) {
+          URL.revokeObjectURL(created)
+          return
+        }
+        setAvatarBlobUrl(created)
+      } catch {
+        if (!cancelled) setAvatarBlobUrl(null)
+      }
+    })()
+    return () => {
+      cancelled = true
+      if (created) URL.revokeObjectURL(created)
+    }
+  }, [user?.hasAvatar, avatarRevision])
 
   const primaryItems = useMemo(
     () =>
@@ -458,8 +487,7 @@ function AppShellInner() {
   const lastLoginLabel = user?.lastLoginAt
     ? dayjs(user.lastLoginAt).format('DD/MM/YYYY HH:mm')
     : null
-  const headerAvatarSrc =
-    user?.hasAvatar ? meAvatarUrl(avatarRevision) : undefined
+  const headerAvatarSrc = localAvatarPreview ?? avatarBlobUrl ?? undefined
 
   const onMenuClick: MenuProps['onClick'] = ({ key }) => {
     if (key.startsWith('/')) {
@@ -483,6 +511,11 @@ function AppShellInner() {
   }
 
   const onUploadHeaderPhoto = async (file: File) => {
+    const preview = URL.createObjectURL(file)
+    setLocalAvatarPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev)
+      return preview
+    })
     setUploadingPhoto(true)
     try {
       const result = await uploadOwnAvatar(file)
@@ -493,6 +526,10 @@ function AppShellInner() {
       message.error(err instanceof Error ? err.message : 'Gagal mengunggah foto profil')
     } finally {
       setUploadingPhoto(false)
+      setLocalAvatarPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return null
+      })
     }
   }
 

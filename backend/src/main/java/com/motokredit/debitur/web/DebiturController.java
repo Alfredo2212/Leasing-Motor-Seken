@@ -5,6 +5,7 @@ import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.common.web.ImageMediaTypes;
 import com.motokredit.debitur.service.DebiturService;
 import com.motokredit.debitur.web.dto.CheckNikResponse;
 import com.motokredit.debitur.web.dto.CreateDebiturRequest;
@@ -14,6 +15,8 @@ import com.motokredit.debitur.web.dto.DebiturResponse;
 import com.motokredit.debitur.web.dto.SetAktifRequest;
 import com.motokredit.debitur.web.dto.UpdateDebiturRequest;
 import java.util.List;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -84,6 +87,22 @@ public class DebiturController {
     menuAccessService.requireAnyMenu(
         principal.getUser(), MenuCodes.NASABAH, MenuCodes.KREDIT);
     return ResponseEntity.ok(debiturService.get(id));
+  }
+
+  /** Binary foto nasabah/ktp/npwp untuk preview di UI. */
+  @GetMapping("/{id}/foto/{jenis}")
+  public ResponseEntity<Resource> getFoto(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @PathVariable String jenis) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(), MenuCodes.NASABAH, MenuCodes.KREDIT);
+    String path = debiturService.resolveFotoPath(id, jenis);
+    Resource resource = debiturService.loadFotoResource(id, jenis);
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + jenis + "\"")
+        .contentType(ImageMediaTypes.fromPathOrFilename(path))
+        .body(resource);
   }
 
   /** Create tanpa file (smoke / API). {@code asDraft=true} → status DRAFT. */

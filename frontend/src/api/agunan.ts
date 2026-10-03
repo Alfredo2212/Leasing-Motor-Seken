@@ -198,3 +198,15 @@ export async function deleteAgunanFoto(agunanId: number, fotoId: number): Promis
 export function agunanFotoUrl(agunanId: number, fotoId: number): string {
   return `/api/agunan/${agunanId}/foto/${fotoId}`
 }
+
+/** Binary foto via credentials cookie (session) untuk preview di form. */
+export async function fetchAgunanFotoBlob(agunanId: number, fotoId: number): Promise<Blob> {
+  const response = await fetch(`/api/agunan/${agunanId}/foto/${fotoId}`, {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error(body.message ?? 'Gagal memuat foto')
+  }
+  return response.blob()
+}

@@ -10,7 +10,7 @@ import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
 import { useEffect, useMemo, useState } from 'react'
-import { meAvatarUrl, updateOwnProfile, uploadOwnAvatar } from '../api/auth'
+import { fetchMeAvatarBlob, updateOwnProfile, uploadOwnAvatar } from '../api/auth'
 import { getDashboardStats, type DashboardStatBlock } from '../api/dashboardStats'
 import {
   getCalendarMeta,
@@ -62,6 +62,8 @@ export function DashboardPage() {
   const [form] = Form.useForm<ProfileFormValues>()
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null)
+  const [localAvatarPreview, setLocalAvatarPreview] = useState<string | null>(null)
 
   const [calendarPanel, setCalendarPanel] = useState<Dayjs>(() => dayjs())
   const [selectedDate, setSelectedDate] = useState<Dayjs>(() => dayjs())
@@ -79,8 +81,34 @@ export function DashboardPage() {
 
   const name = user?.fullName?.trim() || user?.username || 'Pengguna'
   const nowLabel = dayjs().format('dddd, D MMMM YYYY | HH:mm [WIB]')
-  const avatarSrc =
-    user?.hasAvatar && user.id != null ? meAvatarUrl(avatarRevision) : undefined
+  const avatarSrc = localAvatarPreview ?? avatarBlobUrl ?? undefined
+
+  useEffect(() => {
+    if (!user?.hasAvatar) {
+      setAvatarBlobUrl(null)
+      return
+    }
+    let cancelled = false
+    let created: string | null = null
+    ;(async () => {
+      try {
+        const blob = await fetchMeAvatarBlob(avatarRevision)
+        if (cancelled) return
+        created = URL.createObjectURL(blob)
+        if (cancelled) {
+          URL.revokeObjectURL(created)
+          return
+        }
+        setAvatarBlobUrl(created)
+      } catch {
+        if (!cancelled) setAvatarBlobUrl(null)
+      }
+    })()
+    return () => {
+      cancelled = true
+      if (created) URL.revokeObjectURL(created)
+    }
+  }, [user?.hasAvatar, avatarRevision])
 
   const selectedDateKey = selectedDate.format('YYYY-MM-DD')
   const selectedIsLibur = useMemo(
@@ -213,6 +241,11 @@ export function DashboardPage() {
   }
 
   const onAvatarFile = async (file: File) => {
+    const preview = URL.createObjectURL(file)
+    setLocalAvatarPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev)
+      return preview
+    })
     setUploading(true)
     try {
       const result = await uploadOwnAvatar(file)
@@ -222,6 +255,10 @@ export function DashboardPage() {
       message.error(err instanceof Error ? err.message : 'Gagal mengunggah foto profil')
     } finally {
       setUploading(false)
+      setLocalAvatarPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev)
+        return null
+      })
     }
   }
 

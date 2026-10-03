@@ -111,6 +111,15 @@ public class LaporanAgunanService {
         .orElse(null);
   }
 
+  @Transactional(readOnly = true)
+  public String fotoFilePath(Long agunanId, Long fotoId) {
+    requireCompleteAgunan(agunanId);
+    return agunanFotoRepository
+        .findByIdAndAgunanId(fotoId, agunanId)
+        .map(AgunanFoto::getFilePath)
+        .orElse(null);
+  }
+
   private Agunan requireCompleteAgunan(Long id) {
     Agunan a =
         laporanAgunanRepository

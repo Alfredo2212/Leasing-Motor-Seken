@@ -9,6 +9,8 @@ import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,6 +47,27 @@ public class FileStorageService {
       return root.relativize(target).toString().replace('\\', '/');
     } catch (IOException e) {
       throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal menyimpan file upload.");
+    }
+  }
+
+  public Resource loadFoto(String relativePath) {
+    if (relativePath == null || relativePath.isBlank()) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+    }
+    try {
+      Path file = root.resolve(relativePath).normalize();
+      if (!file.startsWith(root) || !Files.exists(file) || !Files.isRegularFile(file)) {
+        throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+      }
+      Resource resource = new UrlResource(file.toUri());
+      if (!resource.exists() || !resource.isReadable()) {
+        throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+      }
+      return resource;
+    } catch (ApiException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
     }
   }
 

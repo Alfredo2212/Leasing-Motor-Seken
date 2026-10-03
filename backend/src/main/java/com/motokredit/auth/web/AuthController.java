@@ -22,6 +22,7 @@ import com.motokredit.auth.web.dto.MessageResponse;
 import com.motokredit.auth.web.dto.UpdateOwnProfileRequest;
 import com.motokredit.auth.web.dto.UserResponse;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.common.web.ImageMediaTypes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -29,7 +30,6 @@ import jakarta.validation.Valid;
 import java.time.LocalDate;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -229,7 +229,7 @@ public class AuthController {
     }
     Resource resource = avatarStorageService.loadAvatar(avatarPath);
     return ResponseEntity.ok()
-        .contentType(MediaType.IMAGE_JPEG)
+        .contentType(ImageMediaTypes.fromPathOrFilename(avatarPath))
         .body(resource);
   }
 

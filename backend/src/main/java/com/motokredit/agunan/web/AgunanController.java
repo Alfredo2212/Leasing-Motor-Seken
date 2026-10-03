@@ -11,6 +11,7 @@ import com.motokredit.agunan.web.dto.AgunanResponse;
 import com.motokredit.agunan.web.dto.CreateAgunanRequest;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.common.web.ImageMediaTypes;
 import java.util.Collections;
 import java.util.List;
 import org.springframework.core.io.Resource;
@@ -142,11 +143,12 @@ public class AgunanController {
         principal.getUser(), MenuCodes.AGUNAN, MenuCodes.KREDIT);
     Resource resource = agunanService.loadFotoResource(id, fotoId);
     String filename = agunanService.fotoOriginalFilename(id, fotoId);
+    String storedPath = agunanService.fotoFilePath(id, fotoId);
     return ResponseEntity.ok()
         .header(
             HttpHeaders.CONTENT_DISPOSITION,
             "inline; filename=\"" + (filename != null ? filename : "foto") + "\"")
-        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+        .contentType(ImageMediaTypes.fromPathOrFilename(storedPath != null ? storedPath : filename))
         .body(resource);
   }
 

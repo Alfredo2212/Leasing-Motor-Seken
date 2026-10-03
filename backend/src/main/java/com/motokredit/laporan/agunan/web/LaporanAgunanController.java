@@ -3,12 +3,12 @@ package com.motokredit.laporan.agunan.web;
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.common.web.ImageMediaTypes;
 import com.motokredit.laporan.agunan.service.LaporanAgunanService;
 import com.motokredit.laporan.agunan.web.dto.LaporanAgunanDetailResponse;
 import com.motokredit.laporan.agunan.web.dto.LaporanAgunanListResponse;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -66,11 +66,12 @@ public class LaporanAgunanController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_AGUNAN);
     Resource resource = laporanAgunanService.loadFotoResource(id, fotoId);
     String filename = laporanAgunanService.fotoOriginalFilename(id, fotoId);
+    String storedPath = laporanAgunanService.fotoFilePath(id, fotoId);
     return ResponseEntity.ok()
         .header(
             HttpHeaders.CONTENT_DISPOSITION,
             "inline; filename=\"" + (filename != null ? filename : "foto") + "\"")
-        .contentType(MediaType.APPLICATION_OCTET_STREAM)
+        .contentType(ImageMediaTypes.fromPathOrFilename(storedPath != null ? storedPath : filename))
         .body(resource);
   }
 }

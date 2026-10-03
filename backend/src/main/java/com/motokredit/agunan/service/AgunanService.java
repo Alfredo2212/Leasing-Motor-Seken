@@ -157,6 +157,14 @@ public class AgunanService {
         .orElse(null);
   }
 
+  @Transactional(readOnly = true)
+  public String fotoFilePath(Long agunanId, Long fotoId) {
+    return fotoRepository
+        .findByIdAndAgunanId(fotoId, agunanId)
+        .map(AgunanFoto::getFilePath)
+        .orElse(null);
+  }
+
   private Long resolveLoanContractId(Long loanContractId, String status) {
     if (AgunanStatus.COMPLETE.equals(status)) {
       if (loanContractId == null) {

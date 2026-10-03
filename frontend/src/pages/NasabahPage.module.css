@@ -120,6 +120,35 @@
   color: #6b7280;
 }
 
+.fotoSlot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fotoPreviewCard {
+  width: 160px;
+  border: 1px solid var(--mk-border, #e5e7eb);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.fotoPreviewCard img {
+  display: block;
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+}
+
+.fotoPreviewCaption {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #6b7280;
+  line-height: 1.35;
+}
+
 .stickyBar {
   position: sticky;
   bottom: 0;

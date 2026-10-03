@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CheckCircleFilled,
   CloseCircleOutlined,
-  InboxOutlined,
+  PlusOutlined,
   SaveOutlined,
   TeamOutlined,
   UserAddOutlined,
@@ -35,6 +35,7 @@ import dayjs from 'dayjs'
 import {
   checkNik,
   createDebitur,
+  fetchDebiturFotoBlob,
   getDebitur,
   listDebitur,
   listWilayah,
@@ -42,6 +43,7 @@ import {
   updateDebitur,
   type CreateDebiturPayload,
   type Debitur,
+  type DebiturFotoJenis,
   type DebiturListItem,
   type Wilayah,
 } from '../api/debitur'
@@ -49,7 +51,6 @@ import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './NasabahPage.module.css'
 
 const { Text } = Typography
-const { Dragger } = Upload
 
 type FormValues = Record<string, unknown>
 type NikStatus = 'idle' | 'checking' | 'ok' | 'error'
@@ -183,23 +184,46 @@ function WilayahSelect(props: {
 
 function PhotoDragger(props: {
   name: string
-  hint?: string
+  existingUrl?: string | null
+  existingLoading?: boolean
+  existingError?: string | null
+  label: string
 }) {
+  const fileList = (Form.useWatch(props.name) as UploadFile[] | undefined) ?? []
   return (
-    <Form.Item
-      name={props.name}
-      valuePropName="fileList"
-      getValueFromEvent={(e) => (Array.isArray(e) ? e : e?.fileList)}
-      style={{ marginBottom: 8 }}
-    >
-      <Dragger beforeUpload={() => false} maxCount={1} accept=".jpg,.jpeg,.png" multiple={false}>
-        <p className="ant-upload-drag-icon">
-          <InboxOutlined />
-        </p>
-        <p className="ant-upload-text">Seret & lepas file ke sini</p>
-        <p className="ant-upload-hint">{props.hint ?? 'atau klik untuk memilih file'}</p>
-      </Dragger>
-    </Form.Item>
+    <div className={styles.fotoSlot}>
+      {props.existingUrl ? (
+        <div className={styles.fotoPreviewCard}>
+          <img src={props.existingUrl} alt={`Foto ${props.label} tersimpan`} />
+          <p className={styles.fotoPreviewCaption}>Foto tersimpan — unggah baru untuk mengganti</p>
+        </div>
+      ) : props.existingLoading ? (
+        <p className={styles.fotoExisting}>Memuat foto {props.label}…</p>
+      ) : props.existingError ? (
+        <p className={styles.fotoExisting}>{props.existingError}</p>
+      ) : null}
+      <Form.Item
+        name={props.name}
+        valuePropName="fileList"
+        getValueFromEvent={(e) => (Array.isArray(e) ? e : e?.fileList)}
+        style={{ marginBottom: 8 }}
+      >
+        <Upload
+          listType="picture-card"
+          beforeUpload={() => false}
+          maxCount={1}
+          accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+          multiple={false}
+        >
+          {fileList.length >= 1 ? null : (
+            <div>
+              <PlusOutlined />
+              <div style={{ marginTop: 8 }}>Upload</div>
+            </div>
+          )}
+        </Upload>
+      </Form.Item>
+    </div>
   )
 }
 
@@ -212,6 +236,11 @@ export function NasabahPage() {
   const [editingCif, setEditingCif] = useState<string | null>(null)
   const [editingStatus, setEditingStatus] = useState<string | null>(null)
   const [fotoHint, setFotoHint] = useState<{ nasabah?: string; ktp?: string; npwp?: string }>({})
+  const [existingFotoPreview, setExistingFotoPreview] = useState<{
+    nasabah?: { url: string | null; loading: boolean; error: string | null }
+    ktp?: { url: string | null; loading: boolean; error: string | null }
+    npwp?: { url: string | null; loading: boolean; error: string | null }
+  }>({})
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
   const [listQ, setListQ] = useState('')
@@ -346,6 +375,8 @@ export function NasabahPage() {
     setEditingId(null)
     setEditingCif(null)
     setEditingStatus(null)
+    setFotoHint({})
+    setExistingFotoPreview({})
     setNikStatus('idle')
     setNikMessage('')
   }
@@ -362,6 +393,7 @@ export function NasabahPage() {
     setEditingCif(null)
     setEditingStatus(null)
     setFotoHint({})
+    setExistingFotoPreview({})
     setKtpKab([])
     setKtpKec([])
     setKtpKel([])
@@ -373,6 +405,69 @@ export function NasabahPage() {
     setNikMessage('')
     setMode('create')
   }
+
+  useEffect(() => {
+    if (mode !== 'edit' || editingId == null) {
+      setExistingFotoPreview((prev) => {
+        for (const slot of Object.values(prev)) {
+          if (slot?.url) URL.revokeObjectURL(slot.url)
+        }
+        return {}
+      })
+      return
+    }
+
+    const slots: DebiturFotoJenis[] = ['nasabah', 'ktp', 'npwp']
+    const active = slots.filter((jenis) => Boolean(fotoHint[jenis]))
+    if (active.length === 0) {
+      setExistingFotoPreview({})
+      return
+    }
+
+    let cancelled = false
+    const createdUrls: string[] = []
+    setExistingFotoPreview(
+      Object.fromEntries(
+        active.map((jenis) => [jenis, { url: null, loading: true, error: null }]),
+      ),
+    )
+
+    void (async () => {
+      await Promise.all(
+        active.map(async (jenis) => {
+          try {
+            const blob = await fetchDebiturFotoBlob(editingId, jenis)
+            if (cancelled) return
+            const url = URL.createObjectURL(blob)
+            if (cancelled) {
+              URL.revokeObjectURL(url)
+              return
+            }
+            createdUrls.push(url)
+            setExistingFotoPreview((prev) => ({
+              ...prev,
+              [jenis]: { url, loading: false, error: null },
+            }))
+          } catch (err) {
+            if (cancelled) return
+            setExistingFotoPreview((prev) => ({
+              ...prev,
+              [jenis]: {
+                url: null,
+                loading: false,
+                error: err instanceof Error ? err.message : 'Gagal memuat foto',
+              },
+            }))
+          }
+        }),
+      )
+    })()
+
+    return () => {
+      cancelled = true
+      for (const u of createdUrls) URL.revokeObjectURL(u)
+    }
+  }, [mode, editingId, fotoHint.nasabah, fotoHint.ktp, fotoHint.npwp])
 
   const fillFormFromDetail = async (detail: Debitur) => {
     if (detail.ktpProvinsiId) {
@@ -1038,20 +1133,6 @@ export function NasabahPage() {
                     </ul>
                   </div>
 
-                  {(fotoHint.nasabah || fotoHint.ktp || fotoHint.npwp) && (
-                    <p className={styles.fotoExisting}>
-                      Foto tersimpan:{' '}
-                      {[
-                        fotoHint.nasabah && 'Nasabah',
-                        fotoHint.ktp && 'KTP',
-                        fotoHint.npwp && 'NPWP',
-                      ]
-                        .filter(Boolean)
-                        .join(', ')}
-                      . Upload baru hanya jika ingin mengganti.
-                    </p>
-                  )}
-
                   <Tabs
                     size="small"
                     items={[
@@ -1060,7 +1141,13 @@ export function NasabahPage() {
                         label: 'Foto Nasabah',
                         children: (
                           <>
-                            <PhotoDragger name="fotoNasabah" />
+                            <PhotoDragger
+                              name="fotoNasabah"
+                              label="Nasabah"
+                              existingUrl={existingFotoPreview.nasabah?.url}
+                              existingLoading={existingFotoPreview.nasabah?.loading}
+                              existingError={existingFotoPreview.nasabah?.error}
+                            />
                             <div className={styles.uploadHint}>
                               <strong>Ketentuan foto</strong>
                               <ul>
@@ -1077,7 +1164,13 @@ export function NasabahPage() {
                         label: 'KTP',
                         children: (
                           <>
-                            <PhotoDragger name="fotoKtp" />
+                            <PhotoDragger
+                              name="fotoKtp"
+                              label="KTP"
+                              existingUrl={existingFotoPreview.ktp?.url}
+                              existingLoading={existingFotoPreview.ktp?.loading}
+                              existingError={existingFotoPreview.ktp?.error}
+                            />
                             <div className={styles.uploadHint}>
                               <strong>Ketentuan foto</strong>
                               <ul>
@@ -1094,7 +1187,13 @@ export function NasabahPage() {
                         label: 'NPWP',
                         children: (
                           <>
-                            <PhotoDragger name="fotoNpwp" />
+                            <PhotoDragger
+                              name="fotoNpwp"
+                              label="NPWP"
+                              existingUrl={existingFotoPreview.npwp?.url}
+                              existingLoading={existingFotoPreview.npwp?.loading}
+                              existingError={existingFotoPreview.npwp?.error}
+                            />
                             <div className={styles.uploadHint}>
                               <strong>Ketentuan foto</strong>
                               <ul>

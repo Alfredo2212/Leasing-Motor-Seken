@@ -19,6 +19,7 @@ import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.access.web.dto.UserMutationResponse;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.web.dto.MessageResponse;
+import com.motokredit.common.web.ImageMediaTypes;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.core.io.Resource;
@@ -192,7 +193,7 @@ public class UserAdminController {
     }
     Resource resource = avatarStorageService.loadAvatar(avatarPath);
     return ResponseEntity.ok()
-        .contentType(MediaType.IMAGE_JPEG)
+        .contentType(ImageMediaTypes.fromPathOrFilename(avatarPath))
         .body(resource);
   }
 

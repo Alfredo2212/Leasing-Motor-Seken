@@ -250,6 +250,23 @@ export async function setDebiturAktif(
   return body as { message: string; debitur: Debitur }
 }
 
+export type DebiturFotoJenis = 'nasabah' | 'ktp' | 'npwp'
+
+/** Binary foto via credentials cookie (session) untuk preview di form. */
+export async function fetchDebiturFotoBlob(
+  id: number,
+  jenis: DebiturFotoJenis,
+): Promise<Blob> {
+  const response = await fetch(`/api/debitur/${id}/foto/${jenis}`, {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat foto')
+  }
+  return response.blob()
+}
+
 export async function listWilayah(params?: {
   level?: number
   parentId?: number

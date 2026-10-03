@@ -108,6 +108,15 @@ export function meAvatarUrl(cacheBust?: number): string {
   return `/api/me/avatar${qs}`
 }
 
+/** Binary avatar via credentials cookie (session) untuk preview yang andal. */
+export async function fetchMeAvatarBlob(cacheBust?: number): Promise<Blob> {
+  const response = await fetch(meAvatarUrl(cacheBust), { credentials: 'include' })
+  if (!response.ok) {
+    throw new Error('Gagal memuat foto profil')
+  }
+  return response.blob()
+}
+
 export async function login(
   username: string,
   password: string,

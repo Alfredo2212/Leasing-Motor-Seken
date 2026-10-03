@@ -24,8 +24,8 @@ import type { ColumnsType } from 'antd/es/table'
 import type { UploadFile } from 'antd/es/upload/interface'
 import dayjs from 'dayjs'
 import {
-  agunanFotoUrl,
   createAgunanWithFoto,
+  fetchAgunanFotoBlob,
   getAgunan,
   listAgunan,
   updateAgunanWithFoto,
@@ -81,6 +81,9 @@ export function AgunanPage() {
   const [searchingKredit, setSearchingKredit] = useState(false)
   const [selectedKredit, setSelectedKredit] = useState<KreditListItem | null>(null)
   const [existingFoto, setExistingFoto] = useState<AgunanFotoItem[]>([])
+  const [existingFotoUrls, setExistingFotoUrls] = useState<
+    Record<number, { url: string | null; loading: boolean; error: string | null }>
+  >({})
   const [hapusFotoIds, setHapusFotoIds] = useState<number[]>([])
   const [fotoList, setFotoList] = useState<UploadFile[]>([])
   const [form] = Form.useForm<FormValues>()
@@ -138,12 +141,75 @@ export function AgunanPage() {
     form.resetFields()
     setFotoList([])
     setExistingFoto([])
+    setExistingFotoUrls((prev) => {
+      for (const state of Object.values(prev)) {
+        if (state.url) URL.revokeObjectURL(state.url)
+      }
+      return {}
+    })
     setHapusFotoIds([])
     setKreditOptions([])
     setSelectedKredit(null)
     setEditingId(null)
     setEditingStatus(null)
   }
+
+  useEffect(() => {
+    if (editingId == null || existingFoto.length === 0) {
+      setExistingFotoUrls((prev) => {
+        for (const state of Object.values(prev)) {
+          if (state.url) URL.revokeObjectURL(state.url)
+        }
+        return {}
+      })
+      return
+    }
+
+    let cancelled = false
+    const createdUrls: string[] = []
+    const fotoList = existingFoto
+    setExistingFotoUrls(
+      Object.fromEntries(
+        fotoList.map((f) => [f.id, { url: null, loading: true, error: null }]),
+      ),
+    )
+
+    void (async () => {
+      await Promise.all(
+        fotoList.map(async (f) => {
+          try {
+            const blob = await fetchAgunanFotoBlob(editingId, f.id)
+            if (cancelled) return
+            const url = URL.createObjectURL(blob)
+            if (cancelled) {
+              URL.revokeObjectURL(url)
+              return
+            }
+            createdUrls.push(url)
+            setExistingFotoUrls((prev) => ({
+              ...prev,
+              [f.id]: { url, error: null, loading: false },
+            }))
+          } catch (err) {
+            if (cancelled) return
+            setExistingFotoUrls((prev) => ({
+              ...prev,
+              [f.id]: {
+                url: null,
+                loading: false,
+                error: err instanceof Error ? err.message : 'Gagal memuat foto',
+              },
+            }))
+          }
+        }),
+      )
+    })()
+
+    return () => {
+      cancelled = true
+      for (const u of createdUrls) URL.revokeObjectURL(u)
+    }
+  }, [editingId, existingFoto])
 
   const openCreate = () => {
     resetFormState()
@@ -514,25 +580,36 @@ export function AgunanPage() {
               </p>
               {visibleExistingFoto.length > 0 && (
                 <div className={styles.fotoGrid}>
-                  {visibleExistingFoto.map((f) => (
-                    <div key={f.id} className={styles.fotoCard}>
-                      <img
-                        src={agunanFotoUrl(editingId!, f.id)}
-                        alt={f.originalFilename ?? `foto-${f.id}`}
-                      />
-                      <div className={styles.fotoName}>
-                        {f.originalFilename ?? `Foto ${f.urutan + 1}`}
+                  {visibleExistingFoto.map((f) => {
+                    const state = existingFotoUrls[f.id]
+                    return (
+                      <div key={f.id} className={styles.fotoCard}>
+                        {state?.url ? (
+                          <img
+                            src={state.url}
+                            alt={f.originalFilename ?? `foto-${f.id}`}
+                          />
+                        ) : (
+                          <div className={styles.fotoPlaceholder}>
+                            {state?.loading
+                              ? 'Memuat…'
+                              : state?.error ?? 'Foto tidak tersedia'}
+                          </div>
+                        )}
+                        <div className={styles.fotoName}>
+                          {f.originalFilename ?? `Foto ${f.urutan + 1}`}
+                        </div>
+                        <Button
+                          className={styles.fotoRemove}
+                          size="small"
+                          danger
+                          onClick={() => removeExistingFoto(f.id)}
+                        >
+                          Hapus
+                        </Button>
                       </div>
-                      <Button
-                        className={styles.fotoRemove}
-                        size="small"
-                        danger
-                        onClick={() => removeExistingFoto(f.id)}
-                      >
-                        Hapus
-                      </Button>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
               <Upload

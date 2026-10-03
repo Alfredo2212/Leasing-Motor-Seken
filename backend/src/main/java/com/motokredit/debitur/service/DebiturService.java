@@ -17,6 +17,8 @@ import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +68,34 @@ public class DebiturService {
     Debitur d = debiturRepository.findById(id)
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Debitur tidak ditemukan."));
     return toResponse(d);
+  }
+
+  /** Relative storage path for a debitur photo slot ({@code nasabah|ktp|npwp}). */
+  @Transactional(readOnly = true)
+  public String resolveFotoPath(Long id, String jenis) {
+    Debitur d =
+        debiturRepository
+            .findById(id)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Debitur tidak ditemukan."));
+    String key = jenis == null ? "" : jenis.trim().toLowerCase(Locale.ROOT);
+    String path =
+        switch (key) {
+          case "nasabah" -> d.getFotoNasabahPath();
+          case "ktp" -> d.getFotoKtpPath();
+          case "npwp" -> d.getFotoNpwpPath();
+          default ->
+              throw new ApiException(
+                  HttpStatus.BAD_REQUEST, "Jenis foto tidak valid. Gunakan nasabah, ktp, atau npwp.");
+        };
+    if (path == null || path.isBlank()) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+    }
+    return path;
+  }
+
+  @Transactional(readOnly = true)
+  public Resource loadFotoResource(Long id, String jenis) {
+    return fileStorageService.loadFoto(resolveFotoPath(id, jenis));
   }
 
   /**
