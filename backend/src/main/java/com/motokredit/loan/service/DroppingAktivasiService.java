@@ -4,6 +4,8 @@ import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.debitur.domain.Debitur;
+import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ActivationStubJournal;
@@ -73,6 +75,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final ProductRepository productRepository;
   private final MasterTransaksiService masterTransaksiService;
+  private final DebiturRepository debiturRepository;
 
   public DroppingAktivasiService(
       LoanContractRepository loanContractRepository,
@@ -91,7 +94,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       ProductRepository productRepository,
-      MasterTransaksiService masterTransaksiService) {
+      MasterTransaksiService masterTransaksiService,
+      DebiturRepository debiturRepository) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -109,6 +113,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.productRepository = productRepository;
     this.masterTransaksiService = masterTransaksiService;
+    this.debiturRepository = debiturRepository;
   }
 
   /**
@@ -130,13 +135,14 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
     masterTransaksiService.requireTitipanNasabahCoaId();
 
+    String ketPencairan = keteranganPencairanDropping(loan);
     List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
     lines.addAll(
         jurnalPreviewHelper.fromPair(
             product.getPokokCoaDebitId(),
             product.getPokokCoaCreditId(),
             loan.getPlafon(),
-            "Pencairan dropping plafon loan#" + loan.getId(),
+            ketPencairan,
             null,
             JournalEventTypes.LOAN_DISBURSED,
             ActivationStubJournal.JENIS_LOAN_DISBURSED,
@@ -359,12 +365,13 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     BigDecimal plafon = loan.getPlafon();
     Long coaDebetId = product.getPokokCoaDebitId();
     Long coaKreditId = product.getPokokCoaCreditId();
+    String ketPencairan = keteranganPencairanDropping(loan);
 
     ActivationStubJournal j = new ActivationStubJournal();
     j.setLoanContractId(loan.getId());
     j.setOtorisasiRequestId(otorisasiRequestId);
     j.setJenis(ActivationStubJournal.JENIS_LOAN_DISBURSED);
-    j.setKeterangan("Pencairan dropping plafon");
+    j.setKeterangan(ketPencairan);
     j.setNominal(plafon);
     j.setCoaDebetId(coaDebetId);
     j.setCoaKreditId(coaKreditId);
@@ -379,7 +386,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     jurnalService.postPair(
         systemDateService.current(),
         JournalEventTypes.LOAN_DISBURSED,
-        "Pencairan dropping plafon loan#" + loan.getId(),
+        ketPencairan,
         coaDebetId,
         coaKreditId,
         plafon,
@@ -387,6 +394,21 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         saved.getId(),
         loan.getId(),
         null);
+  }
+
+  /** Contoh: Pencairan dropping plafon kredit a/n BUDI SANTOSO (00001) */
+  private String keteranganPencairanDropping(LoanContract loan) {
+    Debitur d =
+        loan.getDebtorId() == null
+            ? null
+            : debiturRepository.findById(loan.getDebtorId()).orElse(null);
+    String nama =
+        d != null && d.getNamaLengkap() != null && !d.getNamaLengkap().isBlank()
+            ? d.getNamaLengkap().trim()
+            : "-";
+    String cif =
+        d != null && d.getCif() != null && !d.getCif().isBlank() ? d.getCif().trim() : "-";
+    return "Pencairan dropping plafon kredit a/n " + nama + " (" + cif + ")";
   }
 
   private void writePpkaAwalStub(LoanContract loan, Long otorisasiRequestId, BigDecimal target) {
