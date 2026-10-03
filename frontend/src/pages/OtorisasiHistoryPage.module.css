@@ -1,0 +1,48 @@
+.page {
+  padding: 24px;
+}
+
+.detailBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detailHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.timelineBlock {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.timelineTitle {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.timelineList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.timelineList li + li {
+  margin-top: 4px;
+}
+
+.timelineLabel {
+  font-weight: 500;
+}
+
+.timelineMeta {
+  color: rgba(0, 0, 0, 0.45);
+}

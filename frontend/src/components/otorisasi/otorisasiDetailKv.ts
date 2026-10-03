@@ -117,6 +117,9 @@ export function buildOtorisasiPrimaryRows(
     { label: 'Assignee', value: detail.assigneeNama ?? '-' },
     { label: 'Diajukan', value: formatOtorisasiDt(detail.createdAt) },
   ]
+  if (detail.decidedAt) {
+    rows.push({ label: 'Diputus', value: formatOtorisasiDt(detail.decidedAt) })
+  }
 
   const ref =
     detail.noReferensiInternal ??

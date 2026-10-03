@@ -125,7 +125,7 @@ export function OtorisasiPendingDetailPage() {
               {formatOtorisasiDt(detail.createdAt)}.
             </Paragraph>
 
-            {/* Jurnal mode mengikuti API (PREVIEW untuk MENUNGGU; ACTUAL/NONE jika sudah diputus). */}
+            {/* MENUNGGU → Preview Jurnal (dry-run); status lain → Jurnal ACTUAL/NONE dari API. */}
             <OtorisasiDetailSections
               detail={detail}
               transaksiExtra={
@@ -138,7 +138,9 @@ export function OtorisasiPendingDetailPage() {
             />
 
             <div className={styles.section}>
-              <Text strong>Riwayat Proses</Text>
+              <Text strong style={{ fontSize: 13 }}>
+                Riwayat Proses
+              </Text>
               <Steps
                 direction="vertical"
                 size="small"

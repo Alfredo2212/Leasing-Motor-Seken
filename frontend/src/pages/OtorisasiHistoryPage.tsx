@@ -9,24 +9,17 @@ import {
   type OtorisasiDetail,
   type OtorisasiListItem,
 } from '../api/otorisasi'
+import { OtorisasiDetailSections } from '../components/otorisasi/OtorisasiDetailSections'
+import {
+  formatOtorisasiDt,
+  formatOtorisasiRp,
+  jenisOtorisasiLabel,
+} from '../components/otorisasi/otorisasiUi'
+import styles from './OtorisasiHistoryPage.module.css'
 
-const { Title, Text, Paragraph } = Typography
+const { Title, Text } = Typography
 
 type Mode = 'inbox' | 'outbox'
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return n.toLocaleString('id-ID')
-}
-
-function formatDt(iso: string | null | undefined) {
-  if (!iso) return '-'
-  try {
-    return new Date(iso).toLocaleString('id-ID')
-  } catch {
-    return iso
-  }
-}
 
 function statusColor(status: string) {
   switch (status) {
@@ -91,7 +84,7 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
       dataIndex: 'plafon',
       width: 120,
       align: 'right',
-      render: (v: number | null) => formatRp(v),
+      render: (v: number | null) => formatOtorisasiRp(v),
     },
     { title: 'Pengaju', dataIndex: 'pengajuNama', render: (v) => v ?? '-' },
     { title: 'Assignee', dataIndex: 'assigneeNama', render: (v) => v ?? '-' },
@@ -99,7 +92,7 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
       title: 'Diputus',
       dataIndex: 'decidedAt',
       width: 160,
-      render: (v: string | null) => formatDt(v),
+      render: (v: string | null) => formatOtorisasiDt(v),
     },
     {
       title: 'Aksi',
@@ -120,7 +113,7 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
       : 'Riwayat permintaan otorisasi yang pernah Anda ajukan.'
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className={styles.page}>
       <Title level={3} style={{ marginTop: 0 }}>
         {title}
       </Title>
@@ -144,52 +137,61 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
       />
 
       <Modal
-        title={`Detail otorisasi #${detail?.id ?? ''}`}
+        title={
+          detail
+            ? `Detail: ${jenisOtorisasiLabel(detail.jenis)}`
+            : 'Detail otorisasi'
+        }
         open={detailOpen}
-        onCancel={() => setDetailOpen(false)}
+        onCancel={() => {
+          setDetailOpen(false)
+          setDetail(null)
+        }}
         footer={null}
-        width={640}
+        width={760}
         destroyOnClose
+        styles={{ body: { maxHeight: 'min(70vh, 640px)', overflowY: 'auto' } }}
       >
-        {detail && (
-          <>
-            <Paragraph>
-              <Text strong>Jenis:</Text> {detail.jenis} · <Text strong>Status:</Text>{' '}
-              <Tag color={statusColor(detail.status)}>{detail.status}</Tag> ·{' '}
-              <Text strong>Jalur:</Text> {detail.jalur}
-            </Paragraph>
-            <Paragraph>
-              <Text strong>Referensi:</Text> {detail.noReferensiInternal ?? '-'} ·{' '}
-              {detail.debtorNama ?? '-'} · plafon {formatRp(detail.plafon)}
-            </Paragraph>
-            <Paragraph>
-              <Text strong>Pengaju:</Text> {detail.pengajuNama ?? '-'} ·{' '}
-              <Text strong>Assignee:</Text> {detail.assigneeNama ?? '-'}
-            </Paragraph>
-            {detail.keterangan && (
-              <Paragraph>
-                <Text strong>Keterangan:</Text> {detail.keterangan}
-              </Paragraph>
-            )}
-            <Paragraph type="secondary">
-              Snapshot: {detail.snapshotRingkas ?? '(kosong)'}
-            </Paragraph>
-            {detail.timeline?.length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <Text strong>Timeline</Text>
-                <ul style={{ marginTop: 8 }}>
+        {detail ? (
+          <div className={styles.detailBody}>
+            <div className={styles.detailHead}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                No. Request <Text code>#{detail.id}</Text>
+              </Text>
+              <Tag color={statusColor(detail.status)}>{detail.status}</Tag>
+            </div>
+
+            {/* Inbox/Outbox: jurnal.mode = ACTUAL (DISETUJUI) atau NONE — bukan dry-run PREVIEW. */}
+            <OtorisasiDetailSections detail={detail} />
+
+            {detail.timeline?.length > 0 ? (
+              <div className={styles.timelineBlock}>
+                <Text strong className={styles.timelineTitle}>
+                  Timeline
+                </Text>
+                <ul className={styles.timelineList}>
                   {detail.timeline.map((s) => (
                     <li key={s.key}>
-                      {s.label}
-                      {s.state !== 'WAITING' && s.at ? ` — ${formatDt(s.at)}` : ''}
-                      {s.actorNama ? ` (${s.actorNama})` : ''}
+                      <span className={styles.timelineLabel}>{s.label}</span>
+                      {s.state !== 'WAITING' && s.at ? (
+                        <span className={styles.timelineMeta}>
+                          {' '}
+                          — {formatOtorisasiDt(s.at)}
+                        </span>
+                      ) : null}
+                      {s.actorNama ? (
+                        <span className={styles.timelineMeta}> ({s.actorNama})</span>
+                      ) : null}
+                      {s.catatan ? (
+                        <span className={styles.timelineMeta}> — {s.catatan}</span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               </div>
-            )}
-          </>
-        )}
+            ) : null}
+          </div>
+        ) : null}
       </Modal>
     </div>
   )

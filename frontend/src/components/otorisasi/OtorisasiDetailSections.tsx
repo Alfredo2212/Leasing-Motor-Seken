@@ -52,7 +52,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
       <Alert
         type="info"
         showIcon
-        message="Blok jurnal belum tersedia untuk request ini."
+        message="Tidak ada jurnal ter-post untuk request ini."
       />
     )
   }
@@ -80,9 +80,10 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
         type="info"
         showIcon
         message={
-          jurnal.mode === 'PREVIEW'
+          jurnal.message?.trim() ||
+          (jurnal.mode === 'PREVIEW'
             ? 'Preview jurnal kosong (tidak ada baris).'
-            : 'Tidak ada jurnal ter-post untuk request ini.'
+            : 'Tidak ada jurnal ter-post untuk request ini.')
         }
       />
     )
