@@ -975,8 +975,18 @@ export function TransaksiLedgerLokalPage() {
     {
       title: 'Kode',
       dataIndex: 'kodeTransaksi',
-      width: 150,
-      render: (v: string | null) => v ?? '-',
+      width: 190,
+      render: (v: string | null) =>
+        v ? (
+          <Text
+            copyable={{ text: v, tooltips: ['Salin kode', 'Disalin'] }}
+            style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+          >
+            {v}
+          </Text>
+        ) : (
+          '-'
+        ),
     },
     {
       title: 'Total',
@@ -1047,7 +1057,7 @@ export function TransaksiLedgerLokalPage() {
         pagination={{ pageSize: 8 }}
         columns={columns}
         dataSource={histori}
-        scroll={{ x: 700 }}
+        scroll={{ x: 760 }}
         expandable={{
           expandedRowRender: (row) => (
             <Table
