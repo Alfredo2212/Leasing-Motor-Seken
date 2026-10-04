@@ -1,5 +1,5 @@
 -- Section 4B.2 — Auto debet: sisa P/B di jadwal + audit alokasi per EOD
--- Jurnal AUTO_DEBIT COA = Phase 6 (skip di engine ini).
+-- Jurnal GL AUTO_DEBET_* dipost di AutoDebetService (COA Master Produk; tanpa backfill).
 
 ALTER TABLE installment_schedules
     ADD COLUMN IF NOT EXISTS sisa_pokok NUMERIC(18, 2),

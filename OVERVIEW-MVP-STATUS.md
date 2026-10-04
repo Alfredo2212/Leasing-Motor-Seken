@@ -386,7 +386,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 |-------|-----|-------|
 | **4B.2.1** ✅ | Potong titipan → OVERDUE→DUE; urutan dari **master kolek**; audit alokasi | Script: `scripts/smoke-4B.2.sh` / `smoke-4B.2.1.sh` — **skip runtime** (no Docker) |
 
-**Keputusan 4B.2:** V23 `sisa_pokok`/`sisa_bunga` (awal = pokok/bunga) + tabel audit `auto_debet_allocations`. Promote `BEFOREDUE→DUE` jika `tgl_jto ≤ D` di awal langkah. Eligible: `OVERDUE` dulu (JTO paling awal, lalu `hari_tunggak` terbanyak) → `DUE`/`PARTIAL`; skip `BEFOREDUE` & `PAID`. Hanya kontrak `ACTIVE`; `saldo_titipan ≤ 0` → skip. Urutan P/B/D = master kolek by `kol_saat_ini`. Partial → `PARTIAL`; lunas komponen → `PAID`. Turunkan `saldo_berjalan` = potong pokok (aktivasi seed `saldo_berjalan = plafon`). **Jurnal `AUTO_DEBIT` / mapping COA = Phase 6 (belum)** — engine hanya mutasi domain + audit. Amortisasi diisi **4B.3**; tunggak/PPKA tetap SKIP.
+**Keputusan 4B.2:** V23 `sisa_pokok`/`sisa_bunga` (awal = pokok/bunga) + tabel audit `auto_debet_allocations`. Promote `BEFOREDUE→DUE` jika `tgl_jto ≤ D` di awal langkah. Eligible: `OVERDUE` dulu (JTO paling awal, lalu `hari_tunggak` terbanyak) → `DUE`/`PARTIAL`; skip `BEFOREDUE` & `PAID`. Hanya kontrak `ACTIVE`; `saldo_titipan ≤ 0` → skip. Urutan P/B/D = master kolek by `kol_saat_ini`. Partial → `PARTIAL`; lunas komponen → `PAID`. Turunkan `saldo_berjalan` = potong pokok (aktivasi seed `saldo_berjalan = plafon`). **Jurnal GL `AUTO_DEBET_POKOK` / `AUTO_DEBET_BUNGA` / `AUTO_DEBET_DENDA` sudah live** di `AutoDebetService.run` (COA Master Produk; gate “COA Belum diatur”; 1 `postPair` per komponen; **tanpa backfill** alokasi lama). Mutasi nasabah tetap dari `auto_debet_allocations` (event jurnal `AUTO_DEBET_*` di-skip agar tidak dobel).
 
 #### Section 4B.3 — Amortisasi biaya ✅ *(smoke runtime dilewati — no Docker)*
 | Phase | Isi | Smoke |
@@ -450,7 +450,7 @@ Label: **`[domain]`** = kerja sekarang · **`[UI polish]`** = nanti, jangan camp
 |-------|-----|-------|
 | **6.3.1** ✅ | Jurnal AUTO dari mapping + nominal; GL; cek A=K+M di EOD | Script: `scripts/smoke-6.3.1.sh` — **skip runtime** (no Docker) |
 
-**Keputusan 6.3.1:** `journal_entries` + `journal_lines` + `gl_balances` (V29). Engine `JurnalService.postPair` (Dr=Cr, markUsed). Wire: setoran / reversal / pelunasan 4 komponen + PPKA muntah / Pair1 drop / Pair2 amor EOD+pelunasan / PPKA EOD. **Tanpa** jurnal manual. Modal efektif = M+P−B. EOD gagal jika neraca tidak klop. FE `/pembukuan/jurnal` + `/pembukuan/gl` skeleton. `AUTO_DEBIT` + `LOAN_DISBURSED` tetap menyusul.
+**Keputusan 6.3.1:** `journal_entries` + `journal_lines` + `gl_balances` (V29). Engine `JurnalService.postPair` (Dr=Cr, markUsed). Wire: setoran / reversal / pelunasan 4 komponen + PPKA muntah / Pair1 drop / Pair2 amor EOD+pelunasan / PPKA EOD / **auto debet P/B/D** (`AUTO_DEBET_*`). **Tanpa** jurnal manual. Modal efektif = M+P−B. EOD gagal jika neraca tidak klop. FE `/pembukuan/jurnal` + `/pembukuan/gl` skeleton. Mapping sumber dana `LOAN_DISBURSED` tetap menyusul.
 
 ---
 
@@ -606,6 +606,7 @@ Terakhir   Audit / Laporan / KPI
 
 | Tanggal | Catatan |
 |---------|---------|
+| 2026-10-05 | **Jurnal auto debet live:** `AUTO_DEBET_POKOK/BUNGA/DENDA` di `AutoDebetService` (COA Master Produk; gate COA; tanpa backfill); mutasi nasabah anti-dobel di `LaporanNasabahService`; note 4B.2/6.3.1 + smoke-4B.2 diperbarui (bukan lagi “Phase 6 skip”) |
 | 2026-10-03 | **Phase 2.1.4 ✅ Master wilayah nasional offline (Option A):** ganti seed sample V10; artifact `wilayah_master.csv.gz` (cahyadsn/wilayah + wilayah_kodepos); Flyway **V70** + `scripts/import-wilayah.sh`; smoke `scripts/smoke-2.1.4-wilayah.sh`; runtime tanpa internet / tanpa wilayah.id |
 | 2026-09-29 | **PPKA mapping 3 leaf** dipindah dari Master Kredit → **Kolektabilitas** (V37 `kolektibilitas_ppka_coa`; `GET/PUT /api/master/parameter/kolektibilitas/ppka`; FE KolektibilitasPage) |
 | 2026-09-28 | **Section 6.3 ✅:** 6.3.1 V29 jurnal+GL; AUTO wire setoran/reversal/pelunasan/Pair1/Pair2/PPKA; EOD gate neraca; FE Jurnal/GL; smoke **runtime skip** |
