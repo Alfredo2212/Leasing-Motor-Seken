@@ -501,6 +501,7 @@ public class RincianAbaService {
     }
     aktif.setStatus(RincianAbaStatus.NONAKTIF);
     // Nominal penempatan tetap (tidak di-nol-kan); saldo Balance mengabaikan NONAKTIF.
+    aktif.setKeteranganSistem(KET_SISTEM_PENCAIRAN_DEPOSITO);
     aktif.setSourceTxnType(trimToNull(sourceTxnType));
     aktif.setSourceTxnId(sourceTxnId);
     aktif.setUpdatedBy(actorUserId);

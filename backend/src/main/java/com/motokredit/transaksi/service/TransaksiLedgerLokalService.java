@@ -26,6 +26,7 @@ import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
 import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
@@ -342,6 +343,7 @@ public class TransaksiLedgerLokalService {
         userTransaksiId);
 
     applyRincianAbaTabungan(lines, saved.getId(), userTransaksiId);
+    applyRincianAbaDeposito(lines, saved.getId(), userTransaksiId);
     return toResponse(saved, savedLines);
   }
 
@@ -361,6 +363,30 @@ public class TransaksiLedgerLokalService {
             actorUserId);
       } else if (nl.penutupanRekening()) {
         rincianAbaService.closeFromLedger(nl.coaId(), sourceType, ledgerId, actorUserId);
+      }
+    }
+  }
+
+  /** Penempatan/pencairan Rincian ABA Deposito setelah jurnal FINAL berhasil. */
+  private void applyRincianAbaDeposito(
+      List<NormalizedLine> lines, Long ledgerId, Long actorUserId) {
+    String sourceType = JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL;
+    for (NormalizedLine nl : lines) {
+      if (nl.penempatanDeposito()) {
+        rincianAbaService.openDepositoFromLedger(
+            nl.coaId(),
+            nl.nomorRekening(),
+            nl.bungaPa(),
+            nl.jangkaWaktuBulan(),
+            nl.tanggalBuka(),
+            nl.nominal(),
+            nl.keterangan(),
+            sourceType,
+            ledgerId,
+            actorUserId);
+      } else if (nl.pencairanDeposito()) {
+        rincianAbaService.closeDepositoFromLedger(
+            nl.rincianAbaId(), nl.coaId(), sourceType, ledgerId, actorUserId);
       }
     }
   }
@@ -413,7 +439,19 @@ public class TransaksiLedgerLokalService {
       }
       out.add(
           new NormalizedLine(
-              side, coaId, nominal, ket, norek, r.bungaPa(), penutupan, false));
+              side,
+              coaId,
+              nominal,
+              ket,
+              norek,
+              r.bungaPa(),
+              penutupan,
+              false,
+              r.jangkaWaktuBulan(),
+              r.tanggalBuka(),
+              r.rincianAbaId(),
+              false,
+              false));
       if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)) {
         sumDebet = sumDebet.add(nominal);
         countDebet++;
@@ -432,7 +470,7 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Total Debet dan Kredit harus sama dan lebih dari 0.");
     }
-    return applyTabunganRules(out);
+    return applyDepositoRules(applyTabunganRules(out));
   }
 
   /**
@@ -451,6 +489,7 @@ public class TransaksiLedgerLokalService {
     for (NormalizedLine l : lines) {
       idx++;
       boolean underTabungan = rincianAbaService.isLeafUnderTabungan(l.coaId());
+      boolean underDeposito = rincianAbaService.isLeafUnderDeposito(l.coaId());
       boolean hasAktif = underTabungan && rincianAbaService.hasAktif(l.coaId());
       boolean pembukaan = false;
       boolean penutupan = l.penutupanRekening();
@@ -474,7 +513,9 @@ public class TransaksiLedgerLokalService {
         if (bunga == null) {
           throw new ApiException(
               HttpStatus.BAD_REQUEST,
-              "Baris Debet ke-" + idx + ": Bunga (% p.a.) wajib diisi (Transaksi Pembukaan Rekening).");
+              "Baris Debet ke-"
+                  + idx
+                  + ": Bunga (% p.a.) wajib diisi (Transaksi Pembukaan Rekening).");
         }
         if (bunga.compareTo(BigDecimal.ZERO) < 0) {
           throw new ApiException(
@@ -490,8 +531,9 @@ public class TransaksiLedgerLokalService {
               HttpStatus.BAD_REQUEST,
               "Baris Debet ke-" + idx + ": Penutupan Rekening hanya untuk baris Kredit.");
         }
-      } else {
-        // Bukan pembukaan — abaikan field buka jika ikut terkirim.
+      } else if (!(underDeposito && TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side()))) {
+        // Bukan pembukaan Tabungan — abaikan field buka kecuali kandidat Penempatan Deposito
+        // (diproses di applyDepositoRules).
         norek = null;
         bunga = null;
       }
@@ -540,7 +582,156 @@ public class TransaksiLedgerLokalService {
               norek,
               bunga,
               penutupan,
-              pembukaan));
+              pembukaan,
+              l.jangkaWaktuBulan(),
+              l.tanggalBuka(),
+              l.rincianAbaId(),
+              false,
+              false));
+    }
+    return out;
+  }
+
+  /**
+   * Deteksi penempatan/pencairan Deposito. Setiap Debet leaf Deposito = penempatan; setiap Kredit
+   * leaf Deposito = pencairan. Flag disimpan di snapshot otorisasi; apply hanya pada post FINAL.
+   */
+  private List<NormalizedLine> applyDepositoRules(List<NormalizedLine> lines) {
+    Set<Long> pickedCloseIds = new HashSet<>();
+    Set<String> placedNorekKeys = new HashSet<>();
+    List<NormalizedLine> out = new ArrayList<>(lines.size());
+    int idx = 0;
+    for (NormalizedLine l : lines) {
+      idx++;
+      boolean underDeposito = rincianAbaService.isLeafUnderDeposito(l.coaId());
+      boolean penempatan = false;
+      boolean pencairan = false;
+      String norek = l.nomorRekening();
+      BigDecimal bunga = l.bungaPa();
+      Integer jangka = l.jangkaWaktuBulan();
+      LocalDate tglBuka = l.tanggalBuka();
+      Long rincianAbaId = l.rincianAbaId();
+
+      if (underDeposito && TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side())) {
+        penempatan = true;
+        if (l.penutupanRekening() || l.pembukaanRekening()) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-"
+                  + idx
+                  + ": Leaf Deposito tidak boleh digabung dengan aturan Tabungan.");
+        }
+        if (norek == null || norek.isBlank()) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-"
+                  + idx
+                  + ": Nomor rekening wajib diisi (Penempatan Deposito).");
+        }
+        if (norek.length() > 64) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-" + idx + ": Nomor rekening maksimal 64 karakter.");
+        }
+        if (bunga == null) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-" + idx + ": Bunga (% p.a.) wajib diisi (Penempatan Deposito).");
+        }
+        if (bunga.compareTo(BigDecimal.ZERO) < 0) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Baris Debet ke-" + idx + ": Bunga tidak boleh negatif.");
+        }
+        if (jangka == null || jangka < 1) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-"
+                  + idx
+                  + ": Jangka waktu (bulan) wajib diisi minimal 1 (Penempatan Deposito).");
+        }
+        if (tglBuka == null) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-" + idx + ": Tanggal buka wajib diisi (Penempatan Deposito).");
+        }
+        String norekKey = l.coaId() + "|" + norek.toLowerCase();
+        if (!placedNorekKeys.add(norekKey)) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-"
+                  + idx
+                  + ": Nomor rekening Deposito duplikat dalam jurnal yang sama pada COA ini.");
+        }
+        try {
+          rincianAbaService.assertNomorRekeningUniqueInLeaf(l.coaId(), norek);
+        } catch (ApiException ex) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Baris Debet ke-" + idx + ": " + ex.getMessage());
+        }
+        rincianAbaId = null;
+      } else if (underDeposito && TransaksiLedgerLokalLine.SIDE_KREDIT.equals(l.side())) {
+        pencairan = true;
+        if (l.penutupanRekening() || l.pembukaanRekening()) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Leaf Deposito tidak boleh digabung dengan aturan Tabungan.");
+        }
+        if (rincianAbaId == null) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Deposito aktif wajib dipilih (Pencairan Deposito).");
+        }
+        RincianAba aktif;
+        try {
+          aktif = rincianAbaService.requireAktifDepositoOnCoa(rincianAbaId, l.coaId());
+        } catch (ApiException ex) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Baris Kredit ke-" + idx + ": " + ex.getMessage());
+        }
+        if (aktif.getNominal() == null || aktif.getNominal().compareTo(l.nominal()) != 0) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Nominal pencairan harus sama dengan nominal penempatan Deposito.");
+        }
+        if (!pickedCloseIds.add(rincianAbaId)) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Deposito yang sama tidak boleh dicairkan lebih dari sekali dalam satu jurnal.");
+        }
+        norek = null;
+        bunga = null;
+        jangka = null;
+        tglBuka = null;
+      } else {
+        // Bukan baris Deposito — abaikan field khusus Deposito jika ikut terkirim.
+        jangka = null;
+        tglBuka = null;
+        rincianAbaId = null;
+      }
+
+      out.add(
+          new NormalizedLine(
+              l.side(),
+              l.coaId(),
+              l.nominal(),
+              l.keterangan(),
+              norek,
+              bunga,
+              l.penutupanRekening(),
+              l.pembukaanRekening(),
+              jangka,
+              tglBuka,
+              rincianAbaId,
+              penempatan,
+              pencairan));
     }
     return out;
   }
@@ -568,9 +759,21 @@ public class TransaksiLedgerLokalService {
           map.get("penutupanRekening") == null
               ? null
               : Boolean.parseBoolean(String.valueOf(map.get("penutupanRekening")));
+      Integer jangkaWaktuBulan = optionalIntegerVal(map, "jangkaWaktuBulan");
+      LocalDate tanggalBuka = optionalLocalDateVal(map, "tanggalBuka");
+      Long rincianAbaId = optionalLongVal(map, "rincianAbaId");
       requests.add(
           new LedgerLokalLineRequest(
-              side, coaId, nominal, keterangan, nomorRekening, bungaPa, penutupan));
+              side,
+              coaId,
+              nominal,
+              keterangan,
+              nomorRekening,
+              bungaPa,
+              penutupan,
+              jangkaWaktuBulan,
+              tanggalBuka,
+              rincianAbaId));
     }
     return normalizeAndValidateLines(requests);
   }
@@ -642,6 +845,17 @@ public class TransaksiLedgerLokalService {
       if (l.penutupanRekening()) {
         lm.put("penutupanRekening", true);
       }
+      if (l.penempatanDeposito()) {
+        lm.put("penempatanDeposito", true);
+        lm.put("nomorRekening", l.nomorRekening());
+        lm.put("bungaPa", l.bungaPa());
+        lm.put("jangkaWaktuBulan", l.jangkaWaktuBulan());
+        lm.put("tanggalBuka", l.tanggalBuka() == null ? null : l.tanggalBuka().toString());
+      }
+      if (l.pencairanDeposito()) {
+        lm.put("pencairanDeposito", true);
+        lm.put("rincianAbaId", l.rincianAbaId());
+      }
       lineMaps.add(lm);
     }
     map.put("lines", lineMaps);
@@ -709,6 +923,51 @@ public class TransaksiLedgerLokalService {
       return null;
     }
     return new BigDecimal(s);
+  }
+
+  private static Integer optionalIntegerVal(Map<String, Object> map, String key) {
+    Object v = map.get(key);
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof Number n) {
+      return n.intValue();
+    }
+    String s = String.valueOf(v).trim();
+    if (s.isEmpty() || "null".equalsIgnoreCase(s)) {
+      return null;
+    }
+    return Integer.parseInt(s);
+  }
+
+  private static Long optionalLongVal(Map<String, Object> map, String key) {
+    Object v = map.get(key);
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof Number n) {
+      return n.longValue();
+    }
+    String s = String.valueOf(v).trim();
+    if (s.isEmpty() || "null".equalsIgnoreCase(s)) {
+      return null;
+    }
+    return Long.parseLong(s);
+  }
+
+  private static LocalDate optionalLocalDateVal(Map<String, Object> map, String key) {
+    Object v = map.get(key);
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof LocalDate d) {
+      return d;
+    }
+    String s = String.valueOf(v).trim();
+    if (s.isEmpty() || "null".equalsIgnoreCase(s)) {
+      return null;
+    }
+    return LocalDate.parse(s);
   }
 
   private static Long longVal(Map<String, Object> map, String key) {
@@ -811,5 +1070,10 @@ public class TransaksiLedgerLokalService {
       String nomorRekening,
       BigDecimal bungaPa,
       boolean penutupanRekening,
-      boolean pembukaanRekening) {}
+      boolean pembukaanRekening,
+      Integer jangkaWaktuBulan,
+      LocalDate tanggalBuka,
+      Long rincianAbaId,
+      boolean penempatanDeposito,
+      boolean pencairanDeposito) {}
 }

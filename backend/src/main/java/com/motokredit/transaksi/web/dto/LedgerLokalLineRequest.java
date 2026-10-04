@@ -6,12 +6,17 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * Satu baris Ledger Lokal (Debet atau Kredit).
  *
  * <p>Opsional Tabungan (Rincian ABA): {@code nomorRekening} + {@code bungaPa} untuk pembukaan
  * (Debet leaf Tabungan tanpa AKTIF); {@code penutupanRekening} untuk penutupan (Kredit = saldo).
+ *
+ * <p>Opsional Deposito (Rincian ABA): Debet leaf Deposito = penempatan ({@code nomorRekening},
+ * {@code bungaPa}, {@code jangkaWaktuBulan}, {@code tanggalBuka}); Kredit leaf Deposito =
+ * pencairan ({@code rincianAbaId} wajib; nominal harus sama dengan penempatan AKTIF).
  */
 public record LedgerLokalLineRequest(
     @NotBlank(message = "Sisi baris wajib diisi (D atau C)")
@@ -27,4 +32,7 @@ public record LedgerLokalLineRequest(
     @Size(max = 64, message = "Nomor rekening maksimal 64 karakter") String nomorRekening,
     @DecimalMin(value = "0.0", inclusive = true, message = "Bunga tidak boleh negatif")
         BigDecimal bungaPa,
-    Boolean penutupanRekening) {}
+    Boolean penutupanRekening,
+    Integer jangkaWaktuBulan,
+    LocalDate tanggalBuka,
+    Long rincianAbaId) {}

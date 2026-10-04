@@ -644,6 +644,11 @@ export type LedgerLokalLinePayload = {
   nomorRekening?: string | null
   bungaPa?: number | null
   penutupanRekening?: boolean | null
+  /** Penempatan Deposito (Debet leaf Deposito). */
+  jangkaWaktuBulan?: number | null
+  tanggalBuka?: string | null
+  /** Pencairan Deposito (Kredit leaf Deposito) — id baris Rincian ABA AKTIF. */
+  rincianAbaId?: number | null
 }
 
 export async function fetchLedgerLokalTabunganHint(
