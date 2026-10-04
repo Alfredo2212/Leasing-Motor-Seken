@@ -8,24 +8,28 @@ import java.time.LocalDate;
  * Satu baris mutasi nasabah (saldo titipan per norek).
  *
  * <p>Debet/Kredit one-sided (Kredit = masuk, Debet = keluar). {@code saldo} = running histori
- * penuh norek setelah baris ini (filter tanggal hanya memotong tampilan).
+ * penuh norek setelah baris ini (filter tanggal hanya memotong tampilan). Baris pertama selalu
+ * {@code source = SALDO_AWAL}: saldo sebelum {@code from} (0 jika belum ada histori).
  *
  * <p>{@code noBukti} = {@code kodeTransaksi} bila ada; else slug jenis + {@code mmHHddMMyy}
  * (tanpa norek). {@code waktu} = jam posting (Asia/Jakarta di UI).
  *
- * <p>{@code source}: {@code JURNAL} | {@code TELLER} | {@code AUTO_DEBET}.
+ * <p>{@code source}: {@code SALDO_AWAL} | {@code JURNAL} | {@code TELLER} | {@code AUTO_DEBET}.
  */
 public record LaporanNasabahMutasiItemDto(
     Long id,
     LocalDate tanggal,
     Instant waktu,
     String noBukti,
-    String jenis,
-    String keterangan,
+    String keteranganSistem,
+    String keteranganUser,
     String norek,
     Long loanContractId,
     BigDecimal debet,
     BigDecimal kredit,
     BigDecimal nominal,
     String source,
-    BigDecimal saldo) {}
+    BigDecimal saldo) {
+
+  public static final String SOURCE_SALDO_AWAL = "SALDO_AWAL";
+}

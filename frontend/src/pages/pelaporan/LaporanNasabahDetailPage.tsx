@@ -295,27 +295,29 @@ export function LaporanNasabahDetailPage() {
       width: 118,
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: string | null) => formatWaktuMutasi(v),
+      render: (v: string | null, r) =>
+        r.source === 'SALDO_AWAL' ? '—' : formatWaktuMutasi(v),
     },
     {
       title: 'No. Bukti / Ref',
       dataIndex: 'noBukti',
       width: 170,
       ellipsis: { showTitle: false },
-      render: (v: string | null) => renderClampedText(v),
+      render: (v: string | null, r) =>
+        r.source === 'SALDO_AWAL' ? '—' : renderClampedText(v),
     },
     {
-      title: 'Jenis',
-      dataIndex: 'jenis',
-      width: 130,
+      title: 'Keterangan Sistem',
+      dataIndex: 'keteranganSistem',
       ellipsis: { showTitle: false },
-      render: (v: string | null) => renderClampedText(v),
+      render: (v: string | null) => renderClampedText(v?.trim() || '—'),
     },
     {
-      title: 'Keterangan',
-      dataIndex: 'keterangan',
+      title: 'Keterangan User',
+      dataIndex: 'keteranganUser',
       ellipsis: { showTitle: false },
-      render: (v: string | null) => renderClampedText(v),
+      render: (v: string | null, r) =>
+        r.source === 'SALDO_AWAL' ? '—' : renderClampedText(v),
     },
     {
       title: 'Debet',
@@ -324,7 +326,8 @@ export function LaporanNasabahDetailPage() {
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) => renderMutasiAmount(v),
+      render: (v: number | null, r) =>
+        r.source === 'SALDO_AWAL' ? '—' : renderMutasiAmount(v),
     },
     {
       title: 'Kredit',
@@ -333,7 +336,8 @@ export function LaporanNasabahDetailPage() {
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) => renderMutasiAmount(v),
+      render: (v: number | null, r) =>
+        r.source === 'SALDO_AWAL' ? '—' : renderMutasiAmount(v),
     },
     {
       title: 'Nominal',
@@ -342,7 +346,8 @@ export function LaporanNasabahDetailPage() {
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) => renderMutasiAmount(v),
+      render: (v: number | null, r) =>
+        r.source === 'SALDO_AWAL' ? '—' : renderMutasiAmount(v),
     },
     {
       title: 'Saldo',
@@ -681,13 +686,13 @@ export function LaporanNasabahDetailPage() {
                 <div className={journalDenseStyles.root}>
                   <Table
                     rowKey={(r) =>
-                      `${r.source ?? 'X'}-${r.id}-${r.jenis ?? ''}-${r.tanggal ?? ''}-${r.waktu ?? ''}`
+                      `${r.source ?? 'X'}-${r.id ?? 'awal'}-${r.tanggal ?? ''}-${r.waktu ?? ''}-${r.noBukti ?? ''}`
                     }
                     size="small"
                     pagination={{ pageSize: 20, showSizeChanger: true }}
                     columns={mutasiColumns}
                     dataSource={mutasiRows}
-                    scroll={{ x: 1100 }}
+                    scroll={{ x: 1200 }}
                     locale={{
                       emptyText: mutasiLoading
                         ? 'Memuat mutasi…'

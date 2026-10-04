@@ -197,7 +197,8 @@ public class LaporanNasabahService {
    * <h3>Saldo</h3>
    * Running dari histori penuh norek (mulai 0 saat rekening lahir). Filter {@code from}/{@code to}
    * hanya memotong baris tampilan; nilai saldo tiap baris tetap posisi setelah transaksi itu agar
-   * ending klop dengan saldo titipan rekening bila rentang mencakup seluruh histori.
+   * ending klop dengan saldo titipan rekening bila rentang mencakup seluruh histori. Baris pertama
+   * = Saldo Awal (running sebelum {@code from}; 0 jika belum ada histori).
    */
   @Transactional(readOnly = true)
   public LaporanNasabahMutasiResponse mutasi(
@@ -235,20 +236,43 @@ public class LaporanNasabahService {
             .thenComparing(DraftMutasi::id));
 
     BigDecimal running = BigDecimal.ZERO;
-    List<LaporanNasabahMutasiItemDto> items = new ArrayList<>();
     for (DraftMutasi draft : drafts) {
+      if (!draft.tanggal().isBefore(rangeFrom)) {
+        break;
+      }
       running = running.add(draft.kredit()).subtract(draft.debet());
+    }
+
+    List<LaporanNasabahMutasiItemDto> items = new ArrayList<>();
+    items.add(
+        new LaporanNasabahMutasiItemDto(
+            null,
+            rangeFrom,
+            null,
+            null,
+            "Saldo Awal",
+            null,
+            scoped.getNomorRekeningKredit(),
+            scoped.getId(),
+            null,
+            null,
+            null,
+            LaporanNasabahMutasiItemDto.SOURCE_SALDO_AWAL,
+            running));
+
+    for (DraftMutasi draft : drafts) {
       if (draft.tanggal().isBefore(rangeFrom) || draft.tanggal().isAfter(rangeTo)) {
         continue;
       }
+      running = running.add(draft.kredit()).subtract(draft.debet());
       items.add(
           new LaporanNasabahMutasiItemDto(
               draft.id(),
               draft.tanggal(),
               draft.waktu(),
               draft.noBukti(),
-              draft.jenis(),
-              draft.keterangan(),
+              draft.keteranganSistem(),
+              draft.keteranganUser(),
               draft.norek(),
               draft.loanContractId(),
               draft.debet(),
@@ -336,7 +360,7 @@ public class LaporanNasabahService {
       String noBukti =
           resolveNoBukti(
               rev.getKodeTransaksi(), JENIS_TRANSFER_MASUK_REVERSAL, waktu);
-      String ket =
+      String ketSistem =
           "Reversal transfer masuk dari "
               + (t.getNomorRekeningSumber() == null ? "-" : t.getNomorRekeningSumber());
       drafts.add(
@@ -346,7 +370,8 @@ public class LaporanNasabahService {
               waktu,
               noBukti,
               JENIS_TRANSFER_MASUK_REVERSAL,
-              ket,
+              ketSistem,
+              null,
               norekByLoanId.get(t.getLoanContractIdTujuan()),
               t.getLoanContractIdTujuan(),
               nominal,
@@ -402,7 +427,7 @@ public class LaporanNasabahService {
       String norek,
       String jenis,
       BigDecimal nominal,
-      String keterangan,
+      String keteranganSistem,
       int componentCode) {
     BigDecimal amt = nominal == null ? BigDecimal.ZERO : nominal;
     if (amt.compareTo(BigDecimal.ZERO) <= 0) {
@@ -417,7 +442,8 @@ public class LaporanNasabahService {
             waktu,
             resolveNoBukti(null, jenis, waktu),
             jenis,
-            keterangan,
+            keteranganSistem,
+            null,
             norek,
             a.getLoanContractId(),
             amt,
@@ -445,8 +471,6 @@ public class LaporanNasabahService {
     boolean expenseEvent = JournalEventTypes.TRANSAKSI_EXPENSE.equals(e.getEventType());
     boolean expenseReversal = isExpenseReversal(e, reversalsById);
 
-    String keterangan =
-        notBlank(e.getKeteranganTeller()) ? e.getKeteranganTeller().trim() : e.getKeterangan();
     String resolvedKode =
         e.getSourceType() != null && e.getSourceId() != null
             ? kodeBySource.get(new SourceKey(e.getSourceType(), e.getSourceId()))
@@ -483,6 +507,14 @@ public class LaporanNasabahService {
 
       BigDecimal debet = kreditSide ? BigDecimal.ZERO : amt;
       BigDecimal kredit = kreditSide ? amt : BigDecimal.ZERO;
+      String keteranganSistem =
+          notBlank(ln.getKeteranganSistem())
+              ? ln.getKeteranganSistem().trim()
+              : blankToNull(e.getKeterangan());
+      String keteranganUser =
+          notBlank(ln.getKeteranganUser())
+              ? ln.getKeteranganUser().trim()
+              : blankToNull(e.getKeteranganTeller());
       drafts.add(
           new DraftMutasi(
               ln.getId(),
@@ -490,7 +522,8 @@ public class LaporanNasabahService {
               waktu,
               noBukti,
               e.getEventType(),
-              keterangan,
+              keteranganSistem,
+              keteranganUser,
               norek,
               e.getLoanContractId(),
               debet,
@@ -527,10 +560,10 @@ public class LaporanNasabahService {
     BigDecimal nominal = t.getNominal() == null ? BigDecimal.ZERO : t.getNominal();
     Instant waktu = t.getCreatedAt();
     String noBukti = resolveNoBukti(t.getKodeTransaksi(), JENIS_TRANSFER_MASUK, waktu);
-    String ket =
-        notBlank(t.getKeterangan())
-            ? t.getKeterangan().trim()
-            : "Transfer masuk dari " + t.getNomorRekeningSumber();
+    String ketSistem =
+        "Transfer masuk dari "
+            + (t.getNomorRekeningSumber() == null ? "-" : t.getNomorRekeningSumber());
+    String ketUser = blankToNull(t.getKeterangan());
 
     return new DraftMutasi(
         t.getId(),
@@ -538,7 +571,8 @@ public class LaporanNasabahService {
         waktu,
         noBukti,
         JENIS_TRANSFER_MASUK,
-        ket,
+        ketSistem,
+        ketUser,
         norekByLoanId.get(t.getLoanContractIdTujuan()),
         t.getLoanContractIdTujuan(),
         BigDecimal.ZERO,
@@ -810,14 +844,18 @@ public class LaporanNasabahService {
     return notBlank(s) ? s.trim() : null;
   }
 
-  /** Baris mutasi sebelum filter tanggal; {@code sourceOrder}: 0=JURNAL, 1=TELLER, 2=AUTO_DEBET. */
+  /**
+   * Baris mutasi sebelum filter tanggal; {@code jenis} hanya untuk resolve noBukti (tidak diekspos
+   * ke DTO). {@code sourceOrder}: 0=JURNAL, 1=TELLER, 2=AUTO_DEBET.
+   */
   private record DraftMutasi(
       Long id,
       LocalDate tanggal,
       Instant waktu,
       String noBukti,
       String jenis,
-      String keterangan,
+      String keteranganSistem,
+      String keteranganUser,
       String norek,
       Long loanContractId,
       BigDecimal debet,

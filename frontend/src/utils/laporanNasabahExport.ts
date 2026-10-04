@@ -314,8 +314,8 @@ const MUTASI_HEADERS = [
   'Tanggal',
   'Waktu',
   'No. Bukti / Ref',
-  'Jenis',
-  'Keterangan',
+  'Keterangan Sistem',
+  'Keterangan User',
   'Debet',
   'Kredit',
   'Nominal',
@@ -329,33 +329,39 @@ export type MutasiExportMeta = {
   norekFilter?: string | null
 }
 
+function isSaldoAwal(r: LaporanNasabahMutasiItem): boolean {
+  return r.source === 'SALDO_AWAL'
+}
+
 function mutasiBodyRow(r: LaporanNasabahMutasiItem, index: number): (string | number)[] {
+  const awal = isSaldoAwal(r)
   return [
     index + 1,
     formatDate(r.tanggal) === '—' ? '' : formatDate(r.tanggal),
-    formatWaktuMutasi(r.waktu) === '—' ? '' : formatWaktuMutasi(r.waktu),
-    r.noBukti ?? '',
-    r.jenis ?? '',
-    r.keterangan ?? '',
-    formatRpPlain(r.debet),
-    formatRpPlain(r.kredit),
-    formatRpPlain(r.nominal),
+    awal ? '' : formatWaktuMutasi(r.waktu) === '—' ? '' : formatWaktuMutasi(r.waktu),
+    awal ? '' : (r.noBukti ?? ''),
+    r.keteranganSistem?.trim() || (awal ? 'Saldo Awal' : ''),
+    awal ? '' : (r.keteranganUser ?? ''),
+    awal ? '' : formatRpPlain(r.debet),
+    awal ? '' : formatRpPlain(r.kredit),
+    awal ? '' : formatRpPlain(r.nominal),
     formatRpPlain(r.saldo),
     r.source ?? '',
   ]
 }
 
 function mutasiPdfRow(r: LaporanNasabahMutasiItem, index: number): string[] {
+  const awal = isSaldoAwal(r)
   return [
     String(index + 1),
     formatDate(r.tanggal),
-    formatWaktuMutasi(r.waktu),
-    r.noBukti ?? '—',
-    r.jenis ?? '—',
-    r.keterangan ?? '—',
-    formatRp(r.debet),
-    formatRp(r.kredit),
-    formatRp(r.nominal),
+    awal ? '—' : formatWaktuMutasi(r.waktu),
+    awal ? '—' : (r.noBukti ?? '—'),
+    r.keteranganSistem?.trim() || (awal ? 'Saldo Awal' : '—'),
+    awal ? '—' : (r.keteranganUser?.trim() || '—'),
+    awal ? '—' : formatRp(r.debet),
+    awal ? '—' : formatRp(r.kredit),
+    awal ? '—' : formatRp(r.nominal),
     r.saldo == null ? '—' : formatRp(r.saldo),
     r.source ?? '—',
   ]

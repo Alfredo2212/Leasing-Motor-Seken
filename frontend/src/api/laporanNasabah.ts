@@ -92,16 +92,17 @@ export async function getLaporanNasabahDetail(
  * Satu baris mutasi saldo titipan per norek.
  * Debet/Kredit one-sided (Kredit = masuk, Debet = keluar).
  * `saldo` = running histori penuh setelah baris ini (filter tanggal hanya memotong tampilan).
- * `source`: JURNAL | TELLER | AUTO_DEBET.
+ * Baris pertama: `source = SALDO_AWAL` (saldo sebelum `from`; debet/kredit/nominal null).
+ * `source`: SALDO_AWAL | JURNAL | TELLER | AUTO_DEBET.
  */
 export type LaporanNasabahMutasiItem = {
-  id: number
+  id: number | null
   tanggal: string
   /** ISO instant posting (tampil HH:mm:ss:cs Asia/Jakarta). */
   waktu: string | null
   noBukti: string | null
-  jenis: string | null
-  keterangan: string | null
+  keteranganSistem: string | null
+  keteranganUser: string | null
   norek: string | null
   loanContractId: number | null
   debet: number | null
