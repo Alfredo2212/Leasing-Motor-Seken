@@ -45,7 +45,6 @@ import {
   exportRincianAbaGiroPdf,
   exportRincianAbaTabunganExcel,
   exportRincianAbaTabunganPdf,
-  formatBalanceLabel,
   formatDepositoBalanceLabel,
 } from '../../utils/rincianAbaExport'
 
@@ -89,18 +88,6 @@ function computeJatuhTempoPreview(
   return tanggalBuka.add(Math.trunc(jangkaWaktuBulan), 'month').format('DD/MM/YYYY')
 }
 
-/** Badge Balance demand-deposit — shared by Tabungan & Giro. */
-function balanceBadgeDemand(leaf: RincianAbaDemandLeaf) {
-  const label = formatBalanceLabel(leaf)
-  if (label === '—') {
-    return <Text type="secondary">—</Text>
-  }
-  if (label === 'Balance!') {
-    return <Tag color="success">Balance!</Tag>
-  }
-  return <Tag color="error">{label}</Tag>
-}
-
 function balanceBadgeDeposito(leaf: RincianAbaDepositoLeaf) {
   const label = formatDepositoBalanceLabel(leaf)
   if (label === 'Balance!') {
@@ -109,12 +96,15 @@ function balanceBadgeDeposito(leaf: RincianAbaDepositoLeaf) {
   return <Tag color="error">{label}</Tag>
 }
 
-/** Filter status + balance + search (AND). Search norek mengacu ke baris setelah filter status. */
+/**
+ * Filter status + search (AND). Balance opsional — hanya Deposito (Tabungan & Giro selalu balance).
+ * Search norek mengacu ke baris setelah filter status.
+ */
 function filterLeaves<T extends { coaKode: string; coaNama: string; balance: boolean | null; rows: RincianAbaRow[] }>(
   leaves: T[],
   statusFilter: StatusFilter,
-  balanceFilter: BalanceFilter,
   search: string,
+  balanceFilter: BalanceFilter = 'SEMUA',
 ): T[] {
   const q = search.trim().toLowerCase()
 
@@ -145,7 +135,7 @@ function filterLeaves<T extends { coaKode: string; coaNama: string; balance: boo
     })
 }
 
-/** Kolom leaf demand-deposit — shared by Tabungan & Giro. */
+/** Kolom leaf demand-deposit — shared by Tabungan & Giro (tanpa Balance). */
 function demandLeafColumns(): ColumnsType<RincianAbaDemandLeaf> {
   return [
     {
@@ -163,12 +153,6 @@ function demandLeafColumns(): ColumnsType<RincianAbaDemandLeaf> {
       width: 140,
       align: 'right',
       render: formatRp,
-    },
-    {
-      title: 'Balance',
-      key: 'balance',
-      width: 140,
-      render: (_, leaf) => balanceBadgeDemand(leaf),
     },
     {
       title: 'Baris',
@@ -257,8 +241,6 @@ type DemandTabContentProps = {
   onReload: () => void
   statusFilter: StatusFilter
   onStatusFilterChange: (v: StatusFilter) => void
-  balanceFilter: BalanceFilter
-  onBalanceFilterChange: (v: BalanceFilter) => void
   search: string
   onSearchChange: (v: string) => void
   filteredLeaves: RincianAbaDemandLeaf[]
@@ -267,7 +249,7 @@ type DemandTabContentProps = {
   onEditBunga: (row: RincianAbaRow) => void
 }
 
-/** Panel tree demand-deposit — shared by Tabungan & Giro. */
+/** Panel tree demand-deposit — shared by Tabungan & Giro (tanpa filter Balance). */
 function DemandTabContent({
   jenisLabel,
   tree,
@@ -275,8 +257,6 @@ function DemandTabContent({
   onReload,
   statusFilter,
   onStatusFilterChange,
-  balanceFilter,
-  onBalanceFilterChange,
   search,
   onSearchChange,
   filteredLeaves,
@@ -316,16 +296,6 @@ function DemandTabContent({
             { value: 'NONAKTIF', label: 'Status: Nonaktif' },
           ]}
         />
-        <Select
-          value={balanceFilter}
-          onChange={onBalanceFilterChange}
-          style={{ width: 200 }}
-          options={[
-            { value: 'SEMUA', label: 'Balance: Semua' },
-            { value: 'BALANCE', label: 'Balance' },
-            { value: 'TIDAK_BALANCE', label: 'Tidak Balance' },
-          ]}
-        />
         <Input.Search
           allowClear
           placeholder="Cari norek / COA"
@@ -346,10 +316,7 @@ function DemandTabContent({
       {tree?.parentConfigured ? (
         <Paragraph type="secondary" style={{ marginBottom: 12 }}>
           {filteredLeaves.length} COA · {filteredRowCount} baris sesuai filter
-          {statusFilter !== 'SEMUA' || balanceFilter !== 'SEMUA' || search.trim()
-            ? ' (export mengikuti filter aktif)'
-            : ''}
-          .
+          {statusFilter !== 'SEMUA' || search.trim() ? ' (export mengikuti filter aktif)' : ''}.
         </Paragraph>
       ) : null}
 
@@ -407,13 +374,11 @@ export function RincianAbaPage() {
   const [loadingTabungan, setLoadingTabungan] = useState(false)
   const [treeTabungan, setTreeTabungan] = useState<RincianAbaDemandTree | null>(null)
   const [statusFilterTabungan, setStatusFilterTabungan] = useState<StatusFilter>('SEMUA')
-  const [balanceFilterTabungan, setBalanceFilterTabungan] = useState<BalanceFilter>('SEMUA')
   const [searchTabungan, setSearchTabungan] = useState('')
 
   const [loadingGiro, setLoadingGiro] = useState(false)
   const [treeGiro, setTreeGiro] = useState<RincianAbaDemandTree | null>(null)
   const [statusFilterGiro, setStatusFilterGiro] = useState<StatusFilter>('SEMUA')
-  const [balanceFilterGiro, setBalanceFilterGiro] = useState<BalanceFilter>('SEMUA')
   const [searchGiro, setSearchGiro] = useState('')
 
   const [savingBunga, setSavingBunga] = useState(false)
@@ -472,14 +437,8 @@ export function RincianAbaPage() {
   }, [])
 
   const filteredTabunganLeaves = useMemo(
-    () =>
-      filterLeaves(
-        treeTabungan?.leaves ?? [],
-        statusFilterTabungan,
-        balanceFilterTabungan,
-        searchTabungan,
-      ),
-    [treeTabungan, statusFilterTabungan, balanceFilterTabungan, searchTabungan],
+    () => filterLeaves(treeTabungan?.leaves ?? [], statusFilterTabungan, searchTabungan),
+    [treeTabungan, statusFilterTabungan, searchTabungan],
   )
 
   const filteredTabunganRowCount = useMemo(
@@ -488,9 +447,8 @@ export function RincianAbaPage() {
   )
 
   const filteredGiroLeaves = useMemo(
-    () =>
-      filterLeaves(treeGiro?.leaves ?? [], statusFilterGiro, balanceFilterGiro, searchGiro),
-    [treeGiro, statusFilterGiro, balanceFilterGiro, searchGiro],
+    () => filterLeaves(treeGiro?.leaves ?? [], statusFilterGiro, searchGiro),
+    [treeGiro, statusFilterGiro, searchGiro],
   )
 
   const filteredGiroRowCount = useMemo(
@@ -503,8 +461,8 @@ export function RincianAbaPage() {
       filterLeaves(
         treeDeposito?.leaves ?? [],
         statusFilterDeposito,
-        balanceFilterDeposito,
         searchDeposito,
+        balanceFilterDeposito,
       ),
     [treeDeposito, statusFilterDeposito, balanceFilterDeposito, searchDeposito],
   )
@@ -528,7 +486,6 @@ export function RincianAbaPage() {
             filteredTabunganLeaves,
             {
               status: statusFilterTabungan,
-              balance: balanceFilterTabungan,
               search: searchTabungan,
             },
             { parentLabel: treeTabungan.parentCoaLabel },
@@ -556,7 +513,6 @@ export function RincianAbaPage() {
             filteredTabunganLeaves,
             {
               status: statusFilterTabungan,
-              balance: balanceFilterTabungan,
               search: searchTabungan,
             },
             { parentLabel: treeTabungan.parentCoaLabel },
@@ -587,7 +543,6 @@ export function RincianAbaPage() {
             filteredGiroLeaves,
             {
               status: statusFilterGiro,
-              balance: balanceFilterGiro,
               search: searchGiro,
             },
             { parentLabel: treeGiro.parentCoaLabel },
@@ -615,7 +570,6 @@ export function RincianAbaPage() {
             filteredGiroLeaves,
             {
               status: statusFilterGiro,
-              balance: balanceFilterGiro,
               search: searchGiro,
             },
             { parentLabel: treeGiro.parentCoaLabel },
@@ -889,8 +843,6 @@ export function RincianAbaPage() {
       onReload={() => void loadTabungan()}
       statusFilter={statusFilterTabungan}
       onStatusFilterChange={setStatusFilterTabungan}
-      balanceFilter={balanceFilterTabungan}
-      onBalanceFilterChange={setBalanceFilterTabungan}
       search={searchTabungan}
       onSearchChange={setSearchTabungan}
       filteredLeaves={filteredTabunganLeaves}
@@ -908,8 +860,6 @@ export function RincianAbaPage() {
       onReload={() => void loadGiro()}
       statusFilter={statusFilterGiro}
       onStatusFilterChange={setStatusFilterGiro}
-      balanceFilter={balanceFilterGiro}
-      onBalanceFilterChange={setBalanceFilterGiro}
       search={searchGiro}
       onSearchChange={setSearchGiro}
       filteredLeaves={filteredGiroLeaves}

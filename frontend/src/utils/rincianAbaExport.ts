@@ -7,17 +7,21 @@ import type {
   RincianAbaTabunganLeaf,
 } from '../api/rincianAba'
 
-export type RincianAbaExportFilters = {
+/** Filter export Tabungan & Giro (tanpa Balance — selalu balance). */
+export type RincianAbaDemandExportFilters = {
   status: 'SEMUA' | 'AKTIF' | 'NONAKTIF'
-  balance: 'SEMUA' | 'BALANCE' | 'TIDAK_BALANCE'
   search: string
+}
+
+/** Filter export Deposito (termasuk Balance). */
+export type RincianAbaExportFilters = RincianAbaDemandExportFilters & {
+  balance: 'SEMUA' | 'BALANCE' | 'TIDAK_BALANCE'
 }
 
 export type RincianAbaExportRow = {
   coaKode: string
   coaNama: string
   coaSaldo: number
-  balanceLabel: string
   nomorRekening: string
   nominal: number
   bungaPa: number
@@ -28,6 +32,7 @@ export type RincianAbaExportRow = {
 }
 
 export type RincianAbaDepositoExportRow = RincianAbaExportRow & {
+  balanceLabel: string
   jangkaWaktuBulan: number | null
   tanggalJatuhTempo: string
 }
@@ -54,24 +59,11 @@ function formatBunga(n: number | null | undefined): string {
   return Number(n).toLocaleString('id-ID', { maximumFractionDigits: 4 })
 }
 
-function aktifRow(leaf: RincianAbaTabunganLeaf): RincianAbaRow | null {
-  return leaf.rows.find((r) => r.status === 'AKTIF') ?? null
-}
-
 /** Sum nominal AKTIF (Deposito Balance). */
 export function sumAktifNominal(rows: RincianAbaRow[]): number {
   return rows
     .filter((r) => r.status === 'AKTIF')
     .reduce((acc, r) => acc + Number(r.nominal ?? 0), 0)
-}
-
-/** Label Balance demand-deposit — shared by Tabungan & Giro: Balance! / (selisih id-ID) / — */
-export function formatBalanceLabel(leaf: RincianAbaTabunganLeaf): string {
-  const aktif = aktifRow(leaf)
-  if (!aktif) return '—'
-  if (leaf.balance === true) return 'Balance!'
-  const selisih = Number(aktif.nominal) - Number(leaf.coaSaldo)
-  return `(${Math.abs(selisih).toLocaleString('id-ID')})`
 }
 
 /** Label Balance Deposito: sum(AKTIF) vs saldo COA. */
@@ -81,7 +73,7 @@ export function formatDepositoBalanceLabel(leaf: RincianAbaDepositoLeaf): string
   return `(${Math.abs(selisih).toLocaleString('id-ID')})`
 }
 
-function labelStatusFilter(v: RincianAbaExportFilters['status']): string {
+function labelStatusFilter(v: RincianAbaDemandExportFilters['status']): string {
   switch (v) {
     case 'AKTIF':
       return 'Aktif'
@@ -113,13 +105,12 @@ function exportFilename(jenis: 'tabungan' | 'giro' | 'deposito', ext: 'xlsx' | '
   return `rincian-aba-${jenis}-${stamp}.${ext}`
 }
 
-/** Header kolom demand-deposit — shared by Tabungan & Giro. */
+/** Header kolom demand-deposit — shared by Tabungan & Giro (tanpa Balance). */
 const HEADERS_DEMAND = [
   'No.',
   'COA Kode',
   'COA Nama',
   'Saldo COA',
-  'Balance',
   'Nomor Rekening',
   'Nominal',
   'Bunga (% p.a.)',
@@ -152,13 +143,11 @@ export function buildRincianAbaDemandExportRows(
 ): RincianAbaExportRow[] {
   const out: RincianAbaExportRow[] = []
   for (const leaf of leaves) {
-    const balanceLabel = formatBalanceLabel(leaf)
     for (const row of leaf.rows) {
       out.push({
         coaKode: leaf.coaKode,
         coaNama: leaf.coaNama,
         coaSaldo: Number(leaf.coaSaldo ?? 0),
-        balanceLabel,
         nomorRekening: row.nomorRekening ?? '',
         nominal: Number(row.nominal ?? 0),
         bungaPa: Number(row.bungaPa ?? 0),
@@ -223,7 +212,6 @@ function excelBodyRowDemand(r: RincianAbaExportRow, index: number): (string | nu
     r.coaKode,
     r.coaNama,
     formatRpPlain(r.coaSaldo),
-    r.balanceLabel,
     r.nomorRekening,
     formatRpPlain(r.nominal),
     r.bungaPa,
@@ -260,7 +248,6 @@ function pdfBodyRowDemand(r: RincianAbaExportRow, index: number): string[] {
     r.coaKode || '—',
     r.coaNama || '—',
     formatRp(r.coaSaldo),
-    r.balanceLabel || '—',
     r.nomorRekening || '—',
     formatRp(r.nominal),
     formatBunga(r.bungaPa),
@@ -290,7 +277,15 @@ function pdfBodyRowDeposito(r: RincianAbaDepositoExportRow, index: number): stri
   ]
 }
 
-function filterSummary(filters: RincianAbaExportFilters): string {
+function filterSummaryDemand(filters: RincianAbaDemandExportFilters): string {
+  const q = filters.search.trim()
+  return [
+    `Status: ${labelStatusFilter(filters.status)}`,
+    q ? `Cari: ${q}` : 'Cari: —',
+  ].join(' · ')
+}
+
+function filterSummaryDeposito(filters: RincianAbaExportFilters): string {
   const q = filters.search.trim()
   return [
     `Status: ${labelStatusFilter(filters.status)}`,
@@ -304,7 +299,7 @@ type DemandExportJenis = 'tabungan' | 'giro'
 /** Excel demand-deposit — shared by Tabungan & Giro. */
 function exportRincianAbaDemandExcel(
   leaves: RincianAbaTabunganLeaf[],
-  filters: RincianAbaExportFilters,
+  filters: RincianAbaDemandExportFilters,
   jenis: DemandExportJenis,
   jenisLabel: string,
   meta?: { parentLabel?: string | null },
@@ -314,7 +309,7 @@ function exportRincianAbaDemandExcel(
   const sheet = XLSX.utils.aoa_to_sheet([
     [`Rincian ABA — ${jenisLabel}`],
     [`Induk: ${meta?.parentLabel?.trim() || '—'}`],
-    [filterSummary(filters)],
+    [filterSummaryDemand(filters)],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah baris: ${rows.length}`],
     [],
@@ -330,7 +325,7 @@ function exportRincianAbaDemandExcel(
 /** PDF demand-deposit — shared by Tabungan & Giro. */
 function exportRincianAbaDemandPdf(
   leaves: RincianAbaTabunganLeaf[],
-  filters: RincianAbaExportFilters,
+  filters: RincianAbaDemandExportFilters,
   jenis: DemandExportJenis,
   jenisLabel: string,
   meta?: { parentLabel?: string | null },
@@ -344,7 +339,7 @@ function exportRincianAbaDemandPdf(
   doc.setTextColor(100)
   doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, 52)
   doc.text(
-    `${filterSummary(filters)} · ${rows.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    `${filterSummaryDemand(filters)} · ${rows.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
     66,
   )
@@ -360,8 +355,8 @@ function exportRincianAbaDemandPdf(
     columnStyles: {
       0: { halign: 'center', cellWidth: 28 },
       3: { halign: 'right' },
+      5: { halign: 'right' },
       6: { halign: 'right' },
-      7: { halign: 'right' },
     },
   })
 
@@ -379,7 +374,7 @@ function exportRincianAbaDemandPdf(
 
 export function exportRincianAbaTabunganExcel(
   leaves: RincianAbaTabunganLeaf[],
-  filters: RincianAbaExportFilters,
+  filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
@@ -388,7 +383,7 @@ export function exportRincianAbaTabunganExcel(
 
 export function exportRincianAbaTabunganPdf(
   leaves: RincianAbaTabunganLeaf[],
-  filters: RincianAbaExportFilters,
+  filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
@@ -397,7 +392,7 @@ export function exportRincianAbaTabunganPdf(
 
 export function exportRincianAbaGiroExcel(
   leaves: RincianAbaTabunganLeaf[],
-  filters: RincianAbaExportFilters,
+  filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
@@ -406,7 +401,7 @@ export function exportRincianAbaGiroExcel(
 
 export function exportRincianAbaGiroPdf(
   leaves: RincianAbaTabunganLeaf[],
-  filters: RincianAbaExportFilters,
+  filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
@@ -423,7 +418,7 @@ export function exportRincianAbaDepositoExcel(
   const sheet = XLSX.utils.aoa_to_sheet([
     ['Rincian ABA — Deposito'],
     [`Induk: ${meta?.parentLabel?.trim() || '—'}`],
-    [filterSummary(filters)],
+    [filterSummaryDeposito(filters)],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah baris: ${rows.length}`],
     [],
@@ -450,7 +445,7 @@ export function exportRincianAbaDepositoPdf(
   doc.setTextColor(100)
   doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, 52)
   doc.text(
-    `${filterSummary(filters)} · ${rows.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    `${filterSummaryDeposito(filters)} · ${rows.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
     66,
   )
