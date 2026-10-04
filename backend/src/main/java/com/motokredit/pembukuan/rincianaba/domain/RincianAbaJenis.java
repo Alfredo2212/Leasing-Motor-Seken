@@ -1,6 +1,10 @@
 package com.motokredit.pembukuan.rincianaba.domain;
 
-/** Jenis Rincian ABA — Tabungan & Deposito aktif; Giro placeholder. */
+/**
+ * Jenis Rincian ABA.
+ * Tabungan & Giro aktif (demand deposit, shared by Tabungan & Giro);
+ * Deposito terpisah (multi-placement).
+ */
 public final class RincianAbaJenis {
 
   public static final String TABUNGAN = "TABUNGAN";
