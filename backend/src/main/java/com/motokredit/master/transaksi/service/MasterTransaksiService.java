@@ -60,6 +60,10 @@ public class MasterTransaksiService {
   public static final String MSG_KAS_TELLER_COA_TERLARANG =
       "COA Kas Teller milik teller lain tidak dapat dipilih.";
 
+  /** Gate Ledger Lokal — COA Titipan Nasabah global tidak boleh dipilih. */
+  public static final String MSG_TITIPAN_COA_TERLARANG_LEDGER =
+      "COA Titipan Nasabah tidak dapat dipilih di Ledger Lokal.";
+
   private final MasterTransaksiCoaMapRepository mapRepository;
   private final MasterTransaksiGlobalRepository globalRepository;
   private final ChartOfAccountRepository coaRepository;
@@ -608,13 +612,37 @@ public class MasterTransaksiService {
     }
   }
 
-  /** Leaf picker transaksi (Ledger Lokal dll.) — sudah di-gate Kas Teller. */
+  /**
+   * Leaf picker Ledger Lokal — gate Kas Teller sibling/assign orang lain, plus COA Titipan
+   * Nasabah global (Master Transaksi) disembunyikan.
+   */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLeavesForTransaksiPicker(Long userId) {
-    Set<Long> hidden = collectHiddenKasTellerLeafIdsForUser(userId);
+    Set<Long> hidden = new HashSet<>(collectHiddenKasTellerLeafIdsForUser(userId));
+    Long titipan = requireGlobal().getTitipanNasabahCoaId();
+    if (titipan != null) {
+      hidden.add(titipan);
+    }
     return coaService.listLeavesForTransaksi().stream()
         .filter(n -> !hidden.contains(n.id()))
         .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isTitipanNasabahLeaf(Long leafId) {
+    if (leafId == null) {
+      return false;
+    }
+    Long titipan = requireGlobal().getTitipanNasabahCoaId();
+    return titipan != null && titipan.equals(leafId);
+  }
+
+  /** Double protection submit Ledger Lokal — 400 jika leaf Titipan Nasabah. */
+  @Transactional(readOnly = true)
+  public void requireTitipanNasabahLeafNotForLedgerLokal(Long leafId) {
+    if (isTitipanNasabahLeaf(leafId)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_TITIPAN_COA_TERLARANG_LEDGER);
+    }
   }
 
   /**

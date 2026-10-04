@@ -188,7 +188,10 @@ public class TransaksiLedgerLokalService {
         .toList();
   }
 
-  /** Leaf COA untuk picker Ledger Lokal — Kas Teller sibling / assign orang lain di-hide. */
+  /**
+   * Leaf COA untuk picker Ledger Lokal — Kas Teller sibling/assign orang lain dan COA Titipan
+   * Nasabah (Master Transaksi) di-hide.
+   */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listCoaLeavesForPicker(Long tellerUserId) {
     return masterTransaksiService.listLeavesForTransaksiPicker(tellerUserId);
@@ -854,6 +857,7 @@ public class TransaksiLedgerLokalService {
     }
     Long leafId = coaService.requireLeafForTransaksi(coaId, label).getId();
     masterTransaksiService.requireKasTellerLeafAllowedForUser(tellerUserId, leafId);
+    masterTransaksiService.requireTitipanNasabahLeafNotForLedgerLokal(leafId);
     return leafId;
   }
 
