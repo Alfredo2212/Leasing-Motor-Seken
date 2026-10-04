@@ -21,6 +21,9 @@ public final class JournalEventTypes {
   public static final String LOAN_FEE_AMORT = "LOAN_FEE_AMORT";
   public static final String PPKA_FORM = "PPKA_FORM";
   public static final String PPKA_ADJUST = "PPKA_ADJUST";
+  public static final String AUTO_DEBET_POKOK = "AUTO_DEBET_POKOK";
+  public static final String AUTO_DEBET_BUNGA = "AUTO_DEBET_BUNGA";
+  public static final String AUTO_DEBET_DENDA = "AUTO_DEBET_DENDA";
 
   public static final String SRC_TRANSAKSI_DEPOSIT = "TRANSAKSI_DEPOSIT";
   public static final String SRC_TRANSAKSI_WITHDRAWAL = "TRANSAKSI_WITHDRAWAL";
@@ -34,6 +37,7 @@ public final class JournalEventTypes {
   public static final String SRC_LOAN_ACTIVATION = "LOAN_ACTIVATION";
   public static final String SRC_LOAN_FEE_AMORT_STEP = "LOAN_FEE_AMORT_STEP";
   public static final String SRC_EOD_PPKA = "EOD_PPKA";
+  public static final String SRC_AUTO_DEBET = "AUTO_DEBET";
 
   private JournalEventTypes() {}
 }

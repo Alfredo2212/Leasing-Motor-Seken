@@ -1,5 +1,8 @@
 package com.motokredit.eod.service;
 
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.AutoDebetAllocation;
 import com.motokredit.eod.repo.AutoDebetAllocationRepository;
@@ -11,8 +14,12 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.domain.Product;
+import com.motokredit.master.domain.ProductCoaPair;
 import com.motokredit.master.parameter.domain.Kolektibilitas;
 import com.motokredit.master.parameter.repo.KolektibilitasRepository;
+import com.motokredit.master.repo.ProductRepository;
+import com.motokredit.master.service.ProdukService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -26,7 +33,8 @@ import org.springframework.stereotype.Service;
  * Section 4B.2 — Langkah AUTO DEBET di dalam EOD.
  *
  * <p>Promote BEFOREDUE→DUE bila tgl_jto ≤ D; potong saldo titipan OVERDUE→DUE/PARTIAL; urutan
- * P/B/D dari master kolek (KOL kontrak saat ini). Jurnal AUTO_DEBIT = Phase 6 (skip).
+ * P/B/D dari master kolek (KOL kontrak saat ini). Jurnal GL AUTO_DEBET_POKOK/BUNGA/DENDA dipost
+ * per komponen per baris alokasi (COA Master Produk).
  */
 @Service
 public class AutoDebetService {
@@ -38,18 +46,27 @@ public class AutoDebetService {
   private final InstallmentScheduleRepository scheduleRepository;
   private final KolektibilitasRepository kolekRepository;
   private final AutoDebetAllocationRepository allocationRepository;
+  private final ProductRepository productRepository;
+  private final JurnalService jurnalService;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
 
   public AutoDebetService(
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
       InstallmentScheduleRepository scheduleRepository,
       KolektibilitasRepository kolekRepository,
-      AutoDebetAllocationRepository allocationRepository) {
+      AutoDebetAllocationRepository allocationRepository,
+      ProductRepository productRepository,
+      JurnalService jurnalService,
+      JurnalKeteranganHelper jurnalKeteranganHelper) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
     this.kolekRepository = kolekRepository;
     this.allocationRepository = allocationRepository;
+    this.productRepository = productRepository;
+    this.jurnalService = jurnalService;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
   }
 
   public record Result(
@@ -74,6 +91,7 @@ public class AutoDebetService {
   /**
    * Jalankan auto debet untuk semua kontrak ACTIVE pada tanggal bisnis D.
    * Alokasi dikembalikan tanpa eod_run_id — caller set + persist setelah EodRun tersimpan.
+   * Jurnal GL dipost selama run (sebelum cek neraca EOD), eodRunId jurnal = null.
    */
   public Result run(LocalDate businessDate) {
     List<LoanContract> active =
@@ -109,6 +127,7 @@ public class AutoDebetService {
 
       BigDecimal saldo = balance.getSaldoTitipan();
       List<AutoDebetAllocation> loanAllocs = new ArrayList<>();
+      Product product = null;
 
       for (InstallmentSchedule row : eligible) {
         if (saldo.compareTo(BigDecimal.ZERO) <= 0) {
@@ -178,6 +197,11 @@ public class AutoDebetService {
         alloc.setStatusBarisSesudah(statusSesudah);
         loanAllocs.add(alloc);
         totalPotong = totalPotong.add(rowTotal);
+
+        if (product == null) {
+          product = requireProduct(loan.getProductId());
+        }
+        postJournalsForAllocation(businessDate, loan, product, alloc);
       }
 
       balance.setSaldoTitipan(saldo);
@@ -202,6 +226,98 @@ public class AutoDebetService {
       a.setEodRunId(eodRunId);
     }
     allocationRepository.saveAll(result.pendingAllocations());
+  }
+
+  /**
+   * Post 0..3 pasangan jurnal per baris alokasi. Gate COA hanya untuk komponen yang
+   * terpotong; pesan gagal mengandung {@link ProdukService#MSG_COA_BELUM_DIATUR}.
+   */
+  private void postJournalsForAllocation(
+      LocalDate businessDate, LoanContract loan, Product product, AutoDebetAllocation alloc) {
+    BigDecimal potongP = nz(alloc.getPotongPokok());
+    BigDecimal potongB = nz(alloc.getPotongBunga());
+    BigDecimal potongD = nz(alloc.getPotongDenda());
+
+    if (potongP.compareTo(BigDecimal.ZERO) > 0 && !product.isPokokCoaLengkap()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, ProdukService.MSG_COA_BELUM_DIATUR);
+    }
+    if (potongB.compareTo(BigDecimal.ZERO) > 0 && !product.isBungaCoaLengkap()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, ProdukService.MSG_COA_BELUM_DIATUR);
+    }
+    if (potongD.compareTo(BigDecimal.ZERO) > 0 && !product.isDendaCoaLengkap()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, ProdukService.MSG_COA_BELUM_DIATUR);
+    }
+
+    // Pokok: reverse arah drop (= ProductPelunasanCoaBundle.pokokBayar())
+    ProductCoaPair pokokBayar =
+        new ProductCoaPair(product.getPokokCoaDebitId(), product.getPokokCoaCreditId()).reverse();
+    ProductCoaPair bungaBayar =
+        new ProductCoaPair(product.getBungaCoaDebitId(), product.getBungaCoaCreditId());
+    ProductCoaPair dendaBayar =
+        new ProductCoaPair(product.getDendaCoaDebitId(), product.getDendaCoaCreditId());
+
+    String an = jurnalKeteranganHelper.kreditAnDebitur(loan);
+    int n = alloc.getNoAngsuran();
+    Long scheduleId = alloc.getInstallmentScheduleId();
+
+    postKomponen(
+        businessDate,
+        JournalEventTypes.AUTO_DEBET_POKOK,
+        "Auto debet pokok angsuran ke-" + n + " " + an,
+        pokokBayar,
+        potongP,
+        scheduleId,
+        loan.getId());
+    postKomponen(
+        businessDate,
+        JournalEventTypes.AUTO_DEBET_BUNGA,
+        "Auto debet bunga angsuran ke-" + n + " " + an,
+        bungaBayar,
+        potongB,
+        scheduleId,
+        loan.getId());
+    postKomponen(
+        businessDate,
+        JournalEventTypes.AUTO_DEBET_DENDA,
+        "Auto debet denda angsuran ke-" + n + " " + an,
+        dendaBayar,
+        potongD,
+        scheduleId,
+        loan.getId());
+  }
+
+  private void postKomponen(
+      LocalDate tgl,
+      String eventType,
+      String ket,
+      ProductCoaPair pair,
+      BigDecimal nominal,
+      Long sourceId,
+      Long loanId) {
+    if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
+      return;
+    }
+    jurnalService.postPair(
+        tgl,
+        eventType,
+        ket,
+        pair.coaDebitId(),
+        pair.coaCreditId(),
+        nominal,
+        JournalEventTypes.SRC_AUTO_DEBET,
+        sourceId,
+        loanId,
+        null);
+  }
+
+  private Product requireProduct(Long productId) {
+    if (productId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, ProdukService.MSG_COA_BELUM_DIATUR);
+    }
+    return productRepository
+        .findById(productId)
+        .orElseThrow(
+            () -> new ApiException(HttpStatus.NOT_FOUND, "Produk tidak ditemukan."));
   }
 
   private void promoteDue(List<InstallmentSchedule> rows, LocalDate businessDate) {
