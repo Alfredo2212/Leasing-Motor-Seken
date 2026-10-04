@@ -36,11 +36,10 @@ import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
-import com.motokredit.transaksi.service.TransaksiTxnKodeHelper;
+import com.motokredit.transaksi.service.TransaksiNoBuktiHelper;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -746,57 +745,17 @@ public class LaporanNasabahService {
     out.put(new SourceKey(sourceType, id), kode.trim());
   }
 
-  /**
-   * No bukti = kode transaksi bila ada; else {@code <jenisSlug>mmHHddMMyy} (Asia/Jakarta, tanpa
-   * norek).
-   */
+  /** Delegasi ke {@link TransaksiNoBuktiHelper} agar selaras laporan jurnal. */
   static String resolveNoBukti(String kodeTransaksi, String jenis, Instant waktu) {
-    if (notBlank(kodeTransaksi)) {
-      return kodeTransaksi.trim();
-    }
-    return fallbackNoBukti(jenisSlug(jenis), waktu);
+    return TransaksiNoBuktiHelper.resolveNoBukti(kodeTransaksi, jenis, waktu);
   }
 
   static String fallbackNoBukti(String jenisSlug, Instant waktu) {
-    Instant at = waktu != null ? waktu : Instant.EPOCH;
-    ZonedDateTime z = at.atZone(TransaksiTxnKodeHelper.ZONE);
-    String stamp =
-        String.format(
-            "%02d%02d%02d%02d%02d",
-            z.getMinute(),
-            z.getHour(),
-            z.getDayOfMonth(),
-            z.getMonthValue(),
-            z.getYear() % 100);
-    return jenisSlug + stamp;
+    return TransaksiNoBuktiHelper.fallbackNoBukti(jenisSlug, waktu);
   }
 
-  /** Slug jenis untuk fallback no bukti (huruf kapital, tanpa spasi/underscore/norek). */
   static String jenisSlug(String jenis) {
-    if (!notBlank(jenis)) {
-      return "TRANSAKSI";
-    }
-    return switch (jenis.trim()) {
-      case JournalEventTypes.LOAN_DISBURSED, JournalEventTypes.SRC_LOAN_ACTIVATION -> "DROPKREDIT";
-      case JournalEventTypes.LOAN_FEE_PAIR1 -> "BIAYADROP";
-      case JournalEventTypes.TRANSAKSI_DEPOSIT, JournalEventTypes.TRANSAKSI_DEPOSIT_REVERSED ->
-          "TRANSAKSISETORAN";
-      case JournalEventTypes.TRANSAKSI_WITHDRAWAL -> "TRANSAKSIPENARIKAN";
-      case JournalEventTypes.TRANSAKSI_TRANSFER, JENIS_TRANSFER_MASUK -> "TRANSAKSIPEMINDAHBUKUAN";
-      case JENIS_TRANSFER_MASUK_REVERSAL -> "REVERSALPEMINDAHBUKUAN";
-      case JournalEventTypes.TRANSAKSI_INCOME -> "TRANSAKSIPENDAPATAN";
-      case JournalEventTypes.TRANSAKSI_EXPENSE -> "TRANSAKSIBIAYA";
-      case JournalEventTypes.TRANSAKSI_REVERSAL -> "REVERSAL";
-      case JournalEventTypes.EARLY_PAYOFF_POKOK,
-          JournalEventTypes.EARLY_PAYOFF_BUNGA,
-          JournalEventTypes.EARLY_PAYOFF_PENALTY,
-          JournalEventTypes.EARLY_PAYOFF_DENDA,
-          JournalEventTypes.SRC_EARLY_PAYOFF -> "PELUNASAN";
-      case JENIS_AUTO_DEBET_POKOK -> "AUTODEBETPOKOK";
-      case JENIS_AUTO_DEBET_BUNGA -> "AUTODEBETBUNGA";
-      case JENIS_AUTO_DEBET_DENDA -> "AUTODEBETDENDA";
-      default -> jenis.trim().replace("_", "").toUpperCase(Locale.ROOT);
-    };
+    return TransaksiNoBuktiHelper.jenisSlug(jenis);
   }
 
   private record SourceKey(String sourceType, Long sourceId) {}

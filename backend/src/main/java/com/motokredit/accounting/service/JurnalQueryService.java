@@ -1,6 +1,7 @@
 package com.motokredit.accounting.service;
 
 import com.motokredit.accounting.domain.JournalEntry;
+import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.domain.JournalLine;
 import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.accounting.repo.JournalLineRepository;
@@ -8,11 +9,31 @@ import com.motokredit.accounting.web.dto.JournalEntryResponse;
 import com.motokredit.accounting.web.dto.JournalLineResponse;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
+import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiExpense;
+import com.motokredit.transaksi.domain.TransaksiIncome;
+import com.motokredit.transaksi.domain.TransaksiKasKasanah;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
+import com.motokredit.transaksi.domain.TransaksiReversal;
+import com.motokredit.transaksi.domain.TransaksiTransfer;
+import com.motokredit.transaksi.domain.TransaksiWithdrawal;
+import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
+import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
+import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
+import com.motokredit.transaksi.repo.TransaksiReversalRepository;
+import com.motokredit.transaksi.repo.TransaksiTransferRepository;
+import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
+import com.motokredit.transaksi.service.TransaksiNoBuktiHelper;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,29 +45,57 @@ public class JurnalQueryService {
   private final JournalEntryRepository entryRepository;
   private final JournalLineRepository lineRepository;
   private final ChartOfAccountRepository coaRepository;
+  private final TransaksiDepositRepository transaksiDepositRepository;
+  private final TransaksiWithdrawalRepository transaksiWithdrawalRepository;
+  private final TransaksiTransferRepository transaksiTransferRepository;
+  private final TransaksiIncomeRepository transaksiIncomeRepository;
+  private final TransaksiExpenseRepository transaksiExpenseRepository;
+  private final TransaksiReversalRepository transaksiReversalRepository;
+  private final TransaksiKasKasanahRepository transaksiKasKasanahRepository;
+  private final TransaksiLedgerLokalRepository transaksiLedgerLokalRepository;
 
   public JurnalQueryService(
       JournalEntryRepository entryRepository,
       JournalLineRepository lineRepository,
-      ChartOfAccountRepository coaRepository) {
+      ChartOfAccountRepository coaRepository,
+      TransaksiDepositRepository transaksiDepositRepository,
+      TransaksiWithdrawalRepository transaksiWithdrawalRepository,
+      TransaksiTransferRepository transaksiTransferRepository,
+      TransaksiIncomeRepository transaksiIncomeRepository,
+      TransaksiExpenseRepository transaksiExpenseRepository,
+      TransaksiReversalRepository transaksiReversalRepository,
+      TransaksiKasKasanahRepository transaksiKasKasanahRepository,
+      TransaksiLedgerLokalRepository transaksiLedgerLokalRepository) {
     this.entryRepository = entryRepository;
     this.lineRepository = lineRepository;
     this.coaRepository = coaRepository;
+    this.transaksiDepositRepository = transaksiDepositRepository;
+    this.transaksiWithdrawalRepository = transaksiWithdrawalRepository;
+    this.transaksiTransferRepository = transaksiTransferRepository;
+    this.transaksiIncomeRepository = transaksiIncomeRepository;
+    this.transaksiExpenseRepository = transaksiExpenseRepository;
+    this.transaksiReversalRepository = transaksiReversalRepository;
+    this.transaksiKasKasanahRepository = transaksiKasKasanahRepository;
+    this.transaksiLedgerLokalRepository = transaksiLedgerLokalRepository;
   }
 
   @Transactional(readOnly = true)
   public List<JournalEntryResponse> list(LocalDate from, LocalDate to) {
     List<JournalEntry> entries;
     if (from != null && to != null) {
-      entries = entryRepository.findByBusinessDateBetweenOrderByIdAsc(from, to);
+      entries = entryRepository.findByBusinessDateBetweenOrderByCreatedAtDescIdDesc(from, to);
     } else if (from != null) {
-      entries = entryRepository.findByBusinessDateBetweenOrderByIdAsc(from, from);
+      entries = entryRepository.findByBusinessDateBetweenOrderByCreatedAtDescIdDesc(from, from);
     } else if (to != null) {
-      entries = entryRepository.findByBusinessDateBetweenOrderByIdAsc(to, to);
+      entries = entryRepository.findByBusinessDateBetweenOrderByCreatedAtDescIdDesc(to, to);
     } else {
-      // default: semua (MVP kecil) — FE biasanya filter tanggal sistem
       entries = entryRepository.findAll();
-      entries.sort((a, b) -> Long.compare(a.getId(), b.getId()));
+      entries.sort(
+          Comparator.comparing(
+                  JournalEntry::getCreatedAt,
+                  Comparator.nullsLast(Comparator.<java.time.Instant>naturalOrder()))
+              .thenComparing(JournalEntry::getId, Comparator.nullsLast(Long::compareTo))
+              .reversed());
     }
 
     if (entries.isEmpty()) {
@@ -64,6 +113,8 @@ public class JurnalQueryService {
       coaById.put(c.getId(), c);
     }
 
+    Map<SourceKey, String> kodeBySource = loadKodeBySource(entries);
+
     List<JournalEntryResponse> out = new ArrayList<>();
     for (JournalEntry e : entries) {
       List<JournalLineResponse> lines = new ArrayList<>();
@@ -80,11 +131,18 @@ public class JurnalQueryService {
                 ln.getKeteranganSistem(),
                 ln.getKeteranganUser()));
       }
+      String resolvedKode =
+          e.getSourceType() != null && e.getSourceId() != null
+              ? kodeBySource.get(new SourceKey(e.getSourceType(), e.getSourceId()))
+              : null;
+      String kodeTransaksi =
+          TransaksiNoBuktiHelper.resolveNoBukti(resolvedKode, e.getEventType(), e.getCreatedAt());
       out.add(
           new JournalEntryResponse(
               e.getId(),
               e.getBusinessDate(),
               e.getEventType(),
+              kodeTransaksi,
               e.getKeterangan(),
               e.getKeteranganTeller(),
               e.getSourceType(),
@@ -96,4 +154,112 @@ public class JurnalQueryService {
     }
     return out;
   }
+
+  private Map<SourceKey, String> loadKodeBySource(List<JournalEntry> entries) {
+    Map<String, Set<Long>> idsByType = new HashMap<>();
+    for (JournalEntry e : entries) {
+      if (e.getSourceType() == null || e.getSourceId() == null) {
+        continue;
+      }
+      idsByType
+          .computeIfAbsent(e.getSourceType(), k -> new HashSet<>())
+          .add(e.getSourceId());
+    }
+    if (idsByType.isEmpty()) {
+      return Map.of();
+    }
+
+    Map<SourceKey, String> out = new HashMap<>();
+    putKodeFromDeposits(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_DEPOSIT));
+    putKodeFromWithdrawals(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_WITHDRAWAL));
+    putKodeFromTransfers(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_TRANSFER));
+    putKodeFromIncomes(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_INCOME));
+    putKodeFromExpenses(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_EXPENSE));
+    putKodeFromReversals(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_REVERSAL));
+    putKodeFromKasKasanah(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_KAS_KASANAH));
+    putKodeFromLedgerLokal(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL));
+    return out;
+  }
+
+  private void putKodeFromDeposits(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiDeposit t : transaksiDepositRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_DEPOSIT, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromWithdrawals(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiWithdrawal t : transaksiWithdrawalRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_WITHDRAWAL, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromTransfers(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiTransfer t : transaksiTransferRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_TRANSFER, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromIncomes(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiIncome t : transaksiIncomeRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_INCOME, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromExpenses(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiExpense t : transaksiExpenseRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_EXPENSE, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromReversals(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiReversal t : transaksiReversalRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_REVERSAL, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromKasKasanah(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiKasKasanah t : transaksiKasKasanahRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_KAS_KASANAH, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromLedgerLokal(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiLedgerLokal t : transaksiLedgerLokalRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private static void putKode(
+      Map<SourceKey, String> out, String sourceType, Long id, String kode) {
+    if (id == null || kode == null || kode.isBlank()) {
+      return;
+    }
+    out.put(new SourceKey(sourceType, id), kode.trim());
+  }
+
+  private record SourceKey(String sourceType, Long sourceId) {}
 }

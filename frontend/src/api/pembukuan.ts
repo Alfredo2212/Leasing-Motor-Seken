@@ -13,6 +13,8 @@ export type JournalEntry = {
   id: number
   businessDate: string
   eventType: string
+  /** Kode transaksi / no bukti (selaras mutasi nasabah). */
+  kodeTransaksi: string | null
   keterangan: string | null
   keteranganTeller: string | null
   sourceType: string | null
@@ -21,6 +23,22 @@ export type JournalEntry = {
   eodRunId: number | null
   createdAt: string
   lines: JournalLine[]
+}
+
+/** Satu baris flat laporan jurnal (satu journal line). */
+export type JournalLineRow = {
+  key: string
+  entryId: number
+  kodeTransaksi: string
+  businessDate: string
+  createdAt: string
+  coaKode: string | null
+  coaNama: string | null
+  side: string
+  debet: number | null
+  kredit: number | null
+  keteranganSistem: string | null
+  keteranganUser: string | null
 }
 
 export type GlRow = {

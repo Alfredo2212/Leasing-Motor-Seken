@@ -11,6 +11,9 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
 
   List<JournalEntry> findByBusinessDateBetweenOrderByIdAsc(LocalDate from, LocalDate to);
 
+  List<JournalEntry> findByBusinessDateBetweenOrderByCreatedAtDescIdDesc(
+      LocalDate from, LocalDate to);
+
   List<JournalEntry> findByBusinessDateOrderByIdAsc(LocalDate businessDate);
 
   List<JournalEntry> findByLoanContractIdOrderByIdAsc(Long loanContractId);

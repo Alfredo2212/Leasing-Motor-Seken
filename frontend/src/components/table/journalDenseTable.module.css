@@ -27,4 +27,32 @@
 /* Debet / Kredit / amount columns: never wrap "Rp …" */
 .amountCell {
   white-space: nowrap !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Laporan Jurnal — warna Debet / Kredit (selaras aksen neraca) */
+.debetAmount {
+  color: #1967d2;
+  font-weight: 600;
+}
+
+.kreditAmount {
+  color: #c62828;
+  font-weight: 600;
+}
+
+.coaCell {
+  display: inline-block;
+}
+
+.coaAccentRow td:first-child {
+  box-shadow: inset 3px 0 0 var(--coa-accent, transparent);
+}
+
+.headerDebet {
+  color: #1967d2 !important;
+}
+
+.headerKredit {
+  color: #c62828 !important;
 }
