@@ -11,11 +11,17 @@ import com.motokredit.master.transaksi.repo.MasterTransaksiGlobalRepository;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.master.transaksi.web.dto.KasTellerSaldoResponse;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
+import com.motokredit.pembukuan.rincianaba.domain.RincianAbaDepositoPerpanjangan;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaJenis;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaStatus;
+import com.motokredit.pembukuan.rincianaba.repo.RincianAbaDepositoPerpanjanganRepository;
 import com.motokredit.pembukuan.rincianaba.repo.RincianAbaRepository;
+import com.motokredit.pembukuan.rincianaba.web.dto.PerpanjangRincianAbaDepositoRequest;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoAktifOptionResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoLeafResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoPerpanjanganItemResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoPerpanjanganListResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoPerpanjanganMutationResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoTreeResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaRowResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaTabunganLeafResponse;
@@ -70,11 +76,18 @@ public class RincianAbaService {
       "Deposito nonaktif tidak dapat diubah.";
   public static final String MSG_DEPOSITO_EDIT_BUKAN_JENIS =
       "Edit Deposito hanya untuk jenis Deposito.";
+  public static final String MSG_DEPOSITO_PERPANJANG_BELUM_JTO =
+      "Perpanjangan hanya dapat dilakukan jika tanggal sistem sudah mencapai atau melewati jatuh tempo.";
+  public static final String MSG_DEPOSITO_PERPANJANG_JTO_KOSONG =
+      "Tanggal jatuh tempo Deposito belum tersedia.";
+  public static final String MSG_DEPOSITO_PERPANJANG_JKW_KOSONG =
+      "Jangka waktu Deposito belum tersedia.";
 
   public static final String KET_SISTEM_PENEMPATAN_DEPOSITO = "Penempatan Deposito";
   public static final String KET_SISTEM_PENCAIRAN_DEPOSITO = "Pencairan Deposito";
 
   private final RincianAbaRepository repository;
+  private final RincianAbaDepositoPerpanjanganRepository perpanjanganRepository;
   private final MasterTransaksiGlobalRepository globalRepository;
   private final MasterTransaksiService masterTransaksiService;
   private final CoaService coaService;
@@ -83,12 +96,14 @@ public class RincianAbaService {
 
   public RincianAbaService(
       RincianAbaRepository repository,
+      RincianAbaDepositoPerpanjanganRepository perpanjanganRepository,
       MasterTransaksiGlobalRepository globalRepository,
       MasterTransaksiService masterTransaksiService,
       CoaService coaService,
       ChartOfAccountRepository coaRepository,
       SystemDateService systemDateService) {
     this.repository = repository;
+    this.perpanjanganRepository = perpanjanganRepository;
     this.globalRepository = globalRepository;
     this.masterTransaksiService = masterTransaksiService;
     this.coaService = coaService;
@@ -256,10 +271,74 @@ public class RincianAbaService {
     row.setBungaPa(bunga);
     row.setJangkaWaktuBulan(jangka);
     row.setTanggalBuka(tanggalBuka);
-    row.setTanggalJatuhTempo(computeTanggalJatuhTempo(tanggalBuka, jangka));
+    // Jika sudah ada riwayat perpanjangan, JTO tetap mengikuti JTO terakhir (jangan dihitung ulang).
+    if (perpanjanganRepository.countByRincianAbaId(row.getId()) == 0) {
+      row.setTanggalJatuhTempo(computeTanggalJatuhTempo(tanggalBuka, jangka));
+    }
     row.setUpdatedBy(actorUserId);
     row.touchUpdatedAt();
     return toRow(repository.save(row));
+  }
+
+  /** Riwayat perpanjangan Deposito + status tombol (tanggal sistem >= JTO). */
+  @Transactional(readOnly = true)
+  public RincianAbaDepositoPerpanjanganListResponse listDepositoPerpanjangan(Long id) {
+    RincianAba row = requireAktifDeposito(id);
+    return toPerpanjanganList(row);
+  }
+
+  /**
+   * Perpanjang Deposito AKTIF: append riwayat (bunga di riwayat saja), update hanya
+   * tanggal_jatuh_tempo baris utama. JKW mengikuti tenor awal.
+   */
+  @Transactional
+  public RincianAbaDepositoPerpanjanganMutationResponse perpanjangDeposito(
+      Long id, PerpanjangRincianAbaDepositoRequest request, Long actorUserId) {
+    RincianAba row = requireAktifDeposito(id);
+    if (request == null || request.bungaPa() == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga wajib diisi.");
+    }
+    BigDecimal bunga = request.bungaPa();
+    if (bunga.compareTo(BigDecimal.ZERO) < 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga tidak boleh negatif.");
+    }
+
+    LocalDate jtoAwal = row.getTanggalJatuhTempo();
+    if (jtoAwal == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_PERPANJANG_JTO_KOSONG);
+    }
+    Integer jangka = row.getJangkaWaktuBulan();
+    if (jangka == null || jangka < 1) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_PERPANJANG_JKW_KOSONG);
+    }
+
+    LocalDate tanggalSistem = systemDateService.current();
+    if (tanggalSistem.isBefore(jtoAwal)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_PERPANJANG_BELUM_JTO);
+    }
+
+    LocalDate jtoBaru = computeTanggalJatuhTempo(jtoAwal, jangka);
+    int nextUrutan = perpanjanganRepository.findMaxUrutanByRincianAbaId(row.getId()) + 1;
+
+    RincianAbaDepositoPerpanjangan perp = new RincianAbaDepositoPerpanjangan();
+    perp.setRincianAbaId(row.getId());
+    perp.setUrutan(nextUrutan);
+    perp.setTanggalJtoAwal(jtoAwal);
+    perp.setTanggalJtoBaru(jtoBaru);
+    perp.setBungaPa(bunga);
+    perp.setCreatedBy(actorUserId);
+    perpanjanganRepository.save(perp);
+
+    // Hanya JTO yang di-update; bungaPa baris utama tidak diganti.
+    row.setTanggalJatuhTempo(jtoBaru);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    RincianAba saved = repository.save(row);
+
+    return new RincianAbaDepositoPerpanjanganMutationResponse(
+        "Perpanjangan Deposito ke-" + nextUrutan + " berhasil.",
+        toRow(saved),
+        toPerpanjanganList(saved));
   }
 
   /**
@@ -737,6 +816,47 @@ public class RincianAbaService {
         row.getJangkaWaktuBulan(),
         row.getTanggalBuka(),
         row.getTanggalJatuhTempo());
+  }
+
+  private RincianAba requireAktifDeposito(Long id) {
+    RincianAba row =
+        repository
+            .findById(id)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Rincian ABA tidak ditemukan."));
+    if (!RincianAbaJenis.DEPOSITO.equals(row.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_EDIT_BUKAN_JENIS);
+    }
+    if (!row.isAktif()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_EDIT_NONAKTIF);
+    }
+    return row;
+  }
+
+  private RincianAbaDepositoPerpanjanganListResponse toPerpanjanganList(RincianAba row) {
+    LocalDate tanggalSistem = systemDateService.current();
+    LocalDate jto = row.getTanggalJatuhTempo();
+    Integer jangka = row.getJangkaWaktuBulan();
+    int nextUrutan = perpanjanganRepository.findMaxUrutanByRincianAbaId(row.getId()) + 1;
+    boolean canPerpanjang =
+        jto != null
+            && jangka != null
+            && jangka >= 1
+            && !tanggalSistem.isBefore(jto);
+    List<RincianAbaDepositoPerpanjanganItemResponse> items =
+        perpanjanganRepository.findByRincianAbaIdOrderByUrutanAsc(row.getId()).stream()
+            .map(
+                p ->
+                    new RincianAbaDepositoPerpanjanganItemResponse(
+                        p.getId(),
+                        p.getUrutan(),
+                        p.getTanggalJtoAwal(),
+                        p.getTanggalJtoBaru(),
+                        p.getBungaPa(),
+                        p.getCreatedAt()))
+            .toList();
+    return new RincianAbaDepositoPerpanjanganListResponse(
+        tanggalSistem, jto, jangka, nextUrutan, canPerpanjang, items);
   }
 
   /** shared by Tabungan & Giro */

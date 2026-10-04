@@ -78,6 +78,30 @@ export type UpdateRincianAbaDepositoPayload = {
   tanggalBuka: string
 }
 
+export type RincianAbaDepositoPerpanjanganItem = {
+  id: number
+  urutan: number
+  tanggalJtoAwal: string
+  tanggalJtoBaru: string
+  bungaPa: number
+  createdAt: string
+}
+
+export type RincianAbaDepositoPerpanjanganList = {
+  tanggalSistem: string
+  tanggalJatuhTempo: string | null
+  jangkaWaktuBulan: number | null
+  nextUrutan: number
+  canPerpanjang: boolean
+  items: RincianAbaDepositoPerpanjanganItem[]
+}
+
+export type RincianAbaDepositoPerpanjanganMutation = {
+  message: string
+  data: RincianAbaRow
+  perpanjangan: RincianAbaDepositoPerpanjanganList
+}
+
 async function api<T>(url: string, init?: RequestInit, fallback = 'Permintaan gagal'): Promise<T> {
   const response = await fetch(url, {
     credentials: 'include',
@@ -125,5 +149,29 @@ export async function updateRincianAbaDeposito(
       body: JSON.stringify(payload),
     },
     'Gagal memperbarui Deposito',
+  )
+}
+
+export async function fetchRincianAbaDepositoPerpanjangan(
+  id: number,
+): Promise<RincianAbaDepositoPerpanjanganList> {
+  return api(
+    `/api/pembukuan/rincian-aba/${id}/perpanjangan`,
+    undefined,
+    'Gagal memuat riwayat perpanjangan Deposito',
+  )
+}
+
+export async function perpanjangRincianAbaDeposito(
+  id: number,
+  bungaPa: number,
+): Promise<RincianAbaDepositoPerpanjanganMutation> {
+  return api(
+    `/api/pembukuan/rincian-aba/${id}/perpanjangan`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ bungaPa }),
+    },
+    'Gagal memperpanjang Deposito',
   )
 }

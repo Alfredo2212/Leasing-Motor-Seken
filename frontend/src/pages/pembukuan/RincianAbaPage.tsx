@@ -24,11 +24,14 @@ import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import {
   fetchRincianAbaDeposito,
+  fetchRincianAbaDepositoPerpanjangan,
   fetchRincianAbaGiro,
   fetchRincianAbaTabungan,
+  perpanjangRincianAbaDeposito,
   updateRincianAbaBunga,
   updateRincianAbaDeposito,
   type RincianAbaDepositoLeaf,
+  type RincianAbaDepositoPerpanjanganList,
   type RincianAbaDepositoTree,
   type RincianAbaDemandLeaf,
   type RincianAbaDemandTree,
@@ -395,6 +398,11 @@ export function RincianAbaPage() {
   const [depositoForm] = Form.useForm<DepositoEditForm>()
   const watchedTanggalBuka = Form.useWatch('tanggalBuka', depositoForm)
   const watchedJangka = Form.useWatch('jangkaWaktuBulan', depositoForm)
+  const [perpanjanganState, setPerpanjanganState] =
+    useState<RincianAbaDepositoPerpanjanganList | null>(null)
+  const [loadingPerpanjangan, setLoadingPerpanjangan] = useState(false)
+  const [savingPerpanjangan, setSavingPerpanjangan] = useState(false)
+  const [bungaPerpanjang, setBungaPerpanjang] = useState<number | null>(null)
 
   const loadTabungan = async () => {
     setLoadingTabungan(true)
@@ -679,18 +687,67 @@ export function RincianAbaPage() {
     }
   }
 
+  const loadPerpanjangan = async (id: number) => {
+    setLoadingPerpanjangan(true)
+    try {
+      const data = await fetchRincianAbaDepositoPerpanjangan(id)
+      setPerpanjanganState(data)
+    } catch (err) {
+      setPerpanjanganState(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat riwayat perpanjangan')
+    } finally {
+      setLoadingPerpanjangan(false)
+    }
+  }
+
   const openEditDeposito = (row: RincianAbaRow) => {
     if (row.status !== 'AKTIF') {
       message.warning('Hanya Deposito AKTIF yang dapat diubah')
       return
     }
     setEditDepositoRow(row)
+    setPerpanjanganState(null)
+    setBungaPerpanjang(null)
     depositoForm.setFieldsValue({
       nomorRekening: row.nomorRekening,
       bungaPa: Number(row.bungaPa),
       jangkaWaktuBulan: Number(row.jangkaWaktuBulan ?? 1),
       tanggalBuka: dayjs(row.tanggalBuka),
     })
+    void loadPerpanjangan(row.id)
+  }
+
+  const submitPerpanjangan = async () => {
+    if (!editDepositoRow) return
+    if (bungaPerpanjang == null || Number.isNaN(Number(bungaPerpanjang))) {
+      message.warning('Bunga perpanjangan wajib diisi')
+      return
+    }
+    if (Number(bungaPerpanjang) < 0) {
+      message.warning('Bunga tidak boleh negatif')
+      return
+    }
+    if (!perpanjanganState?.canPerpanjang) {
+      message.warning(
+        'Perpanjangan hanya dapat dilakukan jika tanggal sistem sudah mencapai atau melewati jatuh tempo',
+      )
+      return
+    }
+    try {
+      setSavingPerpanjangan(true)
+      const res = await perpanjangRincianAbaDeposito(editDepositoRow.id, Number(bungaPerpanjang))
+      message.success(res.message)
+      setEditDepositoRow(res.data)
+      setPerpanjanganState(res.perpanjangan)
+      setBungaPerpanjang(null)
+      await loadDeposito()
+    } catch (err) {
+      if (err instanceof Error) {
+        message.error(err.message)
+      }
+    } finally {
+      setSavingPerpanjangan(false)
+    }
   }
 
   const submitDeposito = async () => {
@@ -1047,6 +1104,8 @@ export function RincianAbaPage() {
         open={editDepositoRow != null}
         onCancel={() => {
           setEditDepositoRow(null)
+          setPerpanjanganState(null)
+          setBungaPerpanjang(null)
           depositoForm.resetFields()
         }}
         onOk={() => void submitDeposito()}
@@ -1060,7 +1119,8 @@ export function RincianAbaPage() {
           <Paragraph type="secondary" style={{ marginBottom: 12 }}>
             Nominal penempatan tetap{' '}
             <Text strong>{formatRp(editDepositoRow.nominal)}</Text> (tidak diubah di sini). Jatuh
-            tempo dihitung ulang dari tanggal buka + jangka waktu.
+            tempo dihitung ulang dari tanggal buka + jangka waktu (kecuali sudah ada
+            perpanjangan).
           </Paragraph>
         ) : null}
         <Form form={depositoForm} layout="vertical">
@@ -1112,10 +1172,113 @@ export function RincianAbaPage() {
           <Form.Item label="Jatuh Tempo">
             <Input
               readOnly
-              value={computeJatuhTempoPreview(watchedTanggalBuka, watchedJangka)}
+              value={
+                (perpanjanganState?.items.length ?? 0) > 0 && editDepositoRow?.tanggalJatuhTempo
+                  ? formatDate(editDepositoRow.tanggalJatuhTempo)
+                  : computeJatuhTempoPreview(watchedTanggalBuka, watchedJangka)
+              }
             />
           </Form.Item>
         </Form>
+
+        <div
+          style={{
+            marginTop: 8,
+            padding: '10px 12px',
+            border: '1px solid #d9d9d9',
+            borderRadius: 6,
+            background: '#fafafa',
+          }}
+        >
+          <Text strong style={{ fontSize: 13 }}>
+            Perpanjang ke {perpanjanganState?.nextUrutan ?? 1}x
+            {bungaPerpanjang != null && !Number.isNaN(Number(bungaPerpanjang))
+              ? ` · ${Number(bungaPerpanjang).toLocaleString('id-ID', {
+                  maximumFractionDigits: 4,
+                })}%`
+              : ''}
+          </Text>
+          <Paragraph type="secondary" style={{ margin: '4px 0 8px', fontSize: 12 }}>
+            JKW mengikuti tenor awal
+            {perpanjanganState?.jangkaWaktuBulan != null
+              ? ` (${perpanjanganState.jangkaWaktuBulan} bln)`
+              : ''}
+            . Tombol aktif jika tanggal sistem ≥ JTO
+            {perpanjanganState?.tanggalJatuhTempo
+              ? ` (${formatDate(perpanjanganState.tanggalJatuhTempo)})`
+              : ''}
+            .
+          </Paragraph>
+          <Space wrap size={8} style={{ width: '100%' }}>
+            <InputNumber
+              min={0}
+              step={0.01}
+              value={bungaPerpanjang}
+              onChange={(v) => setBungaPerpanjang(typeof v === 'number' ? v : null)}
+              placeholder="Bunga perpanjangan"
+              addonAfter="% p.a."
+              style={{ width: 200 }}
+              size="small"
+            />
+            <Button
+              type="primary"
+              size="small"
+              loading={savingPerpanjangan}
+              disabled={
+                loadingPerpanjangan ||
+                savingPerpanjangan ||
+                !perpanjanganState?.canPerpanjang ||
+                bungaPerpanjang == null
+              }
+              onClick={() => void submitPerpanjangan()}
+            >
+              Perpanjang
+            </Button>
+          </Space>
+        </div>
+
+        <div
+          style={{
+            marginTop: 10,
+            maxHeight: 140,
+            overflowY: 'auto',
+            border: '1px solid #f0f0f0',
+            borderRadius: 6,
+            padding: '6px 8px',
+            fontSize: 12,
+            lineHeight: 1.35,
+          }}
+        >
+          {loadingPerpanjangan ? (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Memuat riwayat perpanjangan…
+            </Text>
+          ) : !perpanjanganState?.items.length ? (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Belum ada riwayat perpanjangan.
+            </Text>
+          ) : (
+            perpanjanganState.items.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '96px 1fr 1fr 48px',
+                  gap: 6,
+                  padding: '3px 0',
+                  borderBottom: '1px solid #f5f5f5',
+                }}
+              >
+                <Text style={{ fontSize: 12 }}>Perpanjangan {item.urutan}</Text>
+                <Text style={{ fontSize: 12 }}>{formatDate(item.tanggalJtoAwal)}</Text>
+                <Text style={{ fontSize: 12 }}>{formatDate(item.tanggalJtoBaru)}</Text>
+                <Text style={{ fontSize: 12, textAlign: 'right' }}>
+                  {Number(item.bungaPa).toLocaleString('id-ID', { maximumFractionDigits: 4 })}%
+                </Text>
+              </div>
+            ))
+          )}
+        </div>
       </Modal>
     </div>
   )

@@ -4,7 +4,10 @@ import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
+import com.motokredit.pembukuan.rincianaba.web.dto.PerpanjangRincianAbaDepositoRequest;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoAktifOptionResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoPerpanjanganListResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoPerpanjanganMutationResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoTreeResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaMutationResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaRowResponse;
@@ -17,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -93,5 +97,27 @@ public class RincianAbaController {
         rincianAbaService.updateDeposito(id, request, principal.getUser().getId());
     return ResponseEntity.ok(
         new RincianAbaMutationResponse("Deposito Rincian ABA berhasil diperbarui.", updated));
+  }
+
+  /** Riwayat perpanjangan Deposito + status tombol (tanggal sistem >= JTO). */
+  @GetMapping("/{id}/perpanjangan")
+  public ResponseEntity<RincianAbaDepositoPerpanjanganListResponse> listPerpanjangan(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    return ResponseEntity.ok(rincianAbaService.listDepositoPerpanjangan(id));
+  }
+
+  /**
+   * Perpanjang Deposito: append riwayat (bunga di riwayat), update hanya JTO baris utama. JKW
+   * mengikuti tenor awal.
+   */
+  @PostMapping("/{id}/perpanjangan")
+  public ResponseEntity<RincianAbaDepositoPerpanjanganMutationResponse> perpanjangDeposito(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @Valid @RequestBody PerpanjangRincianAbaDepositoRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    return ResponseEntity.ok(
+        rincianAbaService.perpanjangDeposito(id, request, principal.getUser().getId()));
   }
 }
