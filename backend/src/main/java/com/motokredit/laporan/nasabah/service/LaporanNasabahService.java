@@ -24,15 +24,27 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.domain.Product;
 import com.motokredit.master.repo.ProductRepository;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
+import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiExpense;
+import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiReversal;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
+import com.motokredit.transaksi.domain.TransaksiWithdrawal;
+import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
+import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
+import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
+import com.motokredit.transaksi.service.TransaksiTxnKodeHelper;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,6 +83,10 @@ public class LaporanNasabahService {
   private final JournalLineRepository journalLineRepository;
   private final TransaksiTransferRepository transaksiTransferRepository;
   private final TransaksiReversalRepository transaksiReversalRepository;
+  private final TransaksiDepositRepository transaksiDepositRepository;
+  private final TransaksiWithdrawalRepository transaksiWithdrawalRepository;
+  private final TransaksiIncomeRepository transaksiIncomeRepository;
+  private final TransaksiExpenseRepository transaksiExpenseRepository;
   private final AutoDebetAllocationRepository autoDebetAllocationRepository;
   private final MasterTransaksiService masterTransaksiService;
 
@@ -84,6 +100,10 @@ public class LaporanNasabahService {
       JournalLineRepository journalLineRepository,
       TransaksiTransferRepository transaksiTransferRepository,
       TransaksiReversalRepository transaksiReversalRepository,
+      TransaksiDepositRepository transaksiDepositRepository,
+      TransaksiWithdrawalRepository transaksiWithdrawalRepository,
+      TransaksiIncomeRepository transaksiIncomeRepository,
+      TransaksiExpenseRepository transaksiExpenseRepository,
       AutoDebetAllocationRepository autoDebetAllocationRepository,
       MasterTransaksiService masterTransaksiService) {
     this.laporanNasabahRepository = laporanNasabahRepository;
@@ -95,6 +115,10 @@ public class LaporanNasabahService {
     this.journalLineRepository = journalLineRepository;
     this.transaksiTransferRepository = transaksiTransferRepository;
     this.transaksiReversalRepository = transaksiReversalRepository;
+    this.transaksiDepositRepository = transaksiDepositRepository;
+    this.transaksiWithdrawalRepository = transaksiWithdrawalRepository;
+    this.transaksiIncomeRepository = transaksiIncomeRepository;
+    this.transaksiExpenseRepository = transaksiExpenseRepository;
     this.autoDebetAllocationRepository = autoDebetAllocationRepository;
     this.masterTransaksiService = masterTransaksiService;
   }
@@ -207,6 +231,7 @@ public class LaporanNasabahService {
 
     drafts.sort(
         Comparator.comparing(DraftMutasi::tanggal)
+            .thenComparing(draft -> draft.waktu() == null ? Instant.EPOCH : draft.waktu())
             .thenComparingInt(DraftMutasi::sourceOrder)
             .thenComparing(DraftMutasi::id));
 
@@ -221,6 +246,7 @@ public class LaporanNasabahService {
           new LaporanNasabahMutasiItemDto(
               draft.id(),
               draft.tanggal(),
+              draft.waktu(),
               draft.noBukti(),
               draft.jenis(),
               draft.keterangan(),
@@ -248,6 +274,7 @@ public class LaporanNasabahService {
                 loanIds, HIST_FROM, tanggalSistem);
     Map<Long, List<JournalLine>> linesByEntry = loadLinesByEntry(entries);
     Map<Long, TransaksiReversal> reversalsById = loadReversalsForEntries(entries);
+    Map<SourceKey, String> kodeBySource = loadKodeBySource(entries);
 
     List<DraftMutasi> drafts = new ArrayList<>();
     for (JournalEntry e : entries) {
@@ -257,6 +284,7 @@ public class LaporanNasabahService {
               linesByEntry.getOrDefault(e.getId(), List.of()),
               norekByLoanId,
               reversalsById,
+              kodeBySource,
               titipanCoaId));
     }
     return drafts;
@@ -305,10 +333,10 @@ public class LaporanNasabahService {
       if (nominal.compareTo(BigDecimal.ZERO) <= 0) {
         continue;
       }
+      Instant waktu = rev.getCreatedAt() != null ? rev.getCreatedAt() : t.getCreatedAt();
       String noBukti =
-          notBlank(rev.getKodeTransaksi())
-              ? rev.getKodeTransaksi().trim()
-              : JournalEventTypes.SRC_TRANSAKSI_REVERSAL + "/" + rev.getId();
+          resolveNoBukti(
+              rev.getKodeTransaksi(), JENIS_TRANSFER_MASUK_REVERSAL, waktu);
       String ket =
           "Reversal transfer masuk dari "
               + (t.getNomorRekeningSumber() == null ? "-" : t.getNomorRekeningSumber());
@@ -316,6 +344,7 @@ public class LaporanNasabahService {
           new DraftMutasi(
               rev.getId(),
               tgl,
+              waktu,
               noBukti,
               JENIS_TRANSFER_MASUK_REVERSAL,
               ket,
@@ -381,11 +410,13 @@ public class LaporanNasabahService {
       return;
     }
     long rowId = a.getId() * 10L + componentCode;
+    Instant waktu = a.getCreatedAt();
     drafts.add(
         new DraftMutasi(
             rowId,
             a.getBusinessDate(),
-            "AUTO_DEBET/" + a.getId(),
+            waktu,
+            resolveNoBukti(null, jenis, waktu),
             jenis,
             keterangan,
             norek,
@@ -402,6 +433,7 @@ public class LaporanNasabahService {
       List<JournalLine> lines,
       Map<Long, String> norekByLoanId,
       Map<Long, TransaksiReversal> reversalsById,
+      Map<SourceKey, String> kodeBySource,
       Long titipanCoaId) {
     List<JournalLine> titipanLines =
         lines.stream().filter(ln -> Objects.equals(ln.getCoaId(), titipanCoaId)).toList();
@@ -416,10 +448,12 @@ public class LaporanNasabahService {
 
     String keterangan =
         notBlank(e.getKeteranganTeller()) ? e.getKeteranganTeller().trim() : e.getKeterangan();
-    String noBukti =
+    String resolvedKode =
         e.getSourceType() != null && e.getSourceId() != null
-            ? e.getSourceType() + "/" + e.getSourceId()
-            : "JE-" + e.getId();
+            ? kodeBySource.get(new SourceKey(e.getSourceType(), e.getSourceId()))
+            : null;
+    Instant waktu = e.getCreatedAt();
+    String noBukti = resolveNoBukti(resolvedKode, e.getEventType(), waktu);
     String norek = norekByLoanId.get(e.getLoanContractId());
 
     List<DraftMutasi> drafts = new ArrayList<>();
@@ -454,6 +488,7 @@ public class LaporanNasabahService {
           new DraftMutasi(
               ln.getId(),
               e.getBusinessDate(),
+              waktu,
               noBukti,
               e.getEventType(),
               keterangan,
@@ -491,10 +526,8 @@ public class LaporanNasabahService {
   private static DraftMutasi toTransferMasukDraft(
       TransaksiTransfer t, Map<Long, String> norekByLoanId) {
     BigDecimal nominal = t.getNominal() == null ? BigDecimal.ZERO : t.getNominal();
-    String noBukti =
-        notBlank(t.getKodeTransaksi())
-            ? t.getKodeTransaksi().trim()
-            : JournalEventTypes.SRC_TRANSAKSI_TRANSFER + "/" + t.getId();
+    Instant waktu = t.getCreatedAt();
+    String noBukti = resolveNoBukti(t.getKodeTransaksi(), JENIS_TRANSFER_MASUK, waktu);
     String ket =
         notBlank(t.getKeterangan())
             ? t.getKeterangan().trim()
@@ -503,6 +536,7 @@ public class LaporanNasabahService {
     return new DraftMutasi(
         t.getId(),
         t.getTanggalTransfer(),
+        waktu,
         noBukti,
         JENIS_TRANSFER_MASUK,
         ket,
@@ -625,6 +659,148 @@ public class LaporanNasabahService {
     return map;
   }
 
+  /** Resolve {@code kodeTransaksi} dari source entity jurnal (batch). */
+  private Map<SourceKey, String> loadKodeBySource(List<JournalEntry> entries) {
+    Map<String, Set<Long>> idsByType = new HashMap<>();
+    for (JournalEntry e : entries) {
+      if (e.getSourceType() == null || e.getSourceId() == null) {
+        continue;
+      }
+      idsByType
+          .computeIfAbsent(e.getSourceType(), k -> new HashSet<>())
+          .add(e.getSourceId());
+    }
+    if (idsByType.isEmpty()) {
+      return Map.of();
+    }
+
+    Map<SourceKey, String> out = new HashMap<>();
+    putKodeFromDeposits(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_DEPOSIT));
+    putKodeFromWithdrawals(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_WITHDRAWAL));
+    putKodeFromTransfers(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_TRANSFER));
+    putKodeFromIncomes(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_INCOME));
+    putKodeFromExpenses(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_EXPENSE));
+    putKodeFromReversals(out, idsByType.get(JournalEventTypes.SRC_TRANSAKSI_REVERSAL));
+    return out;
+  }
+
+  private void putKodeFromDeposits(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiDeposit t : transaksiDepositRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_DEPOSIT, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromWithdrawals(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiWithdrawal t : transaksiWithdrawalRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_WITHDRAWAL, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromTransfers(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiTransfer t : transaksiTransferRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_TRANSFER, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromIncomes(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiIncome t : transaksiIncomeRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_INCOME, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromExpenses(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiExpense t : transaksiExpenseRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_EXPENSE, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private void putKodeFromReversals(Map<SourceKey, String> out, Set<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return;
+    }
+    for (TransaksiReversal t : transaksiReversalRepository.findAllById(ids)) {
+      putKode(out, JournalEventTypes.SRC_TRANSAKSI_REVERSAL, t.getId(), t.getKodeTransaksi());
+    }
+  }
+
+  private static void putKode(
+      Map<SourceKey, String> out, String sourceType, Long id, String kode) {
+    if (id == null || !notBlank(kode)) {
+      return;
+    }
+    out.put(new SourceKey(sourceType, id), kode.trim());
+  }
+
+  /**
+   * No bukti = kode transaksi bila ada; else {@code <jenisSlug>mmHHddMMyy} (Asia/Jakarta, tanpa
+   * norek).
+   */
+  static String resolveNoBukti(String kodeTransaksi, String jenis, Instant waktu) {
+    if (notBlank(kodeTransaksi)) {
+      return kodeTransaksi.trim();
+    }
+    return fallbackNoBukti(jenisSlug(jenis), waktu);
+  }
+
+  static String fallbackNoBukti(String jenisSlug, Instant waktu) {
+    Instant at = waktu != null ? waktu : Instant.EPOCH;
+    ZonedDateTime z = at.atZone(TransaksiTxnKodeHelper.ZONE);
+    String stamp =
+        String.format(
+            "%02d%02d%02d%02d%02d",
+            z.getMinute(),
+            z.getHour(),
+            z.getDayOfMonth(),
+            z.getMonthValue(),
+            z.getYear() % 100);
+    return jenisSlug + stamp;
+  }
+
+  /** Slug jenis untuk fallback no bukti (huruf kapital, tanpa spasi/underscore/norek). */
+  static String jenisSlug(String jenis) {
+    if (!notBlank(jenis)) {
+      return "TRANSAKSI";
+    }
+    return switch (jenis.trim()) {
+      case JournalEventTypes.LOAN_DISBURSED, JournalEventTypes.SRC_LOAN_ACTIVATION -> "DROPKREDIT";
+      case JournalEventTypes.LOAN_FEE_PAIR1 -> "BIAYADROP";
+      case JournalEventTypes.TRANSAKSI_DEPOSIT, JournalEventTypes.TRANSAKSI_DEPOSIT_REVERSED ->
+          "TRANSAKSISETORAN";
+      case JournalEventTypes.TRANSAKSI_WITHDRAWAL -> "TRANSAKSIPENARIKAN";
+      case JournalEventTypes.TRANSAKSI_TRANSFER, JENIS_TRANSFER_MASUK -> "TRANSAKSIPEMINDAHBUKUAN";
+      case JENIS_TRANSFER_MASUK_REVERSAL -> "REVERSALPEMINDAHBUKUAN";
+      case JournalEventTypes.TRANSAKSI_INCOME -> "TRANSAKSIPENDAPATAN";
+      case JournalEventTypes.TRANSAKSI_EXPENSE -> "TRANSAKSIBIAYA";
+      case JournalEventTypes.TRANSAKSI_REVERSAL -> "REVERSAL";
+      case JournalEventTypes.EARLY_PAYOFF_POKOK,
+          JournalEventTypes.EARLY_PAYOFF_BUNGA,
+          JournalEventTypes.EARLY_PAYOFF_PENALTY,
+          JournalEventTypes.EARLY_PAYOFF_DENDA,
+          JournalEventTypes.SRC_EARLY_PAYOFF -> "PELUNASAN";
+      case JENIS_AUTO_DEBET_POKOK -> "AUTODEBETPOKOK";
+      case JENIS_AUTO_DEBET_BUNGA -> "AUTODEBETBUNGA";
+      case JENIS_AUTO_DEBET_DENDA -> "AUTODEBETDENDA";
+      default -> jenis.trim().replace("_", "").toUpperCase(Locale.ROOT);
+    };
+  }
+
+  private record SourceKey(String sourceType, Long sourceId) {}
+
   private Map<Long, Product> loadProducts(List<LoanContract> loans) {
     List<Long> productIds =
         loans.stream()
@@ -679,6 +855,7 @@ public class LaporanNasabahService {
   private record DraftMutasi(
       Long id,
       LocalDate tanggal,
+      Instant waktu,
       String noBukti,
       String jenis,
       String keterangan,

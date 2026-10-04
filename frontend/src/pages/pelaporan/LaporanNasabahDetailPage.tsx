@@ -30,6 +30,8 @@ import {
   exportLaporanNasabahMutasiExcel,
   exportLaporanNasabahMutasiPdf,
 } from '../../utils/laporanNasabahExport'
+import { renderClampedText } from '../../components/table/ClampedText'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -60,6 +62,32 @@ function formatDateId(iso: string | null | undefined) {
 function formatRp(n: number | null | undefined) {
   if (n == null || Number.isNaN(Number(n))) return '—'
   return `Rp ${Number(n).toLocaleString('id-ID')}`
+}
+
+/** HH:MM:SS:cs (centisecond 2 digit), Asia/Jakarta. */
+function formatWaktuMutasi(iso: string | null | undefined) {
+  if (!iso) return '—'
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return '—'
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(dt)
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '00'
+  const cs = String(Math.floor(dt.getMilliseconds() / 10)).padStart(2, '0')
+  return `${get('hour')}:${get('minute')}:${get('second')}:${cs}`
+}
+
+function renderMutasiAmount(v: number | null | undefined) {
+  return (
+    <span className={journalDenseStyles.amountCell} style={{ display: 'inline-block' }}>
+      {formatRp(v)}
+    </span>
+  )
 }
 
 function labelStatusKredit(status: string) {
@@ -258,61 +286,72 @@ export function LaporanNasabahDetailPage() {
     {
       title: 'Tanggal',
       dataIndex: 'tanggal',
-      width: 110,
+      width: 96,
       render: (v: string) => formatDateId(v),
+    },
+    {
+      title: 'Waktu',
+      dataIndex: 'waktu',
+      width: 118,
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: string | null) => formatWaktuMutasi(v),
     },
     {
       title: 'No. Bukti / Ref',
       dataIndex: 'noBukti',
-      width: 160,
-      render: (v: string | null) => v || '—',
+      width: 170,
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
     {
       title: 'Jenis',
       dataIndex: 'jenis',
-      width: 140,
-      ellipsis: true,
-      render: (v: string | null) => v || '—',
+      width: 130,
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
     {
       title: 'Keterangan',
       dataIndex: 'keterangan',
-      ellipsis: true,
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'Norek',
-      dataIndex: 'norek',
-      width: 150,
-      render: (v: string | null) => v || '—',
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
     },
     {
       title: 'Debet',
       dataIndex: 'debet',
-      width: 130,
+      width: 120,
       align: 'right',
-      render: (v: number | null) => formatRp(v),
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => renderMutasiAmount(v),
     },
     {
       title: 'Kredit',
       dataIndex: 'kredit',
-      width: 130,
+      width: 120,
       align: 'right',
-      render: (v: number | null) => formatRp(v),
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => renderMutasiAmount(v),
     },
     {
       title: 'Nominal',
       dataIndex: 'nominal',
-      width: 130,
+      width: 120,
       align: 'right',
-      render: (v: number | null) => formatRp(v),
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => renderMutasiAmount(v),
     },
     {
       title: 'Saldo',
       dataIndex: 'saldo',
-      width: 160,
+      width: 130,
       align: 'right',
-      render: (v: number | null) => (v == null ? '—' : formatRp(v)),
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => (v == null ? '—' : renderMutasiAmount(v)),
     },
   ]
 
@@ -639,23 +678,25 @@ export function LaporanNasabahDetailPage() {
               ) : null}
 
               <Spin spinning={mutasiLoading}>
-                <Table
-                  rowKey={(r) =>
-                    `${r.source ?? 'X'}-${r.id}-${r.jenis ?? ''}-${r.tanggal ?? ''}`
-                  }
-                  size="middle"
-                  pagination={{ pageSize: 20, showSizeChanger: true }}
-                  columns={mutasiColumns}
-                  dataSource={mutasiRows}
-                  scroll={{ x: 1100 }}
-                  locale={{
-                    emptyText: mutasiLoading
-                      ? 'Memuat mutasi…'
-                      : mutasiError
-                        ? ' '
-                        : 'Tidak ada mutasi pada rentang / filter ini',
-                  }}
-                />
+                <div className={journalDenseStyles.root}>
+                  <Table
+                    rowKey={(r) =>
+                      `${r.source ?? 'X'}-${r.id}-${r.jenis ?? ''}-${r.tanggal ?? ''}-${r.waktu ?? ''}`
+                    }
+                    size="small"
+                    pagination={{ pageSize: 20, showSizeChanger: true }}
+                    columns={mutasiColumns}
+                    dataSource={mutasiRows}
+                    scroll={{ x: 1100 }}
+                    locale={{
+                      emptyText: mutasiLoading
+                        ? 'Memuat mutasi…'
+                        : mutasiError
+                          ? ' '
+                          : 'Tidak ada mutasi pada rentang / filter ini',
+                    }}
+                  />
+                </div>
               </Spin>
             </div>
 

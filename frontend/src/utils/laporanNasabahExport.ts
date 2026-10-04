@@ -25,6 +25,24 @@ function formatDate(iso: string | null | undefined): string {
   return iso
 }
 
+/** HH:MM:SS:cs (2 digit), Asia/Jakarta — selaras tabel mutasi. */
+function formatWaktuMutasi(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const dt = new Date(iso)
+  if (Number.isNaN(dt.getTime())) return '—'
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(dt)
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '00'
+  const cs = String(Math.floor(dt.getMilliseconds() / 10)).padStart(2, '0')
+  return `${get('hour')}:${get('minute')}:${get('second')}:${cs}`
+}
+
 function labelAktif(aktif: boolean): string {
   return aktif ? 'Aktif' : 'Tidak aktif'
 }
@@ -294,10 +312,10 @@ export function exportLaporanNasabahDetailPdf(
 const MUTASI_HEADERS = [
   'No.',
   'Tanggal',
+  'Waktu',
   'No. Bukti / Ref',
   'Jenis',
   'Keterangan',
-  'Norek',
   'Debet',
   'Kredit',
   'Nominal',
@@ -315,10 +333,10 @@ function mutasiBodyRow(r: LaporanNasabahMutasiItem, index: number): (string | nu
   return [
     index + 1,
     formatDate(r.tanggal) === '—' ? '' : formatDate(r.tanggal),
+    formatWaktuMutasi(r.waktu) === '—' ? '' : formatWaktuMutasi(r.waktu),
     r.noBukti ?? '',
     r.jenis ?? '',
     r.keterangan ?? '',
-    r.norek ?? '',
     formatRpPlain(r.debet),
     formatRpPlain(r.kredit),
     formatRpPlain(r.nominal),
@@ -331,10 +349,10 @@ function mutasiPdfRow(r: LaporanNasabahMutasiItem, index: number): string[] {
   return [
     String(index + 1),
     formatDate(r.tanggal),
+    formatWaktuMutasi(r.waktu),
     r.noBukti ?? '—',
     r.jenis ?? '—',
     r.keterangan ?? '—',
-    r.norek ?? '—',
     formatRp(r.debet),
     formatRp(r.kredit),
     formatRp(r.nominal),

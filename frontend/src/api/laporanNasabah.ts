@@ -97,6 +97,8 @@ export async function getLaporanNasabahDetail(
 export type LaporanNasabahMutasiItem = {
   id: number
   tanggal: string
+  /** ISO instant posting (tampil HH:mm:ss:cs Asia/Jakarta). */
+  waktu: string | null
   noBukti: string | null
   jenis: string | null
   keterangan: string | null
