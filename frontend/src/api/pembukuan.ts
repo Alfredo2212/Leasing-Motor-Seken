@@ -107,6 +107,50 @@ export async function listGl(): Promise<GlRow[]> {
   return api('/api/pembukuan/gl')
 }
 
+/** Satu baris Buku Besar: Saldo Awal atau mutasi journal line. */
+export type BukuBesarItem = {
+  jenisBaris: 'SALDO_AWAL' | 'MUTASI' | string
+  journalLineId: number | null
+  tanggal: string | null
+  createdAt: string | null
+  noBukti: string | null
+  keteranganSistem: string | null
+  keteranganUser: string | null
+  debet: number | null
+  kredit: number | null
+  saldoRunning: number
+  eventType: string | null
+  sourceType: string | null
+}
+
+/** Response mutasi Buku Besar per leaf COA. */
+export type BukuBesarResponse = {
+  coaId: number
+  kode: string
+  nama: string
+  rootLabel: string
+  from: string
+  to: string
+  tanggalSistem: string
+  saldoAwal: number
+  totalDebet: number
+  totalKredit: number
+  saldoAkhir: number
+  items: BukuBesarItem[]
+}
+
+export async function getBukuBesar(
+  coaId: number,
+  from?: string,
+  to?: string,
+): Promise<BukuBesarResponse> {
+  const q = new URLSearchParams()
+  q.set('coaId', String(coaId))
+  if (from) q.set('from', from)
+  if (to) q.set('to', to)
+  return api(`/api/pembukuan/buku-besar?${q.toString()}`)
+}
+
 export async function getNeraca(): Promise<NeracaCheck> {
   return api('/api/pembukuan/neraca')
 }
