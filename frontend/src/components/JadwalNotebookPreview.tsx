@@ -52,7 +52,8 @@ export function labelStatusAngsuran(status: string | null | undefined): string {
   }
 }
 
-function statusTagColor(status: string | null | undefined): string {
+/** Warna Tag Ant Design untuk status installment live. */
+export function statusTagColorAngsuran(status: string | null | undefined): string {
   switch ((status ?? '').toUpperCase()) {
     case 'BEFOREDUE':
       return 'blue'
@@ -300,7 +301,7 @@ export function JadwalNotebookPreview({
       title: 'Status',
       dataIndex: 'statusLabel',
       render: (_: string, row) => (
-        <Tag color={isLive ? statusTagColor(row.statusCode) : 'blue'}>{row.statusLabel}</Tag>
+        <Tag color={isLive ? statusTagColorAngsuran(row.statusCode) : 'blue'}>{row.statusLabel}</Tag>
       ),
     },
   ]

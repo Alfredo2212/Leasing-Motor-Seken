@@ -16,9 +16,15 @@ import type { MenuProps } from 'antd'
 import {
   getNominatifKreditDetail,
   type NominatifAgunan,
+  type NominatifAngsuranRiwayat,
   type NominatifDetail,
+  type NominatifJadwalBerjalanBaris,
   type NominatifJadwalRingkas,
 } from '../../api/nominatifKredit'
+import {
+  labelStatusAngsuran,
+  statusTagColorAngsuran,
+} from '../../components/JadwalNotebookPreview'
 import {
   exportNominatifDetailExcel,
   exportNominatifDetailPdf,
@@ -64,6 +70,17 @@ function labelStatus(status: string) {
       return { text: 'Ditolak', color: 'red' }
     default:
       return { text: status, color: 'default' }
+  }
+}
+
+function labelSumberAlokasi(sumber: string | null | undefined) {
+  switch ((sumber ?? '').toUpperCase()) {
+    case 'AUTO_DEBET':
+      return 'Auto Debet'
+    case 'PELUNASAN_DIPERCEPAT':
+      return 'Pelunasan Dipercepat'
+    default:
+      return sumber && sumber.trim() !== '' ? sumber : '—'
   }
 }
 
@@ -190,7 +207,135 @@ export function NominatifKreditDetailPage() {
     },
   ]
 
+  const jadwalBerjalanColumns: ColumnsType<NominatifJadwalBerjalanBaris> = [
+    {
+      title: 'No.',
+      dataIndex: 'noAngsuran',
+      width: 56,
+      align: 'center',
+    },
+    {
+      title: 'Tgl Jatuh Tempo',
+      dataIndex: 'tglJatuhTempo',
+      width: 120,
+      render: (v: string) => formatDateId(v),
+    },
+    {
+      title: 'Pokok',
+      dataIndex: 'pokok',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Bunga',
+      dataIndex: 'bunga',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Total',
+      dataIndex: 'total',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Sisa Pokok',
+      dataIndex: 'sisaPokok',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Sisa Bunga',
+      dataIndex: 'sisaBunga',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Denda',
+      dataIndex: 'denda',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Hari Tunggak',
+      dataIndex: 'hariTunggak',
+      width: 100,
+      align: 'center',
+      render: (v: number) => v ?? 0,
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      width: 140,
+      render: (v: string) => (
+        <Tag color={statusTagColorAngsuran(v)}>{labelStatusAngsuran(v)}</Tag>
+      ),
+    },
+  ]
+
+  const riwayatColumns: ColumnsType<NominatifAngsuranRiwayat> = [
+    {
+      title: 'Tanggal',
+      dataIndex: 'businessDate',
+      width: 100,
+      render: (v: string) => formatDateId(v),
+    },
+    {
+      title: 'Sumber',
+      dataIndex: 'sumber',
+      width: 140,
+      render: (v: string) => labelSumberAlokasi(v),
+    },
+    {
+      title: 'Potong Pokok',
+      dataIndex: 'potongPokok',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Bunga',
+      dataIndex: 'potongBunga',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Denda',
+      dataIndex: 'potongDenda',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Total',
+      dataIndex: 'totalPotong',
+      align: 'right',
+      render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Titipan sblm/sdh',
+      key: 'titipan',
+      width: 160,
+      render: (_, r) =>
+        `${formatRp(r.saldoTitipanSebelum)} → ${formatRp(r.saldoTitipanSesudah)}`,
+    },
+    {
+      title: 'Status sblm→sdh',
+      key: 'statusTransisi',
+      width: 160,
+      render: (_, r) =>
+        `${labelStatusAngsuran(r.statusBarisSebelum)} → ${labelStatusAngsuran(r.statusBarisSesudah)}`,
+    },
+    {
+      title: 'Keterangan',
+      dataIndex: 'keterangan',
+      ellipsis: true,
+      render: (v: string | null) => v || '—',
+    },
+  ]
+
   const jadwal = data?.jadwalRingkas ?? EMPTY_JADWAL
+  const jadwalBerjalan = data?.jadwalBerjalan
+  const barisJadwal = jadwalBerjalan?.baris ?? []
+  const posisiJadwal = jadwalBerjalan?.posisi ?? null
   const agunan = data?.agunan ?? []
   const errMeta = loadError ? classifyLoadError(loadError) : null
 
@@ -434,8 +579,73 @@ export function NominatifKreditDetailPage() {
                 </div>
               </div>
               <p className={styles.hintText}>
-                Tabel jadwal penuh ada di menu Jadwal Angsuran / Laporan Angsuran — bukan di nominatif.
+                Jadwal hidup (sisa, denda, status, riwayat) ada di bawah. Menu Jadwal Angsuran
+                menampilkan snapshot kontrak (pokok/bunga/total/JT).
               </p>
+            </div>
+
+            <div className={`${styles.tableCard} ${styles.blockGap}`}>
+              <p className={styles.sectionTitle}>Jadwal Angsuran Berjalan</p>
+              {posisiJadwal?.ringkas ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  className={styles.jadwalBerjalanAlert}
+                  message={posisiJadwal.ringkas}
+                />
+              ) : (
+                <Alert
+                  type="success"
+                  showIcon
+                  className={styles.jadwalBerjalanAlert}
+                  message="Tidak ada angsuran aktif — semua angsuran sudah lunas."
+                />
+              )}
+              {barisJadwal.length === 0 ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Belum ada jadwal angsuran"
+                  description="Jadwal akan muncul setelah kredit memiliki installment schedule."
+                />
+              ) : (
+                <Table
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  columns={jadwalBerjalanColumns}
+                  dataSource={barisJadwal}
+                  scroll={{ x: 1100 }}
+                  rowClassName={(row) => (row.aktif ? styles.jadwalAktifRow : '')}
+                  expandable={{
+                    expandedRowRender: (row) => {
+                      const riwayat = row.riwayat ?? []
+                      if (riwayat.length === 0) {
+                        return (
+                          <div className={styles.riwayatNested}>
+                            <p className={styles.riwayatEmpty}>
+                              Belum ada riwayat pembayaran untuk angsuran ini.
+                            </p>
+                          </div>
+                        )
+                      }
+                      return (
+                        <div className={styles.riwayatNested}>
+                          <Table
+                            rowKey="id"
+                            size="small"
+                            pagination={false}
+                            columns={riwayatColumns}
+                            dataSource={riwayat}
+                            scroll={{ x: 900 }}
+                          />
+                        </div>
+                      )
+                    },
+                    rowExpandable: () => true,
+                  }}
+                />
+              )}
             </div>
 
             <div className={`${styles.tableCard} ${styles.blockGap}`}>

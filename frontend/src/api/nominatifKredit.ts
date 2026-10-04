@@ -84,6 +84,52 @@ export type NominatifJadwalRingkas = {
   totalKewajibanAngsuran: number
 }
 
+export type NominatifAngsuranRiwayat = {
+  id: number
+  sumber: string
+  businessDate: string
+  potongPokok: number
+  potongBunga: number
+  potongDenda: number
+  totalPotong: number
+  saldoTitipanSebelum: number
+  saldoTitipanSesudah: number
+  statusBarisSebelum: string | null
+  statusBarisSesudah: string | null
+  urutanPemotongan: string | null
+  eodRunId: number | null
+  keterangan: string | null
+}
+
+export type NominatifJadwalBerjalanBaris = {
+  id: number
+  noAngsuran: number
+  tglJatuhTempo: string
+  pokok: number
+  bunga: number
+  total: number
+  sisaPokok: number
+  sisaBunga: number
+  denda: number
+  hariTunggak: number
+  hariTunggakLibur: number
+  status: string
+  aktif: boolean
+  riwayat: NominatifAngsuranRiwayat[]
+}
+
+export type NominatifJadwalBerjalanPosisi = {
+  noAngsuranAktif: number | null
+  statusAktif: string | null
+  tglJatuhTempoAktif: string | null
+  ringkas: string
+}
+
+export type NominatifJadwalBerjalan = {
+  posisi: NominatifJadwalBerjalanPosisi | null
+  baris: NominatifJadwalBerjalanBaris[]
+}
+
 export type NominatifDetail = {
   tanggalSistem: string
   loanContractId: number
@@ -117,6 +163,7 @@ export type NominatifDetail = {
   saldoPpkaTercatat: number
   ltvPercent: number | null
   jadwalRingkas: NominatifJadwalRingkas
+  jadwalBerjalan: NominatifJadwalBerjalan
   agunan: NominatifAgunan[]
 }
 
