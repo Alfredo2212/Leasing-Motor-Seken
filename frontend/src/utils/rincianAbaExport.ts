@@ -1,7 +1,11 @@
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { RincianAbaRow, RincianAbaTabunganLeaf } from '../api/rincianAba'
+import type {
+  RincianAbaDepositoLeaf,
+  RincianAbaRow,
+  RincianAbaTabunganLeaf,
+} from '../api/rincianAba'
 
 export type RincianAbaExportFilters = {
   status: 'SEMUA' | 'AKTIF' | 'NONAKTIF'
@@ -21,6 +25,11 @@ export type RincianAbaExportRow = {
   keteranganSistem: string
   keteranganUser: string
   status: string
+}
+
+export type RincianAbaDepositoExportRow = RincianAbaExportRow & {
+  jangkaWaktuBulan: number | null
+  tanggalJatuhTempo: string
 }
 
 function formatRp(n: number | null | undefined): string {
@@ -49,12 +58,26 @@ function aktifRow(leaf: RincianAbaTabunganLeaf): RincianAbaRow | null {
   return leaf.rows.find((r) => r.status === 'AKTIF') ?? null
 }
 
-/** Label Balance selaras UI: Balance! / (selisih id-ID) / — */
+/** Sum nominal AKTIF (Deposito Balance). */
+export function sumAktifNominal(rows: RincianAbaRow[]): number {
+  return rows
+    .filter((r) => r.status === 'AKTIF')
+    .reduce((acc, r) => acc + Number(r.nominal ?? 0), 0)
+}
+
+/** Label Balance selaras UI Tabungan: Balance! / (selisih id-ID) / — */
 export function formatBalanceLabel(leaf: RincianAbaTabunganLeaf): string {
   const aktif = aktifRow(leaf)
   if (!aktif) return '—'
   if (leaf.balance === true) return 'Balance!'
   const selisih = Number(aktif.nominal) - Number(leaf.coaSaldo)
+  return `(${Math.abs(selisih).toLocaleString('id-ID')})`
+}
+
+/** Label Balance Deposito: sum(AKTIF) vs saldo COA. */
+export function formatDepositoBalanceLabel(leaf: RincianAbaDepositoLeaf): string {
+  if (leaf.balance === true) return 'Balance!'
+  const selisih = sumAktifNominal(leaf.rows) - Number(leaf.coaSaldo)
   return `(${Math.abs(selisih).toLocaleString('id-ID')})`
 }
 
@@ -85,12 +108,12 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function exportFilename(ext: 'xlsx' | 'pdf'): string {
+function exportFilename(jenis: 'tabungan' | 'deposito', ext: 'xlsx' | 'pdf'): string {
   const stamp = safeFilenamePart(new Date().toISOString().slice(0, 10), 'export')
-  return `rincian-aba-tabungan-${stamp}.${ext}`
+  return `rincian-aba-${jenis}-${stamp}.${ext}`
 }
 
-const HEADERS = [
+const HEADERS_TABUNGAN = [
   'No.',
   'COA Kode',
   'COA Nama',
@@ -100,6 +123,23 @@ const HEADERS = [
   'Nominal',
   'Bunga (% p.a.)',
   'Tanggal Buka',
+  'Keterangan Sistem',
+  'Keterangan User',
+  'Status',
+] as const
+
+const HEADERS_DEPOSITO = [
+  'No.',
+  'COA Kode',
+  'COA Nama',
+  'Saldo COA',
+  'Balance',
+  'Nomor Rekening',
+  'Nominal',
+  'Bunga (% p.a.)',
+  'Jangka Waktu (bln)',
+  'Tanggal Buka',
+  'Jatuh Tempo',
   'Keterangan Sistem',
   'Keterangan User',
   'Status',
@@ -131,7 +171,37 @@ export function buildRincianAbaTabunganExportRows(
   return out
 }
 
-function excelBodyRow(r: RincianAbaExportRow, index: number): (string | number)[] {
+export function buildRincianAbaDepositoExportRows(
+  leaves: RincianAbaDepositoLeaf[],
+): RincianAbaDepositoExportRow[] {
+  const out: RincianAbaDepositoExportRow[] = []
+  for (const leaf of leaves) {
+    const balanceLabel = formatDepositoBalanceLabel(leaf)
+    for (const row of leaf.rows) {
+      out.push({
+        coaKode: leaf.coaKode,
+        coaNama: leaf.coaNama,
+        coaSaldo: Number(leaf.coaSaldo ?? 0),
+        balanceLabel,
+        nomorRekening: row.nomorRekening ?? '',
+        nominal: Number(row.nominal ?? 0),
+        bungaPa: Number(row.bungaPa ?? 0),
+        jangkaWaktuBulan:
+          row.jangkaWaktuBulan == null || Number.isNaN(Number(row.jangkaWaktuBulan))
+            ? null
+            : Number(row.jangkaWaktuBulan),
+        tanggalBuka: row.tanggalBuka ?? '',
+        tanggalJatuhTempo: row.tanggalJatuhTempo ?? '',
+        keteranganSistem: row.keteranganSistem ?? '',
+        keteranganUser: row.keteranganUser ?? '',
+        status: row.status ?? '',
+      })
+    }
+  }
+  return out
+}
+
+function excelBodyRowTabungan(r: RincianAbaExportRow, index: number): (string | number)[] {
   return [
     index + 1,
     r.coaKode,
@@ -148,7 +218,26 @@ function excelBodyRow(r: RincianAbaExportRow, index: number): (string | number)[
   ]
 }
 
-function pdfBodyRow(r: RincianAbaExportRow, index: number): string[] {
+function excelBodyRowDeposito(r: RincianAbaDepositoExportRow, index: number): (string | number)[] {
+  return [
+    index + 1,
+    r.coaKode,
+    r.coaNama,
+    formatRpPlain(r.coaSaldo),
+    r.balanceLabel,
+    r.nomorRekening,
+    formatRpPlain(r.nominal),
+    r.bungaPa,
+    r.jangkaWaktuBulan ?? '',
+    formatDate(r.tanggalBuka),
+    formatDate(r.tanggalJatuhTempo),
+    r.keteranganSistem,
+    r.keteranganUser,
+    r.status,
+  ]
+}
+
+function pdfBodyRowTabungan(r: RincianAbaExportRow, index: number): string[] {
   return [
     String(index + 1),
     r.coaKode || '—',
@@ -159,6 +248,25 @@ function pdfBodyRow(r: RincianAbaExportRow, index: number): string[] {
     formatRp(r.nominal),
     formatBunga(r.bungaPa),
     formatDate(r.tanggalBuka),
+    r.keteranganSistem || '—',
+    r.keteranganUser || '—',
+    r.status || '—',
+  ]
+}
+
+function pdfBodyRowDeposito(r: RincianAbaDepositoExportRow, index: number): string[] {
+  return [
+    String(index + 1),
+    r.coaKode || '—',
+    r.coaNama || '—',
+    formatRp(r.coaSaldo),
+    r.balanceLabel || '—',
+    r.nomorRekening || '—',
+    formatRp(r.nominal),
+    formatBunga(r.bungaPa),
+    r.jangkaWaktuBulan == null ? '—' : String(r.jangkaWaktuBulan),
+    formatDate(r.tanggalBuka),
+    formatDate(r.tanggalJatuhTempo),
     r.keteranganSistem || '—',
     r.keteranganUser || '—',
     r.status || '—',
@@ -188,13 +296,13 @@ export function exportRincianAbaTabunganExcel(
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah baris: ${rows.length}`],
     [],
-    [...HEADERS],
-    ...rows.map((r, i) => excelBodyRow(r, i)),
+    [...HEADERS_TABUNGAN],
+    ...rows.map((r, i) => excelBodyRowTabungan(r, i)),
     ...(rows.length === 0 ? [['', 'Tidak ada data sesuai filter.']] : []),
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Tabungan')
-  XLSX.writeFile(book, filename ?? exportFilename('xlsx'))
+  XLSX.writeFile(book, filename ?? exportFilename('tabungan', 'xlsx'))
 }
 
 export function exportRincianAbaTabunganPdf(
@@ -219,8 +327,8 @@ export function exportRincianAbaTabunganPdf(
 
   autoTable(doc, {
     startY: 78,
-    head: [[...HEADERS]],
-    body: rows.map((r, i) => pdfBodyRow(r, i)),
+    head: [[...HEADERS_TABUNGAN]],
+    body: rows.map((r, i) => pdfBodyRowTabungan(r, i)),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
@@ -241,5 +349,76 @@ export function exportRincianAbaTabunganPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? exportFilename('pdf'))
+  doc.save(filename ?? exportFilename('tabungan', 'pdf'))
+}
+
+export function exportRincianAbaDepositoExcel(
+  leaves: RincianAbaDepositoLeaf[],
+  filters: RincianAbaExportFilters,
+  meta?: { parentLabel?: string | null },
+  filename?: string,
+) {
+  const rows = buildRincianAbaDepositoExportRows(leaves)
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Rincian ABA — Deposito'],
+    [`Induk: ${meta?.parentLabel?.trim() || '—'}`],
+    [filterSummary(filters)],
+    [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
+    [`Jumlah baris: ${rows.length}`],
+    [],
+    [...HEADERS_DEPOSITO],
+    ...rows.map((r, i) => excelBodyRowDeposito(r, i)),
+    ...(rows.length === 0 ? [['', 'Tidak ada data sesuai filter.']] : []),
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Deposito')
+  XLSX.writeFile(book, filename ?? exportFilename('deposito', 'xlsx'))
+}
+
+export function exportRincianAbaDepositoPdf(
+  leaves: RincianAbaDepositoLeaf[],
+  filters: RincianAbaExportFilters,
+  meta?: { parentLabel?: string | null },
+  filename?: string,
+) {
+  const rows = buildRincianAbaDepositoExportRows(leaves)
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  doc.setFontSize(14)
+  doc.text('Rincian ABA — Deposito', 40, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, 52)
+  doc.text(
+    `${filterSummary(filters)} · ${rows.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    40,
+    66,
+  )
+  doc.setTextColor(0)
+
+  autoTable(doc, {
+    startY: 78,
+    head: [[...HEADERS_DEPOSITO]],
+    body: rows.map((r, i) => pdfBodyRowDeposito(r, i)),
+    styles: { fontSize: 6.5, cellPadding: 2, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 24 },
+      3: { halign: 'right' },
+      6: { halign: 'right' },
+      7: { halign: 'right' },
+      8: { halign: 'right' },
+    },
+  })
+
+  if (rows.length === 0) {
+    const finalY =
+      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 96
+    doc.setFontSize(8)
+    doc.setTextColor(100)
+    doc.text('Tidak ada data sesuai filter.', 40, finalY + 16)
+    doc.setTextColor(0)
+  }
+
+  doc.save(filename ?? exportFilename('deposito', 'pdf'))
 }

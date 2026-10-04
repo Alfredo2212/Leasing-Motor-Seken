@@ -3,6 +3,7 @@ import {
   Alert,
   App,
   Button,
+  DatePicker,
   Dropdown,
   Empty,
   Form,
@@ -18,11 +19,16 @@ import {
 } from 'antd'
 import type { MenuProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  fetchRincianAbaDeposito,
   fetchRincianAbaTabungan,
   updateRincianAbaBunga,
+  updateRincianAbaDeposito,
+  type RincianAbaDepositoLeaf,
+  type RincianAbaDepositoTree,
   type RincianAbaRow,
   type RincianAbaTabunganLeaf,
   type RincianAbaTabunganTree,
@@ -30,16 +36,28 @@ import {
 import { renderClampedText } from '../../components/table/ClampedText'
 import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import {
+  buildRincianAbaDepositoExportRows,
   buildRincianAbaTabunganExportRows,
+  exportRincianAbaDepositoExcel,
+  exportRincianAbaDepositoPdf,
   exportRincianAbaTabunganExcel,
   exportRincianAbaTabunganPdf,
   formatBalanceLabel,
+  formatDepositoBalanceLabel,
 } from '../../utils/rincianAbaExport'
 
 const { Title, Paragraph, Text } = Typography
 
 type StatusFilter = 'SEMUA' | 'AKTIF' | 'NONAKTIF'
 type BalanceFilter = 'SEMUA' | 'BALANCE' | 'TIDAK_BALANCE'
+type AbaTabKey = 'tabungan' | 'giro' | 'deposito'
+
+type DepositoEditForm = {
+  nomorRekening: string
+  bungaPa: number
+  jangkaWaktuBulan: number
+  tanggalBuka: Dayjs
+}
 
 function formatRp(n: number | null | undefined) {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -52,7 +70,22 @@ function formatDate(iso: string | null | undefined) {
   return d.isValid() ? d.format('DD/MM/YYYY') : iso
 }
 
-function balanceBadge(leaf: RincianAbaTabunganLeaf) {
+function computeJatuhTempoPreview(
+  tanggalBuka: Dayjs | null | undefined,
+  jangkaWaktuBulan: number | null | undefined,
+): string {
+  if (!tanggalBuka || !tanggalBuka.isValid()) return '—'
+  if (
+    typeof jangkaWaktuBulan !== 'number' ||
+    !Number.isFinite(jangkaWaktuBulan) ||
+    jangkaWaktuBulan < 1
+  ) {
+    return '—'
+  }
+  return tanggalBuka.add(Math.trunc(jangkaWaktuBulan), 'month').format('DD/MM/YYYY')
+}
+
+function balanceBadgeTabungan(leaf: RincianAbaTabunganLeaf) {
   const label = formatBalanceLabel(leaf)
   if (label === '—') {
     return <Text type="secondary">—</Text>
@@ -63,13 +96,21 @@ function balanceBadge(leaf: RincianAbaTabunganLeaf) {
   return <Tag color="error">{label}</Tag>
 }
 
+function balanceBadgeDeposito(leaf: RincianAbaDepositoLeaf) {
+  const label = formatDepositoBalanceLabel(leaf)
+  if (label === 'Balance!') {
+    return <Tag color="success">Balance!</Tag>
+  }
+  return <Tag color="error">{label}</Tag>
+}
+
 /** Filter status + balance + search (AND). Search norek mengacu ke baris setelah filter status. */
-function filterTabunganLeaves(
-  leaves: RincianAbaTabunganLeaf[],
+function filterLeaves<T extends { coaKode: string; coaNama: string; balance: boolean | null; rows: RincianAbaRow[] }>(
+  leaves: T[],
   statusFilter: StatusFilter,
   balanceFilter: BalanceFilter,
   search: string,
-): RincianAbaTabunganLeaf[] {
+): T[] {
   const q = search.trim().toLowerCase()
 
   return leaves
@@ -110,57 +151,109 @@ function PlaceholderTab({ name }: { name: string }) {
 
 export function RincianAbaPage() {
   const { message } = App.useApp()
-  const [loading, setLoading] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [tree, setTree] = useState<RincianAbaTabunganTree | null>(null)
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('SEMUA')
-  const [balanceFilter, setBalanceFilter] = useState<BalanceFilter>('SEMUA')
-  const [search, setSearch] = useState('')
-  const [editRow, setEditRow] = useState<RincianAbaRow | null>(null)
-  const [form] = Form.useForm<{ bungaPa: number }>()
+  const [activeTab, setActiveTab] = useState<AbaTabKey>('tabungan')
 
-  const load = async () => {
-    setLoading(true)
+  const [loadingTabungan, setLoadingTabungan] = useState(false)
+  const [savingBunga, setSavingBunga] = useState(false)
+  const [treeTabungan, setTreeTabungan] = useState<RincianAbaTabunganTree | null>(null)
+  const [statusFilterTabungan, setStatusFilterTabungan] = useState<StatusFilter>('SEMUA')
+  const [balanceFilterTabungan, setBalanceFilterTabungan] = useState<BalanceFilter>('SEMUA')
+  const [searchTabungan, setSearchTabungan] = useState('')
+  const [editBungaRow, setEditBungaRow] = useState<RincianAbaRow | null>(null)
+  const [bungaForm] = Form.useForm<{ bungaPa: number }>()
+
+  const [loadingDeposito, setLoadingDeposito] = useState(false)
+  const [savingDeposito, setSavingDeposito] = useState(false)
+  const [treeDeposito, setTreeDeposito] = useState<RincianAbaDepositoTree | null>(null)
+  const [statusFilterDeposito, setStatusFilterDeposito] = useState<StatusFilter>('SEMUA')
+  const [balanceFilterDeposito, setBalanceFilterDeposito] = useState<BalanceFilter>('SEMUA')
+  const [searchDeposito, setSearchDeposito] = useState('')
+  const [editDepositoRow, setEditDepositoRow] = useState<RincianAbaRow | null>(null)
+  const [depositoForm] = Form.useForm<DepositoEditForm>()
+  const watchedTanggalBuka = Form.useWatch('tanggalBuka', depositoForm)
+  const watchedJangka = Form.useWatch('jangkaWaktuBulan', depositoForm)
+
+  const loadTabungan = async () => {
+    setLoadingTabungan(true)
     try {
-      setTree(await fetchRincianAbaTabungan())
+      setTreeTabungan(await fetchRincianAbaTabungan())
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA')
+      message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Tabungan')
     } finally {
-      setLoading(false)
+      setLoadingTabungan(false)
+    }
+  }
+
+  const loadDeposito = async () => {
+    setLoadingDeposito(true)
+    try {
+      setTreeDeposito(await fetchRincianAbaDeposito())
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Deposito')
+    } finally {
+      setLoadingDeposito(false)
     }
   }
 
   useEffect(() => {
-    void load()
+    void loadTabungan()
+    void loadDeposito()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- muat awal sekali
   }, [])
 
-  const filteredLeaves = useMemo(
-    () => filterTabunganLeaves(tree?.leaves ?? [], statusFilter, balanceFilter, search),
-    [tree, statusFilter, balanceFilter, search],
+  const filteredTabunganLeaves = useMemo(
+    () =>
+      filterLeaves(
+        treeTabungan?.leaves ?? [],
+        statusFilterTabungan,
+        balanceFilterTabungan,
+        searchTabungan,
+      ),
+    [treeTabungan, statusFilterTabungan, balanceFilterTabungan, searchTabungan],
   )
 
-  const filteredRowCount = useMemo(
-    () => buildRincianAbaTabunganExportRows(filteredLeaves).length,
-    [filteredLeaves],
+  const filteredTabunganRowCount = useMemo(
+    () => buildRincianAbaTabunganExportRows(filteredTabunganLeaves).length,
+    [filteredTabunganLeaves],
   )
 
-  const exportMenu: MenuProps['items'] = [
+  const filteredDepositoLeaves = useMemo(
+    () =>
+      filterLeaves(
+        treeDeposito?.leaves ?? [],
+        statusFilterDeposito,
+        balanceFilterDeposito,
+        searchDeposito,
+      ),
+    [treeDeposito, statusFilterDeposito, balanceFilterDeposito, searchDeposito],
+  )
+
+  const filteredDepositoRowCount = useMemo(
+    () => buildRincianAbaDepositoExportRows(filteredDepositoLeaves).length,
+    [filteredDepositoLeaves],
+  )
+
+  const exportMenuTabungan: MenuProps['items'] = [
     {
       key: 'excel',
       label: 'Export Excel',
       onClick: () => {
-        if (!tree?.parentConfigured) {
+        if (!treeTabungan?.parentConfigured) {
           message.warning('Induk Tabungan belum diatur')
           return
         }
         try {
           exportRincianAbaTabunganExcel(
-            filteredLeaves,
-            { status: statusFilter, balance: balanceFilter, search },
-            { parentLabel: tree.parentCoaLabel },
+            filteredTabunganLeaves,
+            {
+              status: statusFilterTabungan,
+              balance: balanceFilterTabungan,
+              search: searchTabungan,
+            },
+            { parentLabel: treeTabungan.parentCoaLabel },
           )
           message.success(
-            filteredRowCount === 0
+            filteredTabunganRowCount === 0
               ? 'Excel diunduh (tidak ada baris sesuai filter)'
               : 'Excel Rincian ABA Tabungan berhasil diunduh',
           )
@@ -173,18 +266,22 @@ export function RincianAbaPage() {
       key: 'pdf',
       label: 'Export PDF',
       onClick: () => {
-        if (!tree?.parentConfigured) {
+        if (!treeTabungan?.parentConfigured) {
           message.warning('Induk Tabungan belum diatur')
           return
         }
         try {
           exportRincianAbaTabunganPdf(
-            filteredLeaves,
-            { status: statusFilter, balance: balanceFilter, search },
-            { parentLabel: tree.parentCoaLabel },
+            filteredTabunganLeaves,
+            {
+              status: statusFilterTabungan,
+              balance: balanceFilterTabungan,
+              search: searchTabungan,
+            },
+            { parentLabel: treeTabungan.parentCoaLabel },
           )
           message.success(
-            filteredRowCount === 0
+            filteredTabunganRowCount === 0
               ? 'PDF diunduh (tidak ada baris sesuai filter)'
               : 'PDF Rincian ABA Tabungan berhasil diunduh',
           )
@@ -195,31 +292,128 @@ export function RincianAbaPage() {
     },
   ]
 
-  const openEdit = (row: RincianAbaRow) => {
-    setEditRow(row)
-    form.setFieldsValue({ bungaPa: Number(row.bungaPa) })
+  const exportMenuDeposito: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!treeDeposito?.parentConfigured) {
+          message.warning('Induk Deposito belum diatur')
+          return
+        }
+        try {
+          exportRincianAbaDepositoExcel(
+            filteredDepositoLeaves,
+            {
+              status: statusFilterDeposito,
+              balance: balanceFilterDeposito,
+              search: searchDeposito,
+            },
+            { parentLabel: treeDeposito.parentCoaLabel },
+          )
+          message.success(
+            filteredDepositoRowCount === 0
+              ? 'Excel diunduh (tidak ada baris sesuai filter)'
+              : 'Excel Rincian ABA Deposito berhasil diunduh',
+          )
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!treeDeposito?.parentConfigured) {
+          message.warning('Induk Deposito belum diatur')
+          return
+        }
+        try {
+          exportRincianAbaDepositoPdf(
+            filteredDepositoLeaves,
+            {
+              status: statusFilterDeposito,
+              balance: balanceFilterDeposito,
+              search: searchDeposito,
+            },
+            { parentLabel: treeDeposito.parentCoaLabel },
+          )
+          message.success(
+            filteredDepositoRowCount === 0
+              ? 'PDF diunduh (tidak ada baris sesuai filter)'
+              : 'PDF Rincian ABA Deposito berhasil diunduh',
+          )
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
+  const openEditBunga = (row: RincianAbaRow) => {
+    setEditBungaRow(row)
+    bungaForm.setFieldsValue({ bungaPa: Number(row.bungaPa) })
   }
 
   const submitBunga = async () => {
-    if (!editRow) return
+    if (!editBungaRow) return
     try {
-      const values = await form.validateFields()
-      setSaving(true)
-      const res = await updateRincianAbaBunga(editRow.id, values.bungaPa)
+      const values = await bungaForm.validateFields()
+      setSavingBunga(true)
+      const res = await updateRincianAbaBunga(editBungaRow.id, values.bungaPa)
       message.success(res.message)
-      setEditRow(null)
-      form.resetFields()
-      await load()
+      setEditBungaRow(null)
+      bungaForm.resetFields()
+      await loadTabungan()
     } catch (err) {
       if (err instanceof Error) {
         message.error(err.message)
       }
     } finally {
-      setSaving(false)
+      setSavingBunga(false)
     }
   }
 
-  const leafColumns: ColumnsType<RincianAbaTabunganLeaf> = [
+  const openEditDeposito = (row: RincianAbaRow) => {
+    if (row.status !== 'AKTIF') {
+      message.warning('Hanya Deposito AKTIF yang dapat diubah')
+      return
+    }
+    setEditDepositoRow(row)
+    depositoForm.setFieldsValue({
+      nomorRekening: row.nomorRekening,
+      bungaPa: Number(row.bungaPa),
+      jangkaWaktuBulan: Number(row.jangkaWaktuBulan ?? 1),
+      tanggalBuka: dayjs(row.tanggalBuka),
+    })
+  }
+
+  const submitDeposito = async () => {
+    if (!editDepositoRow) return
+    try {
+      const values = await depositoForm.validateFields()
+      setSavingDeposito(true)
+      const res = await updateRincianAbaDeposito(editDepositoRow.id, {
+        nomorRekening: values.nomorRekening.trim(),
+        bungaPa: values.bungaPa,
+        jangkaWaktuBulan: Math.trunc(values.jangkaWaktuBulan),
+        tanggalBuka: values.tanggalBuka.format('YYYY-MM-DD'),
+      })
+      message.success(res.message)
+      setEditDepositoRow(null)
+      depositoForm.resetFields()
+      await loadDeposito()
+    } catch (err) {
+      if (err instanceof Error) {
+        message.error(err.message)
+      }
+    } finally {
+      setSavingDeposito(false)
+    }
+  }
+
+  const leafColumnsTabungan: ColumnsType<RincianAbaTabunganLeaf> = [
     {
       title: 'COA',
       key: 'coa',
@@ -240,7 +434,7 @@ export function RincianAbaPage() {
       title: 'Balance',
       key: 'balance',
       width: 140,
-      render: (_, leaf) => balanceBadge(leaf),
+      render: (_, leaf) => balanceBadgeTabungan(leaf),
     },
     {
       title: 'Baris',
@@ -255,7 +449,48 @@ export function RincianAbaPage() {
     },
   ]
 
-  const rowColumns: ColumnsType<RincianAbaRow> = [
+  const leafColumnsDeposito: ColumnsType<RincianAbaDepositoLeaf> = [
+    {
+      title: 'COA',
+      key: 'coa',
+      render: (_, leaf) => (
+        <span>
+          <Text code>{leaf.coaKode}</Text> {leaf.coaNama}
+        </span>
+      ),
+    },
+    {
+      title: 'Saldo COA',
+      dataIndex: 'coaSaldo',
+      width: 140,
+      align: 'right',
+      render: formatRp,
+    },
+    {
+      title: 'Balance',
+      key: 'balance',
+      width: 140,
+      render: (_, leaf) => balanceBadgeDeposito(leaf),
+    },
+    {
+      title: 'Baris',
+      key: 'count',
+      width: 100,
+      render: (_, leaf) => {
+        const total = leaf.rows.length
+        if (total === 0) return <Text type="secondary">0</Text>
+        const aktifCount = leaf.rows.filter((r) => r.status === 'AKTIF').length
+        return (
+          <Text>
+            {total}
+            {aktifCount > 0 ? ` (${aktifCount} aktif)` : ''}
+          </Text>
+        )
+      },
+    },
+  ]
+
+  const rowColumnsTabungan: ColumnsType<RincianAbaRow> = [
     {
       title: 'Nomor Rekening',
       dataIndex: 'nomorRekening',
@@ -305,16 +540,93 @@ export function RincianAbaPage() {
       key: 'aksi',
       width: 88,
       render: (_, row) => (
-        <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(row)}>
+        <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEditBunga(row)}>
           Bunga
         </Button>
       ),
     },
   ]
 
+  const rowColumnsDeposito: ColumnsType<RincianAbaRow> = [
+    {
+      title: 'No Rek',
+      dataIndex: 'nomorRekening',
+      width: 140,
+    },
+    {
+      title: 'Nominal',
+      dataIndex: 'nominal',
+      width: 120,
+      align: 'right',
+      render: formatRp,
+    },
+    {
+      title: 'Bunga (% p.a.)',
+      dataIndex: 'bungaPa',
+      width: 110,
+      align: 'right',
+      render: (v: number) => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 4 }),
+    },
+    {
+      title: 'Jangka Waktu (bln)',
+      dataIndex: 'jangkaWaktuBulan',
+      width: 120,
+      align: 'right',
+      render: (v: number | null | undefined) =>
+        v == null || Number.isNaN(Number(v)) ? '—' : String(v),
+    },
+    {
+      title: 'Tgl Buka',
+      dataIndex: 'tanggalBuka',
+      width: 110,
+      render: formatDate,
+    },
+    {
+      title: 'Jatuh Tempo',
+      dataIndex: 'tanggalJatuhTempo',
+      width: 110,
+      render: formatDate,
+    },
+    {
+      title: 'Ket Sistem',
+      dataIndex: 'keteranganSistem',
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
+    },
+    {
+      title: 'Ket User',
+      dataIndex: 'keteranganUser',
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      width: 100,
+      render: (s: string) =>
+        s === 'AKTIF' ? <Tag color="processing">AKTIF</Tag> : <Tag>NONAKTIF</Tag>,
+    },
+    {
+      title: '',
+      key: 'aksi',
+      width: 80,
+      render: (_, row) =>
+        row.status === 'AKTIF' ? (
+          <Button
+            type="link"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => openEditDeposito(row)}
+          >
+            Edit
+          </Button>
+        ) : null,
+    },
+  ]
+
   const tabunganContent = (
     <div>
-      {!tree?.parentConfigured ? (
+      {!treeTabungan?.parentConfigured ? (
         <Alert
           type="warning"
           showIcon
@@ -324,8 +636,7 @@ export function RincianAbaPage() {
         />
       ) : (
         <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          Induk:{' '}
-          <Text strong>{tree.parentCoaLabel ?? '—'}</Text>
+          Induk: <Text strong>{treeTabungan.parentCoaLabel ?? '—'}</Text>
           {' · '}
           Rekening dibuka/ditutup lewat Transaksi Ledger Lokal (tidak ada tombol tambah di sini).
         </Paragraph>
@@ -333,8 +644,8 @@ export function RincianAbaPage() {
 
       <Space wrap style={{ marginBottom: 12 }}>
         <Select
-          value={statusFilter}
-          onChange={setStatusFilter}
+          value={statusFilterTabungan}
+          onChange={setStatusFilterTabungan}
           style={{ width: 160 }}
           options={[
             { value: 'SEMUA', label: 'Status: Semua' },
@@ -343,8 +654,8 @@ export function RincianAbaPage() {
           ]}
         />
         <Select
-          value={balanceFilter}
-          onChange={setBalanceFilter}
+          value={balanceFilterTabungan}
+          onChange={setBalanceFilterTabungan}
           style={{ width: 200 }}
           options={[
             { value: 'SEMUA', label: 'Balance: Semua' },
@@ -355,24 +666,26 @@ export function RincianAbaPage() {
         <Input.Search
           allowClear
           placeholder="Cari norek / COA"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={searchTabungan}
+          onChange={(e) => setSearchTabungan(e.target.value)}
           style={{ width: 260 }}
         />
-        <Button onClick={() => void load()} loading={loading}>
+        <Button onClick={() => void loadTabungan()} loading={loadingTabungan}>
           Muat ulang
         </Button>
-        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button icon={<DownloadOutlined />} disabled={!tree?.parentConfigured}>
+        <Dropdown menu={{ items: exportMenuTabungan }} placement="bottomRight">
+          <Button icon={<DownloadOutlined />} disabled={!treeTabungan?.parentConfigured}>
             Export
           </Button>
         </Dropdown>
       </Space>
 
-      {tree?.parentConfigured ? (
+      {treeTabungan?.parentConfigured ? (
         <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          {filteredLeaves.length} COA · {filteredRowCount} baris sesuai filter
-          {statusFilter !== 'SEMUA' || balanceFilter !== 'SEMUA' || search.trim()
+          {filteredTabunganLeaves.length} COA · {filteredTabunganRowCount} baris sesuai filter
+          {statusFilterTabungan !== 'SEMUA' ||
+          balanceFilterTabungan !== 'SEMUA' ||
+          searchTabungan.trim()
             ? ' (export mengikuti filter aktif)'
             : ''}
           .
@@ -382,13 +695,13 @@ export function RincianAbaPage() {
       <div className={journalDenseStyles.clampCells}>
         <Table
           rowKey="coaId"
-          loading={loading}
-          dataSource={filteredLeaves}
-          columns={leafColumns}
+          loading={loadingTabungan}
+          dataSource={filteredTabunganLeaves}
+          columns={leafColumnsTabungan}
           size="small"
           pagination={{ pageSize: 20, showSizeChanger: true }}
           locale={{
-            emptyText: tree?.parentConfigured ? (
+            emptyText: treeTabungan?.parentConfigured ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={
@@ -415,7 +728,124 @@ export function RincianAbaPage() {
                   size="small"
                   pagination={false}
                   dataSource={leaf.rows}
-                  columns={rowColumns}
+                  columns={rowColumnsTabungan}
+                />
+              </div>
+            ),
+          }}
+        />
+      </div>
+    </div>
+  )
+
+  const depositoContent = (
+    <div>
+      {!treeDeposito?.parentConfigured ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Induk Deposito belum diatur"
+          description="Atur COA induk Deposito di Master Transaksi → Non Tunai sebelum Rincian ABA Deposito dapat ditampilkan."
+        />
+      ) : (
+        <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          Induk: <Text strong>{treeDeposito.parentCoaLabel ?? '—'}</Text>
+          {' · '}
+          Penempatan Deposito dibuat lewat Transaksi Ledger Lokal — Debet pada leaf Deposito
+          (tidak ada tombol tambah di sini). Pencairan lewat Kredit pada leaf yang sama.
+        </Paragraph>
+      )}
+
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Select
+          value={statusFilterDeposito}
+          onChange={setStatusFilterDeposito}
+          style={{ width: 160 }}
+          options={[
+            { value: 'SEMUA', label: 'Status: Semua' },
+            { value: 'AKTIF', label: 'Status: Aktif' },
+            { value: 'NONAKTIF', label: 'Status: Nonaktif' },
+          ]}
+        />
+        <Select
+          value={balanceFilterDeposito}
+          onChange={setBalanceFilterDeposito}
+          style={{ width: 200 }}
+          options={[
+            { value: 'SEMUA', label: 'Balance: Semua' },
+            { value: 'BALANCE', label: 'Balance' },
+            { value: 'TIDAK_BALANCE', label: 'Tidak Balance' },
+          ]}
+        />
+        <Input.Search
+          allowClear
+          placeholder="Cari norek / COA"
+          value={searchDeposito}
+          onChange={(e) => setSearchDeposito(e.target.value)}
+          style={{ width: 260 }}
+        />
+        <Button onClick={() => void loadDeposito()} loading={loadingDeposito}>
+          Muat ulang
+        </Button>
+        <Dropdown menu={{ items: exportMenuDeposito }} placement="bottomRight">
+          <Button icon={<DownloadOutlined />} disabled={!treeDeposito?.parentConfigured}>
+            Export
+          </Button>
+        </Dropdown>
+      </Space>
+
+      {treeDeposito?.parentConfigured ? (
+        <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          {filteredDepositoLeaves.length} COA · {filteredDepositoRowCount} baris sesuai filter
+          {statusFilterDeposito !== 'SEMUA' ||
+          balanceFilterDeposito !== 'SEMUA' ||
+          searchDeposito.trim()
+            ? ' (export mengikuti filter aktif)'
+            : ''}
+          . Balance = jumlah nominal AKTIF vs saldo COA.
+        </Paragraph>
+      ) : null}
+
+      <div className={journalDenseStyles.clampCells}>
+        <Table
+          rowKey="coaId"
+          loading={loadingDeposito}
+          dataSource={filteredDepositoLeaves}
+          columns={leafColumnsDeposito}
+          size="small"
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+          scroll={{ x: 1100 }}
+          locale={{
+            emptyText: treeDeposito?.parentConfigured ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <span>
+                    Tidak ada leaf/penempatan yang cocok filter.
+                    <br />
+                    Penempatan Deposito dilakukan lewat Transaksi Ledger Lokal.
+                  </span>
+                }
+              />
+            ) : (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="Induk Deposito belum dikonfigurasi."
+              />
+            ),
+          }}
+          expandable={{
+            rowExpandable: (leaf) => leaf.rows.length > 0,
+            expandedRowRender: (leaf) => (
+              <div className={journalDenseStyles.root}>
+                <Table
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  dataSource={leaf.rows}
+                  columns={rowColumnsDeposito}
+                  scroll={{ x: 1200 }}
                 />
               </div>
             ),
@@ -431,37 +861,39 @@ export function RincianAbaPage() {
         Rincian ABA
       </Title>
       <Paragraph type="secondary">
-        Rincian rekening ABA per jenis. Tabungan aktif di v1; Giro & Deposito menyusul.
+        Rincian rekening ABA per jenis. Tabungan & Deposito aktif; Giro menyusul.
       </Paragraph>
 
       <Tabs
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as AbaTabKey)}
         items={[
           { key: 'tabungan', label: 'Tabungan', children: tabunganContent },
           { key: 'giro', label: 'Giro', children: <PlaceholderTab name="Giro" /> },
-          { key: 'deposito', label: 'Deposito', children: <PlaceholderTab name="Deposito" /> },
+          { key: 'deposito', label: 'Deposito', children: depositoContent },
         ]}
       />
 
       <Modal
         title="Ubah Bunga"
-        open={editRow != null}
+        open={editBungaRow != null}
         onCancel={() => {
-          setEditRow(null)
-          form.resetFields()
+          setEditBungaRow(null)
+          bungaForm.resetFields()
         }}
         onOk={() => void submitBunga()}
         okText="Simpan"
         cancelText="Batal"
-        confirmLoading={saving}
+        confirmLoading={savingBunga}
         destroyOnClose
       >
-        {editRow ? (
+        {editBungaRow ? (
           <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-            Rekening <Text strong>{editRow.nomorRekening}</Text> · hanya bunga (% p.a.) yang dapat
-            diubah.
+            Rekening <Text strong>{editBungaRow.nomorRekening}</Text> · hanya bunga (% p.a.) yang
+            dapat diubah.
           </Paragraph>
         ) : null}
-        <Form form={form} layout="vertical">
+        <Form form={bungaForm} layout="vertical">
           <Form.Item
             name="bungaPa"
             label="Bunga (% p.a.)"
@@ -475,6 +907,82 @@ export function RincianAbaPage() {
             ]}
           >
             <InputNumber min={0} step={0.01} style={{ width: '100%' }} addonAfter="% p.a." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Ubah Deposito"
+        open={editDepositoRow != null}
+        onCancel={() => {
+          setEditDepositoRow(null)
+          depositoForm.resetFields()
+        }}
+        onOk={() => void submitDeposito()}
+        okText="Simpan"
+        cancelText="Batal"
+        confirmLoading={savingDeposito}
+        destroyOnClose
+        width={520}
+      >
+        {editDepositoRow ? (
+          <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+            Nominal penempatan tetap{' '}
+            <Text strong>{formatRp(editDepositoRow.nominal)}</Text> (tidak diubah di sini). Jatuh
+            tempo dihitung ulang dari tanggal buka + jangka waktu.
+          </Paragraph>
+        ) : null}
+        <Form form={depositoForm} layout="vertical">
+          <Form.Item
+            name="nomorRekening"
+            label="Nomor Rekening"
+            rules={[
+              { required: true, message: 'Nomor rekening wajib diisi' },
+              { max: 64, message: 'Nomor rekening maksimal 64 karakter' },
+            ]}
+          >
+            <Input maxLength={64} placeholder="Nomor rekening deposito" />
+          </Form.Item>
+          <Form.Item
+            name="bungaPa"
+            label="Bunga (% p.a.)"
+            rules={[
+              { required: true, message: 'Bunga wajib diisi' },
+              {
+                type: 'number',
+                min: 0,
+                message: 'Bunga tidak boleh negatif',
+              },
+            ]}
+          >
+            <InputNumber min={0} step={0.01} style={{ width: '100%' }} addonAfter="% p.a." />
+          </Form.Item>
+          <Form.Item
+            name="jangkaWaktuBulan"
+            label="Jangka Waktu (bulan)"
+            rules={[
+              { required: true, message: 'Jangka waktu wajib diisi' },
+              {
+                type: 'number',
+                min: 1,
+                message: 'Jangka waktu minimal 1 bulan',
+              },
+            ]}
+          >
+            <InputNumber min={1} step={1} precision={0} style={{ width: '100%' }} addonAfter="bln" />
+          </Form.Item>
+          <Form.Item
+            name="tanggalBuka"
+            label="Tanggal Buka"
+            rules={[{ required: true, message: 'Tanggal buka wajib diisi' }]}
+          >
+            <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
+          </Form.Item>
+          <Form.Item label="Jatuh Tempo">
+            <Input
+              readOnly
+              value={computeJatuhTempoPreview(watchedTanggalBuka, watchedJangka)}
+            />
           </Form.Item>
         </Form>
       </Modal>

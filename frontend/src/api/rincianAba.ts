@@ -8,6 +8,10 @@ export type RincianAbaRow = {
   nominal: number
   bungaPa: number
   tanggalBuka: string
+  /** Tenor bulan — terisi untuk DEPOSITO; null untuk Tabungan. */
+  jangkaWaktuBulan?: number | null
+  /** Jatuh tempo = tanggalBuka + jangkaWaktuBulan; null jika bukan Deposito. */
+  tanggalJatuhTempo?: string | null
   keteranganSistem: string | null
   keteranganUser: string | null
   status: 'AKTIF' | 'NONAKTIF' | string
@@ -34,9 +38,34 @@ export type RincianAbaTabunganTree = {
   leaves: RincianAbaTabunganLeaf[]
 }
 
+/** Leaf COA di bawah induk Non Tunai Deposito — banyak penempatan per leaf. */
+export type RincianAbaDepositoLeaf = {
+  coaId: number
+  coaKode: string
+  coaNama: string
+  coaSaldo: number
+  /** true jika sum(nominal AKTIF) == saldo COA */
+  balance: boolean
+  rows: RincianAbaRow[]
+}
+
+export type RincianAbaDepositoTree = {
+  parentCoaId: number | null
+  parentCoaLabel: string | null
+  parentConfigured: boolean
+  leaves: RincianAbaDepositoLeaf[]
+}
+
 export type RincianAbaMutation = {
   message: string
   data: RincianAbaRow
+}
+
+export type UpdateRincianAbaDepositoPayload = {
+  nomorRekening: string
+  bungaPa: number
+  jangkaWaktuBulan: number
+  tanggalBuka: string
 }
 
 async function api<T>(url: string, init?: RequestInit, fallback = 'Permintaan gagal'): Promise<T> {
@@ -52,6 +81,10 @@ export async function fetchRincianAbaTabungan(): Promise<RincianAbaTabunganTree>
   return api('/api/pembukuan/rincian-aba/tabungan', undefined, 'Gagal memuat Rincian ABA Tabungan')
 }
 
+export async function fetchRincianAbaDeposito(): Promise<RincianAbaDepositoTree> {
+  return api('/api/pembukuan/rincian-aba/deposito', undefined, 'Gagal memuat Rincian ABA Deposito')
+}
+
 export async function updateRincianAbaBunga(
   id: number,
   bungaPa: number,
@@ -63,5 +96,19 @@ export async function updateRincianAbaBunga(
       body: JSON.stringify({ bungaPa }),
     },
     'Gagal memperbarui bunga',
+  )
+}
+
+export async function updateRincianAbaDeposito(
+  id: number,
+  payload: UpdateRincianAbaDepositoPayload,
+): Promise<RincianAbaMutation> {
+  return api(
+    `/api/pembukuan/rincian-aba/${id}/deposito`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    'Gagal memperbarui Deposito',
   )
 }
