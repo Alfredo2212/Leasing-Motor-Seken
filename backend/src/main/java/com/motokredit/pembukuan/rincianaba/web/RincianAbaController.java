@@ -43,6 +43,17 @@ public class RincianAbaController {
     return ResponseEntity.ok(rincianAbaService.listTabunganTree());
   }
 
+  /**
+   * Tree Giro — shape sama dengan Tabungan (demand-deposit shared by Tabungan & Giro).
+   * Response type reused: {@link RincianAbaTabunganTreeResponse}.
+   */
+  @GetMapping("/giro")
+  public ResponseEntity<RincianAbaTabunganTreeResponse> listGiro(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    return ResponseEntity.ok(rincianAbaService.listGiroTree());
+  }
+
   @GetMapping("/deposito")
   public ResponseEntity<RincianAbaDepositoTreeResponse> listDeposito(
       @AuthenticationPrincipal AppUserDetails principal) {
@@ -58,7 +69,7 @@ public class RincianAbaController {
     return ResponseEntity.ok(rincianAbaService.listDepositoAktifOptions(coaId));
   }
 
-  /** Edit bunga saja — field lain tidak diterima (request hanya bungaPa). */
+  /** Edit bunga saja (AKTIF Tabungan/Giro) — field lain tidak diterima (request hanya bungaPa). */
   @PutMapping("/{id}/bunga")
   public ResponseEntity<RincianAbaMutationResponse> updateBunga(
       @AuthenticationPrincipal AppUserDetails principal,
