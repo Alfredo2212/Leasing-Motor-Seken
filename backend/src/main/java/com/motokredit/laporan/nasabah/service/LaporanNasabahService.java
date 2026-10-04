@@ -8,6 +8,8 @@ import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.domain.AutoDebetAllocation;
+import com.motokredit.eod.repo.AutoDebetAllocationRepository;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.laporan.nasabah.repo.LaporanNasabahRepository;
 import com.motokredit.laporan.nasabah.web.dto.LaporanNasabahDetailResponse;
@@ -21,6 +23,7 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.domain.Product;
 import com.motokredit.master.repo.ProductRepository;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.transaksi.domain.TransaksiReversal;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.repo.TransaksiReversalRepository;
@@ -46,16 +49,18 @@ public class LaporanNasabahService {
 
   private static final String SOURCE_JURNAL = "JURNAL";
   private static final String SOURCE_TELLER = "TELLER";
+  private static final String SOURCE_AUTO_DEBET = "AUTO_DEBET";
   private static final String JENIS_TRANSFER_MASUK = "TRANSFER_MASUK";
+  private static final String JENIS_TRANSFER_MASUK_REVERSAL = "TRANSFER_MASUK_REVERSAL";
+  private static final String JENIS_AUTO_DEBET_POKOK = "AUTO_DEBET_POKOK";
+  private static final String JENIS_AUTO_DEBET_BUNGA = "AUTO_DEBET_BUNGA";
+  private static final String JENIS_AUTO_DEBET_DENDA = "AUTO_DEBET_DENDA";
 
-  /**
-   * Event yang menambah posisi nasabah (Kredit / masuk) pada statement mutasi.
-   *
-   * <p>Lainnya (penarikan, transfer keluar, pelunasan, dll.) → Debet, kecuali reversal yang
-   * dipetakan lewat {@link #isReversalKredit}.
-   */
-  private static final Set<String> EVENT_KREDIT =
-      Set.of(JournalEventTypes.TRANSAKSI_DEPOSIT);
+  /** Histori penuh untuk running saldo yang klop; filter tanggal hanya memotong baris tampilan. */
+  private static final LocalDate HIST_FROM = LocalDate.of(2000, 1, 1);
+
+  private static final Set<String> TRANSFER_MASUK_STATUSES =
+      Set.of(TransaksiTransfer.STATUS_POSTED, TransaksiTransfer.STATUS_REVERSED);
 
   private final LaporanNasabahRepository laporanNasabahRepository;
   private final DebiturRepository debiturRepository;
@@ -66,6 +71,8 @@ public class LaporanNasabahService {
   private final JournalLineRepository journalLineRepository;
   private final TransaksiTransferRepository transaksiTransferRepository;
   private final TransaksiReversalRepository transaksiReversalRepository;
+  private final AutoDebetAllocationRepository autoDebetAllocationRepository;
+  private final MasterTransaksiService masterTransaksiService;
 
   public LaporanNasabahService(
       LaporanNasabahRepository laporanNasabahRepository,
@@ -76,7 +83,9 @@ public class LaporanNasabahService {
       JournalEntryRepository journalEntryRepository,
       JournalLineRepository journalLineRepository,
       TransaksiTransferRepository transaksiTransferRepository,
-      TransaksiReversalRepository transaksiReversalRepository) {
+      TransaksiReversalRepository transaksiReversalRepository,
+      AutoDebetAllocationRepository autoDebetAllocationRepository,
+      MasterTransaksiService masterTransaksiService) {
     this.laporanNasabahRepository = laporanNasabahRepository;
     this.debiturRepository = debiturRepository;
     this.loanContractRepository = loanContractRepository;
@@ -86,6 +95,8 @@ public class LaporanNasabahService {
     this.journalLineRepository = journalLineRepository;
     this.transaksiTransferRepository = transaksiTransferRepository;
     this.transaksiReversalRepository = transaksiReversalRepository;
+    this.autoDebetAllocationRepository = autoDebetAllocationRepository;
+    this.masterTransaksiService = masterTransaksiService;
   }
 
   @Transactional(readOnly = true)
@@ -149,23 +160,21 @@ public class LaporanNasabahService {
   }
 
   /**
-   * Mutasi terkonsolidasi per CIF.
+   * Mutasi saldo titipan per satu norek kredit.
    *
-   * <h3>Sumber & anti double-count</h3>
-   * Jurnal loan-linked = sumber utama (setoran, penarikan, transfer keluar, pendapatan, biaya,
-   * pelunasan, reversal, aktivasi, PPKA, dll.). Tabel teller setoran/penarikan <b>tidak</b>
-   * di-union (sudah tercermin di jurnal). Gap yang diisi teller: <b>transfer masuk</b> (sisi
-   * tujuan) — header jurnal hanya menandai kontrak sumber.
+   * <h3>Sumber</h3>
+   * Line jurnal pada COA Titipan Nasabah (atribusi {@code loanContractId} entry) + patch domain:
+   * transfer masuk (tujuan), reversal transfer masuk (tujuan), auto debet P/B/D.
    *
-   * <h3>Debet / Kredit (statement style, one-sided)</h3>
-   * Nominal masuk ke satu kolom: Kredit = masuk / naik; Debet = keluar / turun. Mapping event
-   * jelas di {@link #isKreditSide}; sisanya Debet.
+   * <h3>Debet / Kredit</h3>
+   * Statement: Kredit = titipan naik; Debet = titipan turun. Arah dari sisi line titipan (Cr→Kredit,
+   * Dr→Debet), dengan pengecualian transfer same-COA, biaya via titipan (Cr journal tapi potong
+   * nominatif), dan mirror-nya pada reversal biaya.
    *
-   * <h3>Saldo (dalam periode) — v1</h3>
-   * Urut kronologis ASC (tanggal bisnis, lalu sumber JURNAL sebelum TELLER, lalu id). Opening = 0
-   * di dalam jendela filter (bukan saldo pembukaan absolut). Running: {@code saldo = prev + kredit
-   * − debet}. Label UI harus "Saldo (dalam periode)" agar tidak disalahartikan sebagai saldo
-   * rekening riil.
+   * <h3>Saldo</h3>
+   * Running dari histori penuh norek (mulai 0 saat rekening lahir). Filter {@code from}/{@code to}
+   * hanya memotong baris tampilan; nilai saldo tiap baris tetap posisi setelah transaksi itu agar
+   * ending klop dengan saldo titipan rekening bila rentang mencakup seluruh histori.
    */
   @Transactional(readOnly = true)
   public LaporanNasabahMutasiResponse mutasi(
@@ -180,42 +189,21 @@ public class LaporanNasabahService {
     }
 
     List<LoanContract> loans = loadNonDraftLoans(debiturId);
-    List<LoanContract> scoped = filterLoans(loans, norek, loanContractId);
-    Map<Long, String> norekByLoanId = new HashMap<>();
-    for (LoanContract l : scoped) {
-      norekByLoanId.put(l.getId(), l.getNomorRekeningKredit());
-    }
-
-    List<Long> loanIds = scoped.stream().map(LoanContract::getId).toList();
-    if (loanIds.isEmpty()) {
+    LoanContract scoped = requireSingleLoan(loans, norek, loanContractId);
+    if (scoped == null) {
       return new LaporanNasabahMutasiResponse(
           tanggalSistem, d.getId(), rangeFrom, rangeTo, List.of());
     }
 
-    List<JournalEntry> entries =
-        journalEntryRepository
-            .findByLoanContractIdInAndBusinessDateBetweenOrderByBusinessDateAscIdAsc(
-                loanIds, rangeFrom, rangeTo);
-
-    Map<Long, List<JournalLine>> linesByEntry = loadLinesByEntry(entries);
-    Map<Long, TransaksiReversal> reversalsById = loadReversalsForEntries(entries);
+    Long titipanCoaId = masterTransaksiService.requireTitipanNasabahCoaId();
+    Map<Long, String> norekByLoanId = Map.of(scoped.getId(), scoped.getNomorRekeningKredit());
+    List<Long> loanIds = List.of(scoped.getId());
 
     List<DraftMutasi> drafts = new ArrayList<>();
-    for (JournalEntry e : entries) {
-      drafts.add(
-          toJurnalDraft(
-              e,
-              linesByEntry.getOrDefault(e.getId(), List.of()),
-              norekByLoanId,
-              reversalsById));
-    }
-
-    List<TransaksiTransfer> transferMasuk =
-        transaksiTransferRepository.findPostedMasukByTujuanInAndDateBetween(
-            loanIds, rangeFrom, rangeTo, TransaksiTransfer.STATUS_POSTED);
-    for (TransaksiTransfer t : transferMasuk) {
-      drafts.add(toTransferMasukDraft(t, norekByLoanId));
-    }
+    drafts.addAll(loadJurnalTitipanDrafts(loanIds, norekByLoanId, titipanCoaId, tanggalSistem));
+    drafts.addAll(loadTransferMasukDrafts(loanIds, norekByLoanId, tanggalSistem));
+    drafts.addAll(loadTransferMasukReversalDrafts(loanIds, norekByLoanId, tanggalSistem));
+    drafts.addAll(loadAutoDebetDrafts(loanIds, norekByLoanId, tanggalSistem));
 
     drafts.sort(
         Comparator.comparing(DraftMutasi::tanggal)
@@ -223,9 +211,12 @@ public class LaporanNasabahService {
             .thenComparing(DraftMutasi::id));
 
     BigDecimal running = BigDecimal.ZERO;
-    List<LaporanNasabahMutasiItemDto> items = new ArrayList<>(drafts.size());
+    List<LaporanNasabahMutasiItemDto> items = new ArrayList<>();
     for (DraftMutasi draft : drafts) {
       running = running.add(draft.kredit()).subtract(draft.debet());
+      if (draft.tanggal().isBefore(rangeFrom) || draft.tanggal().isAfter(rangeTo)) {
+        continue;
+      }
       items.add(
           new LaporanNasabahMutasiItemDto(
               draft.id(),
@@ -246,127 +237,182 @@ public class LaporanNasabahService {
         tanggalSistem, d.getId(), rangeFrom, rangeTo, items);
   }
 
-  private Debitur requireCompleteDebitur(Long debiturId) {
-    Debitur d =
-        debiturRepository
-            .findById(debiturId)
-            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Nasabah tidak ditemukan."));
-    if ("DRAFT".equalsIgnoreCase(d.getStatus())) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Nasabah draft tidak termasuk dalam laporan nasabah.");
+  private List<DraftMutasi> loadJurnalTitipanDrafts(
+      List<Long> loanIds,
+      Map<Long, String> norekByLoanId,
+      Long titipanCoaId,
+      LocalDate tanggalSistem) {
+    List<JournalEntry> entries =
+        journalEntryRepository
+            .findByLoanContractIdInAndBusinessDateBetweenOrderByBusinessDateAscIdAsc(
+                loanIds, HIST_FROM, tanggalSistem);
+    Map<Long, List<JournalLine>> linesByEntry = loadLinesByEntry(entries);
+    Map<Long, TransaksiReversal> reversalsById = loadReversalsForEntries(entries);
+
+    List<DraftMutasi> drafts = new ArrayList<>();
+    for (JournalEntry e : entries) {
+      drafts.addAll(
+          toTitipanJurnalDrafts(
+              e,
+              linesByEntry.getOrDefault(e.getId(), List.of()),
+              norekByLoanId,
+              reversalsById,
+              titipanCoaId));
     }
-    return d;
+    return drafts;
   }
 
-  private List<LoanContract> loadNonDraftLoans(Long debiturId) {
-    return loanContractRepository.findByDebtorIdOrderByIdAsc(debiturId).stream()
-        .filter(l -> !LoanContractStatus.DRAFT_INPUT.equals(l.getStatus()))
-        .toList();
+  private List<DraftMutasi> loadTransferMasukDrafts(
+      List<Long> loanIds, Map<Long, String> norekByLoanId, LocalDate tanggalSistem) {
+    List<TransaksiTransfer> transferMasuk =
+        transaksiTransferRepository.findMasukByTujuanInAndDateBetweenAndStatusIn(
+            loanIds, HIST_FROM, tanggalSistem, TRANSFER_MASUK_STATUSES);
+    List<DraftMutasi> drafts = new ArrayList<>(transferMasuk.size());
+    for (TransaksiTransfer t : transferMasuk) {
+      drafts.add(toTransferMasukDraft(t, norekByLoanId));
+    }
+    return drafts;
   }
 
-  private List<LoanContract> filterLoans(
-      List<LoanContract> loans, String norek, Long loanContractId) {
-    String norekNeedle = norek == null ? null : norek.trim();
-    boolean hasNorek = norekNeedle != null && !norekNeedle.isEmpty();
-    boolean hasLoanId = loanContractId != null;
-
-    if (!hasNorek && !hasLoanId) {
-      return loans;
-    }
-
-    if (hasNorek && hasLoanId) {
-      LoanContract byId =
-          loans.stream()
-              .filter(l -> loanContractId.equals(l.getId()))
-              .findFirst()
-              .orElseThrow(
-                  () ->
-                      new ApiException(
-                          HttpStatus.BAD_REQUEST,
-                          "Rekening kredit tidak termasuk dalam nasabah ini."));
-      if (byId.getNomorRekeningKredit() == null
-          || !byId.getNomorRekeningKredit().equalsIgnoreCase(norekNeedle)) {
-        throw new ApiException(
-            HttpStatus.BAD_REQUEST, "Parameter norek dan loanContractId tidak cocok.");
+  private List<DraftMutasi> loadTransferMasukReversalDrafts(
+      List<Long> loanIds, Map<Long, String> norekByLoanId, LocalDate tanggalSistem) {
+    List<TransaksiTransfer> reversed =
+        transaksiTransferRepository.findMasukByTujuanInAndDateBetweenAndStatusIn(
+            loanIds,
+            HIST_FROM,
+            tanggalSistem,
+            Set.of(TransaksiTransfer.STATUS_REVERSED));
+    List<DraftMutasi> drafts = new ArrayList<>();
+    for (TransaksiTransfer t : reversed) {
+      TransaksiReversal rev =
+          transaksiReversalRepository
+              .findFirstBySourceTableAndSourceIdAndStatusOrderByIdDesc(
+                  TransaksiReversal.SRC_TRANSFER, t.getId(), TransaksiReversal.STATUS_POSTED)
+              .orElse(null);
+      if (rev == null) {
+        continue;
       }
-      return List.of(byId);
+      JournalEntry je =
+          journalEntryRepository
+              .findFirstBySourceTypeAndSourceIdOrderByIdAsc(
+                  JournalEventTypes.SRC_TRANSAKSI_REVERSAL, rev.getId())
+              .orElse(null);
+      LocalDate tgl = je != null ? je.getBusinessDate() : t.getTanggalTransfer();
+      if (tgl == null || tgl.isAfter(tanggalSistem)) {
+        continue;
+      }
+      BigDecimal nominal = t.getNominal() == null ? BigDecimal.ZERO : t.getNominal();
+      if (nominal.compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+      String noBukti =
+          notBlank(rev.getKodeTransaksi())
+              ? rev.getKodeTransaksi().trim()
+              : JournalEventTypes.SRC_TRANSAKSI_REVERSAL + "/" + rev.getId();
+      String ket =
+          "Reversal transfer masuk dari "
+              + (t.getNomorRekeningSumber() == null ? "-" : t.getNomorRekeningSumber());
+      drafts.add(
+          new DraftMutasi(
+              rev.getId(),
+              tgl,
+              noBukti,
+              JENIS_TRANSFER_MASUK_REVERSAL,
+              ket,
+              norekByLoanId.get(t.getLoanContractIdTujuan()),
+              t.getLoanContractIdTujuan(),
+              nominal,
+              BigDecimal.ZERO,
+              nominal,
+              SOURCE_TELLER,
+              1));
     }
-
-    if (hasLoanId) {
-      return List.of(
-          loans.stream()
-              .filter(l -> loanContractId.equals(l.getId()))
-              .findFirst()
-              .orElseThrow(
-                  () ->
-                      new ApiException(
-                          HttpStatus.BAD_REQUEST,
-                          "Rekening kredit tidak termasuk dalam nasabah ini.")));
-    }
-
-    return List.of(
-        loans.stream()
-            .filter(
-                l ->
-                    l.getNomorRekeningKredit() != null
-                        && l.getNomorRekeningKredit().equalsIgnoreCase(norekNeedle))
-            .findFirst()
-            .orElseThrow(
-                () ->
-                    new ApiException(
-                        HttpStatus.BAD_REQUEST,
-                        "Nomor rekening kredit tidak ditemukan untuk nasabah ini.")));
+    return drafts;
   }
 
-  private Map<Long, List<JournalLine>> loadLinesByEntry(List<JournalEntry> entries) {
-    if (entries.isEmpty()) {
-      return Map.of();
+  private List<DraftMutasi> loadAutoDebetDrafts(
+      List<Long> loanIds, Map<Long, String> norekByLoanId, LocalDate tanggalSistem) {
+    List<AutoDebetAllocation> allocs =
+        autoDebetAllocationRepository
+            .findByLoanContractIdInAndBusinessDateBetweenOrderByBusinessDateAscIdAsc(
+                loanIds, HIST_FROM, tanggalSistem);
+    List<DraftMutasi> drafts = new ArrayList<>();
+    for (AutoDebetAllocation a : allocs) {
+      String norek = norekByLoanId.get(a.getLoanContractId());
+      String baseKet = "Auto debet angsuran ke-" + a.getNoAngsuran();
+      addAutoDebetComponent(
+          drafts,
+          a,
+          norek,
+          JENIS_AUTO_DEBET_POKOK,
+          a.getPotongPokok(),
+          baseKet + " (pokok)",
+          1);
+      addAutoDebetComponent(
+          drafts,
+          a,
+          norek,
+          JENIS_AUTO_DEBET_BUNGA,
+          a.getPotongBunga(),
+          baseKet + " (bunga)",
+          2);
+      addAutoDebetComponent(
+          drafts,
+          a,
+          norek,
+          JENIS_AUTO_DEBET_DENDA,
+          a.getPotongDenda(),
+          baseKet + " (denda)",
+          3);
     }
-    List<Long> ids = entries.stream().map(JournalEntry::getId).toList();
-    return journalLineRepository
-        .findByJournalEntryIdInOrderByJournalEntryIdAscLineNoAsc(ids)
-        .stream()
-        .collect(Collectors.groupingBy(JournalLine::getJournalEntryId));
+    return drafts;
   }
 
-  private Map<Long, TransaksiReversal> loadReversalsForEntries(List<JournalEntry> entries) {
-    List<Long> revIds =
-        entries.stream()
-            .filter(e -> JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(e.getSourceType()))
-            .map(JournalEntry::getSourceId)
-            .filter(Objects::nonNull)
-            .distinct()
-            .toList();
-    if (revIds.isEmpty()) {
-      return Map.of();
+  private static void addAutoDebetComponent(
+      List<DraftMutasi> drafts,
+      AutoDebetAllocation a,
+      String norek,
+      String jenis,
+      BigDecimal nominal,
+      String keterangan,
+      int componentCode) {
+    BigDecimal amt = nominal == null ? BigDecimal.ZERO : nominal;
+    if (amt.compareTo(BigDecimal.ZERO) <= 0) {
+      return;
     }
-    Map<Long, TransaksiReversal> map = new HashMap<>();
-    for (TransaksiReversal r : transaksiReversalRepository.findAllById(revIds)) {
-      map.put(r.getId(), r);
-    }
-    return map;
+    long rowId = a.getId() * 10L + componentCode;
+    drafts.add(
+        new DraftMutasi(
+            rowId,
+            a.getBusinessDate(),
+            "AUTO_DEBET/" + a.getId(),
+            jenis,
+            keterangan,
+            norek,
+            a.getLoanContractId(),
+            amt,
+            BigDecimal.ZERO,
+            amt,
+            SOURCE_AUTO_DEBET,
+            2));
   }
 
-  private static DraftMutasi toJurnalDraft(
+  private List<DraftMutasi> toTitipanJurnalDrafts(
       JournalEntry e,
       List<JournalLine> lines,
       Map<Long, String> norekByLoanId,
-      Map<Long, TransaksiReversal> reversalsById) {
-    BigDecimal lineDebet = BigDecimal.ZERO;
-    BigDecimal lineKredit = BigDecimal.ZERO;
-    for (JournalLine ln : lines) {
-      BigDecimal amt = ln.getNominal() == null ? BigDecimal.ZERO : ln.getNominal();
-      if (JournalLine.SIDE_DEBET.equals(ln.getSide())) {
-        lineDebet = lineDebet.add(amt);
-      } else if (JournalLine.SIDE_KREDIT.equals(ln.getSide())) {
-        lineKredit = lineKredit.add(amt);
-      }
+      Map<Long, TransaksiReversal> reversalsById,
+      Long titipanCoaId) {
+    List<JournalLine> titipanLines =
+        lines.stream().filter(ln -> Objects.equals(ln.getCoaId(), titipanCoaId)).toList();
+    if (titipanLines.isEmpty()) {
+      return List.of();
     }
-    BigDecimal nominal = lineDebet.max(lineKredit);
 
-    boolean kreditSide = isKreditSide(e, reversalsById);
-    BigDecimal debet = kreditSide ? BigDecimal.ZERO : nominal;
-    BigDecimal kredit = kreditSide ? nominal : BigDecimal.ZERO;
+    boolean transferEvent = JournalEventTypes.TRANSAKSI_TRANSFER.equals(e.getEventType());
+    boolean transferReversal = isTransferReversal(e, reversalsById);
+    boolean expenseEvent = JournalEventTypes.TRANSAKSI_EXPENSE.equals(e.getEventType());
+    boolean expenseReversal = isExpenseReversal(e, reversalsById);
 
     String keterangan =
         notBlank(e.getKeteranganTeller()) ? e.getKeteranganTeller().trim() : e.getKeterangan();
@@ -374,20 +420,72 @@ public class LaporanNasabahService {
         e.getSourceType() != null && e.getSourceId() != null
             ? e.getSourceType() + "/" + e.getSourceId()
             : "JE-" + e.getId();
+    String norek = norekByLoanId.get(e.getLoanContractId());
 
-    return new DraftMutasi(
-        e.getId(),
-        e.getBusinessDate(),
-        noBukti,
-        e.getEventType(),
-        keterangan,
-        norekByLoanId.get(e.getLoanContractId()),
-        e.getLoanContractId(),
-        debet,
-        kredit,
-        nominal,
-        SOURCE_JURNAL,
-        0);
+    List<DraftMutasi> drafts = new ArrayList<>();
+    for (JournalLine ln : titipanLines) {
+      BigDecimal amt = ln.getNominal() == null ? BigDecimal.ZERO : ln.getNominal();
+      if (amt.compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+
+      // Transfer same-COA: jurnal di sumber memuat Dr+Cr; sumber hanya ambil Dr (keluar).
+      if (transferEvent && !JournalLine.SIDE_DEBET.equals(ln.getSide())) {
+        continue;
+      }
+      // Reversal transfer di sumber: hanya Cr (titipan sumber kembali naik).
+      if (transferReversal && !JournalLine.SIDE_KREDIT.equals(ln.getSide())) {
+        continue;
+      }
+
+      boolean kreditSide = JournalLine.SIDE_KREDIT.equals(ln.getSide());
+      // Biaya channel titipan: jurnal Cr titipan, nominatif turun → statement Debet.
+      if (expenseEvent) {
+        kreditSide = false;
+      }
+      // Reversal biaya: jurnal Dr titipan setelah flip, nominatif naik → statement Kredit.
+      if (expenseReversal) {
+        kreditSide = true;
+      }
+
+      BigDecimal debet = kreditSide ? BigDecimal.ZERO : amt;
+      BigDecimal kredit = kreditSide ? amt : BigDecimal.ZERO;
+      drafts.add(
+          new DraftMutasi(
+              ln.getId(),
+              e.getBusinessDate(),
+              noBukti,
+              e.getEventType(),
+              keterangan,
+              norek,
+              e.getLoanContractId(),
+              debet,
+              kredit,
+              amt,
+              SOURCE_JURNAL,
+              0));
+    }
+    return drafts;
+  }
+
+  private static boolean isTransferReversal(
+      JournalEntry e, Map<Long, TransaksiReversal> reversalsById) {
+    if (!JournalEventTypes.TRANSAKSI_REVERSAL.equals(e.getEventType())
+        && !JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(e.getSourceType())) {
+      return false;
+    }
+    TransaksiReversal rev = reversalsById.get(e.getSourceId());
+    return rev != null && TransaksiReversal.SRC_TRANSFER.equals(rev.getSourceTable());
+  }
+
+  private static boolean isExpenseReversal(
+      JournalEntry e, Map<Long, TransaksiReversal> reversalsById) {
+    if (!JournalEventTypes.TRANSAKSI_REVERSAL.equals(e.getEventType())
+        && !JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(e.getSourceType())) {
+      return false;
+    }
+    TransaksiReversal rev = reversalsById.get(e.getSourceId());
+    return rev != null && TransaksiReversal.SRC_EXPENSE.equals(rev.getSourceTable());
   }
 
   private static DraftMutasi toTransferMasukDraft(
@@ -417,41 +515,114 @@ public class LaporanNasabahService {
         1);
   }
 
-  /**
-   * True → kolom Kredit (masuk). False → Debet (keluar).
-   *
-   * <p>Reversal: arah mengikuti efek pada titipan di kontrak yang ditandai jurnal (biasanya
-   * sumber). Withdrawal/income/expense/transfer yang di-reversal → Kredit; deposit → Debet.
-   */
-  private static boolean isKreditSide(
-      JournalEntry e, Map<Long, TransaksiReversal> reversalsById) {
-    String event = e.getEventType();
-    if (event != null && EVENT_KREDIT.contains(event)) {
-      return true;
+  private Debitur requireCompleteDebitur(Long debiturId) {
+    Debitur d =
+        debiturRepository
+            .findById(debiturId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Nasabah tidak ditemukan."));
+    if ("DRAFT".equalsIgnoreCase(d.getStatus())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Nasabah draft tidak termasuk dalam laporan nasabah.");
     }
-    if (JournalEventTypes.TRANSAKSI_REVERSAL.equals(event)
-        || JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(e.getSourceType())) {
-      return isReversalKredit(e.getSourceId(), reversalsById);
-    }
-    return false;
+    return d;
   }
 
-  private static boolean isReversalKredit(
-      Long reversalId, Map<Long, TransaksiReversal> reversalsById) {
-    if (reversalId == null) {
-      return false;
+  private List<LoanContract> loadNonDraftLoans(Long debiturId) {
+    return loanContractRepository.findByDebtorIdOrderByIdAsc(debiturId).stream()
+        .filter(l -> !LoanContractStatus.DRAFT_INPUT.equals(l.getStatus()))
+        .toList();
+  }
+
+  /**
+   * Mutasi wajib satu norek. Tanpa filter → loanContractId terkecil. Dengan filter → tepat satu
+   * kontrak.
+   */
+  private LoanContract requireSingleLoan(
+      List<LoanContract> loans, String norek, Long loanContractId) {
+    if (loans.isEmpty()) {
+      return null;
     }
-    TransaksiReversal rev = reversalsById.get(reversalId);
-    if (rev == null || rev.getSourceTable() == null) {
-      return false;
+    String norekNeedle = norek == null ? null : norek.trim();
+    boolean hasNorek = norekNeedle != null && !norekNeedle.isEmpty();
+    boolean hasLoanId = loanContractId != null;
+
+    if (!hasNorek && !hasLoanId) {
+      return loans.stream()
+          .min(Comparator.comparing(LoanContract::getId))
+          .orElse(null);
     }
-    return switch (rev.getSourceTable()) {
-      case TransaksiReversal.SRC_WITHDRAWAL,
-          TransaksiReversal.SRC_INCOME,
-          TransaksiReversal.SRC_EXPENSE,
-          TransaksiReversal.SRC_TRANSFER -> true;
-      default -> false;
-    };
+
+    if (hasNorek && hasLoanId) {
+      LoanContract byId =
+          loans.stream()
+              .filter(l -> loanContractId.equals(l.getId()))
+              .findFirst()
+              .orElseThrow(
+                  () ->
+                      new ApiException(
+                          HttpStatus.BAD_REQUEST,
+                          "Rekening kredit tidak termasuk dalam nasabah ini."));
+      if (byId.getNomorRekeningKredit() == null
+          || !byId.getNomorRekeningKredit().equalsIgnoreCase(norekNeedle)) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Parameter norek dan loanContractId tidak cocok.");
+      }
+      return byId;
+    }
+
+    if (hasLoanId) {
+      return loans.stream()
+          .filter(l -> loanContractId.equals(l.getId()))
+          .findFirst()
+          .orElseThrow(
+              () ->
+                  new ApiException(
+                      HttpStatus.BAD_REQUEST,
+                      "Rekening kredit tidak termasuk dalam nasabah ini."));
+    }
+
+    List<LoanContract> matched =
+        loans.stream()
+            .filter(
+                l ->
+                    l.getNomorRekeningKredit() != null
+                        && l.getNomorRekeningKredit().equalsIgnoreCase(norekNeedle))
+            .sorted(Comparator.comparing(LoanContract::getId))
+            .toList();
+    if (matched.isEmpty()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan untuk nasabah ini.");
+    }
+    return matched.get(0);
+  }
+
+  private Map<Long, List<JournalLine>> loadLinesByEntry(List<JournalEntry> entries) {
+    if (entries.isEmpty()) {
+      return Map.of();
+    }
+    List<Long> ids = entries.stream().map(JournalEntry::getId).toList();
+    return journalLineRepository
+        .findByJournalEntryIdInOrderByJournalEntryIdAscLineNoAsc(ids)
+        .stream()
+        .collect(Collectors.groupingBy(JournalLine::getJournalEntryId));
+  }
+
+  private Map<Long, TransaksiReversal> loadReversalsForEntries(List<JournalEntry> entries) {
+    List<Long> revIds =
+        entries.stream()
+            .filter(e -> JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(e.getSourceType()))
+            .map(JournalEntry::getSourceId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+    if (revIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, TransaksiReversal> map = new HashMap<>();
+    for (TransaksiReversal r : transaksiReversalRepository.findAllById(revIds)) {
+      map.put(r.getId(), r);
+    }
+    return map;
   }
 
   private Map<Long, Product> loadProducts(List<LoanContract> loans) {
@@ -504,7 +675,7 @@ public class LaporanNasabahService {
     return notBlank(s) ? s.trim() : null;
   }
 
-  /** Baris mutasi sebelum running saldo diisi. {@code sourceOrder}: 0=JURNAL, 1=TELLER. */
+  /** Baris mutasi sebelum filter tanggal; {@code sourceOrder}: 0=JURNAL, 1=TELLER, 2=AUTO_DEBET. */
   private record DraftMutasi(
       Long id,
       LocalDate tanggal,

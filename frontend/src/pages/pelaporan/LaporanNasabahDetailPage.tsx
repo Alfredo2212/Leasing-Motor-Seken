@@ -35,11 +35,19 @@ import styles from './NominatifKredit.module.css'
 const { Title, Text } = Typography
 const { RangePicker } = DatePicker
 
-const NOREK_ALL = '__ALL__'
-
 type MutasiFilterValues = {
   range?: [Dayjs, Dayjs]
   norek?: string
+}
+
+/** Norek default = loanContractId terkecil (kontrak paling awal). */
+function defaultNorek(rekening: LaporanNasabahRekeningKredit[]): string | undefined {
+  const withNorek = rekening.filter(
+    (r) => r.nomorRekeningKredit && r.nomorRekeningKredit.trim(),
+  )
+  if (!withNorek.length) return undefined
+  const earliest = [...withNorek].sort((a, b) => a.loanContractId - b.loanContractId)[0]
+  return earliest.nomorRekeningKredit!.trim()
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -130,11 +138,7 @@ export function LaporanNasabahDetailPage() {
       const from = range?.[0]?.isValid() ? range[0].format('YYYY-MM-DD') : undefined
       const to = range?.[1]?.isValid() ? range[1].format('YYYY-MM-DD') : undefined
       const norek =
-        typeof norekRaw === 'string' &&
-        norekRaw.trim() &&
-        norekRaw !== NOREK_ALL
-          ? norekRaw.trim()
-          : undefined
+        typeof norekRaw === 'string' && norekRaw.trim() ? norekRaw.trim() : undefined
 
       if (!from || !to) {
         setMutasiError('Rentang tanggal wajib diisi.')
@@ -142,6 +146,13 @@ export function LaporanNasabahDetailPage() {
       }
       if (from > to) {
         setMutasiError('Tanggal dari tidak boleh setelah tanggal sampai.')
+        return
+      }
+      if (!norek) {
+        setMutasiError('Nomor rekening wajib dipilih.')
+        setMutasiRows([])
+        setMutasiMeta(null)
+        setMutasiReady(false)
         return
       }
 
@@ -169,28 +180,40 @@ export function LaporanNasabahDetailPage() {
     void load()
   }, [load])
 
-  // Setelah identitas siap: default from=to=tanggal sistem, lalu muat mutasi sekali.
+  // Setelah identitas siap: default from=to=tanggal sistem, norek = loanId terkecil.
   useEffect(() => {
     if (!data?.tanggalSistem) return
     const tgl = dayjs(data.tanggalSistem)
+    const norek = defaultNorek(data.rekeningKredit ?? [])
     mutasiForm.setFieldsValue({
       range: [tgl, tgl],
-      norek: NOREK_ALL,
+      norek,
     })
-    void loadMutasi({ range: [tgl, tgl], norek: NOREK_ALL })
+    if (norek) {
+      void loadMutasi({ range: [tgl, tgl], norek })
+    } else {
+      setMutasiRows([])
+      setMutasiMeta(null)
+      setMutasiReady(false)
+      setMutasiError(null)
+    }
     // Hanya saat detail (CIF) berubah — jangan ikut filter mutasi.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sengaja hanya data.tanggalSistem / debiturId
   }, [data?.tanggalSistem, debiturId])
 
   const norekOptions = useMemo(() => {
-    const list = (data?.rekeningKredit ?? [])
-      .map((r) => r.nomorRekeningKredit)
-      .filter((v): v is string => Boolean(v && v.trim()))
-    const unique = Array.from(new Set(list))
-    return [
-      { value: NOREK_ALL, label: 'Semua rekening' },
-      ...unique.map((n) => ({ value: n, label: n })),
-    ]
+    const list = [...(data?.rekeningKredit ?? [])]
+      .filter((r) => r.nomorRekeningKredit && r.nomorRekeningKredit.trim())
+      .sort((a, b) => a.loanContractId - b.loanContractId)
+    const seen = new Set<string>()
+    const opts: { value: string; label: string }[] = []
+    for (const r of list) {
+      const n = r.nomorRekeningKredit!.trim()
+      if (seen.has(n)) continue
+      seen.add(n)
+      opts.push({ value: n, label: n })
+    }
+    return opts
   }, [data?.rekeningKredit])
 
   const rekeningColumns: ColumnsType<LaporanNasabahRekeningKredit> = [
@@ -285,7 +308,7 @@ export function LaporanNasabahDetailPage() {
       render: (v: number | null) => formatRp(v),
     },
     {
-      title: 'Saldo (dalam periode)',
+      title: 'Saldo',
       dataIndex: 'saldo',
       width: 160,
       align: 'right',
@@ -299,11 +322,7 @@ export function LaporanNasabahDetailPage() {
 
   const currentNorekFilter = (): string | null => {
     const norekRaw = mutasiForm.getFieldValue('norek') as string | null | undefined
-    if (
-      typeof norekRaw === 'string' &&
-      norekRaw.trim() &&
-      norekRaw !== NOREK_ALL
-    ) {
+    if (typeof norekRaw === 'string' && norekRaw.trim()) {
       return norekRaw.trim()
     }
     return null
@@ -536,9 +555,11 @@ export function LaporanNasabahDetailPage() {
                 </Dropdown>
               </div>
               <p className={styles.hintText}>
-                Mutasi gabungan terkait kontrak CIF ini (jurnal + transfer masuk). Saldo (dalam
-                periode) dihitung dari nol dalam rentang filter (bukan saldo rekening absolut).
-                Default rentang = tanggal sistem.
+                Mutasi saldo titipan per nomor rekening kredit (satu norek). Hanya arus yang
+                menyentuh titipan: pencairan, biaya via titipan, setoran/penarikan, transfer,
+                pendapatan/biaya titipan, pelunasan, auto debet, reversal terkait. PPKA tidak
+                masuk. Kolom Saldo = posisi setelah tiap transaksi (histori penuh). Default
+                rentang = tanggal sistem; default norek = rekening paling awal.
               </p>
 
               <Form
@@ -556,12 +577,18 @@ export function LaporanNasabahDetailPage() {
                   >
                     <RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
                   </Form.Item>
-                  <Form.Item name="norek" label="No. Rekening" className={styles.filterItem}>
+                  <Form.Item
+                    name="norek"
+                    label="No. Rekening"
+                    className={styles.filterItem}
+                    rules={[{ required: true, message: 'Nomor rekening wajib dipilih' }]}
+                  >
                     <Select
-                      placeholder="Semua rekening"
+                      placeholder="Pilih nomor rekening"
                       options={norekOptions}
                       optionFilterProp="label"
                       showSearch
+                      allowClear={false}
                     />
                   </Form.Item>
                   <Form.Item label=" " className={styles.filterActions}>
@@ -573,12 +600,13 @@ export function LaporanNasabahDetailPage() {
                         disabled={!data.tanggalSistem}
                         onClick={() => {
                           const tgl = dayjs(data.tanggalSistem)
+                          const norek = defaultNorek(data.rekeningKredit ?? [])
                           const reset: MutasiFilterValues = {
                             range: [tgl, tgl],
-                            norek: NOREK_ALL,
+                            norek,
                           }
                           mutasiForm.setFieldsValue(reset)
-                          void loadMutasi(reset)
+                          if (norek) void loadMutasi(reset)
                         }}
                       >
                         Reset
@@ -612,7 +640,9 @@ export function LaporanNasabahDetailPage() {
 
               <Spin spinning={mutasiLoading}>
                 <Table
-                  rowKey={(r) => `${r.source ?? 'X'}-${r.id}`}
+                  rowKey={(r) =>
+                    `${r.source ?? 'X'}-${r.id}-${r.jenis ?? ''}-${r.tanggal ?? ''}`
+                  }
                   size="middle"
                   pagination={{ pageSize: 20, showSizeChanger: true }}
                   columns={mutasiColumns}

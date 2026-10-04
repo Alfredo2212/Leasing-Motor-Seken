@@ -43,6 +43,24 @@ public interface TransaksiTransferRepository extends JpaRepository<TransaksiTran
       @Param("to") LocalDate to,
       @Param("status") String status);
 
+  /**
+   * Transfer masuk (POSTED atau REVERSED) — untuk mutasi: Kredit pada tanggal transfer; bila
+   * REVERSED, Debet reversal diisi terpisah dari jurnal/tanggal reversal.
+   */
+  @Query(
+      """
+      SELECT t FROM TransaksiTransfer t
+      WHERE t.loanContractIdTujuan IN :loanIds
+        AND t.tanggalTransfer BETWEEN :from AND :to
+        AND t.status IN :statuses
+      ORDER BY t.tanggalTransfer ASC, t.id ASC
+      """)
+  List<TransaksiTransfer> findMasukByTujuanInAndDateBetweenAndStatusIn(
+      @Param("loanIds") Collection<Long> loanIds,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to,
+      @Param("statuses") Collection<String> statuses);
+
   @Query(
       """
       SELECT t.status, COUNT(t)

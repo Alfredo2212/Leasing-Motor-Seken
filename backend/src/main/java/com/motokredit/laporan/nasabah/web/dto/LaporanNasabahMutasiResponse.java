@@ -4,12 +4,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Mutasi terkonsolidasi per CIF.
+ * Mutasi saldo titipan per satu norek kredit.
  *
- * <p>Sumber utama: {@code JournalEntry} loan-linked. Gap diisi teller: transfer masuk (sisi
- * tujuan) dari {@code TransaksiTransfer} — jurnal hanya menandai kontrak sumber.
- *
- * <p>Saldo = running dalam periode (opening 0). Label UI: "Saldo (dalam periode)".
+ * <p>Sumber: line jurnal COA titipan + patch transfer masuk/reversal tujuan + auto debet.
+ * Saldo = running histori penuh; filter tanggal hanya memotong baris tampilan.
  */
 public record LaporanNasabahMutasiResponse(
     LocalDate tanggalSistem,

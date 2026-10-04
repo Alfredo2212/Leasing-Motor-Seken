@@ -56,11 +56,11 @@ public class LaporanNasabahController {
   }
 
   /**
-   * Mutasi per debitur: jurnal loan-linked + transfer masuk (teller gap), default rentang =
-   * tanggal sistem.
+   * Mutasi saldo titipan per satu norek. Default rentang = tanggal sistem.
    *
-   * <p>Query: {@code from}, {@code to}, {@code norek} atau {@code loanContractId} (opsional).
-   * Saldo = running dalam periode (opening 0).
+   * <p>Query: {@code from}, {@code to}, {@code norek} atau {@code loanContractId} (opsional;
+   * tanpa keduanya → norek dengan loanContractId terkecil). Saldo = running histori penuh
+   * (filter tanggal hanya memotong baris tampilan).
    */
   @GetMapping("/{debiturId}/mutasi")
   public ResponseEntity<LaporanNasabahMutasiResponse> mutasi(

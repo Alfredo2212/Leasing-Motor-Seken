@@ -89,8 +89,10 @@ export async function getLaporanNasabahDetail(
 }
 
 /**
- * Satu baris mutasi. Debet/Kredit one-sided; `saldo` = running dalam periode (opening 0).
- * `source`: JURNAL | TELLER (saat ini TELLER = transfer masuk saja).
+ * Satu baris mutasi saldo titipan per norek.
+ * Debet/Kredit one-sided (Kredit = masuk, Debet = keluar).
+ * `saldo` = running histori penuh setelah baris ini (filter tanggal hanya memotong tampilan).
+ * `source`: JURNAL | TELLER | AUTO_DEBET.
  */
 export type LaporanNasabahMutasiItem = {
   id: number

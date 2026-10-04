@@ -4,12 +4,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * Satu baris mutasi nasabah.
+ * Satu baris mutasi nasabah (saldo titipan per norek).
  *
- * <p>Debet/Kredit one-sided (statement style). {@code saldo} = running balance dalam periode
- * filter (lihat {@link com.motokredit.laporan.nasabah.service.LaporanNasabahService#mutasi}).
+ * <p>Debet/Kredit one-sided (Kredit = masuk, Debet = keluar). {@code saldo} = running histori
+ * penuh norek setelah baris ini (filter tanggal hanya memotong tampilan).
  *
- * <p>{@code source}: {@code JURNAL} atau {@code TELLER} (saat ini hanya transfer masuk).
+ * <p>{@code source}: {@code JURNAL} | {@code TELLER} | {@code AUTO_DEBET}.
  */
 public record LaporanNasabahMutasiItemDto(
     Long id,

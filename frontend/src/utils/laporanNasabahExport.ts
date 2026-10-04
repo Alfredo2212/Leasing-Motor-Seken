@@ -301,7 +301,7 @@ const MUTASI_HEADERS = [
   'Debet',
   'Kredit',
   'Nominal',
-  'Saldo (dalam periode)',
+  'Saldo',
   'Sumber',
 ] as const
 
