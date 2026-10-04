@@ -10,4 +10,5 @@ public record LaporanLabaRugiTreeNodeResponse(
     String nama,
     short level,
     BigDecimal saldo,
+    BigDecimal saldoPembanding,
     List<LaporanLabaRugiTreeNodeResponse> children) {}

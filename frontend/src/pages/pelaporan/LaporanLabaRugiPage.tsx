@@ -49,15 +49,16 @@ type TableRow = {
   uraian: string
   level: number
   saldo: number
+  saldoPembanding: number | null
   kind: 'data' | 'footer'
 }
 
 type ColorFor = (kode: string, level: number) => string | undefined
 
-function monthLabel(yyyyMm: string): string {
-  const d = dayjs(`${yyyyMm}-01`)
-  if (!d.isValid()) return yyyyMm
-  return d.format('MMMM YYYY')
+function periodLabel(yyyyMmDd: string): string {
+  const d = dayjs(yyyyMmDd)
+  if (!d.isValid()) return yyyyMmDd
+  return d.format('DD MMMM YYYY')
 }
 
 function formatRpParen(n: number | null | undefined) {
@@ -87,14 +88,23 @@ function formatPct(pct: number | null) {
   return `${pct.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
 }
 
-function parseYm(value: string | null): string | null {
+/** Terima YYYY-MM-DD; URL lama YYYY-MM dinormalisasi ke hari pertama bulan. */
+function parseYmd(value: string | null): string | null {
   if (!value) return null
-  return /^\d{4}-\d{2}$/.test(value) ? value : null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const d = dayjs(value)
+    return d.isValid() ? value : null
+  }
+  if (/^\d{4}-\d{2}$/.test(value)) {
+    const d = dayjs(`${value}-01`)
+    return d.isValid() ? d.format('YYYY-MM-DD') : null
+  }
+  return null
 }
 
-function toYm(d: Dayjs | null | undefined): string | null {
+function toYmd(d: Dayjs | null | undefined): string | null {
   if (!d || !d.isValid()) return null
-  return d.format('YYYY-MM')
+  return d.format('YYYY-MM-DD')
 }
 
 function mapDataRows(rows: LaporanLabaRugiRow[]): TableRow[] {
@@ -104,6 +114,7 @@ function mapDataRows(rows: LaporanLabaRugiRow[]): TableRow[] {
     uraian: r.nama,
     level: r.level,
     saldo: r.saldo,
+    saldoPembanding: r.saldoPembanding,
     kind: 'data' as const,
   }))
 }
@@ -114,7 +125,7 @@ function accentText(value: string, accent: string | undefined) {
 }
 
 function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<TableRow> {
-  const periodeLabel = monthLabel(display.periode)
+  const periodeLabel = periodLabel(display.periode)
   const cols: ColumnsType<TableRow> = [
     {
       title: 'Kode',
@@ -143,29 +154,34 @@ function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<
   ]
 
   if (display.pembanding) {
-    const pembandingLabel = monthLabel(display.pembanding)
+    const pembandingLabel = periodLabel(display.pembanding)
     cols.push(
       {
         title: pembandingLabel,
         key: 'pembanding',
         width: 140,
         align: 'right',
-        // Phase-1: kolom pembanding menampilkan saldo berjalan yang sama
-        render: (_v, row) => formatRpParen(row.saldo),
+        render: (_v, row) => formatRpParen(row.saldoPembanding),
       },
       {
         title: 'Selisih',
         key: 'selisih',
         width: 120,
         align: 'right',
-        render: () => formatRpParen(0),
+        render: (_v, row) => {
+          if (row.saldoPembanding == null) return formatRpParen(null)
+          return formatRpParen(row.saldo - row.saldoPembanding)
+        },
       },
       {
         title: '%',
         key: 'pct',
         width: 80,
         align: 'right',
-        render: (_v, row) => formatPct(pctOf(0, row.saldo)),
+        render: (_v, row) => {
+          if (row.saldoPembanding == null) return formatPct(null)
+          return formatPct(pctOf(row.saldo - row.saldoPembanding, row.saldoPembanding))
+        },
       },
     )
   }
@@ -257,24 +273,25 @@ export function LaporanLabaRugiPage() {
     setDisplay(filters)
     syncUrl(filters)
     form.setFieldsValue({
-      periode: dayjs(`${periode}-01`),
-      pembanding: pembanding ? dayjs(`${pembanding}-01`) : null,
+      periode: dayjs(periode),
+      pembanding: pembanding ? dayjs(pembanding) : null,
     })
   }
 
-  const load = async () => {
+  const load = async (periode?: string | null, pembanding?: string | null) => {
     setLoading(true)
     setLoadError(null)
     try {
-      const res = await getLaporanLabaRugiLayer1()
+      const res = await getLaporanLabaRugiLayer1({
+        periode: periode ?? undefined,
+        pembanding: pembanding ?? undefined,
+      })
       setData(res)
 
-      const qPeriode = parseYm(searchParams.get('periode'))
-      const qPembanding = parseYm(searchParams.get('pembanding'))
-      const defaultPeriode = res.tanggalSistem.slice(0, 7)
-      const periode = qPeriode ?? defaultPeriode
-      const pembanding = qPembanding && qPembanding !== periode ? qPembanding : null
-      applyDisplay(periode, pembanding)
+      const resolvedPeriode = res.periode
+      const resolvedPembanding =
+        res.pembanding && res.pembanding !== resolvedPeriode ? res.pembanding : null
+      applyDisplay(resolvedPeriode, resolvedPembanding)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memuat laporan laba rugi'
       setLoadError(msg)
@@ -286,19 +303,33 @@ export function LaporanLabaRugiPage() {
   }
 
   useEffect(() => {
-    void load()
+    const qPeriode = parseYmd(searchParams.get('periode'))
+    const qPembanding = parseYmd(searchParams.get('pembanding'))
+    void load(qPeriode, qPembanding)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const onTampilkan = (values: FilterValues) => {
-    const periode = toYm(values.periode ?? null)
+    const periode = toYmd(values.periode ?? null)
     if (!periode) {
       message.warning('Periode wajib diisi')
       return
     }
-    const pembandingRaw = toYm(values.pembanding ?? null)
+    if (data?.tanggalSistem && dayjs(periode).isAfter(dayjs(data.tanggalSistem), 'day')) {
+      message.warning('Periode tidak boleh setelah tanggal sistem')
+      return
+    }
+    const pembandingRaw = toYmd(values.pembanding ?? null)
+    if (
+      pembandingRaw &&
+      data?.tanggalSistem &&
+      dayjs(pembandingRaw).isAfter(dayjs(data.tanggalSistem), 'day')
+    ) {
+      message.warning('Pembanding tidak boleh setelah tanggal sistem')
+      return
+    }
     const pembanding = pembandingRaw && pembandingRaw !== periode ? pembandingRaw : null
-    applyDisplay(periode, pembanding)
+    void load(periode, pembanding)
   }
 
   const openSection = (section: LabaRugiSection) => {
@@ -322,8 +353,8 @@ export function LaporanLabaRugiPage() {
           exportLaporanLabaRugiLayer1Excel(data, {
             periode: display.periode,
             pembanding: display.pembanding,
-            periodeLabel: monthLabel(display.periode),
-            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+            periodeLabel: periodLabel(display.periode),
+            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
           })
           message.success('Excel laporan laba rugi berhasil diunduh')
         } catch (err) {
@@ -343,8 +374,8 @@ export function LaporanLabaRugiPage() {
           exportLaporanLabaRugiLayer1Pdf(data, {
             periode: display.periode,
             pembanding: display.pembanding,
-            periodeLabel: monthLabel(display.periode),
-            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+            periodeLabel: periodLabel(display.periode),
+            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
           })
           message.success('PDF laporan laba rugi berhasil diunduh')
         } catch (err) {
@@ -354,8 +385,24 @@ export function LaporanLabaRugiPage() {
     },
   ]
 
+  const disabledDate = (current: Dayjs) => {
+    if (!data?.tanggalSistem) return false
+    return current.isAfter(dayjs(data.tanggalSistem), 'day')
+  }
+
   const pendapatanRows = data ? mapDataRows(data.pendapatanRows) : []
   const bebanRows = data ? mapDataRows(data.bebanRows) : []
+
+  const posisiMessage = (() => {
+    if (!data?.tanggalSistem) {
+      return loading ? 'Memuat tanggal sistem…' : 'Tanggal sistem belum tersedia'
+    }
+    const sistem = formatDateId(data.tanggalSistem)
+    if (display?.periode && display.periode !== data.tanggalSistem) {
+      return `Tanggal sistem: ${sistem} · Menampilkan posisi per ${formatDateId(display.periode)}`
+    }
+    return `Posisi per tanggal sistem: ${sistem}`
+  })()
 
   return (
     <div className={shared.page}>
@@ -379,14 +426,8 @@ export function LaporanLabaRugiPage() {
         type="info"
         showIcon
         className={shared.posisiAlert}
-        message={
-          data?.tanggalSistem
-            ? `Posisi per tanggal sistem: ${formatDateId(data.tanggalSistem)}`
-            : loading
-              ? 'Memuat tanggal sistem…'
-              : 'Tanggal sistem belum tersedia'
-        }
-        description="Nominal memakai saldo berjalan (gl_balances). Periode / pembanding hanya label kolom pada fase ini."
+        message={posisiMessage}
+        description="Nominal posisi per tanggal Periode (dan Pembanding bila diisi). Tanggal setelah tanggal sistem tidak diizinkan."
       />
 
       {loadError ? (
@@ -397,7 +438,15 @@ export function LaporanLabaRugiPage() {
           message="Gagal memuat data"
           description={loadError}
           action={
-            <Button size="small" onClick={() => void load()}>
+            <Button
+              size="small"
+              onClick={() =>
+                void load(
+                  display?.periode ?? parseYmd(searchParams.get('periode')),
+                  display?.pembanding,
+                )
+              }
+            >
               Coba lagi
             </Button>
           }
@@ -413,10 +462,20 @@ export function LaporanLabaRugiPage() {
               className={shared.filterItem}
               rules={[{ required: true, message: 'Periode wajib diisi' }]}
             >
-              <DatePicker picker="month" format="MMMM YYYY" style={{ width: '100%' }} allowClear={false} />
+              <DatePicker
+                format="DD/MM/YYYY"
+                style={{ width: '100%' }}
+                allowClear={false}
+                disabledDate={disabledDate}
+              />
             </Form.Item>
             <Form.Item name="pembanding" label="Pembanding" className={shared.filterItem}>
-              <DatePicker picker="month" format="MMMM YYYY" style={{ width: '100%' }} allowClear />
+              <DatePicker
+                format="DD/MM/YYYY"
+                style={{ width: '100%' }}
+                allowClear
+                disabledDate={disabledDate}
+              />
             </Form.Item>
             <Form.Item label=" " className={shared.filterActions}>
               <Space>
@@ -426,8 +485,7 @@ export function LaporanLabaRugiPage() {
                 <Button
                   onClick={() => {
                     if (!data) return
-                    const defaultPeriode = data.tanggalSistem.slice(0, 7)
-                    applyDisplay(defaultPeriode, null)
+                    void load(data.tanggalSistem, null)
                   }}
                 >
                   Reset
@@ -455,6 +513,7 @@ export function LaporanLabaRugiPage() {
                     uraian: 'TOTAL PENDAPATAN',
                     level: 0,
                     saldo: data.totalPendapatan,
+                    saldoPembanding: data.totalPendapatanPembanding,
                     kind: 'footer',
                   },
                 ]}
@@ -477,6 +536,7 @@ export function LaporanLabaRugiPage() {
                     uraian: 'TOTAL BEBAN',
                     level: 0,
                     saldo: data.totalBeban,
+                    saldoPembanding: data.totalBebanPembanding,
                     kind: 'footer',
                   },
                 ]}

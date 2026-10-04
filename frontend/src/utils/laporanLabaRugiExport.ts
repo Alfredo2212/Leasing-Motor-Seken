@@ -60,6 +60,7 @@ type FlatRow = {
   kode: string
   uraian: string
   saldo: number
+  saldoPembanding: number | null
   kind: 'row' | 'footer' | 'section' | 'summary'
 }
 
@@ -71,21 +72,47 @@ function buildFlatRows(data: LaporanLabaRugiLayer1): FlatRow[] {
     rows: LaporanLabaRugiRow[],
     footerLabel: string,
     footerSaldo: number,
+    footerSaldoPembanding: number | null,
   ) => {
-    out.push({ kode: '', uraian: title, saldo: 0, kind: 'section' })
+    out.push({ kode: '', uraian: title, saldo: 0, saldoPembanding: null, kind: 'section' })
     for (const r of rows) {
-      out.push({ kode: r.kode, uraian: r.nama, saldo: r.saldo, kind: 'row' })
+      out.push({
+        kode: r.kode,
+        uraian: r.nama,
+        saldo: r.saldo,
+        saldoPembanding: r.saldoPembanding,
+        kind: 'row',
+      })
     }
-    out.push({ kode: '', uraian: footerLabel, saldo: footerSaldo, kind: 'footer' })
+    out.push({
+      kode: '',
+      uraian: footerLabel,
+      saldo: footerSaldo,
+      saldoPembanding: footerSaldoPembanding,
+      kind: 'footer',
+    })
   }
 
-  pushSection('PENDAPATAN', data.pendapatanRows, 'TOTAL PENDAPATAN', data.totalPendapatan)
-  pushSection('BEBAN', data.bebanRows, 'TOTAL BEBAN', data.totalBeban)
+  pushSection(
+    'PENDAPATAN',
+    data.pendapatanRows,
+    'TOTAL PENDAPATAN',
+    data.totalPendapatan,
+    data.totalPendapatanPembanding,
+  )
+  pushSection(
+    'BEBAN',
+    data.bebanRows,
+    'TOTAL BEBAN',
+    data.totalBeban,
+    data.totalBebanPembanding,
+  )
 
   out.push({
     kode: '',
     uraian: 'LABA RUGI TAHUN BERJALAN',
     saldo: data.labaRugiTahunBerjalan,
+    saldoPembanding: data.labaRugiTahunBerjalanPembanding,
     kind: 'summary',
   })
 
@@ -94,6 +121,7 @@ function buildFlatRows(data: LaporanLabaRugiLayer1): FlatRow[] {
 
 function amountCells(
   saldo: number,
+  saldoPembanding: number | null,
   filters: LabaRugiExportFilters,
   asPlain: boolean,
 ): (string | number)[] {
@@ -101,10 +129,12 @@ function amountCells(
   const periodeVal = asPlain ? formatRpPlain(saldo) : formatRpParen(saldo)
   if (!showPembanding) return [periodeVal]
 
-  // Phase-1: pembanding = saldo yang sama; selisih/% placeholder
-  const pembandingVal = asPlain ? formatRpPlain(saldo) : formatRpParen(saldo)
-  const selisih = 0
-  const pct = pctOf(selisih, saldo)
+  const pembandingVal = asPlain
+    ? formatRpPlain(saldoPembanding)
+    : formatRpParen(saldoPembanding)
+  const selisih = saldoPembanding == null ? null : saldo - saldoPembanding
+  const pct =
+    selisih == null || saldoPembanding == null ? null : pctOf(selisih, saldoPembanding)
   return [
     periodeVal,
     pembandingVal,
@@ -130,12 +160,12 @@ export function exportLaporanLabaRugiLayer1Excel(
     if (r.kind === 'section') {
       return [r.uraian, ...Array(head.length - 1).fill('')]
     }
-    return [r.kode, r.uraian, ...amountCells(r.saldo, filters, true)]
+    return [r.kode, r.uraian, ...amountCells(r.saldo, r.saldoPembanding, filters, true)]
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
     ['Laporan Laba Rugi'],
-    [`Posisi per: ${formatDate(data.tanggalSistem)}`],
+    [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
     ...(filters.pembandingLabel
       ? [[`Pembanding: ${filters.pembandingLabel}`]]
@@ -161,7 +191,11 @@ export function exportLaporanLabaRugiLayer1Pdf(
     if (r.kind === 'section') {
       return [r.uraian, ...Array(head.length - 1).fill('')]
     }
-    return [r.kode, r.uraian, ...amountCells(r.saldo, filters, false).map(String)]
+    return [
+      r.kode,
+      r.uraian,
+      ...amountCells(r.saldo, r.saldoPembanding, filters, false).map(String),
+    ]
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -170,7 +204,7 @@ export function exportLaporanLabaRugiLayer1Pdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
-    `Posisi per ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+    `Tanggal sistem ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
@@ -229,6 +263,7 @@ type Layer2FlatRow = {
   kode: string
   uraian: string
   saldo: number
+  saldoPembanding: number | null
   kind: 'node' | 'footer'
 }
 
@@ -244,6 +279,7 @@ function flattenLayer2Tree(nodes: LaporanLabaRugiTreeNode[], depth = 0): Layer2F
       kode: n.kode,
       uraian: indentUraian(n.nama, depth),
       saldo: n.saldo,
+      saldoPembanding: n.saldoPembanding,
       kind: 'node',
     })
     if (n.children?.length) {
@@ -261,6 +297,7 @@ function buildLayer2FlatRows(data: LaporanLabaRugiLayer2): Layer2FlatRow[] {
     kode: '',
     uraian: `TOTAL ${sectionTitle}`,
     saldo: data.totalSaldo,
+    saldoPembanding: data.totalSaldoPembanding,
     kind: 'footer',
   })
   return out
@@ -293,13 +330,18 @@ export function exportLaporanLabaRugiLayer2Excel(
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
   const body = flat.map((r) => {
     const levelCell = r.kind === 'node' ? r.level : ''
-    return [levelCell, r.kode, r.uraian, ...amountCells(r.saldo, filters, true)]
+    return [
+      levelCell,
+      r.kode,
+      r.uraian,
+      ...amountCells(r.saldo, r.saldoPembanding, filters, true),
+    ]
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
     [`Laporan Laba Rugi — ${sectionTitle}`],
     [`Root: ${data.rootKode} ${data.rootNama}`],
-    [`Posisi per: ${formatDate(data.tanggalSistem)}`],
+    [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
     ...(filters.pembandingLabel ? [[`Pembanding: ${filters.pembandingLabel}`]] : []),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -325,7 +367,12 @@ export function exportLaporanLabaRugiLayer2Pdf(
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
   const body = flat.map((r) => {
     const levelCell = r.kind === 'node' ? String(r.level) : ''
-    return [levelCell, r.kode, r.uraian, ...amountCells(r.saldo, filters, false).map(String)]
+    return [
+      levelCell,
+      r.kode,
+      r.uraian,
+      ...amountCells(r.saldo, r.saldoPembanding, filters, false).map(String),
+    ]
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -334,13 +381,13 @@ export function exportLaporanLabaRugiLayer2Pdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const metaLines = [
-    `Root ${data.rootKode} ${data.rootNama} · Posisi per ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+    `Root ${data.rootKode} ${data.rootNama} · Tanggal sistem ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
   let y = 52
   for (const line of metaLines) {
-    doc.text(line, 40, y)
+    doc.text(line, y)
     y += 12
   }
   doc.setTextColor(0)

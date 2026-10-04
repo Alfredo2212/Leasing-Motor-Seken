@@ -2,6 +2,7 @@ package com.motokredit.laporan.labarugi.service;
 
 import com.motokredit.accounting.domain.GlBalance;
 import com.motokredit.accounting.repo.GlBalanceRepository;
+import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
@@ -12,6 +13,7 @@ import com.motokredit.laporan.labarugi.web.dto.LaporanLabaRugiTreeNodeResponse;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -23,7 +25,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Laporan Laba Rugi (pelaporan) — saldo berjalan dari {@code gl_balances}, COA aktif saja.
+ * Laporan Laba Rugi (pelaporan) — posisi as-of per tanggal.
+ *
+ * <ul>
+ *   <li>as-of = tanggal sistem → saldo berjalan {@code gl_balances}
+ *   <li>as-of &lt; tanggal sistem → agregat {@code journal_lines} dengan {@code businessDate <=
+ *       asOf}
+ * </ul>
  *
  * <p>Nature net / root digit mengikuti {@link NeracaService}. Root: PENDAPATAN 400000, BEBAN
  * 500000.
@@ -39,43 +47,65 @@ public class LaporanLabaRugiService {
 
   private final ChartOfAccountRepository coaRepository;
   private final GlBalanceRepository glRepository;
+  private final JournalLineRepository journalLineRepository;
   private final SystemDateService systemDateService;
 
   public LaporanLabaRugiService(
       ChartOfAccountRepository coaRepository,
       GlBalanceRepository glRepository,
+      JournalLineRepository journalLineRepository,
       SystemDateService systemDateService) {
     this.coaRepository = coaRepository;
     this.glRepository = glRepository;
+    this.journalLineRepository = journalLineRepository;
     this.systemDateService = systemDateService;
   }
 
   @Transactional(readOnly = true)
-  public LaporanLabaRugiLayer1Response layer1() {
-    Snapshot snap = loadSnapshot();
+  public LaporanLabaRugiLayer1Response layer1(LocalDate periodeParam, LocalDate pembandingParam) {
+    ResolvedDates dates = resolveDates(periodeParam, pembandingParam);
+    Snapshot periodeSnap = loadSnapshot(dates.periode());
+    Snapshot pembandingSnap =
+        dates.pembanding() == null ? null : loadSnapshot(dates.pembanding());
 
-    ChartOfAccount rootPendapatan = requireRoot(snap, KODE_PENDAPATAN);
-    ChartOfAccount rootBeban = requireRoot(snap, KODE_BEBAN);
+    ChartOfAccount rootPendapatan = requireRoot(periodeSnap, KODE_PENDAPATAN);
+    ChartOfAccount rootBeban = requireRoot(periodeSnap, KODE_BEBAN);
 
     List<LaporanLabaRugiRowResponse> pendapatanRows =
-        activeDirectChildRows(snap, rootPendapatan.getId());
-    List<LaporanLabaRugiRowResponse> bebanRows = activeDirectChildRows(snap, rootBeban.getId());
+        activeDirectChildRows(periodeSnap, pembandingSnap, rootPendapatan.getId());
+    List<LaporanLabaRugiRowResponse> bebanRows =
+        activeDirectChildRows(periodeSnap, pembandingSnap, rootBeban.getId());
 
-    BigDecimal totalPendapatan = snap.rollup(rootPendapatan.getId());
-    BigDecimal totalBeban = snap.rollup(rootBeban.getId());
+    BigDecimal totalPendapatan = periodeSnap.rollup(rootPendapatan.getId());
+    BigDecimal totalBeban = periodeSnap.rollup(rootBeban.getId());
     BigDecimal labaRugiTahunBerjalan = totalPendapatan.subtract(totalBeban);
 
+    BigDecimal totalPendapatanPembanding =
+        pembandingSnap == null ? null : pembandingSnap.rollup(rootPendapatan.getId());
+    BigDecimal totalBebanPembanding =
+        pembandingSnap == null ? null : pembandingSnap.rollup(rootBeban.getId());
+    BigDecimal labaRugiTahunBerjalanPembanding =
+        pembandingSnap == null
+            ? null
+            : totalPendapatanPembanding.subtract(totalBebanPembanding);
+
     return new LaporanLabaRugiLayer1Response(
-        systemDateService.current(),
+        dates.tanggalSistem(),
+        dates.periode(),
+        dates.pembanding(),
         pendapatanRows,
         bebanRows,
         totalPendapatan,
+        totalPendapatanPembanding,
         totalBeban,
-        labaRugiTahunBerjalan);
+        totalBebanPembanding,
+        labaRugiTahunBerjalan,
+        labaRugiTahunBerjalanPembanding);
   }
 
   @Transactional(readOnly = true)
-  public LaporanLabaRugiLayer2Response layer2(String sectionRaw) {
+  public LaporanLabaRugiLayer2Response layer2(
+      String sectionRaw, LocalDate periodeParam, LocalDate pembandingParam) {
     String section = normalizeSection(sectionRaw);
     String rootKode =
         switch (section) {
@@ -84,53 +114,93 @@ public class LaporanLabaRugiService {
           default -> throw invalidSection();
         };
 
-    Snapshot snap = loadSnapshot();
-    ChartOfAccount root = requireRoot(snap, rootKode);
-    List<LaporanLabaRugiTreeNodeResponse> tree = buildActiveTree(snap, root.getId());
-    BigDecimal totalSaldo = snap.rollup(root.getId());
+    ResolvedDates dates = resolveDates(periodeParam, pembandingParam);
+    Snapshot periodeSnap = loadSnapshot(dates.periode());
+    Snapshot pembandingSnap =
+        dates.pembanding() == null ? null : loadSnapshot(dates.pembanding());
+
+    ChartOfAccount root = requireRoot(periodeSnap, rootKode);
+    List<LaporanLabaRugiTreeNodeResponse> tree =
+        buildActiveTree(periodeSnap, pembandingSnap, root.getId());
+    BigDecimal totalSaldo = periodeSnap.rollup(root.getId());
+    BigDecimal totalSaldoPembanding =
+        pembandingSnap == null ? null : pembandingSnap.rollup(root.getId());
 
     return new LaporanLabaRugiLayer2Response(
-        systemDateService.current(),
+        dates.tanggalSistem(),
+        dates.periode(),
+        dates.pembanding(),
         section,
         root.getId(),
         root.getKode(),
         root.getNama(),
         tree,
-        totalSaldo);
+        totalSaldo,
+        totalSaldoPembanding);
   }
 
-  private List<LaporanLabaRugiRowResponse> activeDirectChildRows(Snapshot snap, Long parentId) {
+  private ResolvedDates resolveDates(LocalDate periodeParam, LocalDate pembandingParam) {
+    LocalDate tanggalSistem = systemDateService.current();
+    LocalDate periode = periodeParam != null ? periodeParam : tanggalSistem;
+    if (periode.isAfter(tanggalSistem)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Periode tidak boleh setelah tanggal sistem.");
+    }
+    LocalDate pembanding = null;
+    if (pembandingParam != null) {
+      if (pembandingParam.isAfter(tanggalSistem)) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Pembanding tidak boleh setelah tanggal sistem.");
+      }
+      if (!pembandingParam.equals(periode)) {
+        pembanding = pembandingParam;
+      }
+    }
+    return new ResolvedDates(tanggalSistem, periode, pembanding);
+  }
+
+  private List<LaporanLabaRugiRowResponse> activeDirectChildRows(
+      Snapshot periodeSnap, Snapshot pembandingSnap, Long parentId) {
     List<LaporanLabaRugiRowResponse> rows = new ArrayList<>();
-    for (ChartOfAccount child : snap.childrenOf(parentId)) {
+    for (ChartOfAccount child : periodeSnap.childrenOf(parentId)) {
       if (!child.isAktif()) {
         continue;
       }
+      BigDecimal saldo = periodeSnap.rollup(child.getId());
+      BigDecimal saldoPembanding =
+          pembandingSnap == null ? null : pembandingSnap.rollup(child.getId());
       rows.add(
           new LaporanLabaRugiRowResponse(
               child.getId(),
               child.getKode(),
               child.getNama(),
               child.getLevel(),
-              snap.rollup(child.getId())));
+              saldo,
+              saldoPembanding));
     }
     rows.sort(Comparator.comparing(LaporanLabaRugiRowResponse::kode));
     return rows;
   }
 
-  private List<LaporanLabaRugiTreeNodeResponse> buildActiveTree(Snapshot snap, Long parentId) {
+  private List<LaporanLabaRugiTreeNodeResponse> buildActiveTree(
+      Snapshot periodeSnap, Snapshot pembandingSnap, Long parentId) {
     List<LaporanLabaRugiTreeNodeResponse> nodes = new ArrayList<>();
-    for (ChartOfAccount child : snap.childrenOf(parentId)) {
+    for (ChartOfAccount child : periodeSnap.childrenOf(parentId)) {
       if (!child.isAktif()) {
         continue;
       }
+      BigDecimal saldo = periodeSnap.rollup(child.getId());
+      BigDecimal saldoPembanding =
+          pembandingSnap == null ? null : pembandingSnap.rollup(child.getId());
       nodes.add(
           new LaporanLabaRugiTreeNodeResponse(
               child.getId(),
               child.getKode(),
               child.getNama(),
               child.getLevel(),
-              snap.rollup(child.getId()),
-              buildActiveTree(snap, child.getId())));
+              saldo,
+              saldoPembanding,
+              buildActiveTree(periodeSnap, pembandingSnap, child.getId())));
     }
     nodes.sort(Comparator.comparing(LaporanLabaRugiTreeNodeResponse::kode));
     return nodes;
@@ -160,7 +230,7 @@ public class LaporanLabaRugiService {
         HttpStatus.BAD_REQUEST, "Seksi laba rugi tidak valid. Gunakan: pendapatan atau beban.");
   }
 
-  private Snapshot loadSnapshot() {
+  private Snapshot loadSnapshot(LocalDate asOf) {
     List<ChartOfAccount> all = coaRepository.findAllByOrderByKodeAsc();
     Map<Long, ChartOfAccount> byId = new HashMap<>();
     Map<String, ChartOfAccount> byKode = new HashMap<>();
@@ -178,9 +248,20 @@ public class LaporanLabaRugiService {
       kids.sort(Comparator.comparing(ChartOfAccount::getKode));
     }
 
-    Map<Long, GlBalance> glByCoa = new HashMap<>();
-    for (GlBalance g : glRepository.findAll()) {
-      glByCoa.put(g.getCoaId(), g);
+    Map<Long, BigDecimal> leafDebet = new HashMap<>();
+    Map<Long, BigDecimal> leafKredit = new HashMap<>();
+    LocalDate tanggalSistem = systemDateService.current();
+    if (asOf.equals(tanggalSistem)) {
+      for (GlBalance g : glRepository.findAll()) {
+        leafDebet.put(g.getCoaId(), nz(g.getSaldoDebet()));
+        leafKredit.put(g.getCoaId(), nz(g.getSaldoKredit()));
+      }
+    } else {
+      for (Object[] row : journalLineRepository.sumDebetKreditByCoaThrough(asOf)) {
+        Long coaId = (Long) row[0];
+        leafDebet.put(coaId, toBigDecimal(row[1]));
+        leafKredit.put(coaId, toBigDecimal(row[2]));
+      }
     }
 
     Map<Long, BigDecimal> leafNet = new HashMap<>();
@@ -188,9 +269,8 @@ public class LaporanLabaRugiService {
       if (c.getLevel() != 5 || !c.isAktif()) {
         continue;
       }
-      GlBalance g = glByCoa.get(c.getId());
-      BigDecimal debet = g == null ? BigDecimal.ZERO : nz(g.getSaldoDebet());
-      BigDecimal kredit = g == null ? BigDecimal.ZERO : nz(g.getSaldoKredit());
+      BigDecimal debet = leafDebet.getOrDefault(c.getId(), BigDecimal.ZERO);
+      BigDecimal kredit = leafKredit.getOrDefault(c.getId(), BigDecimal.ZERO);
       char root = NeracaService.rootDigit(c.getKode());
       leafNet.put(c.getId(), NeracaService.natureNet(root, debet, kredit));
     }
@@ -201,6 +281,18 @@ public class LaporanLabaRugiService {
   private static BigDecimal nz(BigDecimal v) {
     return v == null ? BigDecimal.ZERO : v;
   }
+
+  private static BigDecimal toBigDecimal(Object value) {
+    if (value == null) {
+      return BigDecimal.ZERO;
+    }
+    if (value instanceof BigDecimal bd) {
+      return bd;
+    }
+    return new BigDecimal(value.toString());
+  }
+
+  private record ResolvedDates(LocalDate tanggalSistem, LocalDate periode, LocalDate pembanding) {}
 
   /** Snapshot COA + memo roll-up leaf aktif. */
   private static final class Snapshot {
