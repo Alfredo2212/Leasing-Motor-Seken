@@ -75,6 +75,7 @@ import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDeta
 import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
+import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
 
 /** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
 function RedirectTellerToTransaksi() {
@@ -282,6 +283,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <PembukuanCoaRedirect />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pembukuan/rincian-aba"
+                element={
+                  <RequireMenu>
+                    <RincianAbaPage />
                   </RequireMenu>
                 }
               />

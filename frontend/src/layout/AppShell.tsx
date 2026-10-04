@@ -1,4 +1,5 @@
 import {
+  AccountBookOutlined,
   ApartmentOutlined,
   AuditOutlined,
   BarChartOutlined,
@@ -151,6 +152,11 @@ function buildPrimaryMenu(
     otorisasiChildren.push({ key: '/otorisasi/outbox', label: 'Outbox Otorisasi' })
   }
 
+  const pembukuanChildren: MenuItem[] = []
+  if (can('PEMBUKUAN_RINCIAN_ABA')) {
+    pembukuanChildren.push({ key: '/pembukuan/rincian-aba', label: 'Rincian ABA' })
+  }
+
   const pelaporanChildren: MenuItem[] = []
   if (can('LAPORAN_JURNAL')) {
     pelaporanChildren.push({ key: '/pelaporan/jurnal', label: 'Laporan Jurnal' })
@@ -231,6 +237,14 @@ function buildPrimaryMenu(
       icon: <AuditOutlined />,
       label: hubParentLabel('Otorisasi', hubs.onOpenOtorisasiHub),
       children: otorisasiChildren,
+    })
+  }
+  if (pembukuanChildren.length > 0) {
+    items.push({
+      key: 'pembukuan',
+      icon: <AccountBookOutlined />,
+      label: 'Pembukuan',
+      children: pembukuanChildren,
     })
   }
   if (pelaporanChildren.length > 0 || canAccessPelaporanHub(menus, sa)) {
@@ -450,6 +464,9 @@ function AppShellInner() {
     if (path === '/eod' || path.startsWith('/eod/')) {
       return '/eod'
     }
+    if (path.startsWith('/pembukuan/rincian-aba')) {
+      return '/pembukuan/rincian-aba'
+    }
     if (path.startsWith('/audit/interface')) {
       return '/audit/interface'
     }
@@ -468,6 +485,7 @@ function AppShellInner() {
     if (location.pathname.startsWith('/transaksi')) return ['transaksi']
     if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
     if (location.pathname.startsWith('/otorisasi')) return ['otorisasi']
+    if (location.pathname.startsWith('/pembukuan/rincian-aba')) return ['pembukuan']
     if (location.pathname.startsWith('/pelaporan')) return ['pelaporan']
     if (location.pathname.startsWith('/audit')) return ['audit']
     return [] as string[]

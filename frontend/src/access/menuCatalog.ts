@@ -35,6 +35,7 @@ export type MenuCode =
   | 'LAPORAN_NERACA'
   | 'LAPORAN_LABA_RUGI'
   | 'EOD'
+  | 'PEMBUKUAN_RINCIAN_ABA'
   | 'AUDIT_LOG_INTERFACE'
   | 'AUDIT_LOG_DATABASE'
   | 'AUDIT_LOG_BACKEND'
@@ -131,6 +132,11 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'LAPORAN_NERACA', path: '/pelaporan/neraca', label: 'Pelaporan / Laporan Neraca' },
   { code: 'LAPORAN_LABA_RUGI', path: '/pelaporan/laba-rugi', label: 'Pelaporan / Laporan Laba Rugi' },
   { code: 'EOD', path: '/eod', label: 'End of Day / Start of Day' },
+  {
+    code: 'PEMBUKUAN_RINCIAN_ABA',
+    path: '/pembukuan/rincian-aba',
+    label: 'Pembukuan / Rincian ABA',
+  },
   {
     code: 'AUDIT_LOG_INTERFACE',
     path: '/audit/interface',
@@ -329,6 +335,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
     return 'MASTER_KREDIT'
   }
   // Alias path lama Pembukuan / Collection → Pelaporan / EOD
+  if (pathname === '/pembukuan/rincian-aba' || pathname.startsWith('/pembukuan/rincian-aba/')) {
+    return 'PEMBUKUAN_RINCIAN_ABA'
+  }
   if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {
     return 'MASTER_PEMBUKUAN'
   }
