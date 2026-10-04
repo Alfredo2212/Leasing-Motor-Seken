@@ -67,6 +67,16 @@ public class LaporanNasabahService {
   private static final String JENIS_AUTO_DEBET_BUNGA = "AUTO_DEBET_BUNGA";
   private static final String JENIS_AUTO_DEBET_DENDA = "AUTO_DEBET_DENDA";
 
+  /**
+   * Jurnal AUTO_DEBET_* sudah tampil lewat {@link #loadAutoDebetDrafts}; skip di path titipan
+   * agar mutasi tidak dobel (SOURCE_JURNAL + SOURCE_AUTO_DEBET).
+   */
+  private static final Set<String> AUTO_DEBET_JOURNAL_EVENTS =
+      Set.of(
+          JournalEventTypes.AUTO_DEBET_POKOK,
+          JournalEventTypes.AUTO_DEBET_BUNGA,
+          JournalEventTypes.AUTO_DEBET_DENDA);
+
   /** Histori penuh untuk running saldo yang klop; filter tanggal hanya memotong baris tampilan. */
   private static final LocalDate HIST_FROM = LocalDate.of(2000, 1, 1);
 
@@ -460,6 +470,10 @@ public class LaporanNasabahService {
       Map<Long, TransaksiReversal> reversalsById,
       Map<SourceKey, String> kodeBySource,
       Long titipanCoaId) {
+    if (AUTO_DEBET_JOURNAL_EVENTS.contains(e.getEventType())) {
+      return List.of();
+    }
+
     List<JournalLine> titipanLines =
         lines.stream().filter(ln -> Objects.equals(ln.getCoaId(), titipanCoaId)).toList();
     if (titipanLines.isEmpty()) {
