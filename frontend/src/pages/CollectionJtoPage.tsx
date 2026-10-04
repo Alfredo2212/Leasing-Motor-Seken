@@ -129,6 +129,14 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
       render: (v: number) => formatRp(v),
     },
     {
+      title: 'Total Tgk',
+      key: 'totalTgk',
+      width: 120,
+      align: 'right',
+      render: (_: unknown, r: JtoListItem) =>
+        formatRp(r.sisaPokok + r.sisaBunga + r.denda),
+    },
+    {
       title: 'KOL',
       dataIndex: 'kolSaatIni',
       width: 70,

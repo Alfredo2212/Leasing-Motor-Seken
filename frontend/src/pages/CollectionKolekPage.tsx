@@ -117,6 +117,14 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
       render: (v: number) => formatRp(v),
     },
     {
+      title: 'Total Tgk',
+      key: 'totalTgk',
+      width: 120,
+      align: 'right',
+      render: (_: unknown, r: KolekListItem) =>
+        formatRp(r.sisaPokok + r.sisaBunga + r.denda),
+    },
+    {
       title: 'Saldo Berjalan',
       dataIndex: 'saldoBerjalan',
       width: 130,
