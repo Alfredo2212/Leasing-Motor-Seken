@@ -3,24 +3,31 @@ import {
   App,
   Button,
   Checkbox,
+  DatePicker,
   Form,
   Input,
   InputNumber,
   Modal,
+  Select,
   Space,
   Table,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { PlusOutlined } from '@ant-design/icons'
+import dayjs, { type Dayjs } from 'dayjs'
 import { useAuth } from '../auth/AuthContext'
+import { useBusinessDay } from '../businessDay/BusinessDayContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { listCoaLeaves, type CoaNode } from '../api/coa'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import {
   createLedgerLokal,
+  fetchLedgerLokalDepositoHint,
   fetchLedgerLokalTabunganHint,
   listLedgerLokalHistori,
+  type LedgerLokalDepositoAktifOption,
+  type LedgerLokalDepositoHint,
   type LedgerLokalLinePayload,
   type LedgerLokalTabunganHint,
   type TransaksiLedgerLokal,
@@ -36,6 +43,9 @@ type LineForm = {
   nomorRekening?: string
   bungaPa?: number
   penutupanRekening?: boolean
+  jangkaWaktuBulan?: number
+  tanggalBuka?: Dayjs | null
+  rincianAbaId?: number
 }
 
 type FormValues = {
@@ -61,6 +71,9 @@ function emptyLine(): LineForm {
     nomorRekening: undefined,
     bungaPa: undefined,
     penutupanRekening: false,
+    jangkaWaktuBulan: undefined,
+    tanggalBuka: undefined,
+    rincianAbaId: undefined,
   }
 }
 
@@ -87,6 +100,21 @@ function countSide(lines: TransaksiLedgerLokalLine[] | undefined, side: 'D' | 'C
 function formatRp(n: number | null | undefined) {
   if (n == null) return '-'
   return `Rp ${n.toLocaleString('id-ID')}`
+}
+
+function formatDateId(v: string | Dayjs | null | undefined) {
+  if (v == null) return '-'
+  const d = dayjs(v)
+  return d.isValid() ? d.format('DD/MM/YYYY') : '-'
+}
+
+function toIsoDate(v: Dayjs | string | null | undefined): string | null {
+  if (v == null) return null
+  if (typeof v === 'string') {
+    const d = dayjs(v)
+    return d.isValid() ? d.format('YYYY-MM-DD') : null
+  }
+  return v.isValid() ? v.format('YYYY-MM-DD') : null
 }
 
 function needsOtor(limit: number | null | undefined, nominal: number): boolean {
@@ -121,10 +149,60 @@ function canShowPenutupan(
   return money(nominal) === money(hint.saldo)
 }
 
+function isPenempatanDeposito(
+  hint: LedgerLokalDepositoHint | undefined,
+  side: 'D' | 'C',
+): boolean {
+  return side === 'D' && !!hint?.leafUnderDeposito
+}
+
+function isPencairanDeposito(
+  hint: LedgerLokalDepositoHint | undefined,
+  side: 'D' | 'C',
+): boolean {
+  return side === 'C' && !!hint?.leafUnderDeposito
+}
+
+function findAktifOption(
+  hint: LedgerLokalDepositoHint | undefined,
+  id: number | undefined,
+): LedgerLokalDepositoAktifOption | undefined {
+  if (id == null || !hint?.aktif?.length) return undefined
+  return hint.aktif.find((a) => a.id === id)
+}
+
+function computeJatuhTempoPreview(
+  tanggalBuka: Dayjs | null | undefined,
+  jangkaWaktuBulan: number | undefined,
+): string {
+  if (
+    tanggalBuka == null ||
+    !tanggalBuka.isValid() ||
+    typeof jangkaWaktuBulan !== 'number' ||
+    !Number.isFinite(jangkaWaktuBulan) ||
+    jangkaWaktuBulan < 1
+  ) {
+    return '-'
+  }
+  return tanggalBuka.add(Math.trunc(jangkaWaktuBulan), 'month').format('DD/MM/YYYY')
+}
+
+function duplicatePencairanIds(rows: LineForm[] | undefined): Set<number> {
+  const seen = new Set<number>()
+  const dup = new Set<number>()
+  for (const r of rows ?? []) {
+    if (r?.rincianAbaId == null) continue
+    if (seen.has(r.rincianAbaId)) dup.add(r.rincianAbaId)
+    else seen.add(r.rincianAbaId)
+  }
+  return dup
+}
+
 function rowsComplete(
   rows: LineForm[] | undefined,
   side: 'D' | 'C',
   hints: Record<number, LedgerLokalTabunganHint | undefined>,
+  depositoHints: Record<number, LedgerLokalDepositoHint | undefined>,
 ): boolean {
   if (!rows?.length) return false
   return rows.every((r) => {
@@ -137,6 +215,29 @@ function rowsComplete(
       r.keterangan.trim().length === 0
     ) {
       return false
+    }
+    const dHint = depositoHints[r.coaId]
+    if (isPenempatanDeposito(dHint, side)) {
+      const norek = typeof r.nomorRekening === 'string' ? r.nomorRekening.trim() : ''
+      if (!norek) return false
+      if (typeof r.bungaPa !== 'number' || !Number.isFinite(r.bungaPa) || r.bungaPa < 0) {
+        return false
+      }
+      if (
+        typeof r.jangkaWaktuBulan !== 'number' ||
+        !Number.isFinite(r.jangkaWaktuBulan) ||
+        r.jangkaWaktuBulan < 1
+      ) {
+        return false
+      }
+      if (toIsoDate(r.tanggalBuka) == null) return false
+      return true
+    }
+    if (isPencairanDeposito(dHint, side)) {
+      if (r.rincianAbaId == null) return false
+      const opted = findAktifOption(dHint, r.rincianAbaId)
+      if (!opted) return false
+      return money(r.nominal) === money(opted.nominal)
     }
     if (isPembukaan(hints[r.coaId], side)) {
       const norek = typeof r.nomorRekening === 'string' ? r.nomorRekening.trim() : ''
@@ -152,6 +253,7 @@ function rowsComplete(
 function toLinesPayload(
   values: FormValues,
   hints: Record<number, LedgerLokalTabunganHint | undefined>,
+  depositoHints: Record<number, LedgerLokalDepositoHint | undefined>,
 ): PendingPayload['lines'] {
   const debet = (values.debet ?? []).map((r) => {
     const coaId = r.coaId as number
@@ -160,6 +262,13 @@ function toLinesPayload(
       coaId,
       nominal: money(r.nominal as number),
       keterangan: (r.keterangan as string).trim(),
+    }
+    if (isPenempatanDeposito(depositoHints[coaId], 'D')) {
+      base.nomorRekening = (r.nomorRekening as string).trim()
+      base.bungaPa = r.bungaPa as number
+      base.jangkaWaktuBulan = Math.trunc(r.jangkaWaktuBulan as number)
+      base.tanggalBuka = toIsoDate(r.tanggalBuka)
+      return base
     }
     if (isPembukaan(hints[coaId], 'D')) {
       base.nomorRekening = (r.nomorRekening as string).trim()
@@ -176,6 +285,10 @@ function toLinesPayload(
       nominal,
       keterangan: (r.keterangan as string).trim(),
     }
+    if (isPencairanDeposito(depositoHints[coaId], 'C')) {
+      base.rincianAbaId = r.rincianAbaId as number
+      return base
+    }
     if (canShowPenutupan(hints[coaId], 'C', nominal) && r.penutupanRekening) {
       base.penutupanRekening = true
     }
@@ -184,9 +297,20 @@ function toLinesPayload(
   return [...debet, ...kredit]
 }
 
+function abaMarker(ln: LedgerLokalLinePayload): string {
+  if (ln.rincianAbaId != null) return `Pencairan #${ln.rincianAbaId}`
+  if (ln.jangkaWaktuBulan != null && ln.nomorRekening) {
+    return `Penempatan ${ln.nomorRekening}`
+  }
+  if (ln.nomorRekening) return `Buka ${ln.nomorRekening}`
+  if (ln.penutupanRekening) return 'Penutupan'
+  return '-'
+}
+
 export function TransaksiLedgerLokalPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const { tanggalSistem } = useBusinessDay()
   const [histori, setHistori] = useState<TransaksiLedgerLokal[]>([])
   const [leaves, setLeaves] = useState<CoaNode[]>([])
   const [saving, setSaving] = useState(false)
@@ -194,6 +318,9 @@ export function TransaksiLedgerLokalPage() {
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [pending, setPending] = useState<PendingPayload | null>(null)
   const [hints, setHints] = useState<Record<number, LedgerLokalTabunganHint | undefined>>({})
+  const [depositoHints, setDepositoHints] = useState<
+    Record<number, LedgerLokalDepositoHint | undefined>
+  >({})
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
   const limitLedger = user?.limits?.limitLedger ?? null
@@ -204,10 +331,15 @@ export function TransaksiLedgerLokalPage() {
   const sumD = useMemo(() => sumNominal(watchedDebet), [watchedDebet])
   const sumK = useMemo(() => sumNominal(watchedKredit), [watchedKredit])
   const balance = useMemo(() => balanceStatus(sumD, sumK), [sumD, sumK])
+  const pencairanDupIds = useMemo(
+    () => duplicatePencairanIds(watchedKredit),
+    [watchedKredit],
+  )
   const formReady =
     balance.klop &&
-    rowsComplete(watchedDebet, 'D', hints) &&
-    rowsComplete(watchedKredit, 'C', hints)
+    pencairanDupIds.size === 0 &&
+    rowsComplete(watchedDebet, 'D', hints, depositoHints) &&
+    rowsComplete(watchedKredit, 'C', hints, depositoHints)
 
   const leafOptions = useMemo(
     () =>
@@ -243,6 +375,13 @@ export function TransaksiLedgerLokalPage() {
         setHints((prev) => ({ ...prev, [coaId]: undefined }))
         message.error(err instanceof Error ? err.message : 'Gagal memuat hint Tabungan')
       }
+      try {
+        const hint = await fetchLedgerLokalDepositoHint(coaId)
+        setDepositoHints((prev) => ({ ...prev, [coaId]: hint }))
+      } catch (err) {
+        setDepositoHints((prev) => ({ ...prev, [coaId]: undefined }))
+        message.error(err instanceof Error ? err.message : 'Gagal memuat hint Deposito')
+      }
     },
     [message],
   )
@@ -256,7 +395,7 @@ export function TransaksiLedgerLokalPage() {
         message.error(err instanceof Error ? err.message : 'Gagal memuat daftar COA leaf')
       }
     })()
-  }, [])
+  }, [message])
 
   useEffect(() => {
     void reloadHistori()
@@ -273,6 +412,39 @@ export function TransaksiLedgerLokalPage() {
     })
   }, [watchedKredit, hints, form])
 
+  // Default tanggal buka penempatan = tanggal sistem; bersihkan pick pencairan usang.
+  useEffect(() => {
+    const defaultTgl =
+      tanggalSistem && dayjs(tanggalSistem).isValid() ? dayjs(tanggalSistem) : null
+    ;(watchedDebet ?? []).forEach((row, index) => {
+      if (row?.coaId == null) return
+      if (!isPenempatanDeposito(depositoHints[row.coaId], 'D')) return
+      if (row.tanggalBuka == null && defaultTgl != null) {
+        form.setFieldValue(['debet', index, 'tanggalBuka'], defaultTgl)
+      }
+    })
+    ;(watchedKredit ?? []).forEach((row, index) => {
+      if (row?.coaId == null) return
+      const dHint = depositoHints[row.coaId]
+      if (!isPencairanDeposito(dHint, 'C')) {
+        if (row.rincianAbaId != null) {
+          form.setFieldValue(['kredit', index, 'rincianAbaId'], undefined)
+        }
+        return
+      }
+      if (row.rincianAbaId == null) return
+      const opted = findAktifOption(dHint, row.rincianAbaId)
+      if (!opted) {
+        form.setFieldValue(['kredit', index, 'rincianAbaId'], undefined)
+        form.setFieldValue(['kredit', index, 'nominal'], undefined)
+        return
+      }
+      if (typeof row.nominal !== 'number' || money(row.nominal) !== money(opted.nominal)) {
+        form.setFieldValue(['kredit', index, 'nominal'], money(opted.nominal))
+      }
+    })
+  }, [watchedDebet, watchedKredit, depositoHints, tanggalSistem, form])
+
   const resetForm = () => {
     form.setFieldsValue({
       debet: [emptyLine()],
@@ -284,6 +456,7 @@ export function TransaksiLedgerLokalPage() {
     await reloadHistori()
     resetForm()
     setHints({})
+    setDepositoHints({})
   }
 
   const openOtorWindow = async (payload: PendingPayload) => {
@@ -305,7 +478,13 @@ export function TransaksiLedgerLokalPage() {
 
   const onSubmit = async () => {
     const values = await form.validateFields()
-    const lines = toLinesPayload(values, hints)
+    if (duplicatePencairanIds(values.kredit).size > 0) {
+      message.error(
+        'Deposito yang sama tidak boleh dicairkan lebih dari sekali dalam satu jurnal.',
+      )
+      return
+    }
+    const lines = toLinesPayload(values, hints, depositoHints)
     const total = sumNominal(values.debet)
     if (!balance.klop || total <= 0) {
       message.error('Jumlah Debet dan Kredit harus sama dan lebih dari 0')
@@ -349,6 +528,7 @@ export function TransaksiLedgerLokalPage() {
       } else {
         resetForm()
         setHints({})
+        setDepositoHints({})
       }
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
@@ -357,11 +537,39 @@ export function TransaksiLedgerLokalPage() {
     }
   }
 
-  const onCoaChange = (listName: 'debet' | 'kredit', index: number, coaId: number | null) => {
+  const clearDepositoFields = (listName: 'debet' | 'kredit', index: number) => {
     form.setFieldValue([listName, index, 'nomorRekening'], undefined)
     form.setFieldValue([listName, index, 'bungaPa'], undefined)
+    form.setFieldValue([listName, index, 'jangkaWaktuBulan'], undefined)
+    form.setFieldValue([listName, index, 'tanggalBuka'], undefined)
+    form.setFieldValue([listName, index, 'rincianAbaId'], undefined)
     form.setFieldValue([listName, index, 'penutupanRekening'], false)
+  }
+
+  const onCoaChange = (listName: 'debet' | 'kredit', index: number, coaId: number | null) => {
+    clearDepositoFields(listName, index)
+    if (listName === 'kredit') {
+      // Nominal pencairan terkunci ke pilihan lama — reset saat COA berganti.
+      form.setFieldValue([listName, index, 'nominal'], undefined)
+    }
     void loadHint(coaId)
+  }
+
+  const onPencairanPick = (
+    index: number,
+    rincianAbaId: number | null,
+    hint: LedgerLokalDepositoHint | undefined,
+  ) => {
+    if (rincianAbaId == null) {
+      form.setFieldValue(['kredit', index, 'rincianAbaId'], undefined)
+      form.setFieldValue(['kredit', index, 'nominal'], undefined)
+      return
+    }
+    const opted = findAktifOption(hint, rincianAbaId)
+    form.setFieldValue(['kredit', index, 'rincianAbaId'], rincianAbaId)
+    if (opted) {
+      form.setFieldValue(['kredit', index, 'nominal'], money(opted.nominal))
+    }
   }
 
   const renderLineBlock = (name: 'debet' | 'kredit', title: string) => {
@@ -378,8 +586,23 @@ export function TransaksiLedgerLokalPage() {
               {fields.map((field) => {
                 const row = watched?.[field.name]
                 const hint = row?.coaId != null ? hints[row.coaId] : undefined
-                const showOpen = isPembukaan(hint, side)
-                const showClose = canShowPenutupan(hint, side, row?.nominal)
+                const dHint = row?.coaId != null ? depositoHints[row.coaId] : undefined
+                const showOpen = isPembukaan(hint, side) && !dHint?.leafUnderDeposito
+                const showClose =
+                  canShowPenutupan(hint, side, row?.nominal) && !dHint?.leafUnderDeposito
+                const showPenempatan = isPenempatanDeposito(dHint, side)
+                const showPencairan = isPencairanDeposito(dHint, side)
+                const selectedAktif = findAktifOption(dHint, row?.rincianAbaId)
+                const pencairanOptions = (dHint?.aktif ?? []).map((a) => {
+                  const takenElsewhere = (watchedKredit ?? []).some(
+                    (other, oi) => oi !== field.name && other?.rincianAbaId === a.id,
+                  )
+                  return {
+                    value: a.id,
+                    label: `${a.nomorRekening} — ${formatRp(a.nominal)}`,
+                    disabled: takenElsewhere,
+                  }
+                })
                 return (
                   <div key={field.key} style={{ marginBottom: 12 }}>
                     <div
@@ -419,6 +642,7 @@ export function TransaksiLedgerLokalPage() {
                           step={1000}
                           precision={2}
                           placeholder="Nominal"
+                          disabled={showPencairan && row?.rincianAbaId != null}
                         />
                       </Form.Item>
                       <Form.Item
@@ -519,6 +743,196 @@ export function TransaksiLedgerLokalPage() {
                         </Form.Item>
                       </div>
                     )}
+
+                    {showPenempatan && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          padding: '8px 12px',
+                          background: 'rgba(82, 196, 26, 0.08)',
+                          borderRadius: 6,
+                        }}
+                      >
+                        <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                          Penempatan Deposito
+                        </Text>
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: 8,
+                            alignItems: 'flex-start',
+                          }}
+                        >
+                          <Form.Item
+                            {...field}
+                            name={[field.name, 'nomorRekening']}
+                            rules={[
+                              {
+                                required: true,
+                                message: 'Nomor rekening wajib diisi (Penempatan Deposito)',
+                              },
+                              {
+                                validator: async (_, v: string | undefined) => {
+                                  if (v != null && String(v).trim().length === 0) {
+                                    throw new Error(
+                                      'Nomor rekening wajib diisi (Penempatan Deposito)',
+                                    )
+                                  }
+                                },
+                              },
+                            ]}
+                            style={{ marginBottom: 0, flex: '1 1 180px', minWidth: 150 }}
+                          >
+                            <Input placeholder="Nomor rekening deposito" maxLength={64} />
+                          </Form.Item>
+                          <Form.Item
+                            {...field}
+                            name={[field.name, 'bungaPa']}
+                            rules={[
+                              {
+                                required: true,
+                                message: 'Bunga (% p.a.) wajib diisi (Penempatan Deposito)',
+                              },
+                            ]}
+                            style={{ marginBottom: 0, width: 150 }}
+                          >
+                            <InputNumber
+                              style={{ width: '100%' }}
+                              min={0}
+                              step={0.01}
+                              precision={4}
+                              placeholder="Bunga % p.a."
+                              addonAfter="% p.a."
+                            />
+                          </Form.Item>
+                          <Form.Item
+                            {...field}
+                            name={[field.name, 'jangkaWaktuBulan']}
+                            rules={[
+                              {
+                                required: true,
+                                message:
+                                  'Jangka waktu (bulan) wajib diisi minimal 1 (Penempatan Deposito)',
+                              },
+                              {
+                                type: 'number',
+                                min: 1,
+                                message:
+                                  'Jangka waktu (bulan) wajib diisi minimal 1 (Penempatan Deposito)',
+                              },
+                            ]}
+                            style={{ marginBottom: 0, width: 150 }}
+                          >
+                            <InputNumber
+                              style={{ width: '100%' }}
+                              min={1}
+                              step={1}
+                              precision={0}
+                              placeholder="Jangka (bln)"
+                              addonAfter="bln"
+                            />
+                          </Form.Item>
+                          <Form.Item
+                            {...field}
+                            name={[field.name, 'tanggalBuka']}
+                            rules={[
+                              {
+                                required: true,
+                                message: 'Tanggal buka wajib diisi (Penempatan Deposito)',
+                              },
+                            ]}
+                            style={{ marginBottom: 0, width: 170 }}
+                          >
+                            <DatePicker
+                              style={{ width: '100%' }}
+                              format="DD/MM/YYYY"
+                              placeholder="Tanggal buka"
+                              allowClear={false}
+                            />
+                          </Form.Item>
+                        </div>
+                        <Text type="secondary" style={{ display: 'block', marginTop: 6 }}>
+                          Jatuh tempo (otomatis):{' '}
+                          {computeJatuhTempoPreview(row?.tanggalBuka, row?.jangkaWaktuBulan)}
+                        </Text>
+                      </div>
+                    )}
+
+                    {showPencairan && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          padding: '8px 12px',
+                          background: 'rgba(250, 173, 20, 0.1)',
+                          borderRadius: 6,
+                        }}
+                      >
+                        <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                          Pencairan Deposito
+                        </Text>
+                        <Form.Item
+                          {...field}
+                          name={[field.name, 'rincianAbaId']}
+                          rules={[
+                            {
+                              required: true,
+                              message: 'Deposito aktif wajib dipilih (Pencairan Deposito)',
+                            },
+                            {
+                              validator: async (_, v: number | undefined) => {
+                                if (v == null) return
+                                const usedElsewhere = (watchedKredit ?? []).some(
+                                  (other, oi) =>
+                                    oi !== field.name && other?.rincianAbaId === v,
+                                )
+                                if (usedElsewhere) {
+                                  throw new Error(
+                                    'Deposito yang sama tidak boleh dicairkan lebih dari sekali dalam satu jurnal.',
+                                  )
+                                }
+                              },
+                            },
+                          ]}
+                          style={{ marginBottom: selectedAktif ? 8 : 0, maxWidth: 420 }}
+                        >
+                          <Select
+                            showSearch
+                            optionFilterProp="label"
+                            allowClear
+                            placeholder={
+                              (dHint?.aktif?.length ?? 0) === 0
+                                ? 'Tidak ada Deposito AKTIF pada leaf ini'
+                                : 'Pilih nomor rekening Deposito AKTIF'
+                            }
+                            options={pencairanOptions}
+                            disabled={(dHint?.aktif?.length ?? 0) === 0}
+                            onChange={(v) =>
+                              onPencairanPick(
+                                field.name,
+                                typeof v === 'number' ? v : null,
+                                dHint,
+                              )
+                            }
+                          />
+                        </Form.Item>
+                        {selectedAktif && (
+                          <div style={{ fontSize: 13, lineHeight: 1.6 }}>
+                            <div>No Rek: {selectedAktif.nomorRekening}</div>
+                            <div>Nominal: {formatRp(selectedAktif.nominal)}</div>
+                            <div>Bunga: {selectedAktif.bungaPa} % p.a.</div>
+                            <div>Jangka waktu: {selectedAktif.jangkaWaktuBulan} bln</div>
+                            <div>Tgl buka: {formatDateId(selectedAktif.tanggalBuka)}</div>
+                            <div>
+                              Jatuh tempo: {formatDateId(selectedAktif.tanggalJatuhTempo)}
+                            </div>
+                            <Text type="secondary">
+                              Nominal Kredit terkunci ke nominal penempatan.
+                            </Text>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )
               })}
@@ -583,6 +997,11 @@ export function TransaksiLedgerLokalPage() {
           <Text type={balance.klop ? 'success' : 'warning'} strong>
             {balance.label}
           </Text>
+          {pencairanDupIds.size > 0 && (
+            <Text type="danger">
+              Deposito yang sama tidak boleh dicairkan lebih dari sekali dalam satu jurnal.
+            </Text>
+          )}
         </Space>
 
         <Button
@@ -691,16 +1110,8 @@ export function TransaksiLedgerLokalPage() {
               {
                 title: 'ABA',
                 key: 'aba',
-                width: 140,
-                render: (_: unknown, ln: LedgerLokalLinePayload) => {
-                  if (ln.nomorRekening) {
-                    return `Buka ${ln.nomorRekening}`
-                  }
-                  if (ln.penutupanRekening) {
-                    return 'Penutupan'
-                  }
-                  return '-'
-                },
+                width: 160,
+                render: (_: unknown, ln: LedgerLokalLinePayload) => abaMarker(ln),
               },
             ]}
           />

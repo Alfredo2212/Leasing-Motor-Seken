@@ -636,6 +636,24 @@ export type LedgerLokalTabunganHint = {
   saldo: number
 }
 
+export type LedgerLokalDepositoAktifOption = {
+  id: number
+  nomorRekening: string
+  nominal: number
+  bungaPa: number
+  jangkaWaktuBulan: number
+  tanggalBuka: string
+  tanggalJatuhTempo: string
+}
+
+export type LedgerLokalDepositoHint = {
+  coaId: number
+  leafUnderDeposito: boolean
+  aktifCount: number
+  saldo: number
+  aktif: LedgerLokalDepositoAktifOption[]
+}
+
 export type LedgerLokalLinePayload = {
   side: 'D' | 'C'
   coaId: number
@@ -662,6 +680,19 @@ export async function fetchLedgerLokalTabunganHint(
     throw new Error((body.message as string) ?? 'Gagal memuat hint Tabungan')
   }
   return body as unknown as LedgerLokalTabunganHint
+}
+
+export async function fetchLedgerLokalDepositoHint(
+  coaId: number,
+): Promise<LedgerLokalDepositoHint> {
+  const response = await fetch(`/api/transaksi/ledger-lokal/deposito-hint/${coaId}`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat hint Deposito')
+  }
+  return body as unknown as LedgerLokalDepositoHint
 }
 
 export async function createLedgerLokal(payload: {
