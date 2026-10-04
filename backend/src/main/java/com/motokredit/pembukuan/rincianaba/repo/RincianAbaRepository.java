@@ -18,6 +18,9 @@ public interface RincianAbaRepository extends JpaRepository<RincianAba, Long> {
 
   boolean existsByJenisAndCoaIdAndNomorRekening(String jenis, Long coaId, String nomorRekening);
 
+  boolean existsByJenisAndCoaIdAndNomorRekeningAndIdNot(
+      String jenis, Long coaId, String nomorRekening, Long id);
+
   Optional<RincianAba> findByIdAndJenisAndCoaIdAndStatus(
       Long id, String jenis, Long coaId, String status);
 

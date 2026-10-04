@@ -5,6 +5,7 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
+import com.motokredit.transaksi.web.dto.LedgerLokalDepositoHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalTabunganHintResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalResponse;
@@ -47,6 +48,14 @@ public class TransaksiLedgerLokalController {
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long coaId) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
     return ResponseEntity.ok(tellerLedgerLokalService.tabunganHint(coaId));
+  }
+
+  /** Hint UI penempatan/pencairan Rincian ABA Deposito untuk satu leaf COA. */
+  @GetMapping("/deposito-hint/{coaId}")
+  public ResponseEntity<LedgerLokalDepositoHintResponse> depositoHint(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long coaId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
+    return ResponseEntity.ok(tellerLedgerLokalService.depositoHint(coaId));
   }
 
   @PostMapping

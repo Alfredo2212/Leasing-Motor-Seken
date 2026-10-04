@@ -12,6 +12,10 @@ public record RincianAbaRowResponse(
     BigDecimal nominal,
     BigDecimal bungaPa,
     LocalDate tanggalBuka,
+    /** Tenor bulan — terisi untuk DEPOSITO; null untuk Tabungan/Giro. */
+    Integer jangkaWaktuBulan,
+    /** Jatuh tempo = tanggalBuka + jangkaWaktuBulan; null jika bukan Deposito. */
+    LocalDate tanggalJatuhTempo,
     String keteranganSistem,
     String keteranganUser,
     String status,

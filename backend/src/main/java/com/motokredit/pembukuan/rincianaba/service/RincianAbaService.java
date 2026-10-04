@@ -14,10 +14,14 @@ import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaJenis;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaStatus;
 import com.motokredit.pembukuan.rincianaba.repo.RincianAbaRepository;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoAktifOptionResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoLeafResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoTreeResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaRowResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaTabunganLeafResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaTabunganTreeResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.UpdateRincianAbaBungaRequest;
+import com.motokredit.pembukuan.rincianaba.web.dto.UpdateRincianAbaDepositoRequest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -53,6 +57,10 @@ public class RincianAbaService {
       "Deposito aktif tidak ditemukan untuk COA ini.";
   public static final String MSG_DEPOSITO_BUKAN_LEAF =
       "Deposito tidak berada pada COA leaf yang dimaksud.";
+  public static final String MSG_DEPOSITO_EDIT_NONAKTIF =
+      "Deposito nonaktif tidak dapat diubah.";
+  public static final String MSG_DEPOSITO_EDIT_BUKAN_JENIS =
+      "Edit Deposito hanya untuk jenis Deposito.";
 
   public static final String KET_SISTEM_PENEMPATAN_DEPOSITO = "Penempatan Deposito";
   public static final String KET_SISTEM_PENCAIRAN_DEPOSITO = "Pencairan Deposito";
@@ -124,6 +132,113 @@ public class RincianAbaService {
               leaf.id(), leaf.kode(), leaf.nama(), saldo.saldo(), balance, rows));
     }
     return new RincianAbaTabunganTreeResponse(parentId, parentLabel, true, out);
+  }
+
+  /**
+   * Tree Deposito: semua leaf di bawah induk global Deposito + baris penempatan (boleh kosong) +
+   * saldo COA + flag balance (sum nominal AKTIF vs saldo).
+   */
+  @Transactional(readOnly = true)
+  public RincianAbaDepositoTreeResponse listDepositoTree() {
+    MasterTransaksiGlobal global = requireGlobal();
+    Long parentId = global.getNonTunaiDepositoCoaId();
+    if (parentId == null) {
+      return new RincianAbaDepositoTreeResponse(null, null, false, List.of());
+    }
+    String parentLabel = labelOf(parentId);
+    List<CoaNodeResponse> leaves = coaService.listDescendantLeavesForTransaksi(parentId);
+    if (leaves.isEmpty()) {
+      return new RincianAbaDepositoTreeResponse(parentId, parentLabel, true, List.of());
+    }
+
+    Set<Long> leafIds = leaves.stream().map(CoaNodeResponse::id).collect(Collectors.toSet());
+    Map<Long, List<RincianAba>> rowsByCoa = new LinkedHashMap<>();
+    for (RincianAba row :
+        repository.findByJenisAndCoaIdInOrderByTanggalBukaDescIdDesc(
+            RincianAbaJenis.DEPOSITO, leafIds)) {
+      rowsByCoa.computeIfAbsent(row.getCoaId(), k -> new ArrayList<>()).add(row);
+    }
+
+    List<RincianAbaDepositoLeafResponse> out = new ArrayList<>(leaves.size());
+    for (CoaNodeResponse leaf : leaves) {
+      KasTellerSaldoResponse saldo = masterTransaksiService.getCoaLeafSaldo(leaf.id());
+      List<RincianAba> leafRows = rowsByCoa.getOrDefault(leaf.id(), List.of());
+      List<RincianAbaRowResponse> rows = leafRows.stream().map(this::toRow).toList();
+      BigDecimal sumAktif =
+          leafRows.stream()
+              .filter(RincianAba::isAktif)
+              .map(r -> r.getNominal() == null ? BigDecimal.ZERO : r.getNominal())
+              .reduce(BigDecimal.ZERO, BigDecimal::add);
+      boolean balance = sumAktif.compareTo(saldo.saldo()) == 0;
+      out.add(
+          new RincianAbaDepositoLeafResponse(
+              leaf.id(), leaf.kode(), leaf.nama(), saldo.saldo(), balance, rows));
+    }
+    return new RincianAbaDepositoTreeResponse(parentId, parentLabel, true, out);
+  }
+
+  /** Opsi pencairan: penempatan Deposito AKTIF pada satu leaf COA. */
+  @Transactional(readOnly = true)
+  public List<RincianAbaDepositoAktifOptionResponse> listDepositoAktifOptions(Long coaId) {
+    if (coaId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA wajib dipilih.");
+    }
+    coaService.requireLeafForTransaksi(coaId, "Deposito");
+    return listAktifByCoa(coaId).stream().map(this::toAktifOption).toList();
+  }
+
+  /** Edit publik Deposito AKTIF — norek, bunga, jangka, tgl buka; jatuh tempo dihitung ulang. */
+  @Transactional
+  public RincianAbaRowResponse updateDeposito(
+      Long id, UpdateRincianAbaDepositoRequest request, Long actorUserId) {
+    RincianAba row =
+        repository
+            .findById(id)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Rincian ABA tidak ditemukan."));
+    if (!RincianAbaJenis.DEPOSITO.equals(row.getJenis())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_EDIT_BUKAN_JENIS);
+    }
+    if (!row.isAktif()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_EDIT_NONAKTIF);
+    }
+    if (request == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Data Deposito wajib diisi.");
+    }
+
+    String norek = request.nomorRekening() == null ? "" : request.nomorRekening().trim();
+    if (norek.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nomor rekening wajib diisi.");
+    }
+    if (norek.length() > 64) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nomor rekening maksimal 64 karakter.");
+    }
+    assertNomorRekeningUniqueInLeaf(row.getCoaId(), norek, row.getId());
+
+    BigDecimal bunga = request.bungaPa();
+    if (bunga == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga wajib diisi.");
+    }
+    if (bunga.compareTo(BigDecimal.ZERO) < 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga tidak boleh negatif.");
+    }
+    Integer jangka = request.jangkaWaktuBulan();
+    if (jangka == null || jangka < 1) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Jangka waktu minimal 1 bulan.");
+    }
+    LocalDate tanggalBuka = request.tanggalBuka();
+    if (tanggalBuka == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Tanggal buka wajib diisi.");
+    }
+
+    row.setNomorRekening(norek);
+    row.setBungaPa(bunga);
+    row.setJangkaWaktuBulan(jangka);
+    row.setTanggalBuka(tanggalBuka);
+    row.setTanggalJatuhTempo(computeTanggalJatuhTempo(tanggalBuka, jangka));
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    return toRow(repository.save(row));
   }
 
   /** Edit publik — hanya bunga (% p.a.). */
@@ -288,12 +403,22 @@ public class RincianAbaService {
 
   @Transactional(readOnly = true)
   public void assertNomorRekeningUniqueInLeaf(Long coaId, String nomorRekening) {
+    assertNomorRekeningUniqueInLeaf(coaId, nomorRekening, null);
+  }
+
+  @Transactional(readOnly = true)
+  public void assertNomorRekeningUniqueInLeaf(Long coaId, String nomorRekening, Long excludeId) {
     String norek = nomorRekening == null ? "" : nomorRekening.trim();
     if (coaId == null || norek.isBlank()) {
       return;
     }
-    if (repository.existsByJenisAndCoaIdAndNomorRekening(
-        RincianAbaJenis.DEPOSITO, coaId, norek)) {
+    boolean dup =
+        excludeId == null
+            ? repository.existsByJenisAndCoaIdAndNomorRekening(
+                RincianAbaJenis.DEPOSITO, coaId, norek)
+            : repository.existsByJenisAndCoaIdAndNomorRekeningAndIdNot(
+                RincianAbaJenis.DEPOSITO, coaId, norek, excludeId);
+    if (dup) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_NOREK_DUPLIKAT);
     }
   }
@@ -457,6 +582,8 @@ public class RincianAbaService {
         row.getNominal(),
         row.getBungaPa(),
         row.getTanggalBuka(),
+        row.getJangkaWaktuBulan(),
+        row.getTanggalJatuhTempo(),
         row.getKeteranganSistem(),
         row.getKeteranganUser(),
         row.getStatus(),
@@ -464,6 +591,17 @@ public class RincianAbaService {
         row.getSourceTxnId(),
         row.getCreatedAt(),
         row.getUpdatedAt());
+  }
+
+  private RincianAbaDepositoAktifOptionResponse toAktifOption(RincianAba row) {
+    return new RincianAbaDepositoAktifOptionResponse(
+        row.getId(),
+        row.getNomorRekening(),
+        row.getNominal(),
+        row.getBungaPa(),
+        row.getJangkaWaktuBulan(),
+        row.getTanggalBuka(),
+        row.getTanggalJatuhTempo());
   }
 
   private static String buildKetSistemBuka(String norek) {

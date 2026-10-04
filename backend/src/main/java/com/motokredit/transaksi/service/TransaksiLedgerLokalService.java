@@ -34,6 +34,7 @@ import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
 import com.motokredit.transaksi.web.dto.LedgerLokalLineRequest;
+import com.motokredit.transaksi.web.dto.LedgerLokalDepositoHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalTabunganHintResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalLineResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
@@ -120,6 +121,33 @@ public class TransaksiLedgerLokalService {
     boolean hasAktif = under && rincianAbaService.hasAktif(coaId);
     BigDecimal saldo = masterTransaksiService.getCoaLeafSaldo(coaId).saldo();
     return new LedgerLokalTabunganHintResponse(coaId, under, hasAktif, saldo);
+  }
+
+  /** Hint UI: leaf di bawah Deposito? jumlah/list AKTIF? saldo COA saat ini. */
+  @Transactional(readOnly = true)
+  public LedgerLokalDepositoHintResponse depositoHint(Long coaId) {
+    if (coaId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA wajib dipilih.");
+    }
+    coaService.requireLeafForTransaksi(coaId, "COA");
+    boolean under = rincianAbaService.isLeafUnderDeposito(coaId);
+    List<LedgerLokalDepositoHintResponse.AktifOption> aktif =
+        under
+            ? rincianAbaService.listAktifByCoa(coaId).stream()
+                .map(
+                    r ->
+                        new LedgerLokalDepositoHintResponse.AktifOption(
+                            r.getId(),
+                            r.getNomorRekening(),
+                            r.getNominal(),
+                            r.getBungaPa(),
+                            r.getJangkaWaktuBulan(),
+                            r.getTanggalBuka(),
+                            r.getTanggalJatuhTempo()))
+                .toList()
+            : List.of();
+    BigDecimal saldo = masterTransaksiService.getCoaLeafSaldo(coaId).saldo();
+    return new LedgerLokalDepositoHintResponse(coaId, under, aktif.size(), saldo, aktif);
   }
 
   @Transactional(readOnly = true)
