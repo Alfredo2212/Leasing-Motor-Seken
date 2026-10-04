@@ -5,6 +5,7 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
+import com.motokredit.transaksi.web.dto.LedgerLokalDemandHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalDepositoHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalTabunganHintResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
@@ -42,7 +43,20 @@ public class TransaksiLedgerLokalController {
         tellerLedgerLokalService.listHistori(principal.getUser().getId()));
   }
 
-  /** Hint UI buka/tutup Rincian ABA Tabungan untuk satu leaf COA. */
+  /**
+   * Hint UI buka/tutup demand-deposit (Tabungan | Giro) untuk satu leaf COA.
+   *
+   * <p>Choice: one generic {@code /demand-hint} (jenis + flags) shared by Tabungan & Giro;
+   * {@code /tabungan-hint} kept as thin FE-compat wrapper over the same helper.
+   */
+  @GetMapping("/demand-hint/{coaId}")
+  public ResponseEntity<LedgerLokalDemandHintResponse> demandHint(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long coaId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
+    return ResponseEntity.ok(tellerLedgerLokalService.demandHint(coaId));
+  }
+
+  /** FE-compat: hint Tabungan (wrapper {@link #demandHint}). */
   @GetMapping("/tabungan-hint/{coaId}")
   public ResponseEntity<LedgerLokalTabunganHintResponse> tabunganHint(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long coaId) {

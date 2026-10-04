@@ -455,6 +455,24 @@ public class RincianAbaService {
     return isLeafUnderDemand(leafId, RincianAbaJenis.GIRO);
   }
 
+  /**
+   * Resolve jenis demand-deposit untuk leaf (TABUNGAN | GIRO), atau null jika di luar keduanya.
+   * Mutual exclusive via master no-overlap. shared by Tabungan & Giro.
+   */
+  @Transactional(readOnly = true)
+  public String resolveDemandJenis(Long leafId) {
+    if (leafId == null) {
+      return null;
+    }
+    if (isLeafUnderTabungan(leafId)) {
+      return RincianAbaJenis.TABUNGAN;
+    }
+    if (isLeafUnderGiro(leafId)) {
+      return RincianAbaJenis.GIRO;
+    }
+    return null;
+  }
+
   /** Leaf di bawah induk Non Tunai untuk jenis demand-deposit. shared by Tabungan & Giro. */
   @Transactional(readOnly = true)
   public boolean isLeafUnderDemand(Long leafId, String jenis) {
@@ -742,9 +760,14 @@ public class RincianAbaService {
     return global.getNonTunaiTabunganCoaId();
   }
 
+  /** Label Bahasa Indonesia untuk jenis demand-deposit. shared by Tabungan & Giro. */
+  public static String demandJenisLabel(String jenis) {
+    return RincianAbaJenis.GIRO.equals(jenis) ? "Giro" : "Tabungan";
+  }
+
   /** shared by Tabungan & Giro */
   private static String demandLabel(String jenis) {
-    return RincianAbaJenis.GIRO.equals(jenis) ? "Giro" : "Tabungan";
+    return demandJenisLabel(jenis);
   }
 
   /** shared by Tabungan & Giro */

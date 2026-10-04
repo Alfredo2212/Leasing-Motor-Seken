@@ -301,7 +301,11 @@ public class JurnalService {
       String keteranganSistem,
       String keteranganUser) {}
 
-  /** Sinkron nominal Rincian ABA Tabungan AKTIF ke saldo COA setelah GL berubah. */
+  /**
+   * Sinkron nominal Rincian ABA demand-deposit AKTIF (Tabungan | Giro) ke saldo COA setelah GL
+   * berubah. Deposito tidak disentuh ({@code syncNominalFromCoaSaldo} no-op untuk DEPOSITO).
+   * shared by Tabungan & Giro.
+   */
   private void syncRincianAbaNominal(Set<Long> coaIds) {
     if (coaIds == null || coaIds.isEmpty()) {
       return;
