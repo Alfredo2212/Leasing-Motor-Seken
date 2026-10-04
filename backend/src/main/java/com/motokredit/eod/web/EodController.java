@@ -9,6 +9,7 @@ import com.motokredit.eod.web.dto.EodMutationResponse;
 import com.motokredit.eod.web.dto.EodStatusResponse;
 import com.motokredit.eod.web.dto.RunEodRequest;
 import com.motokredit.eod.web.dto.SystemDayStatusResponse;
+import java.time.Instant;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,7 +36,8 @@ public class EodController {
   }
 
   /**
-   * Ringkas tanggal + status hari — tanpa menu EOD (untuk banner AppShell & gate UI transaksi).
+   * Ringkas tanggal + status hari + jam server — tanpa menu EOD (banner AppShell, jam top bar,
+   * gate UI transaksi).
    */
   @GetMapping("/day-status")
   public ResponseEntity<SystemDayStatusResponse> dayStatus(
@@ -44,7 +46,8 @@ public class EodController {
       return ResponseEntity.status(401).build();
     }
     SystemDateService.DaySnapshot snap = systemDateService.snapshot();
-    return ResponseEntity.ok(new SystemDayStatusResponse(snap.tanggalSistem(), snap.dayStatus()));
+    return ResponseEntity.ok(
+        new SystemDayStatusResponse(snap.tanggalSistem(), snap.dayStatus(), Instant.now()));
   }
 
   @GetMapping("/status")

@@ -293,8 +293,9 @@
 }
 
 .search {
-  flex: 1;
-  max-width: 520px;
+  flex: 0 1 280px;
+  min-width: 120px;
+  max-width: 420px;
 }
 
 .search :global(.ant-input-affix-wrapper) {
@@ -441,8 +442,14 @@
     display: none;
   }
 
+  .headerLeft {
+    gap: 8px;
+  }
+
   .search {
-    max-width: none;
+    flex: 0 1 140px;
+    min-width: 96px;
+    max-width: 180px;
   }
 
   .footer {

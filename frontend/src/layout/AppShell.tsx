@@ -30,6 +30,7 @@ import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub
 import { useAuth } from '../auth/AuthContext'
 import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
 import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
+import { SystemDateClock } from '../businessDay/SystemDateClock'
 import { BrandMark } from '../components/BrandMark'
 import { OtorisasiAssigneePopup } from '../components/otorisasi/OtorisasiAssigneePopup'
 import styles from './AppShell.module.css'
@@ -668,6 +669,7 @@ function AppShellInner() {
               placeholder="Cari debitur, nomor aplikasi, nomor kontrak, atau menu..."
               onPressEnter={() => onStub('Pencarian')}
             />
+            <SystemDateClock />
           </div>
 
           <div className={styles.headerRight}>

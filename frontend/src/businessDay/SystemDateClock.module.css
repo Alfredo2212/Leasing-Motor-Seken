@@ -1,0 +1,34 @@
+.clock {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--mk-text, #1f2937);
+  white-space: normal;
+  overflow: hidden;
+}
+
+.label {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--mk-text-secondary, #6b7280);
+  letter-spacing: 0.01em;
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.flash {
+  color: #dc2626;
+  transition: color 0.15s ease;
+}

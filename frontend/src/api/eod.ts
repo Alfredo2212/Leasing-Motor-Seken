@@ -21,6 +21,8 @@ export type NeracaCheck = {
 export type SystemDayStatus = {
   tanggalSistem: string
   dayStatus: 'OPEN' | 'CLOSED' | string
+  /** Jam wall-clock server (ISO Instant UTC) untuk sync jam di top bar. */
+  serverNow?: string
 }
 
 export type EodStatus = {
