@@ -65,7 +65,7 @@ export function sumAktifNominal(rows: RincianAbaRow[]): number {
     .reduce((acc, r) => acc + Number(r.nominal ?? 0), 0)
 }
 
-/** Label Balance selaras UI Tabungan: Balance! / (selisih id-ID) / — */
+/** Label Balance demand-deposit — shared by Tabungan & Giro: Balance! / (selisih id-ID) / — */
 export function formatBalanceLabel(leaf: RincianAbaTabunganLeaf): string {
   const aktif = aktifRow(leaf)
   if (!aktif) return '—'
@@ -108,12 +108,13 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function exportFilename(jenis: 'tabungan' | 'deposito', ext: 'xlsx' | 'pdf'): string {
+function exportFilename(jenis: 'tabungan' | 'giro' | 'deposito', ext: 'xlsx' | 'pdf'): string {
   const stamp = safeFilenamePart(new Date().toISOString().slice(0, 10), 'export')
   return `rincian-aba-${jenis}-${stamp}.${ext}`
 }
 
-const HEADERS_TABUNGAN = [
+/** Header kolom demand-deposit — shared by Tabungan & Giro. */
+const HEADERS_DEMAND = [
   'No.',
   'COA Kode',
   'COA Nama',
@@ -145,8 +146,8 @@ const HEADERS_DEPOSITO = [
   'Status',
 ] as const
 
-/** Flatten leaf terfilter → baris export (satu baris per rekening). */
-export function buildRincianAbaTabunganExportRows(
+/** Flatten leaf terfilter → baris export (satu baris per rekening). shared by Tabungan & Giro. */
+export function buildRincianAbaDemandExportRows(
   leaves: RincianAbaTabunganLeaf[],
 ): RincianAbaExportRow[] {
   const out: RincianAbaExportRow[] = []
@@ -169,6 +170,20 @@ export function buildRincianAbaTabunganExportRows(
     }
   }
   return out
+}
+
+/** Alias Tabungan — shared by Tabungan & Giro via {@link buildRincianAbaDemandExportRows}. */
+export function buildRincianAbaTabunganExportRows(
+  leaves: RincianAbaTabunganLeaf[],
+): RincianAbaExportRow[] {
+  return buildRincianAbaDemandExportRows(leaves)
+}
+
+/** Alias Giro — shared by Tabungan & Giro via {@link buildRincianAbaDemandExportRows}. */
+export function buildRincianAbaGiroExportRows(
+  leaves: RincianAbaTabunganLeaf[],
+): RincianAbaExportRow[] {
+  return buildRincianAbaDemandExportRows(leaves)
 }
 
 export function buildRincianAbaDepositoExportRows(
@@ -201,7 +216,8 @@ export function buildRincianAbaDepositoExportRows(
   return out
 }
 
-function excelBodyRowTabungan(r: RincianAbaExportRow, index: number): (string | number)[] {
+/** Excel body row demand-deposit — shared by Tabungan & Giro. */
+function excelBodyRowDemand(r: RincianAbaExportRow, index: number): (string | number)[] {
   return [
     index + 1,
     r.coaKode,
@@ -237,7 +253,8 @@ function excelBodyRowDeposito(r: RincianAbaDepositoExportRow, index: number): (s
   ]
 }
 
-function pdfBodyRowTabungan(r: RincianAbaExportRow, index: number): string[] {
+/** PDF body row demand-deposit — shared by Tabungan & Giro. */
+function pdfBodyRowDemand(r: RincianAbaExportRow, index: number): string[] {
   return [
     String(index + 1),
     r.coaKode || '—',
@@ -282,39 +299,47 @@ function filterSummary(filters: RincianAbaExportFilters): string {
   ].join(' · ')
 }
 
-export function exportRincianAbaTabunganExcel(
+type DemandExportJenis = 'tabungan' | 'giro'
+
+/** Excel demand-deposit — shared by Tabungan & Giro. */
+function exportRincianAbaDemandExcel(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaExportFilters,
+  jenis: DemandExportJenis,
+  jenisLabel: string,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
-  const rows = buildRincianAbaTabunganExportRows(leaves)
+  const rows = buildRincianAbaDemandExportRows(leaves)
   const sheet = XLSX.utils.aoa_to_sheet([
-    ['Rincian ABA — Tabungan'],
+    [`Rincian ABA — ${jenisLabel}`],
     [`Induk: ${meta?.parentLabel?.trim() || '—'}`],
     [filterSummary(filters)],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah baris: ${rows.length}`],
     [],
-    [...HEADERS_TABUNGAN],
-    ...rows.map((r, i) => excelBodyRowTabungan(r, i)),
+    [...HEADERS_DEMAND],
+    ...rows.map((r, i) => excelBodyRowDemand(r, i)),
     ...(rows.length === 0 ? [['', 'Tidak ada data sesuai filter.']] : []),
   ])
   const book = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(book, sheet, 'Tabungan')
-  XLSX.writeFile(book, filename ?? exportFilename('tabungan', 'xlsx'))
+  XLSX.utils.book_append_sheet(book, sheet, jenisLabel)
+  XLSX.writeFile(book, filename ?? exportFilename(jenis, 'xlsx'))
 }
 
-export function exportRincianAbaTabunganPdf(
+/** PDF demand-deposit — shared by Tabungan & Giro. */
+function exportRincianAbaDemandPdf(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaExportFilters,
+  jenis: DemandExportJenis,
+  jenisLabel: string,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
-  const rows = buildRincianAbaTabunganExportRows(leaves)
+  const rows = buildRincianAbaDemandExportRows(leaves)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   doc.setFontSize(14)
-  doc.text('Rincian ABA — Tabungan', 40, 36)
+  doc.text(`Rincian ABA — ${jenisLabel}`, 40, 36)
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, 52)
@@ -327,8 +352,8 @@ export function exportRincianAbaTabunganPdf(
 
   autoTable(doc, {
     startY: 78,
-    head: [[...HEADERS_TABUNGAN]],
-    body: rows.map((r, i) => pdfBodyRowTabungan(r, i)),
+    head: [[...HEADERS_DEMAND]],
+    body: rows.map((r, i) => pdfBodyRowDemand(r, i)),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
@@ -349,7 +374,43 @@ export function exportRincianAbaTabunganPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? exportFilename('tabungan', 'pdf'))
+  doc.save(filename ?? exportFilename(jenis, 'pdf'))
+}
+
+export function exportRincianAbaTabunganExcel(
+  leaves: RincianAbaTabunganLeaf[],
+  filters: RincianAbaExportFilters,
+  meta?: { parentLabel?: string | null },
+  filename?: string,
+) {
+  exportRincianAbaDemandExcel(leaves, filters, 'tabungan', 'Tabungan', meta, filename)
+}
+
+export function exportRincianAbaTabunganPdf(
+  leaves: RincianAbaTabunganLeaf[],
+  filters: RincianAbaExportFilters,
+  meta?: { parentLabel?: string | null },
+  filename?: string,
+) {
+  exportRincianAbaDemandPdf(leaves, filters, 'tabungan', 'Tabungan', meta, filename)
+}
+
+export function exportRincianAbaGiroExcel(
+  leaves: RincianAbaTabunganLeaf[],
+  filters: RincianAbaExportFilters,
+  meta?: { parentLabel?: string | null },
+  filename?: string,
+) {
+  exportRincianAbaDemandExcel(leaves, filters, 'giro', 'Giro', meta, filename)
+}
+
+export function exportRincianAbaGiroPdf(
+  leaves: RincianAbaTabunganLeaf[],
+  filters: RincianAbaExportFilters,
+  meta?: { parentLabel?: string | null },
+  filename?: string,
+) {
+  exportRincianAbaDemandPdf(leaves, filters, 'giro', 'Giro', meta, filename)
 }
 
 export function exportRincianAbaDepositoExcel(

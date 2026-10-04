@@ -24,22 +24,25 @@ import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
 import {
   fetchRincianAbaDeposito,
+  fetchRincianAbaGiro,
   fetchRincianAbaTabungan,
   updateRincianAbaBunga,
   updateRincianAbaDeposito,
   type RincianAbaDepositoLeaf,
   type RincianAbaDepositoTree,
+  type RincianAbaDemandLeaf,
+  type RincianAbaDemandTree,
   type RincianAbaRow,
-  type RincianAbaTabunganLeaf,
-  type RincianAbaTabunganTree,
 } from '../../api/rincianAba'
 import { renderClampedText } from '../../components/table/ClampedText'
 import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import {
+  buildRincianAbaDemandExportRows,
   buildRincianAbaDepositoExportRows,
-  buildRincianAbaTabunganExportRows,
   exportRincianAbaDepositoExcel,
   exportRincianAbaDepositoPdf,
+  exportRincianAbaGiroExcel,
+  exportRincianAbaGiroPdf,
   exportRincianAbaTabunganExcel,
   exportRincianAbaTabunganPdf,
   formatBalanceLabel,
@@ -51,6 +54,7 @@ const { Title, Paragraph, Text } = Typography
 type StatusFilter = 'SEMUA' | 'AKTIF' | 'NONAKTIF'
 type BalanceFilter = 'SEMUA' | 'BALANCE' | 'TIDAK_BALANCE'
 type AbaTabKey = 'tabungan' | 'giro' | 'deposito'
+type DemandJenisLabel = 'Tabungan' | 'Giro'
 
 type DepositoEditForm = {
   nomorRekening: string
@@ -85,7 +89,8 @@ function computeJatuhTempoPreview(
   return tanggalBuka.add(Math.trunc(jangkaWaktuBulan), 'month').format('DD/MM/YYYY')
 }
 
-function balanceBadgeTabungan(leaf: RincianAbaTabunganLeaf) {
+/** Badge Balance demand-deposit — shared by Tabungan & Giro. */
+function balanceBadgeDemand(leaf: RincianAbaDemandLeaf) {
   const label = formatBalanceLabel(leaf)
   if (label === '—') {
     return <Text type="secondary">—</Text>
@@ -140,12 +145,258 @@ function filterLeaves<T extends { coaKode: string; coaNama: string; balance: boo
     })
 }
 
-function PlaceholderTab({ name }: { name: string }) {
+/** Kolom leaf demand-deposit — shared by Tabungan & Giro. */
+function demandLeafColumns(): ColumnsType<RincianAbaDemandLeaf> {
+  return [
+    {
+      title: 'COA',
+      key: 'coa',
+      render: (_, leaf) => (
+        <span>
+          <Text code>{leaf.coaKode}</Text> {leaf.coaNama}
+        </span>
+      ),
+    },
+    {
+      title: 'Saldo COA',
+      dataIndex: 'coaSaldo',
+      width: 140,
+      align: 'right',
+      render: formatRp,
+    },
+    {
+      title: 'Balance',
+      key: 'balance',
+      width: 140,
+      render: (_, leaf) => balanceBadgeDemand(leaf),
+    },
+    {
+      title: 'Baris',
+      key: 'count',
+      width: 80,
+      render: (_, leaf) => {
+        const total = leaf.rows.length
+        if (total === 0) return <Text type="secondary">0</Text>
+        const aktif = leaf.rows.some((r) => r.status === 'AKTIF')
+        return <Text>{aktif ? `${total} (ada aktif)` : String(total)}</Text>
+      },
+    },
+  ]
+}
+
+/** Kolom baris rekening demand-deposit — shared by Tabungan & Giro. Edit bunga AKTIF only. */
+function demandRowColumns(onEditBunga: (row: RincianAbaRow) => void): ColumnsType<RincianAbaRow> {
+  return [
+    {
+      title: 'Nomor Rekening',
+      dataIndex: 'nomorRekening',
+      width: 160,
+    },
+    {
+      title: 'Nominal',
+      dataIndex: 'nominal',
+      width: 130,
+      align: 'right',
+      render: formatRp,
+    },
+    {
+      title: 'Bunga (% p.a.)',
+      dataIndex: 'bungaPa',
+      width: 120,
+      align: 'right',
+      render: (v: number) => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 4 }),
+    },
+    {
+      title: 'Tanggal Buka',
+      dataIndex: 'tanggalBuka',
+      width: 120,
+      render: formatDate,
+    },
+    {
+      title: 'Keterangan Sistem',
+      dataIndex: 'keteranganSistem',
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
+    },
+    {
+      title: 'Keterangan User',
+      dataIndex: 'keteranganUser',
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      width: 110,
+      render: (s: string) =>
+        s === 'AKTIF' ? <Tag color="processing">AKTIF</Tag> : <Tag>NONAKTIF</Tag>,
+    },
+    {
+      title: '',
+      key: 'aksi',
+      width: 88,
+      render: (_, row) =>
+        row.status === 'AKTIF' ? (
+          <Button
+            type="link"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => onEditBunga(row)}
+          >
+            Bunga
+          </Button>
+        ) : null,
+    },
+  ]
+}
+
+type DemandTabContentProps = {
+  jenisLabel: DemandJenisLabel
+  tree: RincianAbaDemandTree | null
+  loading: boolean
+  onReload: () => void
+  statusFilter: StatusFilter
+  onStatusFilterChange: (v: StatusFilter) => void
+  balanceFilter: BalanceFilter
+  onBalanceFilterChange: (v: BalanceFilter) => void
+  search: string
+  onSearchChange: (v: string) => void
+  filteredLeaves: RincianAbaDemandLeaf[]
+  filteredRowCount: number
+  exportMenu: MenuProps['items']
+  onEditBunga: (row: RincianAbaRow) => void
+}
+
+/** Panel tree demand-deposit — shared by Tabungan & Giro. */
+function DemandTabContent({
+  jenisLabel,
+  tree,
+  loading,
+  onReload,
+  statusFilter,
+  onStatusFilterChange,
+  balanceFilter,
+  onBalanceFilterChange,
+  search,
+  onSearchChange,
+  filteredLeaves,
+  filteredRowCount,
+  exportMenu,
+  onEditBunga,
+}: DemandTabContentProps) {
+  const leafColumns = useMemo(() => demandLeafColumns(), [])
+  const rowColumns = useMemo(() => demandRowColumns(onEditBunga), [onEditBunga])
+
   return (
-    <Empty
-      image={Empty.PRESENTED_IMAGE_SIMPLE}
-      description={<Text type="secondary">{name} — Segera hadir</Text>}
-    />
+    <div>
+      {!tree?.parentConfigured ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`Induk ${jenisLabel} belum diatur`}
+          description={`Atur COA induk ${jenisLabel} di Master Transaksi → Non Tunai sebelum Rincian ABA ${jenisLabel} dapat ditampilkan.`}
+        />
+      ) : (
+        <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          Induk: <Text strong>{tree.parentCoaLabel ?? '—'}</Text>
+          {' · '}
+          Rekening dibuka/ditutup lewat Transaksi Ledger Lokal (tidak ada tombol tambah di sini).
+        </Paragraph>
+      )}
+
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Select
+          value={statusFilter}
+          onChange={onStatusFilterChange}
+          style={{ width: 160 }}
+          options={[
+            { value: 'SEMUA', label: 'Status: Semua' },
+            { value: 'AKTIF', label: 'Status: Aktif' },
+            { value: 'NONAKTIF', label: 'Status: Nonaktif' },
+          ]}
+        />
+        <Select
+          value={balanceFilter}
+          onChange={onBalanceFilterChange}
+          style={{ width: 200 }}
+          options={[
+            { value: 'SEMUA', label: 'Balance: Semua' },
+            { value: 'BALANCE', label: 'Balance' },
+            { value: 'TIDAK_BALANCE', label: 'Tidak Balance' },
+          ]}
+        />
+        <Input.Search
+          allowClear
+          placeholder="Cari norek / COA"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          style={{ width: 260 }}
+        />
+        <Button onClick={onReload} loading={loading}>
+          Muat ulang
+        </Button>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+          <Button icon={<DownloadOutlined />} disabled={!tree?.parentConfigured}>
+            Export
+          </Button>
+        </Dropdown>
+      </Space>
+
+      {tree?.parentConfigured ? (
+        <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          {filteredLeaves.length} COA · {filteredRowCount} baris sesuai filter
+          {statusFilter !== 'SEMUA' || balanceFilter !== 'SEMUA' || search.trim()
+            ? ' (export mengikuti filter aktif)'
+            : ''}
+          .
+        </Paragraph>
+      ) : null}
+
+      <div className={journalDenseStyles.clampCells}>
+        <Table
+          rowKey="coaId"
+          loading={loading}
+          dataSource={filteredLeaves}
+          columns={leafColumns}
+          size="small"
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+          locale={{
+            emptyText: tree?.parentConfigured ? (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <span>
+                    Tidak ada leaf/rekening yang cocok filter.
+                    <br />
+                    Pembukaan rekening dilakukan lewat Transaksi Ledger Lokal.
+                  </span>
+                }
+              />
+            ) : (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={`Induk ${jenisLabel} belum dikonfigurasi.`}
+              />
+            ),
+          }}
+          expandable={{
+            rowExpandable: (leaf) => leaf.rows.length > 0,
+            expandedRowRender: (leaf) => (
+              <div className={journalDenseStyles.root}>
+                <Table
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  dataSource={leaf.rows}
+                  columns={rowColumns}
+                />
+              </div>
+            ),
+          }}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -154,11 +405,18 @@ export function RincianAbaPage() {
   const [activeTab, setActiveTab] = useState<AbaTabKey>('tabungan')
 
   const [loadingTabungan, setLoadingTabungan] = useState(false)
-  const [savingBunga, setSavingBunga] = useState(false)
-  const [treeTabungan, setTreeTabungan] = useState<RincianAbaTabunganTree | null>(null)
+  const [treeTabungan, setTreeTabungan] = useState<RincianAbaDemandTree | null>(null)
   const [statusFilterTabungan, setStatusFilterTabungan] = useState<StatusFilter>('SEMUA')
   const [balanceFilterTabungan, setBalanceFilterTabungan] = useState<BalanceFilter>('SEMUA')
   const [searchTabungan, setSearchTabungan] = useState('')
+
+  const [loadingGiro, setLoadingGiro] = useState(false)
+  const [treeGiro, setTreeGiro] = useState<RincianAbaDemandTree | null>(null)
+  const [statusFilterGiro, setStatusFilterGiro] = useState<StatusFilter>('SEMUA')
+  const [balanceFilterGiro, setBalanceFilterGiro] = useState<BalanceFilter>('SEMUA')
+  const [searchGiro, setSearchGiro] = useState('')
+
+  const [savingBunga, setSavingBunga] = useState(false)
   const [editBungaRow, setEditBungaRow] = useState<RincianAbaRow | null>(null)
   const [bungaForm] = Form.useForm<{ bungaPa: number }>()
 
@@ -184,6 +442,17 @@ export function RincianAbaPage() {
     }
   }
 
+  const loadGiro = async () => {
+    setLoadingGiro(true)
+    try {
+      setTreeGiro(await fetchRincianAbaGiro())
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Giro')
+    } finally {
+      setLoadingGiro(false)
+    }
+  }
+
   const loadDeposito = async () => {
     setLoadingDeposito(true)
     try {
@@ -197,6 +466,7 @@ export function RincianAbaPage() {
 
   useEffect(() => {
     void loadTabungan()
+    void loadGiro()
     void loadDeposito()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- muat awal sekali
   }, [])
@@ -213,8 +483,19 @@ export function RincianAbaPage() {
   )
 
   const filteredTabunganRowCount = useMemo(
-    () => buildRincianAbaTabunganExportRows(filteredTabunganLeaves).length,
+    () => buildRincianAbaDemandExportRows(filteredTabunganLeaves).length,
     [filteredTabunganLeaves],
+  )
+
+  const filteredGiroLeaves = useMemo(
+    () =>
+      filterLeaves(treeGiro?.leaves ?? [], statusFilterGiro, balanceFilterGiro, searchGiro),
+    [treeGiro, statusFilterGiro, balanceFilterGiro, searchGiro],
+  )
+
+  const filteredGiroRowCount = useMemo(
+    () => buildRincianAbaDemandExportRows(filteredGiroLeaves).length,
+    [filteredGiroLeaves],
   )
 
   const filteredDepositoLeaves = useMemo(
@@ -292,6 +573,65 @@ export function RincianAbaPage() {
     },
   ]
 
+  const exportMenuGiro: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!treeGiro?.parentConfigured) {
+          message.warning('Induk Giro belum diatur')
+          return
+        }
+        try {
+          exportRincianAbaGiroExcel(
+            filteredGiroLeaves,
+            {
+              status: statusFilterGiro,
+              balance: balanceFilterGiro,
+              search: searchGiro,
+            },
+            { parentLabel: treeGiro.parentCoaLabel },
+          )
+          message.success(
+            filteredGiroRowCount === 0
+              ? 'Excel diunduh (tidak ada baris sesuai filter)'
+              : 'Excel Rincian ABA Giro berhasil diunduh',
+          )
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!treeGiro?.parentConfigured) {
+          message.warning('Induk Giro belum diatur')
+          return
+        }
+        try {
+          exportRincianAbaGiroPdf(
+            filteredGiroLeaves,
+            {
+              status: statusFilterGiro,
+              balance: balanceFilterGiro,
+              search: searchGiro,
+            },
+            { parentLabel: treeGiro.parentCoaLabel },
+          )
+          message.success(
+            filteredGiroRowCount === 0
+              ? 'PDF diunduh (tidak ada baris sesuai filter)'
+              : 'PDF Rincian ABA Giro berhasil diunduh',
+          )
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   const exportMenuDeposito: MenuProps['items'] = [
     {
       key: 'excel',
@@ -352,6 +692,10 @@ export function RincianAbaPage() {
   ]
 
   const openEditBunga = (row: RincianAbaRow) => {
+    if (row.status !== 'AKTIF') {
+      message.warning('Hanya rekening AKTIF yang bunganya dapat diubah')
+      return
+    }
     setEditBungaRow(row)
     bungaForm.setFieldsValue({ bungaPa: Number(row.bungaPa) })
   }
@@ -363,9 +707,15 @@ export function RincianAbaPage() {
       setSavingBunga(true)
       const res = await updateRincianAbaBunga(editBungaRow.id, values.bungaPa)
       message.success(res.message)
+      const jenis = (editBungaRow.jenis ?? '').toUpperCase()
       setEditBungaRow(null)
       bungaForm.resetFields()
-      await loadTabungan()
+      // Reload tree sesuai jenis — shared by Tabungan & Giro.
+      if (jenis === 'GIRO') {
+        await loadGiro()
+      } else {
+        await loadTabungan()
+      }
     } catch (err) {
       if (err instanceof Error) {
         message.error(err.message)
@@ -413,42 +763,6 @@ export function RincianAbaPage() {
     }
   }
 
-  const leafColumnsTabungan: ColumnsType<RincianAbaTabunganLeaf> = [
-    {
-      title: 'COA',
-      key: 'coa',
-      render: (_, leaf) => (
-        <span>
-          <Text code>{leaf.coaKode}</Text> {leaf.coaNama}
-        </span>
-      ),
-    },
-    {
-      title: 'Saldo COA',
-      dataIndex: 'coaSaldo',
-      width: 140,
-      align: 'right',
-      render: formatRp,
-    },
-    {
-      title: 'Balance',
-      key: 'balance',
-      width: 140,
-      render: (_, leaf) => balanceBadgeTabungan(leaf),
-    },
-    {
-      title: 'Baris',
-      key: 'count',
-      width: 80,
-      render: (_, leaf) => {
-        const total = leaf.rows.length
-        if (total === 0) return <Text type="secondary">0</Text>
-        const aktif = leaf.rows.some((r) => r.status === 'AKTIF')
-        return <Text>{aktif ? `${total} (ada aktif)` : String(total)}</Text>
-      },
-    },
-  ]
-
   const leafColumnsDeposito: ColumnsType<RincianAbaDepositoLeaf> = [
     {
       title: 'COA',
@@ -487,63 +801,6 @@ export function RincianAbaPage() {
           </Text>
         )
       },
-    },
-  ]
-
-  const rowColumnsTabungan: ColumnsType<RincianAbaRow> = [
-    {
-      title: 'Nomor Rekening',
-      dataIndex: 'nomorRekening',
-      width: 160,
-    },
-    {
-      title: 'Nominal',
-      dataIndex: 'nominal',
-      width: 130,
-      align: 'right',
-      render: formatRp,
-    },
-    {
-      title: 'Bunga (% p.a.)',
-      dataIndex: 'bungaPa',
-      width: 120,
-      align: 'right',
-      render: (v: number) => Number(v).toLocaleString('id-ID', { maximumFractionDigits: 4 }),
-    },
-    {
-      title: 'Tanggal Buka',
-      dataIndex: 'tanggalBuka',
-      width: 120,
-      render: formatDate,
-    },
-    {
-      title: 'Keterangan Sistem',
-      dataIndex: 'keteranganSistem',
-      ellipsis: { showTitle: false },
-      render: (v: string | null) => renderClampedText(v),
-    },
-    {
-      title: 'Keterangan User',
-      dataIndex: 'keteranganUser',
-      ellipsis: { showTitle: false },
-      render: (v: string | null) => renderClampedText(v),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      width: 110,
-      render: (s: string) =>
-        s === 'AKTIF' ? <Tag color="processing">AKTIF</Tag> : <Tag>NONAKTIF</Tag>,
-    },
-    {
-      title: '',
-      key: 'aksi',
-      width: 88,
-      render: (_, row) => (
-        <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEditBunga(row)}>
-          Bunga
-        </Button>
-      ),
     },
   ]
 
@@ -625,117 +882,41 @@ export function RincianAbaPage() {
   ]
 
   const tabunganContent = (
-    <div>
-      {!treeTabungan?.parentConfigured ? (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="Induk Tabungan belum diatur"
-          description="Atur COA induk Tabungan di Master Transaksi → Non Tunai sebelum Rincian ABA Tabungan dapat ditampilkan."
-        />
-      ) : (
-        <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          Induk: <Text strong>{treeTabungan.parentCoaLabel ?? '—'}</Text>
-          {' · '}
-          Rekening dibuka/ditutup lewat Transaksi Ledger Lokal (tidak ada tombol tambah di sini).
-        </Paragraph>
-      )}
+    <DemandTabContent
+      jenisLabel="Tabungan"
+      tree={treeTabungan}
+      loading={loadingTabungan}
+      onReload={() => void loadTabungan()}
+      statusFilter={statusFilterTabungan}
+      onStatusFilterChange={setStatusFilterTabungan}
+      balanceFilter={balanceFilterTabungan}
+      onBalanceFilterChange={setBalanceFilterTabungan}
+      search={searchTabungan}
+      onSearchChange={setSearchTabungan}
+      filteredLeaves={filteredTabunganLeaves}
+      filteredRowCount={filteredTabunganRowCount}
+      exportMenu={exportMenuTabungan}
+      onEditBunga={openEditBunga}
+    />
+  )
 
-      <Space wrap style={{ marginBottom: 12 }}>
-        <Select
-          value={statusFilterTabungan}
-          onChange={setStatusFilterTabungan}
-          style={{ width: 160 }}
-          options={[
-            { value: 'SEMUA', label: 'Status: Semua' },
-            { value: 'AKTIF', label: 'Status: Aktif' },
-            { value: 'NONAKTIF', label: 'Status: Nonaktif' },
-          ]}
-        />
-        <Select
-          value={balanceFilterTabungan}
-          onChange={setBalanceFilterTabungan}
-          style={{ width: 200 }}
-          options={[
-            { value: 'SEMUA', label: 'Balance: Semua' },
-            { value: 'BALANCE', label: 'Balance' },
-            { value: 'TIDAK_BALANCE', label: 'Tidak Balance' },
-          ]}
-        />
-        <Input.Search
-          allowClear
-          placeholder="Cari norek / COA"
-          value={searchTabungan}
-          onChange={(e) => setSearchTabungan(e.target.value)}
-          style={{ width: 260 }}
-        />
-        <Button onClick={() => void loadTabungan()} loading={loadingTabungan}>
-          Muat ulang
-        </Button>
-        <Dropdown menu={{ items: exportMenuTabungan }} placement="bottomRight">
-          <Button icon={<DownloadOutlined />} disabled={!treeTabungan?.parentConfigured}>
-            Export
-          </Button>
-        </Dropdown>
-      </Space>
-
-      {treeTabungan?.parentConfigured ? (
-        <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          {filteredTabunganLeaves.length} COA · {filteredTabunganRowCount} baris sesuai filter
-          {statusFilterTabungan !== 'SEMUA' ||
-          balanceFilterTabungan !== 'SEMUA' ||
-          searchTabungan.trim()
-            ? ' (export mengikuti filter aktif)'
-            : ''}
-          .
-        </Paragraph>
-      ) : null}
-
-      <div className={journalDenseStyles.clampCells}>
-        <Table
-          rowKey="coaId"
-          loading={loadingTabungan}
-          dataSource={filteredTabunganLeaves}
-          columns={leafColumnsTabungan}
-          size="small"
-          pagination={{ pageSize: 20, showSizeChanger: true }}
-          locale={{
-            emptyText: treeTabungan?.parentConfigured ? (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  <span>
-                    Tidak ada leaf/rekening yang cocok filter.
-                    <br />
-                    Pembukaan rekening dilakukan lewat Transaksi Ledger Lokal.
-                  </span>
-                }
-              />
-            ) : (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Induk Tabungan belum dikonfigurasi."
-              />
-            ),
-          }}
-          expandable={{
-            rowExpandable: (leaf) => leaf.rows.length > 0,
-            expandedRowRender: (leaf) => (
-              <div className={journalDenseStyles.root}>
-                <Table
-                  rowKey="id"
-                  size="small"
-                  pagination={false}
-                  dataSource={leaf.rows}
-                  columns={rowColumnsTabungan}
-                />
-              </div>
-            ),
-          }}
-        />
-      </div>
-    </div>
+  const giroContent = (
+    <DemandTabContent
+      jenisLabel="Giro"
+      tree={treeGiro}
+      loading={loadingGiro}
+      onReload={() => void loadGiro()}
+      statusFilter={statusFilterGiro}
+      onStatusFilterChange={setStatusFilterGiro}
+      balanceFilter={balanceFilterGiro}
+      onBalanceFilterChange={setBalanceFilterGiro}
+      search={searchGiro}
+      onSearchChange={setSearchGiro}
+      filteredLeaves={filteredGiroLeaves}
+      filteredRowCount={filteredGiroRowCount}
+      exportMenu={exportMenuGiro}
+      onEditBunga={openEditBunga}
+    />
   )
 
   const depositoContent = (
@@ -861,7 +1042,7 @@ export function RincianAbaPage() {
         Rincian ABA
       </Title>
       <Paragraph type="secondary">
-        Rincian rekening ABA per jenis. Tabungan & Deposito aktif; Giro menyusul.
+        Rincian rekening ABA per jenis: Tabungan, Giro, dan Deposito.
       </Paragraph>
 
       <Tabs
@@ -869,7 +1050,7 @@ export function RincianAbaPage() {
         onChange={(key) => setActiveTab(key as AbaTabKey)}
         items={[
           { key: 'tabungan', label: 'Tabungan', children: tabunganContent },
-          { key: 'giro', label: 'Giro', children: <PlaceholderTab name="Giro" /> },
+          { key: 'giro', label: 'Giro', children: giroContent },
           { key: 'deposito', label: 'Deposito', children: depositoContent },
         ]}
       />

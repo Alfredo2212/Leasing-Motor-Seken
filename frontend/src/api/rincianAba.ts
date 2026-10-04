@@ -38,6 +38,16 @@ export type RincianAbaTabunganTree = {
   leaves: RincianAbaTabunganLeaf[]
 }
 
+/** Leaf demand-deposit — shared by Tabungan & Giro (shape identik). */
+export type RincianAbaDemandLeaf = RincianAbaTabunganLeaf
+
+/** Tree demand-deposit — shared by Tabungan & Giro (shape identik). */
+export type RincianAbaDemandTree = RincianAbaTabunganTree
+
+/** Alias Giro = demand tree (reuse Tabungan shape). */
+export type RincianAbaGiroLeaf = RincianAbaDemandLeaf
+export type RincianAbaGiroTree = RincianAbaDemandTree
+
 /** Leaf COA di bawah induk Non Tunai Deposito — banyak penempatan per leaf. */
 export type RincianAbaDepositoLeaf = {
   coaId: number
@@ -79,6 +89,11 @@ async function api<T>(url: string, init?: RequestInit, fallback = 'Permintaan ga
 
 export async function fetchRincianAbaTabungan(): Promise<RincianAbaTabunganTree> {
   return api('/api/pembukuan/rincian-aba/tabungan', undefined, 'Gagal memuat Rincian ABA Tabungan')
+}
+
+/** Tree Giro — shared by Tabungan & Giro (response shape sama Tabungan). */
+export async function fetchRincianAbaGiro(): Promise<RincianAbaGiroTree> {
+  return api('/api/pembukuan/rincian-aba/giro', undefined, 'Gagal memuat Rincian ABA Giro')
 }
 
 export async function fetchRincianAbaDeposito(): Promise<RincianAbaDepositoTree> {
