@@ -2,8 +2,10 @@ package com.motokredit.accounting.web;
 
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.accounting.service.BukuBesarQueryService;
 import com.motokredit.accounting.service.JurnalQueryService;
 import com.motokredit.accounting.service.NeracaService;
+import com.motokredit.accounting.web.dto.BukuBesarResponse;
 import com.motokredit.accounting.web.dto.GlRowResponse;
 import com.motokredit.accounting.web.dto.JournalEntryResponse;
 import com.motokredit.accounting.web.dto.NeracaCheckResponse;
@@ -28,16 +30,19 @@ public class PembukuanController {
   private final MenuAccessService menuAccessService;
   private final JurnalQueryService jurnalQueryService;
   private final NeracaService neracaService;
+  private final BukuBesarQueryService bukuBesarQueryService;
   private final SystemDateService systemDateService;
 
   public PembukuanController(
       MenuAccessService menuAccessService,
       JurnalQueryService jurnalQueryService,
       NeracaService neracaService,
+      BukuBesarQueryService bukuBesarQueryService,
       SystemDateService systemDateService) {
     this.menuAccessService = menuAccessService;
     this.jurnalQueryService = jurnalQueryService;
     this.neracaService = neracaService;
+    this.bukuBesarQueryService = bukuBesarQueryService;
     this.systemDateService = systemDateService;
   }
 
@@ -79,6 +84,20 @@ public class PembukuanController {
       @AuthenticationPrincipal AppUserDetails principal) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_BUKU_BESAR);
     return ResponseEntity.ok(neracaService.listGlLeaves());
+  }
+
+  /**
+   * Mutasi Buku Besar per leaf COA: Saldo Awal + journal_lines dalam rentang + Saldo Akhir
+   * (footer).
+   */
+  @GetMapping("/buku-besar")
+  public ResponseEntity<BukuBesarResponse> bukuBesar(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam Long coaId,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_BUKU_BESAR);
+    return ResponseEntity.ok(bukuBesarQueryService.query(coaId, from, to));
   }
 
   @GetMapping("/neraca")

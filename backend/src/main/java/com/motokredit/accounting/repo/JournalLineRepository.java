@@ -1,8 +1,11 @@
 package com.motokredit.accounting.repo;
 
 import com.motokredit.accounting.domain.JournalLine;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface JournalLineRepository extends JpaRepository<JournalLine, Long> {
 
@@ -10,4 +13,38 @@ public interface JournalLineRepository extends JpaRepository<JournalLine, Long> 
 
   List<JournalLine> findByJournalEntryIdInOrderByJournalEntryIdAscLineNoAsc(
       List<Long> journalEntryIds);
+
+  /**
+   * Aggregate debet/kredit for opening balance: lines on {@code coaId} with {@code businessDate <
+   * before}. Returns one row {@code [sumDebet, sumKredit]} (zeros when no prior lines).
+   */
+  @Query(
+      """
+      SELECT COALESCE(SUM(CASE WHEN l.side = 'D' THEN l.nominal ELSE 0 END), 0),
+             COALESCE(SUM(CASE WHEN l.side = 'C' THEN l.nominal ELSE 0 END), 0)
+      FROM JournalLine l, JournalEntry e
+      WHERE l.journalEntryId = e.id
+        AND l.coaId = :coaId
+        AND e.businessDate < :before
+      """)
+  List<Object[]> sumDebetKreditBefore(
+      @Param("coaId") Long coaId, @Param("before") LocalDate before);
+
+  /**
+   * Mutation lines for Buku Besar: leaf COA in {@code [from, to]}, ordered by business date,
+   * entry createdAt, then line id. Each row is {@code [JournalLine, JournalEntry]}.
+   */
+  @Query(
+      """
+      SELECT l, e
+      FROM JournalLine l, JournalEntry e
+      WHERE l.journalEntryId = e.id
+        AND l.coaId = :coaId
+        AND e.businessDate BETWEEN :from AND :to
+      ORDER BY e.businessDate ASC, e.createdAt ASC, l.id ASC
+      """)
+  List<Object[]> findLinesWithEntryByCoaAndBusinessDateBetween(
+      @Param("coaId") Long coaId,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to);
 }
