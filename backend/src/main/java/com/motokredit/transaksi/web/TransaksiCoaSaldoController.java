@@ -34,7 +34,8 @@ public class TransaksiCoaSaldoController {
         MenuCodes.TRANSAKSI_PENARIKAN,
         MenuCodes.TRANSAKSI_BIAYA,
         MenuCodes.TRANSAKSI_SETORAN,
-        MenuCodes.TRANSAKSI_PENDAPATAN);
+        MenuCodes.TRANSAKSI_PENDAPATAN,
+        MenuCodes.TRANSAKSI_LEDGER_LOKAL);
     return ResponseEntity.ok(masterTransaksiService.getCoaLeafSaldo(coaId));
   }
 }

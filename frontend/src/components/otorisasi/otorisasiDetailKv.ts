@@ -82,6 +82,10 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   n: 'Angsuran ke (n)',
   N: 'Total tenor (N)',
   coaBankLeafId: 'COA Bank (leaf)',
+  nomorRekening: 'Nomor rekening',
+  bungaPa: 'Bunga (% p.a.)',
+  pembukaanRekening: 'Pembukaan rekening',
+  penutupanRekening: 'Penutupan rekening',
 }
 
 function labelFor(key: string) {

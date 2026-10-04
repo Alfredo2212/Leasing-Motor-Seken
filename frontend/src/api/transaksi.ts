@@ -629,13 +629,38 @@ export async function listLedgerLokalHistori(): Promise<TransaksiLedgerLokal[]> 
   return (await response.json()) as TransaksiLedgerLokal[]
 }
 
+export type LedgerLokalTabunganHint = {
+  coaId: number
+  leafUnderTabungan: boolean
+  hasAktif: boolean
+  saldo: number
+}
+
+export type LedgerLokalLinePayload = {
+  side: 'D' | 'C'
+  coaId: number
+  nominal: number
+  keterangan: string
+  nomorRekening?: string | null
+  bungaPa?: number | null
+  penutupanRekening?: boolean | null
+}
+
+export async function fetchLedgerLokalTabunganHint(
+  coaId: number,
+): Promise<LedgerLokalTabunganHint> {
+  const response = await fetch(`/api/transaksi/ledger-lokal/tabungan-hint/${coaId}`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat hint Tabungan')
+  }
+  return body as unknown as LedgerLokalTabunganHint
+}
+
 export async function createLedgerLokal(payload: {
-  lines: Array<{
-    side: 'D' | 'C'
-    coaId: number
-    nominal: number
-    keterangan: string
-  }>
+  lines: LedgerLokalLinePayload[]
   assigneeUserId?: number
   jalur?: 'REMOTE' | 'MEJA'
   password?: string

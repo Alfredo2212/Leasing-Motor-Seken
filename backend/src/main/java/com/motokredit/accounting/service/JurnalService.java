@@ -9,6 +9,7 @@ import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.service.CoaService;
+import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -36,16 +37,19 @@ public class JurnalService {
   private final JournalLineRepository lineRepository;
   private final GlBalanceRepository glRepository;
   private final CoaService coaService;
+  private final RincianAbaService rincianAbaService;
 
   public JurnalService(
       JournalEntryRepository entryRepository,
       JournalLineRepository lineRepository,
       GlBalanceRepository glRepository,
-      CoaService coaService) {
+      CoaService coaService,
+      RincianAbaService rincianAbaService) {
     this.entryRepository = entryRepository;
     this.lineRepository = lineRepository;
     this.glRepository = glRepository;
     this.coaService = coaService;
+    this.rincianAbaService = rincianAbaService;
   }
 
   /**
@@ -191,6 +195,7 @@ public class JurnalService {
       coaService.markUsed(kredit.getId());
     }
 
+    syncRincianAbaNominal(Set.of(debet.getId(), kredit.getId()));
     return saved;
   }
 
@@ -284,6 +289,7 @@ public class JurnalService {
       }
     }
 
+    syncRincianAbaNominal(marked);
     return saved;
   }
 
@@ -294,6 +300,16 @@ public class JurnalService {
       BigDecimal nominal,
       String keteranganSistem,
       String keteranganUser) {}
+
+  /** Sinkron nominal Rincian ABA Tabungan AKTIF ke saldo COA setelah GL berubah. */
+  private void syncRincianAbaNominal(Set<Long> coaIds) {
+    if (coaIds == null || coaIds.isEmpty()) {
+      return;
+    }
+    for (Long coaId : coaIds) {
+      rincianAbaService.syncNominalFromCoaSaldo(coaId);
+    }
+  }
 
   private static String normalizeSide(String side) {
     if (side == null || side.isBlank()) {

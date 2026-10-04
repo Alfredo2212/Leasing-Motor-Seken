@@ -5,6 +5,7 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
+import com.motokredit.transaksi.web.dto.LedgerLokalTabunganHintResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalResponse;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,6 +39,14 @@ public class TransaksiLedgerLokalController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
     return ResponseEntity.ok(
         tellerLedgerLokalService.listHistori(principal.getUser().getId()));
+  }
+
+  /** Hint UI buka/tutup Rincian ABA Tabungan untuk satu leaf COA. */
+  @GetMapping("/tabungan-hint/{coaId}")
+  public ResponseEntity<LedgerLokalTabunganHintResponse> tabunganHint(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long coaId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
+    return ResponseEntity.ok(tellerLedgerLokalService.tabunganHint(coaId));
   }
 
   @PostMapping

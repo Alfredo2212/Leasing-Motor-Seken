@@ -16,6 +16,7 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.master.coa.service.CoaService;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
@@ -25,6 +26,7 @@ import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
@@ -32,6 +34,7 @@ import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
 import com.motokredit.transaksi.web.dto.LedgerLokalLineRequest;
+import com.motokredit.transaksi.web.dto.LedgerLokalTabunganHintResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalLineResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalResponse;
@@ -40,9 +43,11 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -68,6 +73,8 @@ public class TransaksiLedgerLokalService {
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final RincianAbaService rincianAbaService;
+  private final MasterTransaksiService masterTransaksiService;
 
   public TransaksiLedgerLokalService(
       TransaksiLedgerLokalRepository repository,
@@ -82,7 +89,9 @@ public class TransaksiLedgerLokalService {
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService,
-      JurnalPreviewHelper jurnalPreviewHelper) {
+      JurnalPreviewHelper jurnalPreviewHelper,
+      RincianAbaService rincianAbaService,
+      MasterTransaksiService masterTransaksiService) {
     this.repository = repository;
     this.lineRepository = lineRepository;
     this.coaService = coaService;
@@ -96,6 +105,21 @@ public class TransaksiLedgerLokalService {
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.rincianAbaService = rincianAbaService;
+    this.masterTransaksiService = masterTransaksiService;
+  }
+
+  /** Hint UI: leaf di bawah Tabungan? ada AKTIF? saldo COA saat ini. */
+  @Transactional(readOnly = true)
+  public LedgerLokalTabunganHintResponse tabunganHint(Long coaId) {
+    if (coaId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA wajib dipilih.");
+    }
+    coaService.requireLeafForTransaksi(coaId, "COA");
+    boolean under = rincianAbaService.isLeafUnderTabungan(coaId);
+    boolean hasAktif = under && rincianAbaService.hasAktif(coaId);
+    BigDecimal saldo = masterTransaksiService.getCoaLeafSaldo(coaId).saldo();
+    return new LedgerLokalTabunganHintResponse(coaId, under, hasAktif, saldo);
   }
 
   @Transactional(readOnly = true)
@@ -289,7 +313,28 @@ public class TransaksiLedgerLokalService {
         null,
         userTransaksiId);
 
+    applyRincianAbaTabungan(lines, saved.getId(), userTransaksiId);
     return toResponse(saved, savedLines);
+  }
+
+  /** Buka/tutup Rincian ABA Tabungan setelah jurnal FINAL berhasil. */
+  private void applyRincianAbaTabungan(
+      List<NormalizedLine> lines, Long ledgerId, Long actorUserId) {
+    String sourceType = JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL;
+    for (NormalizedLine nl : lines) {
+      if (nl.pembukaanRekening()) {
+        rincianAbaService.openFromLedger(
+            nl.coaId(),
+            nl.nomorRekening(),
+            nl.bungaPa(),
+            nl.keterangan(),
+            sourceType,
+            ledgerId,
+            actorUserId);
+      } else if (nl.penutupanRekening()) {
+        rincianAbaService.closeFromLedger(nl.coaId(), sourceType, ledgerId, actorUserId);
+      }
+    }
   }
 
   private List<NormalizedLine> normalizeAndValidateLines(List<LedgerLokalLineRequest> raw) {
@@ -333,7 +378,14 @@ public class TransaksiLedgerLokalService {
               ? "COA Debet baris ke-" + idx
               : "COA Kredit baris ke-" + idx;
       Long coaId = requireLeafId(r.coaId(), label);
-      out.add(new NormalizedLine(side, coaId, nominal, ket));
+      boolean penutupan = Boolean.TRUE.equals(r.penutupanRekening());
+      String norek = r.nomorRekening() == null ? null : r.nomorRekening().trim();
+      if (norek != null && norek.isEmpty()) {
+        norek = null;
+      }
+      out.add(
+          new NormalizedLine(
+              side, coaId, nominal, ket, norek, r.bungaPa(), penutupan, false));
       if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)) {
         sumDebet = sumDebet.add(nominal);
         countDebet++;
@@ -351,6 +403,116 @@ public class TransaksiLedgerLokalService {
         || sumDebet.compareTo(sumKredit) != 0) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Total Debet dan Kredit harus sama dan lebih dari 0.");
+    }
+    return applyTabunganRules(out);
+  }
+
+  /**
+   * Deteksi pembukaan/penutupan Tabungan. Flag disimpan di snapshot otorisasi dan diterapkan hanya
+   * pada post FINAL.
+   */
+  private List<NormalizedLine> applyTabunganRules(List<NormalizedLine> lines) {
+    Map<Long, Long> coaLineCount = new LinkedHashMap<>();
+    for (NormalizedLine l : lines) {
+      coaLineCount.merge(l.coaId(), 1L, Long::sum);
+    }
+
+    Set<Long> openedCoa = new HashSet<>();
+    List<NormalizedLine> out = new ArrayList<>(lines.size());
+    int idx = 0;
+    for (NormalizedLine l : lines) {
+      idx++;
+      boolean underTabungan = rincianAbaService.isLeafUnderTabungan(l.coaId());
+      boolean hasAktif = underTabungan && rincianAbaService.hasAktif(l.coaId());
+      boolean pembukaan = false;
+      boolean penutupan = l.penutupanRekening();
+      String norek = l.nomorRekening();
+      BigDecimal bunga = l.bungaPa();
+
+      if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side()) && underTabungan && !hasAktif) {
+        pembukaan = true;
+        if (norek == null || norek.isBlank()) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-"
+                  + idx
+                  + ": Nomor rekening wajib diisi (Transaksi Pembukaan Rekening).");
+        }
+        if (norek.length() > 64) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-" + idx + ": Nomor rekening maksimal 64 karakter.");
+        }
+        if (bunga == null) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-" + idx + ": Bunga (% p.a.) wajib diisi (Transaksi Pembukaan Rekening).");
+        }
+        if (bunga.compareTo(BigDecimal.ZERO) < 0) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Baris Debet ke-" + idx + ": Bunga tidak boleh negatif.");
+        }
+        if (!openedCoa.add(l.coaId())) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Tidak boleh membuka rekening Tabungan yang sama lebih dari sekali dalam satu jurnal.");
+        }
+        if (penutupan) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Debet ke-" + idx + ": Penutupan Rekening hanya untuk baris Kredit.");
+        }
+      } else {
+        // Bukan pembukaan — abaikan field buka jika ikut terkirim.
+        norek = null;
+        bunga = null;
+      }
+
+      if (penutupan) {
+        if (!TransaksiLedgerLokalLine.SIDE_KREDIT.equals(l.side())) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris ke-" + idx + ": Penutupan Rekening hanya untuk baris Kredit.");
+        }
+        if (!underTabungan) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Penutupan Rekening hanya untuk leaf Tabungan.");
+        }
+        if (!hasAktif) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-" + idx + ": " + RincianAbaService.MSG_BELUM_AKTIF);
+        }
+        BigDecimal saldo = masterTransaksiService.getCoaLeafSaldo(l.coaId()).saldo();
+        if (l.nominal().compareTo(saldo) != 0) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Penutupan Rekening hanya jika nominal Kredit sama dengan saldo COA.");
+        }
+        if (coaLineCount.getOrDefault(l.coaId(), 0L) > 1) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Penutupan Rekening tidak boleh digabung dengan baris lain pada COA yang sama.");
+        }
+      }
+
+      out.add(
+          new NormalizedLine(
+              l.side(),
+              l.coaId(),
+              l.nominal(),
+              l.keterangan(),
+              norek,
+              bunga,
+              penutupan,
+              pembukaan));
     }
     return out;
   }
@@ -372,7 +534,15 @@ public class TransaksiLedgerLokalService {
       Long coaId = longVal(map, "coaId");
       BigDecimal nominal = decimalVal(map, "nominal");
       String keterangan = stringVal(map, "keterangan");
-      requests.add(new LedgerLokalLineRequest(side, coaId, nominal, keterangan));
+      String nomorRekening = stringVal(map, "nomorRekening");
+      BigDecimal bungaPa = optionalDecimalVal(map, "bungaPa");
+      Boolean penutupan =
+          map.get("penutupanRekening") == null
+              ? null
+              : Boolean.parseBoolean(String.valueOf(map.get("penutupanRekening")));
+      requests.add(
+          new LedgerLokalLineRequest(
+              side, coaId, nominal, keterangan, nomorRekening, bungaPa, penutupan));
     }
     return normalizeAndValidateLines(requests);
   }
@@ -436,6 +606,14 @@ public class TransaksiLedgerLokalService {
       lm.put("coaId", l.coaId());
       lm.put("nominal", l.nominal());
       lm.put("keterangan", l.keterangan());
+      if (l.pembukaanRekening()) {
+        lm.put("pembukaanRekening", true);
+        lm.put("nomorRekening", l.nomorRekening());
+        lm.put("bungaPa", l.bungaPa());
+      }
+      if (l.penutupanRekening()) {
+        lm.put("penutupanRekening", true);
+      }
       lineMaps.add(lm);
     }
     map.put("lines", lineMaps);
@@ -485,6 +663,24 @@ public class TransaksiLedgerLokalService {
       return BigDecimal.valueOf(n.doubleValue());
     }
     return new BigDecimal(String.valueOf(v));
+  }
+
+  private static BigDecimal optionalDecimalVal(Map<String, Object> map, String key) {
+    Object v = map.get(key);
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof BigDecimal bd) {
+      return bd;
+    }
+    if (v instanceof Number n) {
+      return BigDecimal.valueOf(n.doubleValue());
+    }
+    String s = String.valueOf(v).trim();
+    if (s.isEmpty() || "null".equalsIgnoreCase(s)) {
+      return null;
+    }
+    return new BigDecimal(s);
   }
 
   private static Long longVal(Map<String, Object> map, String key) {
@@ -579,5 +775,13 @@ public class TransaksiLedgerLokalService {
         lineResponses);
   }
 
-  private record NormalizedLine(String side, Long coaId, BigDecimal nominal, String keterangan) {}
+  private record NormalizedLine(
+      String side,
+      Long coaId,
+      BigDecimal nominal,
+      String keterangan,
+      String nomorRekening,
+      BigDecimal bungaPa,
+      boolean penutupanRekening,
+      boolean pembukaanRekening) {}
 }
