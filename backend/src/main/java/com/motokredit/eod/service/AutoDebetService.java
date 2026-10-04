@@ -195,6 +195,7 @@ public class AutoDebetService {
         alloc.setSaldoTitipanSesudah(saldo);
         alloc.setStatusBarisSebelum(statusSebelum);
         alloc.setStatusBarisSesudah(statusSesudah);
+        alloc.setSumber(AutoDebetAllocation.SUMBER_AUTO_DEBET);
         loanAllocs.add(alloc);
         totalPotong = totalPotong.add(rowTotal);
 

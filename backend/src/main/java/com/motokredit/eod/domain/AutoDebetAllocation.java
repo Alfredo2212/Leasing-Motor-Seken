@@ -10,16 +10,20 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Audit alokasi auto debet per baris — Section 4B.2. */
+/** Audit alokasi pemotongan per baris angsuran — Section 4B.2 (+ pelunasan dipercepat). */
 @Entity
 @Table(name = "auto_debet_allocations")
 public class AutoDebetAllocation {
+
+  public static final String SUMBER_AUTO_DEBET = "AUTO_DEBET";
+  public static final String SUMBER_PELUNASAN_DIPERCEPAT = "PELUNASAN_DIPERCEPAT";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "eod_run_id", nullable = false)
+  /** Null untuk alokasi di luar EOD (mis. pelunasan dipercepat). */
+  @Column(name = "eod_run_id")
   private Long eodRunId;
 
   @Column(name = "business_date", nullable = false)
@@ -63,6 +67,12 @@ public class AutoDebetAllocation {
 
   @Column(name = "status_baris_sesudah", nullable = false, length = 16)
   private String statusBarisSesudah;
+
+  @Column(name = "sumber", nullable = false, length = 32)
+  private String sumber = SUMBER_AUTO_DEBET;
+
+  @Column(name = "keterangan", length = 255)
+  private String keterangan;
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
@@ -189,6 +199,22 @@ public class AutoDebetAllocation {
 
   public void setStatusBarisSesudah(String statusBarisSesudah) {
     this.statusBarisSesudah = statusBarisSesudah;
+  }
+
+  public String getSumber() {
+    return sumber;
+  }
+
+  public void setSumber(String sumber) {
+    this.sumber = sumber;
+  }
+
+  public String getKeterangan() {
+    return keterangan;
+  }
+
+  public void setKeterangan(String keterangan) {
+    this.keterangan = keterangan;
   }
 
   public Instant getCreatedAt() {

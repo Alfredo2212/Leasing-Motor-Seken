@@ -7,10 +7,16 @@ import com.motokredit.agunan.service.AgunanService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.domain.AutoDebetAllocation;
+import com.motokredit.eod.repo.AutoDebetAllocationRepository;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.laporan.nominatif.repo.NominatifKreditRepository;
 import com.motokredit.laporan.nominatif.web.dto.NominatifAgunanDto;
+import com.motokredit.laporan.nominatif.web.dto.NominatifAngsuranRiwayatDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifDetailResponse;
+import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalBerjalanBarisDto;
+import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalBerjalanDto;
+import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalBerjalanPosisiDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalRingkasDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifListResponse;
 import com.motokredit.loan.domain.ContractBalance;
@@ -25,11 +31,14 @@ import com.motokredit.master.domain.Product;
 import com.motokredit.master.repo.ProductRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -47,10 +56,13 @@ public class NominatifKreditService {
 
   private static final Set<String> ALLOWED_STATUSES = new HashSet<>(DEFAULT_STATUSES);
 
+  private static final DateTimeFormatter JT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
   private final NominatifKreditRepository nominatifKreditRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository contractBalanceRepository;
   private final InstallmentScheduleRepository installmentScheduleRepository;
+  private final AutoDebetAllocationRepository autoDebetAllocationRepository;
   private final DebiturRepository debiturRepository;
   private final ProductRepository productRepository;
   private final AgunanRepository agunanRepository;
@@ -62,6 +74,7 @@ public class NominatifKreditService {
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository contractBalanceRepository,
       InstallmentScheduleRepository installmentScheduleRepository,
+      AutoDebetAllocationRepository autoDebetAllocationRepository,
       DebiturRepository debiturRepository,
       ProductRepository productRepository,
       AgunanRepository agunanRepository,
@@ -71,6 +84,7 @@ public class NominatifKreditService {
     this.loanContractRepository = loanContractRepository;
     this.contractBalanceRepository = contractBalanceRepository;
     this.installmentScheduleRepository = installmentScheduleRepository;
+    this.autoDebetAllocationRepository = autoDebetAllocationRepository;
     this.debiturRepository = debiturRepository;
     this.productRepository = productRepository;
     this.agunanRepository = agunanRepository;
@@ -197,6 +211,8 @@ public class NominatifKreditService {
             first == null ? BigDecimal.ZERO : nz(first.getTotal()),
             totalKewajiban);
 
+    NominatifJadwalBerjalanDto jadwalBerjalan = buildJadwalBerjalan(loan.getId(), schedules);
+
     List<NominatifAgunanDto> agunan =
         agunanRepository.findByLoanContractIdOrderByCreatedAtDesc(loan.getId()).stream()
             .filter(a -> AgunanStatus.COMPLETE.equals(a.getStatus()))
@@ -238,7 +254,111 @@ public class NominatifKreditService {
         nz(loan.getSaldoPpkaTercatat()),
         ltv,
         jadwalRingkas,
+        jadwalBerjalan,
         agunan);
+  }
+
+  /**
+   * Full living schedule + nested allocations. Posisi = angsuran unpaid terkecil (arrears /
+   * next unpaid). Kontrak lunas penuh → posisi null, riwayat boleh kosong.
+   */
+  private NominatifJadwalBerjalanDto buildJadwalBerjalan(
+      Long loanContractId, List<InstallmentSchedule> schedules) {
+    List<AutoDebetAllocation> allocs =
+        autoDebetAllocationRepository.findByLoanContractIdOrderByBusinessDateAscIdAsc(
+            loanContractId);
+
+    Map<Long, List<NominatifAngsuranRiwayatDto>> byScheduleId = new HashMap<>();
+    for (AutoDebetAllocation a : allocs) {
+      byScheduleId
+          .computeIfAbsent(a.getInstallmentScheduleId(), k -> new ArrayList<>())
+          .add(toRiwayatDto(a));
+    }
+
+    InstallmentSchedule aktifRow = resolvePosisiAktif(schedules);
+    Long aktifId = aktifRow == null ? null : aktifRow.getId();
+    NominatifJadwalBerjalanPosisiDto posisi =
+        aktifRow == null ? null : toPosisiDto(aktifRow);
+
+    List<NominatifJadwalBerjalanBarisDto> baris = new ArrayList<>(schedules.size());
+    for (InstallmentSchedule s : schedules) {
+      List<NominatifAngsuranRiwayatDto> riwayat =
+          byScheduleId.getOrDefault(s.getId(), List.of());
+      boolean aktif = aktifId != null && aktifId.equals(s.getId());
+      baris.add(
+          new NominatifJadwalBerjalanBarisDto(
+              s.getId(),
+              s.getNoAngsuran(),
+              s.getTglJatuhTempo(),
+              nz(s.getPokok()),
+              nz(s.getBunga()),
+              nz(s.getTotal()),
+              nz(s.getSisaPokok()),
+              nz(s.getSisaBunga()),
+              nz(s.getDenda()),
+              s.getHariTunggak(),
+              s.getHariTunggakLibur(),
+              s.getStatus(),
+              aktif,
+              riwayat));
+    }
+
+    return new NominatifJadwalBerjalanDto(posisi, baris);
+  }
+
+  /** First non-PAID by noAngsuran (= next unpaid / active arrears). */
+  private static InstallmentSchedule resolvePosisiAktif(List<InstallmentSchedule> schedules) {
+    for (InstallmentSchedule s : schedules) {
+      if (!InstallmentStatus.PAID.equals(s.getStatus())) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  private static NominatifJadwalBerjalanPosisiDto toPosisiDto(InstallmentSchedule s) {
+    String status = s.getStatus();
+    String ringkas =
+        "Angsuran ke-"
+            + s.getNoAngsuran()
+            + " · "
+            + labelStatusAngsuran(status)
+            + " · JT "
+            + (s.getTglJatuhTempo() == null ? "—" : JT_FMT.format(s.getTglJatuhTempo()));
+    return new NominatifJadwalBerjalanPosisiDto(
+        s.getNoAngsuran(), status, s.getTglJatuhTempo(), ringkas);
+  }
+
+  private static NominatifAngsuranRiwayatDto toRiwayatDto(AutoDebetAllocation a) {
+    return new NominatifAngsuranRiwayatDto(
+        a.getId(),
+        a.getSumber(),
+        a.getBusinessDate(),
+        nz(a.getPotongPokok()),
+        nz(a.getPotongBunga()),
+        nz(a.getPotongDenda()),
+        nz(a.getTotalPotong()),
+        nz(a.getSaldoTitipanSebelum()),
+        nz(a.getSaldoTitipanSesudah()),
+        a.getStatusBarisSebelum(),
+        a.getStatusBarisSesudah(),
+        a.getUrutanPemotongan(),
+        a.getEodRunId(),
+        a.getKeterangan());
+  }
+
+  private static String labelStatusAngsuran(String status) {
+    if (status == null) {
+      return "—";
+    }
+    return switch (status) {
+      case InstallmentStatus.BEFOREDUE -> "Belum Jatuh Tempo";
+      case InstallmentStatus.DUE -> "Jatuh Tempo";
+      case InstallmentStatus.OVERDUE -> "Tunggak";
+      case InstallmentStatus.PARTIAL -> "Sebagian";
+      case InstallmentStatus.PAID -> "Lunas";
+      default -> status;
+    };
   }
 
   private Collection<String> resolveStatuses(List<String> statuses) {

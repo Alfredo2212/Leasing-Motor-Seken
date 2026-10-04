@@ -37,4 +37,5 @@ public record NominatifDetailResponse(
     BigDecimal saldoPpkaTercatat,
     BigDecimal ltvPercent,
     NominatifJadwalRingkasDto jadwalRingkas,
+    NominatifJadwalBerjalanDto jadwalBerjalan,
     List<NominatifAgunanDto> agunan) {}
