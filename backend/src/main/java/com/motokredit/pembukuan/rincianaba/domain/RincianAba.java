@@ -36,6 +36,13 @@ public class RincianAba {
   @Column(name = "tanggal_buka", nullable = false)
   private LocalDate tanggalBuka;
 
+  /** Tenor dalam bulan — wajib untuk DEPOSITO; null untuk Tabungan/Giro. */
+  @Column(name = "jangka_waktu_bulan")
+  private Integer jangkaWaktuBulan;
+
+  @Column(name = "tanggal_jatuh_tempo")
+  private LocalDate tanggalJatuhTempo;
+
   @Column(name = "keterangan_sistem", columnDefinition = "TEXT")
   private String keteranganSistem;
 
@@ -113,6 +120,22 @@ public class RincianAba {
 
   public void setTanggalBuka(LocalDate tanggalBuka) {
     this.tanggalBuka = tanggalBuka;
+  }
+
+  public Integer getJangkaWaktuBulan() {
+    return jangkaWaktuBulan;
+  }
+
+  public void setJangkaWaktuBulan(Integer jangkaWaktuBulan) {
+    this.jangkaWaktuBulan = jangkaWaktuBulan;
+  }
+
+  public LocalDate getTanggalJatuhTempo() {
+    return tanggalJatuhTempo;
+  }
+
+  public void setTanggalJatuhTempo(LocalDate tanggalJatuhTempo) {
+    this.tanggalJatuhTempo = tanggalJatuhTempo;
   }
 
   public String getKeteranganSistem() {

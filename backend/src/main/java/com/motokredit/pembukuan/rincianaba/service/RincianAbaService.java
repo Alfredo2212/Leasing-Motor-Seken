@@ -19,6 +19,7 @@ import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaTabunganLeafRespons
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaTabunganTreeResponse;
 import com.motokredit.pembukuan.rincianaba.web.dto.UpdateRincianAbaBungaRequest;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,6 +42,20 @@ public class RincianAbaService {
       "COA harus leaf di bawah induk Non Tunai Tabungan.";
   public static final String MSG_PARENT_BELUM =
       "COA Non Tunai Tabungan belum diatur di Master Transaksi.";
+
+  public static final String MSG_COA_BUKAN_DEPOSITO =
+      "COA harus leaf di bawah induk Non Tunai Deposito.";
+  public static final String MSG_PARENT_DEPOSITO_BELUM =
+      "COA Non Tunai Deposito belum diatur di Master Transaksi.";
+  public static final String MSG_DEPOSITO_NOREK_DUPLIKAT =
+      "Nomor rekening Deposito sudah dipakai pada COA ini.";
+  public static final String MSG_DEPOSITO_TIDAK_AKTIF =
+      "Deposito aktif tidak ditemukan untuk COA ini.";
+  public static final String MSG_DEPOSITO_BUKAN_LEAF =
+      "Deposito tidak berada pada COA leaf yang dimaksud.";
+
+  public static final String KET_SISTEM_PENEMPATAN_DEPOSITO = "Penempatan Deposito";
+  public static final String KET_SISTEM_PENCAIRAN_DEPOSITO = "Pencairan Deposito";
 
   private final RincianAbaRepository repository;
   private final MasterTransaksiGlobalRepository globalRepository;
@@ -150,7 +165,8 @@ public class RincianAbaService {
       Long sourceTxnId,
       Long actorUserId) {
     ChartOfAccount leaf = requireLeafUnderTabungan(coaId);
-    if (repository.existsByCoaIdAndStatus(leaf.getId(), RincianAbaStatus.AKTIF)) {
+    if (repository.existsByJenisAndCoaIdAndStatus(
+        RincianAbaJenis.TABUNGAN, leaf.getId(), RincianAbaStatus.AKTIF)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_SUDAH_AKTIF);
     }
     String norek = nomorRekening == null ? "" : nomorRekening.trim();
@@ -195,7 +211,8 @@ public class RincianAbaService {
     ChartOfAccount leaf = requireLeafUnderTabungan(coaId);
     RincianAba aktif =
         repository
-            .findByCoaIdAndStatus(leaf.getId(), RincianAbaStatus.AKTIF)
+            .findByJenisAndCoaIdAndStatus(
+                RincianAbaJenis.TABUNGAN, leaf.getId(), RincianAbaStatus.AKTIF)
             .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, MSG_BELUM_AKTIF));
     aktif.setStatus(RincianAbaStatus.NONAKTIF);
     aktif.setNominal(BigDecimal.ZERO);
@@ -207,8 +224,8 @@ public class RincianAbaService {
   }
 
   /**
-   * Internal — sinkron nominal baris AKTIF ke saldo COA berjalan. No-op jika tidak ada AKTIF.
-   * Dipanggil setelah posting GL yang menyentuh leaf.
+   * Internal — sinkron nominal baris AKTIF Tabungan ke saldo COA berjalan. No-op jika tidak ada
+   * AKTIF Tabungan. Tidak menyentuh baris DEPOSITO (nominal penempatan bersifat tetap).
    */
   @Transactional
   public void syncNominalFromCoaSaldo(Long coaId) {
@@ -216,7 +233,10 @@ public class RincianAbaService {
       return;
     }
     RincianAba aktif =
-        repository.findByCoaIdAndStatus(coaId, RincianAbaStatus.AKTIF).orElse(null);
+        repository
+            .findByJenisAndCoaIdAndStatus(
+                RincianAbaJenis.TABUNGAN, coaId, RincianAbaStatus.AKTIF)
+            .orElse(null);
     if (aktif == null) {
       return;
     }
@@ -226,18 +246,153 @@ public class RincianAbaService {
     repository.save(aktif);
   }
 
+  /** Apakah leaf punya Tabungan AKTIF (bukan Deposito). */
   @Transactional(readOnly = true)
   public boolean hasAktif(Long coaId) {
-    return coaId != null && repository.existsByCoaIdAndStatus(coaId, RincianAbaStatus.AKTIF);
+    return coaId != null
+        && repository.existsByJenisAndCoaIdAndStatus(
+            RincianAbaJenis.TABUNGAN, coaId, RincianAbaStatus.AKTIF);
   }
 
   @Transactional(readOnly = true)
   public boolean isLeafUnderTabungan(Long leafId) {
-    if (leafId == null) {
-      return false;
+    return isLeafUnderNonTunaiParent(leafId, requireGlobal().getNonTunaiTabunganCoaId());
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isLeafUnderDeposito(Long leafId) {
+    return isLeafUnderNonTunaiParent(leafId, requireGlobal().getNonTunaiDepositoCoaId());
+  }
+
+  /** Daftar penempatan Deposito AKTIF pada satu leaf COA. */
+  @Transactional(readOnly = true)
+  public List<RincianAba> listAktifByCoa(Long coaId) {
+    if (coaId == null) {
+      return List.of();
     }
-    Long parentId = requireGlobal().getNonTunaiTabunganCoaId();
-    if (parentId == null) {
+    return repository.findByJenisAndCoaIdAndStatusOrderByTanggalBukaDescIdDesc(
+        RincianAbaJenis.DEPOSITO, coaId, RincianAbaStatus.AKTIF);
+  }
+
+  /** Cari Deposito AKTIF by id yang wajib berada di leaf COA yang sama. */
+  @Transactional(readOnly = true)
+  public RincianAba requireAktifDepositoOnCoa(Long rincianAbaId, Long coaId) {
+    if (rincianAbaId == null || coaId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_TIDAK_AKTIF);
+    }
+    return repository
+        .findByIdAndJenisAndCoaIdAndStatus(
+            rincianAbaId, RincianAbaJenis.DEPOSITO, coaId, RincianAbaStatus.AKTIF)
+        .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_TIDAK_AKTIF));
+  }
+
+  @Transactional(readOnly = true)
+  public void assertNomorRekeningUniqueInLeaf(Long coaId, String nomorRekening) {
+    String norek = nomorRekening == null ? "" : nomorRekening.trim();
+    if (coaId == null || norek.isBlank()) {
+      return;
+    }
+    if (repository.existsByJenisAndCoaIdAndNomorRekening(
+        RincianAbaJenis.DEPOSITO, coaId, norek)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_NOREK_DUPLIKAT);
+    }
+  }
+
+  /**
+   * Internal — penempatan Deposito setelah post Ledger Lokal (setiap Debet leaf Deposito). Nominal
+   * tetap = nominal Debet; tidak disinkron dari saldo COA.
+   */
+  @Transactional
+  public RincianAba openDepositoFromLedger(
+      Long coaId,
+      String nomorRekening,
+      BigDecimal bungaPa,
+      Integer jangkaWaktuBulan,
+      LocalDate tanggalBuka,
+      BigDecimal nominal,
+      String keteranganUser,
+      String sourceTxnType,
+      Long sourceTxnId,
+      Long actorUserId) {
+    ChartOfAccount leaf = requireLeafUnderDeposito(coaId);
+    String norek = nomorRekening == null ? "" : nomorRekening.trim();
+    if (norek.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nomor rekening wajib diisi.");
+    }
+    if (norek.length() > 64) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nomor rekening maksimal 64 karakter.");
+    }
+    assertNomorRekeningUniqueInLeaf(leaf.getId(), norek);
+    if (bungaPa == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga wajib diisi.");
+    }
+    if (bungaPa.compareTo(BigDecimal.ZERO) < 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga tidak boleh negatif.");
+    }
+    if (jangkaWaktuBulan == null || jangkaWaktuBulan < 1) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Jangka waktu minimal 1 bulan.");
+    }
+    if (tanggalBuka == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Tanggal buka wajib diisi.");
+    }
+    if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nominal penempatan harus lebih dari 0.");
+    }
+
+    RincianAba row = new RincianAba();
+    row.setCoaId(leaf.getId());
+    row.setJenis(RincianAbaJenis.DEPOSITO);
+    row.setNomorRekening(norek);
+    row.setNominal(nominal);
+    row.setBungaPa(bungaPa);
+    row.setTanggalBuka(tanggalBuka);
+    row.setJangkaWaktuBulan(jangkaWaktuBulan);
+    row.setTanggalJatuhTempo(computeTanggalJatuhTempo(tanggalBuka, jangkaWaktuBulan));
+    row.setKeteranganSistem(KET_SISTEM_PENEMPATAN_DEPOSITO);
+    row.setKeteranganUser(trimToNull(keteranganUser));
+    row.setStatus(RincianAbaStatus.AKTIF);
+    row.setSourceTxnType(trimToNull(sourceTxnType));
+    row.setSourceTxnId(sourceTxnId);
+    row.setCreatedBy(actorUserId);
+    row.setUpdatedBy(actorUserId);
+    return repository.save(row);
+  }
+
+  /**
+   * Internal — pencairan Deposito setelah post Ledger Lokal (Kredit leaf Deposito). Status →
+   * NONAKTIF; nominal historis tetap dipertahankan.
+   */
+  @Transactional
+  public RincianAba closeDepositoFromLedger(
+      Long rincianAbaId,
+      Long coaId,
+      String sourceTxnType,
+      Long sourceTxnId,
+      Long actorUserId) {
+    requireLeafUnderDeposito(coaId);
+    RincianAba aktif = requireAktifDepositoOnCoa(rincianAbaId, coaId);
+    if (!Objects.equals(aktif.getCoaId(), coaId)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_BUKAN_LEAF);
+    }
+    aktif.setStatus(RincianAbaStatus.NONAKTIF);
+    // Nominal penempatan tetap (tidak di-nol-kan); saldo Balance mengabaikan NONAKTIF.
+    aktif.setSourceTxnType(trimToNull(sourceTxnType));
+    aktif.setSourceTxnId(sourceTxnId);
+    aktif.setUpdatedBy(actorUserId);
+    aktif.touchUpdatedAt();
+    return repository.save(aktif);
+  }
+
+  /** Jatuh tempo = tanggal buka + N bulan kalender. */
+  public static LocalDate computeTanggalJatuhTempo(LocalDate tanggalBuka, int jangkaWaktuBulan) {
+    if (tanggalBuka == null) {
+      return null;
+    }
+    return tanggalBuka.plusMonths(jangkaWaktuBulan);
+  }
+
+  private boolean isLeafUnderNonTunaiParent(Long leafId, Long parentId) {
+    if (leafId == null || parentId == null) {
       return false;
     }
     if (Objects.equals(parentId, leafId)) {
@@ -255,6 +410,19 @@ public class RincianAbaService {
     if (Objects.equals(parentId, leaf.getId())
         || !coaService.collectSelfAndDescendantIds(parentId).contains(leaf.getId())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BUKAN_TABUNGAN);
+    }
+    return leaf;
+  }
+
+  private ChartOfAccount requireLeafUnderDeposito(Long coaId) {
+    Long parentId = requireGlobal().getNonTunaiDepositoCoaId();
+    if (parentId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_PARENT_DEPOSITO_BELUM);
+    }
+    ChartOfAccount leaf = coaService.requireLeafForTransaksi(coaId, "Deposito");
+    if (Objects.equals(parentId, leaf.getId())
+        || !coaService.collectSelfAndDescendantIds(parentId).contains(leaf.getId())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BUKAN_DEPOSITO);
     }
     return leaf;
   }

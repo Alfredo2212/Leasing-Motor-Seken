@@ -1,6 +1,6 @@
 package com.motokredit.pembukuan.rincianaba.domain;
 
-/** Jenis Rincian ABA — v1 hanya {@link #TABUNGAN}. */
+/** Jenis Rincian ABA — Tabungan & Deposito aktif; Giro placeholder. */
 public final class RincianAbaJenis {
 
   public static final String TABUNGAN = "TABUNGAN";
