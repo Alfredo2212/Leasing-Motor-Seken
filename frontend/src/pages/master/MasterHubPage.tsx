@@ -64,7 +64,7 @@ export function MasterHubPage() {
           key: 'transaksi',
           path: '/master/transaksi',
           title: 'Master Transaksi',
-          description: 'Titipan Nasabah, Kas, dan COA Bank Non Tunai bersama per user.',
+          description: 'Titipan Nasabah, Kas, dan tiga induk COA Bank Non Tunai global (Tabungan / Giro / Deposito).',
           icon: <WalletOutlined />,
           tone: 'amber' as const,
           visible: can('MASTER_TRANSAKSI'),

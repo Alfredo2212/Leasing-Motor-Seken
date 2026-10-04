@@ -153,6 +153,17 @@ export type MasterTransaksiTitipan = {
   updatedAt: string
 }
 
+export type MasterTransaksiNonTunai = {
+  tabunganCoaId: number | null
+  tabunganCoaLabel: string | null
+  giroCoaId: number | null
+  giroCoaLabel: string | null
+  depositoCoaId: number | null
+  depositoCoaLabel: string | null
+  lengkap: boolean
+  updatedAt: string
+}
+
 type MessageBody = { message?: string }
 
 async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
@@ -356,6 +367,33 @@ export async function updateMasterTransaksiTitipan(
     throw new Error((body.message as string) ?? 'Gagal menyimpan Titipan Nasabah')
   }
   return body as unknown as { message: string; titipan: MasterTransaksiTitipan }
+}
+
+export async function getMasterTransaksiNonTunai(): Promise<MasterTransaksiNonTunai> {
+  const response = await fetch('/api/master/transaksi/non-tunai', { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat COA Non Tunai')
+  }
+  return body as unknown as MasterTransaksiNonTunai
+}
+
+export async function updateMasterTransaksiNonTunai(payload: {
+  tabunganCoaId: number | null
+  giroCoaId: number | null
+  depositoCoaId: number | null
+}): Promise<{ message: string; nonTunai: MasterTransaksiNonTunai }> {
+  const response = await fetch('/api/master/transaksi/non-tunai', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal menyimpan COA Non Tunai')
+  }
+  return body as unknown as { message: string; nonTunai: MasterTransaksiNonTunai }
 }
 
 export async function getMasterKreditStub(): Promise<{ message: string; status: string }> {

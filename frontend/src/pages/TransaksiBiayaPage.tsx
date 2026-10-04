@@ -204,14 +204,10 @@ export function TransaksiBiayaPage() {
       try {
         const list = await listBiayaBankOptions()
         setBankOptions(list.map((b) => ({ value: b.id, label: `${b.kode} — ${b.nama}` })))
-        setBankLoadError(null)
+        setBankLoadError(list.length === 0 ? 'COA Belum diatur' : null)
       } catch (err) {
         setBankOptions([])
-        setBankLoadError(
-          err instanceof Error
-            ? err.message
-            : 'Gagal memuat pilihan bank (Biaya Non Tunai belum diatur)',
-        )
+        setBankLoadError(err instanceof Error ? err.message : 'COA Belum diatur')
       }
     })()
     void reloadHistori(null)
