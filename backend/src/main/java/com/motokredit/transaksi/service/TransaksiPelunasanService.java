@@ -12,6 +12,8 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.domain.AutoDebetAllocation;
+import com.motokredit.eod.repo.AutoDebetAllocationRepository;
 import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ContractBalance;
@@ -22,8 +24,10 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.parameter.domain.Kolektibilitas;
 import com.motokredit.master.parameter.domain.KolektibilitasPpkaCoa;
 import com.motokredit.master.parameter.repo.KolektibilitasPpkaCoaRepository;
+import com.motokredit.master.parameter.repo.KolektibilitasRepository;
 import com.motokredit.master.domain.Product;
 import com.motokredit.master.domain.ProductCoaPair;
 import com.motokredit.master.domain.ProductPelunasanCoaBundle;
@@ -54,6 +58,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -66,11 +71,17 @@ import org.springframework.transaction.annotation.Transactional;
  * potong titipan + {@code saldo_berjalan=0} + PAID_OFF + muntahkan PPKA (saldo=0).
  * Section 4B.3 — akui sisa amortisasi biaya sekaligus.
  * Phase 6.3.1 — jurnal AUTO 4 komponen + PPKA muntah + Pair 2 penutup.
+ *
+ * <p>Nominatif jadwal berjalan: saat Setuju, tulis satu {@link AutoDebetAllocation} per angsuran
+ * belum PAID ({@code sumber=PELUNASAN_DIPERCEPAT}, {@code eod_run_id=null}) sebelum sisa di-nolkan.
+ * {@code urutan_pemotongan} = master kolek KOL kontrak (sama seperti auto debet).
  */
 @Service
 public class TransaksiPelunasanService {
 
   private static final short PELUNASAN_SINGLETON = 1;
+  private static final short KOL_DEFAULT = 1;
+  private static final String KETERANGAN_PELUNASAN = "Pelunasan dipercepat";
   private static final Set<String> BLOCKING_STATUS =
       Set.of(TransaksiEarlyPayoff.STATUS_MENUNGGU_OTOR, TransaksiEarlyPayoff.STATUS_POSTED);
 
@@ -94,6 +105,8 @@ public class TransaksiPelunasanService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
+  private final KolektibilitasRepository kolektibilitasRepository;
+  private final AutoDebetAllocationRepository autoDebetAllocationRepository;
 
   public TransaksiPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -115,7 +128,9 @@ public class TransaksiPelunasanService {
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
-      KolektibilitasPpkaCoaRepository ppkaCoaRepository) {
+      KolektibilitasPpkaCoaRepository ppkaCoaRepository,
+      KolektibilitasRepository kolektibilitasRepository,
+      AutoDebetAllocationRepository autoDebetAllocationRepository) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -136,6 +151,8 @@ public class TransaksiPelunasanService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.ppkaCoaRepository = ppkaCoaRepository;
+    this.kolektibilitasRepository = kolektibilitasRepository;
+    this.autoDebetAllocationRepository = autoDebetAllocationRepository;
   }
 
   @Transactional(readOnly = true)
@@ -445,14 +462,18 @@ public class TransaksiPelunasanService {
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
     ContractBalance balance = requireBalance(loan.getId());
 
+    List<InstallmentSchedule> rows =
+        scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
+    // Nominatif nested history: persist per-installment remainder BEFORE zeroing.
+    // Titipan running starts from balance before the lump-sum debit below.
+    writePelunasanAllocations(loan, rows, balance.getSaldoTitipan(), pending.getTanggalSistem());
+
     balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(pending.getTotal()));
     // Patch 4A: bakidebet habis saat lunas (seed/auto debet pakai saldo_berjalan).
     balance.setSaldoBerjalan(BigDecimal.ZERO);
     balance.touchUpdatedAt();
     balanceRepository.save(balance);
 
-    List<InstallmentSchedule> rows =
-        scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
     for (InstallmentSchedule row : rows) {
       if (!InstallmentStatus.PAID.equals(row.getStatus())) {
         row.setStatus(InstallmentStatus.PAID);
@@ -574,6 +595,86 @@ public class TransaksiPelunasanService {
         sourceId,
         loanId,
         null);
+  }
+
+  /**
+   * One allocation per unpaid installment with outstanding remainder. Amounts = live sisa/denda
+   * (not original pokok/bunga). Running titipan: subtract each row {@code totalPotong} in
+   * {@code noAngsuran} order from the pre-debit balance. Penalty / mode-bunga gap vs lump-sum
+   * debit is outside these rows (journals already cover the full payoff).
+   */
+  private void writePelunasanAllocations(
+      LoanContract loan,
+      List<InstallmentSchedule> rows,
+      BigDecimal titipanSebelumDebit,
+      LocalDate businessDate) {
+    short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
+    String urutan = requireUrutanPemotongan(kol);
+    BigDecimal running = nz(titipanSebelumDebit);
+    List<AutoDebetAllocation> allocs = new ArrayList<>();
+
+    for (InstallmentSchedule row : rows) {
+      if (InstallmentStatus.PAID.equals(row.getStatus())) {
+        continue;
+      }
+      BigDecimal potongP = nz(row.getSisaPokok());
+      BigDecimal potongB = nz(row.getSisaBunga());
+      BigDecimal potongD = nz(row.getDenda());
+      BigDecimal totalPotong = potongP.add(potongB).add(potongD);
+      if (totalPotong.compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+
+      BigDecimal sebelum = running;
+      BigDecimal sesudah = sebelum.subtract(totalPotong);
+      running = sesudah;
+
+      AutoDebetAllocation alloc = new AutoDebetAllocation();
+      alloc.setEodRunId(null);
+      alloc.setBusinessDate(businessDate);
+      alloc.setLoanContractId(loan.getId());
+      alloc.setInstallmentScheduleId(row.getId());
+      alloc.setNoAngsuran(row.getNoAngsuran());
+      alloc.setKolSaatItu(kol);
+      alloc.setUrutanPemotongan(urutan);
+      alloc.setPotongPokok(potongP);
+      alloc.setPotongBunga(potongB);
+      alloc.setPotongDenda(potongD);
+      alloc.setTotalPotong(totalPotong);
+      alloc.setSaldoTitipanSebelum(sebelum);
+      alloc.setSaldoTitipanSesudah(sesudah);
+      alloc.setStatusBarisSebelum(row.getStatus());
+      alloc.setStatusBarisSesudah(InstallmentStatus.PAID);
+      alloc.setSumber(AutoDebetAllocation.SUMBER_PELUNASAN_DIPERCEPAT);
+      alloc.setKeterangan(KETERANGAN_PELUNASAN);
+      allocs.add(alloc);
+    }
+
+    if (!allocs.isEmpty()) {
+      autoDebetAllocationRepository.saveAll(allocs);
+    }
+  }
+
+  private String requireUrutanPemotongan(short kol) {
+    Kolektibilitas k =
+        kolektibilitasRepository
+            .findById(kol)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY,
+                        "Master kolektibilitas KOL " + kol + " belum di-seed."));
+    String urutan = k.getUrutanPemotongan();
+    if (urutan == null || urutan.isBlank()) {
+      throw new ApiException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          "Urutan pemotongan KOL " + kol + " belum diatur.");
+    }
+    return urutan.trim().toUpperCase(Locale.ROOT);
+  }
+
+  private static BigDecimal nz(BigDecimal v) {
+    return v == null ? BigDecimal.ZERO : v;
   }
 
   private TransaksiEarlyPayoff newPending(

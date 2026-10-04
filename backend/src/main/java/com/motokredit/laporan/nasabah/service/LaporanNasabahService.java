@@ -401,6 +401,11 @@ public class LaporanNasabahService {
                 loanIds, HIST_FROM, tanggalSistem);
     List<DraftMutasi> drafts = new ArrayList<>();
     for (AutoDebetAllocation a : allocs) {
+      // Early-payoff rows share this table for nominatif history; mutasi stays allocation-only
+      // for AUTO_DEBET (EARLY_PAYOFF_* journals already hit titipan).
+      if (!AutoDebetAllocation.SUMBER_AUTO_DEBET.equals(a.getSumber())) {
+        continue;
+      }
       String norek = norekByLoanId.get(a.getLoanContractId());
       String baseKet = "Auto debet angsuran ke-" + a.getNoAngsuran();
       addAutoDebetComponent(
