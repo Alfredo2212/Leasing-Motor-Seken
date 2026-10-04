@@ -1,8 +1,9 @@
-import { EditOutlined } from '@ant-design/icons'
+import { DownloadOutlined, EditOutlined } from '@ant-design/icons'
 import {
   Alert,
   App,
   Button,
+  Dropdown,
   Empty,
   Form,
   Input,
@@ -15,6 +16,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
+import type { MenuProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
@@ -27,6 +29,12 @@ import {
 } from '../../api/rincianAba'
 import { renderClampedText } from '../../components/table/ClampedText'
 import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
+import {
+  buildRincianAbaTabunganExportRows,
+  exportRincianAbaTabunganExcel,
+  exportRincianAbaTabunganPdf,
+  formatBalanceLabel,
+} from '../../utils/rincianAbaExport'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -34,7 +42,7 @@ type StatusFilter = 'SEMUA' | 'AKTIF' | 'NONAKTIF'
 type BalanceFilter = 'SEMUA' | 'BALANCE' | 'TIDAK_BALANCE'
 
 function formatRp(n: number | null | undefined) {
-  if (n == null) return '—'
+  if (n == null || Number.isNaN(Number(n))) return '—'
   return `Rp ${Number(n).toLocaleString('id-ID')}`
 }
 
@@ -44,21 +52,51 @@ function formatDate(iso: string | null | undefined) {
   return d.isValid() ? d.format('DD/MM/YYYY') : iso
 }
 
-function aktifRow(leaf: RincianAbaTabunganLeaf): RincianAbaRow | null {
-  return leaf.rows.find((r) => r.status === 'AKTIF') ?? null
-}
-
 function balanceBadge(leaf: RincianAbaTabunganLeaf) {
-  const aktif = aktifRow(leaf)
-  if (!aktif) {
+  const label = formatBalanceLabel(leaf)
+  if (label === '—') {
     return <Text type="secondary">—</Text>
   }
-  if (leaf.balance === true) {
+  if (label === 'Balance!') {
     return <Tag color="success">Balance!</Tag>
   }
-  const selisih = Number(aktif.nominal) - Number(leaf.coaSaldo)
-  const abs = Math.abs(selisih).toLocaleString('id-ID')
-  return <Tag color="error">({abs})</Tag>
+  return <Tag color="error">{label}</Tag>
+}
+
+/** Filter status + balance + search (AND). Search norek mengacu ke baris setelah filter status. */
+function filterTabunganLeaves(
+  leaves: RincianAbaTabunganLeaf[],
+  statusFilter: StatusFilter,
+  balanceFilter: BalanceFilter,
+  search: string,
+): RincianAbaTabunganLeaf[] {
+  const q = search.trim().toLowerCase()
+
+  return leaves
+    .map((leaf) => {
+      const rows =
+        statusFilter === 'SEMUA'
+          ? leaf.rows
+          : leaf.rows.filter((r) => r.status === statusFilter)
+      return { ...leaf, rows }
+    })
+    .filter((leaf) => {
+      if (statusFilter === 'AKTIF' || statusFilter === 'NONAKTIF') {
+        if (leaf.rows.length === 0) return false
+      }
+
+      if (balanceFilter === 'BALANCE') {
+        if (leaf.balance !== true) return false
+      } else if (balanceFilter === 'TIDAK_BALANCE') {
+        if (leaf.balance !== false) return false
+      }
+
+      if (!q) return true
+      const inCoa =
+        leaf.coaKode.toLowerCase().includes(q) || leaf.coaNama.toLowerCase().includes(q)
+      const inNorek = leaf.rows.some((r) => r.nomorRekening.toLowerCase().includes(q))
+      return inCoa || inNorek
+    })
 }
 
 function PlaceholderTab({ name }: { name: string }) {
@@ -96,42 +134,66 @@ export function RincianAbaPage() {
     void load()
   }, [])
 
-  const filteredLeaves = useMemo(() => {
-    const leaves = tree?.leaves ?? []
-    const q = search.trim().toLowerCase()
+  const filteredLeaves = useMemo(
+    () => filterTabunganLeaves(tree?.leaves ?? [], statusFilter, balanceFilter, search),
+    [tree, statusFilter, balanceFilter, search],
+  )
 
-    return leaves
-      .map((leaf) => {
-        const rows =
-          statusFilter === 'SEMUA'
-            ? leaf.rows
-            : leaf.rows.filter((r) => r.status === statusFilter)
+  const filteredRowCount = useMemo(
+    () => buildRincianAbaTabunganExportRows(filteredLeaves).length,
+    [filteredLeaves],
+  )
 
-        return { ...leaf, rows }
-      })
-      .filter((leaf) => {
-        if (statusFilter === 'AKTIF') {
-          if (!leaf.rows.some((r) => r.status === 'AKTIF')) return false
-        } else if (statusFilter === 'NONAKTIF') {
-          if (!leaf.rows.some((r) => r.status === 'NONAKTIF')) return false
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!tree?.parentConfigured) {
+          message.warning('Induk Tabungan belum diatur')
+          return
         }
-
-        if (balanceFilter === 'BALANCE') {
-          if (leaf.balance !== true) return false
-        } else if (balanceFilter === 'TIDAK_BALANCE') {
-          if (leaf.balance !== false) return false
+        try {
+          exportRincianAbaTabunganExcel(
+            filteredLeaves,
+            { status: statusFilter, balance: balanceFilter, search },
+            { parentLabel: tree.parentCoaLabel },
+          )
+          message.success(
+            filteredRowCount === 0
+              ? 'Excel diunduh (tidak ada baris sesuai filter)'
+              : 'Excel Rincian ABA Tabungan berhasil diunduh',
+          )
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
         }
-
-        if (!q) return true
-        const inCoa =
-          leaf.coaKode.toLowerCase().includes(q) || leaf.coaNama.toLowerCase().includes(q)
-        // Cari norek di data asli (sebelum filter status) agar pencarian tidak “hilang”
-        const original = leaves.find((l) => l.coaId === leaf.coaId)
-        const inNorek =
-          original?.rows.some((r) => r.nomorRekening.toLowerCase().includes(q)) ?? false
-        return inCoa || inNorek
-      })
-  }, [tree, statusFilter, balanceFilter, search])
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!tree?.parentConfigured) {
+          message.warning('Induk Tabungan belum diatur')
+          return
+        }
+        try {
+          exportRincianAbaTabunganPdf(
+            filteredLeaves,
+            { status: statusFilter, balance: balanceFilter, search },
+            { parentLabel: tree.parentCoaLabel },
+          )
+          message.success(
+            filteredRowCount === 0
+              ? 'PDF diunduh (tidak ada baris sesuai filter)'
+              : 'PDF Rincian ABA Tabungan berhasil diunduh',
+          )
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
 
   const openEdit = (row: RincianAbaRow) => {
     setEditRow(row)
@@ -269,7 +331,7 @@ export function RincianAbaPage() {
         </Paragraph>
       )}
 
-      <Space wrap style={{ marginBottom: 16 }}>
+      <Space wrap style={{ marginBottom: 12 }}>
         <Select
           value={statusFilter}
           onChange={setStatusFilter}
@@ -300,7 +362,22 @@ export function RincianAbaPage() {
         <Button onClick={() => void load()} loading={loading}>
           Muat ulang
         </Button>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+          <Button icon={<DownloadOutlined />} disabled={!tree?.parentConfigured}>
+            Export
+          </Button>
+        </Dropdown>
       </Space>
+
+      {tree?.parentConfigured ? (
+        <Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          {filteredLeaves.length} COA · {filteredRowCount} baris sesuai filter
+          {statusFilter !== 'SEMUA' || balanceFilter !== 'SEMUA' || search.trim()
+            ? ' (export mengikuti filter aktif)'
+            : ''}
+          .
+        </Paragraph>
+      ) : null}
 
       <div className={journalDenseStyles.clampCells}>
         <Table
