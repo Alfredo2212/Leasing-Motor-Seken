@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  Alert,
   App,
   Button,
   Checkbox,
@@ -23,10 +24,13 @@ import type { CoaNode } from '../api/coa'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import {
   createLedgerLokal,
+  fetchCoaSaldo,
+  fetchKasTellerSaldo,
   fetchLedgerLokalDemandHint,
   fetchLedgerLokalDepositoHint,
   listLedgerLokalCoaLeaves,
   listLedgerLokalHistori,
+  type CoaSaldo,
   type LedgerLokalDemandHint,
   type LedgerLokalDepositoAktifOption,
   type LedgerLokalDepositoHint,
@@ -34,6 +38,8 @@ import {
   type TransaksiLedgerLokal,
   type TransaksiLedgerLokalLine,
 } from '../api/transaksi'
+import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
+import { wouldGoNegative } from '../utils/coaSaldoNature'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -331,6 +337,10 @@ export function TransaksiLedgerLokalPage() {
   const [depositoHints, setDepositoHints] = useState<
     Record<number, LedgerLokalDepositoHint | undefined>
   >({})
+  const [coaSaldoById, setCoaSaldoById] = useState<Record<number, CoaSaldo | undefined>>({})
+  const [loadingSaldoIds, setLoadingSaldoIds] = useState<Record<number, boolean>>({})
+  const [kasTellerMeta, setKasTellerMeta] = useState<CoaSaldo | null>(null)
+  const [hasKasTeller, setHasKasTeller] = useState(true)
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
   const limitLedger = user?.limits?.limitLedger ?? null
@@ -345,9 +355,53 @@ export function TransaksiLedgerLokalPage() {
     () => duplicatePencairanIds(watchedKredit),
     [watchedKredit],
   )
+
+  const selectedCoaIds = useMemo(() => {
+    const ids: number[] = []
+    const seen = new Set<number>()
+    for (const row of [...(watchedDebet ?? []), ...(watchedKredit ?? [])]) {
+      if (typeof row?.coaId === 'number' && !seen.has(row.coaId)) {
+        seen.add(row.coaId)
+        ids.push(row.coaId)
+      }
+    }
+    return ids
+  }, [watchedDebet, watchedKredit])
+
+  const mutasiByCoa = useMemo(() => {
+    const map = new Map<number, { debet: number; kredit: number }>()
+    const add = (rows: LineForm[] | undefined, side: 'D' | 'C') => {
+      for (const r of rows ?? []) {
+        if (typeof r?.coaId !== 'number') continue
+        if (typeof r.nominal !== 'number' || !Number.isFinite(r.nominal) || r.nominal <= 0) continue
+        const cur = map.get(r.coaId) ?? { debet: 0, kredit: 0 }
+        if (side === 'D') cur.debet = money(cur.debet + money(r.nominal))
+        else cur.kredit = money(cur.kredit + money(r.nominal))
+        map.set(r.coaId, cur)
+      }
+    }
+    add(watchedDebet, 'D')
+    add(watchedKredit, 'C')
+    return map
+  }, [watchedDebet, watchedKredit])
+
+  const insufficientCoaIds = useMemo(() => {
+    const bad = new Set<number>()
+    for (const [coaId, mut] of mutasiByCoa) {
+      const meta = coaSaldoById[coaId]
+      const kode = meta?.kode ?? leaves.find((l) => l.id === coaId)?.kode
+      const saldo = meta?.saldo ?? null
+      if (wouldGoNegative(saldo, kode, mut.debet, mut.kredit)) {
+        bad.add(coaId)
+      }
+    }
+    return bad
+  }, [mutasiByCoa, coaSaldoById, leaves])
+
   const formReady =
     balance.klop &&
     pencairanDupIds.size === 0 &&
+    insufficientCoaIds.size === 0 &&
     rowsComplete(watchedDebet, 'D', hints, depositoHints) &&
     rowsComplete(watchedKredit, 'C', hints, depositoHints)
 
@@ -397,6 +451,40 @@ export function TransaksiLedgerLokalPage() {
     [message],
   )
 
+  const loadKasTellerMeta = useCallback(async () => {
+    try {
+      const res = await fetchKasTellerSaldo()
+      if (res.coaId == null) {
+        setHasKasTeller(false)
+        setKasTellerMeta(null)
+      } else {
+        setHasKasTeller(true)
+        setKasTellerMeta(res)
+        setCoaSaldoById((prev) => ({ ...prev, [res.coaId as number]: res }))
+      }
+    } catch (err) {
+      setHasKasTeller(false)
+      setKasTellerMeta(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
+    }
+  }, [message])
+
+  const loadCoaSaldo = useCallback(
+    async (coaId: number) => {
+      setLoadingSaldoIds((prev) => ({ ...prev, [coaId]: true }))
+      try {
+        const res = await fetchCoaSaldo(coaId)
+        setCoaSaldoById((prev) => ({ ...prev, [coaId]: res }))
+      } catch (err) {
+        setCoaSaldoById((prev) => ({ ...prev, [coaId]: undefined }))
+        message.error(err instanceof Error ? err.message : 'Gagal memuat saldo COA')
+      } finally {
+        setLoadingSaldoIds((prev) => ({ ...prev, [coaId]: false }))
+      }
+    },
+    [message],
+  )
+
   useEffect(() => {
     void (async () => {
       try {
@@ -406,11 +494,18 @@ export function TransaksiLedgerLokalPage() {
         message.error(err instanceof Error ? err.message : 'Gagal memuat daftar COA leaf')
       }
     })()
-  }, [message])
+    void loadKasTellerMeta()
+  }, [message, loadKasTellerMeta])
 
   useEffect(() => {
     void reloadHistori()
   }, [reloadHistori])
+
+  useEffect(() => {
+    for (const coaId of selectedCoaIds) {
+      void loadCoaSaldo(coaId)
+    }
+  }, [selectedCoaIds, loadCoaSaldo])
 
   // Bersihkan checkbox penutupan jika nominal ≠ saldo.
   useEffect(() => {
@@ -468,6 +563,8 @@ export function TransaksiLedgerLokalPage() {
     resetForm()
     setHints({})
     setDepositoHints({})
+    setCoaSaldoById({})
+    await loadKasTellerMeta()
   }
 
   const openOtorWindow = async (payload: PendingPayload) => {
@@ -493,6 +590,17 @@ export function TransaksiLedgerLokalPage() {
       message.error(
         'Deposito yang sama tidak boleh dicairkan lebih dari sekali dalam satu jurnal.',
       )
+      return
+    }
+    if (insufficientCoaIds.size > 0) {
+      const firstId = [...insufficientCoaIds][0]
+      const meta = coaSaldoById[firstId]
+      const label = meta?.nama ?? leaves.find((l) => l.id === firstId)?.nama ?? 'COA'
+      if (kasTellerMeta?.coaId != null && firstId === kasTellerMeta.coaId) {
+        message.error('Saldo kas teller anda tidak mencukupi')
+      } else {
+        message.error(`Saldo ${label} tidak mencukupi`)
+      }
       return
     }
     const lines = toLinesPayload(values, hints, depositoHints)
@@ -1004,16 +1112,85 @@ export function TransaksiLedgerLokalPage() {
     },
   ]
 
+  const stripItems = useMemo(() => {
+    const items: {
+      key: string
+      label: string
+      saldo: number | null
+      loading?: boolean
+      tone?: 'default' | 'danger'
+    }[] = []
+    const seen = new Set<number>()
+
+    if (selectedCoaIds.length === 0) {
+      items.push({
+        key: 'kas-teller',
+        label: hasKasTeller ? 'Saldo Kas Teller' : 'Tidak ada Kas Teller',
+        saldo: kasTellerMeta?.saldo ?? null,
+        tone: hasKasTeller ? 'default' : 'danger',
+      })
+      return items
+    }
+
+    for (const coaId of selectedCoaIds) {
+      if (seen.has(coaId)) continue
+      seen.add(coaId)
+      const meta = coaSaldoById[coaId]
+      const leaf = leaves.find((l) => l.id === coaId)
+      const label = meta?.nama ?? leaf?.nama ?? `COA #${coaId}`
+      items.push({
+        key: `coa-${coaId}`,
+        label,
+        saldo: meta?.saldo ?? null,
+        loading: !!loadingSaldoIds[coaId] && meta == null,
+        tone: insufficientCoaIds.has(coaId) ? 'danger' : 'default',
+      })
+    }
+    return items
+  }, [
+    selectedCoaIds,
+    hasKasTeller,
+    kasTellerMeta,
+    coaSaldoById,
+    leaves,
+    loadingSaldoIds,
+    insufficientCoaIds,
+  ])
+
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Transaksi Ledger Lokal
-      </Title>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'baseline',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 8,
+        }}
+      >
+        <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
+          Transaksi Ledger Lokal
+        </Title>
+        <TransaksiSaldoStrip items={stripItems} />
+      </div>
       <Paragraph type="secondary">
         Jurnal lokal multi Debet / multi Kredit pada COA leaf aktif. Hanya entry jurnal (saldo COA
         ikut bergeser). Kode transaksi 15*. Limit Ledger Anda:{' '}
         {limitLedger == null ? 'kosong (semua wajib otor)' : formatRp(limitLedger)}
       </Paragraph>
+      {insufficientCoaIds.size > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={
+            kasTellerMeta?.coaId != null && insufficientCoaIds.has(kasTellerMeta.coaId)
+              ? 'Saldo kas teller anda tidak mencukupi'
+              : 'Saldo COA sumber tidak mencukupi (tidak boleh negatif)'
+          }
+        />
+      )}
 
       <Form
         form={form}

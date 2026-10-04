@@ -33,7 +33,8 @@ public class TransaksiKasTellerController {
         MenuCodes.TRANSAKSI_PENARIKAN,
         MenuCodes.TRANSAKSI_PENDAPATAN,
         MenuCodes.TRANSAKSI_BIAYA,
-        MenuCodes.TRANSAKSI_KAS_KASANAH);
+        MenuCodes.TRANSAKSI_KAS_KASANAH,
+        MenuCodes.TRANSAKSI_LEDGER_LOKAL);
     return ResponseEntity.ok(
         masterTransaksiService.getKasTellerSaldo(principal.getUser().getId()));
   }

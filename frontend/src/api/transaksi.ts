@@ -530,8 +530,9 @@ export type TransaksiKasKasanahMutation = {
 
 /** Saldo COA leaf (kas teller / kas kasanah / bank) — bentuk sama dari BE. */
 export type KasTellerSaldo = {
-  coaId: number
-  saldo: number
+  /** null jika user belum di-bind Kas Teller. */
+  coaId: number | null
+  saldo: number | null
   kode: string | null
   nama: string | null
 }

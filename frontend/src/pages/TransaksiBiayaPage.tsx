@@ -27,6 +27,7 @@ import {
 } from '../api/transaksi'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
+import { wouldGoNegative } from '../utils/coaSaldoNature'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -98,17 +99,26 @@ export function TransaksiBiayaPage() {
   const [sumberOptions, setSumberOptions] = useState<{ value: number; label: string }[]>([])
   const [sumberLoading, setSumberLoading] = useState(false)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [hasKasTeller, setHasKasTeller] = useState(true)
   const [saldoGiro, setSaldoGiro] = useState<number | null>(null)
   const [namaGiro, setNamaGiro] = useState<string | null>(null)
+  const [kodeGiro, setKodeGiro] = useState<string | null>(null)
   const [loadingGiro, setLoadingGiro] = useState(false)
+  const [saldoSumber, setSaldoSumber] = useState<number | null>(null)
+  const [namaSumber, setNamaSumber] = useState<string | null>(null)
+  const [kodeSumber, setKodeSumber] = useState<string | null>(null)
+  const [loadingSumberSaldo, setLoadingSumberSaldo] = useState(false)
 
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
   const norekWatch = Form.useWatch('nomorRekeningKredit', form)
   const nominalWatch = Form.useWatch('nominal', form)
+  const coaSumberId = Form.useWatch('coaSumberId', form)
   const channel = resolveChannel(lookup?.nomorRekeningKredit ?? norekWatch, coaBankLeafId)
   const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
+  const missingKasTeller = channel === 'TUNAI' && !hasKasTeller
   const insufficientTunai =
     channel === 'TUNAI' &&
+    hasKasTeller &&
     nominal > 0 &&
     saldoKasTeller != null &&
     nominal > saldoKasTeller
@@ -117,14 +127,35 @@ export function TransaksiBiayaPage() {
     nominal > 0 &&
     saldoGiro != null &&
     nominal > saldoGiro
-  const insufficient = insufficientTunai || insufficientGiro
+  const insufficientTitipan =
+    channel === 'TITIPAN' &&
+    lookup != null &&
+    nominal > 0 &&
+    nominal > lookup.saldoTitipan
+  const insufficientSumber =
+    coaSumberId != null &&
+    nominal > 0 &&
+    wouldGoNegative(saldoSumber, kodeSumber, nominal, 0)
+  const insufficient =
+    missingKasTeller ||
+    insufficientTunai ||
+    insufficientGiro ||
+    insufficientTitipan ||
+    insufficientSumber
   const limitBiaya = user?.limits?.limitBiaya ?? null
 
   const loadSaldoKasTeller = async () => {
     try {
       const res = await fetchKasTellerSaldo()
-      setSaldoKasTeller(res.saldo)
+      if (res.coaId == null) {
+        setHasKasTeller(false)
+        setSaldoKasTeller(null)
+      } else {
+        setHasKasTeller(true)
+        setSaldoKasTeller(res.saldo)
+      }
     } catch (err) {
+      setHasKasTeller(false)
       setSaldoKasTeller(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
     }
@@ -136,9 +167,11 @@ export function TransaksiBiayaPage() {
       const res = await fetchCoaSaldo(coaId)
       setSaldoGiro(res.saldo)
       setNamaGiro(res.nama ?? res.kode ?? `COA #${coaId}`)
+      setKodeGiro(res.kode)
     } catch (err) {
       setSaldoGiro(null)
       setNamaGiro(null)
+      setKodeGiro(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo giro')
     } finally {
       setLoadingGiro(false)
@@ -148,7 +181,32 @@ export function TransaksiBiayaPage() {
   const clearSaldoGiro = () => {
     setSaldoGiro(null)
     setNamaGiro(null)
+    setKodeGiro(null)
     setLoadingGiro(false)
+  }
+
+  const loadSaldoSumber = async (coaId: number) => {
+    setLoadingSumberSaldo(true)
+    try {
+      const res = await fetchCoaSaldo(coaId)
+      setSaldoSumber(res.saldo)
+      setNamaSumber(res.nama ?? res.kode ?? `COA #${coaId}`)
+      setKodeSumber(res.kode)
+    } catch (err) {
+      setSaldoSumber(null)
+      setNamaSumber(null)
+      setKodeSumber(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat saldo COA sumber')
+    } finally {
+      setLoadingSumberSaldo(false)
+    }
+  }
+
+  const clearSaldoSumber = () => {
+    setSaldoSumber(null)
+    setNamaSumber(null)
+    setKodeSumber(null)
+    setLoadingSumberSaldo(false)
   }
 
   const assertSaldoCukup = (values: FormValues): boolean => {
@@ -156,6 +214,10 @@ export function TransaksiBiayaPage() {
       lookup?.nomorRekeningKredit ?? values.nomorRekeningKredit,
       values.coaBankLeafId,
     )
+    if (ch === 'TUNAI' && !hasKasTeller) {
+      message.error('Tidak ada Kas Teller')
+      return false
+    }
     if (
       ch === 'TUNAI' &&
       values.nominal > 0 &&
@@ -172,6 +234,26 @@ export function TransaksiBiayaPage() {
       values.nominal > saldoGiro
     ) {
       message.error('Saldo giro tidak mencukupi')
+      return false
+    }
+    if (
+      ch === 'TITIPAN' &&
+      lookup != null &&
+      values.nominal > lookup.saldoTitipan
+    ) {
+      message.error(
+        `Saldo titipan tidak mencukupi. Saldo: ${formatRp(lookup.saldoTitipan)}, nominal: ${formatRp(values.nominal)}.`,
+      )
+      return false
+    }
+    if (
+      values.coaSumberId != null &&
+      values.nominal > 0 &&
+      wouldGoNegative(saldoSumber, kodeSumber, values.nominal, 0)
+    ) {
+      message.error(
+        `Saldo ${namaSumber ?? 'COA sumber'} tidak mencukupi`,
+      )
       return false
     }
     return true
@@ -226,6 +308,15 @@ export function TransaksiBiayaPage() {
     void loadSaldoGiro(coaBankLeafId)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- react to bank select only
   }, [coaBankLeafId])
+
+  useEffect(() => {
+    if (coaSumberId == null) {
+      clearSaldoSumber()
+      return
+    }
+    void loadSaldoSumber(coaSumberId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- react to sumber select only
+  }, [coaSumberId])
 
   const doLookup = async () => {
     const norek = (form.getFieldValue('nomorRekeningKredit') as string | undefined)?.trim()
@@ -425,9 +516,16 @@ export function TransaksiBiayaPage() {
   const bankDisabled = !!lookup || bankOptions.length === 0
   const norekDisabled = coaBankLeafId != null
 
-  const stripItems =
-    channel === 'TITIPAN'
-      ? []
+  const stripItems = [
+    ...(channel === 'TITIPAN'
+      ? [
+          {
+            key: 'titipan',
+            label: 'Saldo Titipan',
+            saldo: lookup?.saldoTitipan ?? null,
+            tone: insufficientTitipan ? ('danger' as const) : ('default' as const),
+          },
+        ]
       : channel === 'NON_TUNAI'
         ? [
             {
@@ -441,17 +539,38 @@ export function TransaksiBiayaPage() {
         : [
             {
               key: 'kas-teller',
-              label: 'Saldo Kas Teller',
+              label: hasKasTeller ? 'Saldo Kas Teller' : 'Tidak ada Kas Teller',
               saldo: saldoKasTeller,
-              tone: insufficientTunai ? ('danger' as const) : ('default' as const),
+              tone:
+                missingKasTeller || insufficientTunai
+                  ? ('danger' as const)
+                  : ('default' as const),
             },
-          ]
+          ]),
+    ...(coaSumberId != null
+      ? [
+          {
+            key: 'sumber',
+            label: namaSumber ?? 'Saldo COA Sumber',
+            saldo: saldoSumber,
+            loading: loadingSumberSaldo,
+            tone: insufficientSumber ? ('danger' as const) : ('default' as const),
+          },
+        ]
+      : []),
+  ]
 
-  const alertMessage = insufficientTunai
-    ? 'Saldo kas teller anda tidak mencukupi'
-    : insufficientGiro
-      ? 'Saldo giro tidak mencukupi'
-      : channelLabel(channel)
+  const alertMessage = missingKasTeller
+    ? 'Tidak ada Kas Teller'
+    : insufficientTunai
+      ? 'Saldo kas teller anda tidak mencukupi'
+      : insufficientGiro
+        ? 'Saldo giro tidak mencukupi'
+        : insufficientTitipan
+          ? 'Saldo titipan tidak mencukupi'
+          : insufficientSumber
+            ? `Saldo ${namaSumber ?? 'COA sumber'} tidak mencukupi`
+            : channelLabel(channel)
 
   return (
     <div>

@@ -199,6 +199,9 @@ public class TransaksiBiayaService {
     Long coaSumberId =
         masterTransaksiService.requireBiayaSumberCoaId(
             teller.getId(), coaChannelId, request.coaSumberId());
+    // Sumber dana (Debet) tidak boleh negatif setelah jurnal.
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        teller.getId(), coaSumberId, nominal, BigDecimal.ZERO);
 
     // Jurnal biaya: Dr = sumber bebas, Cr = channel
     Long coaDebitId = coaSumberId;
@@ -310,6 +313,8 @@ public class TransaksiBiayaService {
         masterTransaksiService.resolveBiayaChannelCoaId(pengajuId, channel, coaBankLeafId);
     Long coaDebitId =
         masterTransaksiService.requireBiayaSumberCoaId(pengajuId, coaChannelId, coaSumberId);
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        pengajuId, coaDebitId, nominal, BigDecimal.ZERO);
     Long coaCreditId = coaChannelId;
 
     return postPosted(

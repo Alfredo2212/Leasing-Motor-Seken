@@ -501,7 +501,24 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Total Debet dan Kredit harus sama dan lebih dari 0.");
     }
-    return applyDepositoRules(applyDemandDepositRules(out));
+    List<NormalizedLine> normalized = applyDepositoRules(applyDemandDepositRules(out));
+    requireSumberTidakNegatif(tellerUserId, normalized);
+    return normalized;
+  }
+
+  /** Sumber dana (COA yang saldonya berkurang) tidak boleh jadi negatif — termasuk Kas Teller. */
+  private void requireSumberTidakNegatif(Long tellerUserId, List<NormalizedLine> lines) {
+    Map<Long, BigDecimal> debetByCoa = new LinkedHashMap<>();
+    Map<Long, BigDecimal> kreditByCoa = new LinkedHashMap<>();
+    for (NormalizedLine l : lines) {
+      if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side())) {
+        debetByCoa.merge(l.coaId(), l.nominal(), BigDecimal::add);
+      } else {
+        kreditByCoa.merge(l.coaId(), l.nominal(), BigDecimal::add);
+      }
+    }
+    masterTransaksiService.requireSaldoTidakNegatifUntukMutasiPerCoa(
+        tellerUserId, debetByCoa, kreditByCoa);
   }
 
   /**

@@ -256,20 +256,29 @@ public class MasterTransaksiService {
    */
   @Transactional(readOnly = true)
   public BigDecimal saldoKasTeller(Long userId) {
-    return getKasTellerSaldo(userId).saldo();
+    requireKasTransaksiCoaId(userId);
+    BigDecimal saldo = getKasTellerSaldo(userId).saldo();
+    return saldo == null ? BigDecimal.ZERO : saldo;
   }
 
-  /** Saldo Kas Teller + meta COA untuk UI teller. */
+  /**
+   * Saldo Kas Teller + meta COA untuk UI teller. Jika user belum di-bind Kas Teller, kembalikan
+   * coaId/saldo null (FE tampilkan "Tidak ada Kas Teller") — tidak throw.
+   */
   @Transactional(readOnly = true)
   public KasTellerSaldoResponse getKasTellerSaldo(Long userId) {
-    Long coaId = requireKasTransaksiCoaId(userId);
+    Long coaId = kasTellerCoaIdOrNull(userId);
+    if (coaId == null) {
+      return new KasTellerSaldoResponse(null, null, null, null);
+    }
     ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
     return buildCoaSaldo(coaId, coa == null ? null : coa.getKode(), coa == null ? null : coa.getNama());
   }
 
-  /** Gate uang keluar dari Kas Teller — 400 jika saldo kurang dari nominal. */
+  /** Gate uang keluar dari Kas Teller — 400 jika belum di-bind atau saldo kurang dari nominal. */
   @Transactional(readOnly = true)
   public void requireSaldoKasTellerCukup(Long userId, BigDecimal nominal) {
+    requireKasTransaksiCoaId(userId);
     BigDecimal saldo = saldoKasTeller(userId);
     if (saldo.compareTo(nominal) < 0) {
       throw new ApiException(
@@ -279,6 +288,84 @@ public class MasterTransaksiService {
               + ", nominal: "
               + nominal.toPlainString()
               + ".");
+    }
+  }
+
+  /**
+   * Gate sumber dana: saldo COA setelah mutasi Debet/Kredit tidak boleh negatif (natureNet).
+   * Kas Teller milik user + net Kredit memakai pesan Kas Teller yang sudah ada.
+   */
+  @Transactional(readOnly = true)
+  public void requireSaldoTidakNegatifSetelahJurnal(
+      Long userId, Long coaId, BigDecimal sumDebet, BigDecimal sumKredit) {
+    if (coaId == null) {
+      return;
+    }
+    BigDecimal d = sumDebet == null ? BigDecimal.ZERO : sumDebet;
+    BigDecimal c = sumKredit == null ? BigDecimal.ZERO : sumKredit;
+    if (d.compareTo(BigDecimal.ZERO) == 0 && c.compareTo(BigDecimal.ZERO) == 0) {
+      return;
+    }
+
+    Long ownKas = userId == null ? null : kasTellerCoaIdOrNull(userId);
+    if (ownKas != null && ownKas.equals(coaId)) {
+      // Aset: delta = D − C; negatif hanya jika Kredit neto > saldo.
+      BigDecimal netKredit = c.subtract(d);
+      if (netKredit.compareTo(BigDecimal.ZERO) > 0) {
+        requireSaldoKasTellerCukup(userId, netKredit);
+      }
+      return;
+    }
+
+    KasTellerSaldoResponse cur = getCoaLeafSaldo(coaId);
+    BigDecimal saldo = cur.saldo() == null ? BigDecimal.ZERO : cur.saldo();
+    char root = NeracaService.rootDigit(cur.kode());
+    BigDecimal delta =
+        switch (root) {
+          case '1', '5' -> d.subtract(c);
+          case '2', '3', '4' -> c.subtract(d);
+          default -> d.subtract(c);
+        };
+    if (saldo.add(delta).compareTo(BigDecimal.ZERO) < 0) {
+      BigDecimal needed = delta.signum() < 0 ? delta.negate() : BigDecimal.ZERO;
+      String label =
+          cur.nama() != null && !cur.nama().isBlank()
+              ? cur.nama()
+              : (cur.kode() != null ? cur.kode() : ("COA #" + coaId));
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Saldo "
+              + label
+              + " tidak mencukupi. Saldo: "
+              + saldo.toPlainString()
+              + ", nominal: "
+              + needed.toPlainString()
+              + ".");
+    }
+  }
+
+  /**
+   * Agregasi mutasi per COA (sum Debet / sum Kredit) lalu gate saldo tidak negatif. Dipakai
+   * Ledger Lokal multi-line.
+   */
+  @Transactional(readOnly = true)
+  public void requireSaldoTidakNegatifUntukMutasiPerCoa(
+      Long userId, Map<Long, BigDecimal> sumDebetByCoa, Map<Long, BigDecimal> sumKreditByCoa) {
+    Set<Long> coaIds = new HashSet<>();
+    if (sumDebetByCoa != null) {
+      coaIds.addAll(sumDebetByCoa.keySet());
+    }
+    if (sumKreditByCoa != null) {
+      coaIds.addAll(sumKreditByCoa.keySet());
+    }
+    for (Long coaId : coaIds) {
+      BigDecimal d =
+          sumDebetByCoa == null ? BigDecimal.ZERO : sumDebetByCoa.getOrDefault(coaId, BigDecimal.ZERO);
+      BigDecimal c =
+          sumKreditByCoa == null
+              ? BigDecimal.ZERO
+              : sumKreditByCoa.getOrDefault(coaId, BigDecimal.ZERO);
+      requireSaldoTidakNegatifSetelahJurnal(userId, coaId, d, c);
     }
   }
 

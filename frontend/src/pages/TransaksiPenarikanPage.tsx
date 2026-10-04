@@ -74,6 +74,7 @@ export function TransaksiPenarikanPage() {
   const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
   const [bankLoadError, setBankLoadError] = useState<string | null>(null)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [hasKasTeller, setHasKasTeller] = useState(true)
   const [saldoGiro, setSaldoGiro] = useState<number | null>(null)
   const [namaGiro, setNamaGiro] = useState<string | null>(null)
   const [loadingGiro, setLoadingGiro] = useState(false)
@@ -81,8 +82,10 @@ export function TransaksiPenarikanPage() {
   const nominalWatch = Form.useWatch('nominal', form)
   const metode = resolveMetode(coaBankLeafId)
   const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
+  const missingKasTeller = metode === 'TUNAI' && !hasKasTeller
   const insufficientTunai =
     metode === 'TUNAI' &&
+    hasKasTeller &&
     nominal > 0 &&
     saldoKasTeller != null &&
     nominal > saldoKasTeller
@@ -91,15 +94,22 @@ export function TransaksiPenarikanPage() {
     nominal > 0 &&
     saldoGiro != null &&
     nominal > saldoGiro
-  const insufficient = insufficientTunai || insufficientGiro
+  const insufficient = missingKasTeller || insufficientTunai || insufficientGiro
 
   const limitPenarikan = user?.limits?.limitPenarikan ?? null
 
   const loadSaldoKasTeller = async () => {
     try {
       const res = await fetchKasTellerSaldo()
-      setSaldoKasTeller(res.saldo)
+      if (res.coaId == null) {
+        setHasKasTeller(false)
+        setSaldoKasTeller(null)
+      } else {
+        setHasKasTeller(true)
+        setSaldoKasTeller(res.saldo)
+      }
     } catch (err) {
+      setHasKasTeller(false)
       setSaldoKasTeller(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
     }
@@ -128,6 +138,10 @@ export function TransaksiPenarikanPage() {
 
   const assertSaldoCukup = (values: FormValues): boolean => {
     const m = resolveMetode(values.coaBankLeafId)
+    if (m === 'TUNAI' && !hasKasTeller) {
+      message.error('Tidak ada Kas Teller')
+      return false
+    }
     if (
       m === 'TUNAI' &&
       values.nominal > 0 &&
@@ -329,19 +343,24 @@ export function TransaksiPenarikanPage() {
       : [
           {
             key: 'kas-teller',
-            label: 'Saldo Kas Teller',
+            label: hasKasTeller ? 'Saldo Kas Teller' : 'Tidak ada Kas Teller',
             saldo: saldoKasTeller,
-            tone: insufficientTunai ? ('danger' as const) : ('default' as const),
+            tone:
+              missingKasTeller || insufficientTunai
+                ? ('danger' as const)
+                : ('default' as const),
           },
         ]
 
-  const alertMessage = insufficientTunai
-    ? 'Saldo kas teller anda tidak mencukupi'
-    : insufficientGiro
-      ? 'Saldo giro tidak mencukupi'
-      : metode === 'TUNAI'
-        ? 'Penarikan Tunai (Titipan Nasabah → Kas Teller)'
-        : 'Penarikan Non Tunai'
+  const alertMessage = missingKasTeller
+    ? 'Tidak ada Kas Teller'
+    : insufficientTunai
+      ? 'Saldo kas teller anda tidak mencukupi'
+      : insufficientGiro
+        ? 'Saldo giro tidak mencukupi'
+        : metode === 'TUNAI'
+          ? 'Penarikan Tunai (Titipan Nasabah → Kas Teller)'
+          : 'Penarikan Non Tunai'
 
   return (
     <div>

@@ -73,6 +73,7 @@ export function TransaksiSetoranPage() {
   const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
   const [bankLoadError, setBankLoadError] = useState<string | null>(null)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [hasKasTeller, setHasKasTeller] = useState(true)
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
   const metode = resolveMetode(coaBankLeafId)
 
@@ -81,8 +82,15 @@ export function TransaksiSetoranPage() {
   const loadSaldoKasTeller = async () => {
     try {
       const res = await fetchKasTellerSaldo()
-      setSaldoKasTeller(res.saldo)
+      if (res.coaId == null) {
+        setHasKasTeller(false)
+        setSaldoKasTeller(null)
+      } else {
+        setHasKasTeller(true)
+        setSaldoKasTeller(res.saldo)
+      }
     } catch (err) {
+      setHasKasTeller(false)
       setSaldoKasTeller(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
     }
@@ -249,7 +257,14 @@ export function TransaksiSetoranPage() {
           Transaksi Setoran
         </Title>
         <TransaksiSaldoStrip
-          items={[{ key: 'kas-teller', label: 'Saldo Kas Teller', saldo: saldoKasTeller }]}
+          items={[
+            {
+              key: 'kas-teller',
+              label: hasKasTeller ? 'Saldo Kas Teller' : 'Tidak ada Kas Teller',
+              saldo: saldoKasTeller,
+              tone: hasKasTeller ? 'default' : 'danger',
+            },
+          ]}
         />
       </div>
       <Paragraph type="secondary">

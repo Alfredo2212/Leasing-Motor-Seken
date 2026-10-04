@@ -196,6 +196,11 @@ public class TransaksiPendapatanService {
     Long coaCreditId =
         masterTransaksiService.requirePendapatanPenempatanCoaId(
             teller.getId(), coaDebitId, request.coaPenempatanId());
+    // Sumber dana (Debet) tidak boleh negatif; penempatan (Kredit) bebas.
+    if (!TransaksiIncome.CHANNEL_TITIPAN.equals(channel)) {
+      masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+          teller.getId(), coaDebitId, nominal, BigDecimal.ZERO);
+    }
 
     if (!needsOtorisasi(teller.getId(), nominal)) {
       TransaksiIncomeResponse income =
@@ -300,6 +305,10 @@ public class TransaksiPendapatanService {
     Long coaCreditId =
         masterTransaksiService.requirePendapatanPenempatanCoaId(
             pengajuId, coaDebitId, coaPenempatanId);
+    if (!TransaksiIncome.CHANNEL_TITIPAN.equals(channel)) {
+      masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+          pengajuId, coaDebitId, nominal, BigDecimal.ZERO);
+    }
 
     return postPosted(
         pengajuId,

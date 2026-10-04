@@ -76,7 +76,7 @@ export function TransaksiKasKasanahPage() {
   const loadSaldoKasTeller = async () => {
     try {
       const res = await fetchKasTellerSaldo()
-      setSaldoKasTeller(res.saldo)
+      setSaldoKasTeller(res.coaId == null ? null : res.saldo)
     } catch (err) {
       setSaldoKasTeller(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')

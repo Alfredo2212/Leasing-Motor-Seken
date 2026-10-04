@@ -29,7 +29,13 @@ export function TransaksiSaldoStrip({ items }: TransaksiSaldoStripProps) {
   if (items.length === 0) return null
 
   return (
-    <Flex align="stretch" gap={0} style={{ textAlign: 'right' }}>
+    <Flex
+      align="stretch"
+      gap={0}
+      wrap="wrap"
+      justify="flex-end"
+      style={{ textAlign: 'right', maxWidth: '100%' }}
+    >
       {items.map((item, index) => {
         const isDanger = item.tone === 'danger'
         const amountColor = isDanger ? token.colorError : token.colorText
@@ -37,7 +43,8 @@ export function TransaksiSaldoStrip({ items }: TransaksiSaldoStripProps) {
           <div
             key={item.key}
             style={{
-              paddingInline: index === 0 ? '0 14px' : '14px 0',
+              paddingInline: 14,
+              paddingBlock: 2,
               borderLeft:
                 index > 0 ? `1px solid ${token.colorBorderSecondary ?? token.colorBorder}` : undefined,
               minWidth: 0,
