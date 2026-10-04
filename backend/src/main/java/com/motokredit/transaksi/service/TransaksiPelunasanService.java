@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -91,6 +92,7 @@ public class TransaksiPelunasanService {
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
 
   public TransaksiPelunasanService(
@@ -112,6 +114,7 @@ public class TransaksiPelunasanService {
       AmortisasiBiayaService amortisasiBiayaService,
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
+      JurnalKeteranganHelper jurnalKeteranganHelper,
       KolektibilitasPpkaCoaRepository ppkaCoaRepository) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -131,6 +134,7 @@ public class TransaksiPelunasanService {
     this.amortisasiBiayaService = amortisasiBiayaService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.ppkaCoaRepository = ppkaCoaRepository;
   }
 
@@ -371,7 +375,7 @@ public class TransaksiPelunasanService {
               mapping.getCoaAsetPencadanganId(),
               mapping.getCoaPendapatanPemulihanId(),
               ppkaSebelum,
-              "PPKA muntah pelunasan loan#" + loan.getId(),
+              "PPKA muntah pelunasan " + jurnalKeteranganHelper.kreditAnDebitur(loan),
               null,
               JournalEventTypes.PPKA_ADJUST,
               "PPKA_MUNTAH",
@@ -474,7 +478,7 @@ public class TransaksiPelunasanService {
       jurnalService.postPair(
           pending.getTanggalSistem(),
           JournalEventTypes.PPKA_ADJUST,
-          "PPKA muntah pelunasan loan#" + loan.getId(),
+          "PPKA muntah pelunasan " + jurnalKeteranganHelper.kreditAnDebitur(loan),
           mapping.getCoaAsetPencadanganId(),
           mapping.getCoaPendapatanPemulihanId(),
           ppkaSebelum,

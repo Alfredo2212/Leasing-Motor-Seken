@@ -1,11 +1,10 @@
 package com.motokredit.loan.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.common.web.ApiException;
-import com.motokredit.debitur.domain.Debitur;
-import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.loan.domain.ActivationStubJournal;
@@ -73,9 +72,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final ProductRepository productRepository;
   private final MasterTransaksiService masterTransaksiService;
-  private final DebiturRepository debiturRepository;
 
   public DroppingAktivasiService(
       LoanContractRepository loanContractRepository,
@@ -93,9 +92,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       AmortisasiBiayaService amortisasiBiayaService,
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
+      JurnalKeteranganHelper jurnalKeteranganHelper,
       ProductRepository productRepository,
-      MasterTransaksiService masterTransaksiService,
-      DebiturRepository debiturRepository) {
+      MasterTransaksiService masterTransaksiService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -111,9 +110,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.amortisasiBiayaService = amortisasiBiayaService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.productRepository = productRepository;
     this.masterTransaksiService = masterTransaksiService;
-    this.debiturRepository = debiturRepository;
   }
 
   /**
@@ -136,6 +135,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     masterTransaksiService.requireTitipanNasabahCoaId();
 
     String ketPencairan = keteranganPencairanDropping(loan);
+    String ketPpka = keteranganPpkaDrop(loan);
+    String anDebitur = jurnalKeteranganHelper.anDebitur(loan);
     List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
     lines.addAll(
         jurnalPreviewHelper.fromPair(
@@ -162,7 +163,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
               mapping.getCoaBebanPencadanganId(),
               mapping.getCoaAsetPencadanganId(),
               targetPpka,
-              "PPKA awal KOL=1 loan#" + loan.getId(),
+              ketPpka,
               null,
               JournalEventTypes.PPKA_FORM,
               ActivationStubJournal.JENIS_PPKA_AWAL,
@@ -193,7 +194,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
               jenis.getPair1CoaDebitId(),
               jenis.getPair1CoaCreditId(),
               b.getNominal(),
-              "Pair 1: " + b.getNama(),
+              keteranganPair1(b.getNama(), anDebitur),
               null,
               JournalEventTypes.LOAN_FEE_PAIR1,
               ActivationStubJournal.JENIS_PAIR1_BIAYA + "#" + idx,
@@ -398,17 +399,18 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
 
   /** Contoh: Pencairan dropping plafon kredit a/n BUDI SANTOSO (00001) */
   private String keteranganPencairanDropping(LoanContract loan) {
-    Debitur d =
-        loan.getDebtorId() == null
-            ? null
-            : debiturRepository.findById(loan.getDebtorId()).orElse(null);
-    String nama =
-        d != null && d.getNamaLengkap() != null && !d.getNamaLengkap().isBlank()
-            ? d.getNamaLengkap().trim()
-            : "-";
-    String cif =
-        d != null && d.getCif() != null && !d.getCif().isBlank() ? d.getCif().trim() : "-";
-    return "Pencairan dropping plafon kredit a/n " + nama + " (" + cif + ")";
+    return "Pencairan dropping plafon " + jurnalKeteranganHelper.kreditAnDebitur(loan);
+  }
+
+  /** Contoh: PPKA drop kredit a/n BUDI SANTOSO (00001) */
+  private String keteranganPpkaDrop(LoanContract loan) {
+    return "PPKA drop " + jurnalKeteranganHelper.kreditAnDebitur(loan);
+  }
+
+  /** Contoh: Pair 1 : Biaya Admin a/n BUDI SANTOSO (00001) */
+  private static String keteranganPair1(String namaBiaya, String anDebitur) {
+    String nama = namaBiaya == null || namaBiaya.isBlank() ? "-" : namaBiaya.trim();
+    return "Pair 1 : " + nama + " " + anDebitur;
   }
 
   private void writePpkaAwalStub(LoanContract loan, Long otorisasiRequestId, BigDecimal target) {
@@ -423,11 +425,12 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
                     new ApiException(
                         HttpStatus.INTERNAL_SERVER_ERROR, "Mapping PPKA belum diinisialisasi."));
 
+    String ketPpka = keteranganPpkaDrop(loan);
     ActivationStubJournal j = new ActivationStubJournal();
     j.setLoanContractId(loan.getId());
     j.setOtorisasiRequestId(otorisasiRequestId);
     j.setJenis(ActivationStubJournal.JENIS_PPKA_AWAL);
-    j.setKeterangan("PPKA awal KOL=1");
+    j.setKeterangan(ketPpka);
     j.setNominal(target);
     // delta > 0: Dr Beban / Cr Aset
     j.setCoaDebetId(mapping.getCoaBebanPencadanganId());
@@ -438,7 +441,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     jurnalService.postPair(
         systemDateService.current(),
         JournalEventTypes.PPKA_FORM,
-        "PPKA awal KOL=1 loan#" + loan.getId(),
+        ketPpka,
         mapping.getCoaBebanPencadanganId(),
         mapping.getCoaAsetPencadanganId(),
         target,
@@ -456,6 +459,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     List<LoanContractBiaya> biayaList =
         biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId());
     LocalDate tgl = systemDateService.current();
+    String anDebitur = jurnalKeteranganHelper.anDebitur(loan);
     for (LoanContractBiaya b : biayaList) {
       if (b.getNominal() == null || b.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
         continue;
@@ -464,11 +468,12 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
           b.getMasterKreditJenisBiayaId() == null
               ? null
               : jenisBiayaService.requireJenis(b.getMasterKreditJenisBiayaId());
+      String ketPair1 = keteranganPair1(b.getNama(), anDebitur);
       ActivationStubJournal j = new ActivationStubJournal();
       j.setLoanContractId(loan.getId());
       j.setOtorisasiRequestId(otorisasiRequestId);
       j.setJenis(ActivationStubJournal.JENIS_PAIR1_BIAYA);
-      j.setKeterangan("Pair 1: " + b.getNama());
+      j.setKeterangan(ketPair1);
       j.setNominal(b.getNominal());
       j.setCoaDebetId(jenis == null ? null : jenis.getPair1CoaDebitId());
       j.setCoaKreditId(jenis == null ? null : jenis.getPair1CoaCreditId());
@@ -489,7 +494,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         jurnalService.postPair(
             tgl,
             JournalEventTypes.LOAN_FEE_PAIR1,
-            "Pair 1: " + b.getNama(),
+            ketPair1,
             jenis.getPair1CoaDebitId(),
             jenis.getPair1CoaCreditId(),
             b.getNominal(),

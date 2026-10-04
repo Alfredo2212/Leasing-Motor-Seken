@@ -1,6 +1,7 @@
 package com.motokredit.eod.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.common.web.ApiException;
@@ -47,6 +48,7 @@ public class PpkaEodService {
   private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
   private final EodPpkaStubJournalRepository stubJournalRepository;
   private final JurnalService jurnalService;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
 
   public PpkaEodService(
       LoanContractRepository loanContractRepository,
@@ -56,7 +58,8 @@ public class PpkaEodService {
       KolektibilitasPpkaService ppkaService,
       KolektibilitasPpkaCoaRepository ppkaCoaRepository,
       EodPpkaStubJournalRepository stubJournalRepository,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      JurnalKeteranganHelper jurnalKeteranganHelper) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.kolekRepository = kolekRepository;
@@ -65,6 +68,7 @@ public class PpkaEodService {
     this.ppkaCoaRepository = ppkaCoaRepository;
     this.stubJournalRepository = stubJournalRepository;
     this.jurnalService = jurnalService;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
   }
 
   public record Result(
@@ -165,7 +169,10 @@ public class PpkaEodService {
       jurnalService.postPair(
           businessDate,
           eventType,
-          "PPKA EOD loan#" + loan.getId() + " delta=" + delta.toPlainString(),
+          "PPKA EOD "
+              + jurnalKeteranganHelper.kreditAnDebitur(loan)
+              + " delta="
+              + delta.toPlainString(),
           stub.getCoaDebetId(),
           stub.getCoaKreditId(),
           delta.abs(),
