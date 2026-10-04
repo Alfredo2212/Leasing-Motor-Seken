@@ -6,10 +6,13 @@ import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiMappingResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiMutationResponse;
+import com.motokredit.master.transaksi.web.dto.MasterTransaksiNonTunaiMutationResponse;
+import com.motokredit.master.transaksi.web.dto.MasterTransaksiNonTunaiResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiTitipanMutationResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiTitipanResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiUserOptionResponse;
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiMappingRequest;
+import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiNonTunaiRequest;
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiTitipanRequest;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -58,6 +61,25 @@ public class MasterTransaksiController {
     return ResponseEntity.ok(
         new MasterTransaksiTitipanMutationResponse(
             "COA Titipan Nasabah berhasil disimpan.", updated));
+  }
+
+  @GetMapping("/non-tunai")
+  public ResponseEntity<MasterTransaksiNonTunaiResponse> getNonTunai(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_TRANSAKSI);
+    return ResponseEntity.ok(masterTransaksiService.getNonTunai());
+  }
+
+  @PutMapping("/non-tunai")
+  public ResponseEntity<MasterTransaksiNonTunaiMutationResponse> updateNonTunai(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestBody UpdateMasterTransaksiNonTunaiRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_TRANSAKSI);
+    MasterTransaksiNonTunaiResponse updated =
+        masterTransaksiService.updateNonTunai(principal.getUser().getId(), request);
+    return ResponseEntity.ok(
+        new MasterTransaksiNonTunaiMutationResponse(
+            "COA Non Tunai (Tabungan/Giro/Deposito) berhasil disimpan.", updated));
   }
 
   @GetMapping("/{userId}")

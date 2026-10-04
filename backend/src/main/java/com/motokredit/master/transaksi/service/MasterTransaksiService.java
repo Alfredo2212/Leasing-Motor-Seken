@@ -18,23 +18,30 @@ import com.motokredit.master.transaksi.repo.MasterTransaksiGlobalRepository;
 import com.motokredit.master.transaksi.web.dto.KasTellerSaldoResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiMappingItemResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiMappingResponse;
+import com.motokredit.master.transaksi.web.dto.MasterTransaksiNonTunaiResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiTitipanResponse;
 import com.motokredit.master.transaksi.web.dto.MasterTransaksiUserOptionResponse;
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiMappingItem;
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiMappingRequest;
+import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiNonTunaiRequest;
 import com.motokredit.master.transaksi.web.dto.UpdateMasterTransaksiTitipanRequest;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Master Transaksi — mapping per user + Titipan Nasabah global.
+ * Master Transaksi — mapping per user + Titipan Nasabah / Non Tunai global.
  * Jurnal AUTO = Module 6.3.
  */
 @Service
@@ -45,6 +52,9 @@ public class MasterTransaksiService {
   /** Gate Setuju dropping / teller — pesan spesifik Titipan Nasabah. */
   public static final String MSG_TITIPAN_COA_BELUM =
       "COA Belum diatur — lengkapi COA Titipan Nasabah di Master Transaksi.";
+
+  public static final String MSG_NON_TUNAI_OVERLAP =
+      "COA Tabungan/Giro/Deposito tidak boleh overlap.";
 
   private final MasterTransaksiCoaMapRepository mapRepository;
   private final MasterTransaksiGlobalRepository globalRepository;
@@ -114,6 +124,107 @@ public class MasterTransaksiService {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_TITIPAN_COA_BELUM);
     }
     return id;
+  }
+
+  @Transactional(readOnly = true)
+  public MasterTransaksiNonTunaiResponse getNonTunai() {
+    return toNonTunaiResponse(requireGlobal());
+  }
+
+  @Transactional
+  public MasterTransaksiNonTunaiResponse updateNonTunai(
+      Long actorUserId, UpdateMasterTransaksiNonTunaiRequest request) {
+    MasterTransaksiGlobal row = requireGlobal();
+    Long tabunganId =
+        resolveNonTunaiParentOrNull(
+            request == null ? null : request.tabunganCoaId(), "Tabungan");
+    Long giroId =
+        resolveNonTunaiParentOrNull(request == null ? null : request.giroCoaId(), "Giro");
+    Long depositoId =
+        resolveNonTunaiParentOrNull(
+            request == null ? null : request.depositoCoaId(), "Deposito");
+    assertNonTunaiNoOverlap(tabunganId, giroId, depositoId);
+    row.setNonTunaiTabunganCoaId(tabunganId);
+    row.setNonTunaiGiroCoaId(giroId);
+    row.setNonTunaiDepositoCoaId(depositoId);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    globalRepository.save(row);
+    coaService.markUsed(tabunganId);
+    coaService.markUsed(giroId);
+    coaService.markUsed(depositoId);
+    return toNonTunaiResponse(row);
+  }
+
+  /** Id induk Non Tunai global yang sudah terisi (urut: Tabungan, Giro, Deposito). */
+  @Transactional(readOnly = true)
+  public List<Long> listGlobalNonTunaiParentIds() {
+    MasterTransaksiGlobal row = requireGlobal();
+    List<Long> out = new ArrayList<>(3);
+    if (row.getNonTunaiTabunganCoaId() != null) {
+      out.add(row.getNonTunaiTabunganCoaId());
+    }
+    if (row.getNonTunaiGiroCoaId() != null) {
+      out.add(row.getNonTunaiGiroCoaId());
+    }
+    if (row.getNonTunaiDepositoCoaId() != null) {
+      out.add(row.getNonTunaiDepositoCoaId());
+    }
+    return out;
+  }
+
+  /** True hanya jika ketiga induk global terisi. */
+  @Transactional(readOnly = true)
+  public boolean isNonTunaiLengkap() {
+    return requireGlobal().isNonTunaiLengkap();
+  }
+
+  /** Gate Non Tunai — 400 jika belum ketiga induk valid. */
+  @Transactional(readOnly = true)
+  public void requireNonTunaiLengkap() {
+    if (!isNonTunaiLengkap()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+    }
+  }
+
+  /**
+   * Leaf bank harus turunan salah satu dari tiga induk Non Tunai global.
+   * Gate lengkap dulu; di luar pohon → reject.
+   */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireLeafUnderAnyNonTunaiParent(Long leafId) {
+    requireNonTunaiLengkap();
+    if (leafId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA Bank non tunai wajib dipilih.");
+    }
+    ChartOfAccount leaf = coaService.requireLeafForTransaksi(leafId, "Bank non tunai");
+    for (Long parentId : listGlobalNonTunaiParentIds()) {
+      if (!Objects.equals(parentId, leafId)
+          && coaService.collectSelfAndDescendantIds(parentId).contains(leafId)) {
+        return leaf;
+      }
+    }
+    throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        "COA Bank non tunai harus turunan dari induk Tabungan/Giro/Deposito.");
+  }
+
+  /**
+   * Union leaf L5 aktif di bawah ketiga induk Non Tunai global.
+   * Kosong sampai Non Tunai lengkap.
+   */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listUnionBankLeaves() {
+    if (!isNonTunaiLengkap()) {
+      return List.of();
+    }
+    Map<Long, CoaNodeResponse> byId = new LinkedHashMap<>();
+    for (Long parentId : listGlobalNonTunaiParentIds()) {
+      for (CoaNodeResponse node : coaService.listDescendantLeavesForTransaksi(parentId)) {
+        byId.putIfAbsent(node.id(), node);
+      }
+    }
+    return byId.values().stream().sorted(Comparator.comparing(CoaNodeResponse::kode)).toList();
   }
 
   @Transactional
@@ -275,97 +386,57 @@ public class MasterTransaksiService {
   }
 
   /**
-   * Gate setoran: Titipan + Kas Teller wajib; Non Tunai tambahan induk Non Tunai bersama.
-   * Return mapping Non Tunai (boleh null untuk jalur Tunai).
+   * Gate setoran: Titipan + Kas Teller wajib; Non Tunai wajib ketiga induk global.
    */
   @Transactional(readOnly = true)
-  public MasterTransaksiCoaMap requireCompleteForSetoran(Long userId, String metode) {
+  public void requireCompleteForSetoran(Long userId, String metode) {
     requireTitipanNasabahCoaId();
     requireKasTransaksiCoaId(userId);
-    String m = normalizeMetode(metode);
-    if ("NON_TUNAI".equals(m)) {
-      return requireNonTunaiMapping(userId);
+    if ("NON_TUNAI".equals(normalizeMetode(metode))) {
+      requireNonTunaiLengkap();
     }
-    return null;
   }
 
   /**
    * Resolve pasangan postable setoran.
-   * NON_TUNAI: Debet = leaf bank (turunan induk Non Tunai), Kredit = Titipan Nasabah.
+   * NON_TUNAI: Debet = leaf bank (turunan salah satu induk Non Tunai global), Kredit = Titipan.
    * TUNAI: Debet = Kas Teller, Kredit = Titipan Nasabah.
    */
   @Transactional(readOnly = true)
-  public long[] resolveSetoranPostingPair(
-      Long userId, MasterTransaksiCoaMap nonTunaiMapping, String metode, Long coaBankLeafId) {
+  public long[] resolveSetoranPostingPair(Long userId, String metode, Long coaBankLeafId) {
     Long titipanId = requireTitipanNasabahCoaId();
     String m = normalizeMetode(metode);
     if ("NON_TUNAI".equals(m)) {
-      Long bankLeaf =
-          coaService
-              .requireDescendantLeafOf(
-                  requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
-              .getId();
-      return new long[] {bankLeaf, titipanId};
+      return new long[] {requireLeafUnderAnyNonTunaiParent(coaBankLeafId).getId(), titipanId};
     }
     return new long[] {requireKasTransaksiCoaId(userId), titipanId};
   }
 
-  /** Induk L2–L4 bank Non Tunai bersama per user — null jika mapping belum lengkap. */
-  @Transactional(readOnly = true)
-  public Long nonTunaiBankParentId(Long userId) {
-    return mapRepository
-        .findByUserIdAndMappingCode(userId, MasterTransaksiMappingCodes.NON_TUNAI)
-        .filter(MasterTransaksiCoaMap::isLengkapForCode)
-        .map(MasterTransaksiCoaMap::getCoaDebitId)
-        .orElse(null);
-  }
-
-  /** @deprecated gunakan {@link #nonTunaiBankParentId(Long)} */
-  @Transactional(readOnly = true)
-  public Long transferBankParentId(Long userId) {
-    return nonTunaiBankParentId(userId);
-  }
-
   /**
-   * Gate penarikan: Titipan + Kas Teller wajib; Non Tunai tambahan induk Non Tunai bersama.
-   * Return mapping Non Tunai (boleh null untuk jalur Tunai).
+   * Gate penarikan: Titipan + Kas Teller wajib; Non Tunai wajib ketiga induk global.
    */
   @Transactional(readOnly = true)
-  public MasterTransaksiCoaMap requireCompleteForPenarikan(Long userId, String metode) {
+  public void requireCompleteForPenarikan(Long userId, String metode) {
     requireTitipanNasabahCoaId();
     requireKasTransaksiCoaId(userId);
-    String m = normalizeMetode(metode);
-    if ("NON_TUNAI".equals(m)) {
-      return requireNonTunaiMapping(userId);
+    if ("NON_TUNAI".equals(normalizeMetode(metode))) {
+      requireNonTunaiLengkap();
     }
-    return null;
   }
 
   /**
    * Resolve pasangan postable penarikan.
-   * NON_TUNAI: Debet = Titipan Nasabah, Kredit = leaf bank (turunan induk Non Tunai bersama).
+   * NON_TUNAI: Debet = Titipan Nasabah, Kredit = leaf bank (union Non Tunai global).
    * TUNAI: Debet = Titipan Nasabah, Kredit = Kas Teller.
    */
   @Transactional(readOnly = true)
-  public long[] resolvePenarikanPostingPair(
-      Long userId, MasterTransaksiCoaMap nonTunaiMapping, String metode, Long coaBankLeafId) {
+  public long[] resolvePenarikanPostingPair(Long userId, String metode, Long coaBankLeafId) {
     Long titipanId = requireTitipanNasabahCoaId();
     String m = normalizeMetode(metode);
     if ("NON_TUNAI".equals(m)) {
-      Long bankLeaf =
-          coaService
-              .requireDescendantLeafOf(
-                  requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
-              .getId();
-      return new long[] {titipanId, bankLeaf};
+      return new long[] {titipanId, requireLeafUnderAnyNonTunaiParent(coaBankLeafId).getId()};
     }
     return new long[] {titipanId, requireKasTransaksiCoaId(userId)};
-  }
-
-  /** Alias — induk L2–L4 bank Non Tunai bersama. */
-  @Transactional(readOnly = true)
-  public Long penarikanNonTunaiBankParentId(Long userId) {
-    return nonTunaiBankParentId(userId);
   }
 
   /** Kas Kasanah leaf per user — null jika belum di-mapping (exclude opsional). */
@@ -377,49 +448,35 @@ public class MasterTransaksiService {
         .orElse(null);
   }
 
-  /** Alias — induk L2–L4 bank Non Tunai bersama. */
-  @Transactional(readOnly = true)
-  public Long pendapatanNonTunaiBankParentId(Long userId) {
-    return nonTunaiBankParentId(userId);
-  }
-
   /**
    * Gate pendapatan menurut sumber: TITIPAN (norek) / NON_TUNAI (bank) / TUNAI (kas teller).
-   * Return mapping Non Tunai hanya jika channel NON_TUNAI.
    */
   @Transactional(readOnly = true)
-  public MasterTransaksiCoaMap requireCompleteForPendapatan(Long userId, String channel) {
+  public void requireCompleteForPendapatan(Long userId, String channel) {
     String ch = normalizePendapatanChannel(channel);
     if ("TITIPAN".equals(ch)) {
       requireTitipanNasabahCoaId();
-      return null;
+      return;
     }
     if ("NON_TUNAI".equals(ch)) {
-      return requireNonTunaiMapping(userId);
+      requireNonTunaiLengkap();
+      return;
     }
     requireKasTransaksiCoaId(userId);
-    return null;
   }
 
   /**
    * Resolve Debet sumber pendapatan + validasi.
-   * Return {@code [coaDebitId]} — kredit = penempatan (dipilih terpisah).
+   * Return coaDebitId — kredit = penempatan (dipilih terpisah).
    */
   @Transactional(readOnly = true)
-  public Long resolvePendapatanSumberCoaId(
-      Long userId,
-      MasterTransaksiCoaMap nonTunaiMapping,
-      String channel,
-      Long coaBankLeafId) {
+  public Long resolvePendapatanSumberCoaId(Long userId, String channel, Long coaBankLeafId) {
     String ch = normalizePendapatanChannel(channel);
     if ("TITIPAN".equals(ch)) {
       return requireTitipanNasabahCoaId();
     }
     if ("NON_TUNAI".equals(ch)) {
-      return coaService
-          .requireDescendantLeafOf(
-              requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
-          .getId();
+      return requireLeafUnderAnyNonTunaiParent(coaBankLeafId).getId();
     }
     return requireKasTransaksiCoaId(userId);
   }
@@ -460,9 +517,7 @@ public class MasterTransaksiService {
     if (kasKasanah != null && kasKasanah.equals(leafId)) {
       return true;
     }
-    Long nonTunaiL4 = nonTunaiBankParentId(userId);
-    if (nonTunaiL4 != null
-        && coaService.collectSelfAndDescendantIds(nonTunaiL4).contains(leafId)) {
+    if (isUnderAnyNonTunaiParent(leafId)) {
       return true;
     }
     return coaService.isLabaRugiExcludedFromTransaksi(leafId);
@@ -503,48 +558,34 @@ public class MasterTransaksiService {
     return "TUNAI";
   }
 
-  /** Alias — induk L2–L4 bank Non Tunai bersama. */
-  @Transactional(readOnly = true)
-  public Long biayaNonTunaiBankParentId(Long userId) {
-    return nonTunaiBankParentId(userId);
-  }
-
   /**
    * Gate biaya menurut channel penempatan: TITIPAN / NON_TUNAI / TUNAI.
-   * Return mapping Non Tunai hanya jika channel NON_TUNAI.
    */
   @Transactional(readOnly = true)
-  public MasterTransaksiCoaMap requireCompleteForBiaya(Long userId, String channel) {
+  public void requireCompleteForBiaya(Long userId, String channel) {
     String ch = normalizeBiayaChannel(channel);
     if ("TITIPAN".equals(ch)) {
       requireTitipanNasabahCoaId();
-      return null;
+      return;
     }
     if ("NON_TUNAI".equals(ch)) {
-      return requireNonTunaiMapping(userId);
+      requireNonTunaiLengkap();
+      return;
     }
     requireKasTransaksiCoaId(userId);
-    return null;
   }
 
   /**
    * Resolve Kredit channel biaya (penempatan UI): Titipan / bank leaf / Kas Teller.
    */
   @Transactional(readOnly = true)
-  public Long resolveBiayaChannelCoaId(
-      Long userId,
-      MasterTransaksiCoaMap nonTunaiMapping,
-      String channel,
-      Long coaBankLeafId) {
+  public Long resolveBiayaChannelCoaId(Long userId, String channel, Long coaBankLeafId) {
     String ch = normalizeBiayaChannel(channel);
     if ("TITIPAN".equals(ch)) {
       return requireTitipanNasabahCoaId();
     }
     if ("NON_TUNAI".equals(ch)) {
-      return coaService
-          .requireDescendantLeafOf(
-              requireBankParentId(nonTunaiMapping), coaBankLeafId, "Bank non tunai")
-          .getId();
+      return requireLeafUnderAnyNonTunaiParent(coaBankLeafId).getId();
     }
     return requireKasTransaksiCoaId(userId);
   }
@@ -583,9 +624,7 @@ public class MasterTransaksiService {
     if (kasKasanah != null && kasKasanah.equals(leafId)) {
       return true;
     }
-    Long nonTunaiL4 = nonTunaiBankParentId(userId);
-    if (nonTunaiL4 != null
-        && coaService.collectSelfAndDescendantIds(nonTunaiL4).contains(leafId)) {
+    if (isUnderAnyNonTunaiParent(leafId)) {
       return true;
     }
     return coaService.isLabaRugiExcludedFromTransaksi(leafId);
@@ -692,23 +731,76 @@ public class MasterTransaksiService {
     return toResponse(user);
   }
 
-  private MasterTransaksiCoaMap requireNonTunaiMapping(Long userId) {
-    MasterTransaksiCoaMap row =
-        mapRepository
-            .findByUserIdAndMappingCode(userId, MasterTransaksiMappingCodes.NON_TUNAI)
-            .orElse(null);
-    if (row == null || !row.isLengkapForCode()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+  private Long resolveNonTunaiParentOrNull(Long coaId, String label) {
+    if (coaId == null) {
+      return null;
     }
-    return row;
+    return coaService.requireHeaderParentLevel2to4(coaId, label).getId();
   }
 
-  /** Induk L2–L4 bank dari baris NON_TUNAI (disimpan di coa_debit_id). */
-  private Long requireBankParentId(MasterTransaksiCoaMap nonTunaiMapping) {
-    if (nonTunaiMapping == null || nonTunaiMapping.getCoaDebitId() == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
+  /**
+   * Tolak jika dua induk sama, satu ancestor/descendant yang lain, atau set leaf keturunan
+   * beririsan. Simpan dibatalkan seluruhnya.
+   */
+  private void assertNonTunaiNoOverlap(Long tabunganId, Long giroId, Long depositoId) {
+    List<Long> ids = new ArrayList<>(3);
+    if (tabunganId != null) {
+      ids.add(tabunganId);
     }
-    return nonTunaiMapping.getCoaDebitId();
+    if (giroId != null) {
+      ids.add(giroId);
+    }
+    if (depositoId != null) {
+      ids.add(depositoId);
+    }
+    if (ids.size() < 2) {
+      return;
+    }
+    Set<Long> seen = new HashSet<>();
+    for (Long id : ids) {
+      if (!seen.add(id)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_NON_TUNAI_OVERLAP);
+      }
+    }
+    List<Set<Long>> trees = new ArrayList<>(ids.size());
+    List<Set<Long>> leafSets = new ArrayList<>(ids.size());
+    for (Long id : ids) {
+      Set<Long> tree = coaService.collectSelfAndDescendantIds(id);
+      trees.add(tree);
+      Set<Long> leaves = new HashSet<>();
+      for (Long nodeId : tree) {
+        ChartOfAccount coa = coaRepository.findById(nodeId).orElse(null);
+        if (coa != null && coa.getLevel() == 5) {
+          leaves.add(nodeId);
+        }
+      }
+      leafSets.add(leaves);
+    }
+    for (int i = 0; i < ids.size(); i++) {
+      for (int j = i + 1; j < ids.size(); j++) {
+        if (trees.get(i).contains(ids.get(j)) || trees.get(j).contains(ids.get(i))) {
+          throw new ApiException(HttpStatus.BAD_REQUEST, MSG_NON_TUNAI_OVERLAP);
+        }
+        Set<Long> intersect = new HashSet<>(leafSets.get(i));
+        intersect.retainAll(leafSets.get(j));
+        if (!intersect.isEmpty()) {
+          throw new ApiException(HttpStatus.BAD_REQUEST, MSG_NON_TUNAI_OVERLAP);
+        }
+      }
+    }
+  }
+
+  private boolean isUnderAnyNonTunaiParent(Long leafId) {
+    if (leafId == null) {
+      return false;
+    }
+    for (Long parentId : listGlobalNonTunaiParentIds()) {
+      if (Objects.equals(parentId, leafId)
+          || coaService.collectSelfAndDescendantIds(parentId).contains(leafId)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void ensureRows(Long userId) {
@@ -761,6 +853,18 @@ public class MasterTransaksiService {
     Long coaId = row.getTitipanNasabahCoaId();
     return new MasterTransaksiTitipanResponse(
         coaId, labelOf(coaId), row.isTitipanLengkap(), row.getUpdatedAt());
+  }
+
+  private MasterTransaksiNonTunaiResponse toNonTunaiResponse(MasterTransaksiGlobal row) {
+    return new MasterTransaksiNonTunaiResponse(
+        row.getNonTunaiTabunganCoaId(),
+        labelOf(row.getNonTunaiTabunganCoaId()),
+        row.getNonTunaiGiroCoaId(),
+        labelOf(row.getNonTunaiGiroCoaId()),
+        row.getNonTunaiDepositoCoaId(),
+        labelOf(row.getNonTunaiDepositoCoaId()),
+        row.isNonTunaiLengkap(),
+        row.getUpdatedAt());
   }
 
   private MasterTransaksiMappingResponse toResponse(UserAccount user) {

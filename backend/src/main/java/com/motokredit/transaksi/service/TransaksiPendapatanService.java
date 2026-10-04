@@ -21,9 +21,7 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
-import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
-import com.motokredit.master.transaksi.domain.MasterTransaksiCoaMap;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
@@ -66,7 +64,6 @@ public class TransaksiPendapatanService {
   private final DebiturRepository debiturRepository;
   private final TransaksiIncomeRepository incomeRepository;
   private final MasterTransaksiService masterTransaksiService;
-  private final CoaService coaService;
   private final HakLimitService hakLimitService;
   private final OtorisasiKandidatService kandidatService;
   private final OtorisasiRequestRepository requestRepository;
@@ -84,7 +81,6 @@ public class TransaksiPendapatanService {
       DebiturRepository debiturRepository,
       TransaksiIncomeRepository incomeRepository,
       MasterTransaksiService masterTransaksiService,
-      CoaService coaService,
       HakLimitService hakLimitService,
       OtorisasiKandidatService kandidatService,
       OtorisasiRequestRepository requestRepository,
@@ -100,7 +96,6 @@ public class TransaksiPendapatanService {
     this.debiturRepository = debiturRepository;
     this.incomeRepository = incomeRepository;
     this.masterTransaksiService = masterTransaksiService;
-    this.coaService = coaService;
     this.hakLimitService = hakLimitService;
     this.kandidatService = kandidatService;
     this.requestRepository = requestRepository;
@@ -115,11 +110,7 @@ public class TransaksiPendapatanService {
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listBankOptions(Long tellerUserId) {
-    Long parentId = masterTransaksiService.pendapatanNonTunaiBankParentId(tellerUserId);
-    if (parentId == null) {
-      return List.of();
-    }
-    return coaService.listDescendantLeavesForTransaksi(parentId);
+    return masterTransaksiService.listUnionBankLeaves();
   }
 
   @Transactional(readOnly = true)
@@ -132,11 +123,10 @@ public class TransaksiPendapatanService {
     } catch (IllegalArgumentException ex) {
       throw new ApiException(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
-    MasterTransaksiCoaMap nonTunai =
-        masterTransaksiService.requireCompleteForPendapatan(tellerUserId, channel);
+    masterTransaksiService.requireCompleteForPendapatan(tellerUserId, channel);
     Long sumberId =
         masterTransaksiService.resolvePendapatanSumberCoaId(
-            tellerUserId, nonTunai, channel, coaBankLeafId);
+            tellerUserId, channel, coaBankLeafId);
     return masterTransaksiService.listPendapatanPenempatanOptions(tellerUserId, sumberId);
   }
 
@@ -199,11 +189,10 @@ public class TransaksiPendapatanService {
       requireSaldoCukup(loan.getId(), nominal);
     }
 
-    MasterTransaksiCoaMap nonTunai =
-        masterTransaksiService.requireCompleteForPendapatan(teller.getId(), channel);
+    masterTransaksiService.requireCompleteForPendapatan(teller.getId(), channel);
     Long coaDebitId =
         masterTransaksiService.resolvePendapatanSumberCoaId(
-            teller.getId(), nonTunai, channel, request.coaBankLeafId());
+            teller.getId(), channel, request.coaBankLeafId());
     Long coaCreditId =
         masterTransaksiService.requirePendapatanPenempatanCoaId(
             teller.getId(), coaDebitId, request.coaPenempatanId());
@@ -305,11 +294,9 @@ public class TransaksiPendapatanService {
       requireSaldoCukup(loan.getId(), nominal);
     }
 
-    MasterTransaksiCoaMap nonTunai =
-        masterTransaksiService.requireCompleteForPendapatan(pengajuId, channel);
+    masterTransaksiService.requireCompleteForPendapatan(pengajuId, channel);
     Long coaDebitId =
-        masterTransaksiService.resolvePendapatanSumberCoaId(
-            pengajuId, nonTunai, channel, coaBankLeafId);
+        masterTransaksiService.resolvePendapatanSumberCoaId(pengajuId, channel, coaBankLeafId);
     Long coaCreditId =
         masterTransaksiService.requirePendapatanPenempatanCoaId(
             pengajuId, coaDebitId, coaPenempatanId);
@@ -347,11 +334,9 @@ public class TransaksiPendapatanService {
     if (TransaksiIncome.CHANNEL_TITIPAN.equals(channel)) {
       requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
     }
-    MasterTransaksiCoaMap nonTunai =
-        masterTransaksiService.requireCompleteForPendapatan(pengajuId, channel);
+    masterTransaksiService.requireCompleteForPendapatan(pengajuId, channel);
     Long coaDebitId =
-        masterTransaksiService.resolvePendapatanSumberCoaId(
-            pengajuId, nonTunai, channel, coaBankLeafId);
+        masterTransaksiService.resolvePendapatanSumberCoaId(pengajuId, channel, coaBankLeafId);
     Long coaCreditId =
         masterTransaksiService.requirePendapatanPenempatanCoaId(
             pengajuId, coaDebitId, coaPenempatanId);

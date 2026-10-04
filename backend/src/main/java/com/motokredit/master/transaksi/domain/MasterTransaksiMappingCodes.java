@@ -4,30 +4,36 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Mapping Master Transaksi per user (kecuali Titipan Nasabah = global).
+ * Mapping Master Transaksi per user (Kas) + global (Titipan Nasabah, Non Tunai 3 induk).
  * Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller per user.
- * Non Tunai: satu induk L2–L4 bank bersama (leaf L5 turunan dipilih di transaksi).
- * Kredit/Debet titipan = Titipan Nasabah global.
+ * Non Tunai: tiga induk L2–L4 global (Tabungan / Giro / Deposito); leaf L5 dipilih di transaksi.
  */
 public final class MasterTransaksiMappingCodes {
 
-  /** Induk L2–L4 bank bersama — dipakai Setoran / Penarikan / Pendapatan / Biaya Non Tunai. */
-  public static final String NON_TUNAI = "NON_TUNAI";
+  /** Induk L2–L4 bank global — Tabungan. */
+  public static final String NON_TUNAI_TABUNGAN = "NON_TUNAI_TABUNGAN";
+
+  /** Induk L2–L4 bank global — Giro. */
+  public static final String NON_TUNAI_GIRO = "NON_TUNAI_GIRO";
+
+  /** Induk L2–L4 bank global — Deposito. */
+  public static final String NON_TUNAI_DEPOSITO = "NON_TUNAI_DEPOSITO";
+
+  public static final List<String> NON_TUNAI_GLOBAL =
+      List.of(NON_TUNAI_TABUNGAN, NON_TUNAI_GIRO, NON_TUNAI_DEPOSITO);
 
   public static final String KAS_KASANAH = "KAS_KASANAH";
   public static final String KAS_TELLER = "KAS_TELLER";
 
-  public static final List<String> ALL = List.of(KAS_KASANAH, KAS_TELLER, NON_TUNAI);
+  /** Mapping per-user di {@code master_transaksi_coa_maps}. */
+  public static final List<String> ALL = List.of(KAS_KASANAH, KAS_TELLER);
 
-  /** Sisi yang menyimpan induk L2–L4 bank (NON_TUNAI) atau leaf kas. */
-  public static final Set<String> DEBIT_ALLOWS_PARENT = Set.of(NON_TUNAI);
+  public static final Set<String> DEBIT_ALLOWS_PARENT = Set.of();
 
   public static final Set<String> CREDIT_ALLOWS_PARENT = Set.of();
 
-  /** Debet leaf / induk Non Tunai wajib di master. */
-  public static final Set<String> DEBIT_REQUIRED = Set.of(KAS_KASANAH, KAS_TELLER, NON_TUNAI);
+  public static final Set<String> DEBIT_REQUIRED = Set.of(KAS_KASANAH, KAS_TELLER);
 
-  /** Kredit induk wajib di master — tidak dipakai setelah Non Tunai digabung. */
   public static final Set<String> CREDIT_REQUIRED = Set.of();
 
   public static final Set<String> DEBIT_USES_GLOBAL_TITIPAN = Set.of();
@@ -38,11 +44,22 @@ public final class MasterTransaksiMappingCodes {
 
   public static String labelOf(String code) {
     return switch (code) {
-      case NON_TUNAI -> "Non Tunai (Bank)";
+      case NON_TUNAI_TABUNGAN -> "Non Tunai — Tabungan";
+      case NON_TUNAI_GIRO -> "Non Tunai — Giro";
+      case NON_TUNAI_DEPOSITO -> "Non Tunai — Deposito";
       case KAS_KASANAH -> "Kas Kasanah";
       case KAS_TELLER -> "Kas Teller";
       default -> code;
     };
+  }
+
+  public static boolean isNonTunaiGlobalCode(String code) {
+    return NON_TUNAI_GLOBAL.contains(code);
+  }
+
+  /** Lengkap hanya jika ketiga induk global terisi. */
+  public static boolean isNonTunaiLengkap(Long tabunganCoaId, Long giroCoaId, Long depositoCoaId) {
+    return tabunganCoaId != null && giroCoaId != null && depositoCoaId != null;
   }
 
   public static boolean debitAllowsParent(String code) {

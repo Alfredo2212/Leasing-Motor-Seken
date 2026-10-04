@@ -21,9 +21,7 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
-import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
-import com.motokredit.master.transaksi.domain.MasterTransaksiCoaMap;
 import com.motokredit.master.transaksi.domain.MasterTransaksiMappingCodes;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
@@ -67,7 +65,6 @@ public class TransaksiPenarikanService {
   private final DebiturRepository debiturRepository;
   private final TransaksiWithdrawalRepository withdrawalRepository;
   private final MasterTransaksiService masterTransaksiService;
-  private final CoaService coaService;
   private final HakLimitService hakLimitService;
   private final OtorisasiKandidatService kandidatService;
   private final OtorisasiRequestRepository requestRepository;
@@ -85,7 +82,6 @@ public class TransaksiPenarikanService {
       DebiturRepository debiturRepository,
       TransaksiWithdrawalRepository withdrawalRepository,
       MasterTransaksiService masterTransaksiService,
-      CoaService coaService,
       HakLimitService hakLimitService,
       OtorisasiKandidatService kandidatService,
       OtorisasiRequestRepository requestRepository,
@@ -101,7 +97,6 @@ public class TransaksiPenarikanService {
     this.debiturRepository = debiturRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.masterTransaksiService = masterTransaksiService;
-    this.coaService = coaService;
     this.hakLimitService = hakLimitService;
     this.kandidatService = kandidatService;
     this.requestRepository = requestRepository;
@@ -116,11 +111,7 @@ public class TransaksiPenarikanService {
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listBankOptions(Long tellerUserId) {
-    Long parentId = masterTransaksiService.penarikanNonTunaiBankParentId(tellerUserId);
-    if (parentId == null) {
-      return List.of();
-    }
-    return coaService.listDescendantLeavesForTransaksi(parentId);
+    return masterTransaksiService.listUnionBankLeaves();
   }
 
   @Transactional(readOnly = true)
@@ -183,11 +174,10 @@ public class TransaksiPenarikanService {
       masterTransaksiService.requireSaldoGiroCukup(request.coaBankLeafId(), nominal);
     }
 
-    MasterTransaksiCoaMap nonTunaiMapping =
-        masterTransaksiService.requireCompleteForPenarikan(teller.getId(), metode);
+    masterTransaksiService.requireCompleteForPenarikan(teller.getId(), metode);
     long[] pair =
         masterTransaksiService.resolvePenarikanPostingPair(
-            teller.getId(), nonTunaiMapping, metode, request.coaBankLeafId());
+            teller.getId(), metode, request.coaBankLeafId());
     Long coaDebitId = pair[0];
     Long coaCreditId = pair[1];
 
@@ -293,11 +283,9 @@ public class TransaksiPenarikanService {
       masterTransaksiService.requireSaldoGiroCukup(coaBankLeafId, nom);
     }
 
-    MasterTransaksiCoaMap nonTunaiMapping =
-        masterTransaksiService.requireCompleteForPenarikan(pengajuId, metode);
+    masterTransaksiService.requireCompleteForPenarikan(pengajuId, metode);
     long[] pair =
-        masterTransaksiService.resolvePenarikanPostingPair(
-            pengajuId, nonTunaiMapping, metode, coaBankLeafId);
+        masterTransaksiService.resolvePenarikanPostingPair(pengajuId, metode, coaBankLeafId);
 
     return postPosted(
         pengajuId,
@@ -327,11 +315,9 @@ public class TransaksiPenarikanService {
     Long pengajuId = req.getUserPengajuId();
     requireActiveByNorek(norek);
     Long coaBankLeafId = longVal(payload, "coaBankLeafId");
-    MasterTransaksiCoaMap nonTunaiMapping =
-        masterTransaksiService.requireCompleteForPenarikan(pengajuId, metode);
+    masterTransaksiService.requireCompleteForPenarikan(pengajuId, metode);
     long[] pair =
-        masterTransaksiService.resolvePenarikanPostingPair(
-            pengajuId, nonTunaiMapping, metode, coaBankLeafId);
+        masterTransaksiService.resolvePenarikanPostingPair(pengajuId, metode, coaBankLeafId);
     String txnCode = txnCodeOfPenarikan(metode);
     return new ArrayList<>(
         jurnalPreviewHelper.fromPair(
