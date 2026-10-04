@@ -428,7 +428,7 @@ export function TransaksiPendapatanPage() {
           name="coaPenempatanId"
           label="COA penempatan (kredit)"
           rules={[{ required: true, message: 'COA penempatan dana wajib dipilih' }]}
-          extra="Leaf bebas kecuali Titipan, COA sumber, Kas Kasanah, dan pohon Penarikan Non Tunai."
+          extra="Leaf bebas kecuali Titipan, COA sumber, Kas Kasanah, Kas Teller milik teller lain, dan pohon Penarikan Non Tunai."
         >
           <LongLabelSelect
             showSearch

@@ -3,6 +3,7 @@ package com.motokredit.transaksi.web;
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
 import com.motokredit.transaksi.web.dto.LedgerLokalDemandHintResponse;
@@ -41,6 +42,15 @@ public class TransaksiLedgerLokalController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
     return ResponseEntity.ok(
         tellerLedgerLokalService.listHistori(principal.getUser().getId()));
+  }
+
+  /** Leaf COA picker — hide Kas Teller sibling / assign teller lain. */
+  @GetMapping("/coa-leaves")
+  public ResponseEntity<List<CoaNodeResponse>> coaLeaves(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
+    return ResponseEntity.ok(
+        tellerLedgerLokalService.listCoaLeavesForPicker(principal.getUser().getId()));
   }
 
   /**

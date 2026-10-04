@@ -16,6 +16,7 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.master.coa.service.CoaService;
+import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
@@ -187,13 +188,19 @@ public class TransaksiLedgerLokalService {
         .toList();
   }
 
+  /** Leaf COA untuk picker Ledger Lokal — Kas Teller sibling / assign orang lain di-hide. */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listCoaLeavesForPicker(Long tellerUserId) {
+    return masterTransaksiService.listLeavesForTransaksiPicker(tellerUserId);
+  }
+
   @Transactional
   public TransaksiLedgerLokalMutationResponse create(
       UserAccount teller, CreateTransaksiLedgerLokalRequest request) {
     if (request == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request Ledger Lokal wajib diisi.");
     }
-    List<NormalizedLine> lines = normalizeAndValidateLines(request.lines());
+    List<NormalizedLine> lines = normalizeAndValidateLines(teller.getId(), request.lines());
     BigDecimal total =
         lines.stream()
             .filter(l -> TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side()))
@@ -254,7 +261,7 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
     }
     Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
-    List<NormalizedLine> lines = parseLinesFromSnapshot(payload);
+    List<NormalizedLine> lines = parseLinesFromSnapshot(req.getUserPengajuId(), payload);
     String txnCode = stringVal(payload, "txnCode");
     if (txnCode == null || txnCode.isBlank()) {
       txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
@@ -270,7 +277,7 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
     }
     Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
-    List<NormalizedLine> lines = parseLinesFromSnapshot(payload);
+    List<NormalizedLine> lines = parseLinesFromSnapshot(req.getUserPengajuId(), payload);
     String txnCode = stringVal(payload, "txnCode");
     if (txnCode == null || txnCode.isBlank()) {
       txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
@@ -413,7 +420,8 @@ public class TransaksiLedgerLokalService {
     }
   }
 
-  private List<NormalizedLine> normalizeAndValidateLines(List<LedgerLokalLineRequest> raw) {
+  private List<NormalizedLine> normalizeAndValidateLines(
+      Long tellerUserId, List<LedgerLokalLineRequest> raw) {
     if (raw == null || raw.isEmpty()) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Minimal satu baris Debet dan satu baris Kredit.");
@@ -453,7 +461,7 @@ public class TransaksiLedgerLokalService {
           TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)
               ? "COA Debet baris ke-" + idx
               : "COA Kredit baris ke-" + idx;
-      Long coaId = requireLeafId(r.coaId(), label);
+      Long coaId = requireLeafId(tellerUserId, r.coaId(), label);
       boolean penutupan = Boolean.TRUE.equals(r.penutupanRekening());
       String norek = r.nomorRekening() == null ? null : r.nomorRekening().trim();
       if (norek != null && norek.isEmpty()) {
@@ -781,7 +789,8 @@ public class TransaksiLedgerLokalService {
   }
 
   @SuppressWarnings("unchecked")
-  private List<NormalizedLine> parseLinesFromSnapshot(Map<String, Object> payload) {
+  private List<NormalizedLine> parseLinesFromSnapshot(
+      Long tellerUserId, Map<String, Object> payload) {
     Object raw = payload.get("lines");
     if (!(raw instanceof List<?> list) || list.isEmpty()) {
       throw new ApiException(
@@ -819,14 +828,16 @@ public class TransaksiLedgerLokalService {
               tanggalBuka,
               rincianAbaId));
     }
-    return normalizeAndValidateLines(requests);
+    return normalizeAndValidateLines(tellerUserId, requests);
   }
 
-  private Long requireLeafId(Long coaId, String label) {
+  private Long requireLeafId(Long tellerUserId, Long coaId, String label) {
     if (coaId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, label + " wajib dipilih.");
     }
-    return coaService.requireLeafForTransaksi(coaId, label).getId();
+    Long leafId = coaService.requireLeafForTransaksi(coaId, label).getId();
+    masterTransaksiService.requireKasTellerLeafAllowedForUser(tellerUserId, leafId);
+    return leafId;
   }
 
   private OtorisasiRequest createRequest(

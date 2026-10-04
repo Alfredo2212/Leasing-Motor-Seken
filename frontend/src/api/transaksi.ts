@@ -1,3 +1,5 @@
+import type { CoaNode } from './coa'
+
 export type TransaksiRekeningLookup = {
   loanContractId: number
   nomorRekeningKredit: string
@@ -627,6 +629,18 @@ export async function listLedgerLokalHistori(): Promise<TransaksiLedgerLokal[]> 
     throw new Error((body.message as string) ?? 'Gagal memuat histori Ledger Lokal')
   }
   return (await response.json()) as TransaksiLedgerLokal[]
+}
+
+/** Leaf COA picker Ledger Lokal — sudah di-gate Kas Teller (sibling / assign orang lain). */
+export async function listLedgerLokalCoaLeaves(): Promise<CoaNode[]> {
+  const response = await fetch('/api/transaksi/ledger-lokal/coa-leaves', {
+    credentials: 'include',
+  })
+  if (!response.ok) {
+    const body = await parseJsonSafe(response)
+    throw new Error((body.message as string) ?? 'Gagal memuat daftar COA leaf')
+  }
+  return (await response.json()) as CoaNode[]
 }
 
 /** Hint demand-deposit (shared by Tabungan & Giro). Prefer this over tabungan-hint. */

@@ -56,6 +56,10 @@ public class MasterTransaksiService {
   public static final String MSG_NON_TUNAI_OVERLAP =
       "COA Tabungan/Giro/Deposito tidak boleh overlap.";
 
+  /** Gate picker transaksi: Kas Teller sibling / assign orang lain. */
+  public static final String MSG_KAS_TELLER_COA_TERLARANG =
+      "COA Kas Teller milik teller lain tidak dapat dipilih.";
+
   private final MasterTransaksiCoaMapRepository mapRepository;
   private final MasterTransaksiGlobalRepository globalRepository;
   private final ChartOfAccountRepository coaRepository;
@@ -448,6 +452,84 @@ public class MasterTransaksiService {
         .orElse(null);
   }
 
+  /** Kas Teller leaf per user — null jika belum di-mapping. */
+  @Transactional(readOnly = true)
+  public Long kasTellerCoaIdOrNull(Long userId) {
+    return mapRepository
+        .findByUserIdAndMappingCode(userId, MasterTransaksiMappingCodes.KAS_TELLER)
+        .map(MasterTransaksiCoaMap::getCoaDebitId)
+        .orElse(null);
+  }
+
+  /** Semua COA yang sudah di-assign sebagai KAS_TELLER ke user mana pun. */
+  @Transactional(readOnly = true)
+  public Set<Long> collectAssignedKasTellerCoaIds() {
+    Set<Long> ids = new HashSet<>();
+    for (MasterTransaksiCoaMap row :
+        mapRepository.findByMappingCode(MasterTransaksiMappingCodes.KAS_TELLER)) {
+      if (row.getCoaDebitId() != null) {
+        ids.add(row.getCoaDebitId());
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * Leaf yang disembunyikan di picker Menu Transaksi terkait Kas Teller:
+   *
+   * <ul>
+   *   <li>User belum assign KAS_TELLER — semua COA yang sudah di-assign sebagai KAS_TELLER ke
+   *       user mana pun
+   *   <li>User sudah assign — semua sibling leaf di bawah induk yang sama (kecuali leaf miliknya)
+   * </ul>
+   *
+   * Master Transaksi (assign) tidak memakai gate ini.
+   */
+  @Transactional(readOnly = true)
+  public Set<Long> collectHiddenKasTellerLeafIdsForUser(Long userId) {
+    Long own = kasTellerCoaIdOrNull(userId);
+    if (own == null) {
+      return collectAssignedKasTellerCoaIds();
+    }
+    Set<Long> hidden = new HashSet<>();
+    ChartOfAccount ownCoa = coaRepository.findById(own).orElse(null);
+    if (ownCoa == null || ownCoa.getParent() == null) {
+      return hidden;
+    }
+    Long parentId = ownCoa.getParent().getId();
+    for (ChartOfAccount sibling : coaRepository.findByParentIdOrderByKodeAsc(parentId)) {
+      if (!Objects.equals(own, sibling.getId())) {
+        hidden.add(sibling.getId());
+      }
+    }
+    return hidden;
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isHiddenKasTellerLeafForUser(Long userId, Long leafId) {
+    if (leafId == null) {
+      return true;
+    }
+    return collectHiddenKasTellerLeafIdsForUser(userId).contains(leafId);
+  }
+
+  /** Double protection submit — 400 jika leaf terlarang untuk user. */
+  @Transactional(readOnly = true)
+  public void requireKasTellerLeafAllowedForUser(Long userId, Long leafId) {
+    if (isHiddenKasTellerLeafForUser(userId, leafId)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_KAS_TELLER_COA_TERLARANG);
+    }
+  }
+
+  /** Leaf picker transaksi (Ledger Lokal dll.) — sudah di-gate Kas Teller. */
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listLeavesForTransaksiPicker(Long userId) {
+    Set<Long> hidden = collectHiddenKasTellerLeafIdsForUser(userId);
+    return coaService.listLeavesForTransaksi().stream()
+        .filter(n -> !hidden.contains(n.id()))
+        .toList();
+  }
+
   /**
    * Gate pendapatan menurut sumber: TITIPAN (norek) / NON_TUNAI (bank) / TUNAI (kas teller).
    */
@@ -492,10 +574,11 @@ public class MasterTransaksiService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA penempatan dana wajib dipilih.");
     }
     coaService.requireLeafForTransaksi(coaPenempatanId, "Penempatan dana");
+    requireKasTellerLeafAllowedForUser(userId, coaPenempatanId);
     if (isExcludedPendapatanPenempatan(userId, sumberCoaId, coaPenempatanId)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "COA penempatan tidak boleh Titipan Nasabah, COA sumber, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi Tahun Berjalan/Lalu.");
+          "COA penempatan tidak boleh Titipan Nasabah, COA sumber, Kas Kasanah, Kas Teller milik teller lain, pohon Non Tunai (bank), atau Laba / Rugi Tahun Berjalan/Lalu.");
     }
     return coaPenempatanId;
   }
@@ -525,7 +608,9 @@ public class MasterTransaksiService {
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listPendapatanPenempatanOptions(Long userId, Long sumberCoaId) {
+    Set<Long> hiddenKasTeller = collectHiddenKasTellerLeafIdsForUser(userId);
     return coaService.listLeavesForTransaksi().stream()
+        .filter(n -> !hiddenKasTeller.contains(n.id()))
         .filter(n -> !isExcludedPendapatanPenempatan(userId, sumberCoaId, n.id()))
         .toList();
   }
@@ -600,10 +685,11 @@ public class MasterTransaksiService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA sumber dana wajib dipilih.");
     }
     coaService.requireLeafForTransaksi(coaSumberId, "Sumber dana");
+    requireKasTellerLeafAllowedForUser(userId, coaSumberId);
     if (isExcludedBiayaSumber(userId, channelCoaId, coaSumberId)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "COA sumber tidak boleh Titipan Nasabah, COA penempatan, Kas Kasanah, pohon Non Tunai (bank), atau Laba / Rugi Tahun Berjalan/Lalu.");
+          "COA sumber tidak boleh Titipan Nasabah, COA penempatan, Kas Kasanah, Kas Teller milik teller lain, pohon Non Tunai (bank), atau Laba / Rugi Tahun Berjalan/Lalu.");
     }
     return coaSumberId;
   }
@@ -632,7 +718,9 @@ public class MasterTransaksiService {
 
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listBiayaSumberOptions(Long userId, Long channelCoaId) {
+    Set<Long> hiddenKasTeller = collectHiddenKasTellerLeafIdsForUser(userId);
     return coaService.listLeavesForTransaksi().stream()
+        .filter(n -> !hiddenKasTeller.contains(n.id()))
         .filter(n -> !isExcludedBiayaSumber(userId, channelCoaId, n.id()))
         .toList();
   }

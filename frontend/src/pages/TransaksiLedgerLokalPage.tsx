@@ -19,12 +19,13 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useAuth } from '../auth/AuthContext'
 import { useBusinessDay } from '../businessDay/BusinessDayContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
-import { listCoaLeaves, type CoaNode } from '../api/coa'
+import type { CoaNode } from '../api/coa'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import {
   createLedgerLokal,
   fetchLedgerLokalDemandHint,
   fetchLedgerLokalDepositoHint,
+  listLedgerLokalCoaLeaves,
   listLedgerLokalHistori,
   type LedgerLokalDemandHint,
   type LedgerLokalDepositoAktifOption,
@@ -399,7 +400,7 @@ export function TransaksiLedgerLokalPage() {
   useEffect(() => {
     void (async () => {
       try {
-        setLeaves(await listCoaLeaves())
+        setLeaves(await listLedgerLokalCoaLeaves())
       } catch (err) {
         setLeaves([])
         message.error(err instanceof Error ? err.message : 'Gagal memuat daftar COA leaf')

@@ -563,7 +563,7 @@ export function TransaksiBiayaPage() {
           name="coaSumberId"
           label="COA sumber (debet)"
           rules={[{ required: true, message: 'COA sumber dana wajib dipilih' }]}
-          extra="Leaf bebas kecuali Titipan, COA penempatan, Kas Kasanah, dan pohon Setoran Non Tunai."
+          extra="Leaf bebas kecuali Titipan, COA penempatan, Kas Kasanah, Kas Teller milik teller lain, dan pohon Setoran Non Tunai."
         >
           <LongLabelSelect
             showSearch
