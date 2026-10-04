@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert,
   App,
   Button,
   Checkbox,
@@ -593,14 +592,6 @@ export function TransaksiLedgerLokalPage() {
       return
     }
     if (insufficientCoaIds.size > 0) {
-      const firstId = [...insufficientCoaIds][0]
-      const meta = coaSaldoById[firstId]
-      const label = meta?.nama ?? leaves.find((l) => l.id === firstId)?.nama ?? 'COA'
-      if (kasTellerMeta?.coaId != null && firstId === kasTellerMeta.coaId) {
-        message.error('Saldo kas teller anda tidak mencukupi')
-      } else {
-        message.error(`Saldo ${label} tidak mencukupi`)
-      }
       return
     }
     const lines = toLinesPayload(values, hints, depositoHints)
@@ -1163,7 +1154,7 @@ export function TransaksiLedgerLokalPage() {
         style={{
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'baseline',
+          alignItems: 'flex-start',
           gap: 16,
           flexWrap: 'wrap',
           marginBottom: 8,
@@ -1172,25 +1163,20 @@ export function TransaksiLedgerLokalPage() {
         <Title level={3} style={{ marginTop: 0, marginBottom: 0 }}>
           Transaksi Ledger Lokal
         </Title>
-        <TransaksiSaldoStrip items={stripItems} />
+        <div style={{ textAlign: 'right' }}>
+          <TransaksiSaldoStrip items={stripItems} />
+          {insufficientCoaIds.size > 0 && (
+            <Text type="danger" style={{ display: 'block', fontSize: 12, marginTop: 4 }}>
+              *Saldo tidak cukup
+            </Text>
+          )}
+        </div>
       </div>
       <Paragraph type="secondary">
         Jurnal lokal multi Debet / multi Kredit pada COA leaf aktif. Hanya entry jurnal (saldo COA
         ikut bergeser). Kode transaksi 15*. Limit Ledger Anda:{' '}
         {limitLedger == null ? 'kosong (semua wajib otor)' : formatRp(limitLedger)}
       </Paragraph>
-      {insufficientCoaIds.size > 0 && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={
-            kasTellerMeta?.coaId != null && insufficientCoaIds.has(kasTellerMeta.coaId)
-              ? 'Saldo kas teller anda tidak mencukupi'
-              : 'Saldo COA sumber tidak mencukupi (tidak boleh negatif)'
-          }
-        />
-      )}
 
       <Form
         form={form}
