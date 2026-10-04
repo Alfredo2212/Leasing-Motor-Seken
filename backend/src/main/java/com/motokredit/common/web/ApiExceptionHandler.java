@@ -48,6 +48,8 @@ public class ApiExceptionHandler {
     String message = "Data bentrok dengan data yang sudah ada.";
     if (raw.contains("uq_product_jenis_biaya")) {
       message = "Jenis biaya duplikat pada produk. Hapus baris ganda lalu simpan lagi.";
+    } else if (raw.contains("uq_rincian_aba_aktif_coa")) {
+      message = "Rekening Tabungan untuk COA ini sudah aktif. Tidak dapat membuka lagi.";
     } else if (raw.contains("product_jenis_biaya")) {
       message = "Gagal menyimpan biaya produk. Periksa jenis biaya dan coba lagi.";
     } else if (raw.toLowerCase().contains("unique") || raw.contains("23505")) {

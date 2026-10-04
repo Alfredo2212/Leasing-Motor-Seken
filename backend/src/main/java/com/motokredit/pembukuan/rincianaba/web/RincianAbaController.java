@@ -1,0 +1,53 @@
+package com.motokredit.pembukuan.rincianaba.web;
+
+import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaMutationResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaRowResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaTabunganTreeResponse;
+import com.motokredit.pembukuan.rincianaba.web.dto.UpdateRincianAbaBungaRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/pembukuan/rincian-aba")
+public class RincianAbaController {
+
+  private final RincianAbaService rincianAbaService;
+  private final MenuAccessService menuAccessService;
+
+  public RincianAbaController(
+      RincianAbaService rincianAbaService, MenuAccessService menuAccessService) {
+    this.rincianAbaService = rincianAbaService;
+    this.menuAccessService = menuAccessService;
+  }
+
+  @GetMapping("/tabungan")
+  public ResponseEntity<RincianAbaTabunganTreeResponse> listTabungan(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    return ResponseEntity.ok(rincianAbaService.listTabunganTree());
+  }
+
+  /** Edit bunga saja — field lain tidak diterima (request hanya bungaPa). */
+  @PutMapping("/{id}/bunga")
+  public ResponseEntity<RincianAbaMutationResponse> updateBunga(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @Valid @RequestBody UpdateRincianAbaBungaRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    RincianAbaRowResponse updated =
+        rincianAbaService.updateBunga(id, request, principal.getUser().getId());
+    return ResponseEntity.ok(
+        new RincianAbaMutationResponse("Bunga Rincian ABA berhasil diperbarui.", updated));
+  }
+}
