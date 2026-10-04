@@ -60,38 +60,77 @@ type FlatRow = {
   kode: string
   uraian: string
   saldo: number
+  saldoPembanding: number | null
   kind: 'row' | 'synthetic' | 'footer' | 'section'
 }
 
 function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
   const out: FlatRow[] = []
 
-  const pushSection = (title: string, rows: LaporanNeracaRow[], footerLabel: string, footerSaldo: number) => {
-    out.push({ kode: '', uraian: title, saldo: 0, kind: 'section' })
+  const pushSection = (
+    title: string,
+    rows: LaporanNeracaRow[],
+    footerLabel: string,
+    footerSaldo: number,
+    footerSaldoPembanding: number | null,
+  ) => {
+    out.push({ kode: '', uraian: title, saldo: 0, saldoPembanding: null, kind: 'section' })
     for (const r of rows) {
-      out.push({ kode: r.kode, uraian: r.nama, saldo: r.saldo, kind: 'row' })
+      out.push({
+        kode: r.kode,
+        uraian: r.nama,
+        saldo: r.saldo,
+        saldoPembanding: r.saldoPembanding,
+        kind: 'row',
+      })
     }
-    out.push({ kode: '', uraian: footerLabel, saldo: footerSaldo, kind: 'footer' })
+    out.push({
+      kode: '',
+      uraian: footerLabel,
+      saldo: footerSaldo,
+      saldoPembanding: footerSaldoPembanding,
+      kind: 'footer',
+    })
   }
 
-  pushSection('ASET', data.asetRows, 'TOTAL ASET', data.totalAset)
-  pushSection('KEWAJIBAN', data.kewajibanRows, 'TOTAL KEWAJIBAN', data.totalKewajiban)
+  pushSection('ASET', data.asetRows, 'TOTAL ASET', data.totalAset, data.totalAsetPembanding)
+  pushSection(
+    'KEWAJIBAN',
+    data.kewajibanRows,
+    'TOTAL KEWAJIBAN',
+    data.totalKewajiban,
+    data.totalKewajibanPembanding,
+  )
 
-  out.push({ kode: '', uraian: 'EKUITAS', saldo: 0, kind: 'section' })
+  out.push({ kode: '', uraian: 'EKUITAS', saldo: 0, saldoPembanding: null, kind: 'section' })
   for (const r of data.modalRows) {
-    out.push({ kode: r.kode, uraian: r.nama, saldo: r.saldo, kind: 'row' })
+    out.push({
+      kode: r.kode,
+      uraian: r.nama,
+      saldo: r.saldo,
+      saldoPembanding: r.saldoPembanding,
+      kind: 'row',
+    })
   }
   out.push({
     kode: '',
     uraian: 'Laba Tahun Berjalan',
     saldo: data.labaTahunBerjalan,
+    saldoPembanding: data.labaTahunBerjalanPembanding,
     kind: 'synthetic',
   })
-  out.push({ kode: '', uraian: 'Total Ekuitas', saldo: data.totalModal, kind: 'footer' })
+  out.push({
+    kode: '',
+    uraian: 'Total Ekuitas',
+    saldo: data.totalModal,
+    saldoPembanding: data.totalModalPembanding,
+    kind: 'footer',
+  })
   out.push({
     kode: '',
     uraian: 'TOTAL KEWAJIBAN DAN EKUITAS',
     saldo: data.totalKewajibanDanModal,
+    saldoPembanding: data.totalKewajibanDanModalPembanding,
     kind: 'footer',
   })
 
@@ -100,6 +139,7 @@ function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
 
 function amountCells(
   saldo: number,
+  saldoPembanding: number | null,
   filters: NeracaExportFilters,
   asPlain: boolean,
 ): (string | number)[] {
@@ -107,9 +147,12 @@ function amountCells(
   const periodeVal = asPlain ? formatRpPlain(saldo) : formatRpParen(saldo)
   if (!showPembanding) return [periodeVal]
 
-  const pembandingVal = asPlain ? formatRpPlain(saldo) : formatRpParen(saldo)
-  const selisih = 0
-  const pct = pctOf(selisih, saldo)
+  const pembandingVal = asPlain
+    ? formatRpPlain(saldoPembanding)
+    : formatRpParen(saldoPembanding)
+  const selisih = saldoPembanding == null ? null : saldo - saldoPembanding
+  const pct =
+    selisih == null || saldoPembanding == null ? null : pctOf(selisih, saldoPembanding)
   return [
     periodeVal,
     pembandingVal,
@@ -135,12 +178,12 @@ export function exportLaporanNeracaLayer1Excel(
     if (r.kind === 'section') {
       return [r.uraian, ...Array(head.length - 1).fill('')]
     }
-    return [r.kode, r.uraian, ...amountCells(r.saldo, filters, true)]
+    return [r.kode, r.uraian, ...amountCells(r.saldo, r.saldoPembanding, filters, true)]
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
     ['Laporan Neraca'],
-    [`Posisi per: ${formatDate(data.tanggalSistem)}`],
+    [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
     ...(filters.pembandingLabel
       ? [[`Pembanding: ${filters.pembandingLabel}`]]
@@ -171,7 +214,7 @@ export function exportLaporanNeracaLayer1Pdf(
     if (r.kind === 'section') {
       return [r.uraian, ...Array(head.length - 1).fill('')]
     }
-    return [r.kode, r.uraian, ...amountCells(r.saldo, filters, false).map(String)]
+    return [r.kode, r.uraian, ...amountCells(r.saldo, r.saldoPembanding, filters, false).map(String)]
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -180,7 +223,7 @@ export function exportLaporanNeracaLayer1Pdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
-    `Posisi per ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+    `Tanggal sistem ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     data.balanced
       ? 'Neraca seimbang (A = K + M + laba)'
@@ -241,6 +284,7 @@ type Layer2FlatRow = {
   kode: string
   uraian: string
   saldo: number
+  saldoPembanding: number | null
   kind: 'node' | 'synthetic' | 'footer'
 }
 
@@ -256,6 +300,7 @@ function flattenLayer2Tree(nodes: LaporanNeracaTreeNode[], depth = 0): Layer2Fla
       kode: n.kode,
       uraian: indentUraian(n.nama, depth),
       saldo: n.saldo,
+      saldoPembanding: n.saldoPembanding,
       kind: 'node',
     })
     if (n.children?.length) {
@@ -274,6 +319,7 @@ function buildLayer2FlatRows(data: LaporanNeracaLayer2): Layer2FlatRow[] {
       kode: '',
       uraian: 'Laba Tahun Berjalan',
       saldo: data.labaTahunBerjalan,
+      saldoPembanding: data.labaTahunBerjalanPembanding,
       kind: 'synthetic',
     })
   }
@@ -282,11 +328,18 @@ function buildLayer2FlatRows(data: LaporanNeracaLayer2): Layer2FlatRow[] {
     isModal && data.labaTahunBerjalan != null
       ? data.totalSaldo + data.labaTahunBerjalan
       : data.totalSaldo
+  const totalSaldoPembanding =
+    data.totalSaldoPembanding == null
+      ? null
+      : isModal && data.labaTahunBerjalanPembanding != null
+        ? data.totalSaldoPembanding + data.labaTahunBerjalanPembanding
+        : data.totalSaldoPembanding
   out.push({
     level: 0,
     kode: '',
     uraian: `TOTAL ${sectionTitle}`,
     saldo: totalSaldo,
+    saldoPembanding: totalSaldoPembanding,
     kind: 'footer',
   })
   return out
@@ -319,13 +372,13 @@ export function exportLaporanNeracaLayer2Excel(
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
   const body = flat.map((r) => {
     const levelCell = r.kind === 'node' ? r.level : ''
-    return [levelCell, r.kode, r.uraian, ...amountCells(r.saldo, filters, true)]
+    return [levelCell, r.kode, r.uraian, ...amountCells(r.saldo, r.saldoPembanding, filters, true)]
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
     [`Laporan Neraca — ${sectionTitle}`],
     [`Root: ${data.rootKode} ${data.rootNama}`],
-    [`Posisi per: ${formatDate(data.tanggalSistem)}`],
+    [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
     ...(filters.pembandingLabel ? [[`Pembanding: ${filters.pembandingLabel}`]] : []),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -351,7 +404,12 @@ export function exportLaporanNeracaLayer2Pdf(
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
   const body = flat.map((r) => {
     const levelCell = r.kind === 'node' ? String(r.level) : ''
-    return [levelCell, r.kode, r.uraian, ...amountCells(r.saldo, filters, false).map(String)]
+    return [
+      levelCell,
+      r.kode,
+      r.uraian,
+      ...amountCells(r.saldo, r.saldoPembanding, filters, false).map(String),
+    ]
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -360,7 +418,7 @@ export function exportLaporanNeracaLayer2Pdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
-    `Root ${data.rootKode} ${data.rootNama} · Posisi per ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+    `Root ${data.rootKode} ${data.rootNama} · Tanggal sistem ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]

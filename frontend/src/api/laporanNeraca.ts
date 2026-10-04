@@ -28,19 +28,27 @@ export type LaporanNeracaRow = {
   nama: string
   level: number
   saldo: number
+  saldoPembanding: number | null
 }
 
 /** Payload Layer 1 — ringkasan neraca. */
 export type LaporanNeracaLayer1 = {
   tanggalSistem: string
+  periode: string
+  pembanding: string | null
   asetRows: LaporanNeracaRow[]
   kewajibanRows: LaporanNeracaRow[]
   modalRows: LaporanNeracaRow[]
   labaTahunBerjalan: number
+  labaTahunBerjalanPembanding: number | null
   totalAset: number
+  totalAsetPembanding: number | null
   totalKewajiban: number
+  totalKewajibanPembanding: number | null
   totalModal: number
+  totalModalPembanding: number | null
   totalKewajibanDanModal: number
+  totalKewajibanDanModalPembanding: number | null
   balanced: boolean
   selisihNeraca: number
 }
@@ -54,29 +62,50 @@ export type LaporanNeracaTreeNode = {
   nama: string
   level: number
   saldo: number
+  saldoPembanding: number | null
   children: LaporanNeracaTreeNode[]
 }
 
 /** Payload Layer 2 — pohon COA di bawah root seksi. */
 export type LaporanNeracaLayer2 = {
   tanggalSistem: string
+  periode: string
+  pembanding: string | null
   section: string
   rootCoaId: number
   rootKode: string
   rootNama: string
   tree: LaporanNeracaTreeNode[]
   totalSaldo: number
+  totalSaldoPembanding: number | null
   labaTahunBerjalan: number | null
+  labaTahunBerjalanPembanding: number | null
+}
+
+export type NeracaQueryParams = {
+  periode?: string | null
+  pembanding?: string | null
+}
+
+function buildQuery(params?: NeracaQueryParams): string {
+  const qs = new URLSearchParams()
+  if (params?.periode) qs.set('periode', params.periode)
+  if (params?.pembanding) qs.set('pembanding', params.pembanding)
+  const s = qs.toString()
+  return s ? `?${s}` : ''
 }
 
 /** Layer 1 — ringkasan neraca (L2 per seksi + laba + totals). */
-export async function getLaporanNeracaLayer1(): Promise<LaporanNeracaLayer1> {
-  return api('/api/laporan/neraca')
+export async function getLaporanNeracaLayer1(
+  params?: NeracaQueryParams,
+): Promise<LaporanNeracaLayer1> {
+  return api(`/api/laporan/neraca${buildQuery(params)}`)
 }
 
 /** Layer 2 — pohon COA aktif di bawah seksi. */
 export async function getLaporanNeracaLayer2(
   section: NeracaSection,
+  params?: NeracaQueryParams,
 ): Promise<LaporanNeracaLayer2> {
-  return api(`/api/laporan/neraca/${section}`)
+  return api(`/api/laporan/neraca/${section}${buildQuery(params)}`)
 }

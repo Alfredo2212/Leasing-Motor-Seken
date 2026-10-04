@@ -49,6 +49,7 @@ type TableRow = {
   uraian: string
   level: number
   saldo: number
+  saldoPembanding: number | null
   kind: 'data' | 'synthetic' | 'footer'
 }
 
@@ -113,6 +114,7 @@ function mapDataRows(rows: LaporanNeracaRow[]): TableRow[] {
     uraian: r.nama,
     level: r.level,
     saldo: r.saldo,
+    saldoPembanding: r.saldoPembanding,
     kind: 'data' as const,
   }))
 }
@@ -159,22 +161,27 @@ function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<
         key: 'pembanding',
         width: 140,
         align: 'right',
-        // Phase-1: kolom pembanding menampilkan saldo berjalan yang sama
-        render: (_v, row) => formatRpParen(row.saldo),
+        render: (_v, row) => formatRpParen(row.saldoPembanding),
       },
       {
         title: 'Selisih',
         key: 'selisih',
         width: 120,
         align: 'right',
-        render: () => formatRpParen(0),
+        render: (_v, row) => {
+          if (row.saldoPembanding == null) return formatRpParen(null)
+          return formatRpParen(row.saldo - row.saldoPembanding)
+        },
       },
       {
         title: '%',
         key: 'pct',
         width: 80,
         align: 'right',
-        render: (_v, row) => formatPct(pctOf(0, row.saldo)),
+        render: (_v, row) => {
+          if (row.saldoPembanding == null) return formatPct(null)
+          return formatPct(pctOf(row.saldo - row.saldoPembanding, row.saldoPembanding))
+        },
       },
     )
   }
@@ -272,19 +279,20 @@ export function LaporanNeracaPage() {
     })
   }
 
-  const load = async () => {
+  const load = async (periode?: string | null, pembanding?: string | null) => {
     setLoading(true)
     setLoadError(null)
     try {
-      const res = await getLaporanNeracaLayer1()
+      const res = await getLaporanNeracaLayer1({
+        periode: periode ?? undefined,
+        pembanding: pembanding ?? undefined,
+      })
       setData(res)
 
-      const qPeriode = parseYmd(searchParams.get('periode'))
-      const qPembanding = parseYmd(searchParams.get('pembanding'))
-      const defaultPeriode = res.tanggalSistem
-      const periode = qPeriode ?? defaultPeriode
-      const pembanding = qPembanding && qPembanding !== periode ? qPembanding : null
-      applyDisplay(periode, pembanding)
+      const resolvedPeriode = res.periode
+      const resolvedPembanding =
+        res.pembanding && res.pembanding !== resolvedPeriode ? res.pembanding : null
+      applyDisplay(resolvedPeriode, resolvedPembanding)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memuat laporan neraca'
       setLoadError(msg)
@@ -296,7 +304,9 @@ export function LaporanNeracaPage() {
   }
 
   useEffect(() => {
-    void load()
+    const qPeriode = parseYmd(searchParams.get('periode'))
+    const qPembanding = parseYmd(searchParams.get('pembanding'))
+    void load(qPeriode, qPembanding)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -306,9 +316,21 @@ export function LaporanNeracaPage() {
       message.warning('Periode wajib diisi')
       return
     }
+    if (data?.tanggalSistem && dayjs(periode).isAfter(dayjs(data.tanggalSistem), 'day')) {
+      message.warning('Periode tidak boleh setelah tanggal sistem')
+      return
+    }
     const pembandingRaw = toYmd(values.pembanding ?? null)
+    if (
+      pembandingRaw &&
+      data?.tanggalSistem &&
+      dayjs(pembandingRaw).isAfter(dayjs(data.tanggalSistem), 'day')
+    ) {
+      message.warning('Pembanding tidak boleh setelah tanggal sistem')
+      return
+    }
     const pembanding = pembandingRaw && pembandingRaw !== periode ? pembandingRaw : null
-    applyDisplay(periode, pembanding)
+    void load(periode, pembanding)
   }
 
   const openSection = (section: NeracaSection) => {
@@ -364,6 +386,11 @@ export function LaporanNeracaPage() {
     },
   ]
 
+  const disabledDate = (current: Dayjs) => {
+    if (!data?.tanggalSistem) return false
+    return current.isAfter(dayjs(data.tanggalSistem), 'day')
+  }
+
   const asetRows = data ? mapDataRows(data.asetRows) : []
   const kewajibanRows = data ? mapDataRows(data.kewajibanRows) : []
   const modalRows = data
@@ -375,10 +402,22 @@ export function LaporanNeracaPage() {
           uraian: 'Laba Tahun Berjalan',
           level: 0,
           saldo: data.labaTahunBerjalan,
+          saldoPembanding: data.labaTahunBerjalanPembanding,
           kind: 'synthetic' as const,
         },
       ]
     : []
+
+  const posisiMessage = (() => {
+    if (!data?.tanggalSistem) {
+      return loading ? 'Memuat tanggal sistem…' : 'Tanggal sistem belum tersedia'
+    }
+    const sistem = formatDateId(data.tanggalSistem)
+    if (display?.periode && display.periode !== data.tanggalSistem) {
+      return `Tanggal sistem: ${sistem} · Menampilkan posisi per ${formatDateId(display.periode)}`
+    }
+    return `Posisi per tanggal sistem: ${sistem}`
+  })()
 
   return (
     <div className={shared.page}>
@@ -403,14 +442,8 @@ export function LaporanNeracaPage() {
         type="info"
         showIcon
         className={shared.posisiAlert}
-        message={
-          data?.tanggalSistem
-            ? `Posisi per tanggal sistem: ${formatDateId(data.tanggalSistem)}`
-            : loading
-              ? 'Memuat tanggal sistem…'
-              : 'Tanggal sistem belum tersedia'
-        }
-        description="Nominal memakai saldo berjalan (gl_balances). Periode / pembanding hanya label kolom pada fase ini."
+        message={posisiMessage}
+        description="Nominal posisi per tanggal Periode (dan Pembanding bila diisi). Tanggal setelah tanggal sistem tidak diizinkan."
       />
 
       {data && !data.balanced ? (
@@ -435,7 +468,12 @@ export function LaporanNeracaPage() {
           message="Gagal memuat data"
           description={loadError}
           action={
-            <Button size="small" onClick={() => void load()}>
+            <Button
+              size="small"
+              onClick={() =>
+                void load(display?.periode ?? parseYmd(searchParams.get('periode')), display?.pembanding)
+              }
+            >
               Coba lagi
             </Button>
           }
@@ -451,10 +489,20 @@ export function LaporanNeracaPage() {
               className={shared.filterItem}
               rules={[{ required: true, message: 'Periode wajib diisi' }]}
             >
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
+              <DatePicker
+                format="DD/MM/YYYY"
+                style={{ width: '100%' }}
+                allowClear={false}
+                disabledDate={disabledDate}
+              />
             </Form.Item>
             <Form.Item name="pembanding" label="Pembanding" className={shared.filterItem}>
-              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear />
+              <DatePicker
+                format="DD/MM/YYYY"
+                style={{ width: '100%' }}
+                allowClear
+                disabledDate={disabledDate}
+              />
             </Form.Item>
             <Form.Item label=" " className={shared.filterActions}>
               <Space>
@@ -464,7 +512,7 @@ export function LaporanNeracaPage() {
                 <Button
                   onClick={() => {
                     if (!data) return
-                    applyDisplay(data.tanggalSistem, null)
+                    void load(data.tanggalSistem, null)
                   }}
                 >
                   Reset
@@ -491,6 +539,7 @@ export function LaporanNeracaPage() {
                   uraian: 'TOTAL ASET',
                   level: 0,
                   saldo: data.totalAset,
+                  saldoPembanding: data.totalAsetPembanding,
                   kind: 'footer',
                 },
               ]}
@@ -513,6 +562,7 @@ export function LaporanNeracaPage() {
                   uraian: 'TOTAL KEWAJIBAN',
                   level: 0,
                   saldo: data.totalKewajiban,
+                  saldoPembanding: data.totalKewajibanPembanding,
                   kind: 'footer',
                 },
               ]}
@@ -533,6 +583,7 @@ export function LaporanNeracaPage() {
                   uraian: 'Total Ekuitas',
                   level: 0,
                   saldo: data.totalModal,
+                  saldoPembanding: data.totalModalPembanding,
                   kind: 'footer',
                 },
                 {
@@ -541,6 +592,7 @@ export function LaporanNeracaPage() {
                   uraian: 'TOTAL KEWAJIBAN DAN EKUITAS',
                   level: 0,
                   saldo: data.totalKewajibanDanModal,
+                  saldoPembanding: data.totalKewajibanDanModalPembanding,
                   kind: 'footer',
                 },
               ]}

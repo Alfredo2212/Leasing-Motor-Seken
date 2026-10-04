@@ -10,4 +10,5 @@ public record LaporanNeracaTreeNodeResponse(
     String nama,
     short level,
     BigDecimal saldo,
+    BigDecimal saldoPembanding,
     List<LaporanNeracaTreeNodeResponse> children) {}
