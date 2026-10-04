@@ -23,13 +23,13 @@ import { listCoaLeaves, type CoaNode } from '../api/coa'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import {
   createLedgerLokal,
+  fetchLedgerLokalDemandHint,
   fetchLedgerLokalDepositoHint,
-  fetchLedgerLokalTabunganHint,
   listLedgerLokalHistori,
+  type LedgerLokalDemandHint,
   type LedgerLokalDepositoAktifOption,
   type LedgerLokalDepositoHint,
   type LedgerLokalLinePayload,
-  type LedgerLokalTabunganHint,
   type TransaksiLedgerLokal,
   type TransaksiLedgerLokalLine,
 } from '../api/transaksi'
@@ -135,16 +135,25 @@ function balanceStatus(sumD: number, sumK: number): { label: string; klop: boole
   return { label: 'Isi nominal Debet dan Kredit', klop: false }
 }
 
-function isPembukaan(hint: LedgerLokalTabunganHint | undefined, side: 'D' | 'C'): boolean {
-  return side === 'D' && !!hint?.leafUnderTabungan && !hint.hasAktif
+/** Label jenis demand-deposit untuk UI. shared by Tabungan & Giro. */
+function demandJenisLabel(jenis: LedgerLokalDemandHint['jenis']): string {
+  if (jenis === 'GIRO') return 'Giro'
+  if (jenis === 'TABUNGAN') return 'Tabungan'
+  return 'rekening'
 }
 
+/** Debet + leaf under Tabungan/Giro + belum ada AKTIF → pembukaan. shared by Tabungan & Giro. */
+function isPembukaan(hint: LedgerLokalDemandHint | undefined, side: 'D' | 'C'): boolean {
+  return side === 'D' && !!hint?.leafUnderDemand && !hint.hasAktif
+}
+
+/** Kredit + leaf under Tabungan/Giro + ada AKTIF + nominal == saldo → boleh penutupan. */
 function canShowPenutupan(
-  hint: LedgerLokalTabunganHint | undefined,
+  hint: LedgerLokalDemandHint | undefined,
   side: 'D' | 'C',
   nominal: number | undefined,
 ): boolean {
-  if (side !== 'C' || !hint?.leafUnderTabungan || !hint.hasAktif) return false
+  if (side !== 'C' || !hint?.leafUnderDemand || !hint.hasAktif) return false
   if (typeof nominal !== 'number' || !Number.isFinite(nominal)) return false
   return money(nominal) === money(hint.saldo)
 }
@@ -201,7 +210,7 @@ function duplicatePencairanIds(rows: LineForm[] | undefined): Set<number> {
 function rowsComplete(
   rows: LineForm[] | undefined,
   side: 'D' | 'C',
-  hints: Record<number, LedgerLokalTabunganHint | undefined>,
+  hints: Record<number, LedgerLokalDemandHint | undefined>,
   depositoHints: Record<number, LedgerLokalDepositoHint | undefined>,
 ): boolean {
   if (!rows?.length) return false
@@ -252,7 +261,7 @@ function rowsComplete(
 
 function toLinesPayload(
   values: FormValues,
-  hints: Record<number, LedgerLokalTabunganHint | undefined>,
+  hints: Record<number, LedgerLokalDemandHint | undefined>,
   depositoHints: Record<number, LedgerLokalDepositoHint | undefined>,
 ): PendingPayload['lines'] {
   const debet = (values.debet ?? []).map((r) => {
@@ -317,7 +326,7 @@ export function TransaksiLedgerLokalPage() {
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [pending, setPending] = useState<PendingPayload | null>(null)
-  const [hints, setHints] = useState<Record<number, LedgerLokalTabunganHint | undefined>>({})
+  const [hints, setHints] = useState<Record<number, LedgerLokalDemandHint | undefined>>({})
   const [depositoHints, setDepositoHints] = useState<
     Record<number, LedgerLokalDepositoHint | undefined>
   >({})
@@ -368,12 +377,13 @@ export function TransaksiLedgerLokalPage() {
   const loadHint = useCallback(
     async (coaId: number | null | undefined) => {
       if (coaId == null) return
+      // Choice: /demand-hint (jenis + flags) shared by Tabungan & Giro; not /tabungan-hint.
       try {
-        const hint = await fetchLedgerLokalTabunganHint(coaId)
+        const hint = await fetchLedgerLokalDemandHint(coaId)
         setHints((prev) => ({ ...prev, [coaId]: hint }))
       } catch (err) {
         setHints((prev) => ({ ...prev, [coaId]: undefined }))
-        message.error(err instanceof Error ? err.message : 'Gagal memuat hint Tabungan')
+        message.error(err instanceof Error ? err.message : 'Gagal memuat hint rekening demand')
       }
       try {
         const hint = await fetchLedgerLokalDepositoHint(coaId)
@@ -587,9 +597,11 @@ export function TransaksiLedgerLokalPage() {
                 const row = watched?.[field.name]
                 const hint = row?.coaId != null ? hints[row.coaId] : undefined
                 const dHint = row?.coaId != null ? depositoHints[row.coaId] : undefined
+                // Demand open/close (Tabungan|Giro) never on Deposito leaves.
                 const showOpen = isPembukaan(hint, side) && !dHint?.leafUnderDeposito
                 const showClose =
                   canShowPenutupan(hint, side, row?.nominal) && !dHint?.leafUnderDeposito
+                const demandLabel = demandJenisLabel(hint?.jenis ?? null)
                 const showPenempatan = isPenempatanDeposito(dHint, side)
                 const showPencairan = isPencairanDeposito(dHint, side)
                 const selectedAktif = findAktifOption(dHint, row?.rincianAbaId)
@@ -683,7 +695,7 @@ export function TransaksiLedgerLokalPage() {
                         }}
                       >
                         <Text strong style={{ display: 'block', marginBottom: 8 }}>
-                          Transaksi Pembukaan Rekening
+                          Pembukaan rekening {demandLabel}
                         </Text>
                         <div
                           style={{
@@ -697,11 +709,16 @@ export function TransaksiLedgerLokalPage() {
                             {...field}
                             name={[field.name, 'nomorRekening']}
                             rules={[
-                              { required: true, message: 'Nomor rekening wajib diisi' },
+                              {
+                                required: true,
+                                message: `Nomor rekening wajib diisi (Pembukaan ${demandLabel})`,
+                              },
                               {
                                 validator: async (_, v: string | undefined) => {
                                   if (v != null && String(v).trim().length === 0) {
-                                    throw new Error('Nomor rekening wajib diisi')
+                                    throw new Error(
+                                      `Nomor rekening wajib diisi (Pembukaan ${demandLabel})`,
+                                    )
                                   }
                                 },
                               },
@@ -713,7 +730,12 @@ export function TransaksiLedgerLokalPage() {
                           <Form.Item
                             {...field}
                             name={[field.name, 'bungaPa']}
-                            rules={[{ required: true, message: 'Bunga (% p.a.) wajib diisi' }]}
+                            rules={[
+                              {
+                                required: true,
+                                message: `Bunga (% p.a.) wajib diisi (Pembukaan ${demandLabel})`,
+                              },
+                            ]}
                             style={{ marginBottom: 0, width: 160 }}
                           >
                             <InputNumber
@@ -738,7 +760,8 @@ export function TransaksiLedgerLokalPage() {
                           style={{ marginBottom: 0 }}
                         >
                           <Checkbox>
-                            Penutupan Rekening (saldo COA {formatRp(hint?.saldo)})
+                            Penutupan rekening {demandLabel} (saldo COA{' '}
+                            {formatRp(hint?.saldo)})
                           </Checkbox>
                         </Form.Item>
                       </div>

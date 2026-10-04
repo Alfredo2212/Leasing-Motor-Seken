@@ -629,6 +629,19 @@ export async function listLedgerLokalHistori(): Promise<TransaksiLedgerLokal[]> 
   return (await response.json()) as TransaksiLedgerLokal[]
 }
 
+/** Hint demand-deposit (shared by Tabungan & Giro). Prefer this over tabungan-hint. */
+export type LedgerLokalDemandJenis = 'TABUNGAN' | 'GIRO'
+
+export type LedgerLokalDemandHint = {
+  coaId: number
+  /** TABUNGAN | GIRO | null (bukan leaf di bawah induk demand). */
+  jenis: LedgerLokalDemandJenis | null
+  leafUnderDemand: boolean
+  hasAktif: boolean
+  saldo: number
+}
+
+/** @deprecated Prefer LedgerLokalDemandHint / fetchLedgerLokalDemandHint (shared by Tabungan & Giro). */
 export type LedgerLokalTabunganHint = {
   coaId: number
   leafUnderTabungan: boolean
@@ -669,6 +682,21 @@ export type LedgerLokalLinePayload = {
   rincianAbaId?: number | null
 }
 
+/** Hint UI buka/tutup — shared by Tabungan & Giro (BE /demand-hint). */
+export async function fetchLedgerLokalDemandHint(
+  coaId: number,
+): Promise<LedgerLokalDemandHint> {
+  const response = await fetch(`/api/transaksi/ledger-lokal/demand-hint/${coaId}`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat hint rekening demand')
+  }
+  return body as unknown as LedgerLokalDemandHint
+}
+
+/** @deprecated Prefer fetchLedgerLokalDemandHint (shared by Tabungan & Giro). */
 export async function fetchLedgerLokalTabunganHint(
   coaId: number,
 ): Promise<LedgerLokalTabunganHint> {
