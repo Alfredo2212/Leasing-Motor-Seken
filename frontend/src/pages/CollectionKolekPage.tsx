@@ -96,14 +96,14 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
       align: 'right',
     },
     {
-      title: 'Sisa Pokok',
+      title: 'Tgk Pokok',
       dataIndex: 'sisaPokok',
       width: 120,
       align: 'right',
       render: (v: number) => formatRp(v),
     },
     {
-      title: 'Sisa Bunga',
+      title: 'Tgk Bunga',
       dataIndex: 'sisaBunga',
       width: 120,
       align: 'right',
