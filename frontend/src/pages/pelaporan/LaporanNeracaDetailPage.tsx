@@ -81,10 +81,10 @@ type TableRow = {
 
 type ColorFor = (kode: string, level: number) => string | undefined
 
-function monthLabel(yyyyMm: string): string {
-  const d = dayjs(`${yyyyMm}-01`)
-  if (!d.isValid()) return yyyyMm
-  return d.format('MMMM YYYY')
+function periodLabel(yyyyMmDd: string): string {
+  const d = dayjs(yyyyMmDd)
+  if (!d.isValid()) return yyyyMmDd
+  return d.format('DD MMMM YYYY')
 }
 
 function formatRpParen(n: number | null | undefined) {
@@ -114,14 +114,23 @@ function formatPct(pct: number | null) {
   return `${pct.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`
 }
 
-function parseYm(value: string | null): string | null {
+/** Terima YYYY-MM-DD; URL lama YYYY-MM dinormalisasi ke hari pertama bulan. */
+function parseYmd(value: string | null): string | null {
   if (!value) return null
-  return /^\d{4}-\d{2}$/.test(value) ? value : null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const d = dayjs(value)
+    return d.isValid() ? value : null
+  }
+  if (/^\d{4}-\d{2}$/.test(value)) {
+    const d = dayjs(`${value}-01`)
+    return d.isValid() ? d.format('YYYY-MM-DD') : null
+  }
+  return null
 }
 
-function toYm(d: Dayjs | null | undefined): string | null {
+function toYmd(d: Dayjs | null | undefined): string | null {
   if (!d || !d.isValid()) return null
-  return d.format('YYYY-MM')
+  return d.format('YYYY-MM-DD')
 }
 
 function isNeracaSection(value: string): value is NeracaSection {
@@ -153,7 +162,7 @@ function accentText(value: string, accent: string | undefined) {
 }
 
 function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<TableRow> {
-  const periodeLabel = monthLabel(display.periode)
+  const periodeLabel = periodLabel(display.periode)
   const cols: ColumnsType<TableRow> = [
     {
       title: 'Kode',
@@ -192,7 +201,7 @@ function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<
   ]
 
   if (display.pembanding) {
-    const pembandingLabel = monthLabel(display.pembanding)
+    const pembandingLabel = periodLabel(display.pembanding)
     cols.push(
       {
         title: pembandingLabel,
@@ -251,8 +260,8 @@ export function LaporanNeracaDetailPage() {
     setDisplay(filters)
     syncUrl(filters)
     form.setFieldsValue({
-      periode: dayjs(`${periode}-01`),
-      pembanding: pembanding ? dayjs(`${pembanding}-01`) : null,
+      periode: dayjs(periode),
+      pembanding: pembanding ? dayjs(pembanding) : null,
     })
   }
 
@@ -263,9 +272,9 @@ export function LaporanNeracaDetailPage() {
       const res = await getLaporanNeracaLayer2(section)
       setData(res)
 
-      const qPeriode = parseYm(searchParams.get('periode'))
-      const qPembanding = parseYm(searchParams.get('pembanding'))
-      const defaultPeriode = res.tanggalSistem.slice(0, 7)
+      const qPeriode = parseYmd(searchParams.get('periode'))
+      const qPembanding = parseYmd(searchParams.get('pembanding'))
+      const defaultPeriode = res.tanggalSistem
       const periode = qPeriode ?? defaultPeriode
       const pembanding = qPembanding && qPembanding !== periode ? qPembanding : null
       applyDisplay(periode, pembanding)
@@ -290,12 +299,12 @@ export function LaporanNeracaDetailPage() {
   }, [sectionKey])
 
   const onTampilkan = (values: FilterValues) => {
-    const periode = toYm(values.periode ?? null)
+    const periode = toYmd(values.periode ?? null)
     if (!periode) {
       message.warning('Periode wajib diisi')
       return
     }
-    const pembandingRaw = toYm(values.pembanding ?? null)
+    const pembandingRaw = toYmd(values.pembanding ?? null)
     const pembanding = pembandingRaw && pembandingRaw !== periode ? pembandingRaw : null
     applyDisplay(periode, pembanding)
   }
@@ -304,11 +313,11 @@ export function LaporanNeracaDetailPage() {
     const qs = new URLSearchParams()
     if (display?.periode) qs.set('periode', display.periode)
     else {
-      const p = parseYm(searchParams.get('periode'))
+      const p = parseYmd(searchParams.get('periode'))
       if (p) qs.set('periode', p)
     }
     const pembanding =
-      display?.pembanding ?? parseYm(searchParams.get('pembanding'))
+      display?.pembanding ?? parseYmd(searchParams.get('pembanding'))
     if (pembanding) qs.set('pembanding', pembanding)
     return qs
   }, [display, searchParams])
@@ -328,8 +337,8 @@ export function LaporanNeracaDetailPage() {
           exportLaporanNeracaLayer2Excel(data, {
             periode: display.periode,
             pembanding: display.pembanding,
-            periodeLabel: monthLabel(display.periode),
-            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+            periodeLabel: periodLabel(display.periode),
+            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
           })
           message.success('Excel rincian neraca berhasil diunduh')
         } catch (err) {
@@ -349,8 +358,8 @@ export function LaporanNeracaDetailPage() {
           exportLaporanNeracaLayer2Pdf(data, {
             periode: display.periode,
             pembanding: display.pembanding,
-            periodeLabel: monthLabel(display.periode),
-            pembandingLabel: display.pembanding ? monthLabel(display.pembanding) : null,
+            periodeLabel: periodLabel(display.periode),
+            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
           })
           message.success('PDF rincian neraca berhasil diunduh')
         } catch (err) {
@@ -468,15 +477,10 @@ export function LaporanNeracaDetailPage() {
                 className={shared.filterItem}
                 rules={[{ required: true, message: 'Periode wajib diisi' }]}
               >
-                <DatePicker
-                  picker="month"
-                  format="MMMM YYYY"
-                  style={{ width: '100%' }}
-                  allowClear={false}
-                />
+                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
               </Form.Item>
               <Form.Item name="pembanding" label="Pembanding" className={shared.filterItem}>
-                <DatePicker picker="month" format="MMMM YYYY" style={{ width: '100%' }} allowClear />
+                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear />
               </Form.Item>
               <Form.Item label=" " className={shared.filterActions}>
                 <Space>
@@ -486,8 +490,7 @@ export function LaporanNeracaDetailPage() {
                   <Button
                     onClick={() => {
                       if (!data) return
-                      const defaultPeriode = data.tanggalSistem.slice(0, 7)
-                      applyDisplay(defaultPeriode, null)
+                      applyDisplay(data.tanggalSistem, null)
                     }}
                   >
                     Reset
