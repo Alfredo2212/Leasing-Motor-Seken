@@ -288,20 +288,28 @@ export function TransaksiKasKasanahPage() {
           <Input.TextArea rows={2} maxLength={1000} />
         </Form.Item>
 
-        {insufficientPenerimaan && (
+        {insufficientPenerimaan && !insufficientPengembalian && (
           <Alert
-            type="error"
+            type="warning"
             showIcon
             style={{ marginBottom: 16 }}
-            message="Saldo kas kasanah tidak mencukupi"
+            message="Hanya dapat transaksi pengembalian ke kas kasanah"
           />
         )}
-        {insufficientPengembalian && (
+        {!insufficientPenerimaan && insufficientPengembalian && (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Hanya dapat transaksi penerimaan dari kas kasanah"
+          />
+        )}
+        {insufficientPenerimaan && insufficientPengembalian && (
           <Alert
             type="error"
             showIcon
             style={{ marginBottom: 16 }}
-            message="Saldo kas teller anda tidak mencukupi"
+            message="Tidak dapat transaksi pengembalian/penerimaan karena kas teller dan kas kasanah tidak cukup"
           />
         )}
 
@@ -315,6 +323,7 @@ export function TransaksiKasKasanahPage() {
             Penerimaan
           </Button>
           <Button
+            type="primary"
             loading={saving}
             disabled={insufficientPengembalian}
             onClick={() => void submitJenis('PENGEMBALIAN')}
