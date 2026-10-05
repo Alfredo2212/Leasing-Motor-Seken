@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Space,
   Table,
@@ -150,7 +149,7 @@ function estimateTotalPotong(catalog: ManualDebetListItem[], selected: Set<numbe
 }
 
 export function ManualDebetPage() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const [catalog, setCatalog] = useState<ManualDebetListItem[]>([])
   const [displayRows, setDisplayRows] = useState<ManualDebetListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
@@ -264,7 +263,7 @@ export function ManualDebetPage() {
       return
     }
 
-    Modal.confirm({
+    modal.confirm({
       title: 'Konfirmasi Manual Debet',
       content: (
         <div>
@@ -298,7 +297,7 @@ export function ManualDebetPage() {
           await loadCatalog()
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal menjalankan Manual Debet')
-          return Promise.reject(err)
+          throw err
         } finally {
           setSubmitting(false)
         }

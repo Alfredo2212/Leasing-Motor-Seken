@@ -1,0 +1,46 @@
+---
+description: Ant Design message/modal/notification must use App.useApp(), never static APIs
+globs: frontend/src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Ant Design App hooks (wajib)
+
+App sudah di-wrap `<AntApp>` di `frontend/src/main.tsx`. Semua feedback UI yang memakai holder Ant Design **harus** lewat `App.useApp()`.
+
+## Wajib
+
+```tsx
+const { message, modal, notification } = App.useApp()
+
+message.success('...')
+message.error('...')
+message.warning('...')
+
+modal.confirm({
+  title: '...',
+  okText: 'Ya',
+  cancelText: 'Batal',
+  onOk: async () => {
+    try {
+      // ...
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal')
+      throw err // biar modal tetap terbuka saat gagal
+    }
+  },
+})
+```
+
+## Dilarang
+
+- `Modal.confirm(...)` / `Modal.info(...)` / `Modal.warning(...)` / `Modal.error(...)` dari import statis `antd`
+- `message.success(...)` / `notification.open(...)` dari import statis `antd` (`import { message } from 'antd'`)
+
+Static API tidak memakai holder `<AntApp>` → toast/modal bisa hilang, silent fail, atau di belakang overlay.
+
+## Catatan
+
+- `import { App, Modal } from 'antd'` untuk komponen `<Modal open={...}>` controlled **boleh**; yang dilarang hanya **static methods**.
+- UI copy (toast, judul modal, tombol) tetap bahasa Indonesia.
+---
