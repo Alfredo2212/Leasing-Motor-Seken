@@ -31,12 +31,15 @@ public class CollectionJtoController {
   public ResponseEntity<JtoListResponse> list(
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate asOf,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate tglFrom,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate tglTo,
       @RequestParam(required = false) Integer minHariTunggak,
       @RequestParam(required = false) Short kol) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_ANGSURAN);
-    return ResponseEntity.ok(collectionJtoService.list(tglFrom, tglTo, minHariTunggak, kol));
+    return ResponseEntity.ok(
+        collectionJtoService.list(asOf, tglFrom, tglTo, minHariTunggak, kol));
   }
 }

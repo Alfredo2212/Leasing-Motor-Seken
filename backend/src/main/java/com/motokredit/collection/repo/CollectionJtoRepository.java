@@ -52,4 +52,49 @@ public interface CollectionJtoRepository extends JpaRepository<InstallmentSchedu
       @Param("tglTo") LocalDate tglTo,
       @Param("minHariTunggak") Integer minHariTunggak,
       @Param("kol") Short kol);
+
+  /**
+   * List JTO dari {@code installment_eod_snapshots} untuk {@code business_date = asOf}. Exclude
+   * PAID / BEFOREDUE; include kewajiban tersisa (termasuk denda-only / PARTIAL).
+   */
+  @Query(
+      """
+      SELECT new com.motokredit.collection.web.dto.JtoListItemResponse(
+        s.installmentScheduleId,
+        l.id,
+        l.nomorRekeningKredit,
+        l.nomorKontrak,
+        d.namaLengkap,
+        s.noAngsuran,
+        s.tglJatuhTempo,
+        s.hariTunggak,
+        s.sisaPokok,
+        s.sisaBunga,
+        s.denda,
+        s.kolSaatItu,
+        s.status
+      )
+      FROM InstallmentEodSnapshot s, LoanContract l, Debitur d
+      WHERE s.loanContractId = l.id
+        AND l.debtorId = d.id
+        AND s.businessDate = :asOf
+        AND s.status <> :paidStatus
+        AND s.status <> :beforeDueStatus
+        AND (s.sisaPokok > 0 OR s.sisaBunga > 0 OR s.denda > 0
+             OR s.status IN ('DUE', 'OVERDUE', 'PARTIAL'))
+        AND (:tglFrom IS NULL OR s.tglJatuhTempo >= :tglFrom)
+        AND (:tglTo IS NULL OR s.tglJatuhTempo <= :tglTo)
+        AND (:minHariTunggak IS NULL OR s.hariTunggak >= :minHariTunggak)
+        AND (:kol IS NULL OR s.kolSaatItu = :kol)
+      ORDER BY s.tglJatuhTempo ASC, s.hariTunggak DESC,
+               COALESCE(l.nomorRekeningKredit, ''), s.noAngsuran ASC
+      """)
+  List<JtoListItemResponse> findJtoSnapshotList(
+      @Param("asOf") LocalDate asOf,
+      @Param("paidStatus") String paidStatus,
+      @Param("beforeDueStatus") String beforeDueStatus,
+      @Param("tglFrom") LocalDate tglFrom,
+      @Param("tglTo") LocalDate tglTo,
+      @Param("minHariTunggak") Integer minHariTunggak,
+      @Param("kol") Short kol);
 }
