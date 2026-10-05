@@ -30,7 +30,8 @@ const HUB_LABEL: Record<HubMenuCode, string> = {
   SETTING_HUB: 'Setting',
   MASTER_HUB: 'Master',
   TRANSAKSI_HUB: 'Transaksi',
-  PROSES_PINJAM_HUB: 'Proses Pinjam',
+  // Label UI diganti dari "Proses Pinjam" → "Menu Admin Kredit" (hub code tetap PROSES_PINJAM_HUB).
+  PROSES_PINJAM_HUB: 'Menu Admin Kredit',
   OTORISASI_HUB: 'Otorisasi',
   PELAPORAN_HUB: 'Pelaporan',
   AUDIT_HUB: 'Audit',
