@@ -14,12 +14,17 @@ export type JtoListItem = {
   status: string
 }
 
+export type JtoAsOfMode = 'LIVE' | 'PROJECTION' | 'SNAPSHOT'
+
 export type JtoListResponse = {
   tanggalSistem: string
+  asOf: string
+  mode: JtoAsOfMode
   items: JtoListItem[]
 }
 
 export type JtoListParams = {
+  asOf?: string
   tglFrom?: string
   tglTo?: string
   minHariTunggak?: number
@@ -51,6 +56,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
 export async function listJto(params: JtoListParams = {}): Promise<JtoListResponse> {
   const qs = new URLSearchParams()
+  if (params.asOf) qs.set('asOf', params.asOf)
   if (params.tglFrom) qs.set('tglFrom', params.tglFrom)
   if (params.tglTo) qs.set('tglTo', params.tglTo)
   if (params.minHariTunggak != null && !Number.isNaN(params.minHariTunggak)) {
