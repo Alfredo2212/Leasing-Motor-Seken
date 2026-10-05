@@ -69,6 +69,8 @@ export async function listJto(params: JtoListParams = {}): Promise<JtoListRespon
   return api(`/api/collection/jto${suffix}`)
 }
 
+export type KolekAsOfMode = JtoAsOfMode
+
 export type KolekListItem = {
   loanContractId: number
   nomorRekeningKredit: string | null
@@ -82,18 +84,32 @@ export type KolekListItem = {
   saldoBerjalan: number
 }
 
+/** Ringkasan NPL (baki ACTIVE > 0). Rasio = (KOL 3+4+5) / total, skala 0..1. */
+export type KolekNplSummary = {
+  bakiPerKol: Record<string, number> | Record<number, number>
+  totalBaki: number
+  bakiNpl: number
+  nplRatio: number
+  countPerKol: Record<string, number> | Record<number, number>
+}
+
 export type KolekListResponse = {
   tanggalSistem: string
+  asOf: string
+  mode: KolekAsOfMode
   items: KolekListItem[]
+  npl: KolekNplSummary
 }
 
 export type KolekListParams = {
+  asOf?: string
   kol?: number
   minHariTunggak?: number
 }
 
 export async function listKolek(params: KolekListParams = {}): Promise<KolekListResponse> {
   const qs = new URLSearchParams()
+  if (params.asOf) qs.set('asOf', params.asOf)
   if (params.kol != null && !Number.isNaN(params.kol)) {
     qs.set('kol', String(params.kol))
   }

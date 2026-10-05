@@ -4,6 +4,7 @@ import {
   App,
   Button,
   DatePicker,
+  Dropdown,
   Form,
   InputNumber,
   Select,
@@ -12,8 +13,13 @@ import {
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { listJto, type JtoAsOfMode, type JtoListItem } from '../api/collection'
+import {
+  exportLaporanAngsuranJtoExcel,
+  exportLaporanAngsuranJtoPdf,
+} from '../utils/laporanAngsuranExport'
 
 const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
@@ -43,7 +49,11 @@ function modeAlert(
   asOf: string | null,
   rowCount: number,
   loading: boolean,
-): { type: 'info' | 'warning'; message: string } {
+  blockMessage: string | null,
+): { type: 'info' | 'warning' | 'error'; message: string } {
+  if (blockMessage) {
+    return { type: 'error', message: blockMessage }
+  }
   if (loading && !mode) {
     return { type: 'info', message: 'Memuat…' }
   }
@@ -73,11 +83,13 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
   const [asOfLoaded, setAsOfLoaded] = useState<string | null>(null)
   const [mode, setMode] = useState<JtoAsOfMode | null>(null)
+  const [blockMessage, setBlockMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [form] = Form.useForm<FilterValues>()
 
   const load = async (values?: FilterValues) => {
     setLoading(true)
+    setBlockMessage(null)
     try {
       const v = values ?? form.getFieldsValue()
       const range = v.tglRange
@@ -101,7 +113,12 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
         form.setFieldsValue({ asOf: dayjs(data.asOf) })
       }
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat list JTO')
+      const msg = err instanceof Error ? err.message : 'Gagal memuat list JTO'
+      setRows([])
+      setMode(null)
+      setAsOfLoaded(null)
+      setBlockMessage(msg)
+      message.error(msg)
     } finally {
       setLoading(false)
     }
@@ -112,7 +129,51 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const alert = modeAlert(mode, tanggalSistem, asOfLoaded, rows.length, loading)
+  const alert = modeAlert(mode, tanggalSistem, asOfLoaded, rows.length, loading, blockMessage)
+  const tableBlocked = !!blockMessage
+
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Ekspor Excel',
+      onClick: () => {
+        if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
+          message.warning('Tidak ada data laporan untuk diekspor')
+          return
+        }
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAngsuranJtoExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode })
+          message.success('Excel JTO berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal ekspor Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Ekspor PDF',
+      onClick: () => {
+        if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
+          message.warning('Tidak ada data laporan untuk diekspor')
+          return
+        }
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAngsuranJtoPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode })
+          message.success('PDF JTO berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal ekspor PDF')
+        }
+      },
+    },
+  ]
 
   const columns: ColumnsType<JtoListItem> = [
     {
@@ -253,19 +314,24 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
             >
               Reset
             </Button>
+            <Dropdown menu={{ items: exportMenu }} placement="bottomLeft">
+              <Button disabled={loading || tableBlocked || !mode}>Ekspor</Button>
+            </Dropdown>
           </Space>
         </Form.Item>
       </Form>
 
-      <Table
-        rowKey="scheduleId"
-        loading={loading}
-        columns={columns}
-        dataSource={rows}
-        size="small"
-        scroll={{ x: 1100 }}
-        pagination={{ pageSize: 20, showSizeChanger: true }}
-      />
+      {!tableBlocked ? (
+        <Table
+          rowKey="scheduleId"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          size="small"
+          scroll={{ x: 1100 }}
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+        />
+      ) : null}
     </div>
   )
 }

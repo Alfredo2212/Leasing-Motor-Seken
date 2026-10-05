@@ -3,19 +3,37 @@ import {
   Alert,
   App,
   Button,
+  Card,
+  Col,
+  DatePicker,
+  Dropdown,
   Form,
   InputNumber,
+  Row,
   Select,
   Space,
+  Statistic,
   Table,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { listKolek, type KolekListItem } from '../api/collection'
+import type { MenuProps } from 'antd'
+import dayjs, { type Dayjs } from 'dayjs'
+import {
+  listKolek,
+  type KolekAsOfMode,
+  type KolekListItem,
+  type KolekNplSummary,
+} from '../api/collection'
+import {
+  exportLaporanAngsuranKolekExcel,
+  exportLaporanAngsuranKolekPdf,
+} from '../utils/laporanAngsuranExport'
 
 const { Title, Paragraph, Text } = Typography
 
 type FilterValues = {
+  asOf?: Dayjs | null
   kol?: number | null
   minHariTunggak?: number | null
 }
@@ -32,18 +50,79 @@ function formatRp(n: number | null | undefined) {
   return n.toLocaleString('id-ID')
 }
 
+function mapNum(
+  map: KolekNplSummary['bakiPerKol'] | KolekNplSummary['countPerKol'] | null | undefined,
+  key: number,
+): number {
+  if (!map) return 0
+  const raw =
+    (map as Record<string | number, number>)[key] ??
+    (map as Record<string, number>)[String(key)]
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : 0
+}
+
+function formatNplPct(ratio: number | null | undefined) {
+  if (ratio == null || Number.isNaN(Number(ratio))) return '-'
+  return `${(Number(ratio) * 100).toLocaleString('id-ID', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}%`
+}
+
+function modeAlert(
+  mode: KolekAsOfMode | null,
+  tanggalSistem: string | null,
+  asOf: string | null,
+  rowCount: number,
+  loading: boolean,
+  blockMessage: string | null,
+): { type: 'info' | 'warning' | 'error'; message: string } {
+  if (blockMessage) {
+    return { type: 'error', message: blockMessage }
+  }
+  if (loading && !mode) {
+    return { type: 'info', message: 'Memuat…' }
+  }
+  const t = formatDateId(asOf)
+  const s = formatDateId(tanggalSistem)
+  if (mode === 'PROJECTION') {
+    return {
+      type: 'warning',
+      message: `Proyeksi — asumsi tidak ada pembayaran hingga tanggal ${t} — ${rowCount} kontrak`,
+    }
+  }
+  if (mode === 'SNAPSHOT') {
+    return {
+      type: 'info',
+      message: `Posisi historis EOD per tanggal ${t} — ${rowCount} kontrak (tanggal sistem: ${s})`,
+    }
+  }
+  return {
+    type: 'info',
+    message: `Tanggal laporan: ${t} (live) — tanggal sistem: ${s} — ${rowCount} kontrak`,
+  }
+}
+
 export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }) {
   const { message } = App.useApp()
   const [rows, setRows] = useState<KolekListItem[]>([])
+  const [npl, setNpl] = useState<KolekNplSummary | null>(null)
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
+  const [asOfLoaded, setAsOfLoaded] = useState<string | null>(null)
+  const [mode, setMode] = useState<KolekAsOfMode | null>(null)
+  const [blockMessage, setBlockMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [form] = Form.useForm<FilterValues>()
 
   const load = async (values?: FilterValues) => {
     setLoading(true)
+    setBlockMessage(null)
     try {
       const v = values ?? form.getFieldsValue()
+      const asOfDay = v.asOf
       const data = await listKolek({
+        asOf: asOfDay?.isValid() ? asOfDay.format('YYYY-MM-DD') : undefined,
         kol: v.kol != null && !Number.isNaN(v.kol) ? v.kol : undefined,
         minHariTunggak:
           v.minHariTunggak != null && !Number.isNaN(v.minHariTunggak)
@@ -51,9 +130,21 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
             : undefined,
       })
       setTanggalSistem(data.tanggalSistem)
+      setAsOfLoaded(data.asOf)
+      setMode(data.mode)
       setRows(data.items)
+      setNpl(data.npl)
+      if (!asOfDay?.isValid()) {
+        form.setFieldsValue({ asOf: dayjs(data.asOf) })
+      }
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat list Kolek')
+      const msg = err instanceof Error ? err.message : 'Gagal memuat list Kolek'
+      setRows([])
+      setNpl(null)
+      setMode(null)
+      setAsOfLoaded(null)
+      setBlockMessage(msg)
+      message.error(msg)
     } finally {
       setLoading(false)
     }
@@ -63,6 +154,44 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const alert = modeAlert(mode, tanggalSistem, asOfLoaded, rows.length, loading, blockMessage)
+  const tableBlocked = !!blockMessage
+
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Ekspor Excel',
+      onClick: () => {
+        if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
+          message.warning('Tidak ada data laporan untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAngsuranKolekExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
+          message.success('Excel Kolek berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal ekspor Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Ekspor PDF',
+      onClick: () => {
+        if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
+          message.warning('Tidak ada data laporan untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanAngsuranKolekPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
+          message.success('PDF Kolek berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal ekspor PDF')
+        }
+      },
+    },
+  ]
 
   const columns: ColumnsType<KolekListItem> = [
     {
@@ -141,28 +270,19 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
             Collection — Kolek
           </Title>
           <Paragraph type="secondary">
-            Section 5.1.2: tampilan <Text strong>per kontrak</Text> (blueprint §5.9). KOL ={' '}
-            <Text code>kol_saat_ini</Text> (band dari MAX hari tunggak di EOD). Default: kontrak{' '}
-            <Text strong>ACTIVE</Text>. Drill-down jadwal menyusul.
+            Section 5.1.2: tampilan <Text strong>per kontrak</Text> (blueprint §5.9). Pilih{' '}
+            <Text strong>Tanggal laporan</Text> untuk posisi live, historis EOD, atau proyeksi.
+            Default: kontrak <Text strong>ACTIVE</Text>.
           </Paragraph>
         </>
       ) : (
         <Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Tampilan <Text strong>per kontrak</Text>. KOL dari <Text code>kol_saat_ini</Text> (band
-          hari tunggak EOD). Default: kontrak <Text strong>ACTIVE</Text>.
+          Tampilan <Text strong>per kontrak</Text> per tanggal laporan. Default: kontrak{' '}
+          <Text strong>ACTIVE</Text>.
         </Paragraph>
       )}
 
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message={
-          loading && !tanggalSistem
-            ? 'Memuat…'
-            : `Tanggal sistem: ${formatDateId(tanggalSistem)} — ${rows.length} kontrak`
-        }
-      />
+      <Alert type={alert.type} showIcon style={{ marginBottom: 16 }} message={alert.message} />
 
       <Form
         form={form}
@@ -170,6 +290,9 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
         style={{ marginBottom: 16, rowGap: 8 }}
         onFinish={(v) => void load(v)}
       >
+        <Form.Item name="asOf" label="Tanggal laporan">
+          <DatePicker format="DD/MM/YYYY" allowClear={false} />
+        </Form.Item>
         <Form.Item name="kol" label="KOL">
           <Select
             allowClear
@@ -188,26 +311,86 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
             </Button>
             <Button
               onClick={() => {
+                const resetAsOf = tanggalSistem ? dayjs(tanggalSistem) : undefined
                 form.resetFields()
-                void load({})
+                if (resetAsOf) {
+                  form.setFieldsValue({ asOf: resetAsOf })
+                  void load({ asOf: resetAsOf })
+                } else {
+                  void load({})
+                }
               }}
               disabled={loading}
             >
               Reset
             </Button>
+            <Dropdown menu={{ items: exportMenu }} placement="bottomLeft">
+              <Button disabled={loading || tableBlocked || !mode}>Ekspor</Button>
+            </Dropdown>
           </Space>
         </Form.Item>
       </Form>
 
-      <Table
-        rowKey="loanContractId"
-        loading={loading}
-        columns={columns}
-        dataSource={rows}
-        size="small"
-        scroll={{ x: 1100 }}
-        pagination={{ pageSize: 20, showSizeChanger: true }}
-      />
+      {!tableBlocked ? (
+        <Table
+          rowKey="loanContractId"
+          loading={loading}
+          columns={columns}
+          dataSource={rows}
+          size="small"
+          scroll={{ x: 1100 }}
+          pagination={{ pageSize: 20, showSizeChanger: true }}
+        />
+      ) : null}
+
+      {!tableBlocked && npl ? (
+        <Card
+          size="small"
+          title="Ringkasan NPL"
+          style={{ marginTop: 16 }}
+          extra={
+            <Text type="secondary">
+              Denominator: kontrak ACTIVE dengan baki debet &gt; 0
+            </Text>
+          }
+        >
+          <Row gutter={[16, 16]}>
+            {[1, 2, 3, 4, 5].map((k) => (
+              <Col xs={24} sm={12} md={8} lg={4} key={k}>
+                <Statistic
+                  title={`Baki KOL ${k}`}
+                  value={mapNum(npl.bakiPerKol, k)}
+                  formatter={(v) => formatRp(Number(v))}
+                  suffix={
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      ({mapNum(npl.countPerKol, k)} kontrak)
+                    </Text>
+                  }
+                />
+              </Col>
+            ))}
+            <Col xs={24} sm={12} md={8} lg={4}>
+              <Statistic
+                title="Total portfolio"
+                value={npl.totalBaki}
+                formatter={(v) => formatRp(Number(v))}
+              />
+            </Col>
+          </Row>
+          <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+            <Col xs={24} sm={12} md={8}>
+              <Statistic
+                title="Baki NPL (KOL 3–5)"
+                value={npl.bakiNpl}
+                formatter={(v) => formatRp(Number(v))}
+              />
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <Statistic title="Rasio NPL" value={formatNplPct(npl.nplRatio)} />
+            </Col>
+          </Row>
+        </Card>
+      ) : null}
     </div>
   )
 }
