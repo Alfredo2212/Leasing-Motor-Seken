@@ -195,7 +195,10 @@ public class JurnalService {
       coaService.markUsed(kredit.getId());
     }
 
-    syncRincianAbaNominal(Set.of(debet.getId(), kredit.getId()));
+    syncRincianAbaNominal(
+        debet.getId().equals(kredit.getId())
+            ? Set.of(debet.getId())
+            : Set.of(debet.getId(), kredit.getId()));
     return saved;
   }
 
