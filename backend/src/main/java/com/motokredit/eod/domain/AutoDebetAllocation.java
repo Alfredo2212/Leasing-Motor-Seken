@@ -17,6 +17,7 @@ public class AutoDebetAllocation {
 
   public static final String SUMBER_AUTO_DEBET = "AUTO_DEBET";
   public static final String SUMBER_PELUNASAN_DIPERCEPAT = "PELUNASAN_DIPERCEPAT";
+  public static final String SUMBER_MANUAL_DEBET = "MANUAL_DEBET";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -30,7 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * Section 4B.2 — Langkah AUTO DEBET di dalam EOD.
+ * Section 4B.2 — Langkah AUTO DEBET di dalam EOD (+ engine bersama Manual Debet).
  *
  * <p>Promote BEFOREDUE→DUE bila tgl_jto ≤ D; potong saldo titipan OVERDUE→DUE/PARTIAL; urutan
  * P/B/D dari master kolek (KOL kontrak saat ini). Jurnal GL AUTO_DEBET_POKOK/BUNGA/DENDA dipost
@@ -40,6 +40,12 @@ import org.springframework.stereotype.Service;
 public class AutoDebetService {
 
   private static final short KOL_DEFAULT = 1;
+
+  /** Prefix keterangan jurnal EOD auto debet (historis: "Auto debet …"). */
+  public static final String KET_PREFIX_AUTO = "Auto debet";
+
+  /** Prefix keterangan jurnal Manual Debet Angsuran. */
+  public static final String KET_PREFIX_MANUAL = "Manual Debet";
 
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
@@ -89,6 +95,15 @@ public class AutoDebetService {
   }
 
   /**
+   * Hasil pemotongan baris terpilih terhadap titipan. Entitas jadwal/balance dimutasi; caller
+   * persist. Alokasi belum punya eod_run_id.
+   */
+  public record DebitOutcome(
+      BigDecimal saldoTitipanSesudah,
+      BigDecimal totalPotong,
+      List<AutoDebetAllocation> allocations) {}
+
+  /**
    * Jalankan auto debet untuk semua kontrak ACTIVE pada tanggal bisnis D.
    * Alokasi dikembalikan tanpa eod_run_id — caller set + persist setelah EodRun tersimpan.
    * Jurnal GL dipost selama run (sebelum cek neraca EOD), eodRunId jurnal = null.
@@ -116,103 +131,31 @@ public class AutoDebetService {
           scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
       promoteDue(rows, businessDate);
 
-      short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
-      String urutan = requireUrutan(kol);
-
       List<InstallmentSchedule> eligible = eligibleSorted(rows);
       if (eligible.isEmpty()) {
         scheduleRepository.saveAll(rows);
         continue;
       }
 
-      BigDecimal saldo = balance.getSaldoTitipan();
-      List<AutoDebetAllocation> loanAllocs = new ArrayList<>();
-      Product product = null;
+      DebitOutcome outcome =
+          debitSelectedRows(
+              businessDate,
+              loan,
+              balance,
+              eligible,
+              AutoDebetAllocation.SUMBER_AUTO_DEBET,
+              KET_PREFIX_AUTO,
+              null);
 
-      for (InstallmentSchedule row : eligible) {
-        if (saldo.compareTo(BigDecimal.ZERO) <= 0) {
-          break;
-        }
-        if (!hasOutstanding(row)) {
-          continue;
-        }
-
-        BigDecimal sebelum = saldo;
-        String statusSebelum = row.getStatus();
-        BigDecimal potongP = BigDecimal.ZERO;
-        BigDecimal potongB = BigDecimal.ZERO;
-        BigDecimal potongD = BigDecimal.ZERO;
-
-        for (char comp : parseUrutan(urutan)) {
-          if (saldo.compareTo(BigDecimal.ZERO) <= 0) {
-            break;
-          }
-          if (comp == 'P') {
-            BigDecimal take = min(saldo, nz(row.getSisaPokok()));
-            if (take.compareTo(BigDecimal.ZERO) > 0) {
-              row.setSisaPokok(row.getSisaPokok().subtract(take));
-              saldo = saldo.subtract(take);
-              potongP = potongP.add(take);
-              balance.setSaldoBerjalan(nz(balance.getSaldoBerjalan()).subtract(take));
-            }
-          } else if (comp == 'B') {
-            BigDecimal take = min(saldo, nz(row.getSisaBunga()));
-            if (take.compareTo(BigDecimal.ZERO) > 0) {
-              row.setSisaBunga(row.getSisaBunga().subtract(take));
-              saldo = saldo.subtract(take);
-              potongB = potongB.add(take);
-            }
-          } else if (comp == 'D') {
-            BigDecimal take = min(saldo, nz(row.getDenda()));
-            if (take.compareTo(BigDecimal.ZERO) > 0) {
-              row.setDenda(row.getDenda().subtract(take));
-              saldo = saldo.subtract(take);
-              potongD = potongD.add(take);
-            }
-          }
-        }
-
-        BigDecimal rowTotal = potongP.add(potongB).add(potongD);
-        if (rowTotal.compareTo(BigDecimal.ZERO) <= 0) {
-          continue;
-        }
-
-        String statusSesudah = resolveStatusAfter(row);
-        row.setStatus(statusSesudah);
-
-        AutoDebetAllocation alloc = new AutoDebetAllocation();
-        alloc.setBusinessDate(businessDate);
-        alloc.setLoanContractId(loan.getId());
-        alloc.setInstallmentScheduleId(row.getId());
-        alloc.setNoAngsuran(row.getNoAngsuran());
-        alloc.setKolSaatItu(kol);
-        alloc.setUrutanPemotongan(urutan);
-        alloc.setPotongPokok(potongP);
-        alloc.setPotongBunga(potongB);
-        alloc.setPotongDenda(potongD);
-        alloc.setTotalPotong(rowTotal);
-        alloc.setSaldoTitipanSebelum(sebelum);
-        alloc.setSaldoTitipanSesudah(saldo);
-        alloc.setStatusBarisSebelum(statusSebelum);
-        alloc.setStatusBarisSesudah(statusSesudah);
-        alloc.setSumber(AutoDebetAllocation.SUMBER_AUTO_DEBET);
-        loanAllocs.add(alloc);
-        totalPotong = totalPotong.add(rowTotal);
-
-        if (product == null) {
-          product = requireProduct(loan.getProductId());
-        }
-        postJournalsForAllocation(businessDate, loan, product, alloc);
-      }
-
-      balance.setSaldoTitipan(saldo);
+      balance.setSaldoTitipan(outcome.saldoTitipanSesudah());
       balance.touchUpdatedAt();
       balanceRepository.save(balance);
       scheduleRepository.saveAll(rows);
 
-      if (!loanAllocs.isEmpty()) {
+      if (!outcome.allocations().isEmpty()) {
         processed++;
-        allAllocs.addAll(loanAllocs);
+        allAllocs.addAll(outcome.allocations());
+        totalPotong = totalPotong.add(outcome.totalPotong());
       }
     }
 
@@ -230,11 +173,119 @@ public class AutoDebetService {
   }
 
   /**
+   * Potong baris angsuran terpilih (sudah diurut {@link #eligibleSorted}) terhadap running
+   * titipan — engine ekonomi bersama EOD Auto Debet dan Manual Debet.
+   *
+   * <p>Mutasi: sisa P/B/D + status baris, {@code saldo_berjalan} (pokok), tidak menyimpan entity.
+   * Jurnal dipost segera. {@code eod_run_id} alokasi tidak di-set.
+   */
+  public DebitOutcome debitSelectedRows(
+      LocalDate businessDate,
+      LoanContract loan,
+      ContractBalance balance,
+      List<InstallmentSchedule> selectedEligible,
+      String sumber,
+      String journalKetPrefix,
+      String allocKeterangan) {
+    short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
+    String urutan = requireUrutan(kol);
+    BigDecimal saldo = nz(balance.getSaldoTitipan());
+    List<AutoDebetAllocation> loanAllocs = new ArrayList<>();
+    BigDecimal totalPotong = BigDecimal.ZERO;
+    Product product = null;
+
+    for (InstallmentSchedule row : selectedEligible) {
+      if (saldo.compareTo(BigDecimal.ZERO) <= 0) {
+        break;
+      }
+      if (!hasOutstanding(row)) {
+        continue;
+      }
+
+      BigDecimal sebelum = saldo;
+      String statusSebelum = row.getStatus();
+      BigDecimal potongP = BigDecimal.ZERO;
+      BigDecimal potongB = BigDecimal.ZERO;
+      BigDecimal potongD = BigDecimal.ZERO;
+
+      for (char comp : parseUrutan(urutan)) {
+        if (saldo.compareTo(BigDecimal.ZERO) <= 0) {
+          break;
+        }
+        if (comp == 'P') {
+          BigDecimal take = min(saldo, nz(row.getSisaPokok()));
+          if (take.compareTo(BigDecimal.ZERO) > 0) {
+            row.setSisaPokok(row.getSisaPokok().subtract(take));
+            saldo = saldo.subtract(take);
+            potongP = potongP.add(take);
+            balance.setSaldoBerjalan(nz(balance.getSaldoBerjalan()).subtract(take));
+          }
+        } else if (comp == 'B') {
+          BigDecimal take = min(saldo, nz(row.getSisaBunga()));
+          if (take.compareTo(BigDecimal.ZERO) > 0) {
+            row.setSisaBunga(row.getSisaBunga().subtract(take));
+            saldo = saldo.subtract(take);
+            potongB = potongB.add(take);
+          }
+        } else if (comp == 'D') {
+          BigDecimal take = min(saldo, nz(row.getDenda()));
+          if (take.compareTo(BigDecimal.ZERO) > 0) {
+            row.setDenda(row.getDenda().subtract(take));
+            saldo = saldo.subtract(take);
+            potongD = potongD.add(take);
+          }
+        }
+      }
+
+      BigDecimal rowTotal = potongP.add(potongB).add(potongD);
+      if (rowTotal.compareTo(BigDecimal.ZERO) <= 0) {
+        continue;
+      }
+
+      String statusSesudah = resolveStatusAfter(row);
+      row.setStatus(statusSesudah);
+
+      AutoDebetAllocation alloc = new AutoDebetAllocation();
+      alloc.setBusinessDate(businessDate);
+      alloc.setLoanContractId(loan.getId());
+      alloc.setInstallmentScheduleId(row.getId());
+      alloc.setNoAngsuran(row.getNoAngsuran());
+      alloc.setKolSaatItu(kol);
+      alloc.setUrutanPemotongan(urutan);
+      alloc.setPotongPokok(potongP);
+      alloc.setPotongBunga(potongB);
+      alloc.setPotongDenda(potongD);
+      alloc.setTotalPotong(rowTotal);
+      alloc.setSaldoTitipanSebelum(sebelum);
+      alloc.setSaldoTitipanSesudah(saldo);
+      alloc.setStatusBarisSebelum(statusSebelum);
+      alloc.setStatusBarisSesudah(statusSesudah);
+      alloc.setSumber(sumber);
+      if (allocKeterangan != null && !allocKeterangan.isBlank()) {
+        alloc.setKeterangan(allocKeterangan);
+      }
+      loanAllocs.add(alloc);
+      totalPotong = totalPotong.add(rowTotal);
+
+      if (product == null) {
+        product = requireProduct(loan.getProductId());
+      }
+      postJournalsForAllocation(businessDate, loan, product, alloc, journalKetPrefix);
+    }
+
+    return new DebitOutcome(saldo, totalPotong, loanAllocs);
+  }
+
+  /**
    * Post 0..3 pasangan jurnal per baris alokasi. Gate COA hanya untuk komponen yang
    * terpotong; pesan gagal mengandung {@link ProdukService#MSG_COA_BELUM_DIATUR}.
    */
-  private void postJournalsForAllocation(
-      LocalDate businessDate, LoanContract loan, Product product, AutoDebetAllocation alloc) {
+  public void postJournalsForAllocation(
+      LocalDate businessDate,
+      LoanContract loan,
+      Product product,
+      AutoDebetAllocation alloc,
+      String journalKetPrefix) {
     BigDecimal potongP = nz(alloc.getPotongPokok());
     BigDecimal potongB = nz(alloc.getPotongBunga());
     BigDecimal potongD = nz(alloc.getPotongDenda());
@@ -260,11 +311,13 @@ public class AutoDebetService {
     String an = jurnalKeteranganHelper.kreditAnDebitur(loan);
     int n = alloc.getNoAngsuran();
     Long scheduleId = alloc.getInstallmentScheduleId();
+    String prefix =
+        journalKetPrefix == null || journalKetPrefix.isBlank() ? KET_PREFIX_AUTO : journalKetPrefix;
 
     postKomponen(
         businessDate,
         JournalEventTypes.AUTO_DEBET_POKOK,
-        "Auto debet pokok angsuran ke-" + n + " " + an,
+        prefix + " pokok angsuran ke-" + n + " " + an,
         pokokBayar,
         potongP,
         scheduleId,
@@ -272,7 +325,7 @@ public class AutoDebetService {
     postKomponen(
         businessDate,
         JournalEventTypes.AUTO_DEBET_BUNGA,
-        "Auto debet bunga angsuran ke-" + n + " " + an,
+        prefix + " bunga angsuran ke-" + n + " " + an,
         bungaBayar,
         potongB,
         scheduleId,
@@ -280,7 +333,7 @@ public class AutoDebetService {
     postKomponen(
         businessDate,
         JournalEventTypes.AUTO_DEBET_DENDA,
-        "Auto debet denda angsuran ke-" + n + " " + an,
+        prefix + " denda angsuran ke-" + n + " " + an,
         dendaBayar,
         potongD,
         scheduleId,
@@ -321,7 +374,9 @@ public class AutoDebetService {
             () -> new ApiException(HttpStatus.NOT_FOUND, "Produk tidak ditemukan."));
   }
 
-  private void promoteDue(List<InstallmentSchedule> rows, LocalDate businessDate) {
+  /** Promote BEFOREDUE→DUE bila {@code tgl_jto ≤ businessDate}. Tidak persist. @return jumlah baris yang di-promote. */
+  public int promoteDue(List<InstallmentSchedule> rows, LocalDate businessDate) {
+    int n = 0;
     for (InstallmentSchedule row : rows) {
       if (InstallmentStatus.PAID.equals(row.getStatus())) {
         continue;
@@ -329,11 +384,17 @@ public class AutoDebetService {
       if (InstallmentStatus.BEFOREDUE.equals(row.getStatus())
           && !row.getTglJatuhTempo().isAfter(businessDate)) {
         row.setStatus(InstallmentStatus.DUE);
+        n++;
       }
     }
+    return n;
   }
 
-  private List<InstallmentSchedule> eligibleSorted(List<InstallmentSchedule> rows) {
+  /**
+   * Urutan eligible: OVERDUE dulu, lalu DUE/PARTIAL by JTO / hari tunggak / noAngsuran. Digunakan
+   * ulang oleh Manual Debet (contiguity + potong).
+   */
+  public List<InstallmentSchedule> eligibleSorted(List<InstallmentSchedule> rows) {
     return rows.stream()
         .filter(this::isEligible)
         .sorted(
@@ -347,7 +408,7 @@ public class AutoDebetService {
         .toList();
   }
 
-  private boolean isEligible(InstallmentSchedule row) {
+  public boolean isEligible(InstallmentSchedule row) {
     if (InstallmentStatus.PAID.equals(row.getStatus())
         || InstallmentStatus.BEFOREDUE.equals(row.getStatus())) {
       return false;
@@ -360,17 +421,21 @@ public class AutoDebetService {
     return hasOutstanding(row);
   }
 
-  private boolean hasOutstanding(InstallmentSchedule row) {
+  public boolean hasOutstanding(InstallmentSchedule row) {
     return nz(row.getSisaPokok()).compareTo(BigDecimal.ZERO) > 0
         || nz(row.getSisaBunga()).compareTo(BigDecimal.ZERO) > 0
         || nz(row.getDenda()).compareTo(BigDecimal.ZERO) > 0;
   }
 
-  private String resolveStatusAfter(InstallmentSchedule row) {
+  public BigDecimal outstandingTotal(InstallmentSchedule row) {
+    return nz(row.getSisaPokok()).add(nz(row.getSisaBunga())).add(nz(row.getDenda()));
+  }
+
+  public String resolveStatusAfter(InstallmentSchedule row) {
     return hasOutstanding(row) ? InstallmentStatus.PARTIAL : InstallmentStatus.PAID;
   }
 
-  private String requireUrutan(short kol) {
+  public String requireUrutan(short kol) {
     Kolektibilitas k =
         kolekRepository
             .findById(kol)
