@@ -1,9 +1,11 @@
 import {
   CalendarOutlined,
   CarOutlined,
+  DollarOutlined,
   FileDoneOutlined,
   SolutionOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons'
 import { useMemo } from 'react'
 import { hasMenu } from '../../access/menuCatalog'
@@ -62,6 +64,24 @@ export function ProsesPinjamHubPage() {
           icon: <CalendarOutlined />,
           tone: 'slate' as const,
           visible: can('JADWAL'),
+        },
+        {
+          key: 'pelunasan',
+          path: '/proses/pelunasan',
+          title: 'Pelunasan Dipercepat',
+          description: 'Proses pelunasan kredit lebih awal sesuai ketentuan.',
+          icon: <ThunderboltOutlined />,
+          tone: 'blue' as const,
+          visible: can('TRANSAKSI_PELUNASAN_DIPERCEPAT'),
+        },
+        {
+          key: 'manual-debet',
+          path: '/proses/manual-debet',
+          title: 'Manual Debet Angsuran',
+          description: 'Potong angsuran due/overdue dari titipan tanpa menunggu EOD.',
+          icon: <DollarOutlined />,
+          tone: 'teal' as const,
+          visible: can('MANUAL_DEBET_ANGSURAN'),
         },
       ]
         .filter((c) => c.visible)

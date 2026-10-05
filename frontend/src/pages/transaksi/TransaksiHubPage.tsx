@@ -6,7 +6,6 @@ import {
   RiseOutlined,
   RollbackOutlined,
   SwapOutlined,
-  ThunderboltOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
 import { useMemo } from 'react'
@@ -92,15 +91,6 @@ export function TransaksiHubPage() {
           icon: <RollbackOutlined />,
           tone: 'amber' as const,
           visible: can('TRANSAKSI_REVERSAL'),
-        },
-        {
-          key: 'pelunasan',
-          path: '/transaksi/pelunasan',
-          title: 'Pelunasan Dipercepat',
-          description: 'Proses pelunasan kredit lebih awal sesuai ketentuan.',
-          icon: <ThunderboltOutlined />,
-          tone: 'blue' as const,
-          visible: can('TRANSAKSI_PELUNASAN_DIPERCEPAT'),
         },
       ]
         .filter((c) => c.visible)

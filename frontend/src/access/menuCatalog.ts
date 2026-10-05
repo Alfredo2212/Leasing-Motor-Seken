@@ -17,6 +17,7 @@ export type MenuCode =
   | 'TRANSAKSI_LEDGER_LOKAL'
   | 'TRANSAKSI_REVERSAL'
   | 'TRANSAKSI_PELUNASAN_DIPERCEPAT'
+  | 'MANUAL_DEBET_ANGSURAN'
   | 'NASABAH'
   | 'KREDIT'
   | 'DROPPING'
@@ -88,8 +89,17 @@ export const MENU_CATALOG: MenuDef[] = [
     label: 'Transaksi / Transaksi Ledger Lokal',
   },
   { code: 'TRANSAKSI_REVERSAL', path: '/transaksi/reversal', label: 'Transaksi / Reversal Transaksi' },
-  { code: 'TRANSAKSI_PELUNASAN_DIPERCEPAT', path: '/transaksi/pelunasan', label: 'Transaksi / Pelunasan Dipercepat' },
   // Parent label UI: dulu "Proses Pinjam" → "Menu Admin Kredit" (path tetap /proses/*, code tidak berubah).
+  {
+    code: 'TRANSAKSI_PELUNASAN_DIPERCEPAT',
+    path: '/proses/pelunasan',
+    label: 'Menu Admin Kredit / Pelunasan Dipercepat',
+  },
+  {
+    code: 'MANUAL_DEBET_ANGSURAN',
+    path: '/proses/manual-debet',
+    label: 'Menu Admin Kredit / Manual Debet Angsuran',
+  },
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Menu Admin Kredit / Nasabah' },
   { code: 'KREDIT', path: '/proses/kredit', label: 'Menu Admin Kredit / Kredit' },
   { code: 'DROPPING', path: '/proses/dropping', label: 'Menu Admin Kredit / Dropping' },
@@ -189,11 +199,18 @@ const TRANSAKSI_MENU_CODES: MenuCode[] = [
   'TRANSAKSI_KAS_KASANAH',
   'TRANSAKSI_LEDGER_LOKAL',
   'TRANSAKSI_REVERSAL',
-  'TRANSAKSI_PELUNASAN_DIPERCEPAT',
 ]
 
 /** Submenu hub "Menu Admin Kredit" (internal id masih PROSES_PINJAM — ex label "Proses Pinjam"). */
-const PROSES_PINJAM_MENU_CODES: MenuCode[] = ['NASABAH', 'KREDIT', 'DROPPING', 'AGUNAN', 'JADWAL']
+const PROSES_PINJAM_MENU_CODES: MenuCode[] = [
+  'NASABAH',
+  'KREDIT',
+  'DROPPING',
+  'AGUNAN',
+  'JADWAL',
+  'TRANSAKSI_PELUNASAN_DIPERCEPAT',
+  'MANUAL_DEBET_ANGSURAN',
+]
 
 const OTORISASI_MENU_CODES: MenuCode[] = ['OTORISASI_PENDING', 'OTORISASI_INBOX', 'OTORISASI_OUTBOX']
 
@@ -428,6 +445,15 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/proses/agunan' || pathname.startsWith('/proses/agunan/')) {
     return 'AGUNAN'
+  }
+  if (pathname === '/proses/jadwal' || pathname.startsWith('/proses/jadwal/')) {
+    return 'JADWAL'
+  }
+  if (pathname === '/proses/pelunasan' || pathname.startsWith('/proses/pelunasan/')) {
+    return 'TRANSAKSI_PELUNASAN_DIPERCEPAT'
+  }
+  if (pathname === '/proses/manual-debet' || pathname.startsWith('/proses/manual-debet/')) {
+    return 'MANUAL_DEBET_ANGSURAN'
   }
   if (pathname === '/transaksi/setoran' || pathname.startsWith('/transaksi/setoran/')) {
     return 'TRANSAKSI_SETORAN'

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ThunderboltOutlined } from '@ant-design/icons'
 import {
   Alert,
   App,
@@ -20,8 +21,9 @@ import {
   type TransaksiPelunasanLine,
   type TransaksiPelunasanPreview,
 } from '../api/transaksi'
+import { SettingPageLayout } from './setting/SettingPageLayout'
 
-const { Title, Paragraph, Text } = Typography
+const { Paragraph, Text } = Typography
 
 type OtorForm = {
   assigneeUserId?: number
@@ -168,16 +170,16 @@ export function TransaksiPelunasanPage() {
   ]
 
   return (
-    <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Transaksi — Pelunasan Dipercepat
-      </Title>
-      <Paragraph type="secondary">
-        Section 4A.4: lookup rekening ACTIVE → hitung mode Master + penalty (boleh override) →
-        selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF. Gate COA =
-        mapping produk (pokok reverse + bunga/denda/penalty).
-      </Paragraph>
-
+    <SettingPageLayout
+      crumbs={[
+        { label: 'Dashboard', to: '/' },
+        { label: 'Menu Admin Kredit', to: '/proses' },
+        { label: 'Pelunasan Dipercepat' },
+      ]}
+      title="Pelunasan Dipercepat"
+      description="Lookup rekening ACTIVE → hitung mode Master + penalty (boleh override) → selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF."
+      icon={<ThunderboltOutlined />}
+    >
       <Form layout="vertical" style={{ maxWidth: 520 }}>
         <Form.Item label="Nomor rekening kredit" required>
           <Input
@@ -325,6 +327,6 @@ export function TransaksiPelunasanPage() {
           </div>
         </Form>
       </Modal>
-    </div>
+    </SettingPageLayout>
   )
 }

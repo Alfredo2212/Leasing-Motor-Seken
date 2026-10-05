@@ -131,9 +131,6 @@ function buildPrimaryMenu(
   if (can('TRANSAKSI_REVERSAL')) {
     transaksiChildren.push({ key: '/transaksi/reversal', label: 'Reversal Transaksi' })
   }
-  if (can('TRANSAKSI_PELUNASAN_DIPERCEPAT')) {
-    transaksiChildren.push({ key: '/transaksi/pelunasan', label: 'Pelunasan Dipercepat' })
-  }
 
   const prosesChildren: MenuItem[] = []
   if (can('NASABAH')) prosesChildren.push({ key: '/proses/nasabah', label: 'Nasabah' })
@@ -141,6 +138,12 @@ function buildPrimaryMenu(
   if (can('DROPPING')) prosesChildren.push({ key: '/proses/dropping', label: 'Dropping' })
   if (can('AGUNAN')) prosesChildren.push({ key: '/proses/agunan', label: 'Agunan' })
   if (can('JADWAL')) prosesChildren.push({ key: '/proses/jadwal', label: 'Jadwal Angsuran' })
+  if (can('TRANSAKSI_PELUNASAN_DIPERCEPAT')) {
+    prosesChildren.push({ key: '/proses/pelunasan', label: 'Pelunasan Dipercepat' })
+  }
+  if (can('MANUAL_DEBET_ANGSURAN')) {
+    prosesChildren.push({ key: '/proses/manual-debet', label: 'Manual Debet Angsuran' })
+  }
 
   const otorisasiChildren: MenuItem[] = []
   if (can('OTORISASI_PENDING')) {

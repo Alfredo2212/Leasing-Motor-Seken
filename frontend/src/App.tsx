@@ -58,6 +58,7 @@ import { EodPage } from './pages/EodPage'
 import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
 import { ProsesPinjamHubPage } from './pages/proses/ProsesPinjamHubPage'
+import { ManualDebetPage } from './pages/proses/ManualDebetPage'
 import { OtorisasiHubPage } from './pages/otorisasi/OtorisasiHubPage'
 import { PelaporanHubPage } from './pages/pelaporan/PelaporanHubPage'
 import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
@@ -575,6 +576,22 @@ function App() {
                 }
               />
               <Route
+                path="/proses/pelunasan"
+                element={
+                  <RequireMenu>
+                    <TransaksiPelunasanPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/proses/manual-debet"
+                element={
+                  <RequireMenu>
+                    <ManualDebetPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
                 path="/transaksi"
                 element={
                   <RequireMenu>
@@ -648,11 +665,7 @@ function App() {
               />
               <Route
                 path="/transaksi/pelunasan"
-                element={
-                  <RequireMenu>
-                    <TransaksiPelunasanPage />
-                  </RequireMenu>
-                }
+                element={<Navigate to="/proses/pelunasan" replace />}
               />
               <Route path="/teller/*" element={<RedirectTellerToTransaksi />} />
               <Route path="/teller" element={<Navigate to="/transaksi/setoran" replace />} />
@@ -663,10 +676,10 @@ function App() {
               <Route path="/stub/jadwal" element={<Navigate to="/proses/jadwal" replace />} />
               <Route path="/stub/transaksi-setoran" element={<Navigate to="/transaksi/setoran" replace />} />
               <Route path="/stub/transaksi-reversal" element={<Navigate to="/transaksi/reversal" replace />} />
-              <Route path="/stub/transaksi-pelunasan" element={<Navigate to="/transaksi/pelunasan" replace />} />
+              <Route path="/stub/transaksi-pelunasan" element={<Navigate to="/proses/pelunasan" replace />} />
               <Route path="/stub/teller-setoran" element={<Navigate to="/transaksi/setoran" replace />} />
               <Route path="/stub/teller-reversal" element={<Navigate to="/transaksi/reversal" replace />} />
-              <Route path="/stub/teller-pelunasan" element={<Navigate to="/transaksi/pelunasan" replace />} />
+              <Route path="/stub/teller-pelunasan" element={<Navigate to="/proses/pelunasan" replace />} />
               <Route
                 path="/stub/:name"
                 element={
