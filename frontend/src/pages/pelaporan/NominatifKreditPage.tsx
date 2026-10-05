@@ -213,9 +213,9 @@ export function NominatifKreditPage() {
       render: (v: number | null) => formatRp(v),
     },
     {
-      title: 'Outstanding',
-      dataIndex: 'saldoBerjalan',
-      width: 112,
+      title: 'Sisa Pokok Eff',
+      dataIndex: 'sisaPokokEff',
+      width: 120,
       align: 'right',
       render: (v: number) => formatRp(v),
     },
@@ -328,7 +328,7 @@ export function NominatifKreditPage() {
               ? 'Memuat tanggal sistem…'
               : 'Tanggal sistem belum tersedia'
         }
-        description={`${rows.length} rekening sesuai filter. Outstanding mengikuti saldo berjalan terkini (tanpa backdate).`}
+        description={`${rows.length} rekening sesuai filter. Sisa Pokok Eff = pokok terjadwal untuk JTO ≥ tanggal sistem (asumsi pembayaran lancar).`}
       />
 
       {loadError ? (
@@ -403,7 +403,7 @@ export function NominatifKreditPage() {
               label=" "
               className={styles.filterItem}
             >
-              <Checkbox>Hanya outstanding &gt; 0</Checkbox>
+              <Checkbox>Hanya sisa pokok &gt; 0</Checkbox>
             </Form.Item>
             <Form.Item label=" " className={styles.filterActions}>
               <Space>

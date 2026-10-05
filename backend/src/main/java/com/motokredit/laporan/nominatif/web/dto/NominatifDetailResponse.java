@@ -29,7 +29,7 @@ public record NominatifDetailResponse(
     LocalDate tanggalMulai,
     Short kolSaatIni,
     Integer maxHariTunggak,
-    BigDecimal saldoBerjalan,
+    BigDecimal sisaPokokEff,
     BigDecimal saldoTitipan,
     BigDecimal sisaPokok,
     BigDecimal sisaBunga,

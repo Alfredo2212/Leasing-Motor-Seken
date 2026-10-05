@@ -130,6 +130,7 @@ public class NominatifKreditService {
         nominatifKreditRepository.findNominatifList(
             statusFilter,
             InstallmentStatus.PAID,
+            asOf,
             qBlank,
             like,
             productId,
@@ -162,6 +163,8 @@ public class NominatifKreditService {
     List<InstallmentSchedule> schedules =
         installmentScheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
 
+    LocalDate asOf = systemDateService.current();
+    BigDecimal sisaPokokEff = BigDecimal.ZERO;
     BigDecimal sisaPokok = BigDecimal.ZERO;
     BigDecimal sisaBunga = BigDecimal.ZERO;
     BigDecimal denda = BigDecimal.ZERO;
@@ -175,6 +178,10 @@ public class NominatifKreditService {
 
     for (InstallmentSchedule s : schedules) {
       totalKewajiban = totalKewajiban.add(nz(s.getTotal()));
+      // JTO hari ini masih dihitung; turun setelah tanggal sistem maju
+      if (s.getTglJatuhTempo() != null && !s.getTglJatuhTempo().isBefore(asOf)) {
+        sisaPokokEff = sisaPokokEff.add(nz(s.getPokok()));
+      }
       String st = s.getStatus();
       if (InstallmentStatus.PAID.equals(st)) {
         lunas++;
@@ -222,7 +229,7 @@ public class NominatifKreditService {
     BigDecimal ltv = agunanService.computeLtvPercent(loan.getId(), loan.getPlafon());
 
     return new NominatifDetailResponse(
-        systemDateService.current(),
+        asOf,
         loan.getId(),
         loan.getNoReferensiInternal(),
         loan.getNomorKontrak(),
@@ -246,7 +253,7 @@ public class NominatifKreditService {
         loan.getTanggalMulai(),
         loan.getKolSaatIni(),
         maxHari,
-        bal == null ? BigDecimal.ZERO : nz(bal.getSaldoBerjalan()),
+        sisaPokokEff,
         bal == null ? BigDecimal.ZERO : nz(bal.getSaldoTitipan()),
         sisaPokok,
         sisaBunga,

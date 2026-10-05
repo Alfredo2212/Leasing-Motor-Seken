@@ -16,7 +16,7 @@ public record NominatifListItemResponse(
     String productNama,
     String status,
     BigDecimal plafon,
-    BigDecimal saldoBerjalan,
+    BigDecimal sisaPokokEff,
     BigDecimal sisaPokok,
     BigDecimal sisaBunga,
     BigDecimal denda,

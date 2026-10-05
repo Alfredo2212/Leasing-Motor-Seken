@@ -33,7 +33,7 @@ export type NominatifListItem = {
   productNama: string | null
   status: string
   plafon: number | null
-  saldoBerjalan: number
+  sisaPokokEff: number
   sisaPokok: number
   sisaBunga: number
   denda: number
@@ -155,7 +155,7 @@ export type NominatifDetail = {
   tanggalMulai: string | null
   kolSaatIni: number | null
   maxHariTunggak: number
-  saldoBerjalan: number
+  sisaPokokEff: number
   saldoTitipan: number
   sisaPokok: number
   sisaBunga: number

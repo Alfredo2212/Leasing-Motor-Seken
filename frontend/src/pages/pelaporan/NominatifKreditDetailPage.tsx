@@ -443,8 +443,8 @@ export function NominatifKreditDetailPage() {
 
               <div className={styles.kpiGrid}>
                 <div className={`${styles.kpi} ${styles.kpiPrimary}`}>
-                  <span className={styles.kpiLabel}>Outstanding</span>
-                  <div className={styles.kpiValue}>{formatRp(data.saldoBerjalan)}</div>
+                  <span className={styles.kpiLabel}>Sisa Pokok Eff</span>
+                  <div className={styles.kpiValue}>{formatRp(data.sisaPokokEff)}</div>
                 </div>
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>Sisa Pokok</span>

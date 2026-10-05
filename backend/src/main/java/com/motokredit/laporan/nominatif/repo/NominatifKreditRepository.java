@@ -11,6 +11,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface NominatifKreditRepository extends JpaRepository<LoanContract, Long> {
 
+  /**
+   * Sisa Pokok Eff = SUM(pokok) baris jadwal dengan tgl_jatuh_tempo &gt;= asOf (JTO hari ini masih
+   * dihitung; turun setelah tanggal sistem maju). Sisa Pokok = SUM(sisa_pokok) status ≠ PAID.
+   */
   @Query(
       """
       SELECT new com.motokredit.laporan.nominatif.web.dto.NominatifListItemResponse(
@@ -25,7 +29,10 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
         p.nama,
         l.status,
         l.plafon,
-        COALESCE(b.saldoBerjalan, 0),
+        COALESCE(
+          (SELECT SUM(s.pokok) FROM InstallmentSchedule s
+           WHERE s.loanContractId = l.id AND s.tglJatuhTempo >= :asOf),
+          0),
         COALESCE(
           (SELECT SUM(s.sisaPokok) FROM InstallmentSchedule s
            WHERE s.loanContractId = l.id AND s.status <> :paidStatus),
@@ -63,12 +70,19 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
         AND (:kolBlank = true OR l.kolSaatIni IN :kols)
         AND (:tglFrom IS NULL OR l.tanggalMulai >= :tglFrom)
         AND (:tglTo IS NULL OR l.tanggalMulai <= :tglTo)
-        AND (:outstandingOnly = false OR COALESCE(b.saldoBerjalan, 0) > 0)
+        AND (
+          :outstandingOnly = false
+          OR COALESCE(
+            (SELECT SUM(s.sisaPokok) FROM InstallmentSchedule s
+             WHERE s.loanContractId = l.id AND s.status <> :paidStatus),
+            0) > 0
+        )
       ORDER BY COALESCE(l.nomorRekeningKredit, ''), l.id
       """)
   List<NominatifListItemResponse> findNominatifList(
       @Param("statuses") Collection<String> statuses,
       @Param("paidStatus") String paidStatus,
+      @Param("asOf") LocalDate asOf,
       @Param("qBlank") boolean qBlank,
       @Param("q") String q,
       @Param("productId") Long productId,
