@@ -5,6 +5,8 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.collection.service.CollectionKolekService;
 import com.motokredit.collection.web.dto.KolekListResponse;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,9 +30,11 @@ public class CollectionKolekController {
   @GetMapping
   public ResponseEntity<KolekListResponse> list(
       @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate asOf,
       @RequestParam(required = false) Short kol,
       @RequestParam(required = false) Integer minHariTunggak) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_ANGSURAN);
-    return ResponseEntity.ok(collectionKolekService.list(kol, minHariTunggak));
+    return ResponseEntity.ok(collectionKolekService.list(asOf, kol, minHariTunggak));
   }
 }
