@@ -224,7 +224,7 @@ public class DashboardStatsService {
       case MenuCodes.TRANSAKSI_PELUNASAN_DIPERCEPAT ->
           buildBlock(
               menuCode,
-              "TRANSAKSI",
+              "ADMIN_KREDIT",
               TXN_OTOR_FLOW_DEFS,
               () -> earlyPayoffRepository.countByPengajuAndCreatedAtGrouped(userId, from, to));
       default -> null;

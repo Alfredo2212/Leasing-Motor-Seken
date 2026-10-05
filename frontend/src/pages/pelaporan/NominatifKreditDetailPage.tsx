@@ -77,6 +77,8 @@ function labelSumberAlokasi(sumber: string | null | undefined) {
   switch ((sumber ?? '').toUpperCase()) {
     case 'AUTO_DEBET':
       return 'Auto Debet'
+    case 'MANUAL_DEBET':
+      return 'Manual Debet'
     case 'PELUNASAN_DIPERCEPAT':
       return 'Pelunasan Dipercepat'
     default:

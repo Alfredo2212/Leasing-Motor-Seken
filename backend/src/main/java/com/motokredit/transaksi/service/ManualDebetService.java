@@ -171,6 +171,11 @@ public class ManualDebetService {
     return new ManualDebetListResponse(businessDate, items);
   }
 
+  /**
+   * Execute Manual Debet. Concurrent EOD vs manual: transactional reload + {@link
+   * AutoDebetService#eligibleSorted}/{@code hasOutstanding} memastikan baris PAID / sisa 0 tidak
+   * di-debit ulang; contiguity gagal dengan pesan ID jika pilihan sudah basi.
+   */
   @Transactional
   public ManualDebetExecuteResponse execute(List<Long> scheduleIds) {
     if (scheduleIds == null || scheduleIds.isEmpty()) {
@@ -210,12 +215,17 @@ public class ManualDebetService {
               .findById(loanId)
               .orElseThrow(
                   () -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+      // PAID_OFF / non-ACTIVE tidak masuk listEligible; tetap tolak di execute.
       if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
         throw new ApiException(
             HttpStatus.BAD_REQUEST,
-            "Kredit "
-                + nullToEmpty(loan.getNomorRekeningKredit())
-                + " tidak aktif.");
+            LoanContractStatus.PAID_OFF.equals(loan.getStatus())
+                ? "Kredit "
+                    + nullToEmpty(loan.getNomorRekeningKredit())
+                    + " sudah lunas (PAID_OFF)."
+                : "Kredit "
+                    + nullToEmpty(loan.getNomorRekeningKredit())
+                    + " tidak aktif.");
       }
 
       ContractBalance balance =

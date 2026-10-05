@@ -601,9 +601,9 @@ export function LaporanNasabahDetailPage() {
               <p className={styles.hintText}>
                 Mutasi saldo titipan per nomor rekening kredit (satu norek). Hanya arus yang
                 menyentuh titipan: pencairan, biaya via titipan, setoran/penarikan, transfer,
-                pendapatan/biaya titipan, pelunasan, auto debet, reversal terkait. PPKA tidak
-                masuk. Kolom Saldo = posisi setelah tiap transaksi (histori penuh). Default
-                rentang = tanggal sistem; default norek = rekening paling awal.
+                pendapatan/biaya titipan, pelunasan, auto debet, manual debet, reversal terkait.
+                PPKA tidak masuk. Kolom Saldo = posisi setelah tiap transaksi (histori penuh).
+                Default rentang = tanggal sistem; default norek = rekening paling awal.
               </p>
 
               <Form

@@ -68,8 +68,9 @@ public class LaporanNasabahService {
   private static final String JENIS_AUTO_DEBET_DENDA = "AUTO_DEBET_DENDA";
 
   /**
-   * Jurnal AUTO_DEBET_* sudah tampil lewat {@link #loadAutoDebetDrafts}; skip di path titipan
-   * agar mutasi tidak dobel (SOURCE_JURNAL + SOURCE_AUTO_DEBET).
+   * Jurnal AUTO_DEBET_* (EOD Auto Debet + Manual Debet) sudah tampil lewat {@link
+   * #loadAutoDebetDrafts}; skip di path titipan agar mutasi tidak dobel (SOURCE_JURNAL +
+   * SOURCE_AUTO_DEBET).
    */
   private static final Set<String> AUTO_DEBET_JOURNAL_EVENTS =
       Set.of(
@@ -401,13 +402,21 @@ public class LaporanNasabahService {
                 loanIds, HIST_FROM, tanggalSistem);
     List<DraftMutasi> drafts = new ArrayList<>();
     for (AutoDebetAllocation a : allocs) {
-      // Early-payoff rows share this table for nominatif history; mutasi stays allocation-only
-      // for AUTO_DEBET (EARLY_PAYOFF_* journals already hit titipan).
-      if (!AutoDebetAllocation.SUMBER_AUTO_DEBET.equals(a.getSumber())) {
+      // Mutasi titipan dari alokasi (bukan jurnal) untuk AUTO_DEBET + MANUAL_DEBET —
+      // jurnal AUTO_DEBET_* di-skip di toTitipanJurnalDrafts agar tidak dobel.
+      // PELUNASAN_DIPERCEPAT tetap di-skip di sini (EARLY_PAYOFF_* journals hit titipan).
+      String sumber = a.getSumber();
+      boolean fromAlloc =
+          AutoDebetAllocation.SUMBER_AUTO_DEBET.equals(sumber)
+              || AutoDebetAllocation.SUMBER_MANUAL_DEBET.equals(sumber);
+      if (!fromAlloc) {
         continue;
       }
       String norek = norekByLoanId.get(a.getLoanContractId());
-      String baseKet = "Auto debet angsuran ke-" + a.getNoAngsuran();
+      String baseKet =
+          AutoDebetAllocation.SUMBER_MANUAL_DEBET.equals(sumber)
+              ? "Manual Debet angsuran ke-" + a.getNoAngsuran()
+              : "Auto debet angsuran ke-" + a.getNoAngsuran();
       addAutoDebetComponent(
           drafts,
           a,
