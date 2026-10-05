@@ -227,12 +227,12 @@ function buildPrimaryMenu(
       children: transaksiChildren,
     })
   }
-  // Label UI: dulu "Proses Pinjam", diganti "Menu Admin Kredit" (key/route tetap proses-pinjam / /proses).
+  // Label UI: dulu "Proses Pinjam", diganti "Admin Kredit" (key/route tetap proses-pinjam / /proses).
   if (prosesChildren.length > 0 || canAccessProsesPinjamHub(menus, sa)) {
     items.push({
       key: 'proses-pinjam',
       icon: <TeamOutlined />,
-      label: hubParentLabel('Menu Admin Kredit', hubs.onOpenProsesPinjamHub),
+      label: hubParentLabel('Admin Kredit', hubs.onOpenProsesPinjamHub),
       children: prosesChildren,
     })
   }

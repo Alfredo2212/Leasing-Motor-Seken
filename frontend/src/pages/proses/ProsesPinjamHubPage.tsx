@@ -12,7 +12,7 @@ import { hasMenu } from '../../access/menuCatalog'
 import { useAuth } from '../../auth/AuthContext'
 import { MenuHubPage, type HubCard } from '../hub/MenuHubPage'
 
-/** Hub parent menu — label UI diganti dari "Proses Pinjam" → "Menu Admin Kredit" (route tetap /proses). */
+/** Hub parent menu — label UI diganti dari "Proses Pinjam" → "Admin Kredit" (route tetap /proses). */
 export function ProsesPinjamHubPage() {
   const { user } = useAuth()
   const can = (code: string) => hasMenu(user?.menus, code, user?.sa)
@@ -91,18 +91,18 @@ export function ProsesPinjamHubPage() {
 
   return (
     <MenuHubPage
-      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Menu Admin Kredit' }]}
-      title="Menu Admin Kredit"
+      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Admin Kredit' }]}
+      title="Admin Kredit"
       description="Pilih tahap proses pembiayaan yang ingin dikelola"
       icon={<TeamOutlined />}
       cards={cards}
-      infoTitle="Informasi Menu Admin Kredit"
+      infoTitle="Informasi Admin Kredit"
       infoItems={[
         <>
           Akses diberikan <strong>per tahap proses</strong> sesuai menu yang diaktifkan
         </>,
         <>
-          Parent <strong>Menu Admin Kredit</strong> muncul jika minimal satu tahap aktif
+          Parent <strong>Admin Kredit</strong> muncul jika minimal satu tahap aktif
         </>,
       ]}
     />

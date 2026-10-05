@@ -32,7 +32,7 @@ public final class MenuCodes {
   public static final String TRANSAKSI_REVERSAL = "TRANSAKSI_REVERSAL";
   public static final String TRANSAKSI_PELUNASAN_DIPERCEPAT = "TRANSAKSI_PELUNASAN_DIPERCEPAT";
 
-  /** Menu Admin Kredit — Manual Debet Angsuran (tanpa otorisasi). */
+  /** Admin Kredit — Manual Debet Angsuran (tanpa otorisasi). */
   public static final String MANUAL_DEBET_ANGSURAN = "MANUAL_DEBET_ANGSURAN";
 
   public static final String NASABAH = "NASABAH";

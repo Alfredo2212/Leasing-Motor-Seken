@@ -537,7 +537,7 @@ export function DashboardPage() {
                       : block.kind === 'TRANSAKSI'
                         ? 'Transaksi'
                         : block.kind === 'ADMIN_KREDIT'
-                          ? 'Menu Admin Kredit'
+                          ? 'Admin Kredit'
                           : block.kind}
                   </span>
                 </div>

@@ -173,7 +173,7 @@ export function TransaksiPelunasanPage() {
     <SettingPageLayout
       crumbs={[
         { label: 'Dashboard', to: '/' },
-        { label: 'Menu Admin Kredit', to: '/proses' },
+        { label: 'Admin Kredit', to: '/proses' },
         { label: 'Pelunasan Dipercepat' },
       ]}
       title="Pelunasan Dipercepat"

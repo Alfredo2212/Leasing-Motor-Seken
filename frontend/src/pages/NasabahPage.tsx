@@ -842,8 +842,8 @@ export function NasabahPage() {
       <SettingPageLayout
         crumbs={[
           { label: 'Dashboard', to: '/' },
-          // Parent menu: dulu "Proses Pinjam" → "Menu Admin Kredit"
-          { label: 'Menu Admin Kredit' },
+          // Parent menu: dulu "Proses Pinjam" → "Admin Kredit"
+          { label: 'Admin Kredit' },
           { label: 'Nasabah', to: '/proses/nasabah' },
           { label: mode === 'edit' ? 'Edit' : 'Input Data Nasabah' },
         ]}
@@ -1551,8 +1551,8 @@ export function NasabahPage() {
 
   return (
     <SettingPageLayout
-      // Parent menu: dulu "Proses Pinjam" → "Menu Admin Kredit"
-      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Menu Admin Kredit' }, { label: 'Nasabah' }]}
+      // Parent menu: dulu "Proses Pinjam" → "Admin Kredit"
+      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Admin Kredit' }, { label: 'Nasabah' }]}
       title="Data Nasabah"
       description="Kelola data debitur perorangan untuk proses pinjam. Draft bisa dilanjutkan kapan saja."
       icon={<TeamOutlined />}

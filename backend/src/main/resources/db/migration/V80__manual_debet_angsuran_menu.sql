@@ -1,5 +1,5 @@
 -- Manual Debet Angsuran: seed menu assignable ke admin + user yang sudah punya
--- Pelunasan Dipercepat / Jadwal (Menu Admin Kredit).
+-- Pelunasan Dipercepat / Jadwal (Admin Kredit).
 
 INSERT INTO user_menus (user_id, menu_code)
 SELECT u.id, 'MANUAL_DEBET_ANGSURAN'

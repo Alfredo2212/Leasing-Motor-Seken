@@ -555,8 +555,8 @@ export function KreditPage() {
       <SettingPageLayout
         crumbs={[
           { label: 'Dashboard', to: '/' },
-          // Parent menu: dulu "Proses Pinjam" → "Menu Admin Kredit"
-          { label: 'Menu Admin Kredit' },
+          // Parent menu: dulu "Proses Pinjam" → "Admin Kredit"
+          { label: 'Admin Kredit' },
           { label: 'Kredit', to: '/proses/kredit' },
           { label: mode === 'edit' ? 'Edit Draft' : 'Input Data Kredit' },
         ]}
@@ -942,8 +942,8 @@ export function KreditPage() {
   return (
     <>
       <SettingPageLayout
-        // Parent menu: dulu "Proses Pinjam" → "Menu Admin Kredit"
-        crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Menu Admin Kredit' }, { label: 'Kredit' }]}
+        // Parent menu: dulu "Proses Pinjam" → "Admin Kredit"
+        crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Admin Kredit' }, { label: 'Kredit' }]}
         title="Data Kredit"
         description="Draft kontrak → Dropping → Setuju (ACTIVE + nomor kontrak / rekening). Nasabah draft tidak muncul di lookup."
         icon={<BankOutlined />}

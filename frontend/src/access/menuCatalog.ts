@@ -89,20 +89,20 @@ export const MENU_CATALOG: MenuDef[] = [
     label: 'Transaksi / Transaksi Ledger Lokal',
   },
   { code: 'TRANSAKSI_REVERSAL', path: '/transaksi/reversal', label: 'Transaksi / Reversal Transaksi' },
-  // Parent label UI: dulu "Proses Pinjam" → "Menu Admin Kredit" (path tetap /proses/*, code tidak berubah).
+  // Parent label UI: dulu "Proses Pinjam" → "Admin Kredit" (path tetap /proses/*, code tidak berubah).
   {
     code: 'TRANSAKSI_PELUNASAN_DIPERCEPAT',
     path: '/proses/pelunasan',
-    label: 'Menu Admin Kredit / Pelunasan Dipercepat',
+    label: 'Admin Kredit / Pelunasan Dipercepat',
   },
   {
     code: 'MANUAL_DEBET_ANGSURAN',
     path: '/proses/manual-debet',
-    label: 'Menu Admin Kredit / Manual Debet Angsuran',
+    label: 'Admin Kredit / Manual Debet Angsuran',
   },
-  { code: 'NASABAH', path: '/proses/nasabah', label: 'Menu Admin Kredit / Nasabah' },
-  { code: 'KREDIT', path: '/proses/kredit', label: 'Menu Admin Kredit / Kredit' },
-  { code: 'DROPPING', path: '/proses/dropping', label: 'Menu Admin Kredit / Dropping' },
+  { code: 'NASABAH', path: '/proses/nasabah', label: 'Admin Kredit / Nasabah' },
+  { code: 'KREDIT', path: '/proses/kredit', label: 'Admin Kredit / Kredit' },
+  { code: 'DROPPING', path: '/proses/dropping', label: 'Admin Kredit / Dropping' },
   {
     code: 'OTORISASI_INBOX',
     path: '/otorisasi/inbox',
@@ -119,8 +119,8 @@ export const MENU_CATALOG: MenuDef[] = [
     path: '/otorisasi/pending',
     label: 'Otorisasi / Otorisasi Pending',
   },
-  { code: 'AGUNAN', path: '/proses/agunan', label: 'Menu Admin Kredit / Agunan' },
-  { code: 'JADWAL', path: '/proses/jadwal', label: 'Menu Admin Kredit / Jadwal Angsuran' },
+  { code: 'AGUNAN', path: '/proses/agunan', label: 'Admin Kredit / Agunan' },
+  { code: 'JADWAL', path: '/proses/jadwal', label: 'Admin Kredit / Jadwal Angsuran' },
   { code: 'LAPORAN_JURNAL', path: '/pelaporan/jurnal', label: 'Pelaporan / Laporan Jurnal' },
   {
     code: 'LAPORAN_BUKU_BESAR',
@@ -201,7 +201,7 @@ const TRANSAKSI_MENU_CODES: MenuCode[] = [
   'TRANSAKSI_REVERSAL',
 ]
 
-/** Submenu hub "Menu Admin Kredit" (internal id masih PROSES_PINJAM — ex label "Proses Pinjam"). */
+/** Submenu hub "Admin Kredit" (internal id masih PROSES_PINJAM — ex label "Proses Pinjam"). */
 const PROSES_PINJAM_MENU_CODES: MenuCode[] = [
   'NASABAH',
   'KREDIT',
@@ -236,7 +236,7 @@ export type HubMenuCode =
   | 'SETTING_HUB'
   | 'MASTER_HUB'
   | 'TRANSAKSI_HUB'
-  | 'PROSES_PINJAM_HUB' // label UI: "Menu Admin Kredit" (ex "Proses Pinjam"); route tetap /proses
+  | 'PROSES_PINJAM_HUB' // label UI: "Admin Kredit" (ex "Proses Pinjam"); route tetap /proses
   | 'OTORISASI_HUB'
   | 'PELAPORAN_HUB'
   | 'AUDIT_HUB'
@@ -260,7 +260,7 @@ export function canAccessTransaksiHub(menus: string[] | undefined, sa?: boolean)
   return canAccessAny(menus, TRANSAKSI_MENU_CODES, sa)
 }
 
-/** Hub "Menu Admin Kredit" — nama fungsi tetap canAccessProsesPinjamHub (ex "Proses Pinjam"). */
+/** Hub "Admin Kredit" — nama fungsi tetap canAccessProsesPinjamHub (ex "Proses Pinjam"). */
 export function canAccessProsesPinjamHub(menus: string[] | undefined, sa?: boolean): boolean {
   return canAccessAny(menus, PROSES_PINJAM_MENU_CODES, sa)
 }

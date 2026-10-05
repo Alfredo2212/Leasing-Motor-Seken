@@ -392,7 +392,7 @@ export function ManualDebetPage() {
     <SettingPageLayout
       crumbs={[
         { label: 'Dashboard', to: '/' },
-        { label: 'Menu Admin Kredit', to: '/proses' },
+        { label: 'Admin Kredit', to: '/proses' },
         { label: 'Manual Debet Angsuran' },
       ]}
       title="Manual Debet Angsuran"

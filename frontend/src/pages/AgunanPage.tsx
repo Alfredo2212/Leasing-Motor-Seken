@@ -416,8 +416,8 @@ export function AgunanPage() {
       <SettingPageLayout
         crumbs={[
           { label: 'Dashboard', to: '/' },
-          // Parent menu: dulu "Proses Pinjam" → "Menu Admin Kredit"
-          { label: 'Menu Admin Kredit' },
+          // Parent menu: dulu "Proses Pinjam" → "Admin Kredit"
+          { label: 'Admin Kredit' },
           { label: 'Agunan', to: '/proses/agunan' },
           { label: mode === 'edit' ? 'Edit' : 'Input Data Agunan' },
         ]}
@@ -661,8 +661,8 @@ export function AgunanPage() {
 
   return (
     <SettingPageLayout
-      // Parent menu: dulu "Proses Pinjam" → "Menu Admin Kredit"
-      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Menu Admin Kredit' }, { label: 'Agunan' }]}
+      // Parent menu: dulu "Proses Pinjam" → "Admin Kredit"
+      crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Admin Kredit' }, { label: 'Agunan' }]}
       title="Data Agunan"
       description="Kelola agunan kendaraan per kredit. Draft bisa dilanjutkan kapan saja. Complete wajib terikat satu kredit."
       icon={<CarOutlined />}
