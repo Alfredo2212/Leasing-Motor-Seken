@@ -4,6 +4,7 @@ import {
   App,
   Button,
   DatePicker,
+  Dropdown,
   Form,
   Input,
   Select,
@@ -13,6 +14,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
+import type { MenuProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
 import { getTanggalSistem } from '../../api/pembukuan'
@@ -28,6 +30,10 @@ import {
   AmorFlatPreviewModal,
   type AmorScheduleData,
 } from '../../components/pembukuan/AmorFlatPreviewModal'
+import {
+  exportLaporanInventarisExcel,
+  exportLaporanInventarisPdf,
+} from '../../utils/laporanInventarisExport'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -289,6 +295,58 @@ export function LaporanInventarisPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const buildExportMeta = () => {
+    const v = form.getFieldsValue()
+    const range = v.tanggalRange
+    const from = range?.[0]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
+    const to = range?.[1]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
+    const userOpt = userOptions.find((o) => o.value === v.userId)
+    return {
+      tanggalSistem: tanggalSistem ?? '',
+      from,
+      to,
+      jenis,
+      statusLabel: STATUS_LAPORAN,
+      userLabel: userOpt?.label ?? null,
+      q: v.q ?? null,
+    }
+  }
+
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: () => {
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanInventarisExcel(rows, buildExportMeta())
+          message.success('Excel laporan inventaris berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: () => {
+        if (!rows.length) {
+          message.warning('Tidak ada data untuk diekspor')
+          return
+        }
+        try {
+          exportLaporanInventarisPdf(rows, buildExportMeta())
+          message.success('PDF laporan inventaris berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
+
   const columns: ColumnsType<LaporanInventarisListItem> = [
     {
       title: 'No',
@@ -451,6 +509,9 @@ export function LaporanInventarisPage() {
             hari sistem). Klik Preview jadwal untuk melihat jadwal amortisasi tersimpan.
           </p>
         </div>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+          <Button type="primary">Export</Button>
+        </Dropdown>
       </div>
 
       <Tabs
