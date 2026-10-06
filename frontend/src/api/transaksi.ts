@@ -872,6 +872,7 @@ export async function previewPelunasan(
 export async function createPelunasan(payload: {
   nomorRekeningKredit: string
   penaltyPct: number
+  bungaComponent: number
   assigneeUserId: number
   jalur: 'REMOTE' | 'MEJA'
   password?: string

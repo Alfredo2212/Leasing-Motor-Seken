@@ -164,6 +164,40 @@ public final class EarlyPayoffCalculator {
         List.copyOf(lines));
   }
 
+  /**
+   * Override nominal bunga tanpa menghitung ulang mode per baris. Dasar penalty, penalty amount,
+   * dan total dihitung ulang dari pokok + bunga override + penaltyPct yang sama.
+   */
+  public static Result withBungaOverride(Result base, BigDecimal bungaOverride) {
+    Objects.requireNonNull(base, "base");
+    Objects.requireNonNull(bungaOverride, "bungaOverride");
+    if (bungaOverride.compareTo(BigDecimal.ZERO) < 0) {
+      throw new IllegalArgumentException("bungaComponent tidak boleh negatif");
+    }
+    BigDecimal bunga = roundRp(bungaOverride);
+    BigDecimal dasar = roundRp(base.pokokComponent().add(bunga));
+    BigDecimal penalty =
+        roundRp(
+            dasar
+                .multiply(base.penaltyPct())
+                .divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP));
+    BigDecimal total = roundRp(dasar.add(penalty).add(base.dendaComponent()));
+    return new Result(
+        base.modeBunga(),
+        base.penaltyPct(),
+        base.tanggalSistem(),
+        base.cutoffJto(),
+        base.n(),
+        base.N(),
+        base.pokokComponent(),
+        bunga,
+        dasar,
+        penalty,
+        base.dendaComponent(),
+        total,
+        base.lines());
+  }
+
   /** Cutoff = baris unpaid dengan JTO ≤ tanggal sistem (terakhir). */
   static InstallmentSchedule findCutoff(List<InstallmentSchedule> unpaid, LocalDate tanggalSistem) {
     InstallmentSchedule cutoff = null;

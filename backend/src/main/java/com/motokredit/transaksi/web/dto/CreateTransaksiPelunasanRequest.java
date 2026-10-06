@@ -10,6 +10,9 @@ public record CreateTransaksiPelunasanRequest(
     @NotNull(message = "Penalty % wajib diisi")
         @DecimalMin(value = "0", message = "Penalty % tidak boleh negatif")
         BigDecimal penaltyPct,
+    @NotNull(message = "Bunga wajib diisi")
+        @DecimalMin(value = "0", message = "Bunga tidak boleh negatif")
+        BigDecimal bungaComponent,
     Long assigneeUserId,
     String jalur,
     String password) {}

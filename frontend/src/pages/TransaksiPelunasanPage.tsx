@@ -35,6 +35,11 @@ function formatRp(n: number | null | undefined) {
   return `Rp ${n.toLocaleString('id-ID')}`
 }
 
+/** Samakan dengan EarlyPayoffCalculator.roundRp (HALF_UP ke rupiah). */
+function roundRp(n: number) {
+  return Math.round(n)
+}
+
 function modeLabel(mode: string) {
   switch (mode) {
     case 'BUNGA_SAMPAI_JTO_LEWAT':
@@ -48,11 +53,34 @@ function modeLabel(mode: string) {
   }
 }
 
+/** Hitung ulang dasar/penalty/total dari UI tanpa memanggil mode bunga server. */
+function applyLocalTotals(
+  base: TransaksiPelunasanPreview,
+  bunga: number,
+  penaltyPct: number,
+): TransaksiPelunasanPreview {
+  const bungaRounded = roundRp(bunga)
+  const pct = penaltyPct
+  const dasar = roundRp(base.pokokComponent + bungaRounded)
+  const penaltyAmount = roundRp((dasar * pct) / 100)
+  const total = roundRp(dasar + penaltyAmount + base.dendaComponent)
+  return {
+    ...base,
+    bungaComponent: bungaRounded,
+    penaltyPct: pct,
+    dasarPenalty: dasar,
+    penaltyAmount,
+    total,
+    saldoCukup: base.saldoTitipan >= total,
+  }
+}
+
 export function TransaksiPelunasanPage() {
   const { message } = App.useApp()
   const [norek, setNorek] = useState('')
   const [preview, setPreview] = useState<TransaksiPelunasanPreview | null>(null)
   const [penaltyPct, setPenaltyPct] = useState<number | null>(null)
+  const [bungaComponent, setBungaComponent] = useState<number | null>(null)
   const [looking, setLooking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
@@ -71,27 +99,26 @@ export function TransaksiPelunasanPage() {
       setPreview(res)
       setNorek(res.nomorRekeningKredit)
       setPenaltyPct(res.penaltyPct)
+      setBungaComponent(res.bungaComponent)
     } catch (err) {
       setPreview(null)
+      setBungaComponent(null)
       message.error(err instanceof Error ? err.message : 'Gagal hitung pelunasan')
     } finally {
       setLooking(false)
     }
   }
 
-  const onPenaltyChange = async (value: number | null) => {
+  const onPenaltyChange = (value: number | null) => {
     setPenaltyPct(value)
-    if (preview == null || value == null) return
-    setLooking(true)
-    try {
-      const res = await previewPelunasan(preview.nomorRekeningKredit, value)
-      setPreview(res)
-      setPenaltyPct(res.penaltyPct)
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal hitung ulang')
-    } finally {
-      setLooking(false)
-    }
+    if (preview == null || value == null || bungaComponent == null) return
+    setPreview(applyLocalTotals(preview, bungaComponent, value))
+  }
+
+  const onBungaChange = (value: number | null) => {
+    setBungaComponent(value)
+    if (preview == null || value == null || penaltyPct == null) return
+    setPreview(applyLocalTotals(preview, value, penaltyPct))
   }
 
   const openOtorWindow = async () => {
@@ -116,7 +143,7 @@ export function TransaksiPelunasanPage() {
   }
 
   const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
-    if (!preview || penaltyPct == null) return
+    if (!preview || penaltyPct == null || bungaComponent == null) return
     try {
       const fields =
         jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
@@ -125,6 +152,7 @@ export function TransaksiPelunasanPage() {
       const res = await createPelunasan({
         nomorRekeningKredit: preview.nomorRekeningKredit,
         penaltyPct,
+        bungaComponent,
         assigneeUserId: v.assigneeUserId!,
         jalur,
         password: v.password,
@@ -134,6 +162,7 @@ export function TransaksiPelunasanPage() {
       if (res.status === 'POSTED') {
         setPreview(null)
         setPenaltyPct(null)
+        setBungaComponent(null)
       } else {
         await doPreview(penaltyPct)
       }
@@ -177,7 +206,7 @@ export function TransaksiPelunasanPage() {
         { label: 'Pelunasan Dipercepat' },
       ]}
       title="Pelunasan Dipercepat"
-      description="Lookup rekening ACTIVE → hitung mode Master + penalty (boleh override) → selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF."
+      description="Lookup rekening ACTIVE → hitung mode Master + penalty/bunga (boleh override) → selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF."
       icon={<ThunderboltOutlined />}
     >
       <Form layout="vertical" style={{ maxWidth: 520 }}>
@@ -240,13 +269,34 @@ export function TransaksiPelunasanPage() {
                     min={0}
                     step={0.1}
                     value={penaltyPct ?? undefined}
-                    onChange={(v) => void onPenaltyChange(v)}
+                    onChange={(v) => onPenaltyChange(v)}
                     style={{ width: 120 }}
                   />
                 ),
               },
               { label: 'Pokok', children: formatRp(preview.pokokComponent) },
-              { label: 'Bunga', children: formatRp(preview.bungaComponent) },
+              {
+                label: 'Bunga',
+                children: (
+                  <InputNumber
+                    min={0}
+                    step={1000}
+                    value={bungaComponent ?? undefined}
+                    onChange={(v) => onBungaChange(v)}
+                    style={{ width: 160 }}
+                    formatter={(v) =>
+                      v == null || v === ''
+                        ? ''
+                        : `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+                    }
+                    parser={(v) => {
+                      const raw = (v ?? '').replace(/\./g, '')
+                      if (!raw) return 0
+                      return Number(raw)
+                    }}
+                  />
+                ),
+              },
               { label: 'Dasar penalty', children: formatRp(preview.dasarPenalty) },
               { label: 'Penalty', children: formatRp(preview.penaltyAmount) },
               { label: 'Σ Denda', children: formatRp(preview.dendaComponent) },
