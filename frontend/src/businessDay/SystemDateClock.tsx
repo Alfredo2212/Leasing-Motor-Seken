@@ -2,6 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useBusinessDay } from './BusinessDayContext'
 import styles from './SystemDateClock.module.css'
 
+const DAYS_ID = [
+  'Minggu',
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+] as const
+
 const MONTHS_ID = [
   'Januari',
   'Februari',
@@ -31,9 +41,14 @@ function formatTanggalSistem(iso: string | null): string {
   if (!iso) return '—'
   const [y, m, d] = iso.split('-')
   if (!y || !m || !d) return iso
-  const month = MONTHS_ID[Number(m) - 1]
-  if (!month) return iso
-  return `${Number(d)} ${month} ${y}`
+  const year = Number(y)
+  const monthIdx = Number(m) - 1
+  const day = Number(d)
+  const month = MONTHS_ID[monthIdx]
+  if (!month || !Number.isFinite(year) || !Number.isFinite(day)) return iso
+  // Parse sebagai tanggal kalender lokal (bukan UTC) agar hari tidak bergeser.
+  const weekday = DAYS_ID[new Date(year, monthIdx, day).getDay()]
+  return `${weekday}, ${day} ${month} ${year}`
 }
 
 function formatJamServer(epochMs: number): string {
