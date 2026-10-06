@@ -134,7 +134,11 @@ public class OtorisasiController {
           MenuCodes.TRANSAKSI_PENARIKAN,
           MenuCodes.TRANSAKSI_PEMINDAHBUKUAN,
           MenuCodes.TRANSAKSI_PENDAPATAN,
-          MenuCodes.TRANSAKSI_BIAYA);
+          MenuCodes.TRANSAKSI_BIAYA,
+          MenuCodes.TRANSAKSI_KAS_KASANAH,
+          MenuCodes.TRANSAKSI_LEDGER_LOKAL,
+          MenuCodes.PEMBUKUAN_INVENTARIS,
+          MenuCodes.PEMBUKUAN_BDD);
       return;
     }
     if (HakOtorisasiCodes.OTOR_REVERSAL.equals(normalized)) {

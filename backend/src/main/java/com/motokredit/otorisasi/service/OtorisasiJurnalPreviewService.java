@@ -13,6 +13,8 @@ import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
 import com.motokredit.otorisasi.web.dto.OtorisasiJurnalBlockResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiJurnalLineResponse;
+import com.motokredit.pembukuan.bdd.service.TransaksiBddService;
+import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
 import com.motokredit.transaksi.service.TransaksiBiayaService;
 import com.motokredit.transaksi.service.TransaksiKasKasanahService;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
@@ -52,6 +54,8 @@ public class OtorisasiJurnalPreviewService {
   private final TransaksiBiayaService biayaService;
   private final TransaksiKasKasanahService kasKasanahService;
   private final TransaksiLedgerLokalService ledgerLokalService;
+  private final TransaksiInventarisService inventarisService;
+  private final TransaksiBddService bddService;
   private final TransaksiReversalService reversalService;
   private final TransaksiPelunasanService pelunasanService;
   private final OtorisasiJurnalActualService jurnalActualService;
@@ -66,6 +70,8 @@ public class OtorisasiJurnalPreviewService {
       TransaksiBiayaService biayaService,
       TransaksiKasKasanahService kasKasanahService,
       TransaksiLedgerLokalService ledgerLokalService,
+      TransaksiInventarisService inventarisService,
+      TransaksiBddService bddService,
       TransaksiReversalService reversalService,
       TransaksiPelunasanService pelunasanService,
       OtorisasiJurnalActualService jurnalActualService,
@@ -78,6 +84,8 @@ public class OtorisasiJurnalPreviewService {
     this.biayaService = biayaService;
     this.kasKasanahService = kasKasanahService;
     this.ledgerLokalService = ledgerLokalService;
+    this.inventarisService = inventarisService;
+    this.bddService = bddService;
     this.reversalService = reversalService;
     this.pelunasanService = pelunasanService;
     this.jurnalActualService = jurnalActualService;
@@ -145,6 +153,8 @@ public class OtorisasiJurnalPreviewService {
       case LimitJenisCodes.BIAYA -> biayaService.previewJurnalFromOtor(req);
       case LimitJenisCodes.KAS_KASANAH -> kasKasanahService.previewJurnalFromOtor(req);
       case LimitJenisCodes.LEDGER -> ledgerLokalService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.INVENTARIS -> inventarisService.previewJurnalFromOtor(req);
+      case LimitJenisCodes.BDD -> bddService.previewJurnalFromOtor(req);
       case LimitJenisCodes.SETORAN -> setoranService.previewJurnalFromOtor(req);
       default -> throw new ApiException(
           HttpStatus.CONFLICT,

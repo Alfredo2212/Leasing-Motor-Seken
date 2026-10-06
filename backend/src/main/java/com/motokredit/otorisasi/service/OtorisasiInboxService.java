@@ -31,6 +31,8 @@ import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiTimelineStepResponse;
+import com.motokredit.pembukuan.bdd.service.TransaksiBddService;
+import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
 import com.motokredit.transaksi.service.TransaksiBiayaService;
 import com.motokredit.transaksi.service.TransaksiKasKasanahService;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
@@ -80,6 +82,8 @@ public class OtorisasiInboxService {
   private final TransaksiBiayaService tellerBiayaService;
   private final TransaksiKasKasanahService tellerKasKasanahService;
   private final TransaksiLedgerLokalService tellerLedgerLokalService;
+  private final TransaksiInventarisService inventarisService;
+  private final TransaksiBddService bddService;
   private final TransaksiReversalService tellerReversalService;
   private final TransaksiPelunasanService tellerPelunasanService;
   private final OtorisasiJurnalPreviewService jurnalPreviewService;
@@ -103,6 +107,8 @@ public class OtorisasiInboxService {
       TransaksiBiayaService tellerBiayaService,
       TransaksiKasKasanahService tellerKasKasanahService,
       TransaksiLedgerLokalService tellerLedgerLokalService,
+      TransaksiInventarisService inventarisService,
+      TransaksiBddService bddService,
       TransaksiReversalService tellerReversalService,
       TransaksiPelunasanService tellerPelunasanService,
       OtorisasiJurnalPreviewService jurnalPreviewService,
@@ -124,6 +130,8 @@ public class OtorisasiInboxService {
     this.tellerBiayaService = tellerBiayaService;
     this.tellerKasKasanahService = tellerKasKasanahService;
     this.tellerLedgerLokalService = tellerLedgerLokalService;
+    this.inventarisService = inventarisService;
+    this.bddService = bddService;
     this.tellerReversalService = tellerReversalService;
     this.tellerPelunasanService = tellerPelunasanService;
     this.jurnalPreviewService = jurnalPreviewService;
@@ -339,6 +347,26 @@ public class OtorisasiInboxService {
             null,
             movement.kodeTransaksi());
       }
+      if (LimitJenisCodes.INVENTARIS.equals(limitJenis)) {
+        var inventaris = inventarisService.applyOtorSetuju(req);
+        return new OtorisasiMutationResponse(
+            "Otorisasi Inventaris disetujui. Pair 1 POSTED. Nomor: "
+                + inventaris.nomorInventaris()
+                + ".",
+            toRequestResponse(req),
+            null,
+            inventaris.nomorInventaris(),
+            inventaris.jenis());
+      }
+      if (LimitJenisCodes.BDD.equals(limitJenis)) {
+        bddService.applyOtorSetuju(req);
+        return new OtorisasiMutationResponse(
+            "Otorisasi BDD disetujui. Pair 1 POSTED.",
+            toRequestResponse(req),
+            null,
+            null,
+            "BDD");
+      }
       if (!LimitJenisCodes.SETORAN.equals(limitJenis)) {
         throw new ApiException(
             HttpStatus.CONFLICT,
@@ -406,8 +434,13 @@ public class OtorisasiInboxService {
     }
 
     if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(req.getJenis())) {
+      String limitJenis = resolveTransaksiLimitJenis(req);
+      String label =
+          LimitJenisCodes.INVENTARIS.equals(limitJenis)
+              ? "Inventaris"
+              : LimitJenisCodes.BDD.equals(limitJenis) ? "BDD" : "transaksi";
       return new OtorisasiMutationResponse(
-          "Otorisasi setoran ditolak. Tidak ada posting.",
+          "Otorisasi " + label + " ditolak. Tidak ada posting.",
           toRequestResponse(req),
           loan != null ? loan.getStatus() : null);
     }

@@ -109,3 +109,85 @@ export async function previewBdd(payload: BddPreviewRequest): Promise<AmorFlatPr
   })
   return readJsonOrThrow<AmorFlatPreviewResponse>(response, 'Gagal memuat preview BDD')
 }
+
+export type CreateInventarisRequest = InventarisPreviewRequest & {
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}
+
+export type CreateBddRequest = BddPreviewRequest & {
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}
+
+export type TransaksiInventaris = {
+  id: number
+  nomorInventaris: string | null
+  jenis: InventarisJenis
+  keterangan: string
+  nominal: number
+  jangkaWaktuBulan: number
+  amorMulai: AmorMulaiMode
+  tanggalSet: string
+  status: string
+  coaPair1DebetId: number
+  coaPair1KreditId: number
+  coaPair2DebetId: number
+  coaPair2KreditId: number
+  pair1JournalEntryId: number | null
+  createdAt: string
+}
+
+export type TransaksiBdd = {
+  id: number
+  keterangan: string
+  nominal: number
+  jangkaWaktuBulan: number
+  amorMulai: AmorMulaiMode
+  tanggalSet: string
+  status: string
+  coaPair1DebetId: number
+  coaPair1KreditId: number
+  coaPair2DebetId: number
+  coaPair2KreditId: number
+  pair1JournalEntryId: number | null
+  createdAt: string
+}
+
+export type InventarisMutationResponse = {
+  message: string
+  status: string
+  inventaris: TransaksiInventaris | null
+  otorisasiRequest: { id: number; status: string } | null
+}
+
+export type BddMutationResponse = {
+  message: string
+  status: string
+  bdd: TransaksiBdd | null
+  otorisasiRequest: { id: number; status: string } | null
+}
+
+export async function createInventaris(
+  payload: CreateInventarisRequest,
+): Promise<InventarisMutationResponse> {
+  const response = await fetch('/api/pembukuan/inventaris', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return readJsonOrThrow<InventarisMutationResponse>(response, 'Gagal menyimpan Inventaris')
+}
+
+export async function createBdd(payload: CreateBddRequest): Promise<BddMutationResponse> {
+  const response = await fetch('/api/pembukuan/bdd', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return readJsonOrThrow<BddMutationResponse>(response, 'Gagal menyimpan BDD')
+}

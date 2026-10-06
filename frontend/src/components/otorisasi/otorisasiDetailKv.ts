@@ -45,6 +45,7 @@ const MONEY_KEYS = new Set([
   'penaltyAmount',
   'dendaComponent',
   'total',
+  'totalJadwal',
 ])
 
 const SNAPSHOT_LABELS: Record<string, string> = {
@@ -86,6 +87,21 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   bungaPa: 'Bunga (% p.a.)',
   pembukaanRekening: 'Pembukaan rekening',
   penutupanRekening: 'Penutupan rekening',
+  inventarisJenis: 'Jenis inventaris',
+  inventarisJenisLabel: 'Jenis inventaris',
+  transaksiJenisLabel: 'Jenis transaksi',
+  jangkaWaktuBulan: 'Jangka waktu (bulan)',
+  amorMulai: 'Amor mulai',
+  amorMulaiLabel: 'Amor mulai',
+  modeAmor: 'Mode amortisasi',
+  coaPair1DebetId: 'COA Pair 1 Debet',
+  coaPair1KreditId: 'COA Pair 1 Kredit',
+  coaPair2DebetId: 'COA Pair 2 Debet',
+  coaPair2KreditId: 'COA Pair 2 Kredit',
+  masterParentCoaId: 'Induk COA Master',
+  jtPertama: 'JT pertama',
+  jtTerakhir: 'JT terakhir',
+  totalJadwal: 'Total jadwal amor',
 }
 
 function labelFor(key: string) {
@@ -95,7 +111,7 @@ function labelFor(key: string) {
 function formatSnapValue(key: string, value: unknown): string {
   if (value == null) return '-'
   if (MONEY_KEYS.has(key)) return formatRpUnknown(value)
-  if (key === 'tenorBulan') return `${value} bulan`
+  if (key === 'tenorBulan' || key === 'jangkaWaktuBulan') return `${value} bulan`
   if (key === 'sukuBungaFlat' || key === 'penaltyPct') return `${value}%`
   if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak'
   if (typeof value === 'object') {
@@ -171,6 +187,15 @@ export function buildOtorisasiPrimaryRows(
     const limitJenis = snap?.limitJenis
     if (limitJenis != null) rows.push({ label: 'Jenis limit', value: String(limitJenis) })
 
+    const inventarisJenisLabel = snap?.inventarisJenisLabel
+    if (inventarisJenisLabel != null) {
+      rows.push({ label: 'Jenis inventaris', value: String(inventarisJenisLabel) })
+    }
+    const transaksiJenisLabel = snap?.transaksiJenisLabel
+    if (transaksiJenisLabel != null && inventarisJenisLabel == null) {
+      rows.push({ label: 'Jenis transaksi', value: String(transaksiJenisLabel) })
+    }
+
     const alasan = snap?.alasan
     if (alasan != null) rows.push({ label: 'Alasan', value: String(alasan) })
 
@@ -210,6 +235,9 @@ export function buildOtorisasiSnapshotExtras(
     shown.add('metode')
     shown.add('limitJenis')
     shown.add('alasan')
+    shown.add('inventarisJenis')
+    shown.add('inventarisJenisLabel')
+    shown.add('transaksiJenisLabel')
   }
 
   const extras: OtorisasiKvRow[] = []

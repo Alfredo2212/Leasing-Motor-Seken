@@ -7,13 +7,10 @@ import {
   Input,
   InputNumber,
   Space,
-  Typography,
 } from 'antd'
 import type { FormInstance } from 'antd/es/form'
 import type { AmorMulaiMode, CoaNode } from '../../api/pembukuanAmor'
 import { LongLabelSelect } from '../form/LongLabelSelect'
-
-const { Text } = Typography
 
 export type AmorFlatFormValues = {
   keterangan: string
@@ -46,8 +43,6 @@ type Props = {
   masterAlertMessage: string
   previewLoading?: boolean
   submitLoading?: boolean
-  /** Phase 4: create/otorisasi belum siap — tampilkan TODO, jangan fake success. */
-  submitDisabledReason?: string | null
   onPreview: () => void
   onSubmit: () => void
 }
@@ -64,7 +59,6 @@ export function AmorFlatTransaksiForm({
   masterAlertMessage,
   previewLoading = false,
   submitLoading = false,
-  submitDisabledReason = null,
   onPreview,
   onSubmit,
 }: Props) {
@@ -242,17 +236,11 @@ export function AmorFlatTransaksiForm({
             type="primary"
             onClick={() => void onSubmit()}
             loading={submitLoading}
-            disabled={formDisabled || Boolean(submitDisabledReason)}
+            disabled={formDisabled}
           >
             Simpan
           </Button>
         </Space>
-
-        {submitDisabledReason ? (
-          <div style={{ marginTop: 12 }}>
-            <Text type="secondary">{submitDisabledReason}</Text>
-          </div>
-        ) : null}
       </Form>
     </>
   )

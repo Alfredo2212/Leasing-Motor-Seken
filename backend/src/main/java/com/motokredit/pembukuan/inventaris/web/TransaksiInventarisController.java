@@ -6,6 +6,8 @@ import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
 import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
+import com.motokredit.pembukuan.inventaris.web.dto.CreateInventarisRequest;
+import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -55,5 +57,14 @@ public class TransaksiInventarisController {
       @Valid @RequestBody InventarisPreviewRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
     return ResponseEntity.ok(inventarisService.preview(request));
+  }
+
+  /** Create Inventaris — under-limit langsung AKTIF; overlimit → OTOR_TRANSAKSI. */
+  @PostMapping
+  public ResponseEntity<InventarisMutationResponse> create(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody CreateInventarisRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
+    return ResponseEntity.ok(inventarisService.create(principal.getUser(), request));
   }
 }

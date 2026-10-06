@@ -10,6 +10,7 @@ import com.motokredit.master.pembukuan.service.MasterPembukuanService;
 import com.motokredit.pembukuan.amor.AmorFlatScheduleGenerator;
 import com.motokredit.pembukuan.amor.AmorMulaiMode;
 import com.motokredit.pembukuan.amor.AmorScheduleLine;
+import com.motokredit.pembukuan.amor.AmorValidatedPlan;
 import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
 import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewRow;
 import java.math.BigDecimal;
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Validasi bersama + dry-run jadwal flat Inventaris/BDD. Persist & otorisasi di phase berikutnya.
+ * Validasi bersama + dry-run / rencana jadwal flat Inventaris/BDD.
  */
 @Service
 public class AmorFlatTransaksiSupport {
@@ -69,7 +70,51 @@ public class AmorFlatTransaksiSupport {
       Long coaPair1DebetId,
       Long coaPair1KreditId,
       Long coaPair2DebetId) {
-    requireKeterangan(keterangan);
+    AmorValidatedPlan plan =
+        validateAndPlan(
+            masterJenis,
+            keterangan,
+            nominalRaw,
+            jangkaWaktuBulan,
+            amorMulaiRaw,
+            coaPair1DebetId,
+            coaPair1KreditId,
+            coaPair2DebetId);
+    BigDecimal total = AmorFlatScheduleGenerator.sumNominal(plan.jadwal());
+    List<AmorFlatPreviewRow> jadwal =
+        plan.jadwal().stream()
+            .map(l -> new AmorFlatPreviewRow(l.noBulan(), l.tglJatuhTempo(), l.nominal()))
+            .toList();
+    return new AmorFlatPreviewResponse(
+        plan.tanggalSet(),
+        plan.amorMulai().name(),
+        MODE_AMOR_FLAT,
+        plan.nominal(),
+        plan.jangkaWaktuBulan(),
+        total,
+        total.compareTo(plan.nominal()) == 0,
+        plan.coaPair1DebetId(),
+        plan.coaPair1KreditId(),
+        plan.coaPair2DebetId(),
+        plan.coaPair2KreditId(),
+        jadwal);
+  }
+
+  /**
+   * Validasi master/COA + bangun jadwal flat. Tidak menulis DB. Pair 2 Kredit = Pair 1 Debet.
+   * {@code tanggalSet} = tanggal bisnis sistem saat dipanggil.
+   */
+  @Transactional(readOnly = true)
+  public AmorValidatedPlan validateAndPlan(
+      MasterPembukuanJenis masterJenis,
+      String keteranganRaw,
+      BigDecimal nominalRaw,
+      Integer jangkaWaktuBulan,
+      String amorMulaiRaw,
+      Long coaPair1DebetId,
+      Long coaPair1KreditId,
+      Long coaPair2DebetId) {
+    String keterangan = requireKeterangan(keteranganRaw);
     BigDecimal nominal = requireIntegerRupiah(nominalRaw);
     int jangka = requireJangka(jangkaWaktuBulan);
     AmorMulaiMode mode = AmorMulaiMode.fromCode(amorMulaiRaw);
@@ -81,30 +126,25 @@ public class AmorFlatTransaksiSupport {
         coaService.requireLeafForTransaksi(coaPair1KreditId, "Pair 1 Kredit");
     ChartOfAccount pair2Debet =
         coaService.requireLeafForTransaksi(coaPair2DebetId, "Pair 2 Debet");
-    Long pair2KreditId = pair1Debet.getId();
+    if (Objects.equals(pair1Debet.getId(), pair1Kredit.getId())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Pair 1 Debet dan Kredit tidak boleh sama.");
+    }
 
     LocalDate tanggalSet = systemDateService.current();
     List<AmorScheduleLine> lines =
         AmorFlatScheduleGenerator.generate(nominal, jangka, mode, tanggalSet);
-    BigDecimal total = AmorFlatScheduleGenerator.sumNominal(lines);
-    List<AmorFlatPreviewRow> jadwal =
-        lines.stream()
-            .map(l -> new AmorFlatPreviewRow(l.noBulan(), l.tglJatuhTempo(), l.nominal()))
-            .toList();
-
-    return new AmorFlatPreviewResponse(
-        tanggalSet,
-        mode.name(),
-        MODE_AMOR_FLAT,
+    return new AmorValidatedPlan(
+        keterangan,
         nominal,
         jangka,
-        total,
-        total.compareTo(nominal) == 0,
+        mode,
+        parentId,
         pair1Debet.getId(),
         pair1Kredit.getId(),
         pair2Debet.getId(),
-        pair2KreditId,
-        jadwal);
+        pair1Debet.getId(),
+        tanggalSet,
+        lines);
   }
 
   public static String requireKeterangan(String keterangan) {

@@ -16,6 +16,10 @@ import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
 import com.motokredit.otorisasi.web.dto.OtorisasiJurnalBlockResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiJurnalLineResponse;
+import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
+import com.motokredit.pembukuan.bdd.repo.TransaksiBddRepository;
+import com.motokredit.pembukuan.inventaris.domain.TransaksiInventaris;
+import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.domain.TransaksiExpense;
@@ -69,6 +73,8 @@ public class OtorisasiJurnalActualService {
   private final TransaksiExpenseRepository expenseRepository;
   private final TransaksiKasKasanahRepository kasKasanahRepository;
   private final TransaksiLedgerLokalRepository ledgerLokalRepository;
+  private final TransaksiInventarisRepository inventarisRepository;
+  private final TransaksiBddRepository bddRepository;
   private final TransaksiReversalRepository reversalRepository;
   private final TransaksiEarlyPayoffRepository earlyPayoffRepository;
   private final LoanFeeAmortStepRepository amortStepRepository;
@@ -85,6 +91,8 @@ public class OtorisasiJurnalActualService {
       TransaksiExpenseRepository expenseRepository,
       TransaksiKasKasanahRepository kasKasanahRepository,
       TransaksiLedgerLokalRepository ledgerLokalRepository,
+      TransaksiInventarisRepository inventarisRepository,
+      TransaksiBddRepository bddRepository,
       TransaksiReversalRepository reversalRepository,
       TransaksiEarlyPayoffRepository earlyPayoffRepository,
       LoanFeeAmortStepRepository amortStepRepository) {
@@ -99,6 +107,8 @@ public class OtorisasiJurnalActualService {
     this.expenseRepository = expenseRepository;
     this.kasKasanahRepository = kasKasanahRepository;
     this.ledgerLokalRepository = ledgerLokalRepository;
+    this.inventarisRepository = inventarisRepository;
+    this.bddRepository = bddRepository;
     this.reversalRepository = reversalRepository;
     this.earlyPayoffRepository = earlyPayoffRepository;
     this.amortStepRepository = amortStepRepository;
@@ -220,6 +230,21 @@ public class OtorisasiJurnalActualService {
           JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL,
           ledger.get().getId(),
           JournalEventTypes.TRANSAKSI_LEDGER_LOKAL);
+    }
+    Optional<TransaksiInventaris> inventaris =
+        inventarisRepository.findByOtorisasiRequestId(otorisasiRequestId);
+    if (inventaris.isPresent()) {
+      return singleSource(
+          JournalEventTypes.SRC_TRANSAKSI_INVENTARIS,
+          inventaris.get().getId(),
+          JournalEventTypes.TRANSAKSI_INVENTARIS);
+    }
+    Optional<TransaksiBdd> bdd = bddRepository.findByOtorisasiRequestId(otorisasiRequestId);
+    if (bdd.isPresent()) {
+      return singleSource(
+          JournalEventTypes.SRC_TRANSAKSI_BDD,
+          bdd.get().getId(),
+          JournalEventTypes.TRANSAKSI_BDD);
     }
     return ResolvedSources.empty();
   }

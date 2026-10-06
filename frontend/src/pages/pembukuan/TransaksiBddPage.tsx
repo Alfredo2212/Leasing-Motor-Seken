@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { App, Form, Typography } from 'antd'
+import { App, Button, Form, Input, Modal, Typography } from 'antd'
 import { useAuth } from '../../auth/AuthContext'
+import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
 import { getMasterPembukuanBdd, type MasterPembukuanBdd } from '../../api/masterPembukuan'
 import {
+  createBdd,
   listBddLeafOptions,
   listBddPair1DebetOptions,
   previewBdd,
@@ -14,17 +16,28 @@ import {
   type AmorFlatFormValues,
 } from '../../components/pembukuan/AmorFlatTransaksiForm'
 import { AmorFlatPreviewModal } from '../../components/pembukuan/AmorFlatPreviewModal'
+import { LongLabelSelect } from '../../components/form/LongLabelSelect'
 
 const { Title, Paragraph } = Typography
+
+type OtorForm = {
+  assigneeUserId?: number
+  password?: string
+}
 
 function formatRp(n: number | null | undefined) {
   if (n == null) return '-'
   return `Rp ${n.toLocaleString('id-ID')}`
 }
 
+function needsOtor(limit: number | null | undefined, nominal: number): boolean {
+  if (limit == null) return true
+  return nominal > limit
+}
+
 /**
  * Transaksi BDD — form tunggal, amortisasi flat.
- * Preview via backend dry-run; create/otorisasi Phase 4 (TODO).
+ * Preview dry-run + create/otorisasi (OTOR_TRANSAKSI / LimitJenis BDD).
  */
 export function TransaksiBddPage() {
   const { message } = App.useApp()
@@ -38,6 +51,12 @@ export function TransaksiBddPage() {
   const [coaGateError, setCoaGateError] = useState<string | null>(null)
 
   const [form] = Form.useForm<AmorFlatFormValues>()
+  const [otorForm] = Form.useForm<OtorForm>()
+  const [saving, setSaving] = useState(false)
+  const [otorOpen, setOtorOpen] = useState(false)
+  const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
+  const [pendingValues, setPendingValues] = useState<AmorFlatFormValues | null>(null)
+
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewData, setPreviewData] = useState<AmorFlatPreviewResponse | null>(null)
@@ -92,21 +111,28 @@ export function TransaksiBddPage() {
     void loadAll()
   }, [loadAll])
 
+  const buildPayload = (values: AmorFlatFormValues) => ({
+    keterangan: values.keterangan.trim(),
+    nominal: values.nominal,
+    jangkaWaktuBulan: values.jangkaWaktuBulan,
+    amorMulai: values.amorMulai,
+    coaPair1DebetId: values.coaPair1DebetId,
+    coaPair1KreditId: values.coaPair1KreditId,
+    coaPair2DebetId: values.coaPair2DebetId,
+  })
+
+  const resetFormAfterSuccess = () => {
+    form.resetFields()
+    form.setFieldsValue({ amorMulai: 'AKHIR_BULAN_INI' })
+  }
+
   const onPreview = async () => {
     try {
       const values = await form.validateFields()
       setPreviewLoading(true)
       setPreviewOpen(true)
       setPreviewData(null)
-      const res = await previewBdd({
-        keterangan: values.keterangan.trim(),
-        nominal: values.nominal,
-        jangkaWaktuBulan: values.jangkaWaktuBulan,
-        amorMulai: values.amorMulai,
-        coaPair1DebetId: values.coaPair1DebetId,
-        coaPair1KreditId: values.coaPair1KreditId,
-        coaPair2DebetId: values.coaPair2DebetId,
-      })
+      const res = await previewBdd(buildPayload(values))
       setPreviewData(res)
       setPreviewKeterangan(values.keterangan.trim())
     } catch (err) {
@@ -120,17 +146,66 @@ export function TransaksiBddPage() {
     }
   }
 
+  const openOtorWindow = async (values: AmorFlatFormValues) => {
+    try {
+      const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'BDD')
+      setKandidat(list)
+      setPendingValues(values)
+      otorForm.resetFields()
+      setOtorOpen(true)
+      if (list.length === 0) {
+        message.warning('Tidak ada tukang otor dengan limit BDD mencukupi.')
+      } else {
+        message.info('Nominal melebihi limit transaksi. Pilih tukang otor.')
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat kandidat otor')
+    }
+  }
+
   const onSubmit = async () => {
     try {
-      await form.validateFields()
-    } catch {
-      return
+      const values = await form.validateFields()
+      if (needsOtor(limitBdd, values.nominal)) {
+        await openOtorWindow(values)
+        return
+      }
+      setSaving(true)
+      const res = await createBdd(buildPayload(values))
+      message.success(res.message)
+      resetFormAfterSuccess()
+    } catch (err) {
+      if (err instanceof Error && 'errorFields' in err) return
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan BDD')
+    } finally {
+      setSaving(false)
     }
-    // TODO(Phase 4): wire create + otorisasi (OTOR_TRANSAKSI / LimitJenis BDD).
-    // Endpoint POST create belum tersedia — jangan tampilkan sukses palsu.
-    message.warning(
-      'Simpan BDD belum tersedia (Phase 4 — otorisasi + jurnal Pair 1). Gunakan Preview Jadwal untuk memeriksa jadwal.',
-    )
+  }
+
+  const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
+    if (!pendingValues) return
+    try {
+      const fields =
+        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
+      const v = await otorForm.validateFields([...fields])
+      setSaving(true)
+      const res = await createBdd({
+        ...buildPayload(pendingValues),
+        assigneeUserId: v.assigneeUserId,
+        jalur,
+        password: v.password,
+      })
+      message.success(res.message)
+      setOtorOpen(false)
+      setPendingValues(null)
+      resetFormAfterSuccess()
+    } catch (err) {
+      if (err instanceof Error && !('errorFields' in err)) {
+        message.error(err.message)
+      }
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -151,7 +226,7 @@ export function TransaksiBddPage() {
         masterIncomplete={masterIncomplete}
         masterAlertMessage={masterAlertMessage}
         previewLoading={previewLoading}
-        submitDisabledReason="TODO Phase 4: API simpan + otorisasi belum tersedia — Preview tetap berfungsi."
+        submitLoading={saving}
         onPreview={() => void onPreview()}
         onSubmit={() => void onSubmit()}
       />
@@ -165,6 +240,62 @@ export function TransaksiBddPage() {
         keterangan={previewKeterangan}
         onClose={() => setPreviewOpen(false)}
       />
+
+      <Modal
+        title="Window otor — BDD"
+        open={otorOpen}
+        onCancel={() => setOtorOpen(false)}
+        footer={null}
+        destroyOnClose
+      >
+        <Paragraph type="secondary">
+          Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
+        </Paragraph>
+        <Form form={otorForm} layout="vertical">
+          <Form.Item
+            name="assigneeUserId"
+            label="Tukang otor"
+            rules={[{ required: true, message: 'Pilih assignee' }]}
+          >
+            <LongLabelSelect
+              options={kandidat.map((k) => ({
+                value: k.userId,
+                label: `${k.fullName} (${k.username})`,
+              }))}
+              placeholder={
+                kandidat.length === 0
+                  ? 'Tidak ada tukang otor dengan limit mencukupi'
+                  : 'User ber-hak otorisasi transaksi + limit BDD ≥ nominal'
+              }
+              disabled={kandidat.length === 0}
+            />
+          </Form.Item>
+          <Button
+            type="default"
+            loading={saving}
+            disabled={kandidat.length === 0}
+            onClick={() => void submitWithOtor('REMOTE')}
+            block
+          >
+            Minta Otorisasi
+          </Button>
+          <Title level={5} style={{ marginTop: 16 }}>
+            Otorisasi langsung
+          </Title>
+          <Form.Item name="password" label="Password login assignee">
+            <Input.Password />
+          </Form.Item>
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={kandidat.length === 0}
+            onClick={() => void submitWithOtor('MEJA')}
+            block
+          >
+            Setuju langsung (MEJA)
+          </Button>
+        </Form>
+      </Modal>
     </div>
   )
 }

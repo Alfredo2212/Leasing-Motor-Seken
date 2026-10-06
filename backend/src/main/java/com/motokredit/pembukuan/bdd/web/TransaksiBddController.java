@@ -6,7 +6,9 @@ import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
 import com.motokredit.pembukuan.bdd.service.TransaksiBddService;
+import com.motokredit.pembukuan.bdd.web.dto.BddMutationResponse;
 import com.motokredit.pembukuan.bdd.web.dto.BddPreviewRequest;
+import com.motokredit.pembukuan.bdd.web.dto.CreateBddRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -53,5 +55,14 @@ public class TransaksiBddController {
       @Valid @RequestBody BddPreviewRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_BDD);
     return ResponseEntity.ok(bddService.preview(request));
+  }
+
+  /** Create BDD — under-limit langsung AKTIF; overlimit → OTOR_TRANSAKSI. */
+  @PostMapping
+  public ResponseEntity<BddMutationResponse> create(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody CreateBddRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_BDD);
+    return ResponseEntity.ok(bddService.create(principal.getUser(), request));
   }
 }
