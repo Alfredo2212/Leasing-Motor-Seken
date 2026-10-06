@@ -468,3 +468,469 @@ export function exportLaporanNeracaLayer2Pdf(
 
   doc.save(filename ?? layer2Filename(data, filters.periode, 'pdf'))
 }
+
+/* ─── Console (Layer1 totals + Layer2 full trees) ─── */
+
+export type NeracaConsoleLayer2Payloads = {
+  aset: LaporanNeracaLayer2
+  kewajiban: LaporanNeracaLayer2
+  modal: LaporanNeracaLayer2
+}
+
+type ConsoleFlatRow = {
+  kode: string
+  uraian: string
+  saldo: number
+  saldoPembanding: number | null
+  kind: 'section' | 'node' | 'synthetic' | 'footer'
+  level: number
+}
+
+function pushConsoleSection(
+  out: ConsoleFlatRow[],
+  title: string,
+  tree: LaporanNeracaTreeNode[],
+  footerLabel: string,
+  footerSaldo: number,
+  footerSaldoPembanding: number | null,
+) {
+  out.push({
+    kode: '',
+    uraian: title,
+    saldo: 0,
+    saldoPembanding: null,
+    kind: 'section',
+    level: 0,
+  })
+  for (const n of flattenLayer2Tree(tree)) {
+    out.push({
+      kode: n.kode,
+      uraian: n.uraian,
+      saldo: n.saldo,
+      saldoPembanding: n.saldoPembanding,
+      kind: 'node',
+      level: n.level,
+    })
+  }
+  out.push({
+    kode: '',
+    uraian: footerLabel,
+    saldo: footerSaldo,
+    saldoPembanding: footerSaldoPembanding,
+    kind: 'footer',
+    level: 0,
+  })
+}
+
+/** Kolom kiri (tanpa pembanding): ASET tree + TOTAL ASET. */
+function buildConsoleLeftRows(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+): ConsoleFlatRow[] {
+  const out: ConsoleFlatRow[] = []
+  pushConsoleSection(
+    out,
+    'ASET',
+    layer2.aset.tree,
+    'TOTAL ASET',
+    layer1.totalAset,
+    layer1.totalAsetPembanding,
+  )
+  return out
+}
+
+/** Kolom kanan (tanpa pembanding): KEWAJIBAN + EKUITAS + laba + totals. */
+function buildConsoleRightRows(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+): ConsoleFlatRow[] {
+  const out: ConsoleFlatRow[] = []
+  pushConsoleSection(
+    out,
+    'KEWAJIBAN',
+    layer2.kewajiban.tree,
+    'TOTAL KEWAJIBAN',
+    layer1.totalKewajiban,
+    layer1.totalKewajibanPembanding,
+  )
+
+  out.push({
+    kode: '',
+    uraian: 'EKUITAS',
+    saldo: 0,
+    saldoPembanding: null,
+    kind: 'section',
+    level: 0,
+  })
+  for (const n of flattenLayer2Tree(layer2.modal.tree)) {
+    out.push({
+      kode: n.kode,
+      uraian: n.uraian,
+      saldo: n.saldo,
+      saldoPembanding: n.saldoPembanding,
+      kind: 'node',
+      level: n.level,
+    })
+  }
+  out.push({
+    kode: '',
+    uraian: 'Laba Tahun Berjalan',
+    saldo: layer1.labaTahunBerjalan,
+    saldoPembanding: layer1.labaTahunBerjalanPembanding,
+    kind: 'synthetic',
+    level: 0,
+  })
+  out.push({
+    kode: '',
+    uraian: 'Total Ekuitas',
+    saldo: layer1.totalModal,
+    saldoPembanding: layer1.totalModalPembanding,
+    kind: 'footer',
+    level: 0,
+  })
+  out.push({
+    kode: '',
+    uraian: 'TOTAL KEWAJIBAN DAN EKUITAS',
+    saldo: layer1.totalKewajibanDanModal,
+    saldoPembanding: layer1.totalKewajibanDanModalPembanding,
+    kind: 'footer',
+    level: 0,
+  })
+  return out
+}
+
+/** Layout vertikal (dengan pembanding): semua seksi full tree + kolom pembanding. */
+function buildConsoleVerticalRows(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+): ConsoleFlatRow[] {
+  const out: ConsoleFlatRow[] = []
+  pushConsoleSection(
+    out,
+    'ASET',
+    layer2.aset.tree,
+    'TOTAL ASET',
+    layer1.totalAset,
+    layer1.totalAsetPembanding,
+  )
+  pushConsoleSection(
+    out,
+    'KEWAJIBAN',
+    layer2.kewajiban.tree,
+    'TOTAL KEWAJIBAN',
+    layer1.totalKewajiban,
+    layer1.totalKewajibanPembanding,
+  )
+
+  out.push({
+    kode: '',
+    uraian: 'EKUITAS',
+    saldo: 0,
+    saldoPembanding: null,
+    kind: 'section',
+    level: 0,
+  })
+  for (const n of flattenLayer2Tree(layer2.modal.tree)) {
+    out.push({
+      kode: n.kode,
+      uraian: n.uraian,
+      saldo: n.saldo,
+      saldoPembanding: n.saldoPembanding,
+      kind: 'node',
+      level: n.level,
+    })
+  }
+  out.push({
+    kode: '',
+    uraian: 'Laba Tahun Berjalan',
+    saldo: layer1.labaTahunBerjalan,
+    saldoPembanding: layer1.labaTahunBerjalanPembanding,
+    kind: 'synthetic',
+    level: 0,
+  })
+  out.push({
+    kode: '',
+    uraian: 'Total Ekuitas',
+    saldo: layer1.totalModal,
+    saldoPembanding: layer1.totalModalPembanding,
+    kind: 'footer',
+    level: 0,
+  })
+  out.push({
+    kode: '',
+    uraian: 'TOTAL KEWAJIBAN DAN EKUITAS',
+    saldo: layer1.totalKewajibanDanModal,
+    saldoPembanding: layer1.totalKewajibanDanModalPembanding,
+    kind: 'footer',
+    level: 0,
+  })
+  return out
+}
+
+function consoleRowCells(
+  row: ConsoleFlatRow,
+  filters: NeracaExportFilters,
+  asPlain: boolean,
+  colCount: number,
+): (string | number)[] {
+  if (row.kind === 'section') {
+    return [row.uraian, ...Array(Math.max(0, colCount - 1)).fill('')]
+  }
+  return [row.kode, row.uraian, ...amountCells(row.saldo, row.saldoPembanding, filters, asPlain)]
+}
+
+function consoleMetaLines(
+  layer1: LaporanNeracaLayer1,
+  filters: NeracaExportFilters,
+): string[] {
+  return [
+    `Tanggal sistem: ${formatDate(layer1.tanggalSistem)}`,
+    `Periode: ${filters.periodeLabel}`,
+    ...(filters.pembandingLabel ? [`Pembanding: ${filters.pembandingLabel}`] : []),
+    layer1.balanced
+      ? 'Status: Neraca seimbang (A = K + M + laba)'
+      : `Status: Neraca belum seimbang · Selisih ${formatRpParen(layer1.selisihNeraca)}`,
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+}
+
+function applyConsoleCellStyles(
+  kind: ConsoleFlatRow['kind'],
+  level: number,
+  cell: { styles: Record<string, unknown> },
+) {
+  if (kind === 'section') {
+    cell.styles.fontStyle = 'bold'
+    cell.styles.fillColor = [30, 64, 110]
+    cell.styles.textColor = 255
+  } else if (kind === 'footer') {
+    cell.styles.fontStyle = 'bold'
+    cell.styles.fillColor = [245, 248, 252]
+  } else if (kind === 'synthetic') {
+    cell.styles.fontStyle = 'italic'
+  } else if (kind === 'node' && level === 2) {
+    cell.styles.fontStyle = 'bold'
+  }
+}
+
+function exportConsoleExcelSideBySide(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const left = buildConsoleLeftRows(layer1, layer2)
+  const right = buildConsoleRightRows(layer1, layer2)
+  const head = headers(filters)
+  const colCount = head.length
+  const blank = Array(colCount).fill('')
+  const maxLen = Math.max(left.length, right.length)
+  const body: (string | number)[][] = []
+  for (let i = 0; i < maxLen; i++) {
+    const L = left[i] ? consoleRowCells(left[i], filters, true, colCount) : blank
+    const R = right[i] ? consoleRowCells(right[i], filters, true, colCount) : blank
+    body.push([...L, '', ...R])
+  }
+
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Laporan Neraca'],
+    ...consoleMetaLines(layer1, filters).map((line) => [line]),
+    [],
+    [...head, '', ...head],
+    ...body,
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Neraca')
+  XLSX.writeFile(book, filename ?? consoleFilename(layer1.tanggalSistem, filters.periode, 'xlsx'))
+}
+
+function exportConsoleExcelVertical(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const head = headers(filters)
+  const flat = buildConsoleVerticalRows(layer1, layer2)
+  const body = flat.map((r) => consoleRowCells(r, filters, true, head.length))
+
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Laporan Neraca'],
+    ...consoleMetaLines(layer1, filters).map((line) => [line]),
+    [],
+    head,
+    ...body,
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Neraca')
+  XLSX.writeFile(book, filename ?? consoleFilename(layer1.tanggalSistem, filters.periode, 'xlsx'))
+}
+
+export function exportLaporanNeracaConsoleExcel(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  if (filters.pembanding) {
+    exportConsoleExcelVertical(layer1, layer2, filters, filename)
+  } else {
+    exportConsoleExcelSideBySide(layer1, layer2, filters, filename)
+  }
+}
+
+function exportConsolePdfSideBySide(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const left = buildConsoleLeftRows(layer1, layer2)
+  const right = buildConsoleRightRows(layer1, layer2)
+  const head = headers(filters)
+  const leftBody = left.map((r) =>
+    consoleRowCells(r, filters, false, head.length).map(String),
+  )
+  const rightBody = right.map((r) =>
+    consoleRowCells(r, filters, false, head.length).map(String),
+  )
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const gutter = 16
+  const sideMargin = 36
+  const halfWidth = (pageWidth - sideMargin * 2 - gutter) / 2
+  const rightLeft = sideMargin + halfWidth + gutter
+
+  doc.setFontSize(14)
+  doc.text('Laporan Neraca', sideMargin, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  const meta = [
+    `Tanggal sistem ${formatDate(layer1.tanggalSistem)} · Periode ${filters.periodeLabel}`,
+    layer1.balanced
+      ? 'Neraca seimbang (A = K + M + laba)'
+      : `Neraca belum seimbang · Selisih ${formatRpParen(layer1.selisihNeraca)}`,
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+  let y = 52
+  for (const line of meta) {
+    doc.text(line, sideMargin, y)
+    y += 12
+  }
+  doc.setTextColor(0)
+
+  const tableStartY = y + 6
+  const sharedStyles = {
+    styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' as const },
+    headStyles: { fillColor: [25, 103, 210] as [number, number, number], textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] as [number, number, number] },
+    columnStyles: {
+      0: { cellWidth: 52 },
+      2: { halign: 'right' as const },
+    },
+  }
+
+  autoTable(doc, {
+    startY: tableStartY,
+    head: [head],
+    body: leftBody,
+    margin: { left: sideMargin, right: pageWidth - sideMargin - halfWidth },
+    tableWidth: halfWidth,
+    ...sharedStyles,
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = left[hook.row.index]
+      if (!row) return
+      applyConsoleCellStyles(row.kind, row.level, hook.cell)
+    },
+  })
+
+  autoTable(doc, {
+    startY: tableStartY,
+    head: [head],
+    body: rightBody,
+    margin: { left: rightLeft, right: sideMargin },
+    tableWidth: halfWidth,
+    ...sharedStyles,
+    headStyles: { fillColor: [46, 125, 50], textColor: 255 },
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = right[hook.row.index]
+      if (!row) return
+      applyConsoleCellStyles(row.kind, row.level, hook.cell)
+    },
+  })
+
+  doc.save(filename ?? consoleFilename(layer1.tanggalSistem, filters.periode, 'pdf'))
+}
+
+function exportConsolePdfVertical(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  const head = headers(filters)
+  const flat = buildConsoleVerticalRows(layer1, layer2)
+  const body = flat.map((r) =>
+    consoleRowCells(r, filters, false, head.length).map(String),
+  )
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  doc.setFontSize(14)
+  doc.text('Laporan Neraca', 40, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  const meta = [
+    `Tanggal sistem ${formatDate(layer1.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+      (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
+    layer1.balanced
+      ? 'Neraca seimbang (A = K + M + laba)'
+      : `Neraca belum seimbang · Selisih ${formatRpParen(layer1.selisihNeraca)}`,
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+  let y = 52
+  for (const line of meta) {
+    doc.text(line, 40, y)
+    y += 12
+  }
+  doc.setTextColor(0)
+
+  autoTable(doc, {
+    startY: y + 6,
+    head: [head],
+    body,
+    styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    columnStyles: {
+      0: { cellWidth: 70 },
+      2: { halign: 'right' },
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right' },
+    },
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = flat[hook.row.index]
+      if (!row) return
+      applyConsoleCellStyles(row.kind, row.level, hook.cell)
+    },
+  })
+
+  doc.save(filename ?? consoleFilename(layer1.tanggalSistem, filters.periode, 'pdf'))
+}
+
+export function exportLaporanNeracaConsolePdf(
+  layer1: LaporanNeracaLayer1,
+  layer2: NeracaConsoleLayer2Payloads,
+  filters: NeracaExportFilters,
+  filename?: string,
+) {
+  if (filters.pembanding) {
+    exportConsolePdfVertical(layer1, layer2, filters, filename)
+  } else {
+    exportConsolePdfSideBySide(layer1, layer2, filters, filename)
+  }
+}
