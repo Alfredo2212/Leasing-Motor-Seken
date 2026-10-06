@@ -17,13 +17,14 @@ import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/id'
 import {
   getLaporanNeracaLayer1,
+  getLaporanNeracaLayer2,
   type LaporanNeracaLayer1,
   type LaporanNeracaRow,
   type NeracaSection,
 } from '../../api/laporanNeraca'
 import {
-  exportLaporanNeracaLayer1Excel,
-  exportLaporanNeracaLayer1Pdf,
+  exportLaporanNeracaConsoleExcel,
+  exportLaporanNeracaConsolePdf,
 } from '../../utils/laporanNeracaExport'
 import { useCoaWarna } from '../../hooks/useCoaWarna'
 import shared from './NominatifKredit.module.css'
@@ -259,6 +260,7 @@ export function LaporanNeracaPage() {
   const { colorFor, colorForRoot } = useCoaWarna()
   const [data, setData] = useState<LaporanNeracaLayer1 | null>(null)
   const [loading, setLoading] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [display, setDisplay] = useState<DisplayFilters | null>(null)
 
@@ -341,47 +343,63 @@ export function LaporanNeracaPage() {
     navigate(`/pelaporan/neraca/${section}?${qs.toString()}`)
   }
 
+  const runConsoleExport = async (format: 'excel' | 'pdf') => {
+    if (!data || !display) {
+      message.warning('Tidak ada data untuk diekspor')
+      return
+    }
+    if (exporting) return
+
+    setExporting(true)
+    try {
+      const query = {
+        periode: display.periode,
+        pembanding: display.pembanding ?? undefined,
+      }
+      const [aset, kewajiban, modal] = await Promise.all([
+        getLaporanNeracaLayer2('aset', query),
+        getLaporanNeracaLayer2('kewajiban', query),
+        getLaporanNeracaLayer2('modal', query),
+      ])
+
+      const filters = {
+        periode: display.periode,
+        pembanding: display.pembanding,
+        periodeLabel: periodLabel(display.periode),
+        pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
+      }
+      const layer2 = { aset, kewajiban, modal }
+
+      if (format === 'excel') {
+        exportLaporanNeracaConsoleExcel(data, layer2, filters)
+        message.success('Excel laporan neraca berhasil diunduh')
+      } else {
+        exportLaporanNeracaConsolePdf(data, layer2, filters)
+        message.success('PDF laporan neraca berhasil diunduh')
+      }
+    } catch (err) {
+      const fallback = format === 'excel' ? 'Gagal export Excel' : 'Gagal export PDF'
+      message.error(err instanceof Error ? err.message : fallback)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const exportMenu: MenuProps['items'] = [
     {
       key: 'excel',
       label: 'Export Excel',
+      disabled: exporting,
       onClick: () => {
-        if (!data || !display) {
-          message.warning('Tidak ada data untuk diekspor')
-          return
-        }
-        try {
-          exportLaporanNeracaLayer1Excel(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('Excel laporan neraca berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void runConsoleExport('excel')
       },
     },
     {
       key: 'pdf',
       label: 'Export PDF',
+      disabled: exporting,
       onClick: () => {
-        if (!data || !display) {
-          message.warning('Tidak ada data untuk diekspor')
-          return
-        }
-        try {
-          exportLaporanNeracaLayer1Pdf(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('PDF laporan neraca berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void runConsoleExport('pdf')
       },
     },
   ]
@@ -431,8 +449,8 @@ export function LaporanNeracaPage() {
             Klik judul seksi untuk melihat rincian akun.
           </p>
         </div>
-        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button type="primary" disabled={!data}>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data || exporting}>
+          <Button type="primary" disabled={!data || exporting} loading={exporting}>
             Export
           </Button>
         </Dropdown>
