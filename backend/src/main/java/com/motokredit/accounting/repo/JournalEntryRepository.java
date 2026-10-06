@@ -28,4 +28,6 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
 
   List<JournalEntry> findBySourceTypeAndSourceIdInOrderByIdAsc(
       String sourceType, Collection<Long> sourceIds);
+
+  boolean existsByEventTypeAndBusinessDate(String eventType, LocalDate businessDate);
 }

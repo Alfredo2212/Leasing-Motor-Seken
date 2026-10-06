@@ -24,6 +24,8 @@ public final class JournalEventTypes {
   public static final String AUTO_DEBET_POKOK = "AUTO_DEBET_POKOK";
   public static final String AUTO_DEBET_BUNGA = "AUTO_DEBET_BUNGA";
   public static final String AUTO_DEBET_DENDA = "AUTO_DEBET_DENDA";
+  /** SOD 1 Jan — penutupan laba/rugi ke COA Tahun Lalu (idempotent per business_date). */
+  public static final String SOD_LABA_RUGI_TUTUP = "SOD_LABA_RUGI_TUTUP";
 
   public static final String SRC_TRANSAKSI_DEPOSIT = "TRANSAKSI_DEPOSIT";
   public static final String SRC_TRANSAKSI_WITHDRAWAL = "TRANSAKSI_WITHDRAWAL";
@@ -38,6 +40,7 @@ public final class JournalEventTypes {
   public static final String SRC_LOAN_FEE_AMORT_STEP = "LOAN_FEE_AMORT_STEP";
   public static final String SRC_EOD_PPKA = "EOD_PPKA";
   public static final String SRC_AUTO_DEBET = "AUTO_DEBET";
+  public static final String SRC_SOD_LABA_RUGI = "SOD_LABA_RUGI";
 
   private JournalEventTypes() {}
 }

@@ -75,7 +75,7 @@ export function EodPage() {
       if (result.status === 'SUCCESS') {
         message.success(result.message)
       } else {
-        // Prefer errorMessage agar teks gate BE (mis. Laba/Rugi Tahun Lalu) tampil exact.
+        // Prefer errorMessage agar teks error BE (gate COA, neraca, dll.) tampil exact.
         message.error(result.errorMessage || result.message || 'EOD gagal')
       }
       await load()

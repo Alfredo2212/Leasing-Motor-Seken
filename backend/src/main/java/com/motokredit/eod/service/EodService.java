@@ -8,11 +8,9 @@ import com.motokredit.eod.domain.EodRun;
 import com.motokredit.eod.repo.EodRunRepository;
 import com.motokredit.eod.web.dto.EodMutationResponse;
 import com.motokredit.eod.web.dto.EodStatusResponse;
-import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.parameter.service.ParameterService;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Month;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -26,6 +24,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Cascade libur: setelah EOD sukses, jika tanggal sistem berikutnya libur → SOD + EOD otomatis
  * sampai hari kerja (CLOSED). Tiap hari di-commit terpisah (tanpa rollback hari sebelumnya).
+ *
+ * <p>SOD 1 Jan: penutupan laba/rugi ke Tahun Lalu dijalankan sebelum hari dibuka (manual maupun
+ * cascade).
  */
 @Service
 public class EodService {
@@ -40,7 +41,7 @@ public class EodService {
   private final EodFailureRecorder failureRecorder;
   private final NeracaService neracaService;
   private final ParameterService parameterService;
-  private final CoaService coaService;
+  private final LabaRugiPenutupanService labaRugiPenutupanService;
   private final TransactionTemplate requiresNewTx;
 
   public EodService(
@@ -54,7 +55,7 @@ public class EodService {
       EodFailureRecorder failureRecorder,
       NeracaService neracaService,
       ParameterService parameterService,
-      CoaService coaService,
+      LabaRugiPenutupanService labaRugiPenutupanService,
       PlatformTransactionManager transactionManager) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
@@ -66,7 +67,7 @@ public class EodService {
     this.failureRecorder = failureRecorder;
     this.neracaService = neracaService;
     this.parameterService = parameterService;
-    this.coaService = coaService;
+    this.labaRugiPenutupanService = labaRugiPenutupanService;
     this.requiresNewTx = new TransactionTemplate(transactionManager);
     this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
@@ -91,7 +92,7 @@ public class EodService {
     return new EodStatusResponse(day.tanggalSistem(), day.dayStatus(), last, neraca);
   }
 
-  /** Start of Day — buka hari operasional (CLOSED → OPEN). */
+  /** Start of Day — penutupan laba/rugi (jika 1 Jan) lalu buka hari (CLOSED → OPEN). */
   @Transactional
   public EodMutationResponse startOfDay(UserAccount user) {
     LocalDate before = systemDateService.current();
@@ -99,6 +100,8 @@ public class EodService {
       throw new ApiException(
           HttpStatus.CONFLICT, "Hari sudah dibuka. Start of Day tidak perlu diulang.");
     }
+    Long userId = user != null ? user.getId() : null;
+    labaRugiPenutupanService.runIfJanuaryFirst(before, userId);
     LocalDate opened = systemDateService.openDay();
     return new EodMutationResponse(
         "Start of Day sukses. Hari operasional "
@@ -169,10 +172,27 @@ public class EodService {
       return failedResponse(last);
     }
 
-    // Cascade: selama tanggal sistem (CLOSED) adalah libur → SOD lalu EOD penuh lagi.
+    // Cascade: selama tanggal sistem (CLOSED) adalah libur → SOD (incl. pour 1 Jan) lalu EOD.
     while (parameterService.isLibur(systemDateService.current())) {
       LocalDate holiday = systemDateService.current();
-      systemDateService.openDay();
+      try {
+        requiresNewTx.execute(
+            status -> {
+              labaRugiPenutupanService.runIfJanuaryFirst(holiday, userId);
+              systemDateService.openDay();
+              return null;
+            });
+      } catch (ApiException ex) {
+        // Pour/SOD gagal → hari tetap CLOSED; tampilkan sebagai kegagalan cascade.
+        return new EodMutationResponse(
+            "EOD cascade gagal saat Start of Day " + holiday + ". " + ex.getMessage(),
+            EodRun.STATUS_FAILED,
+            holiday,
+            holiday,
+            null,
+            ex.getMessage(),
+            null);
+      }
       last = runOneDayInNewTx(holiday, userId);
       if (!last.success()) {
         return failedResponse(last);
@@ -209,12 +229,6 @@ public class EodService {
     return requiresNewTx.execute(
         status -> {
           try {
-            // Gate tahun fiskal kalender: 31 Des wajib punya COA Laba/Rugi Tahun Lalu (aktif).
-            // Early fail — sebelum langkah berat; tanggal tidak maju (path FAILED sama seperti gate lain).
-            if (d.getMonth() == Month.DECEMBER && d.getDayOfMonth() == 31) {
-              coaService.requireAktifCoaLabaRugiTahunLalu();
-            }
-
             // (1) AUTO DEBET — 4B.2
             AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
             // (2) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2

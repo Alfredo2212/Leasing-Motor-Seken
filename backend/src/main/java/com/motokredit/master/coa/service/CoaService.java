@@ -307,15 +307,31 @@ public class CoaService {
   }
 
   /**
-   * Gate EOD 31 Des: wajib ada satu leaf aktif bertanda Laba / Rugi Tahun Lalu.
-   * Pesan user-facing harus exact (dipakai toast EOD).
+   * Gate SOD 1 Jan: wajib ada satu leaf aktif bertanda Laba / Rugi Tahun Lalu.
+   * Pesan user-facing harus exact (dipakai toast SOD).
    */
   @Transactional(readOnly = true)
-  public void requireAktifCoaLabaRugiTahunLalu() {
-    if (!repository.existsByCoaLabaRugiTahunLaluTrueAndAktifTrue()) {
+  public ChartOfAccount requireAktifCoaLabaRugiTahunLalu() {
+    return repository
+        .findFirstByCoaLabaRugiTahunLaluTrueAndAktifTrue()
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.BAD_REQUEST, "Laba / Rugi Tahun Lalu belum di set di COA"));
+  }
+
+  /**
+   * Leaf level 5 untuk jurnal sistem (mis. penutupan laba/rugi) — boleh nonaktif selama masih
+   * punya saldo GL.
+   */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireLeafAllowInactive(Long coaId, String label) {
+    ChartOfAccount coa = requireCoa(coaId);
+    if (coa.getLevel() != LEVEL_LEAF) {
       throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Laba / Rugi Tahun Lalu belum di set di COA");
+          HttpStatus.BAD_REQUEST, "COA " + label + " harus leaf level 5.");
     }
+    return coa;
   }
 
   /** Validasi induk L4 aktif — sisi bank mapping transfer Master Transaksi (legacy). */

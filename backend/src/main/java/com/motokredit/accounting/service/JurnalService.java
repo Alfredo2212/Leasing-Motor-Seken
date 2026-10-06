@@ -219,6 +219,38 @@ public class JurnalService {
       Long loanContractId,
       Long eodRunId,
       Long createdByUserId) {
+    return postMulti(
+        businessDate,
+        eventType,
+        keteranganSistem,
+        keteranganTeller,
+        lines,
+        sourceType,
+        sourceId,
+        loanContractId,
+        eodRunId,
+        createdByUserId,
+        false);
+  }
+
+  /**
+   * Sama {@link #postMulti} dengan opsi leaf nonaktif (jurnal sistem penutupan laba/rugi).
+   *
+   * @param allowInactiveLeaf jika true, COA leaf boleh nonaktif (tetap harus level 5)
+   */
+  @Transactional
+  public JournalEntry postMulti(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganTeller,
+      List<MultiLineSpec> lines,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId,
+      Long createdByUserId,
+      boolean allowInactiveLeaf) {
     if (lines == null || lines.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MULTI_EMPTY);
     }
@@ -273,7 +305,10 @@ public class JurnalService {
     for (MultiLineSpec spec : lines) {
       String side = normalizeSide(spec.side());
       BigDecimal amt = normalizePositive(spec.nominal());
-      ChartOfAccount coa = coaService.requireLeaf(spec.coaId(), "COA");
+      ChartOfAccount coa =
+          allowInactiveLeaf
+              ? coaService.requireLeafAllowInactive(spec.coaId(), "COA")
+              : coaService.requireLeaf(spec.coaId(), "COA");
 
       JournalLine line = new JournalLine();
       line.setJournalEntryId(saved.getId());
