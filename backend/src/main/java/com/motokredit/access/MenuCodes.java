@@ -63,6 +63,12 @@ public final class MenuCodes {
   /** Pembukuan / Rincian ABA (Tabungan v1). */
   public static final String PEMBUKUAN_RINCIAN_ABA = "PEMBUKUAN_RINCIAN_ABA";
 
+  /** Pembukuan / Transaksi Inventaris. */
+  public static final String PEMBUKUAN_INVENTARIS = "PEMBUKUAN_INVENTARIS";
+
+  /** Pembukuan / Transaksi BDD. */
+  public static final String PEMBUKUAN_BDD = "PEMBUKUAN_BDD";
+
   /** @deprecated diganti LAPORAN_* / EOD — masih dibaca untuk migrasi. */
   @Deprecated
   public static final String PEMBUKUAN_COA = "PEMBUKUAN_COA";
@@ -141,6 +147,8 @@ public final class MenuCodes {
       LAPORAN_LABA_RUGI,
       EOD,
       PEMBUKUAN_RINCIAN_ABA,
+      PEMBUKUAN_INVENTARIS,
+      PEMBUKUAN_BDD,
       AUDIT_LOG_INTERFACE,
       AUDIT_LOG_DATABASE,
       AUDIT_LOG_BACKEND,

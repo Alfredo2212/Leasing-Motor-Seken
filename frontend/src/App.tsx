@@ -7,6 +7,8 @@ import { SessionGuards } from './auth/SessionGuards'
 import { AppShell } from './layout/AppShell'
 import { CoaPage } from './pages/CoaPage'
 import { CoaWarnaPage } from './pages/master/CoaWarnaPage'
+import { MasterPembukuanInventarisPage } from './pages/master/MasterPembukuanInventarisPage'
+import { MasterPembukuanBddPage } from './pages/master/MasterPembukuanBddPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
@@ -77,6 +79,7 @@ import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
+import { PembukuanComingSoonPage } from './pages/pembukuan/PembukuanComingSoonPage'
 
 /** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
 function RedirectTellerToTransaksi() {
@@ -229,6 +232,8 @@ function App() {
                 <Route index element={<Navigate to="coa" replace />} />
                 <Route path="coa" element={<CoaPage />} />
                 <Route path="warna-coa" element={<CoaWarnaPage />} />
+                <Route path="inventaris" element={<MasterPembukuanInventarisPage />} />
+                <Route path="bdd" element={<MasterPembukuanBddPage />} />
               </Route>
               <Route
                 path="/master/transaksi"
@@ -292,6 +297,22 @@ function App() {
                 element={
                   <RequireMenu>
                     <RincianAbaPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pembukuan/inventaris"
+                element={
+                  <RequireMenu>
+                    <PembukuanComingSoonPage title="Inventaris" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pembukuan/bdd"
+                element={
+                  <RequireMenu>
+                    <PembukuanComingSoonPage title="BDD" />
                   </RequireMenu>
                 }
               />

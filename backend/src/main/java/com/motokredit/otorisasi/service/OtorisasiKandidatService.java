@@ -105,7 +105,7 @@ public class OtorisasiKandidatService {
     if (!LimitJenisCodes.isValid(key) || LimitJenisCodes.REVERSAL.equals(key)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "Parameter limitJenis wajib salah satu: SETORAN, PENARIKAN, PEMINDAHBUKUAN, PENDAPATAN, BIAYA, KAS_KASANAH, LEDGER.");
+          "Parameter limitJenis wajib salah satu: SETORAN, PENARIKAN, PEMINDAHBUKUAN, PENDAPATAN, BIAYA, KAS_KASANAH, LEDGER, INVENTARIS, BDD.");
     }
     return key;
   }

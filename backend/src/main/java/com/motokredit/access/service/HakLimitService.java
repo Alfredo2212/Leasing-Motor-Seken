@@ -53,7 +53,10 @@ public class HakLimitService {
     return limitsRepository
         .findById(userId)
         .map(this::toDto)
-        .orElseGet(() -> new UserLimitsDto(null, null, null, null, null, null, null, null));
+        .orElseGet(
+            () ->
+                new UserLimitsDto(
+                    null, null, null, null, null, null, null, null, null, null));
   }
 
   @Transactional(readOnly = true)
@@ -69,6 +72,8 @@ public class HakLimitService {
       case LimitJenisCodes.KAS_KASANAH -> lim.limitKasKasanah();
       case LimitJenisCodes.LEDGER -> lim.limitLedger();
       case LimitJenisCodes.REVERSAL -> lim.limitReversal();
+      case LimitJenisCodes.INVENTARIS -> lim.limitInventaris();
+      case LimitJenisCodes.BDD -> lim.limitBdd();
       default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis limit tidak dikenal: " + limitJenis);
     };
   }
@@ -124,7 +129,7 @@ public class HakLimitService {
   public UserLimitsDto upsertLimits(Long userId, UserLimitsDto limits) {
     UserLimitsDto src =
         limits == null
-            ? new UserLimitsDto(null, null, null, null, null, null, null, null)
+            ? new UserLimitsDto(null, null, null, null, null, null, null, null, null, null)
             : limits;
     validateNonNegative(src.limitSetoran(), "Limit setoran");
     validateNonNegative(src.limitPenarikan(), "Limit penarikan");
@@ -134,6 +139,8 @@ public class HakLimitService {
     validateNonNegative(src.limitKasKasanah(), "Limit Kas Kasanah");
     validateNonNegative(src.limitLedger(), "Limit Ledger");
     validateNonNegative(src.limitReversal(), "Limit reversal");
+    validateNonNegative(src.limitInventaris(), "Limit inventaris");
+    validateNonNegative(src.limitBdd(), "Limit BDD");
 
     UserLimits row = limitsRepository.findById(userId).orElseGet(() -> new UserLimits(userId));
     row.setLimitSetoran(src.limitSetoran());
@@ -144,6 +151,8 @@ public class HakLimitService {
     row.setLimitKasKasanah(src.limitKasKasanah());
     row.setLimitLedger(src.limitLedger());
     row.setLimitReversal(src.limitReversal());
+    row.setLimitInventaris(src.limitInventaris());
+    row.setLimitBdd(src.limitBdd());
     row.touchUpdatedAt();
     return toDto(limitsRepository.save(row));
   }
@@ -163,6 +172,8 @@ public class HakLimitService {
         row.getLimitBiaya(),
         row.getLimitKasKasanah(),
         row.getLimitLedger(),
-        row.getLimitReversal());
+        row.getLimitReversal(),
+        row.getLimitInventaris(),
+        row.getLimitBdd());
   }
 }

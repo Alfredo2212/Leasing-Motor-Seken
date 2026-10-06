@@ -160,6 +160,12 @@ function buildPrimaryMenu(
   if (can('PEMBUKUAN_RINCIAN_ABA')) {
     pembukuanChildren.push({ key: '/pembukuan/rincian-aba', label: 'Rincian ABA' })
   }
+  if (can('PEMBUKUAN_INVENTARIS')) {
+    pembukuanChildren.push({ key: '/pembukuan/inventaris', label: 'Inventaris' })
+  }
+  if (can('PEMBUKUAN_BDD')) {
+    pembukuanChildren.push({ key: '/pembukuan/bdd', label: 'BDD' })
+  }
 
   const pelaporanChildren: MenuItem[] = []
   if (can('LAPORAN_JURNAL')) {
@@ -472,6 +478,12 @@ function AppShellInner() {
     if (path.startsWith('/pembukuan/rincian-aba')) {
       return '/pembukuan/rincian-aba'
     }
+    if (path.startsWith('/pembukuan/inventaris')) {
+      return '/pembukuan/inventaris'
+    }
+    if (path.startsWith('/pembukuan/bdd')) {
+      return '/pembukuan/bdd'
+    }
     if (path.startsWith('/audit/interface')) {
       return '/audit/interface'
     }
@@ -491,6 +503,8 @@ function AppShellInner() {
     if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
     if (location.pathname.startsWith('/otorisasi')) return ['otorisasi']
     if (location.pathname.startsWith('/pembukuan/rincian-aba')) return ['pembukuan']
+    if (location.pathname.startsWith('/pembukuan/inventaris')) return ['pembukuan']
+    if (location.pathname.startsWith('/pembukuan/bdd')) return ['pembukuan']
     if (location.pathname.startsWith('/pelaporan')) return ['pelaporan']
     if (location.pathname.startsWith('/audit')) return ['audit']
     return [] as string[]

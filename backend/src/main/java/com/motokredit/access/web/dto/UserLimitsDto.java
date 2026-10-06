@@ -11,4 +11,6 @@ public record UserLimitsDto(
     BigDecimal limitBiaya,
     BigDecimal limitKasKasanah,
     BigDecimal limitLedger,
-    BigDecimal limitReversal) {}
+    BigDecimal limitReversal,
+    BigDecimal limitInventaris,
+    BigDecimal limitBdd) {}

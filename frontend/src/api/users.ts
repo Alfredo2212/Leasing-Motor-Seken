@@ -12,6 +12,8 @@ export type UserLimits = {
   limitKasKasanah: number | null
   limitLedger: number | null
   limitReversal: number | null
+  limitInventaris: number | null
+  limitBdd: number | null
 }
 
 export type UserDetail = {

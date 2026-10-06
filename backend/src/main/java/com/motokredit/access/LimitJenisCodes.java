@@ -11,6 +11,8 @@ public final class LimitJenisCodes {
   public static final String KAS_KASANAH = "KAS_KASANAH";
   public static final String LEDGER = "LEDGER";
   public static final String REVERSAL = "REVERSAL";
+  public static final String INVENTARIS = "INVENTARIS";
+  public static final String BDD = "BDD";
 
   private LimitJenisCodes() {}
 
@@ -22,6 +24,8 @@ public final class LimitJenisCodes {
         || BIAYA.equals(code)
         || KAS_KASANAH.equals(code)
         || LEDGER.equals(code)
-        || REVERSAL.equals(code);
+        || REVERSAL.equals(code)
+        || INVENTARIS.equals(code)
+        || BDD.equals(code);
   }
 }

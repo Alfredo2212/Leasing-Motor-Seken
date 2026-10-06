@@ -41,6 +41,8 @@ export function UserLimitPage() {
           limitKasKasanah: detail.limits?.limitKasKasanah ?? null,
           limitLedger: detail.limits?.limitLedger ?? null,
           limitReversal: detail.limits?.limitReversal ?? null,
+          limitInventaris: detail.limits?.limitInventaris ?? null,
+          limitBdd: detail.limits?.limitBdd ?? null,
         })
       } catch (err) {
         if (!cancelled) {
@@ -71,6 +73,8 @@ export function UserLimitPage() {
         limitKasKasanah: values.limitKasKasanah ?? null,
         limitLedger: values.limitLedger ?? null,
         limitReversal: values.limitReversal ?? null,
+        limitInventaris: values.limitInventaris ?? null,
+        limitBdd: values.limitBdd ?? null,
       }
       const result = await updateUserLimits(editing.id, payload)
       message.success(result.message)
@@ -84,6 +88,8 @@ export function UserLimitPage() {
         limitKasKasanah: result.user.limits?.limitKasKasanah ?? null,
         limitLedger: result.user.limits?.limitLedger ?? null,
         limitReversal: result.user.limits?.limitReversal ?? null,
+        limitInventaris: result.user.limits?.limitInventaris ?? null,
+        limitBdd: result.user.limits?.limitBdd ?? null,
       })
       if (me?.id === editing.id) {
         await refresh()
@@ -141,6 +147,12 @@ export function UserLimitPage() {
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
           <Form.Item name="limitReversal" label="Limit Reversal">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitInventaris" label="Limit Transaksi Inventaris">
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
+          </Form.Item>
+          <Form.Item name="limitBdd" label="Limit Transaksi BDD">
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Kosong = null" />
           </Form.Item>
           <div style={{ display: 'flex', gap: 8 }}>

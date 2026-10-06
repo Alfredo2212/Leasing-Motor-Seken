@@ -244,7 +244,9 @@ public class UserAdminController {
             request == null ? null : request.limitBiaya(),
             request == null ? null : request.limitKasKasanah(),
             request == null ? null : request.limitLedger(),
-            request == null ? null : request.limitReversal());
+            request == null ? null : request.limitReversal(),
+            request == null ? null : request.limitInventaris(),
+            request == null ? null : request.limitBdd());
     UserDetailResponse updated = userAdminService.updateLimits(id, limits);
     return ResponseEntity.ok(new UserMutationResponse("Limit user berhasil diperbarui", updated));
   }

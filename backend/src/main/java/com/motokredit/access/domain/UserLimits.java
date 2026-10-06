@@ -39,6 +39,12 @@ public class UserLimits {
   @Column(name = "limit_reversal", precision = 18, scale = 2)
   private BigDecimal limitReversal;
 
+  @Column(name = "limit_inventaris", precision = 18, scale = 2)
+  private BigDecimal limitInventaris;
+
+  @Column(name = "limit_bdd", precision = 18, scale = 2)
+  private BigDecimal limitBdd;
+
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
 
@@ -114,6 +120,22 @@ public class UserLimits {
 
   public void setLimitReversal(BigDecimal limitReversal) {
     this.limitReversal = limitReversal;
+  }
+
+  public BigDecimal getLimitInventaris() {
+    return limitInventaris;
+  }
+
+  public void setLimitInventaris(BigDecimal limitInventaris) {
+    this.limitInventaris = limitInventaris;
+  }
+
+  public BigDecimal getLimitBdd() {
+    return limitBdd;
+  }
+
+  public void setLimitBdd(BigDecimal limitBdd) {
+    this.limitBdd = limitBdd;
   }
 
   public Instant getUpdatedAt() {

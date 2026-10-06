@@ -37,6 +37,8 @@ export type MenuCode =
   | 'LAPORAN_LABA_RUGI'
   | 'EOD'
   | 'PEMBUKUAN_RINCIAN_ABA'
+  | 'PEMBUKUAN_INVENTARIS'
+  | 'PEMBUKUAN_BDD'
   | 'AUDIT_LOG_INTERFACE'
   | 'AUDIT_LOG_DATABASE'
   | 'AUDIT_LOG_BACKEND'
@@ -147,6 +149,16 @@ export const MENU_CATALOG: MenuDef[] = [
     code: 'PEMBUKUAN_RINCIAN_ABA',
     path: '/pembukuan/rincian-aba',
     label: 'Pembukuan / Rincian ABA',
+  },
+  {
+    code: 'PEMBUKUAN_INVENTARIS',
+    path: '/pembukuan/inventaris',
+    label: 'Pembukuan / Inventaris',
+  },
+  {
+    code: 'PEMBUKUAN_BDD',
+    path: '/pembukuan/bdd',
+    label: 'Pembukuan / BDD',
   },
   {
     code: 'AUDIT_LOG_INTERFACE',
@@ -357,6 +369,12 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   // Alias path lama Pembukuan / Collection → Pelaporan / EOD
   if (pathname === '/pembukuan/rincian-aba' || pathname.startsWith('/pembukuan/rincian-aba/')) {
     return 'PEMBUKUAN_RINCIAN_ABA'
+  }
+  if (pathname === '/pembukuan/inventaris' || pathname.startsWith('/pembukuan/inventaris/')) {
+    return 'PEMBUKUAN_INVENTARIS'
+  }
+  if (pathname === '/pembukuan/bdd' || pathname.startsWith('/pembukuan/bdd/')) {
+    return 'PEMBUKUAN_BDD'
   }
   if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {
     return 'MASTER_PEMBUKUAN'
