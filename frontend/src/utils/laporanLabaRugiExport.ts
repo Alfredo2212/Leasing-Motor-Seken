@@ -387,7 +387,7 @@ export function exportLaporanLabaRugiLayer2Pdf(
   ]
   let y = 52
   for (const line of metaLines) {
-    doc.text(line, y)
+    doc.text(line, 40, y)
     y += 12
   }
   doc.setTextColor(0)
