@@ -143,6 +143,7 @@ export function TransaksiInventarisPage() {
     coaPair1DebetId: values.coaPair1DebetId,
     coaPair1KreditId: values.coaPair1KreditId,
     coaPair2DebetId: values.coaPair2DebetId,
+    coaPair2KreditId: values.coaPair2KreditId,
   })
 
   const resetFormAfterSuccess = () => {

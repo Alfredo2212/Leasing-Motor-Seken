@@ -57,8 +57,7 @@ public class AmorFlatTransaksiSupport {
 
   /**
    * Bangun preview jadwal + validasi master/COA. Tidak menulis DB.
-   *
-   * @return preview; Pair 2 Kredit selalu = Pair 1 Debet
+   * Pair 2 Debet & Kredit = leaf bebas (user pick).
    */
   @Transactional(readOnly = true)
   public AmorFlatPreviewResponse preview(
@@ -69,7 +68,8 @@ public class AmorFlatTransaksiSupport {
       String amorMulaiRaw,
       Long coaPair1DebetId,
       Long coaPair1KreditId,
-      Long coaPair2DebetId) {
+      Long coaPair2DebetId,
+      Long coaPair2KreditId) {
     AmorValidatedPlan plan =
         validateAndPlan(
             masterJenis,
@@ -79,7 +79,8 @@ public class AmorFlatTransaksiSupport {
             amorMulaiRaw,
             coaPair1DebetId,
             coaPair1KreditId,
-            coaPair2DebetId);
+            coaPair2DebetId,
+            coaPair2KreditId);
     BigDecimal total = AmorFlatScheduleGenerator.sumNominal(plan.jadwal());
     List<AmorFlatPreviewRow> jadwal =
         plan.jadwal().stream()
@@ -101,8 +102,8 @@ public class AmorFlatTransaksiSupport {
   }
 
   /**
-   * Validasi master/COA + bangun jadwal flat. Tidak menulis DB. Pair 2 Kredit = Pair 1 Debet.
-   * {@code tanggalSet} = tanggal bisnis sistem saat dipanggil.
+   * Validasi master/COA + bangun jadwal flat. Tidak menulis DB.
+   * Pair 2 Debet & Kredit = leaf bebas. {@code tanggalSet} = tanggal bisnis sistem saat dipanggil.
    */
   @Transactional(readOnly = true)
   public AmorValidatedPlan validateAndPlan(
@@ -113,7 +114,8 @@ public class AmorFlatTransaksiSupport {
       String amorMulaiRaw,
       Long coaPair1DebetId,
       Long coaPair1KreditId,
-      Long coaPair2DebetId) {
+      Long coaPair2DebetId,
+      Long coaPair2KreditId) {
     String keterangan = requireKeterangan(keteranganRaw);
     BigDecimal nominal = requireIntegerRupiah(nominalRaw);
     int jangka = requireJangka(jangkaWaktuBulan);
@@ -126,8 +128,13 @@ public class AmorFlatTransaksiSupport {
         coaService.requireLeafForTransaksi(coaPair1KreditId, "Pair 1 Kredit");
     ChartOfAccount pair2Debet =
         coaService.requireLeafForTransaksi(coaPair2DebetId, "Pair 2 Debet");
+    ChartOfAccount pair2Kredit =
+        coaService.requireLeafForTransaksi(coaPair2KreditId, "Pair 2 Kredit");
     if (Objects.equals(pair1Debet.getId(), pair1Kredit.getId())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Pair 1 Debet dan Kredit tidak boleh sama.");
+    }
+    if (Objects.equals(pair2Debet.getId(), pair2Kredit.getId())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Pair 2 Debet dan Kredit tidak boleh sama.");
     }
 
     LocalDate tanggalSet = systemDateService.current();
@@ -142,7 +149,7 @@ public class AmorFlatTransaksiSupport {
         pair1Debet.getId(),
         pair1Kredit.getId(),
         pair2Debet.getId(),
-        pair1Debet.getId(),
+        pair2Kredit.getId(),
         tanggalSet,
         lines);
   }

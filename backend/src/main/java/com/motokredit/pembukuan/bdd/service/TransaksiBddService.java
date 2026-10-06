@@ -132,7 +132,8 @@ public class TransaksiBddService {
         request.amorMulai(),
         request.coaPair1DebetId(),
         request.coaPair1KreditId(),
-        request.coaPair2DebetId());
+        request.coaPair2DebetId(),
+        request.coaPair2KreditId());
   }
 
   @Transactional
@@ -149,7 +150,8 @@ public class TransaksiBddService {
             request.amorMulai(),
             request.coaPair1DebetId(),
             request.coaPair1KreditId(),
-            request.coaPair2DebetId());
+            request.coaPair2DebetId(),
+            request.coaPair2KreditId());
     gateSaldoPair1(teller.getId(), plan);
 
     if (!needsOtorisasi(teller.getId(), plan.nominal())) {
@@ -209,7 +211,8 @@ public class TransaksiBddService {
             stringVal(payload, "amorMulai"),
             longVal(payload, "coaPair1DebetId"),
             longVal(payload, "coaPair1KreditId"),
-            longVal(payload, "coaPair2DebetId"));
+            longVal(payload, "coaPair2DebetId"),
+            longVal(payload, "coaPair2KreditId"));
     gateSaldoPair1(req.getUserPengajuId(), plan);
     return activatePosted(req.getUserPengajuId(), plan, req.getId());
   }
@@ -230,7 +233,8 @@ public class TransaksiBddService {
             stringVal(payload, "amorMulai"),
             longVal(payload, "coaPair1DebetId"),
             longVal(payload, "coaPair1KreditId"),
-            longVal(payload, "coaPair2DebetId"));
+            longVal(payload, "coaPair2DebetId"),
+            longVal(payload, "coaPair2KreditId"));
     return new ArrayList<>(
         jurnalPreviewHelper.fromPair(
             plan.coaPair1DebetId(),

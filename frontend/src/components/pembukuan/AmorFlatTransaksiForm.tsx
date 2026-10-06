@@ -20,6 +20,7 @@ export type AmorFlatFormValues = {
   coaPair1DebetId: number
   coaPair1KreditId: number
   coaPair2DebetId: number
+  coaPair2KreditId: number
 }
 
 const AMOR_MULAI_OPTIONS = [
@@ -62,16 +63,8 @@ export function AmorFlatTransaksiForm({
   onPreview,
   onSubmit,
 }: Props) {
-  const pair1DebetId = Form.useWatch('coaPair1DebetId', form)
-
   const pair1DebetSelect = useMemo(() => toOptions(pair1DebetOptions), [pair1DebetOptions])
   const leafSelect = useMemo(() => toOptions(leafOptions), [leafOptions])
-
-  const pair2KreditLabel = useMemo(() => {
-    if (pair1DebetId == null) return null
-    const hit = pair1DebetOptions.find((n) => n.id === pair1DebetId)
-    return hit ? `${hit.kode} — ${hit.nama}` : `COA #${pair1DebetId}`
-  }, [pair1DebetId, pair1DebetOptions])
 
   const formDisabled = masterIncomplete
 
@@ -214,13 +207,18 @@ export function AmorFlatTransaksiForm({
         </Form.Item>
 
         <Form.Item
+          name="coaPair2KreditId"
           label="Pair 2 Kredit"
-          extra="Terkunci = Pair 1 Debet (tidak bisa diubah)."
+          rules={[{ required: true, message: 'Pair 2 Kredit wajib dipilih' }]}
+          extra="Leaf bebas."
         >
-          <Input
-            disabled
-            value={pair2KreditLabel ?? ''}
-            placeholder="Otomatis mengikuti Pair 1 Debet"
+          <LongLabelSelect
+            showSearch
+            optionFilterProp="label"
+            options={leafSelect}
+            placeholder={optionsLoading ? 'Memuat…' : 'Pilih COA leaf'}
+            loading={optionsLoading}
+            disabled={formDisabled || leafSelect.length === 0}
           />
         </Form.Item>
 

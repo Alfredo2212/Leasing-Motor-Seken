@@ -166,7 +166,7 @@ export function AmorFlatPreviewModal({
                     </div>
                   </div>
                   <div>
-                    <span className={styles.fieldLabel}>Pair 2 Kredit (terkunci)</span>
+                    <span className={styles.fieldLabel}>Pair 2 Kredit</span>
                     <div className={styles.fieldValue}>
                       {coaLabel(coaLabels, data.coaPair2KreditId)}
                     </div>

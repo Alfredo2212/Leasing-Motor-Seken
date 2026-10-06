@@ -35,6 +35,7 @@ export type InventarisPreviewRequest = {
   coaPair1DebetId: number
   coaPair1KreditId: number
   coaPair2DebetId: number
+  coaPair2KreditId: number
 }
 
 export type BddPreviewRequest = {
@@ -45,6 +46,7 @@ export type BddPreviewRequest = {
   coaPair1DebetId: number
   coaPair1KreditId: number
   coaPair2DebetId: number
+  coaPair2KreditId: number
 }
 
 export type { CoaNode }

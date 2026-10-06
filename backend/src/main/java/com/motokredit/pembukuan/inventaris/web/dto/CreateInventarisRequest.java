@@ -27,6 +27,7 @@ public record CreateInventarisRequest(
     @NotNull(message = "COA Pair 1 Debet wajib dipilih") Long coaPair1DebetId,
     @NotNull(message = "COA Pair 1 Kredit wajib dipilih") Long coaPair1KreditId,
     @NotNull(message = "COA Pair 2 Debet wajib dipilih") Long coaPair2DebetId,
+    @NotNull(message = "COA Pair 2 Kredit wajib dipilih") Long coaPair2KreditId,
     Long assigneeUserId,
     String jalur,
     String password) {}
