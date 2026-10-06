@@ -5,6 +5,20 @@ import styles from '../JadwalNotebookPreview.module.css'
 
 const { Title, Text } = Typography
 
+/** Baris jadwal — field status/posted opsional untuk mode live (laporan). */
+export type AmorScheduleRow = AmorFlatPreviewRow & {
+  status?: string | null
+  postedAt?: string | null
+  journalEntryId?: number | null
+}
+
+export type AmorScheduleData = Omit<AmorFlatPreviewResponse, 'jadwal'> & {
+  jadwal: AmorScheduleRow[]
+  bulanKe?: number
+  sudahDiamor?: number
+  sisa?: number
+}
+
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(n)) return '—'
   return `Rp ${Number(n).toLocaleString('id-ID')}`
@@ -17,6 +31,19 @@ function formatDate(iso: string | null | undefined): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleDateString('id-ID')
+}
+
+function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
 function labelAmorMulai(code: string | null | undefined): string {
@@ -35,15 +62,29 @@ function labelModeAmor(code: string | null | undefined): string {
   return code && code.trim() !== '' ? code : 'Amor flat'
 }
 
+function lineStatusTag(status: string | null | undefined) {
+  const s = (status ?? '').toUpperCase()
+  if (s === 'POSTED') return <Tag color="success">POSTED</Tag>
+  if (s === 'PENDING') return <Tag color="default">PENDING</Tag>
+  return status ? <Tag>{status}</Tag> : <Tag>—</Tag>
+}
+
 type CoaLabelMap = Map<number, string>
 
 type Props = {
   open: boolean
   title: string
   loading?: boolean
-  data: AmorFlatPreviewResponse | null
+  data: AmorScheduleData | null
   coaLabels?: CoaLabelMap
   keterangan?: string | null
+  /**
+   * `preview` (default): watermark PREVIEW + copy estimasi (form transaksi).
+   * `live`: jadwal tersimpan Pair 2 EOD — tanpa watermark.
+   */
+  mode?: 'preview' | 'live'
+  /** Override eksplisit; jika diisi mengalahkan `mode`. */
+  showPreviewWatermark?: boolean
   onClose: () => void
 }
 
@@ -53,7 +94,7 @@ function coaLabel(map: CoaLabelMap | undefined, id: number | null | undefined): 
 }
 
 /**
- * Preview jadwal amortisasi flat Inventaris/BDD — watermark PREVIEW (reuse JadwalNotebook CSS).
+ * Preview / live jadwal amortisasi flat Inventaris/BDD — reuse JadwalNotebook CSS.
  */
 export function AmorFlatPreviewModal({
   open,
@@ -62,9 +103,20 @@ export function AmorFlatPreviewModal({
   data,
   coaLabels,
   keterangan,
+  mode = 'preview',
+  showPreviewWatermark,
   onClose,
 }: Props) {
-  const columns: ColumnsType<AmorFlatPreviewRow> = [
+  const isPreview =
+    showPreviewWatermark !== undefined ? showPreviewWatermark : mode === 'preview'
+  const isLive = !isPreview
+
+  const hasLineStatus = Boolean(data?.jadwal.some((r) => r.status != null && r.status !== ''))
+  const hasPostedMeta = Boolean(
+    data?.jadwal.some((r) => r.postedAt != null || r.journalEntryId != null),
+  )
+
+  const columns: ColumnsType<AmorScheduleRow> = [
     { title: 'No.', dataIndex: 'noBulan', width: 64, align: 'center' },
     {
       title: 'Tanggal Jatuh Tempo',
@@ -79,6 +131,34 @@ export function AmorFlatPreviewModal({
     },
   ]
 
+  if (isLive && hasLineStatus) {
+    columns.push({
+      title: 'Status',
+      dataIndex: 'status',
+      width: 110,
+      align: 'center',
+      render: (v: string | null | undefined) => lineStatusTag(v),
+    })
+  }
+
+  if (isLive && hasPostedMeta) {
+    columns.push(
+      {
+        title: 'Posted At',
+        dataIndex: 'postedAt',
+        width: 150,
+        render: (v: string | null | undefined) => formatDateTime(v),
+      },
+      {
+        title: 'Jurnal',
+        dataIndex: 'journalEntryId',
+        width: 100,
+        align: 'center',
+        render: (v: number | null | undefined) => (v != null ? String(v) : '—'),
+      },
+    )
+  }
+
   const totalJadwal = data
     ? data.jadwal.reduce((acc, row) => acc + Number(row.nominal ?? 0), 0)
     : 0
@@ -86,12 +166,15 @@ export function AmorFlatPreviewModal({
     ? data.seimbang && Number(data.nominal) === Number(data.totalJadwal)
     : false
 
+  const trailingEmpty =
+    (isLive && hasLineStatus ? 1 : 0) + (isLive && hasPostedMeta ? 2 : 0)
+
   return (
     <Modal
       open={open}
       onCancel={onClose}
       footer={null}
-      width="min(880px, 96vw)"
+      width="min(960px, 96vw)"
       destroyOnClose
       title={null}
       styles={{ body: { paddingTop: 12 } }}
@@ -101,14 +184,20 @@ export function AmorFlatPreviewModal({
           <Alert
             type="warning"
             showIcon
-            message="Preview tidak tersedia"
-            description="Isi form lalu klik Preview Jadwal untuk melihat estimasi amortisasi flat."
+            message={isPreview ? 'Preview tidak tersedia' : 'Jadwal tidak tersedia'}
+            description={
+              isPreview
+                ? 'Isi form lalu klik Preview Jadwal untuk melihat estimasi amortisasi flat.'
+                : 'Jadwal amortisasi tersimpan tidak ditemukan untuk dokumen ini.'
+            }
           />
         ) : data ? (
           <div className={styles.shell}>
-            <div className={styles.watermark} aria-hidden>
-              <span className={styles.watermarkText}>PREVIEW</span>
-            </div>
+            {isPreview ? (
+              <div className={styles.watermark} aria-hidden>
+                <span className={styles.watermarkText}>PREVIEW</span>
+              </div>
+            ) : null}
 
             <div className={styles.header}>
               <div>
@@ -116,11 +205,13 @@ export function AmorFlatPreviewModal({
                   {title}
                 </Title>
                 <p className={styles.subtitle}>
-                  Estimasi jadwal amortisasi flat — belum resmi sampai otorisasi dan jurnal Pair 1.
+                  {isPreview
+                    ? 'Estimasi jadwal amortisasi flat — belum resmi sampai otorisasi dan jurnal Pair 1.'
+                    : 'Jadwal amortisasi flat tersimpan. Pair 2 di-jurnal EOD per baris (POSTED).'}
                 </p>
               </div>
               <div className={styles.badgeRow}>
-                <Tag color="gold">PREVIEW</Tag>
+                {isPreview ? <Tag color="gold">PREVIEW</Tag> : <Tag color="geekblue">TERSIMPAN</Tag>}
                 <Tag color="blue">{labelModeAmor(data.modeAmor)}</Tag>
                 <Tag color={seimbang ? 'green' : 'red'}>
                   {seimbang ? 'Seimbang' : 'Tidak seimbang'}
@@ -189,26 +280,49 @@ export function AmorFlatPreviewModal({
                   <span className={styles.kpiLabel}>Total Jadwal</span>
                   <div className={styles.kpiValue}>{formatRp(data.totalJadwal)}</div>
                 </div>
-                <div className={styles.kpi}>
-                  <span className={styles.kpiLabel}>Σ Baris</span>
-                  <div className={styles.kpiValue}>{formatRp(totalJadwal)}</div>
-                </div>
-                <div className={styles.kpi}>
-                  <span className={styles.kpiLabel}>Jumlah Bulan</span>
-                  <div className={styles.kpiValue}>{data.jadwal.length}</div>
-                </div>
+                {isLive && data.sudahDiamor != null ? (
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Sudah Diamor</span>
+                    <div className={styles.kpiValue}>{formatRp(data.sudahDiamor)}</div>
+                  </div>
+                ) : (
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Σ Baris</span>
+                    <div className={styles.kpiValue}>{formatRp(totalJadwal)}</div>
+                  </div>
+                )}
+                {isLive && data.sisa != null ? (
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>
+                      Sisa
+                      {data.bulanKe != null
+                        ? ` · bln ke-${data.bulanKe}/${data.jangkaWaktuBulan}`
+                        : ''}
+                    </span>
+                    <div className={styles.kpiValue}>{formatRp(data.sisa)}</div>
+                  </div>
+                ) : (
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Jumlah Bulan</span>
+                    <div className={styles.kpiValue}>{data.jadwal.length}</div>
+                  </div>
+                )}
               </div>
             </div>
 
             <div className={styles.tableCard}>
-              <h4 className={styles.tableTitle}>Tabel Jadwal Amortisasi (Estimasi)</h4>
+              <h4 className={styles.tableTitle}>
+                {isPreview
+                  ? 'Tabel Jadwal Amortisasi (Estimasi)'
+                  : 'Tabel Jadwal Amortisasi (Tersimpan)'}
+              </h4>
               <Table
                 size="small"
                 rowKey="noBulan"
                 columns={columns}
                 dataSource={data.jadwal}
                 pagination={{ pageSize: 12, showSizeChanger: false }}
-                scroll={{ x: 480 }}
+                scroll={{ x: isLive && hasPostedMeta ? 720 : 480 }}
                 locale={{ emptyText: 'Belum ada baris jadwal' }}
                 summary={() =>
                   data.jadwal.length === 0 ? null : (
@@ -220,6 +334,9 @@ export function AmorFlatPreviewModal({
                         <Table.Summary.Cell index={2} align="right">
                           <Text strong>{formatRp(totalJadwal)}</Text>
                         </Table.Summary.Cell>
+                        {Array.from({ length: trailingEmpty }, (_, i) => (
+                          <Table.Summary.Cell key={`t-${i}`} index={3 + i} />
+                        ))}
                       </Table.Summary.Row>
                       <Table.Summary.Row>
                         <Table.Summary.Cell index={0} colSpan={2} align="right">
@@ -228,6 +345,9 @@ export function AmorFlatPreviewModal({
                         <Table.Summary.Cell index={2} align="right">
                           <Text type="secondary">{formatRp(data.nominal)}</Text>
                         </Table.Summary.Cell>
+                        {Array.from({ length: trailingEmpty }, (_, i) => (
+                          <Table.Summary.Cell key={`n-${i}`} index={3 + i} />
+                        ))}
                       </Table.Summary.Row>
                     </Table.Summary>
                   )
@@ -236,8 +356,9 @@ export function AmorFlatPreviewModal({
             </div>
 
             <p className={styles.note}>
-              Setiap JT = akhir bulan. Pair 1 di-jurnal saat otorisasi disetujui; Pair 2 di-jurnal
-              EOD per baris jadwal. Footer total harus sama dengan nominal.
+              {isPreview
+                ? 'Setiap JT = akhir bulan. Pair 1 di-jurnal saat otorisasi disetujui; Pair 2 di-jurnal EOD per baris jadwal. Footer total harus sama dengan nominal.'
+                : 'Setiap JT = akhir bulan. Status POSTED = Pair 2 sudah di-jurnal EOD; PENDING menunggu EOD. Total jadwal harus sama dengan nominal.'}
             </p>
           </div>
         ) : (
