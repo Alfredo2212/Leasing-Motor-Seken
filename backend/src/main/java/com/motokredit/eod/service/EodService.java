@@ -19,8 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI + (3)(4) TUNGGAK/DENDA/KOL +
- * (5) PPKA + (6) SNAPSHOT → cek neraca → D+1.
+ * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI biaya kredit + Inventaris/BDD +
+ * (3)(4) TUNGGAK/DENDA/KOL + (5) PPKA + (6) SNAPSHOT → cek neraca → D+1.
  *
  * <p>Cascade libur: setelah EOD sukses, jika tanggal sistem berikutnya libur → SOD + EOD otomatis
  * sampai hari kerja (CLOSED). Tiap hari di-commit terpisah (tanpa rollback hari sebelumnya).
@@ -35,6 +35,7 @@ public class EodService {
   private final EodRunRepository eodRunRepository;
   private final AutoDebetService autoDebetService;
   private final AmortisasiBiayaService amortisasiBiayaService;
+  private final AmortisasiInventarisBddService amortisasiInventarisBddService;
   private final TunggakDendaKolService tunggakDendaKolService;
   private final PpkaEodService ppkaEodService;
   private final SnapshotAngsuranService snapshotAngsuranService;
@@ -49,6 +50,7 @@ public class EodService {
       EodRunRepository eodRunRepository,
       AutoDebetService autoDebetService,
       AmortisasiBiayaService amortisasiBiayaService,
+      AmortisasiInventarisBddService amortisasiInventarisBddService,
       TunggakDendaKolService tunggakDendaKolService,
       PpkaEodService ppkaEodService,
       SnapshotAngsuranService snapshotAngsuranService,
@@ -61,6 +63,7 @@ public class EodService {
     this.eodRunRepository = eodRunRepository;
     this.autoDebetService = autoDebetService;
     this.amortisasiBiayaService = amortisasiBiayaService;
+    this.amortisasiInventarisBddService = amortisasiInventarisBddService;
     this.tunggakDendaKolService = tunggakDendaKolService;
     this.ppkaEodService = ppkaEodService;
     this.snapshotAngsuranService = snapshotAngsuranService;
@@ -231,8 +234,11 @@ public class EodService {
           try {
             // (1) AUTO DEBET — 4B.2
             AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
-            // (2) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
+            // (2a) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
             AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
+            // (2b) AMORTISASI Inventaris/BDD Pair 2 — JT = D (akhir bulan)
+            AmortisasiInventarisBddService.Result amorInvBddResult =
+                amortisasiInventarisBddService.run(d);
             // (3)+(4) TUNGGAK / DENDA / KOL — 4B.4
             TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
             // (5) PPKA — 4B.5 + jurnal GL
@@ -255,6 +261,8 @@ public class EodService {
                     + ";"
                     + amorResult.stepsToken()
                     + ";"
+                    + amorInvBddResult.stepsToken()
+                    + ";"
                     + tunggakResult.stepsToken()
                     + ";"
                     + ppkaResult.stepsToken()
@@ -264,6 +272,7 @@ public class EodService {
             eodRunRepository.save(run);
             autoDebetService.persistAllocations(run.getId(), autoDebetResult);
             amortisasiBiayaService.persistSteps(run.getId(), amorResult);
+            amortisasiInventarisBddService.persistPosted(run.getId(), amorInvBddResult);
             ppkaEodService.persistJournals(run.getId(), ppkaResult);
             snapshotAngsuranService.persist(run.getId(), snapResult);
 

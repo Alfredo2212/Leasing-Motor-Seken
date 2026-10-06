@@ -13,6 +13,10 @@ public final class JournalEventTypes {
   public static final String TRANSAKSI_LEDGER_LOKAL = "TRANSAKSI_LEDGER_LOKAL";
   public static final String TRANSAKSI_INVENTARIS = "TRANSAKSI_INVENTARIS";
   public static final String TRANSAKSI_BDD = "TRANSAKSI_BDD";
+  /** EOD Pair 2 — amortisasi flat Inventaris (per baris jadwal JT). */
+  public static final String INVENTARIS_AMORT = "INVENTARIS_AMORT";
+  /** EOD Pair 2 — amortisasi flat BDD (per baris jadwal JT). */
+  public static final String BDD_AMORT = "BDD_AMORT";
   public static final String TRANSAKSI_REVERSAL = "TRANSAKSI_REVERSAL";
   public static final String EARLY_PAYOFF_POKOK = "EARLY_PAYOFF_POKOK";
   public static final String EARLY_PAYOFF_BUNGA = "EARLY_PAYOFF_BUNGA";
@@ -38,6 +42,8 @@ public final class JournalEventTypes {
   public static final String SRC_TRANSAKSI_LEDGER_LOKAL = "TRANSAKSI_LEDGER_LOKAL";
   public static final String SRC_TRANSAKSI_INVENTARIS = "TRANSAKSI_INVENTARIS";
   public static final String SRC_TRANSAKSI_BDD = "TRANSAKSI_BDD";
+  public static final String SRC_INVENTARIS_AMOR_LINE = "INVENTARIS_AMOR_LINE";
+  public static final String SRC_BDD_AMOR_LINE = "BDD_AMOR_LINE";
   public static final String SRC_TRANSAKSI_REVERSAL = "TRANSAKSI_REVERSAL";
   public static final String SRC_EARLY_PAYOFF = "EARLY_PAYOFF";
   public static final String SRC_LOAN_ACTIVATION = "LOAN_ACTIVATION";
