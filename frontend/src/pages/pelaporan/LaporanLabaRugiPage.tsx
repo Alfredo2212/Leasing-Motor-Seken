@@ -17,13 +17,14 @@ import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/id'
 import {
   getLaporanLabaRugiLayer1,
+  getLaporanLabaRugiLayer2,
   type LabaRugiSection,
   type LaporanLabaRugiLayer1,
   type LaporanLabaRugiRow,
 } from '../../api/laporanLabaRugi'
 import {
-  exportLaporanLabaRugiLayer1Excel,
-  exportLaporanLabaRugiLayer1Pdf,
+  exportLaporanLabaRugiConsoleExcel,
+  exportLaporanLabaRugiConsolePdf,
 } from '../../utils/laporanLabaRugiExport'
 import { useCoaWarna } from '../../hooks/useCoaWarna'
 import shared from './NominatifKredit.module.css'
@@ -258,6 +259,7 @@ export function LaporanLabaRugiPage() {
   const { colorFor, colorForRoot } = useCoaWarna()
   const [data, setData] = useState<LaporanLabaRugiLayer1 | null>(null)
   const [loading, setLoading] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [display, setDisplay] = useState<DisplayFilters | null>(null)
 
@@ -340,47 +342,62 @@ export function LaporanLabaRugiPage() {
     navigate(`/pelaporan/laba-rugi/${section}?${qs.toString()}`)
   }
 
+  const runConsoleExport = async (format: 'excel' | 'pdf') => {
+    if (!data || !display) {
+      message.warning('Tidak ada data untuk diekspor')
+      return
+    }
+    if (exporting) return
+
+    setExporting(true)
+    try {
+      const query = {
+        periode: display.periode,
+        pembanding: display.pembanding ?? undefined,
+      }
+      const [pendapatan, beban] = await Promise.all([
+        getLaporanLabaRugiLayer2('pendapatan', query),
+        getLaporanLabaRugiLayer2('beban', query),
+      ])
+
+      const filters = {
+        periode: display.periode,
+        pembanding: display.pembanding,
+        periodeLabel: periodLabel(display.periode),
+        pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
+      }
+      const layer2 = { pendapatan, beban }
+
+      if (format === 'excel') {
+        exportLaporanLabaRugiConsoleExcel(data, layer2, filters)
+        message.success('Excel laporan laba rugi berhasil diunduh')
+      } else {
+        exportLaporanLabaRugiConsolePdf(data, layer2, filters)
+        message.success('PDF laporan laba rugi berhasil diunduh')
+      }
+    } catch (err) {
+      const fallback = format === 'excel' ? 'Gagal export Excel' : 'Gagal export PDF'
+      message.error(err instanceof Error ? err.message : fallback)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   const exportMenu: MenuProps['items'] = [
     {
       key: 'excel',
       label: 'Export Excel',
+      disabled: exporting,
       onClick: () => {
-        if (!data || !display) {
-          message.warning('Tidak ada data untuk diekspor')
-          return
-        }
-        try {
-          exportLaporanLabaRugiLayer1Excel(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('Excel laporan laba rugi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void runConsoleExport('excel')
       },
     },
     {
       key: 'pdf',
       label: 'Export PDF',
+      disabled: exporting,
       onClick: () => {
-        if (!data || !display) {
-          message.warning('Tidak ada data untuk diekspor')
-          return
-        }
-        try {
-          exportLaporanLabaRugiLayer1Pdf(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('PDF laporan laba rugi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void runConsoleExport('pdf')
       },
     },
   ]
@@ -415,8 +432,8 @@ export function LaporanLabaRugiPage() {
             Ringkasan pendapatan dan beban. Klik judul seksi untuk melihat rincian akun.
           </p>
         </div>
-        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button type="primary" disabled={!data}>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data || exporting}>
+          <Button type="primary" disabled={!data || exporting} loading={exporting}>
             Export
           </Button>
         </Dropdown>
