@@ -79,7 +79,8 @@ import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
-import { PembukuanComingSoonPage } from './pages/pembukuan/PembukuanComingSoonPage'
+import { TransaksiInventarisPage } from './pages/pembukuan/TransaksiInventarisPage'
+import { TransaksiBddPage } from './pages/pembukuan/TransaksiBddPage'
 
 /** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
 function RedirectTellerToTransaksi() {
@@ -304,7 +305,7 @@ function App() {
                 path="/pembukuan/inventaris"
                 element={
                   <RequireMenu>
-                    <PembukuanComingSoonPage title="Inventaris" />
+                    <TransaksiInventarisPage />
                   </RequireMenu>
                 }
               />
@@ -312,7 +313,7 @@ function App() {
                 path="/pembukuan/bdd"
                 element={
                   <RequireMenu>
-                    <PembukuanComingSoonPage title="BDD" />
+                    <TransaksiBddPage />
                   </RequireMenu>
                 }
               />
