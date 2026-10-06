@@ -198,6 +198,34 @@ public final class EarlyPayoffCalculator {
         base.lines());
   }
 
+  /**
+   * Override nominal denda aggregate tanpa mengubah breakdown per baris. Pokok, bunga, dasar
+   * penalty, dan penalty amount tetap; hanya denda + total yang dihitung ulang.
+   */
+  public static Result withDendaOverride(Result base, BigDecimal dendaOverride) {
+    Objects.requireNonNull(base, "base");
+    Objects.requireNonNull(dendaOverride, "dendaOverride");
+    if (dendaOverride.compareTo(BigDecimal.ZERO) < 0) {
+      throw new IllegalArgumentException("dendaComponent tidak boleh negatif");
+    }
+    BigDecimal denda = roundRp(dendaOverride);
+    BigDecimal total = roundRp(base.dasarPenalty().add(base.penaltyAmount()).add(denda));
+    return new Result(
+        base.modeBunga(),
+        base.penaltyPct(),
+        base.tanggalSistem(),
+        base.cutoffJto(),
+        base.n(),
+        base.N(),
+        base.pokokComponent(),
+        base.bungaComponent(),
+        base.dasarPenalty(),
+        base.penaltyAmount(),
+        denda,
+        total,
+        base.lines());
+  }
+
   /** Cutoff = baris unpaid dengan JTO ≤ tanggal sistem (terakhir). */
   static InstallmentSchedule findCutoff(List<InstallmentSchedule> unpaid, LocalDate tanggalSistem) {
     InstallmentSchedule cutoff = null;

@@ -58,15 +58,18 @@ function applyLocalTotals(
   base: TransaksiPelunasanPreview,
   bunga: number,
   penaltyPct: number,
+  denda: number,
 ): TransaksiPelunasanPreview {
   const bungaRounded = roundRp(bunga)
+  const dendaRounded = roundRp(denda)
   const pct = penaltyPct
   const dasar = roundRp(base.pokokComponent + bungaRounded)
   const penaltyAmount = roundRp((dasar * pct) / 100)
-  const total = roundRp(dasar + penaltyAmount + base.dendaComponent)
+  const total = roundRp(dasar + penaltyAmount + dendaRounded)
   return {
     ...base,
     bungaComponent: bungaRounded,
+    dendaComponent: dendaRounded,
     penaltyPct: pct,
     dasarPenalty: dasar,
     penaltyAmount,
@@ -81,6 +84,7 @@ export function TransaksiPelunasanPage() {
   const [preview, setPreview] = useState<TransaksiPelunasanPreview | null>(null)
   const [penaltyPct, setPenaltyPct] = useState<number | null>(null)
   const [bungaComponent, setBungaComponent] = useState<number | null>(null)
+  const [dendaComponent, setDendaComponent] = useState<number | null>(null)
   const [looking, setLooking] = useState(false)
   const [saving, setSaving] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
@@ -100,9 +104,11 @@ export function TransaksiPelunasanPage() {
       setNorek(res.nomorRekeningKredit)
       setPenaltyPct(res.penaltyPct)
       setBungaComponent(res.bungaComponent)
+      setDendaComponent(res.dendaComponent)
     } catch (err) {
       setPreview(null)
       setBungaComponent(null)
+      setDendaComponent(null)
       message.error(err instanceof Error ? err.message : 'Gagal hitung pelunasan')
     } finally {
       setLooking(false)
@@ -111,14 +117,20 @@ export function TransaksiPelunasanPage() {
 
   const onPenaltyChange = (value: number | null) => {
     setPenaltyPct(value)
-    if (preview == null || value == null || bungaComponent == null) return
-    setPreview(applyLocalTotals(preview, bungaComponent, value))
+    if (preview == null || value == null || bungaComponent == null || dendaComponent == null) return
+    setPreview(applyLocalTotals(preview, bungaComponent, value, dendaComponent))
   }
 
   const onBungaChange = (value: number | null) => {
     setBungaComponent(value)
-    if (preview == null || value == null || penaltyPct == null) return
-    setPreview(applyLocalTotals(preview, value, penaltyPct))
+    if (preview == null || value == null || penaltyPct == null || dendaComponent == null) return
+    setPreview(applyLocalTotals(preview, value, penaltyPct, dendaComponent))
+  }
+
+  const onDendaChange = (value: number | null) => {
+    setDendaComponent(value)
+    if (preview == null || value == null || penaltyPct == null || bungaComponent == null) return
+    setPreview(applyLocalTotals(preview, bungaComponent, penaltyPct, value))
   }
 
   const openOtorWindow = async () => {
@@ -143,7 +155,7 @@ export function TransaksiPelunasanPage() {
   }
 
   const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
-    if (!preview || penaltyPct == null || bungaComponent == null) return
+    if (!preview || penaltyPct == null || bungaComponent == null || dendaComponent == null) return
     try {
       const fields =
         jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
@@ -153,6 +165,7 @@ export function TransaksiPelunasanPage() {
         nomorRekeningKredit: preview.nomorRekeningKredit,
         penaltyPct,
         bungaComponent,
+        dendaComponent,
         assigneeUserId: v.assigneeUserId!,
         jalur,
         password: v.password,
@@ -163,6 +176,7 @@ export function TransaksiPelunasanPage() {
         setPreview(null)
         setPenaltyPct(null)
         setBungaComponent(null)
+        setDendaComponent(null)
       } else {
         await doPreview(penaltyPct)
       }
@@ -206,7 +220,7 @@ export function TransaksiPelunasanPage() {
         { label: 'Pelunasan Dipercepat' },
       ]}
       title="Pelunasan Dipercepat"
-      description="Lookup rekening ACTIVE → hitung mode Master + penalty/bunga (boleh override) → selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF."
+      description="Lookup rekening ACTIVE → hitung mode Master + penalty/bunga/denda (boleh override) → selalu otor OTOR_PELUNASAN_DIPERCEPAT. Setuju → potong titipan + PAID_OFF."
       icon={<ThunderboltOutlined />}
     >
       <Form layout="vertical" style={{ maxWidth: 520 }}>
@@ -299,7 +313,28 @@ export function TransaksiPelunasanPage() {
               },
               { label: 'Dasar penalty', children: formatRp(preview.dasarPenalty) },
               { label: 'Penalty', children: formatRp(preview.penaltyAmount) },
-              { label: 'Σ Denda', children: formatRp(preview.dendaComponent) },
+              {
+                label: 'Σ Denda',
+                children: (
+                  <InputNumber
+                    min={0}
+                    step={1000}
+                    value={dendaComponent ?? undefined}
+                    onChange={(v) => onDendaChange(v)}
+                    style={{ width: 160 }}
+                    formatter={(v) =>
+                      v == null || v === ''
+                        ? ''
+                        : `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+                    }
+                    parser={(v) => {
+                      const raw = (v ?? '').replace(/\./g, '')
+                      if (!raw) return 0
+                      return Number(raw)
+                    }}
+                  />
+                ),
+              },
               {
                 label: 'Total pelunasan',
                 children: <Text strong>{formatRp(preview.total)}</Text>,

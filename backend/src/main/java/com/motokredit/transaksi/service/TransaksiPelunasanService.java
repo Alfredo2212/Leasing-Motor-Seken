@@ -197,9 +197,12 @@ public class TransaksiPelunasanService {
     ContractBalance balance = requireBalance(loan.getId());
     BigDecimal penaltyPct = normalizePenaltyPct(request.penaltyPct());
     BigDecimal bungaComponent = normalizeBungaComponent(request.bungaComponent());
+    BigDecimal dendaComponent = normalizeDendaComponent(request.dendaComponent());
     EarlyPayoffCalculator.Result calc =
-        EarlyPayoffCalculator.withBungaOverride(
-            compute(loan.getId(), coaBundle.modeBunga(), penaltyPct), bungaComponent);
+        EarlyPayoffCalculator.withDendaOverride(
+            EarlyPayoffCalculator.withBungaOverride(
+                compute(loan.getId(), coaBundle.modeBunga(), penaltyPct), bungaComponent),
+            dendaComponent);
 
     if (calc.total().compareTo(BigDecimal.ZERO) <= 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tidak ada sisa angsuran untuk dilunasi.");
@@ -840,6 +843,16 @@ public class TransaksiPelunasanService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga tidak boleh negatif.");
     }
     return bunga.setScale(0, RoundingMode.HALF_UP);
+  }
+
+  private BigDecimal normalizeDendaComponent(BigDecimal denda) {
+    if (denda == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Denda wajib diisi.");
+    }
+    if (denda.compareTo(BigDecimal.ZERO) < 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Denda tidak boleh negatif.");
+    }
+    return denda.setScale(0, RoundingMode.HALF_UP);
   }
 
   private LoanContract requireActiveByNorek(String norekRaw) {
