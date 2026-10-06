@@ -1,0 +1,59 @@
+package com.motokredit.pembukuan.inventaris.web;
+
+import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.master.coa.web.dto.CoaNodeResponse;
+import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
+import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
+import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/pembukuan/inventaris")
+public class TransaksiInventarisController {
+
+  private final TransaksiInventarisService inventarisService;
+  private final MenuAccessService menuAccessService;
+
+  public TransaksiInventarisController(
+      TransaksiInventarisService inventarisService, MenuAccessService menuAccessService) {
+    this.inventarisService = inventarisService;
+    this.menuAccessService = menuAccessService;
+  }
+
+  /** Leaf Pair 1 Debet di bawah induk Master Inventaris (Berwujud / Tidak Berwujud). */
+  @GetMapping("/pair1-debet-options")
+  public ResponseEntity<List<CoaNodeResponse>> pair1DebetOptions(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam("jenis") String jenis) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
+    return ResponseEntity.ok(inventarisService.listPair1DebetOptions(jenis));
+  }
+
+  /** Leaf bebas untuk Pair 1 Kredit / Pair 2 Debet. */
+  @GetMapping("/leaf-options")
+  public ResponseEntity<List<CoaNodeResponse>> leafOptions(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
+    return ResponseEntity.ok(inventarisService.listFreeLeafOptions());
+  }
+
+  /** Dry-run jadwal amortisasi flat — tidak persist. */
+  @PostMapping("/preview")
+  public ResponseEntity<AmorFlatPreviewResponse> preview(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody InventarisPreviewRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
+    return ResponseEntity.ok(inventarisService.preview(request));
+  }
+}
