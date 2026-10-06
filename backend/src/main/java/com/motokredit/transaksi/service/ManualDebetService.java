@@ -267,7 +267,6 @@ public class ManualDebetService {
 
       for (AutoDebetAllocation a : outcome.allocations()) {
         a.setEodRunId(null);
-        a.setKeterangan("Manual Debet angsuran ke-" + a.getNoAngsuran());
       }
 
       balance.setSaldoTitipan(outcome.saldoTitipanSesudah());

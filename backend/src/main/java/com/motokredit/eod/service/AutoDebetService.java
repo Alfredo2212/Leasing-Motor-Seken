@@ -263,6 +263,17 @@ public class AutoDebetService {
       alloc.setSumber(sumber);
       if (allocKeterangan != null && !allocKeterangan.isBlank()) {
         alloc.setKeterangan(allocKeterangan);
+      } else {
+        String prefix =
+            journalKetPrefix == null || journalKetPrefix.isBlank()
+                ? KET_PREFIX_AUTO
+                : journalKetPrefix;
+        alloc.setKeterangan(
+            prefix
+                + " angsuran ke-"
+                + row.getNoAngsuran()
+                + " "
+                + jurnalKeteranganHelper.kreditAnDebitur(loan));
       }
       loanAllocs.add(alloc);
       totalPotong = totalPotong.add(rowTotal);

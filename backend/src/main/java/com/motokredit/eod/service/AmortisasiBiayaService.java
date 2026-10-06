@@ -1,6 +1,7 @@
 package com.motokredit.eod.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.eod.domain.LoanFeeAmortStep;
@@ -40,6 +41,7 @@ public class AmortisasiBiayaService {
   private final MasterKreditJenisBiayaService jenisBiayaService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
 
   public AmortisasiBiayaService(
       LoanContractRepository loanContractRepository,
@@ -48,7 +50,8 @@ public class AmortisasiBiayaService {
       LoanFeeAmortStepRepository stepRepository,
       MasterKreditJenisBiayaService jenisBiayaService,
       JurnalService jurnalService,
-      JurnalPreviewHelper jurnalPreviewHelper) {
+      JurnalPreviewHelper jurnalPreviewHelper,
+      JurnalKeteranganHelper jurnalKeteranganHelper) {
     this.loanContractRepository = loanContractRepository;
     this.scheduleRepository = scheduleRepository;
     this.stateRepository = stateRepository;
@@ -56,6 +59,7 @@ public class AmortisasiBiayaService {
     this.jenisBiayaService = jenisBiayaService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
   }
 
   public record Result(
@@ -242,10 +246,11 @@ public class AmortisasiBiayaService {
               jenis.getPair2CoaDebitId(),
               jenis.getPair2CoaCreditId(),
               sisa,
-              "Amortisasi "
-                  + LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN
-                  + " biaya#"
-                  + state.getLoanContractBiayaId(),
+              amortisasiPair2Keterangan(
+                  LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN,
+                  state.getLoanContractBiayaId(),
+                  null,
+                  loanContractId),
               null,
               JournalEventTypes.LOAN_FEE_AMORT,
               "AMORT_PELUNASAN#" + n,
@@ -285,11 +290,11 @@ public class AmortisasiBiayaService {
     jurnalService.postPair(
         step.getBusinessDate(),
         JournalEventTypes.LOAN_FEE_AMORT,
-        "Amortisasi "
-            + step.getJenis()
-            + " biaya#"
-            + step.getLoanContractBiayaId()
-            + (step.getNoAngsuran() != null ? " angs#" + step.getNoAngsuran() : ""),
+        amortisasiPair2Keterangan(
+            step.getJenis(),
+            step.getLoanContractBiayaId(),
+            step.getNoAngsuran(),
+            step.getLoanContractId()),
         jenis.getPair2CoaDebitId(),
         jenis.getPair2CoaCreditId(),
         step.getStepNominal(),
@@ -297,6 +302,23 @@ public class AmortisasiBiayaService {
         step.getId(),
         step.getLoanContractId(),
         eodRunId);
+  }
+
+  private String amortisasiPair2Keterangan(
+      String jenis, Long loanContractBiayaId, Integer noAngsuran, Long loanContractId) {
+    String base =
+        "Amortisasi "
+            + jenis
+            + " biaya#"
+            + loanContractBiayaId
+            + (noAngsuran != null ? " angs#" + noAngsuran : "");
+    if (loanContractId == null) {
+      return base;
+    }
+    return loanContractRepository
+        .findById(loanContractId)
+        .map(loan -> base + " " + jurnalKeteranganHelper.kreditAnDebitur(loan))
+        .orElse(base);
   }
 
   /** Live Master Kredit: Pair 1 masih mode amor? */

@@ -81,7 +81,6 @@ public class TransaksiPelunasanService {
 
   private static final short PELUNASAN_SINGLETON = 1;
   private static final short KOL_DEFAULT = 1;
-  private static final String KETERANGAN_PELUNASAN = "Pelunasan dipercepat";
   private static final Set<String> BLOCKING_STATUS =
       Set.of(TransaksiEarlyPayoff.STATUS_MENUNGGU_OTOR, TransaksiEarlyPayoff.STATUS_POSTED);
 
@@ -354,33 +353,37 @@ public class TransaksiPelunasanService {
 
     List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
     lines.addAll(
-        previewKomponen(
+        previewKomponenPelunasan(
             JournalEventTypes.EARLY_PAYOFF_POKOK,
-            "Pelunasan pokok",
+            "pokok",
             "PELUNASAN_POKOK",
             pokok,
-            pending.getPokokComponent()));
+            pending.getPokokComponent(),
+            loan));
     lines.addAll(
-        previewKomponen(
+        previewKomponenPelunasan(
             JournalEventTypes.EARLY_PAYOFF_BUNGA,
-            "Pelunasan bunga",
+            "bunga",
             "PELUNASAN_BUNGA",
             bunga,
-            pending.getBungaComponent()));
+            pending.getBungaComponent(),
+            loan));
     lines.addAll(
-        previewKomponen(
+        previewKomponenPelunasan(
             JournalEventTypes.EARLY_PAYOFF_PENALTY,
-            "Pelunasan penalty",
+            "penalty",
             "PELUNASAN_PENALTY",
             penalty,
-            pending.getPenaltyAmount()));
+            pending.getPenaltyAmount(),
+            loan));
     lines.addAll(
-        previewKomponen(
+        previewKomponenPelunasan(
             JournalEventTypes.EARLY_PAYOFF_DENDA,
-            "Pelunasan denda",
+            "denda",
             "PELUNASAN_DENDA",
             denda,
-            pending.getDendaComponent()));
+            pending.getDendaComponent(),
+            loan));
 
     BigDecimal ppkaSebelum =
         loan.getSaldoPpkaTercatat() == null ? BigDecimal.ZERO : loan.getSaldoPpkaTercatat();
@@ -411,12 +414,13 @@ public class TransaksiPelunasanService {
     return lines;
   }
 
-  private List<JurnalPreviewHelper.PreviewLine> previewKomponen(
+  private List<JurnalPreviewHelper.PreviewLine> previewKomponenPelunasan(
       String eventType,
-      String ket,
+      String komponen,
       String groupKey,
       ProductCoaPair pair,
-      BigDecimal nominal) {
+      BigDecimal nominal,
+      LoanContract loan) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return List.of();
     }
@@ -424,11 +428,19 @@ public class TransaksiPelunasanService {
         pair.coaDebitId(),
         pair.coaCreditId(),
         nominal,
-        ket,
+        pelunasanKomponenKeterangan(komponen, loan),
         null,
         eventType,
         groupKey,
         false);
+  }
+
+  private String pelunasanKomponenKeterangan(String komponen, LoanContract loan) {
+    return "Pelunasan dipercepat " + komponen + " " + jurnalKeteranganHelper.kreditAnDebitur(loan);
+  }
+
+  private String pelunasanAllocationKeterangan(LoanContract loan) {
+    return "Pelunasan dipercepat " + jurnalKeteranganHelper.kreditAnDebitur(loan);
   }
 
   @Transactional
@@ -545,35 +557,35 @@ public class TransaksiPelunasanService {
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_POKOK,
-        "Pelunasan pokok",
+        "pokok",
         pokok,
         pending.getPokokComponent(),
         saved.getId(),
-        loan.getId());
+        loan);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_BUNGA,
-        "Pelunasan bunga",
+        "bunga",
         bunga,
         pending.getBungaComponent(),
         saved.getId(),
-        loan.getId());
+        loan);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_PENALTY,
-        "Pelunasan penalty",
+        "penalty",
         penalty,
         pending.getPenaltyAmount(),
         saved.getId(),
-        loan.getId());
+        loan);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_DENDA,
-        "Pelunasan denda",
+        "denda",
         denda,
         pending.getDendaComponent(),
         saved.getId(),
-        loan.getId());
+        loan);
 
     return toResponse(saved, balance.getSaldoTitipan());
   }
@@ -581,24 +593,24 @@ public class TransaksiPelunasanService {
   private void postKomponenPelunasan(
       LocalDate tgl,
       String eventType,
-      String ket,
+      String komponen,
       ProductCoaPair pair,
       BigDecimal nominal,
       Long sourceId,
-      Long loanId) {
+      LoanContract loan) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
     jurnalService.postPair(
         tgl,
         eventType,
-        ket,
+        pelunasanKomponenKeterangan(komponen, loan),
         pair.coaDebitId(),
         pair.coaCreditId(),
         nominal,
         JournalEventTypes.SRC_EARLY_PAYOFF,
         sourceId,
-        loanId,
+        loan.getId(),
         null);
   }
 
@@ -651,7 +663,7 @@ public class TransaksiPelunasanService {
       alloc.setStatusBarisSebelum(row.getStatus());
       alloc.setStatusBarisSesudah(InstallmentStatus.PAID);
       alloc.setSumber(AutoDebetAllocation.SUMBER_PELUNASAN_DIPERCEPAT);
-      alloc.setKeterangan(KETERANGAN_PELUNASAN);
+      alloc.setKeterangan(pelunasanAllocationKeterangan(loan));
       allocs.add(alloc);
     }
 
