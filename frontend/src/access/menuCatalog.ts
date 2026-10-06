@@ -35,6 +35,8 @@ export type MenuCode =
   | 'LAPORAN_TRANSAKSI'
   | 'LAPORAN_NERACA'
   | 'LAPORAN_LABA_RUGI'
+  | 'LAPORAN_INVENTARIS'
+  | 'LAPORAN_BDD'
   | 'EOD'
   | 'PEMBUKUAN_RINCIAN_ABA'
   | 'PEMBUKUAN_INVENTARIS'
@@ -144,6 +146,12 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'LAPORAN_NERACA', path: '/pelaporan/neraca', label: 'Pelaporan / Laporan Neraca' },
   { code: 'LAPORAN_LABA_RUGI', path: '/pelaporan/laba-rugi', label: 'Pelaporan / Laporan Laba Rugi' },
+  {
+    code: 'LAPORAN_INVENTARIS',
+    path: '/pelaporan/inventaris',
+    label: 'Pelaporan / Laporan Inventaris',
+  },
+  { code: 'LAPORAN_BDD', path: '/pelaporan/bdd', label: 'Pelaporan / Laporan BDD' },
   { code: 'EOD', path: '/eod', label: 'End of Day / Start of Day' },
   {
     code: 'PEMBUKUAN_RINCIAN_ABA',
@@ -236,6 +244,8 @@ const PELAPORAN_MENU_CODES: MenuCode[] = [
   'LAPORAN_TRANSAKSI',
   'LAPORAN_NERACA',
   'LAPORAN_LABA_RUGI',
+  'LAPORAN_INVENTARIS',
+  'LAPORAN_BDD',
 ]
 
 const AUDIT_MENU_CODES: MenuCode[] = [
@@ -428,6 +438,12 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/pelaporan/laba-rugi' || pathname.startsWith('/pelaporan/laba-rugi/')) {
     return 'LAPORAN_LABA_RUGI'
+  }
+  if (pathname === '/pelaporan/inventaris' || pathname.startsWith('/pelaporan/inventaris/')) {
+    return 'LAPORAN_INVENTARIS'
+  }
+  if (pathname === '/pelaporan/bdd' || pathname.startsWith('/pelaporan/bdd/')) {
+    return 'LAPORAN_BDD'
   }
   if (pathname === '/audit/interface' || pathname.startsWith('/audit/interface/')) {
     return 'AUDIT_LOG_INTERFACE'

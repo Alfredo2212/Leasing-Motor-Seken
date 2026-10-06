@@ -1,5 +1,6 @@
 import {
   AccountBookOutlined,
+  AppstoreOutlined,
   BarChartOutlined,
   CarOutlined,
   FileTextOutlined,
@@ -9,6 +10,7 @@ import {
   SolutionOutlined,
   TeamOutlined,
   TransactionOutlined,
+  WalletOutlined,
 } from '@ant-design/icons'
 import { useMemo } from 'react'
 import { hasMenu } from '../../access/menuCatalog'
@@ -102,6 +104,25 @@ export function PelaporanHubPage() {
           icon: <LineChartOutlined />,
           tone: 'amber' as const,
           visible: can('LAPORAN_LABA_RUGI'),
+        },
+        {
+          key: 'inventaris',
+          path: '/pelaporan/inventaris',
+          title: 'Laporan Inventaris',
+          description:
+            'Daftar dokumen inventaris berwujud dan tidak berwujud beserta progress amortisasi.',
+          icon: <AppstoreOutlined />,
+          tone: 'slate' as const,
+          visible: can('LAPORAN_INVENTARIS'),
+        },
+        {
+          key: 'bdd',
+          path: '/pelaporan/bdd',
+          title: 'Laporan BDD',
+          description: 'Daftar dokumen biaya dibayar di muka beserta progress amortisasi.',
+          icon: <WalletOutlined />,
+          tone: 'blue' as const,
+          visible: can('LAPORAN_BDD'),
         },
       ]
         .filter((c) => c.visible)

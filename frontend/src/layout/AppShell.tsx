@@ -195,6 +195,12 @@ function buildPrimaryMenu(
   if (can('LAPORAN_LABA_RUGI')) {
     pelaporanChildren.push({ key: '/pelaporan/laba-rugi', label: 'Laporan Laba Rugi' })
   }
+  if (can('LAPORAN_INVENTARIS')) {
+    pelaporanChildren.push({ key: '/pelaporan/inventaris', label: 'Laporan Inventaris' })
+  }
+  if (can('LAPORAN_BDD')) {
+    pelaporanChildren.push({ key: '/pelaporan/bdd', label: 'Laporan BDD' })
+  }
 
   const auditChildren: MenuItem[] = []
   if (can('AUDIT_LOG_INTERFACE')) {

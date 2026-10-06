@@ -76,6 +76,8 @@ import { LaporanTransaksiDetailPage } from './pages/pelaporan/LaporanTransaksiDe
 import { LaporanTransaksiPage } from './pages/pelaporan/LaporanTransaksiPage'
 import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDetailPage'
 import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
+import { LaporanInventarisPage } from './pages/pelaporan/LaporanInventarisPage'
+import { LaporanBddPage } from './pages/pelaporan/LaporanBddPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
@@ -468,6 +470,22 @@ function App() {
                 element={
                   <RequireMenu>
                     <LaporanLabaRugiDetailPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/inventaris"
+                element={
+                  <RequireMenu>
+                    <LaporanInventarisPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/bdd"
+                element={
+                  <RequireMenu>
+                    <LaporanBddPage />
                   </RequireMenu>
                 }
               />

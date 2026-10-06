@@ -43,6 +43,8 @@ public final class MenuLabels {
           Map.entry(MenuCodes.LAPORAN_TRANSAKSI, "Pelaporan / Laporan Transaksi"),
           Map.entry(MenuCodes.LAPORAN_NERACA, "Pelaporan / Laporan Neraca"),
           Map.entry(MenuCodes.LAPORAN_LABA_RUGI, "Pelaporan / Laporan Laba Rugi"),
+          Map.entry(MenuCodes.LAPORAN_INVENTARIS, "Pelaporan / Laporan Inventaris"),
+          Map.entry(MenuCodes.LAPORAN_BDD, "Pelaporan / Laporan BDD"),
           Map.entry(MenuCodes.EOD, "End of Day / Start of Day"),
           Map.entry(MenuCodes.PEMBUKUAN_RINCIAN_ABA, "Pembukuan / Rincian ABA"),
           Map.entry(MenuCodes.PEMBUKUAN_INVENTARIS, "Pembukuan / Inventaris"),

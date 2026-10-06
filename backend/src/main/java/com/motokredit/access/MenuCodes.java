@@ -56,6 +56,8 @@ public final class MenuCodes {
   public static final String LAPORAN_TRANSAKSI = "LAPORAN_TRANSAKSI";
   public static final String LAPORAN_NERACA = "LAPORAN_NERACA";
   public static final String LAPORAN_LABA_RUGI = "LAPORAN_LABA_RUGI";
+  public static final String LAPORAN_INVENTARIS = "LAPORAN_INVENTARIS";
+  public static final String LAPORAN_BDD = "LAPORAN_BDD";
 
   /** End of Day — menu khusus di luar parent Pelaporan. */
   public static final String EOD = "EOD";
@@ -145,6 +147,8 @@ public final class MenuCodes {
       LAPORAN_TRANSAKSI,
       LAPORAN_NERACA,
       LAPORAN_LABA_RUGI,
+      LAPORAN_INVENTARIS,
+      LAPORAN_BDD,
       EOD,
       PEMBUKUAN_RINCIAN_ABA,
       PEMBUKUAN_INVENTARIS,
