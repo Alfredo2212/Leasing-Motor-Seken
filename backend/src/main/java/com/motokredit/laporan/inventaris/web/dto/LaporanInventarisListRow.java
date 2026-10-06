@@ -1,0 +1,23 @@
+package com.motokredit.laporan.inventaris.web.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+/** Proyeksi JPQL Layer 1 — COA label di-resolve di service (batch). */
+public record LaporanInventarisListRow(
+    Long id,
+    String nomorInventaris,
+    String jenis,
+    LocalDate tanggalSet,
+    String keterangan,
+    BigDecimal nominal,
+    int jangkaWaktuBulan,
+    String amorMulai,
+    String status,
+    Long coaPair1DebetId,
+    Long coaPair1KreditId,
+    Long coaPair2DebetId,
+    Long coaPair2KreditId,
+    Long userId,
+    String userUsername,
+    String userNama) {}
