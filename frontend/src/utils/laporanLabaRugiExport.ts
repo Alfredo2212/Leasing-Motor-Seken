@@ -425,3 +425,419 @@ export function exportLaporanLabaRugiLayer2Pdf(
 
   doc.save(filename ?? layer2Filename(data, filters.periode, 'pdf'))
 }
+
+/* ─── Console (Layer1 totals + Layer2 full trees) ─── */
+
+export type LabaRugiConsoleLayer2Payloads = {
+  pendapatan: LaporanLabaRugiLayer2
+  beban: LaporanLabaRugiLayer2
+}
+
+type ConsoleFlatRow = {
+  kode: string
+  uraian: string
+  saldo: number
+  saldoPembanding: number | null
+  kind: 'section' | 'node' | 'footer' | 'summary'
+  level: number
+}
+
+function pushConsoleSection(
+  out: ConsoleFlatRow[],
+  title: string,
+  tree: LaporanLabaRugiTreeNode[],
+  footerLabel: string,
+  footerSaldo: number,
+  footerSaldoPembanding: number | null,
+) {
+  out.push({
+    kode: '',
+    uraian: title,
+    saldo: 0,
+    saldoPembanding: null,
+    kind: 'section',
+    level: 0,
+  })
+  for (const n of flattenLayer2Tree(tree)) {
+    out.push({
+      kode: n.kode,
+      uraian: n.uraian,
+      saldo: n.saldo,
+      saldoPembanding: n.saldoPembanding,
+      kind: 'node',
+      level: n.level,
+    })
+  }
+  out.push({
+    kode: '',
+    uraian: footerLabel,
+    saldo: footerSaldo,
+    saldoPembanding: footerSaldoPembanding,
+    kind: 'footer',
+    level: 0,
+  })
+}
+
+function consoleSummaryRow(layer1: LaporanLabaRugiLayer1): ConsoleFlatRow {
+  return {
+    kode: '',
+    uraian: 'LABA RUGI TAHUN BERJALAN',
+    saldo: layer1.labaRugiTahunBerjalan,
+    saldoPembanding: layer1.labaRugiTahunBerjalanPembanding,
+    kind: 'summary',
+    level: 0,
+  }
+}
+
+/** Kolom kiri (tanpa pembanding): PENDAPATAN tree + TOTAL PENDAPATAN. */
+function buildConsoleLeftRows(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+): ConsoleFlatRow[] {
+  const out: ConsoleFlatRow[] = []
+  pushConsoleSection(
+    out,
+    'PENDAPATAN',
+    layer2.pendapatan.tree,
+    'TOTAL PENDAPATAN',
+    layer1.totalPendapatan,
+    layer1.totalPendapatanPembanding,
+  )
+  return out
+}
+
+/** Kolom kanan (tanpa pembanding): BEBAN tree + TOTAL BEBAN. */
+function buildConsoleRightRows(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+): ConsoleFlatRow[] {
+  const out: ConsoleFlatRow[] = []
+  pushConsoleSection(
+    out,
+    'BEBAN',
+    layer2.beban.tree,
+    'TOTAL BEBAN',
+    layer1.totalBeban,
+    layer1.totalBebanPembanding,
+  )
+  return out
+}
+
+/** Layout vertikal (dengan pembanding): Pendapatan → Beban → ringkasan. */
+function buildConsoleVerticalRows(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+): ConsoleFlatRow[] {
+  const out: ConsoleFlatRow[] = []
+  pushConsoleSection(
+    out,
+    'PENDAPATAN',
+    layer2.pendapatan.tree,
+    'TOTAL PENDAPATAN',
+    layer1.totalPendapatan,
+    layer1.totalPendapatanPembanding,
+  )
+  pushConsoleSection(
+    out,
+    'BEBAN',
+    layer2.beban.tree,
+    'TOTAL BEBAN',
+    layer1.totalBeban,
+    layer1.totalBebanPembanding,
+  )
+  out.push(consoleSummaryRow(layer1))
+  return out
+}
+
+function consoleRowCells(
+  row: ConsoleFlatRow,
+  filters: LabaRugiExportFilters,
+  asPlain: boolean,
+  colCount: number,
+): (string | number)[] {
+  if (row.kind === 'section') {
+    return [row.uraian, ...Array(Math.max(0, colCount - 1)).fill('')]
+  }
+  return [row.kode, row.uraian, ...amountCells(row.saldo, row.saldoPembanding, filters, asPlain)]
+}
+
+function consoleMetaLines(
+  layer1: LaporanLabaRugiLayer1,
+  filters: LabaRugiExportFilters,
+): string[] {
+  return [
+    `Tanggal sistem: ${formatDate(layer1.tanggalSistem)}`,
+    `Periode: ${filters.periodeLabel}`,
+    ...(filters.pembandingLabel ? [`Pembanding: ${filters.pembandingLabel}`] : []),
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+}
+
+function applyConsoleCellStyles(
+  row: ConsoleFlatRow,
+  cell: { styles: Record<string, unknown> },
+) {
+  if (row.kind === 'section') {
+    cell.styles.fontStyle = 'bold'
+    const isBeban = row.uraian === 'BEBAN'
+    cell.styles.fillColor = isBeban ? [198, 40, 40] : [25, 103, 210]
+    cell.styles.textColor = 255
+  } else if (row.kind === 'footer') {
+    cell.styles.fontStyle = 'bold'
+    cell.styles.fillColor = [245, 248, 252]
+  } else if (row.kind === 'summary') {
+    cell.styles.fontStyle = 'bold'
+    cell.styles.fillColor = [232, 240, 254]
+  } else if (row.kind === 'node' && row.level === 2) {
+    cell.styles.fontStyle = 'bold'
+  }
+}
+
+function exportConsoleExcelSideBySide(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+  filters: LabaRugiExportFilters,
+  filename?: string,
+) {
+  const left = buildConsoleLeftRows(layer1, layer2)
+  const right = buildConsoleRightRows(layer1, layer2)
+  const head = headers(filters)
+  const colCount = head.length
+  const blank = Array(colCount).fill('')
+  const maxLen = Math.max(left.length, right.length)
+  const body: (string | number)[][] = []
+  for (let i = 0; i < maxLen; i++) {
+    const L = left[i] ? consoleRowCells(left[i], filters, true, colCount) : blank
+    const R = right[i] ? consoleRowCells(right[i], filters, true, colCount) : blank
+    body.push([...L, '', ...R])
+  }
+
+  const summary = consoleSummaryRow(layer1)
+  const summaryCells = consoleRowCells(summary, filters, true, colCount)
+  const summarySpacer = Array(colCount + 1).fill('')
+
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Laporan Laba Rugi'],
+    ...consoleMetaLines(layer1, filters).map((line) => [line]),
+    [],
+    [...head, '', ...head],
+    ...body,
+    [],
+    [...summaryCells, ...summarySpacer],
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Laba Rugi')
+  XLSX.writeFile(book, filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'xlsx'))
+}
+
+function exportConsoleExcelVertical(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+  filters: LabaRugiExportFilters,
+  filename?: string,
+) {
+  const head = headers(filters)
+  const flat = buildConsoleVerticalRows(layer1, layer2)
+  const body = flat.map((r) => consoleRowCells(r, filters, true, head.length))
+
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ['Laporan Laba Rugi'],
+    ...consoleMetaLines(layer1, filters).map((line) => [line]),
+    [],
+    head,
+    ...body,
+  ])
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheet, 'Laba Rugi')
+  XLSX.writeFile(book, filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'xlsx'))
+}
+
+export function exportLaporanLabaRugiConsoleExcel(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+  filters: LabaRugiExportFilters,
+  filename?: string,
+) {
+  if (filters.pembanding) {
+    exportConsoleExcelVertical(layer1, layer2, filters, filename)
+  } else {
+    exportConsoleExcelSideBySide(layer1, layer2, filters, filename)
+  }
+}
+
+function exportConsolePdfSideBySide(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+  filters: LabaRugiExportFilters,
+  filename?: string,
+) {
+  const left = buildConsoleLeftRows(layer1, layer2)
+  const right = buildConsoleRightRows(layer1, layer2)
+  const head = headers(filters)
+  const leftBody = left.map((r) =>
+    consoleRowCells(r, filters, false, head.length).map(String),
+  )
+  const rightBody = right.map((r) =>
+    consoleRowCells(r, filters, false, head.length).map(String),
+  )
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const gutter = 16
+  const sideMargin = 36
+  const halfWidth = (pageWidth - sideMargin * 2 - gutter) / 2
+  const rightLeft = sideMargin + halfWidth + gutter
+
+  doc.setFontSize(14)
+  doc.text('Laporan Laba Rugi', sideMargin, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  const meta = [
+    `Tanggal sistem ${formatDate(layer1.tanggalSistem)} · Periode ${filters.periodeLabel}`,
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+  let y = 52
+  for (const line of meta) {
+    doc.text(line, sideMargin, y)
+    y += 12
+  }
+  doc.setTextColor(0)
+
+  const tableStartY = y + 6
+  const sharedStyles = {
+    styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' as const },
+    alternateRowStyles: { fillColor: [245, 247, 250] as [number, number, number] },
+    columnStyles: {
+      0: { cellWidth: 52 },
+      2: { halign: 'right' as const },
+    },
+  }
+
+  autoTable(doc, {
+    startY: tableStartY,
+    head: [head],
+    body: leftBody,
+    margin: { left: sideMargin, right: pageWidth - sideMargin - halfWidth },
+    tableWidth: halfWidth,
+    ...sharedStyles,
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = left[hook.row.index]
+      if (!row) return
+      applyConsoleCellStyles(row, hook.cell)
+    },
+  })
+  const leftFinalY =
+    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableStartY
+
+  autoTable(doc, {
+    startY: tableStartY,
+    head: [head],
+    body: rightBody,
+    margin: { left: rightLeft, right: sideMargin },
+    tableWidth: halfWidth,
+    ...sharedStyles,
+    headStyles: { fillColor: [198, 40, 40], textColor: 255 },
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = right[hook.row.index]
+      if (!row) return
+      applyConsoleCellStyles(row, hook.cell)
+    },
+  })
+  const rightFinalY =
+    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableStartY
+
+  const summary = consoleSummaryRow(layer1)
+  const summaryBody = [
+    consoleRowCells(summary, filters, false, head.length).map(String),
+  ]
+  autoTable(doc, {
+    startY: Math.max(leftFinalY, rightFinalY) + 12,
+    head: [head],
+    body: summaryBody,
+    margin: { left: sideMargin, right: sideMargin },
+    styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    columnStyles: {
+      0: { cellWidth: 70 },
+      2: { halign: 'right' },
+    },
+    showHead: 'never',
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      applyConsoleCellStyles(summary, hook.cell)
+    },
+  })
+
+  doc.save(filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'pdf'))
+}
+
+function exportConsolePdfVertical(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+  filters: LabaRugiExportFilters,
+  filename?: string,
+) {
+  const head = headers(filters)
+  const flat = buildConsoleVerticalRows(layer1, layer2)
+  const body = flat.map((r) =>
+    consoleRowCells(r, filters, false, head.length).map(String),
+  )
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  doc.setFontSize(14)
+  doc.text('Laporan Laba Rugi', 40, 36)
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  const meta = [
+    `Tanggal sistem ${formatDate(layer1.tanggalSistem)} · Periode ${filters.periodeLabel}` +
+      (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
+    `Diekspor: ${new Date().toLocaleString('id-ID')}`,
+  ]
+  let y = 52
+  for (const line of meta) {
+    doc.text(line, 40, y)
+    y += 12
+  }
+  doc.setTextColor(0)
+
+  autoTable(doc, {
+    startY: y + 6,
+    head: [head],
+    body,
+    styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    columnStyles: {
+      0: { cellWidth: 70 },
+      2: { halign: 'right' },
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right' },
+    },
+    didParseCell: (hook) => {
+      if (hook.section !== 'body') return
+      const row = flat[hook.row.index]
+      if (!row) return
+      applyConsoleCellStyles(row, hook.cell)
+    },
+  })
+
+  doc.save(filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'pdf'))
+}
+
+export function exportLaporanLabaRugiConsolePdf(
+  layer1: LaporanLabaRugiLayer1,
+  layer2: LabaRugiConsoleLayer2Payloads,
+  filters: LabaRugiExportFilters,
+  filename?: string,
+) {
+  if (filters.pembanding) {
+    exportConsolePdfVertical(layer1, layer2, filters, filename)
+  } else {
+    exportConsolePdfSideBySide(layer1, layer2, filters, filename)
+  }
+}
+
