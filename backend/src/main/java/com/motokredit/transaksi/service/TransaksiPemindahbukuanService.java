@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -70,6 +71,7 @@ public class TransaksiPemindahbukuanService {
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
 
   public TransaksiPemindahbukuanService(
       LoanContractRepository loanContractRepository,
@@ -86,7 +88,8 @@ public class TransaksiPemindahbukuanService {
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService,
-      JurnalPreviewHelper jurnalPreviewHelper) {
+      JurnalPreviewHelper jurnalPreviewHelper,
+      JurnalKeteranganHelper jurnalKeteranganHelper) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -102,6 +105,7 @@ public class TransaksiPemindahbukuanService {
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
   }
 
   @Transactional(readOnly = true)
@@ -265,7 +269,7 @@ public class TransaksiPemindahbukuanService {
             coaTitipanId,
             coaTitipanId,
             normalizeNominal(nominal),
-            TransaksiTxnCodes.labelOf(TransaksiTxnCodes.PEMINDAHBUKUAN),
+            keteranganSistemPemindahbukuan(sumber, tujuan),
             keterangan.trim(),
             JournalEventTypes.TRANSAKSI_TRANSFER,
             "PEMINDAHBUKUAN",
@@ -325,7 +329,7 @@ public class TransaksiPemindahbukuanService {
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TRANSAKSI_TRANSFER,
-        TransaksiTxnCodes.labelOf(txnCode),
+        keteranganSistemPemindahbukuan(sumber, tujuan),
         keterangan,
         coaTitipanId,
         coaTitipanId,
@@ -338,6 +342,14 @@ public class TransaksiPemindahbukuanService {
         true);
 
     return toResponse(saved, balSumber.getSaldoTitipan(), balTujuan.getSaldoTitipan());
+  }
+
+  private String keteranganSistemPemindahbukuan(LoanContract sumber, LoanContract tujuan) {
+    return TransaksiTxnCodes.labelOf(TransaksiTxnCodes.PEMINDAHBUKUAN)
+        + " "
+        + jurnalKeteranganHelper.kreditAnDebitur(sumber)
+        + " → "
+        + jurnalKeteranganHelper.anDebitur(tujuan);
   }
 
   private void requireSaldoCukup(Long loanContractId, BigDecimal nominal) {

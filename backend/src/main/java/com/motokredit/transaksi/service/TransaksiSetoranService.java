@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -76,6 +77,7 @@ public class TransaksiSetoranService {
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
 
   public TransaksiSetoranService(
       LoanContractRepository loanContractRepository,
@@ -92,7 +94,8 @@ public class TransaksiSetoranService {
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService,
-      JurnalPreviewHelper jurnalPreviewHelper) {
+      JurnalPreviewHelper jurnalPreviewHelper,
+      JurnalKeteranganHelper jurnalKeteranganHelper) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -108,6 +111,7 @@ public class TransaksiSetoranService {
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
   }
 
   @Transactional(readOnly = true)
@@ -301,7 +305,7 @@ public class TransaksiSetoranService {
       throw new ApiException(HttpStatus.CONFLICT, "Snapshot setoran tidak punya keterangan.");
     }
     Long pengajuId = req.getUserPengajuId();
-    requireActiveByNorek(norek);
+    LoanContract loan = requireActiveByNorek(norek);
     masterTransaksiService.requireCompleteForSetoran(pengajuId, metode);
     Long coaBankLeafId = longVal(payload, "coaBankLeafId");
     long[] pair =
@@ -312,7 +316,7 @@ public class TransaksiSetoranService {
             pair[0],
             pair[1],
             normalizeNominal(nominal),
-            TransaksiTxnCodes.labelOf(txnCode),
+            keteranganSistem(txnCode, loan),
             keterangan.trim(),
             JournalEventTypes.TRANSAKSI_DEPOSIT,
             "SETORAN",
@@ -368,7 +372,7 @@ public class TransaksiSetoranService {
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TRANSAKSI_DEPOSIT,
-        TransaksiTxnCodes.labelOf(txnCode),
+        keteranganSistem(txnCode, loan),
         keterangan,
         coaDebitId,
         coaCreditId,
@@ -388,6 +392,10 @@ public class TransaksiSetoranService {
       return TransaksiTxnCodes.SETORAN_TUNAI;
     }
     return TransaksiTxnCodes.SETORAN_NON_TUNAI;
+  }
+
+  private String keteranganSistem(String txnCode, LoanContract loan) {
+    return TransaksiTxnCodes.labelOf(txnCode) + " " + jurnalKeteranganHelper.kreditAnDebitur(loan);
   }
 
   private OtorisasiRequest createRequest(

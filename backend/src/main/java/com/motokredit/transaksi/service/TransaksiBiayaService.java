@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -74,6 +75,7 @@ public class TransaksiBiayaService {
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
 
   public TransaksiBiayaService(
       LoanContractRepository loanContractRepository,
@@ -90,7 +92,8 @@ public class TransaksiBiayaService {
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService,
-      JurnalPreviewHelper jurnalPreviewHelper) {
+      JurnalPreviewHelper jurnalPreviewHelper,
+      JurnalKeteranganHelper jurnalKeteranganHelper) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -106,6 +109,7 @@ public class TransaksiBiayaService {
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
   }
 
   @Transactional(readOnly = true)
@@ -347,8 +351,9 @@ public class TransaksiBiayaService {
       throw new ApiException(HttpStatus.CONFLICT, "Snapshot biaya tidak punya COA sumber.");
     }
     Long pengajuId = req.getUserPengajuId();
+    LoanContract loan = null;
     if (TransaksiExpense.CHANNEL_TITIPAN.equals(channel)) {
-      requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
+      loan = requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
     }
     masterTransaksiService.requireCompleteForBiaya(pengajuId, channel);
     Long coaChannelId =
@@ -362,7 +367,7 @@ public class TransaksiBiayaService {
             coaDebitId,
             coaCreditId,
             nominal,
-            TransaksiTxnCodes.labelOf(txnCode),
+            keteranganSistem(txnCode, loan),
             keterangan.trim(),
             JournalEventTypes.TRANSAKSI_EXPENSE,
             "BIAYA",
@@ -424,7 +429,7 @@ public class TransaksiBiayaService {
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TRANSAKSI_EXPENSE,
-        TransaksiTxnCodes.labelOf(txnCode),
+        keteranganSistem(txnCode, loan),
         keterangan,
         coaDebitId,
         coaCreditId,
@@ -447,6 +452,15 @@ public class TransaksiBiayaService {
       return TransaksiTxnCodes.BIAYA_NON_TUNAI;
     }
     return TransaksiTxnCodes.BIAYA_TITIPAN;
+  }
+
+  /** Tanpa loan (tunai/non-tunai) → label saja; via titipan → identitas kredit. */
+  private String keteranganSistem(String txnCode, LoanContract loan) {
+    String label = TransaksiTxnCodes.labelOf(txnCode);
+    if (loan == null) {
+      return label;
+    }
+    return label + " " + jurnalKeteranganHelper.kreditAnDebitur(loan);
   }
 
   private void requireSaldoCukup(Long loanContractId, BigDecimal nominal) {

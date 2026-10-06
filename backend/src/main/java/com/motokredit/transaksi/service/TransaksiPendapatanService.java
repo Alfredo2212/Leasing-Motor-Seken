@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -74,6 +75,7 @@ public class TransaksiPendapatanService {
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final JurnalKeteranganHelper jurnalKeteranganHelper;
 
   public TransaksiPendapatanService(
       LoanContractRepository loanContractRepository,
@@ -90,7 +92,8 @@ public class TransaksiPendapatanService {
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService,
-      JurnalPreviewHelper jurnalPreviewHelper) {
+      JurnalPreviewHelper jurnalPreviewHelper,
+      JurnalKeteranganHelper jurnalKeteranganHelper) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -106,6 +109,7 @@ public class TransaksiPendapatanService {
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.jurnalKeteranganHelper = jurnalKeteranganHelper;
   }
 
   @Transactional(readOnly = true)
@@ -340,8 +344,9 @@ public class TransaksiPendapatanService {
       throw new ApiException(HttpStatus.CONFLICT, "Snapshot pendapatan tidak punya COA penempatan.");
     }
     Long pengajuId = req.getUserPengajuId();
+    LoanContract loan = null;
     if (TransaksiIncome.CHANNEL_TITIPAN.equals(channel)) {
-      requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
+      loan = requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
     }
     masterTransaksiService.requireCompleteForPendapatan(pengajuId, channel);
     Long coaDebitId =
@@ -355,7 +360,7 @@ public class TransaksiPendapatanService {
             coaDebitId,
             coaCreditId,
             nominal,
-            TransaksiTxnCodes.labelOf(txnCode),
+            keteranganSistem(txnCode, loan),
             keterangan.trim(),
             JournalEventTypes.TRANSAKSI_INCOME,
             "PENDAPATAN",
@@ -417,7 +422,7 @@ public class TransaksiPendapatanService {
     jurnalService.postPair(
         systemDate(),
         JournalEventTypes.TRANSAKSI_INCOME,
-        TransaksiTxnCodes.labelOf(txnCode),
+        keteranganSistem(txnCode, loan),
         keterangan,
         coaDebitId,
         coaCreditId,
@@ -440,6 +445,15 @@ public class TransaksiPendapatanService {
       return TransaksiTxnCodes.PENDAPATAN_NON_TUNAI;
     }
     return TransaksiTxnCodes.PENDAPATAN_TITIPAN;
+  }
+
+  /** Tanpa loan (tunai/non-tunai) → label saja; via titipan → identitas kredit. */
+  private String keteranganSistem(String txnCode, LoanContract loan) {
+    String label = TransaksiTxnCodes.labelOf(txnCode);
+    if (loan == null) {
+      return label;
+    }
+    return label + " " + jurnalKeteranganHelper.kreditAnDebitur(loan);
   }
 
   private void requireSaldoCukup(Long loanContractId, BigDecimal nominal) {
