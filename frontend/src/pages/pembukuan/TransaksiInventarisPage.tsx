@@ -262,6 +262,7 @@ export function TransaksiInventarisPage() {
         masterAlertMessage={masterAlertMessage}
         previewLoading={previewLoading}
         submitLoading={saving}
+        minNominal={2}
         onPreview={() => void onPreview()}
         onSubmit={() => void onSubmit()}
       />

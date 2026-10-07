@@ -1,6 +1,7 @@
 package com.motokredit.pembukuan.amor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -11,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class AmorFlatScheduleGeneratorTest {
 
   @Test
-  void residualLastMonth_100000_div_3() {
+  void residualLastMonth_100000_div_3_bddFullNominal() {
     List<AmorScheduleLine> rows =
         AmorFlatScheduleGenerator.generate(
             new BigDecimal("100000"),
@@ -24,6 +25,36 @@ class AmorFlatScheduleGeneratorTest {
     assertEquals(new BigDecimal("33333"), rows.get(1).nominal());
     assertEquals(new BigDecimal("33334"), rows.get(2).nominal());
     assertEquals(0, AmorFlatScheduleGenerator.sumNominal(rows).compareTo(new BigDecimal("100000")));
+  }
+
+  @Test
+  void inventaris_leaveResidualOne_100000_div_3() {
+    List<AmorScheduleLine> rows =
+        AmorFlatScheduleGenerator.generate(
+            new BigDecimal("100000"),
+            3,
+            AmorMulaiMode.AKHIR_BULAN_INI,
+            LocalDate.of(2026, 1, 15),
+            true);
+
+    assertEquals(3, rows.size());
+    assertEquals(new BigDecimal("33333"), rows.get(0).nominal());
+    assertEquals(new BigDecimal("33333"), rows.get(1).nominal());
+    assertEquals(new BigDecimal("33333"), rows.get(2).nominal());
+    assertEquals(0, AmorFlatScheduleGenerator.sumNominal(rows).compareTo(new BigDecimal("99999")));
+  }
+
+  @Test
+  void inventaris_leaveResidualOne_rejectsNominalOneOrLess() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            AmorFlatScheduleGenerator.generate(
+                BigDecimal.ONE,
+                3,
+                AmorMulaiMode.AKHIR_BULAN_INI,
+                LocalDate.of(2026, 1, 15),
+                true));
   }
 
   @Test

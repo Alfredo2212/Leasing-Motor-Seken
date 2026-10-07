@@ -10,7 +10,10 @@ import java.util.Objects;
 
 /**
  * Jadwal amortisasi flat Inventaris/BDD: bulanan HALF_UP 0 desimal, baris terakhir residual agar
- * Σ = nominal; setiap JT = akhir bulan.
+ * Σ = target; setiap JT = akhir bulan.
+ *
+ * <p>BDD: target = nominal penuh. Inventaris: target = nominal − 1 (Rp1 penyisihan aset aktif tidak
+ * masuk jadwal).
  */
 public final class AmorFlatScheduleGenerator {
 
@@ -24,6 +27,19 @@ public final class AmorFlatScheduleGenerator {
    */
   public static List<AmorScheduleLine> generate(
       BigDecimal nominal, int jangkaBulan, AmorMulaiMode mode, LocalDate tanggalSistem) {
+    return generate(nominal, jangkaBulan, mode, tanggalSistem, false);
+  }
+
+  /**
+   * @param leaveResidualOneRupiah jika true (Inventaris): Σ baris = nominal − 1; Rp1 terakhir tidak
+   *     diamortisasi lewat jadwal
+   */
+  public static List<AmorScheduleLine> generate(
+      BigDecimal nominal,
+      int jangkaBulan,
+      AmorMulaiMode mode,
+      LocalDate tanggalSistem,
+      boolean leaveResidualOneRupiah) {
     Objects.requireNonNull(nominal, "nominal");
     Objects.requireNonNull(mode, "mode");
     Objects.requireNonNull(tanggalSistem, "tanggalSistem");
@@ -33,6 +49,12 @@ public final class AmorFlatScheduleGenerator {
     if (nominal.compareTo(BigDecimal.ZERO) <= 0) {
       throw new IllegalArgumentException("nominal harus > 0");
     }
+    if (leaveResidualOneRupiah && nominal.compareTo(BigDecimal.ONE) <= 0) {
+      throw new IllegalArgumentException("nominal harus > 1 bila leaveResidualOneRupiah");
+    }
+
+    BigDecimal targetSum =
+        leaveResidualOneRupiah ? nominal.subtract(BigDecimal.ONE) : nominal;
 
     YearMonth firstYm = YearMonth.from(tanggalSistem);
     if (mode == AmorMulaiMode.AKHIR_BULAN_BERIKUTNYA) {
@@ -40,7 +62,7 @@ public final class AmorFlatScheduleGenerator {
     }
 
     BigDecimal bulanan =
-        nominal.divide(BigDecimal.valueOf(jangkaBulan), 0, RoundingMode.HALF_UP);
+        targetSum.divide(BigDecimal.valueOf(jangkaBulan), 0, RoundingMode.HALF_UP);
     List<AmorScheduleLine> rows = new ArrayList<>(jangkaBulan);
     BigDecimal sumSebelumAkhir = BigDecimal.ZERO;
 
@@ -52,7 +74,7 @@ public final class AmorFlatScheduleGenerator {
         amount = bulanan;
         sumSebelumAkhir = sumSebelumAkhir.add(amount);
       } else {
-        amount = nominal.subtract(sumSebelumAkhir);
+        amount = targetSum.subtract(sumSebelumAkhir);
       }
       rows.add(new AmorScheduleLine(k, jt, amount));
     }

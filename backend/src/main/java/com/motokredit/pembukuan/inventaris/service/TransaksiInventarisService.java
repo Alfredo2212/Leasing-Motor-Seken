@@ -287,7 +287,11 @@ public class TransaksiInventarisService {
     LocalDate tanggalSet = systemDateService.current();
     List<AmorScheduleLine> lines =
         AmorFlatScheduleGenerator.generate(
-            plan.nominal(), plan.jangkaWaktuBulan(), plan.amorMulai(), tanggalSet);
+            plan.nominal(),
+            plan.jangkaWaktuBulan(),
+            plan.amorMulai(),
+            tanggalSet,
+            true);
 
     TransaksiInventaris row = new TransaksiInventaris();
     row.setJenis(jenis.name());

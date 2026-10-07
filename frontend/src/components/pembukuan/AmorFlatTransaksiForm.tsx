@@ -44,6 +44,8 @@ type Props = {
   masterAlertMessage: string
   previewLoading?: boolean
   submitLoading?: boolean
+  /** Inventaris: min 2 (Rp1 penyisihan). BDD: default 1. */
+  minNominal?: number
   onPreview: () => void
   onSubmit: () => void
 }
@@ -60,6 +62,7 @@ export function AmorFlatTransaksiForm({
   masterAlertMessage,
   previewLoading = false,
   submitLoading = false,
+  minNominal = 1,
   onPreview,
   onSubmit,
 }: Props) {
@@ -67,6 +70,10 @@ export function AmorFlatTransaksiForm({
   const leafSelect = useMemo(() => toOptions(leafOptions), [leafOptions])
 
   const formDisabled = masterIncomplete
+  const nominalMinMessage =
+    minNominal > 1
+      ? `Nominal harus bilangan bulat rupiah ≥ ${minNominal.toLocaleString('id-ID')} (Rp1 disisihkan sebagai penyisihan aset aktif)`
+      : 'Nominal harus bilangan bulat rupiah > 0'
 
   return (
     <>
@@ -103,16 +110,21 @@ export function AmorFlatTransaksiForm({
             {
               validator: async (_, value) => {
                 if (value == null) return
-                if (!Number.isInteger(value) || value < 1) {
-                  throw new Error('Nominal harus bilangan bulat rupiah > 0')
+                if (!Number.isInteger(value) || value < minNominal) {
+                  throw new Error(nominalMinMessage)
                 }
               },
             },
           ]}
+          extra={
+            minNominal > 1
+              ? 'Jadwal amortisasi = nominal − Rp1. Rp1 residual = penyisihan aset aktif.'
+              : undefined
+          }
         >
           <InputNumber
             style={{ width: '100%' }}
-            min={1}
+            min={minNominal}
             step={1000}
             precision={0}
             placeholder="Nominal (Rp)"

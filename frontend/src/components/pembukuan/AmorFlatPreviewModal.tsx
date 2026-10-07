@@ -162,8 +162,11 @@ export function AmorFlatPreviewModal({
   const totalJadwal = data
     ? data.jadwal.reduce((acc, row) => acc + Number(row.nominal ?? 0), 0)
     : 0
+  const penyisihanAsetAktif = data ? Number(data.penyisihanAsetAktif ?? 0) : 0
+  const hasPenyisihan = penyisihanAsetAktif > 0
+  const expectedTotalJadwal = data ? Number(data.nominal) - penyisihanAsetAktif : 0
   const seimbang = data
-    ? data.seimbang && Number(data.nominal) === Number(data.totalJadwal)
+    ? Boolean(data.seimbang) && Number(data.totalJadwal) === expectedTotalJadwal
     : false
 
   const trailingEmpty =
@@ -280,7 +283,13 @@ export function AmorFlatPreviewModal({
                   <span className={styles.kpiLabel}>Total Jadwal</span>
                   <div className={styles.kpiValue}>{formatRp(data.totalJadwal)}</div>
                 </div>
-                {isLive && data.sudahDiamor != null ? (
+                {hasPenyisihan ? (
+                  <div className={styles.kpi}>
+                    <span className={styles.kpiLabel}>Residual buku</span>
+                    <div className={styles.kpiValue}>{formatRp(penyisihanAsetAktif)}</div>
+                    <div className={styles.kpiHint}>Penyisihan aset aktif</div>
+                  </div>
+                ) : isLive && data.sudahDiamor != null ? (
                   <div className={styles.kpi}>
                     <span className={styles.kpiLabel}>Sudah Diamor</span>
                     <div className={styles.kpiValue}>{formatRp(data.sudahDiamor)}</div>
@@ -349,6 +358,19 @@ export function AmorFlatPreviewModal({
                           <Table.Summary.Cell key={`n-${i}`} index={3 + i} />
                         ))}
                       </Table.Summary.Row>
+                      {hasPenyisihan ? (
+                        <Table.Summary.Row>
+                          <Table.Summary.Cell index={0} colSpan={2} align="right">
+                            <Text type="secondary">Penyisihan aset aktif</Text>
+                          </Table.Summary.Cell>
+                          <Table.Summary.Cell index={2} align="right">
+                            <Text type="secondary">{formatRp(penyisihanAsetAktif)}</Text>
+                          </Table.Summary.Cell>
+                          {Array.from({ length: trailingEmpty }, (_, i) => (
+                            <Table.Summary.Cell key={`p-${i}`} index={3 + i} />
+                          ))}
+                        </Table.Summary.Row>
+                      ) : null}
                     </Table.Summary>
                   )
                 }
@@ -357,8 +379,12 @@ export function AmorFlatPreviewModal({
 
             <p className={styles.note}>
               {isPreview
-                ? 'Setiap JT = akhir bulan. Pair 1 di-jurnal saat otorisasi disetujui; Pair 2 di-jurnal EOD per baris jadwal. Footer total harus sama dengan nominal.'
-                : 'Setiap JT = akhir bulan. Status POSTED = Pair 2 sudah di-jurnal EOD; PENDING menunggu EOD. Total jadwal harus sama dengan nominal.'}
+                ? hasPenyisihan
+                  ? 'Setiap JT = akhir bulan. Pair 1 di-jurnal saat otorisasi disetujui; Pair 2 di-jurnal EOD per baris jadwal. Total jadwal = nominal − Rp1; Rp1 residual = penyisihan aset aktif (tidak diamortisasi lewat jadwal).'
+                  : 'Setiap JT = akhir bulan. Pair 1 di-jurnal saat otorisasi disetujui; Pair 2 di-jurnal EOD per baris jadwal. Footer total harus sama dengan nominal.'
+                : hasPenyisihan
+                  ? 'Setiap JT = akhir bulan. Status POSTED = Pair 2 sudah di-jurnal EOD; PENDING menunggu EOD. Total jadwal = nominal − Rp1 (penyisihan aset aktif).'
+                  : 'Setiap JT = akhir bulan. Status POSTED = Pair 2 sudah di-jurnal EOD; PENDING menunggu EOD. Total jadwal harus sama dengan nominal.'}
             </p>
           </div>
         ) : (

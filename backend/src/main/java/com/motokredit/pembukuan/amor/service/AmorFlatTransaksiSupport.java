@@ -82,6 +82,8 @@ public class AmorFlatTransaksiSupport {
             coaPair2DebetId,
             coaPair2KreditId);
     BigDecimal total = AmorFlatScheduleGenerator.sumNominal(plan.jadwal());
+    BigDecimal penyisihan = penyisihanAsetAktif(masterJenis);
+    BigDecimal expectedTotal = plan.nominal().subtract(penyisihan);
     List<AmorFlatPreviewRow> jadwal =
         plan.jadwal().stream()
             .map(l -> new AmorFlatPreviewRow(l.noBulan(), l.tglJatuhTempo(), l.nominal()))
@@ -93,7 +95,8 @@ public class AmorFlatTransaksiSupport {
         plan.nominal(),
         plan.jangkaWaktuBulan(),
         total,
-        total.compareTo(plan.nominal()) == 0,
+        total.compareTo(expectedTotal) == 0,
+        penyisihan,
         plan.coaPair1DebetId(),
         plan.coaPair1KreditId(),
         plan.coaPair2DebetId(),
@@ -118,6 +121,12 @@ public class AmorFlatTransaksiSupport {
       Long coaPair2KreditId) {
     String keterangan = requireKeterangan(keteranganRaw);
     BigDecimal nominal = requireIntegerRupiah(nominalRaw);
+    boolean leaveResidual = leaveResidualOneRupiah(masterJenis);
+    if (leaveResidual && nominal.compareTo(BigDecimal.ONE) <= 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Nominal Inventaris harus lebih dari Rp1 (Rp1 disisihkan sebagai penyisihan aset aktif).");
+    }
     int jangka = requireJangka(jangkaWaktuBulan);
     AmorMulaiMode mode = AmorMulaiMode.fromCode(amorMulaiRaw);
 
@@ -139,7 +148,7 @@ public class AmorFlatTransaksiSupport {
 
     LocalDate tanggalSet = systemDateService.current();
     List<AmorScheduleLine> lines =
-        AmorFlatScheduleGenerator.generate(nominal, jangka, mode, tanggalSet);
+        AmorFlatScheduleGenerator.generate(nominal, jangka, mode, tanggalSet, leaveResidual);
     return new AmorValidatedPlan(
         keterangan,
         nominal,
@@ -176,6 +185,16 @@ public class AmorFlatTransaksiSupport {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Nominal harus bilangan bulat (tanpa sen).");
     }
     return nominal.setScale(0, RoundingMode.UNNECESSARY);
+  }
+
+  /** Inventaris menyisihkan Rp1; BDD tidak. */
+  public static boolean leaveResidualOneRupiah(MasterPembukuanJenis masterJenis) {
+    return masterJenis == MasterPembukuanJenis.INVENTARIS_BERWUJUD
+        || masterJenis == MasterPembukuanJenis.INVENTARIS_TIDAK_BERWUJUD;
+  }
+
+  public static BigDecimal penyisihanAsetAktif(MasterPembukuanJenis masterJenis) {
+    return leaveResidualOneRupiah(masterJenis) ? BigDecimal.ONE : BigDecimal.ZERO;
   }
 
   public static int requireJangka(Integer jangkaWaktuBulan) {

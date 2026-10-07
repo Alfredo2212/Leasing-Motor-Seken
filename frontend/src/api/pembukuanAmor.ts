@@ -19,6 +19,8 @@ export type AmorFlatPreviewResponse = {
   jangkaWaktuBulan: number
   totalJadwal: number
   seimbang: boolean
+  /** Rp1 residual Inventaris (0 untuk BDD). */
+  penyisihanAsetAktif?: number | null
   coaPair1DebetId: number
   coaPair1KreditId: number
   coaPair2DebetId: number

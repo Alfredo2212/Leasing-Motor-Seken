@@ -5,7 +5,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Dry-run jadwal amortisasi flat — tidak persist. {@code totalJadwal} harus = {@code nominal}.
+ * Dry-run jadwal amortisasi flat — tidak persist.
+ *
+ * <p>BDD: {@code totalJadwal} = {@code nominal}, {@code penyisihanAsetAktif} = 0. Inventaris: {@code
+ * totalJadwal} = {@code nominal} − 1, {@code penyisihanAsetAktif} = 1.
  */
 public record AmorFlatPreviewResponse(
     LocalDate tanggalSet,
@@ -15,6 +18,8 @@ public record AmorFlatPreviewResponse(
     Integer jangkaWaktuBulan,
     BigDecimal totalJadwal,
     boolean seimbang,
+    /** Rp1 residual buku Inventaris (0 untuk BDD). */
+    BigDecimal penyisihanAsetAktif,
     Long coaPair1DebetId,
     Long coaPair1KreditId,
     Long coaPair2DebetId,
