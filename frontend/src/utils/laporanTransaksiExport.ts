@@ -60,6 +60,17 @@ function userDisplay(row: {
   return nama || username || (row.userId != null ? `#${row.userId}` : '—')
 }
 
+/** Username pengolah jurnal; null/kosong → SISTEM. */
+function journalUserLabel(detail: LaporanTransaksiDetail): string {
+  return (detail.journalCreatedByUsername ?? '').trim() || 'SISTEM'
+}
+
+/** Username otor jurnal; null/kosong → `-`. SISTEM selalu tanpa otor. */
+function journalOtorLabel(detail: LaporanTransaksiDetail): string {
+  if (journalUserLabel(detail) === 'SISTEM') return '-'
+  return (detail.journalAuthorizedByUsername ?? '').trim() || '-'
+}
+
 function jenisLabel(txnCode: string | null | undefined, label: string | null | undefined): string {
   const code = (txnCode ?? '').trim()
   const name = (label ?? '').trim()
@@ -386,7 +397,7 @@ function detailPdfMetaLines(detail: LaporanTransaksiDetail): string[] {
     lines.push(
       detail.journalMissing
         ? 'Jurnal: tidak ditemukan'
-        : `Jurnal ID: ${detail.journalEntryId}${detail.journalEventType ? ` · ${detail.journalEventType}` : ''}`,
+        : `Jurnal ID: ${detail.journalEntryId}${detail.journalEventType ? ` · ${detail.journalEventType}` : ''} · User: ${journalUserLabel(detail)} · Otor: ${journalOtorLabel(detail)}`,
     )
   }
   if (detail.peringatan?.trim()) {
@@ -411,6 +422,12 @@ export function exportLaporanTransaksiDetailExcel(
     ...detailFieldRows(detail),
     [],
     ['Posting COA'],
+    ...(detail.journalMissing
+      ? []
+      : [
+          ['User', journalUserLabel(detail)],
+          ['Otor', journalOtorLabel(detail)],
+        ]),
     [...LINE_HEADERS],
   ]
 

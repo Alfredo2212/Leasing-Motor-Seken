@@ -48,6 +48,32 @@ function journalSectionTitle(jurnal: OtorisasiJurnalBlock | null | undefined): s
   return 'Jurnal'
 }
 
+/** Username pengolah jurnal; null/kosong → SISTEM. */
+function journalUserLabel(jurnal: OtorisasiJurnalBlock): string {
+  return (jurnal.createdByUsername ?? '').trim() || 'SISTEM'
+}
+
+/** Username otor; null/kosong → `-`. SISTEM selalu tanpa otor. */
+function journalOtorLabel(jurnal: OtorisasiJurnalBlock): string {
+  if (journalUserLabel(jurnal) === 'SISTEM') return '-'
+  return (jurnal.authorizedByUsername ?? '').trim() || '-'
+}
+
+function JournalAttributionMeta({ jurnal }: { jurnal: OtorisasiJurnalBlock }) {
+  return (
+    <div className={styles.kvGrid} style={{ marginBottom: 8 }}>
+      <div>
+        <span className={styles.kvLabel}>User</span>
+        <div className={styles.kvValue}>{journalUserLabel(jurnal)}</div>
+      </div>
+      <div>
+        <span className={styles.kvLabel}>Otor</span>
+        <div className={styles.kvValue}>{journalOtorLabel(jurnal)}</div>
+      </div>
+    </div>
+  )
+}
+
 function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefined }) {
   if (!jurnal) {
     return (
@@ -78,16 +104,19 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
   const lines = jurnal.lines ?? []
   if (lines.length === 0) {
     return (
-      <Alert
-        type="info"
-        showIcon
-        message={
-          jurnal.message?.trim() ||
-          (jurnal.mode === 'PREVIEW'
-            ? 'Preview jurnal kosong (tidak ada baris).'
-            : 'Tidak ada jurnal ter-post untuk request ini.')
-        }
-      />
+      <>
+        <JournalAttributionMeta jurnal={jurnal} />
+        <Alert
+          type="info"
+          showIcon
+          message={
+            jurnal.message?.trim() ||
+            (jurnal.mode === 'PREVIEW'
+              ? 'Preview jurnal kosong (tidak ada baris).'
+              : 'Tidak ada jurnal ter-post untuk request ini.')
+          }
+        />
+      </>
     )
   }
 
@@ -158,6 +187,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
   if (onlyAnonymous) {
     return (
       <div className={journalDenseStyles.root}>
+        <JournalAttributionMeta jurnal={jurnal} />
         <Table<OtorisasiJurnalLine>
           size="small"
           pagination={false}
@@ -172,6 +202,7 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
 
   return (
     <div className={journalDenseStyles.root}>
+      <JournalAttributionMeta jurnal={jurnal} />
       {[...groups.entries()].map(([key, groupLines], gi) => (
         <div key={key || `g-${gi}`} style={{ marginBottom: gi < groups.size - 1 ? 10 : 0 }}>
           {key ? (

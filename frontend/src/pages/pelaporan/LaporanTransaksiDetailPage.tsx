@@ -71,6 +71,17 @@ function userDisplay(data: LaporanTransaksiDetail) {
   return nama || username || (data.userId != null ? `#${data.userId}` : '—')
 }
 
+/** Username pengolah jurnal; null/kosong → SISTEM. */
+function journalUserLabel(data: LaporanTransaksiDetail): string {
+  return (data.journalCreatedByUsername ?? '').trim() || 'SISTEM'
+}
+
+/** Username otor jurnal; null/kosong → `-`. SISTEM selalu tanpa otor. */
+function journalOtorLabel(data: LaporanTransaksiDetail): string {
+  if (journalUserLabel(data) === 'SISTEM') return '-'
+  return (data.journalAuthorizedByUsername ?? '').trim() || '-'
+}
+
 function statusTag(status: string) {
   if (status === 'POSTED') return <Tag color="success">POSTED</Tag>
   if (status === 'REVERSED') return <Tag color="volcano">REVERSED</Tag>
@@ -488,6 +499,12 @@ export function LaporanTransaksiDetailPage() {
 
             <div className={`${styles.detailCard} ${styles.blockGap}`}>
               <p className={styles.sectionTitle}>Posting COA</p>
+              {!data.journalMissing ? (
+                <div className={styles.detailGrid} style={{ marginBottom: 12 }}>
+                  <Field label="User">{journalUserLabel(data)}</Field>
+                  <Field label="Otor">{journalOtorLabel(data)}</Field>
+                </div>
+              ) : null}
               {!lines.length ? (
                 <Alert
                   type="info"
