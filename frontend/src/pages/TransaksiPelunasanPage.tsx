@@ -40,7 +40,7 @@ function roundRp(n: number) {
   return Math.round(n)
 }
 
-function modeLabel(mode: string) {
+function modeBungaLabel(mode: string) {
   switch (mode) {
     case 'BUNGA_SAMPAI_JTO_LEWAT':
       return 'Bunga sampai JTO terakhir yang sudah lewat'
@@ -53,7 +53,21 @@ function modeLabel(mode: string) {
   }
 }
 
-/** Hitung ulang dasar/penalty/total dari UI tanpa memanggil mode bunga server. */
+function modePenaltyLabel(mode: string) {
+  switch (mode) {
+    case 'SISA_POKOK':
+      return 'Sisa pokok'
+    case 'SISA_POKOK_EFEKTIF':
+      return 'Sisa pokok efektif'
+    default:
+      return mode
+  }
+}
+
+/**
+ * Dasar penalty = pokok only (dari preview/mode), bukan pokok+bunga.
+ * Total = pokok + bunga + penalty + denda (sama rumus backend).
+ */
 function applyLocalTotals(
   base: TransaksiPelunasanPreview,
   bunga: number,
@@ -63,9 +77,12 @@ function applyLocalTotals(
   const bungaRounded = roundRp(bunga)
   const dendaRounded = roundRp(denda)
   const pct = penaltyPct
-  const dasar = roundRp(base.pokokComponent + bungaRounded)
+  const dasar =
+    base.modePenalty === 'SISA_POKOK'
+      ? roundRp(base.pokokComponent)
+      : roundRp(base.sisaPokokEf)
   const penaltyAmount = roundRp((dasar * pct) / 100)
-  const total = roundRp(dasar + penaltyAmount + dendaRounded)
+  const total = roundRp(base.pokokComponent + bungaRounded + penaltyAmount + dendaRounded)
   return {
     ...base,
     bungaComponent: bungaRounded,
@@ -76,6 +93,23 @@ function applyLocalTotals(
     total,
     saldoCukup: base.saldoTitipan >= total,
   }
+}
+
+function clampComponent(
+  value: number,
+  max: number,
+  label: string,
+  warn: (msg: string) => void,
+): number {
+  if (value < 0) {
+    warn(`${label} tidak boleh negatif.`)
+    return 0
+  }
+  if (value > max) {
+    warn(`${label} tidak boleh melebihi maksimal mode (${formatRp(max)}).`)
+    return max
+  }
+  return value
 }
 
 export function TransaksiPelunasanPage() {
@@ -122,15 +156,33 @@ export function TransaksiPelunasanPage() {
   }
 
   const onBungaChange = (value: number | null) => {
-    setBungaComponent(value)
-    if (preview == null || value == null || penaltyPct == null || dendaComponent == null) return
-    setPreview(applyLocalTotals(preview, value, penaltyPct, dendaComponent))
+    if (preview == null || value == null || penaltyPct == null || dendaComponent == null) {
+      setBungaComponent(value)
+      return
+    }
+    const clamped = clampComponent(
+      value,
+      preview.maxBungaComponent,
+      'Bunga',
+      (msg) => message.warning(msg),
+    )
+    setBungaComponent(clamped)
+    setPreview(applyLocalTotals(preview, clamped, penaltyPct, dendaComponent))
   }
 
   const onDendaChange = (value: number | null) => {
-    setDendaComponent(value)
-    if (preview == null || value == null || penaltyPct == null || bungaComponent == null) return
-    setPreview(applyLocalTotals(preview, bungaComponent, penaltyPct, value))
+    if (preview == null || value == null || penaltyPct == null || bungaComponent == null) {
+      setDendaComponent(value)
+      return
+    }
+    const clamped = clampComponent(
+      value,
+      preview.maxDendaComponent,
+      'Σ Denda',
+      (msg) => message.warning(msg),
+    )
+    setDendaComponent(clamped)
+    setPreview(applyLocalTotals(preview, bungaComponent, penaltyPct, clamped))
   }
 
   const openOtorWindow = async () => {
@@ -212,6 +264,14 @@ export function TransaksiPelunasanPage() {
     { title: 'Catatan bunga', dataIndex: 'catatanBunga', ellipsis: true },
   ]
 
+  const rpFormatter = (v: number | string | undefined) =>
+    v == null || v === '' ? '' : `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  const rpParser = (v: string | undefined) => {
+    const raw = (v ?? '').replace(/\./g, '')
+    if (!raw) return 0
+    return Number(raw)
+  }
+
   return (
     <SettingPageLayout
       crumbs={[
@@ -275,7 +335,10 @@ export function TransaksiPelunasanPage() {
             column={2}
             style={{ marginBottom: 16, maxWidth: 720 }}
             items={[
-              { label: 'Mode bunga', children: modeLabel(preview.modeBunga) },
+              { label: 'Mode bunga', children: modeBungaLabel(preview.modeBunga) },
+              { label: 'Mode penalty', children: modePenaltyLabel(preview.modePenalty) },
+              { label: 'Sisa pokok', children: formatRp(preview.pokokComponent) },
+              { label: 'Sisa Pokok Ef.', children: formatRp(preview.sisaPokokEf) },
               {
                 label: 'Penalty %',
                 children: (
@@ -288,50 +351,35 @@ export function TransaksiPelunasanPage() {
                   />
                 ),
               },
-              { label: 'Pokok', children: formatRp(preview.pokokComponent) },
+              { label: 'Dasar penalty', children: formatRp(preview.dasarPenalty) },
               {
                 label: 'Bunga',
                 children: (
                   <InputNumber
                     min={0}
+                    max={preview.maxBungaComponent}
                     step={1000}
                     value={bungaComponent ?? undefined}
                     onChange={(v) => onBungaChange(v)}
                     style={{ width: 160 }}
-                    formatter={(v) =>
-                      v == null || v === ''
-                        ? ''
-                        : `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-                    }
-                    parser={(v) => {
-                      const raw = (v ?? '').replace(/\./g, '')
-                      if (!raw) return 0
-                      return Number(raw)
-                    }}
+                    formatter={rpFormatter}
+                    parser={rpParser}
                   />
                 ),
               },
-              { label: 'Dasar penalty', children: formatRp(preview.dasarPenalty) },
               { label: 'Penalty', children: formatRp(preview.penaltyAmount) },
               {
                 label: 'Σ Denda',
                 children: (
                   <InputNumber
                     min={0}
+                    max={preview.maxDendaComponent}
                     step={1000}
                     value={dendaComponent ?? undefined}
                     onChange={(v) => onDendaChange(v)}
                     style={{ width: 160 }}
-                    formatter={(v) =>
-                      v == null || v === ''
-                        ? ''
-                        : `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-                    }
-                    parser={(v) => {
-                      const raw = (v ?? '').replace(/\./g, '')
-                      if (!raw) return 0
-                      return Number(raw)
-                    }}
+                    formatter={rpFormatter}
+                    parser={rpParser}
                   />
                 ),
               },
