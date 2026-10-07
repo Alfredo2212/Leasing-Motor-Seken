@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { App, Button, Modal, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
@@ -8,8 +8,10 @@ import {
   listOutbox,
   type OtorisasiDetail,
   type OtorisasiListItem,
+  type OtorisasiListQuery,
 } from '../api/otorisasi'
 import { OtorisasiDetailSections } from '../components/otorisasi/OtorisasiDetailSections'
+import { OtorisasiListFilterBar } from '../components/otorisasi/OtorisasiListFilterBar'
 import {
   formatOtorisasiDt,
   formatOtorisasiRp,
@@ -41,23 +43,24 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
   const navigate = useNavigate()
   const [rows, setRows] = useState<OtorisasiListItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState<OtorisasiListQuery | null>(null)
   const [detail, setDetail] = useState<OtorisasiDetail | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
 
-  const load = async () => {
-    setLoading(true)
-    try {
-      setRows(mode === 'inbox' ? await listInbox() : await listOutbox())
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat riwayat')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    void load()
-  }, [mode])
+  const load = useCallback(
+    async (q: OtorisasiListQuery) => {
+      setLoading(true)
+      try {
+        setRows(mode === 'inbox' ? await listInbox(q) : await listOutbox(q))
+        setQuery(q)
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : 'Gagal memuat riwayat')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [message, mode],
+  )
 
   const openDetail = async (id: number) => {
     try {
@@ -71,7 +74,12 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
 
   const columns: ColumnsType<OtorisasiListItem> = [
     { title: 'ID', dataIndex: 'id', width: 70 },
-    { title: 'Jenis', dataIndex: 'jenis', width: 160 },
+    {
+      title: 'Jenis',
+      dataIndex: 'jenis',
+      width: 160,
+      render: (v: string) => jenisOtorisasiLabel(v),
+    },
     {
       title: 'Status',
       dataIndex: 'status',
@@ -109,8 +117,8 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
   const title = mode === 'inbox' ? 'Inbox Otorisasi' : 'Outbox Otorisasi'
   const subtitle =
     mode === 'inbox'
-      ? 'Riwayat otorisasi yang pernah Anda putuskan sebagai tukang otor.'
-      : 'Riwayat permintaan otorisasi yang pernah Anda ajukan.'
+      ? 'Riwayat otorisasi yang pernah Anda putuskan. Default: diputus hari ini (jam server).'
+      : 'Riwayat permintaan otorisasi yang pernah Anda ajukan. Default: diputus hari ini (jam server).'
 
   return (
     <div className={styles.page}>
@@ -118,9 +126,21 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
         {title}
       </Title>
       <Text type="secondary">{subtitle}</Text>
-      <div style={{ marginTop: 16, marginBottom: 12 }}>
+
+      <OtorisasiListFilterBar
+        key={mode}
+        mode={mode}
+        loading={loading}
+        onApply={(q) => void load(q)}
+      />
+
+      <div style={{ marginTop: 12, marginBottom: 12 }}>
         <Space>
-          <Button onClick={() => void load()} loading={loading}>
+          <Button
+            onClick={() => query && void load(query)}
+            loading={loading}
+            disabled={!query}
+          >
             Muat ulang
           </Button>
           <Button type="link" onClick={() => navigate('/otorisasi/pending')}>
@@ -161,7 +181,6 @@ export function OtorisasiHistoryPage({ mode }: { mode: Mode }) {
               <Tag color={statusColor(detail.status)}>{detail.status}</Tag>
             </div>
 
-            {/* Inbox/Outbox: jurnal.mode = ACTUAL (DISETUJUI) atau NONE — bukan dry-run PREVIEW. */}
             <OtorisasiDetailSections detail={detail} />
 
             {detail.timeline?.length > 0 ? (

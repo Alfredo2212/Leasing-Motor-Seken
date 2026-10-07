@@ -8,11 +8,14 @@ import com.motokredit.otorisasi.service.OtorisasiInboxService;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiDetailResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiListFilter;
 import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.PutusanOtorisasiRequest;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,28 +58,70 @@ public class OtorisasiController {
     return ResponseEntity.ok(kandidatService.listKandidat(jenis, nominal, limitJenis));
   }
 
-  /** Pending — MENUNGGU untuk saya (pengaju atau assignee). */
+  /**
+   * Pending — MENUNGGU untuk saya (pengaju atau assignee).
+   *
+   * <p>Filter opsional: {@code dateFrom}/{@code dateTo} (yyyy-MM-dd, createdAt), {@code jenis},
+   * {@code jalur}, {@code q}. Tanpa tanggal = semua (popup). Halaman UI kirim default hari ini.
+   */
   @GetMapping("/pending")
   public ResponseEntity<List<OtorisasiListItemResponse>> pending(
-      @AuthenticationPrincipal AppUserDetails principal) {
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(value = "dateFrom", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dateFrom,
+      @RequestParam(value = "dateTo", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dateTo,
+      @RequestParam(value = "jenis", required = false) String jenis,
+      @RequestParam(value = "jalur", required = false) String jalur,
+      @RequestParam(value = "q", required = false) String q) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_PENDING);
-    return ResponseEntity.ok(inboxService.pending(principal.getUser()));
+    return ResponseEntity.ok(
+        inboxService.pending(
+            principal.getUser(), new OtorisasiListFilter(dateFrom, dateTo, null, jenis, jalur, q)));
   }
 
-  /** Inbox riwayat — yang pernah saya otor (selesai). */
+  /**
+   * Inbox riwayat — yang pernah saya otor (selesai). Tanggal = decidedAt. {@code status} multi
+   * (DISETUJUI,DITOLAK,REVISI,DIBATALKAN).
+   */
   @GetMapping("/inbox")
   public ResponseEntity<List<OtorisasiListItemResponse>> inbox(
-      @AuthenticationPrincipal AppUserDetails principal) {
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(value = "dateFrom", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dateFrom,
+      @RequestParam(value = "dateTo", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dateTo,
+      @RequestParam(value = "status", required = false) List<String> status,
+      @RequestParam(value = "jenis", required = false) String jenis,
+      @RequestParam(value = "jalur", required = false) String jalur,
+      @RequestParam(value = "q", required = false) String q) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_INBOX);
-    return ResponseEntity.ok(inboxService.inbox(principal.getUser()));
+    return ResponseEntity.ok(
+        inboxService.inbox(
+            principal.getUser(),
+            new OtorisasiListFilter(dateFrom, dateTo, status, jenis, jalur, q)));
   }
 
-  /** Outbox riwayat — yang pernah saya ajukan (selesai). */
+  /**
+   * Outbox riwayat — yang pernah saya ajukan (selesai). Tanggal = decidedAt. Filter sama seperti
+   * inbox.
+   */
   @GetMapping("/outbox")
   public ResponseEntity<List<OtorisasiListItemResponse>> outbox(
-      @AuthenticationPrincipal AppUserDetails principal) {
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(value = "dateFrom", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dateFrom,
+      @RequestParam(value = "dateTo", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate dateTo,
+      @RequestParam(value = "status", required = false) List<String> status,
+      @RequestParam(value = "jenis", required = false) String jenis,
+      @RequestParam(value = "jalur", required = false) String jalur,
+      @RequestParam(value = "q", required = false) String q) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.OTORISASI_OUTBOX);
-    return ResponseEntity.ok(inboxService.outbox(principal.getUser()));
+    return ResponseEntity.ok(
+        inboxService.outbox(
+            principal.getUser(),
+            new OtorisasiListFilter(dateFrom, dateTo, status, jenis, jalur, q)));
   }
 
   @GetMapping("/{id}")

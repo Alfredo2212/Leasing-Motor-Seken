@@ -1,49 +1,51 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { App, Button, Space, Table, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useNavigate } from 'react-router-dom'
-import { listPending, type OtorisasiListItem } from '../api/otorisasi'
+import {
+  listPending,
+  type OtorisasiListItem,
+  type OtorisasiListQuery,
+} from '../api/otorisasi'
+import { OtorisasiListFilterBar } from '../components/otorisasi/OtorisasiListFilterBar'
+import {
+  formatOtorisasiDt,
+  formatOtorisasiRp,
+  jenisOtorisasiLabel,
+} from '../components/otorisasi/otorisasiUi'
 
 const { Title, Text } = Typography
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return n.toLocaleString('id-ID')
-}
-
-function formatDt(iso: string | null | undefined) {
-  if (!iso) return '-'
-  try {
-    return new Date(iso).toLocaleString('id-ID')
-  } catch {
-    return iso
-  }
-}
 
 export function OtorisasiPendingPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
   const [rows, setRows] = useState<OtorisasiListItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState<OtorisasiListQuery | null>(null)
 
-  const load = async () => {
-    setLoading(true)
-    try {
-      setRows(await listPending())
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat pending')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    void load()
-  }, [])
+  const load = useCallback(
+    async (q: OtorisasiListQuery) => {
+      setLoading(true)
+      try {
+        setRows(await listPending(q))
+        setQuery(q)
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : 'Gagal memuat pending')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [message],
+  )
 
   const columns: ColumnsType<OtorisasiListItem> = [
     { title: 'ID', dataIndex: 'id', width: 70 },
-    { title: 'Jenis', dataIndex: 'jenis', width: 160 },
+    {
+      title: 'Jenis',
+      dataIndex: 'jenis',
+      width: 160,
+      render: (v: string) => jenisOtorisasiLabel(v),
+    },
     {
       title: 'Status',
       dataIndex: 'status',
@@ -56,7 +58,7 @@ export function OtorisasiPendingPage() {
       dataIndex: 'plafon',
       width: 120,
       align: 'right',
-      render: (v: number | null) => formatRp(v),
+      render: (v: number | null) => formatOtorisasiRp(v),
     },
     { title: 'Pengaju', dataIndex: 'pengajuNama', render: (v) => v ?? '-' },
     { title: 'Assignee', dataIndex: 'assigneeNama', render: (v) => v ?? '-' },
@@ -64,7 +66,7 @@ export function OtorisasiPendingPage() {
       title: 'Diajukan',
       dataIndex: 'createdAt',
       width: 160,
-      render: (v: string) => formatDt(v),
+      render: (v: string) => formatOtorisasiDt(v),
     },
     {
       title: 'Aksi',
@@ -84,12 +86,19 @@ export function OtorisasiPendingPage() {
         Otorisasi Pending
       </Title>
       <Text type="secondary">
-        Antrian menunggu otorisasi. Pengaju dan tukang otor melihat daftar yang sama — pilih baris
-        untuk memeriksa detail sebelum putusan.
+        Antrian menunggu otorisasi. Default filter: diajukan hari ini (jam server). Sesuaikan rentang
+        tanggal bila perlu.
       </Text>
-      <div style={{ marginTop: 16, marginBottom: 12 }}>
+
+      <OtorisasiListFilterBar mode="pending" loading={loading} onApply={(q) => void load(q)} />
+
+      <div style={{ marginTop: 12, marginBottom: 12 }}>
         <Space>
-          <Button onClick={() => void load()} loading={loading}>
+          <Button
+            onClick={() => query && void load(query)}
+            loading={loading}
+            disabled={!query}
+          >
             Muat ulang
           </Button>
         </Space>

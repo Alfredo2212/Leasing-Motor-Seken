@@ -26,6 +26,7 @@ import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.web.dto.OtorisasiDetailResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiJurnalBlockResponse;
+import com.motokredit.otorisasi.web.dto.OtorisasiListFilter;
 import com.motokredit.otorisasi.web.dto.OtorisasiListItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
@@ -43,8 +44,12 @@ import com.motokredit.transaksi.service.TransaksiPendapatanService;
 import com.motokredit.transaksi.service.TransaksiReversalService;
 import com.motokredit.transaksi.service.TransaksiSetoranService;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -58,6 +63,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class OtorisasiInboxService {
+
+  /** Zona tanggal filter — selaras jam server (Asia/Jakarta). */
+  public static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
 
   private static final Set<String> STATUS_SELESAI =
       Set.of(
@@ -138,35 +146,150 @@ public class OtorisasiInboxService {
     this.objectMapper = objectMapper;
   }
 
-  /** Pending — MENUNGGU di mana saya pengaju atau assignee (layar bersama). */
+  /**
+   * Pending — MENUNGGU di mana saya pengaju atau assignee.
+   *
+   * <p>Tanpa {@code dateFrom}/{@code dateTo}: tanpa batasan tanggal (popup assignee). Halaman UI
+   * mengirim rentang (default hari ini server). Tanggal memakai {@code createdAt}.
+   */
   @Transactional(readOnly = true)
-  public List<OtorisasiListItemResponse> pending(UserAccount me) {
+  public List<OtorisasiListItemResponse> pending(UserAccount me, OtorisasiListFilter filter) {
+    DateBound bound = resolveDateBound(filter);
+    String jenis = blankToNull(filter == null ? null : filter.jenis());
+    String jalur = blankToNull(filter == null ? null : filter.jalur());
+    String qRaw = normalizeQ(filter == null ? null : filter.q());
+    boolean qEmpty = qRaw == null;
+    String qLike = qEmpty ? "%" : "%" + qRaw.toLowerCase(Locale.ROOT) + "%";
+    String qId = qEmpty ? "%" : "%" + qRaw + "%";
     return requestRepository
-        .findPendingForUser(me.getId(), OtorisasiRequestStatus.MENUNGGU)
+        .findPendingForUserFiltered(
+            me.getId(),
+            OtorisasiRequestStatus.MENUNGGU,
+            bound.active(),
+            bound.from(),
+            bound.to(),
+            jenis == null,
+            jenis == null ? "" : jenis,
+            jalur == null,
+            jalur == null ? "" : jalur,
+            qEmpty,
+            qLike,
+            qId)
         .stream()
         .map(this::toListItem)
         .toList();
   }
 
-  /** Inbox riwayat — yang pernah saya otor (assignee), status selesai (bukan MENUNGGU). */
+  /** Inbox riwayat — yang pernah saya otor (assignee), status selesai. Tanggal = decidedAt. */
   @Transactional(readOnly = true)
-  public List<OtorisasiListItemResponse> inbox(UserAccount me) {
+  public List<OtorisasiListItemResponse> inbox(UserAccount me, OtorisasiListFilter filter) {
+    DateBound bound = resolveDateBound(filter);
+    Collection<String> statuses = resolveStatuses(filter == null ? null : filter.statuses());
+    String jenis = blankToNull(filter == null ? null : filter.jenis());
+    String jalur = blankToNull(filter == null ? null : filter.jalur());
+    String qRaw = normalizeQ(filter == null ? null : filter.q());
+    boolean qEmpty = qRaw == null;
+    String qLike = qEmpty ? "%" : "%" + qRaw.toLowerCase(Locale.ROOT) + "%";
+    String qId = qEmpty ? "%" : "%" + qRaw + "%";
     return requestRepository
-        .findByAssigneeUserIdAndStatusInOrderByCreatedAtDesc(me.getId(), STATUS_SELESAI)
+        .findInboxFiltered(
+            me.getId(),
+            statuses,
+            bound.active(),
+            bound.from(),
+            bound.to(),
+            jenis == null,
+            jenis == null ? "" : jenis,
+            jalur == null,
+            jalur == null ? "" : jalur,
+            qEmpty,
+            qLike,
+            qId)
         .stream()
         .map(this::toListItem)
         .toList();
   }
 
-  /** Outbox riwayat — yang pernah saya ajukan (pengaju), status selesai. */
+  /** Outbox riwayat — yang pernah saya ajukan (pengaju), status selesai. Tanggal = decidedAt. */
   @Transactional(readOnly = true)
-  public List<OtorisasiListItemResponse> outbox(UserAccount me) {
+  public List<OtorisasiListItemResponse> outbox(UserAccount me, OtorisasiListFilter filter) {
+    DateBound bound = resolveDateBound(filter);
+    Collection<String> statuses = resolveStatuses(filter == null ? null : filter.statuses());
+    String jenis = blankToNull(filter == null ? null : filter.jenis());
+    String jalur = blankToNull(filter == null ? null : filter.jalur());
+    String qRaw = normalizeQ(filter == null ? null : filter.q());
+    boolean qEmpty = qRaw == null;
+    String qLike = qEmpty ? "%" : "%" + qRaw.toLowerCase(Locale.ROOT) + "%";
+    String qId = qEmpty ? "%" : "%" + qRaw + "%";
     return requestRepository
-        .findByUserPengajuIdAndStatusInOrderByCreatedAtDesc(me.getId(), STATUS_SELESAI)
+        .findOutboxFiltered(
+            me.getId(),
+            statuses,
+            bound.active(),
+            bound.from(),
+            bound.to(),
+            jenis == null,
+            jenis == null ? "" : jenis,
+            jalur == null,
+            jalur == null ? "" : jalur,
+            qEmpty,
+            qLike,
+            qId)
         .stream()
         .map(this::toListItem)
         .toList();
   }
+
+  /**
+   * Jika salah satu tanggal diisi → filter aktif; tanggal kosong diisi hari ini (zona server). Jika
+   * keduanya kosong → tanpa filter tanggal.
+   */
+  private static DateBound resolveDateBound(OtorisasiListFilter filter) {
+    LocalDate from = filter == null ? null : filter.dateFrom();
+    LocalDate to = filter == null ? null : filter.dateTo();
+    if (from == null && to == null) {
+      Instant epoch = Instant.EPOCH;
+      return new DateBound(false, epoch, epoch);
+    }
+    LocalDate today = LocalDate.now(ZONE);
+    LocalDate start = from != null ? from : today;
+    LocalDate end = to != null ? to : today;
+    if (end.isBefore(start)) {
+      LocalDate tmp = start;
+      start = end;
+      end = tmp;
+    }
+    Instant fromInst = start.atStartOfDay(ZONE).toInstant();
+    Instant toInst = end.plusDays(1).atStartOfDay(ZONE).toInstant();
+    return new DateBound(true, fromInst, toInst);
+  }
+
+  private static Collection<String> resolveStatuses(List<String> requested) {
+    if (requested == null || requested.isEmpty()) {
+      return STATUS_SELESAI;
+    }
+    List<String> out = new ArrayList<>();
+    for (String s : requested) {
+      if (s == null || s.isBlank()) {
+        continue;
+      }
+      String v = s.trim().toUpperCase(Locale.ROOT);
+      if (STATUS_SELESAI.contains(v)) {
+        out.add(v);
+      }
+    }
+    return out.isEmpty() ? STATUS_SELESAI : out;
+  }
+
+  private static String normalizeQ(String q) {
+    String t = blankToNull(q);
+    if (t == null) {
+      return null;
+    }
+    return t.length() > 80 ? t.substring(0, 80) : t;
+  }
+
+  private record DateBound(boolean active, Instant from, Instant to) {}
 
   @Transactional(readOnly = true)
   public OtorisasiDetailResponse detail(Long requestId, UserAccount me) {

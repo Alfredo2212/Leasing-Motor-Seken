@@ -182,18 +182,53 @@ export async function cabutDropping(loanId: number): Promise<OtorisasiMutation> 
   return readJsonOrThrow(response, 'Gagal mencabut otorisasi')
 }
 
-export async function listPending(): Promise<OtorisasiListItem[]> {
-  const response = await fetch('/api/otorisasi/pending', { credentials: 'include' })
+/** Filter list Pending / Inbox / Outbox (query backend). */
+export type OtorisasiListQuery = {
+  /** yyyy-MM-dd — Pending: createdAt; Inbox/Outbox: decidedAt */
+  dateFrom?: string
+  dateTo?: string
+  /** Multi status selesai (inbox/outbox). Pending selalu MENUNGGU. */
+  status?: string[]
+  jenis?: string
+  jalur?: string
+  /** Cari no. ref / nama / id / keterangan */
+  q?: string
+}
+
+function buildOtorisasiListQs(query?: OtorisasiListQuery): string {
+  if (!query) return ''
+  const qs = new URLSearchParams()
+  if (query.dateFrom) qs.set('dateFrom', query.dateFrom)
+  if (query.dateTo) qs.set('dateTo', query.dateTo)
+  if (query.jenis) qs.set('jenis', query.jenis)
+  if (query.jalur) qs.set('jalur', query.jalur)
+  if (query.q?.trim()) qs.set('q', query.q.trim())
+  for (const s of query.status ?? []) {
+    if (s) qs.append('status', s)
+  }
+  const raw = qs.toString()
+  return raw ? `?${raw}` : ''
+}
+
+/** Tanpa query = semua pending (popup assignee). Halaman UI kirim dateFrom/dateTo. */
+export async function listPending(query?: OtorisasiListQuery): Promise<OtorisasiListItem[]> {
+  const response = await fetch(`/api/otorisasi/pending${buildOtorisasiListQs(query)}`, {
+    credentials: 'include',
+  })
   return readJsonOrThrow(response, 'Gagal memuat otorisasi pending')
 }
 
-export async function listInbox(): Promise<OtorisasiListItem[]> {
-  const response = await fetch('/api/otorisasi/inbox', { credentials: 'include' })
+export async function listInbox(query?: OtorisasiListQuery): Promise<OtorisasiListItem[]> {
+  const response = await fetch(`/api/otorisasi/inbox${buildOtorisasiListQs(query)}`, {
+    credentials: 'include',
+  })
   return readJsonOrThrow(response, 'Gagal memuat inbox')
 }
 
-export async function listOutbox(): Promise<OtorisasiListItem[]> {
-  const response = await fetch('/api/otorisasi/outbox', { credentials: 'include' })
+export async function listOutbox(query?: OtorisasiListQuery): Promise<OtorisasiListItem[]> {
+  const response = await fetch(`/api/otorisasi/outbox${buildOtorisasiListQs(query)}`, {
+    credentials: 'include',
+  })
   return readJsonOrThrow(response, 'Gagal memuat outbox')
 }
 

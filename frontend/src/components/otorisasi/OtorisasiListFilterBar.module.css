@@ -1,0 +1,31 @@
+.bar {
+  margin-top: 16px;
+  margin-bottom: 4px;
+  padding: 12px 14px 0;
+  background: #fafafa;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0 12px;
+  align-items: end;
+}
+
+.item,
+.itemWide,
+.actions {
+  margin-bottom: 12px;
+}
+
+.itemWide {
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .itemWide {
+    grid-column: span 1;
+  }
+}
