@@ -245,6 +245,28 @@ export async function getInventarisByNomor(
   )
 }
 
+export type SettleInventarisRequest = {
+  nomorInventaris: string
+  jenis: InventarisJenis
+  keteranganPenyelesaian: string
+}
+
+/** Penyelesaian inventaris AKTIF — langsung SELESAI (tanpa otor). */
+export async function settleInventaris(
+  payload: SettleInventarisRequest,
+): Promise<InventarisMutationResponse> {
+  const response = await fetch('/api/pembukuan/inventaris/penyelesaian', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return readJsonOrThrow<InventarisMutationResponse>(
+    response,
+    'Gagal menyelesaikan inventaris',
+  )
+}
+
 export async function createBdd(payload: CreateBddRequest): Promise<BddMutationResponse> {
   const response = await fetch('/api/pembukuan/bdd', {
     method: 'POST',

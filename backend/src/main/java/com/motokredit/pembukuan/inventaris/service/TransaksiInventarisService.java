@@ -48,6 +48,7 @@ import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanJadwalRow;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
+import com.motokredit.pembukuan.inventaris.web.dto.SettleInventarisRequest;
 import com.motokredit.pembukuan.inventaris.web.dto.TransaksiInventarisResponse;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -66,13 +67,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Transaksi Inventaris — create/otorisasi + Pair 1 jurnal + nomor INV. Pair 2 via EOD (phase
- * berikutnya).
+ * Transaksi Inventaris — create/otorisasi + Pair 1 jurnal + nomor INV; Pair 2 via EOD; penyelesaian
+ * langsung (tanpa otor) → SELESAI.
  */
 @Service
 public class TransaksiInventarisService {
 
   private static final String KET_SISTEM_PAIR1 = "Inventaris Pair 1";
+  private static final String KET_SISTEM_SETTLE_PAIR2 = "Inventaris penyelesaian Pair 2";
+  private static final String KET_SISTEM_SETTLE = "Inventaris penyelesaian";
 
   private final AmorFlatTransaksiSupport amorSupport;
   private final TransaksiInventarisRepository inventarisRepository;
@@ -329,6 +332,227 @@ public class TransaksiInventarisService {
 
   private record CoaSnap(Long id, String kode, String nama) {
     static final CoaSnap EMPTY = new CoaSnap(null, null, null);
+  }
+
+  /**
+   * Penyelesaian inventaris AKTIF — tanpa otorisasi.
+   *
+   * <ul>
+   *   <li>businessDate &le; JTO akhir: Pair 2 catch-up = N − Σ POSTED Pair 2 (termasuk residual
+   *       Rp1), lalu jurnal khusus Dr B / Cr X = N
+   *   <li>businessDate &gt; JTO akhir: Pair 2 = Rp1, lalu Dr B / Cr X = N
+   * </ul>
+   *
+   * Batalkan sisa baris PENDING → CANCELLED; header → SELESAI.
+   */
+  @Transactional
+  public InventarisMutationResponse selesaikan(
+      UserAccount teller, SettleInventarisRequest request) {
+    if (teller == null || teller.getId() == null) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "User tidak valid.");
+    }
+    if (request == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request penyelesaian wajib diisi.");
+    }
+    systemDateService.requireOpen();
+
+    InventarisJenis expectedJenis = InventarisJenis.fromCode(request.jenis());
+    String nomor = normalizeNomorInventaris(request.nomorInventaris());
+    String ketSettle = normalizeKeteranganPenyelesaian(request.keteranganPenyelesaian());
+
+    TransaksiInventaris header =
+        inventarisRepository
+            .findByNomorInventaris(nomor)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.NOT_FOUND, "Nomor inventaris tidak ditemukan."));
+
+    InventarisJenis actualJenis = InventarisJenis.fromCode(header.getJenis());
+    if (actualJenis != expectedJenis) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Nomor inventaris ini berjenis "
+              + jenisLabelId(actualJenis)
+              + ", tidak sesuai tab "
+              + jenisLabelId(expectedJenis)
+              + " yang aktif.");
+    }
+
+    if (TransaksiAmorStatuses.SELESAI.equals(header.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Inventaris "
+              + nomor
+              + " sudah diselesaikan (status SELESAI). Penyelesaian tidak dapat diulang.");
+    }
+    if (!TransaksiAmorStatuses.AKTIF.equals(header.getStatus())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Hanya inventaris berstatus AKTIF yang dapat diselesaikan. Status saat ini: "
+              + header.getStatus()
+              + ".");
+    }
+
+    List<TransaksiInventarisAmorLine> lines =
+        amorLineRepository.findByTransaksiInventarisIdOrderByNoBulanAsc(header.getId());
+    if (lines.isEmpty()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Inventaris " + nomor + " tidak punya jadwal amortisasi; tidak dapat diselesaikan.");
+    }
+
+    LocalDate jtoAkhir = null;
+    BigDecimal postedPair2 = BigDecimal.ZERO;
+    for (TransaksiInventarisAmorLine line : lines) {
+      LocalDate jt = line.getTglJatuhTempo();
+      if (jt != null && (jtoAkhir == null || jt.isAfter(jtoAkhir))) {
+        jtoAkhir = jt;
+      }
+      if (AmorLineStatuses.POSTED.equals(line.getStatus()) && line.getNominal() != null) {
+        postedPair2 = postedPair2.add(line.getNominal());
+      }
+    }
+    if (jtoAkhir == null) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Inventaris " + nomor + " tidak punya tanggal JTO; tidak dapat diselesaikan.");
+    }
+
+    BigDecimal nominal = header.getNominal() != null ? header.getNominal() : BigDecimal.ZERO;
+    if (nominal.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ApiException(HttpStatus.CONFLICT, "Nominal inventaris tidak valid.");
+    }
+
+    LocalDate businessDate = systemDateService.current();
+    BigDecimal pair2Amount =
+        resolvePair2SettleAmount(businessDate, jtoAkhir, nominal, postedPair2);
+
+    Long pair2Dr = header.getCoaPair2DebetId();
+    Long pair2Cr = header.getCoaPair2KreditId();
+    Long pair1Dr = header.getCoaPair1DebetId();
+    Long userId = teller.getId();
+
+    Long settlePair2JournalId = null;
+    if (pair2Amount.compareTo(BigDecimal.ZERO) > 0) {
+      gateSaldoPair(userId, pair2Dr, pair2Cr, pair2Amount);
+      JournalEntry pair2Entry =
+          jurnalService.postPair(
+              businessDate,
+              JournalEventTypes.INVENTARIS_SETTLE_PAIR2,
+              KET_SISTEM_SETTLE_PAIR2 + " " + nomor,
+              ketSettle,
+              pair2Dr,
+              pair2Cr,
+              pair2Amount,
+              JournalEventTypes.SRC_INVENTARIS_SETTLE_PAIR2,
+              header.getId(),
+              null,
+              null,
+              userId,
+              null,
+              false);
+      if (pair2Entry == null || pair2Entry.getId() == null) {
+        throw new ApiException(
+            HttpStatus.CONFLICT,
+            "Gagal posting jurnal Pair 2 penyelesaian Inventaris " + nomor + ".");
+      }
+      settlePair2JournalId = pair2Entry.getId();
+    }
+
+    // Dr B / Cr X = N (setelah Pair 2 settle terposting, jika ada).
+    gateSaldoPair(userId, pair2Cr, pair1Dr, nominal);
+    JournalEntry specialEntry =
+        jurnalService.postPair(
+            businessDate,
+            JournalEventTypes.INVENTARIS_SETTLE,
+            KET_SISTEM_SETTLE + " " + nomor,
+            ketSettle,
+            pair2Cr,
+            pair1Dr,
+            nominal,
+            JournalEventTypes.SRC_INVENTARIS_SETTLE,
+            header.getId(),
+            null,
+            null,
+            userId,
+            null,
+            false);
+    if (specialEntry == null || specialEntry.getId() == null) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Gagal posting jurnal penyelesaian Inventaris " + nomor + ".");
+    }
+
+    int cancelled = 0;
+    for (TransaksiInventarisAmorLine line : lines) {
+      if (AmorLineStatuses.PENDING.equals(line.getStatus())) {
+        line.setStatus(AmorLineStatuses.CANCELLED);
+        amorLineRepository.save(line);
+        cancelled++;
+      }
+    }
+
+    header.setStatus(TransaksiAmorStatuses.SELESAI);
+    header.setKeteranganPenyelesaian(ketSettle);
+    header.setTanggalPenyelesaian(businessDate);
+    header.setSettlePair2JournalEntryId(settlePair2JournalId);
+    header.setSettleSpecialJournalEntryId(specialEntry.getId());
+    header.touchUpdatedAt();
+    TransaksiInventaris saved = inventarisRepository.save(header);
+
+    return InventarisMutationResponse.selesai(
+        "Inventaris "
+            + nomor
+            + " berhasil diselesaikan. Status SELESAI. Baris jadwal dibatalkan: "
+            + cancelled
+            + ".",
+        toResponse(saved));
+  }
+
+  /**
+   * Pair 2 amount on settlement: if businessDate &le; final JTO → N − posted; else residual Rp1.
+   * Package-visible for unit tests.
+   */
+  static BigDecimal resolvePair2SettleAmount(
+      LocalDate businessDate,
+      LocalDate jtoAkhir,
+      BigDecimal nominal,
+      BigDecimal postedPair2) {
+    BigDecimal n = nominal != null ? nominal : BigDecimal.ZERO;
+    BigDecimal p = postedPair2 != null ? postedPair2 : BigDecimal.ZERO;
+    if (businessDate == null || jtoAkhir == null) {
+      throw new ApiException(HttpStatus.CONFLICT, "Tanggal penyelesaian / JTO tidak valid.");
+    }
+    if (!businessDate.isAfter(jtoAkhir)) {
+      BigDecimal catchUp = n.subtract(p);
+      if (catchUp.compareTo(BigDecimal.ZERO) < 0) {
+        throw new ApiException(
+            HttpStatus.CONFLICT,
+            "Total Pair 2 terposting melebihi nominal; data inventaris tidak konsisten.");
+      }
+      return catchUp;
+    }
+    return BigDecimal.ONE;
+  }
+
+  private static String normalizeKeteranganPenyelesaian(String raw) {
+    if (raw == null || raw.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Keterangan penyelesaian wajib diisi.");
+    }
+    String ket = raw.trim();
+    if (ket.length() > 1000) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Keterangan penyelesaian maksimal 1000 karakter.");
+    }
+    return ket;
+  }
+
+  private void gateSaldoPair(Long userId, Long coaDebetId, Long coaKreditId, BigDecimal amount) {
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        userId, coaDebetId, amount, BigDecimal.ZERO);
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        userId, coaKreditId, BigDecimal.ZERO, amount);
   }
 
   @Transactional

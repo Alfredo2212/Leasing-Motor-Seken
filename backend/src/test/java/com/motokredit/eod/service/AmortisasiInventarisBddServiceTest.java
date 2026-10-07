@@ -186,6 +186,34 @@ class AmortisasiInventarisBddServiceTest {
   }
 
   @Test
+  void skipsSelesaiHeader_evenIfPendingLineRemains() {
+    TransaksiInventarisAmorLine invLine = inventarisLine(12L, 102L, 2, MONTH_END, "10000");
+    invAmorStore.add(invLine);
+    TransaksiInventaris header = inventarisHeader(102L, "INV00099", 10L, 11L);
+    header.setStatus(TransaksiAmorStatuses.SELESAI);
+    inventarisById.put(102L, header);
+
+    AmortisasiInventarisBddService.Result result = service.run(MONTH_END);
+
+    assertEquals(0, result.inventarisPosted());
+    assertEquals(AmorLineStatuses.PENDING, invLine.getStatus());
+    assertTrue(jurnal.posts.isEmpty());
+  }
+
+  @Test
+  void cancelledLines_notSelectedByPendingQuery() {
+    TransaksiInventarisAmorLine cancelled = inventarisLine(14L, 101L, 1, MONTH_END, "10000");
+    cancelled.setStatus(AmorLineStatuses.CANCELLED);
+    invAmorStore.add(cancelled);
+    inventarisById.put(101L, inventarisHeader(101L, "INV00003", 10L, 11L));
+
+    AmortisasiInventarisBddService.Result result = service.run(MONTH_END);
+
+    assertEquals(0, result.inventarisPosted());
+    assertTrue(jurnal.posts.isEmpty());
+  }
+
+  @Test
   void postsResidualLastMonthAmountAsStored() {
     TransaksiInventarisAmorLine invLine = inventarisLine(13L, 101L, 3, MONTH_END, "33334");
     invAmorStore.add(invLine);

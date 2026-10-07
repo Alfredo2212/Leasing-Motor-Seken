@@ -20,4 +20,10 @@ public record InventarisMutationResponse(
     return new InventarisMutationResponse(
         message, TransaksiAmorStatuses.MENUNGGU_OTOR, null, request);
   }
+
+  public static InventarisMutationResponse selesai(
+      String message, TransaksiInventarisResponse inventaris) {
+    return new InventarisMutationResponse(
+        message, TransaksiAmorStatuses.SELESAI, inventaris, null);
+  }
 }

@@ -56,7 +56,7 @@ public class TransaksiInventaris {
   @Column(name = "coa_pair2_debet_id", nullable = false)
   private Long coaPair2DebetId;
 
-  /** Locked = Pair 1 Debet (snapshot). */
+  /** Pair 2 Kredit — leaf bebas (tidak wajib = Pair 1 Debet). */
   @Column(name = "coa_pair2_kredit_id", nullable = false)
   private Long coaPair2KreditId;
 
@@ -69,6 +69,19 @@ public class TransaksiInventaris {
 
   @Column(name = "pair1_journal_entry_id")
   private Long pair1JournalEntryId;
+
+  /** Alasan penyelesaian (jurnal settle); create keterangan tetap di {@link #keterangan}. */
+  @Column(name = "keterangan_penyelesaian", length = 1000)
+  private String keteranganPenyelesaian;
+
+  @Column(name = "tanggal_penyelesaian")
+  private LocalDate tanggalPenyelesaian;
+
+  @Column(name = "settle_pair2_journal_entry_id")
+  private Long settlePair2JournalEntryId;
+
+  @Column(name = "settle_special_journal_entry_id")
+  private Long settleSpecialJournalEntryId;
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
@@ -206,6 +219,38 @@ public class TransaksiInventaris {
 
   public void setPair1JournalEntryId(Long pair1JournalEntryId) {
     this.pair1JournalEntryId = pair1JournalEntryId;
+  }
+
+  public String getKeteranganPenyelesaian() {
+    return keteranganPenyelesaian;
+  }
+
+  public void setKeteranganPenyelesaian(String keteranganPenyelesaian) {
+    this.keteranganPenyelesaian = keteranganPenyelesaian;
+  }
+
+  public LocalDate getTanggalPenyelesaian() {
+    return tanggalPenyelesaian;
+  }
+
+  public void setTanggalPenyelesaian(LocalDate tanggalPenyelesaian) {
+    this.tanggalPenyelesaian = tanggalPenyelesaian;
+  }
+
+  public Long getSettlePair2JournalEntryId() {
+    return settlePair2JournalEntryId;
+  }
+
+  public void setSettlePair2JournalEntryId(Long settlePair2JournalEntryId) {
+    this.settlePair2JournalEntryId = settlePair2JournalEntryId;
+  }
+
+  public Long getSettleSpecialJournalEntryId() {
+    return settleSpecialJournalEntryId;
+  }
+
+  public void setSettleSpecialJournalEntryId(Long settleSpecialJournalEntryId) {
+    this.settleSpecialJournalEntryId = settleSpecialJournalEntryId;
   }
 
   public Instant getCreatedAt() {

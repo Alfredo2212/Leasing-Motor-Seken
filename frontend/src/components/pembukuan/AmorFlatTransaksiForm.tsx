@@ -56,7 +56,7 @@ type Props = {
   penyelesaianLoading?: boolean
   onPreview: () => void
   onSubmit: () => void
-  /** Mode pengaturan — tombol Penyelesaian (POST di Phase 4). */
+  /** Mode pengaturan — tombol Penyelesaian (langsung SELESAI, tanpa otor). */
   onPenyelesaian?: () => void
 }
 
@@ -98,7 +98,7 @@ export function AmorFlatTransaksiForm({
         style={{ marginBottom: 16 }}
         message={
           isPengaturan
-            ? 'Mode pengaturan — data terkunci. Isi keterangan penyelesaian lalu klik Penyelesaian (eksekusi backend di Phase 4).'
+            ? 'Mode pengaturan — data terkunci. Isi keterangan penyelesaian lalu klik Penyelesaian.'
             : masterAlertMessage
         }
       />
@@ -281,7 +281,7 @@ export function AmorFlatTransaksiForm({
                 { required: true, message: 'Keterangan penyelesaian wajib diisi' },
                 { max: 1000, message: 'Keterangan penyelesaian maksimal 1000 karakter' },
               ]}
-              extra="Alasan penyelesaian (dijual/rusak/dll.) — dipakai di jurnal penyelesaian (Phase 4)."
+              extra="Alasan penyelesaian (dijual/rusak/dll.) — dipakai di jurnal penyelesaian saja."
             >
               <Input.TextArea
                 rows={2}

@@ -15,6 +15,10 @@ public final class JournalEventTypes {
   public static final String TRANSAKSI_BDD = "TRANSAKSI_BDD";
   /** EOD Pair 2 — amortisasi flat Inventaris (per baris jadwal JT). */
   public static final String INVENTARIS_AMORT = "INVENTARIS_AMORT";
+  /** Penyelesaian Inventaris — catch-up / residual Pair 2 (bukan EOD). */
+  public static final String INVENTARIS_SETTLE_PAIR2 = "INVENTARIS_SETTLE_PAIR2";
+  /** Penyelesaian Inventaris — jurnal khusus Dr Pair2 Kredit / Cr Pair1 Debet = nominal. */
+  public static final String INVENTARIS_SETTLE = "INVENTARIS_SETTLE";
   /** EOD Pair 2 — amortisasi flat BDD (per baris jadwal JT). */
   public static final String BDD_AMORT = "BDD_AMORT";
   public static final String TRANSAKSI_REVERSAL = "TRANSAKSI_REVERSAL";
@@ -43,6 +47,10 @@ public final class JournalEventTypes {
   public static final String SRC_TRANSAKSI_INVENTARIS = "TRANSAKSI_INVENTARIS";
   public static final String SRC_TRANSAKSI_BDD = "TRANSAKSI_BDD";
   public static final String SRC_INVENTARIS_AMOR_LINE = "INVENTARIS_AMOR_LINE";
+  /** Source = transaksi_inventaris.id — penyelesaian (Pair 2 catch-up / residual). */
+  public static final String SRC_INVENTARIS_SETTLE_PAIR2 = "INVENTARIS_SETTLE_PAIR2";
+  /** Source = transaksi_inventaris.id — penyelesaian jurnal khusus Dr B / Cr X. */
+  public static final String SRC_INVENTARIS_SETTLE = "INVENTARIS_SETTLE";
   public static final String SRC_BDD_AMOR_LINE = "BDD_AMOR_LINE";
   public static final String SRC_TRANSAKSI_REVERSAL = "TRANSAKSI_REVERSAL";
   public static final String SRC_EARLY_PAYOFF = "EARLY_PAYOFF";

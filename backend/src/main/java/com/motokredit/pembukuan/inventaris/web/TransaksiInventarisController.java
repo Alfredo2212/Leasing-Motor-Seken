@@ -10,6 +10,7 @@ import com.motokredit.pembukuan.inventaris.web.dto.CreateInventarisRequest;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
+import com.motokredit.pembukuan.inventaris.web.dto.SettleInventarisRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -83,5 +84,17 @@ public class TransaksiInventarisController {
       @Valid @RequestBody CreateInventarisRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
     return ResponseEntity.ok(inventarisService.create(principal.getUser(), request));
+  }
+
+  /**
+   * Penyelesaian inventaris AKTIF — langsung SELESAI (tanpa otor). Posting jurnal settle + batalkan
+   * sisa baris PENDING.
+   */
+  @PostMapping("/penyelesaian")
+  public ResponseEntity<InventarisMutationResponse> penyelesaian(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody SettleInventarisRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
+    return ResponseEntity.ok(inventarisService.selesaikan(principal.getUser(), request));
   }
 }

@@ -12,6 +12,7 @@ import {
   listInventarisLeafOptions,
   listInventarisPair1DebetOptions,
   previewInventaris,
+  settleInventaris,
   type AmorFlatPreviewResponse,
   type CoaNode,
   type InventarisJenis,
@@ -105,7 +106,7 @@ function toLiveScheduleData(res: InventarisPengaturanResponse): AmorScheduleData
 
 /**
  * Transaksi Inventaris — tabs Berwujud / Tidak Berwujud.
- * Create (nomor kosong) + mode pengaturan by nomor AKTIF (Phase 3; penyelesaian POST di Phase 4).
+ * Create (nomor kosong) + mode pengaturan by nomor AKTIF + penyelesaian langsung SELESAI.
  */
 export function TransaksiInventarisPage() {
   const { message, modal } = App.useApp()
@@ -137,6 +138,7 @@ export function TransaksiInventarisPage() {
   const [nomorInput, setNomorInput] = useState('')
   const [lookupLoading, setLookupLoading] = useState(false)
   const [pengaturan, setPengaturan] = useState<InventarisPengaturanResponse | null>(null)
+  const [penyelesaianLoading, setPenyelesaianLoading] = useState(false)
 
   const isPengaturan = pengaturan != null
 
@@ -401,7 +403,6 @@ export function TransaksiInventarisPage() {
     }
   }
 
-  /** Phase 3: tombol siap; POST penyelesaian di Phase 4. */
   const onPenyelesaian = async () => {
     if (!pengaturan) return
     try {
@@ -422,16 +423,31 @@ export function TransaksiInventarisPage() {
             Keterangan penyelesaian: {ket}
           </Paragraph>
           <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Eksekusi jurnal & status SELESAI belum aktif di Phase 3 — backend menyusul di Phase 4.
+            Jurnal penyelesaian akan diposting dengan tanggal sistem bisnis. Status menjadi SELESAI
+            (tanpa otorisasi). Sisa jadwal PENDING dibatalkan. Tindakan ini tidak dapat diulang.
           </Paragraph>
         </div>
       ),
-      okText: 'Mengerti',
-      cancelText: 'Tutup',
-      onOk: () => {
-        message.info(
-          'Backend penyelesaian menyusul (Phase 4). Data tidak diubah dan tidak ada jurnal.',
-        )
+      okText: 'Ya, selesaikan',
+      cancelText: 'Batal',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setPenyelesaianLoading(true)
+        try {
+          const res = await settleInventaris({
+            nomorInventaris: pengaturan.nomorInventaris,
+            jenis,
+            keteranganPenyelesaian: ket,
+          })
+          message.success(res.message)
+          form.resetFields()
+          resetFormAfterSuccess()
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal menyelesaikan inventaris')
+          throw err
+        } finally {
+          setPenyelesaianLoading(false)
+        }
       },
     })
   }
@@ -501,6 +517,7 @@ export function TransaksiInventarisPage() {
         submitLoading={saving}
         minNominal={2}
         mode={isPengaturan ? 'pengaturan' : 'create'}
+        penyelesaianLoading={penyelesaianLoading}
         onPreview={() => void onPreview()}
         onSubmit={() => void onSubmit()}
         onPenyelesaian={() => void onPenyelesaian()}
