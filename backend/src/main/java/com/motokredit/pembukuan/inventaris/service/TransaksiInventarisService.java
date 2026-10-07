@@ -17,6 +17,8 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
+import com.motokredit.master.coa.domain.ChartOfAccount;
+import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
@@ -43,6 +45,8 @@ import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisAmorLineRepos
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.pembukuan.inventaris.web.dto.CreateInventarisRequest;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
+import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanJadwalRow;
+import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
 import com.motokredit.pembukuan.inventaris.web.dto.TransaksiInventarisResponse;
 import jakarta.persistence.EntityManager;
@@ -51,9 +55,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,6 +89,7 @@ public class TransaksiInventarisService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final ChartOfAccountRepository coaRepository;
 
   @PersistenceContext private EntityManager entityManager;
 
@@ -100,7 +108,8 @@ public class TransaksiInventarisService {
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       MasterTransaksiService masterTransaksiService,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      ChartOfAccountRepository coaRepository) {
     this.amorSupport = amorSupport;
     this.inventarisRepository = inventarisRepository;
     this.amorLineRepository = amorLineRepository;
@@ -116,6 +125,7 @@ public class TransaksiInventarisService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.masterTransaksiService = masterTransaksiService;
     this.authorizedByResolver = authorizedByResolver;
+    this.coaRepository = coaRepository;
   }
 
   @Transactional(readOnly = true)
@@ -145,6 +155,180 @@ public class TransaksiInventarisService {
         request.coaPair1KreditId(),
         request.coaPair2DebetId(),
         request.coaPair2KreditId());
+  }
+
+  /**
+   * Lookup inventaris AKTIF by nomor untuk mode pengaturan UI. Tidak mengubah data / jurnal.
+   *
+   * <p>Jenis harus cocok tab aktif; selain AKTIF ditolak dengan pesan Indonesia.
+   */
+  @Transactional(readOnly = true)
+  public InventarisPengaturanResponse getByNomorForPengaturan(String nomorRaw, String jenisRaw) {
+    InventarisJenis expectedJenis = InventarisJenis.fromCode(jenisRaw);
+    String nomor = normalizeNomorInventaris(nomorRaw);
+
+    TransaksiInventaris header =
+        inventarisRepository
+            .findByNomorInventaris(nomor)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Nomor inventaris tidak ditemukan."));
+
+    InventarisJenis actualJenis = InventarisJenis.fromCode(header.getJenis());
+    if (actualJenis != expectedJenis) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Nomor inventaris ini berjenis "
+              + jenisLabelId(actualJenis)
+              + ", tidak sesuai tab "
+              + jenisLabelId(expectedJenis)
+              + " yang aktif.");
+    }
+
+    if (!TransaksiAmorStatuses.AKTIF.equals(header.getStatus())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Hanya inventaris berstatus AKTIF yang dapat diatur/diselesaikan. Status saat ini: "
+              + header.getStatus()
+              + ".");
+    }
+
+    List<TransaksiInventarisAmorLine> lines =
+        amorLineRepository.findByTransaksiInventarisIdOrderByNoBulanAsc(header.getId());
+
+    BigDecimal penyisihan =
+        AmorFlatTransaksiSupport.penyisihanAsetAktif(actualJenis.toMasterJenis());
+    BigDecimal totalJadwal = BigDecimal.ZERO;
+    BigDecimal sudahDiamor = BigDecimal.ZERO;
+    int bulanKe = 0;
+    LocalDate jtoAwal = null;
+    LocalDate jtoAkhir = null;
+    for (TransaksiInventarisAmorLine line : lines) {
+      if (line.getNominal() != null) {
+        totalJadwal = totalJadwal.add(line.getNominal());
+      }
+      LocalDate jt = line.getTglJatuhTempo();
+      if (jt != null) {
+        if (jtoAwal == null || jt.isBefore(jtoAwal)) {
+          jtoAwal = jt;
+        }
+        if (jtoAkhir == null || jt.isAfter(jtoAkhir)) {
+          jtoAkhir = jt;
+        }
+      }
+      if (AmorLineStatuses.POSTED.equals(line.getStatus())) {
+        bulanKe++;
+        if (line.getNominal() != null) {
+          sudahDiamor = sudahDiamor.add(line.getNominal());
+        }
+      }
+    }
+
+    BigDecimal nominal = header.getNominal() != null ? header.getNominal() : BigDecimal.ZERO;
+    BigDecimal expectedTotal = nominal.subtract(penyisihan);
+    boolean seimbang = totalJadwal.compareTo(expectedTotal) == 0;
+    BigDecimal sisa = nominal.subtract(sudahDiamor);
+
+    Map<Long, ChartOfAccount> coaById =
+        loadCoaMap(
+            Set.of(
+                header.getCoaPair1DebetId(),
+                header.getCoaPair1KreditId(),
+                header.getCoaPair2DebetId(),
+                header.getCoaPair2KreditId()));
+    CoaSnap p1d = coaSnap(header.getCoaPair1DebetId(), coaById);
+    CoaSnap p1k = coaSnap(header.getCoaPair1KreditId(), coaById);
+    CoaSnap p2d = coaSnap(header.getCoaPair2DebetId(), coaById);
+    CoaSnap p2k = coaSnap(header.getCoaPair2KreditId(), coaById);
+
+    List<InventarisPengaturanJadwalRow> jadwal =
+        lines.stream()
+            .map(
+                l ->
+                    new InventarisPengaturanJadwalRow(
+                        l.getNoBulan(),
+                        l.getTglJatuhTempo(),
+                        l.getNominal(),
+                        l.getStatus(),
+                        l.getPostedAt(),
+                        l.getJournalEntryId()))
+            .toList();
+
+    return new InventarisPengaturanResponse(
+        header.getId(),
+        header.getNomorInventaris(),
+        header.getJenis(),
+        header.getKeterangan(),
+        header.getNominal(),
+        header.getJangkaWaktuBulan(),
+        header.getAmorMulai(),
+        header.getTanggalSet(),
+        header.getStatus(),
+        AmorFlatTransaksiSupport.MODE_AMOR_FLAT,
+        p1d.id(),
+        p1d.kode(),
+        p1d.nama(),
+        p1k.id(),
+        p1k.kode(),
+        p1k.nama(),
+        p2d.id(),
+        p2d.kode(),
+        p2d.nama(),
+        p2k.id(),
+        p2k.kode(),
+        p2k.nama(),
+        penyisihan,
+        totalJadwal,
+        seimbang,
+        jtoAwal,
+        jtoAkhir,
+        bulanKe,
+        sudahDiamor,
+        sisa,
+        jadwal);
+  }
+
+  private static String normalizeNomorInventaris(String nomorRaw) {
+    if (nomorRaw == null || nomorRaw.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nomor inventaris wajib diisi.");
+    }
+    return nomorRaw.trim().toUpperCase(Locale.ROOT);
+  }
+
+  private static String jenisLabelId(InventarisJenis jenis) {
+    return jenis == InventarisJenis.BERWUJUD ? "Berwujud" : "Tidak Berwujud";
+  }
+
+  private Map<Long, ChartOfAccount> loadCoaMap(Set<Long> ids) {
+    Map<Long, ChartOfAccount> map = new HashMap<>();
+    if (ids == null || ids.isEmpty()) {
+      return map;
+    }
+    List<Long> clean = ids.stream().filter(id -> id != null).distinct().toList();
+    if (clean.isEmpty()) {
+      return map;
+    }
+    for (ChartOfAccount coa : coaRepository.findAllById(clean)) {
+      map.put(coa.getId(), coa);
+    }
+    return map;
+  }
+
+  private static CoaSnap coaSnap(Long id, Map<Long, ChartOfAccount> byId) {
+    if (id == null) {
+      return CoaSnap.EMPTY;
+    }
+    ChartOfAccount coa = byId.get(id);
+    if (coa == null) {
+      return new CoaSnap(id, null, null);
+    }
+    return new CoaSnap(id, coa.getKode(), coa.getNama());
+  }
+
+  private record CoaSnap(Long id, String kode, String nama) {
+    static final CoaSnap EMPTY = new CoaSnap(null, null, null);
   }
 
   @Transactional

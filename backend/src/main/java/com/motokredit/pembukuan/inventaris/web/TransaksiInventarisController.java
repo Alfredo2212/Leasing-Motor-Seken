@@ -8,6 +8,7 @@ import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
 import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
 import com.motokredit.pembukuan.inventaris.web.dto.CreateInventarisRequest;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
+import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -60,6 +61,19 @@ public class TransaksiInventarisController {
       @Valid @RequestBody InventarisPreviewRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
     return ResponseEntity.ok(inventarisService.preview(request));
+  }
+
+  /**
+   * Lookup inventaris AKTIF by nomor untuk mode pengaturan (autofill). Jenis harus cocok tab aktif.
+   * Tidak memposting jurnal / mengubah status.
+   */
+  @GetMapping("/by-nomor")
+  public ResponseEntity<InventarisPengaturanResponse> byNomor(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam("nomor") String nomor,
+      @RequestParam("jenis") String jenis) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
+    return ResponseEntity.ok(inventarisService.getByNomorForPengaturan(nomor, jenis));
   }
 
   /** Create Inventaris — under-limit langsung AKTIF; overlimit → OTOR_TRANSAKSI. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { App, Button, Form, Input, Modal, Tabs, Typography } from 'antd'
+import { App, Button, Form, Input, Modal, Space, Tabs, Typography } from 'antd'
 import { useAuth } from '../../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
 import {
@@ -8,21 +8,26 @@ import {
 } from '../../api/masterPembukuan'
 import {
   createInventaris,
+  getInventarisByNomor,
   listInventarisLeafOptions,
   listInventarisPair1DebetOptions,
   previewInventaris,
   type AmorFlatPreviewResponse,
   type CoaNode,
   type InventarisJenis,
+  type InventarisPengaturanResponse,
 } from '../../api/pembukuanAmor'
 import {
   AmorFlatTransaksiForm,
   type AmorFlatFormValues,
 } from '../../components/pembukuan/AmorFlatTransaksiForm'
-import { AmorFlatPreviewModal } from '../../components/pembukuan/AmorFlatPreviewModal'
+import {
+  AmorFlatPreviewModal,
+  type AmorScheduleData,
+} from '../../components/pembukuan/AmorFlatPreviewModal'
 import { LongLabelSelect } from '../../components/form/LongLabelSelect'
 
-const { Title, Paragraph } = Typography
+const { Title, Paragraph, Text } = Typography
 
 type OtorForm = {
   assigneeUserId?: number
@@ -43,12 +48,67 @@ function needsOtor(limit: number | null | undefined, nominal: number): boolean {
   return nominal > limit
 }
 
+function ensureCoaOption(
+  options: CoaNode[],
+  id: number | null | undefined,
+  kode: string | null | undefined,
+  nama: string | null | undefined,
+): CoaNode[] {
+  if (id == null) return options
+  if (options.some((o) => o.id === id)) return options
+  return [
+    ...options,
+    {
+      id,
+      kode: kode?.trim() || String(id),
+      nama: nama?.trim() || `COA #${id}`,
+      keterangan: null,
+      level: 0,
+      parentId: null,
+      rootLocked: false,
+      amortisasi: false,
+      coaLabaRugi: false,
+      coaLabaRugiTahunLalu: false,
+      usedFlag: true,
+      aktif: true,
+    },
+  ]
+}
+
+function toLiveScheduleData(res: InventarisPengaturanResponse): AmorScheduleData {
+  return {
+    tanggalSet: res.tanggalSet,
+    amorMulai: res.amorMulai,
+    modeAmor: res.modeAmor,
+    nominal: res.nominal,
+    jangkaWaktuBulan: res.jangkaWaktuBulan,
+    totalJadwal: res.totalJadwal,
+    seimbang: res.seimbang,
+    penyisihanAsetAktif: res.penyisihanAsetAktif,
+    coaPair1DebetId: res.coaPair1DebetId,
+    coaPair1KreditId: res.coaPair1KreditId,
+    coaPair2DebetId: res.coaPair2DebetId,
+    coaPair2KreditId: res.coaPair2KreditId,
+    bulanKe: res.bulanKe,
+    sudahDiamor: res.sudahDiamor,
+    sisa: res.sisa,
+    jadwal: res.jadwal.map((r) => ({
+      noBulan: r.noBulan,
+      tglJatuhTempo: r.tglJatuhTempo,
+      nominal: r.nominal,
+      status: r.status,
+      postedAt: r.postedAt,
+      journalEntryId: r.journalEntryId,
+    })),
+  }
+}
+
 /**
  * Transaksi Inventaris — tabs Berwujud / Tidak Berwujud.
- * Preview dry-run + create/otorisasi (OTOR_TRANSAKSI / LimitJenis INVENTARIS).
+ * Create (nomor kosong) + mode pengaturan by nomor AKTIF (Phase 3; penyelesaian POST di Phase 4).
  */
 export function TransaksiInventarisPage() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const { user } = useAuth()
   const limitInventaris = user?.limits?.limitInventaris ?? null
 
@@ -68,8 +128,17 @@ export function TransaksiInventarisPage() {
 
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewLoading, setPreviewLoading] = useState(false)
-  const [previewData, setPreviewData] = useState<AmorFlatPreviewResponse | null>(null)
+  const [previewData, setPreviewData] = useState<AmorFlatPreviewResponse | AmorScheduleData | null>(
+    null,
+  )
   const [previewKeterangan, setPreviewKeterangan] = useState<string | null>(null)
+  const [previewMode, setPreviewMode] = useState<'preview' | 'live'>('preview')
+
+  const [nomorInput, setNomorInput] = useState('')
+  const [lookupLoading, setLookupLoading] = useState(false)
+  const [pengaturan, setPengaturan] = useState<InventarisPengaturanResponse | null>(null)
+
+  const isPengaturan = pengaturan != null
 
   const masterLengkap =
     jenis === 'BERWUJUD'
@@ -89,6 +158,12 @@ export function TransaksiInventarisPage() {
     }
     return map
   }, [pair1DebetOptions, leafOptions])
+
+  const clearPengaturanMode = useCallback(() => {
+    setPengaturan(null)
+    form.resetFields()
+    form.setFieldsValue({ amorMulai: 'AKHIR_BULAN_INI', keteranganPenyelesaian: undefined })
+  }, [form])
 
   const loadForJenis = useCallback(
     async (activeJenis: InventarisJenis) => {
@@ -129,10 +204,72 @@ export function TransaksiInventarisPage() {
   )
 
   useEffect(() => {
-    form.resetFields()
-    form.setFieldsValue({ amorMulai: 'AKHIR_BULAN_INI' })
+    setNomorInput('')
+    clearPengaturanMode()
     void loadForJenis(jenis)
-  }, [jenis, form, loadForJenis])
+  }, [jenis, clearPengaturanMode, loadForJenis])
+
+  const applyPengaturan = (res: InventarisPengaturanResponse) => {
+    setPengaturan(res)
+    setPair1DebetOptions((prev) =>
+      ensureCoaOption(prev, res.coaPair1DebetId, res.coaPair1DebetKode, res.coaPair1DebetNama),
+    )
+    setLeafOptions((prev) => {
+      let next = prev
+      next = ensureCoaOption(
+        next,
+        res.coaPair1KreditId,
+        res.coaPair1KreditKode,
+        res.coaPair1KreditNama,
+      )
+      next = ensureCoaOption(next, res.coaPair2DebetId, res.coaPair2DebetKode, res.coaPair2DebetNama)
+      next = ensureCoaOption(
+        next,
+        res.coaPair2KreditId,
+        res.coaPair2KreditKode,
+        res.coaPair2KreditNama,
+      )
+      return next
+    })
+    form.setFieldsValue({
+      keterangan: res.keterangan,
+      nominal: res.nominal,
+      jangkaWaktuBulan: res.jangkaWaktuBulan,
+      amorMulai: res.amorMulai,
+      coaPair1DebetId: res.coaPair1DebetId,
+      coaPair1KreditId: res.coaPair1KreditId,
+      coaPair2DebetId: res.coaPair2DebetId,
+      coaPair2KreditId: res.coaPair2KreditId,
+      keteranganPenyelesaian: undefined,
+    })
+    setNomorInput(res.nomorInventaris)
+  }
+
+  const lookupByNomor = async () => {
+    const nomor = nomorInput.trim()
+    if (!nomor) {
+      clearPengaturanMode()
+      return
+    }
+    setLookupLoading(true)
+    try {
+      const res = await getInventarisByNomor(nomor, jenis)
+      applyPengaturan(res)
+      message.success(`Inventaris ${res.nomorInventaris} dimuat (mode pengaturan).`)
+    } catch (err) {
+      setPengaturan(null)
+      message.error(err instanceof Error ? err.message : 'Gagal memuat inventaris')
+    } finally {
+      setLookupLoading(false)
+    }
+  }
+
+  const onNomorChange = (value: string) => {
+    setNomorInput(value)
+    if (!value.trim() && pengaturan) {
+      clearPengaturanMode()
+    }
+  }
 
   const buildPayload = (values: AmorFlatFormValues) => ({
     jenis,
@@ -147,16 +284,34 @@ export function TransaksiInventarisPage() {
   })
 
   const resetFormAfterSuccess = () => {
-    form.resetFields()
-    form.setFieldsValue({ amorMulai: 'AKHIR_BULAN_INI' })
+    setNomorInput('')
+    clearPengaturanMode()
   }
 
   const onPreview = async () => {
+    if (pengaturan) {
+      setPreviewMode('live')
+      setPreviewOpen(true)
+      setPreviewLoading(false)
+      setPreviewData(toLiveScheduleData(pengaturan))
+      setPreviewKeterangan(pengaturan.keterangan)
+      return
+    }
     try {
-      const values = await form.validateFields()
+      const values = await form.validateFields([
+        'keterangan',
+        'nominal',
+        'jangkaWaktuBulan',
+        'amorMulai',
+        'coaPair1DebetId',
+        'coaPair1KreditId',
+        'coaPair2DebetId',
+        'coaPair2KreditId',
+      ])
       setPreviewLoading(true)
       setPreviewOpen(true)
       setPreviewData(null)
+      setPreviewMode('preview')
       const res = await previewInventaris(buildPayload(values))
       setPreviewData(res)
       setPreviewKeterangan(values.keterangan.trim())
@@ -189,8 +344,21 @@ export function TransaksiInventarisPage() {
   }
 
   const onSubmit = async () => {
+    if (isPengaturan) {
+      message.warning('Mode pengaturan — simpan/otorisasi dinonaktifkan. Gunakan Penyelesaian.')
+      return
+    }
     try {
-      const values = await form.validateFields()
+      const values = await form.validateFields([
+        'keterangan',
+        'nominal',
+        'jangkaWaktuBulan',
+        'amorMulai',
+        'coaPair1DebetId',
+        'coaPair1KreditId',
+        'coaPair2DebetId',
+        'coaPair2KreditId',
+      ])
       if (needsOtor(limitInventaris, values.nominal)) {
         await openOtorWindow(values)
         return
@@ -208,7 +376,7 @@ export function TransaksiInventarisPage() {
   }
 
   const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
-    if (!pendingValues) return
+    if (!pendingValues || isPengaturan) return
     try {
       const fields =
         jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
@@ -233,15 +401,84 @@ export function TransaksiInventarisPage() {
     }
   }
 
+  /** Phase 3: tombol siap; POST penyelesaian di Phase 4. */
+  const onPenyelesaian = async () => {
+    if (!pengaturan) return
+    try {
+      await form.validateFields(['keteranganPenyelesaian'])
+    } catch {
+      return
+    }
+    const ket = String(form.getFieldValue('keteranganPenyelesaian') ?? '').trim()
+    modal.confirm({
+      title: 'Konfirmasi penyelesaian inventaris',
+      content: (
+        <div>
+          <Paragraph style={{ marginBottom: 8 }}>
+            Nomor <Text strong>{pengaturan.nomorInventaris}</Text> —{' '}
+            {jenisLabel(pengaturan.jenis as InventarisJenis)}. Nominal {formatRp(pengaturan.nominal)}.
+          </Paragraph>
+          <Paragraph type="secondary" style={{ marginBottom: 8 }}>
+            Keterangan penyelesaian: {ket}
+          </Paragraph>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            Eksekusi jurnal & status SELESAI belum aktif di Phase 3 — backend menyusul di Phase 4.
+          </Paragraph>
+        </div>
+      ),
+      okText: 'Mengerti',
+      cancelText: 'Tutup',
+      onOk: () => {
+        message.info(
+          'Backend penyelesaian menyusul (Phase 4). Data tidak diubah dan tidak ada jurnal.',
+        )
+      },
+    })
+  }
+
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Transaksi Inventaris
-      </Title>
-      <Paragraph type="secondary">
-        Catat inventaris berwujud / tidak berwujud dengan amortisasi flat. Limit Inventaris Anda:{' '}
-        {limitInventaris == null ? 'kosong (semua wajib otor)' : formatRp(limitInventaris)}
-      </Paragraph>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 16,
+          marginBottom: 8,
+        }}
+      >
+        <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+          <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
+            Transaksi Inventaris
+          </Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            Catat inventaris berwujud / tidak berwujud dengan amortisasi flat. Limit Inventaris Anda:{' '}
+            {limitInventaris == null ? 'kosong (semua wajib otor)' : formatRp(limitInventaris)}
+          </Paragraph>
+        </div>
+        <div style={{ flex: '0 0 auto', width: 'min(280px, 100%)' }}>
+          <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>
+            Nomor inventaris
+          </Text>
+          <Space.Compact style={{ width: '100%' }}>
+            <Input
+              allowClear
+              value={nomorInput}
+              onChange={(e) => onNomorChange(e.target.value)}
+              onPressEnter={() => void lookupByNomor()}
+              placeholder="INV00001 — kosong = buat baru"
+              disabled={lookupLoading}
+            />
+            <Button loading={lookupLoading} onClick={() => void lookupByNomor()}>
+              Cari
+            </Button>
+          </Space.Compact>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            Isi nomor AKTIF untuk mode pengaturan / penyelesaian
+          </Text>
+        </div>
+      </div>
 
       <Tabs
         activeKey={jenis}
@@ -263,17 +500,24 @@ export function TransaksiInventarisPage() {
         previewLoading={previewLoading}
         submitLoading={saving}
         minNominal={2}
+        mode={isPengaturan ? 'pengaturan' : 'create'}
         onPreview={() => void onPreview()}
         onSubmit={() => void onSubmit()}
+        onPenyelesaian={() => void onPenyelesaian()}
       />
 
       <AmorFlatPreviewModal
         open={previewOpen}
-        title={`Preview Jadwal Inventaris — ${jenisLabel(jenis)}`}
+        title={
+          previewMode === 'live'
+            ? `Jadwal Inventaris ${pengaturan?.nomorInventaris ?? ''} — ${jenisLabel(jenis)}`
+            : `Preview Jadwal Inventaris — ${jenisLabel(jenis)}`
+        }
         loading={previewLoading}
         data={previewData}
         coaLabels={coaLabels}
         keterangan={previewKeterangan}
+        mode={previewMode}
         onClose={() => setPreviewOpen(false)}
       />
 
@@ -309,7 +553,7 @@ export function TransaksiInventarisPage() {
           <Button
             type="default"
             loading={saving}
-            disabled={kandidat.length === 0}
+            disabled={kandidat.length === 0 || isPengaturan}
             onClick={() => void submitWithOtor('REMOTE')}
             block
           >
@@ -324,7 +568,7 @@ export function TransaksiInventarisPage() {
           <Button
             type="primary"
             loading={saving}
-            disabled={kandidat.length === 0}
+            disabled={kandidat.length === 0 || isPengaturan}
             onClick={() => void submitWithOtor('MEJA')}
             block
           >

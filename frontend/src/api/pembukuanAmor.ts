@@ -144,6 +144,47 @@ export type TransaksiInventaris = {
   createdAt: string
 }
 
+export type InventarisPengaturanJadwalRow = AmorFlatPreviewRow & {
+  status?: string | null
+  postedAt?: string | null
+  journalEntryId?: number | null
+}
+
+/** Response GET by-nomor untuk mode pengaturan (autofill). */
+export type InventarisPengaturanResponse = {
+  id: number
+  nomorInventaris: string
+  jenis: InventarisJenis
+  keterangan: string
+  nominal: number
+  jangkaWaktuBulan: number
+  amorMulai: AmorMulaiMode
+  tanggalSet: string
+  status: string
+  modeAmor: string
+  coaPair1DebetId: number
+  coaPair1DebetKode: string | null
+  coaPair1DebetNama: string | null
+  coaPair1KreditId: number
+  coaPair1KreditKode: string | null
+  coaPair1KreditNama: string | null
+  coaPair2DebetId: number
+  coaPair2DebetKode: string | null
+  coaPair2DebetNama: string | null
+  coaPair2KreditId: number
+  coaPair2KreditKode: string | null
+  coaPair2KreditNama: string | null
+  penyisihanAsetAktif: number
+  totalJadwal: number
+  seimbang: boolean
+  jtoAwal: string | null
+  jtoAkhir: string | null
+  bulanKe: number
+  sudahDiamor: number
+  sisa: number
+  jadwal: InventarisPengaturanJadwalRow[]
+}
+
 export type TransaksiBdd = {
   id: number
   keterangan: string
@@ -184,6 +225,24 @@ export async function createInventaris(
     body: JSON.stringify(payload),
   })
   return readJsonOrThrow<InventarisMutationResponse>(response, 'Gagal menyimpan Inventaris')
+}
+
+/** Lookup inventaris AKTIF by nomor + jenis tab — mode pengaturan (tanpa side-effect jurnal). */
+export async function getInventarisByNomor(
+  nomor: string,
+  jenis: InventarisJenis,
+): Promise<InventarisPengaturanResponse> {
+  const params = new URLSearchParams({
+    nomor: nomor.trim(),
+    jenis,
+  })
+  const response = await fetch(`/api/pembukuan/inventaris/by-nomor?${params.toString()}`, {
+    credentials: 'include',
+  })
+  return readJsonOrThrow<InventarisPengaturanResponse>(
+    response,
+    'Gagal memuat inventaris untuk pengaturan',
+  )
 }
 
 export async function createBdd(payload: CreateBddRequest): Promise<BddMutationResponse> {
