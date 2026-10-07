@@ -6,9 +6,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Layer 2 detail bukti transaksi ({@code kodeTransaksi}). Field nullable OK — isi sesuai
- * jenis transaksi. {@code lines} kosong + {@code journalMissing}/{@code peringatan} bila jurnal
- * tidak ketemu (header tetap dikembalikan).
+ * Layer 2 detail No. Transaksi ({@code kodeTransaksi}). Field nullable OK — isi sesuai jenis
+ * transaksi. {@code lines} kosong + {@code journalMissing}/{@code peringatan} bila jurnal tidak
+ * ketemu (header tetap dikembalikan).
  */
 public record LaporanTransaksiDetailResponse(
     LocalDate tanggalSistem,
@@ -54,8 +54,9 @@ public record LaporanTransaksiDetailResponse(
     String sourceTable,
     Long sourceId,
     String sourceTxnCode,
+    /** No. Transaksi asal yang di-reversal (bila XX=14). */
     String kodeTransaksiAsal,
-    /** Bila status REVERSED: kode bukti reversal (XX=14) yang terkait. */
+    /** Bila status REVERSED: No. Transaksi reversal (XX=14) yang terkait. */
     String kodeTransaksiReversal,
     Long journalEntryId,
     LocalDate journalBusinessDate,

@@ -8,7 +8,7 @@ public record JournalEntryResponse(
     Long id,
     LocalDate businessDate,
     String eventType,
-    /** Kode transaksi / no bukti (selaras mutasi nasabah); fallback slug jenis + stempel waktu. */
+    /** No. Transaksi tampilan (selaras mutasi nasabah / buku besar); kodeTransaksi bila ada, else fallback slug jenis + stempel waktu. */
     String kodeTransaksi,
     String keterangan,
     String keteranganTeller,

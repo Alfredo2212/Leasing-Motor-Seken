@@ -204,7 +204,7 @@ public class LaporanTransaksiService {
   }
 
   /**
-   * Layer 2: detail bukti by {@code kodeTransaksi} + lines COA dari journal terkait. 404 jika
+   * Layer 2: detail No. Transaksi by {@code kodeTransaksi} + lines COA dari journal terkait. 404 jika
    * tidak ada / bukan cakupan laporan / status di luar POSTED|REVERSED (reversal: POSTED saja).
    */
   @Transactional(readOnly = true)

@@ -221,7 +221,7 @@ export function GlPage() {
           r.jenisBaris === 'SALDO_AWAL' ? '—' : formatWaktuMutasi(v),
       },
       {
-        title: 'No. Bukti / Kode Transaksi',
+        title: 'No. Transaksi',
         dataIndex: 'noBukti',
         width: 170,
         ellipsis: { showTitle: false },

@@ -6,16 +6,19 @@ import java.time.ZonedDateTime;
 import java.util.Locale;
 
 /**
- * No bukti / kode transaksi tampilan: pakai {@code kodeTransaksi} bila ada; else slug jenis +
- * stempel {@code mmHHddMMyy} (Asia/Jakarta). Selaras mutasi nasabah.
+ * No. Transaksi tampilan di pelaporan: pakai {@code kodeTransaksi} bila ada; else slug jenis +
+ * stempel {@code mmHHddMMyy} (Asia/Jakarta). Selaras jurnal, buku besar, dan mutasi nasabah.
+ *
+ * <p>Field API historis tetap bernama {@code noBukti} / {@code kodeTransaksi}; label UI =
+ * {@code No. Transaksi}.
  */
 public final class TransaksiNoBuktiHelper {
 
   private TransaksiNoBuktiHelper() {}
 
   /**
-   * No bukti = kode transaksi bila ada; else {@code <jenisSlug>mmHHddMMyy} (Asia/Jakarta, tanpa
-   * norek).
+   * Resolve No. Transaksi: {@code kodeTransaksi} bila ada; else {@code <jenisSlug>mmHHddMMyy}
+   * (Asia/Jakarta, tanpa norek).
    */
   public static String resolveNoBukti(String kodeTransaksi, String jenis, Instant waktu) {
     if (notBlank(kodeTransaksi)) {
@@ -38,7 +41,7 @@ public final class TransaksiNoBuktiHelper {
     return jenisSlug + stamp;
   }
 
-  /** Slug jenis untuk fallback no bukti (huruf kapital, tanpa spasi/underscore/norek). */
+  /** Slug jenis untuk fallback No. Transaksi (huruf kapital, tanpa spasi/underscore/norek). */
   public static String jenisSlug(String jenis) {
     if (!notBlank(jenis)) {
       return "TRANSAKSI";

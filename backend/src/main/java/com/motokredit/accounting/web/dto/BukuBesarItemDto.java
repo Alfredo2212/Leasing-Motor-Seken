@@ -4,7 +4,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Satu baris Buku Besar: Saldo Awal atau mutasi journal line. */
+/**
+ * Satu baris Buku Besar: Saldo Awal atau mutasi journal line.
+ *
+ * <p>{@code noBukti} = No. Transaksi tampilan ({@code kodeTransaksi} atau fallback slug).
+ */
 public record BukuBesarItemDto(
     String jenisBaris,
     Long journalLineId,

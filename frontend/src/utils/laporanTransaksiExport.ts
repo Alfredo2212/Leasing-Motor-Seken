@@ -359,10 +359,10 @@ function detailFieldRows(detail: LaporanTransaksiDetail): (string | number)[][] 
     rows.push([])
     rows.push(['Reversal'])
     if (detail.kodeTransaksiAsal?.trim()) {
-      rows.push(['Bukti Asal (di-reversal)', detail.kodeTransaksiAsal])
+      rows.push(['No. Transaksi Asal (di-reversal)', detail.kodeTransaksiAsal])
     }
     if (detail.kodeTransaksiReversal?.trim()) {
-      rows.push(['Bukti Reversal', detail.kodeTransaksiReversal])
+      rows.push(['No. Transaksi Reversal', detail.kodeTransaksiReversal])
     }
     if (detail.sourceTxnCode?.trim()) rows.push(['XX Sumber', detail.sourceTxnCode])
     if (detail.sourceTable?.trim()) rows.push(['Tabel Sumber', detail.sourceTable])
@@ -390,7 +390,7 @@ function detailPdfMetaLines(detail: LaporanTransaksiDetail): string[] {
   }
   if (detail.kodeTransaksiAsal?.trim() || detail.kodeTransaksiReversal?.trim()) {
     lines.push(
-      `Reversal: asal ${dash(detail.kodeTransaksiAsal)} · bukti reversal ${dash(detail.kodeTransaksiReversal)}`,
+      `Reversal: asal ${dash(detail.kodeTransaksiAsal)} · no. transaksi reversal ${dash(detail.kodeTransaksiReversal)}`,
     )
   }
   if (detail.journalEntryId != null || detail.journalMissing) {

@@ -49,7 +49,7 @@ public class LaporanTransaksiController {
   }
 
   /**
-   * Layer 2: detail bukti + posting COA (journal lines). 404 jika tidak ada / di luar cakupan laporan (XX 01–15, status POSTED|REVERSED).
+   * Layer 2: detail No. Transaksi + posting COA (journal lines). 404 jika tidak ada / di luar cakupan laporan (XX 01–15, status POSTED|REVERSED).
    */
   @GetMapping("/{kodeTransaksi}")
   public ResponseEntity<LaporanTransaksiDetailResponse> detail(

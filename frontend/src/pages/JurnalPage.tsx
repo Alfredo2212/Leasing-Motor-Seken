@@ -115,7 +115,7 @@ export function JurnalPage() {
   const columns: ColumnsType<JournalLineRow> = useMemo(
     () => [
       {
-        title: 'Kode Transaksi',
+        title: 'No. Transaksi',
         dataIndex: 'kodeTransaksi',
         width: 170,
         ellipsis: { showTitle: false },

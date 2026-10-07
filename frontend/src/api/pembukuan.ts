@@ -13,7 +13,7 @@ export type JournalEntry = {
   id: number
   businessDate: string
   eventType: string
-  /** Kode transaksi / no bukti (selaras mutasi nasabah). */
+  /** No. Transaksi tampilan (kodeTransaksi bila ada; else fallback slug + stempel). Selaras mutasi nasabah / buku besar. */
   kodeTransaksi: string | null
   keterangan: string | null
   keteranganTeller: string | null
@@ -125,6 +125,7 @@ export type BukuBesarItem = {
   journalLineId: number | null
   tanggal: string | null
   createdAt: string | null
+  /** No. Transaksi tampilan (kodeTransaksi atau fallback slug). Label UI: No. Transaksi. */
   noBukti: string | null
   keteranganSistem: string | null
   keteranganUser: string | null

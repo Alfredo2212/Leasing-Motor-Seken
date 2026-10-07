@@ -363,7 +363,7 @@ export function LaporanTransaksiPage() {
             Laporan Transaksi
           </Title>
           <p className={styles.subtitle}>
-            Console bukti transaksi (XX 01–15) per periode. Satu baris = satu nomor
+            Console No. Transaksi (XX 01–15) per periode. Satu baris = satu nomor
             transaksi. Klik No. Transaksi atau Detail untuk melihat rincian.
           </p>
         </div>

@@ -297,7 +297,7 @@ export function LaporanTransaksiDetailPage() {
             Laporan Transaksi — Detail
           </Title>
           <p className={styles.subtitle}>
-            Rincian bukti transaksi beserta posting COA (Debit/Kredit).
+            Rincian No. Transaksi beserta posting COA (Debit/Kredit).
           </p>
         </div>
         <Space wrap>
@@ -475,12 +475,12 @@ export function LaporanTransaksiDetailPage() {
                 <p className={styles.sectionTitle}>Reversal</p>
                 <div className={styles.detailGrid}>
                   {data.kodeTransaksiAsal?.trim() ? (
-                    <Field label="Bukti Asal (di-reversal)">
+                    <Field label="No. Transaksi Asal (di-reversal)">
                       <TransaksiLink kode={data.kodeTransaksiAsal} />
                     </Field>
                   ) : null}
                   {data.kodeTransaksiReversal?.trim() ? (
-                    <Field label="Bukti Reversal">
+                    <Field label="No. Transaksi Reversal">
                       <TransaksiLink kode={data.kodeTransaksiReversal} />
                     </Field>
                   ) : null}

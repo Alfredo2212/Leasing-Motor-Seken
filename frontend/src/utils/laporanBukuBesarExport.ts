@@ -6,7 +6,7 @@ import type { BukuBesarItem, BukuBesarResponse } from '../api/pembukuan'
 const HEADERS = [
   'Tanggal',
   'Waktu',
-  'No. Bukti / Kode Transaksi',
+  'No. Transaksi',
   'Keterangan Sistem',
   'Keterangan User',
   'Debet',

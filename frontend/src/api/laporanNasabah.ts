@@ -100,6 +100,7 @@ export type LaporanNasabahMutasiItem = {
   tanggal: string
   /** ISO instant posting (tampil HH:mm:ss:cs Asia/Jakarta). */
   waktu: string | null
+  /** No. Transaksi tampilan (kodeTransaksi atau fallback slug). Label UI: No. Transaksi. */
   noBukti: string | null
   keteranganSistem: string | null
   keteranganUser: string | null

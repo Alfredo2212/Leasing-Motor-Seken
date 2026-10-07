@@ -299,7 +299,7 @@ export function LaporanNasabahDetailPage() {
         r.source === 'SALDO_AWAL' ? '—' : formatWaktuMutasi(v),
     },
     {
-      title: 'No. Bukti / Ref',
+      title: 'No. Transaksi',
       dataIndex: 'noBukti',
       width: 170,
       ellipsis: { showTitle: false },

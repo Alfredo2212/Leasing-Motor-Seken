@@ -807,7 +807,7 @@ public class LaporanNasabahService {
     out.put(new SourceKey(sourceType, id), kode.trim());
   }
 
-  /** Delegasi ke {@link TransaksiNoBuktiHelper} agar selaras laporan jurnal. */
+  /** Delegasi ke {@link TransaksiNoBuktiHelper} (No. Transaksi tampilan) agar selaras jurnal / buku besar. */
   static String resolveNoBukti(String kodeTransaksi, String jenis, Instant waktu) {
     return TransaksiNoBuktiHelper.resolveNoBukti(kodeTransaksi, jenis, waktu);
   }

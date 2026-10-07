@@ -313,7 +313,7 @@ const MUTASI_HEADERS = [
   'No.',
   'Tanggal',
   'Waktu',
-  'No. Bukti / Ref',
+  'No. Transaksi',
   'Keterangan Sistem',
   'Keterangan User',
   'Debet',
