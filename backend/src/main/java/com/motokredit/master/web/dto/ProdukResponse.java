@@ -22,6 +22,7 @@ public record ProdukResponse(
     Long dendaCoaCreditId,
     String dendaCoaCreditLabel,
     String modeBungaPelunasan,
+    String modePenaltyPelunasan,
     BigDecimal penaltyPctDefault,
     Long penaltyCoaDebitId,
     String penaltyCoaDebitLabel,

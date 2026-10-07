@@ -39,6 +39,9 @@ public class ProdukService {
   private static final Set<String> MODE_BUNGA =
       Set.of("BUNGA_SAMPAI_JTO_LEWAT", "BUNGA_SAMPAI_AKHIR_KONTRAK", "BUNGA_PROPORSIONAL");
 
+  private static final Set<String> MODE_PENALTY =
+      Set.of("SISA_POKOK", "SISA_POKOK_EFEKTIF");
+
   private final ProductRepository repository;
   private final ProductJenisBiayaRepository productJenisBiayaRepository;
   private final MasterKreditJenisBiayaRepository jenisBiayaRepository;
@@ -113,7 +116,12 @@ public class ProdukService {
     if (!MODE_BUNGA.contains(mode)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Mode bunga pelunasan tidak valid.");
     }
+    String modePenalty = request.modePenaltyPelunasan().trim().toUpperCase();
+    if (!MODE_PENALTY.contains(modePenalty)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Mode penalty pelunasan tidak valid.");
+    }
     p.setModeBungaPelunasan(mode);
+    p.setModePenaltyPelunasan(modePenalty);
     p.setPenaltyPctDefault(request.penaltyPctDefault());
     p.setPenaltyCoaDebitId(resolveLeafOrNull(request.penaltyCoaDebitId(), "Debet Penalty"));
     p.setPenaltyCoaCreditId(resolveLeafOrNull(request.penaltyCoaCreditId(), "Kredit Penalty"));
@@ -295,6 +303,7 @@ public class ProdukService {
         p.getDendaCoaCreditId(),
         labelOf(p.getDendaCoaCreditId()),
         p.getModeBungaPelunasan(),
+        p.getModePenaltyPelunasan(),
         p.getPenaltyPctDefault(),
         p.getPenaltyCoaDebitId(),
         labelOf(p.getPenaltyCoaDebitId()),

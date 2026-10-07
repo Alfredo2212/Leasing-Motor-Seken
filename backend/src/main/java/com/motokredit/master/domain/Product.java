@@ -53,6 +53,9 @@ public class Product {
   @Column(name = "mode_bunga_pelunasan", length = 64)
   private String modeBungaPelunasan;
 
+  @Column(name = "mode_penalty_pelunasan", length = 64)
+  private String modePenaltyPelunasan;
+
   @Column(name = "penalty_pct_default", precision = 8, scale = 4)
   private BigDecimal penaltyPctDefault;
 
@@ -164,6 +167,14 @@ public class Product {
     this.modeBungaPelunasan = modeBungaPelunasan;
   }
 
+  public String getModePenaltyPelunasan() {
+    return modePenaltyPelunasan;
+  }
+
+  public void setModePenaltyPelunasan(String modePenaltyPelunasan) {
+    this.modePenaltyPelunasan = modePenaltyPelunasan;
+  }
+
   public BigDecimal getPenaltyPctDefault() {
     return penaltyPctDefault;
   }
@@ -227,6 +238,8 @@ public class Product {
   public boolean isPelunasanSettingLengkap() {
     return modeBungaPelunasan != null
         && !modeBungaPelunasan.isBlank()
+        && modePenaltyPelunasan != null
+        && !modePenaltyPelunasan.isBlank()
         && penaltyPctDefault != null
         && isPenaltyCoaLengkap()
         && isPokokCoaLengkap()

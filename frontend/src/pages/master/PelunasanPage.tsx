@@ -16,8 +16,20 @@ const MODE_BUNGA = [
   { value: 'BUNGA_PROPORSIONAL', label: 'Mode 3 — bunga proporsional (periode berjalan)' },
 ]
 
+const MODE_PENALTY = [
+  {
+    value: 'SISA_POKOK',
+    label: 'Sisa Pokok — Σ sisa pokok angsuran belum lunas',
+  },
+  {
+    value: 'SISA_POKOK_EFEKTIF',
+    label: 'Sisa Pokok Ef. — Σ sisa pokok angsuran dengan JTO setelah tanggal sistem',
+  },
+]
+
 type FormValues = {
   modeBungaPelunasan: string
+  modePenaltyPelunasan: string
   penaltyPctDefault: number
   penaltyCoaDebitId?: number | null
   penaltyCoaCreditId?: number | null
@@ -59,6 +71,7 @@ export function PelunasanPage() {
   const fillForm = (p: Produk) => {
     form.setFieldsValue({
       modeBungaPelunasan: p.modeBungaPelunasan ?? 'BUNGA_SAMPAI_JTO_LEWAT',
+      modePenaltyPelunasan: p.modePenaltyPelunasan ?? 'SISA_POKOK_EFEKTIF',
       penaltyPctDefault: p.penaltyPctDefault ?? 0,
       penaltyCoaDebitId: p.penaltyCoaDebitId,
       penaltyCoaCreditId: p.penaltyCoaCreditId,
@@ -81,6 +94,7 @@ export function PelunasanPage() {
       setSaving(true)
       const result = await updateProdukPelunasan(productId, {
         modeBungaPelunasan: values.modeBungaPelunasan,
+        modePenaltyPelunasan: values.modePenaltyPelunasan,
         penaltyPctDefault: values.penaltyPctDefault,
         penaltyCoaDebitId: values.penaltyCoaDebitId ?? null,
         penaltyCoaCreditId: values.penaltyCoaCreditId ?? null,
@@ -106,7 +120,7 @@ export function PelunasanPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="Pengaturan per produk: mode bunga, penalty %, dan pasangan COA penalty. COA pokok/bunga/denda diambil dari Master Produk (pelunasan pokok = reverse)."
+        message="Pengaturan per produk: mode bunga, mode penalty, penalty %, dan pasangan COA penalty. COA pokok/bunga/denda diambil dari Master Produk (pelunasan pokok = reverse)."
       />
       <Form layout="vertical" disabled={loading}>
         <Form.Item label="Produk" required>
@@ -144,6 +158,14 @@ export function PelunasanPage() {
           rules={[{ required: true, message: 'Mode bunga wajib diisi' }]}
         >
           <Select options={MODE_BUNGA} />
+        </Form.Item>
+        <Form.Item
+          name="modePenaltyPelunasan"
+          label="Mode penalty"
+          rules={[{ required: true, message: 'Mode penalty wajib diisi' }]}
+          extra="Dasar penalty = pokok saja (bukan pokok + bunga). Mode menentukan mana sisa pokok yang dijumlahkan."
+        >
+          <Select options={MODE_PENALTY} />
         </Form.Item>
         <Form.Item
           name="penaltyPctDefault"

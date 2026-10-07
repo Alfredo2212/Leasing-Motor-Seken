@@ -23,6 +23,7 @@ export type Produk = {
   dendaCoaCreditId: number | null
   dendaCoaCreditLabel: string | null
   modeBungaPelunasan: string | null
+  modePenaltyPelunasan: string | null
   penaltyPctDefault: number | null
   penaltyCoaDebitId: number | null
   penaltyCoaDebitLabel: string | null
@@ -54,6 +55,7 @@ export type ProdukPayload = {
 
 export type ProdukPelunasanPayload = {
   modeBungaPelunasan: string
+  modePenaltyPelunasan: string
   penaltyPctDefault: number
   penaltyCoaDebitId?: number | null
   penaltyCoaCreditId?: number | null
