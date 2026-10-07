@@ -49,4 +49,16 @@ public interface LoanContractRepository extends JpaRepository<LoanContract, Long
       ORDER BY l.createdAt DESC
       """)
   List<LoanContract> lookup(@Param("q") String q, @Param("qBlank") boolean qBlank);
+
+  /** Kredit ACTIVE tanpa agunan berstatus COMPLETE (draft tidak menghapus alert). */
+  @Query("""
+      SELECT COUNT(l) FROM LoanContract l
+      WHERE l.status = :activeStatus
+        AND NOT EXISTS (
+          SELECT 1 FROM Agunan a
+          WHERE a.loanContractId = l.id AND a.status = :completeStatus
+        )
+      """)
+  long countActiveWithoutCompleteAgunan(
+      @Param("activeStatus") String activeStatus, @Param("completeStatus") String completeStatus);
 }

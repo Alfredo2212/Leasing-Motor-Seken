@@ -1,0 +1,136 @@
+package com.motokredit.auth.service;
+
+import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.agunan.domain.AgunanStatus;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.PasswordCredentialService;
+import com.motokredit.auth.web.dto.MeNotificationItemResponse;
+import com.motokredit.auth.web.dto.MeNotificationsResponse;
+import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.pembukuan.rincianaba.domain.RincianAbaJenis;
+import com.motokredit.pembukuan.rincianaba.domain.RincianAbaStatus;
+import com.motokredit.pembukuan.rincianaba.repo.RincianAbaRepository;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class MeNotificationsService {
+
+  private static final String SEVERITY_INFO = "info";
+  private static final String SEVERITY_WARNING = "warning";
+  private static final String SEVERITY_ERROR = "error";
+
+  private final PasswordCredentialService passwordCredentialService;
+  private final MenuAccessService menuAccessService;
+  private final SystemDateService systemDateService;
+  private final RincianAbaRepository rincianAbaRepository;
+  private final LoanContractRepository loanContractRepository;
+
+  public MeNotificationsService(
+      PasswordCredentialService passwordCredentialService,
+      MenuAccessService menuAccessService,
+      SystemDateService systemDateService,
+      RincianAbaRepository rincianAbaRepository,
+      LoanContractRepository loanContractRepository) {
+    this.passwordCredentialService = passwordCredentialService;
+    this.menuAccessService = menuAccessService;
+    this.systemDateService = systemDateService;
+    this.rincianAbaRepository = rincianAbaRepository;
+    this.loanContractRepository = loanContractRepository;
+  }
+
+  @Transactional(readOnly = true)
+  public MeNotificationsResponse listForUser(UserAccount user) {
+    List<MeNotificationItemResponse> items = new ArrayList<>();
+    passwordItem(user).ifPresent(items::add);
+    if (menuAccessService.hasMenu(user, MenuCodes.PEMBUKUAN_RINCIAN_ABA)) {
+      abaDepositoItem().ifPresent(items::add);
+    }
+    if (menuAccessService.hasMenu(user, MenuCodes.AGUNAN)) {
+      kreditTanpaAgunanItem().ifPresent(items::add);
+    }
+    return new MeNotificationsResponse(List.copyOf(items));
+  }
+
+  private Optional<MeNotificationItemResponse> passwordItem(UserAccount user) {
+    int daysLeft = passwordCredentialService.passwordDaysLeft(user);
+    boolean requiresChange = passwordCredentialService.requiresPasswordChange(user);
+    if (daysLeft > 10 && !requiresChange) {
+      return Optional.empty();
+    }
+
+    String message;
+    String severity;
+    Integer count;
+    if (user.isMustChangePassword()) {
+      message = "Anda wajib mengganti password sebelum melanjutkan.";
+      severity = SEVERITY_ERROR;
+      count = null;
+    } else if (passwordCredentialService.isPasswordExpired(user)) {
+      message =
+          "Password Anda sudah berumur lebih dari "
+              + PasswordCredentialService.PASSWORD_EXPIRY_DAYS
+              + " hari. Ganti password untuk melanjutkan.";
+      severity = SEVERITY_ERROR;
+      count = null;
+    } else {
+      message = "Password akan kedaluwarsa dalam " + daysLeft + " hari.";
+      severity = SEVERITY_WARNING;
+      count = daysLeft;
+    }
+
+    return Optional.of(
+        new MeNotificationItemResponse(
+            MeNotificationCodes.PASSWORD,
+            "Password",
+            message,
+            severity,
+            "Ganti password",
+            "/ganti-password",
+            count));
+  }
+
+  private Optional<MeNotificationItemResponse> abaDepositoItem() {
+    long count =
+        rincianAbaRepository.countDepositoPerpanjanganDue(
+            RincianAbaJenis.DEPOSITO,
+            RincianAbaStatus.AKTIF,
+            systemDateService.current());
+    if (count <= 0) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        new MeNotificationItemResponse(
+            MeNotificationCodes.ABA_DEPOSITO_PERPANJANG,
+            "Deposito ABA",
+            "Terdapat " + count + " Deposito perlu diperpanjang",
+            SEVERITY_WARNING,
+            "Perpanjang",
+            "/pembukuan/rincian-aba",
+            (int) count));
+  }
+
+  private Optional<MeNotificationItemResponse> kreditTanpaAgunanItem() {
+    long count =
+        loanContractRepository.countActiveWithoutCompleteAgunan(
+            LoanContractStatus.ACTIVE, AgunanStatus.COMPLETE);
+    if (count <= 0) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        new MeNotificationItemResponse(
+            MeNotificationCodes.KREDIT_TANPA_AGUNAN,
+            "Agunan kredit",
+            "Terdapat " + count + " Kredit tanpa agunan",
+            SEVERITY_INFO,
+            "Tambah",
+            "/proses/agunan",
+            (int) count));
+  }
+}
