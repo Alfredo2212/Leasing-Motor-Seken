@@ -113,7 +113,10 @@ public class JurnalService {
         false);
   }
 
-  /** Overload teller: {@code createdByUserId} + opsi COA Dr/Cr sama (pemindahbukuan). */
+  /**
+   * Overload teller: {@code createdByUserId} + opsi COA Dr/Cr sama (pemindahbukuan). Tanpa otor
+   * ({@code authorizedByUserId = null}).
+   */
   @Transactional
   public JournalEntry postPair(
       LocalDate businessDate,
@@ -128,6 +131,43 @@ public class JurnalService {
       Long loanContractId,
       Long eodRunId,
       Long createdByUserId,
+      boolean allowSameCoa) {
+    return postPair(
+        businessDate,
+        eventType,
+        keteranganSistem,
+        keteranganTeller,
+        coaDebetId,
+        coaKreditId,
+        nominal,
+        sourceType,
+        sourceId,
+        loanContractId,
+        eodRunId,
+        createdByUserId,
+        null,
+        allowSameCoa);
+  }
+
+  /**
+   * Overload penuh: {@code createdByUserId} (pengolah) + {@code authorizedByUserId} (otor, null
+   * jika tanpa otorisasi) + opsi COA Dr/Cr sama.
+   */
+  @Transactional
+  public JournalEntry postPair(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganTeller,
+      Long coaDebetId,
+      Long coaKreditId,
+      BigDecimal nominal,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId,
+      Long createdByUserId,
+      Long authorizedByUserId,
       boolean allowSameCoa) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return null;
@@ -165,6 +205,7 @@ public class JurnalService {
     entry.setLoanContractId(loanContractId);
     entry.setEodRunId(eodRunId);
     entry.setCreatedByUserId(createdByUserId);
+    entry.setAuthorizedByUserId(authorizedByUserId);
     JournalEntry saved = entryRepository.save(entry);
 
     JournalLine lineD = new JournalLine();
@@ -230,11 +271,13 @@ public class JurnalService {
         loanContractId,
         eodRunId,
         createdByUserId,
+        null,
         false);
   }
 
   /**
-   * Sama {@link #postMulti} dengan opsi leaf nonaktif (jurnal sistem penutupan laba/rugi).
+   * Sama {@link #postMulti} dengan opsi leaf nonaktif (jurnal sistem penutupan laba/rugi). Tanpa
+   * otor ({@code authorizedByUserId = null}).
    *
    * @param allowInactiveLeaf jika true, COA leaf boleh nonaktif (tetap harus level 5)
    */
@@ -250,6 +293,41 @@ public class JurnalService {
       Long loanContractId,
       Long eodRunId,
       Long createdByUserId,
+      boolean allowInactiveLeaf) {
+    return postMulti(
+        businessDate,
+        eventType,
+        keteranganSistem,
+        keteranganTeller,
+        lines,
+        sourceType,
+        sourceId,
+        loanContractId,
+        eodRunId,
+        createdByUserId,
+        null,
+        allowInactiveLeaf);
+  }
+
+  /**
+   * Overload penuh multi-line: {@code createdByUserId} + {@code authorizedByUserId} (null jika
+   * tanpa otorisasi) + opsi leaf nonaktif.
+   *
+   * @param allowInactiveLeaf jika true, COA leaf boleh nonaktif (tetap harus level 5)
+   */
+  @Transactional
+  public JournalEntry postMulti(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganTeller,
+      List<MultiLineSpec> lines,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId,
+      Long createdByUserId,
+      Long authorizedByUserId,
       boolean allowInactiveLeaf) {
     if (lines == null || lines.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MULTI_EMPTY);
@@ -298,6 +376,7 @@ public class JurnalService {
     entry.setLoanContractId(loanContractId);
     entry.setEodRunId(eodRunId);
     entry.setCreatedByUserId(createdByUserId);
+    entry.setAuthorizedByUserId(authorizedByUserId);
     JournalEntry saved = entryRepository.save(entry);
 
     Set<Long> marked = new HashSet<>();

@@ -46,6 +46,13 @@ public class JournalEntry {
   @Column(name = "created_by_user_id")
   private Long createdByUserId;
 
+  /**
+   * User yang mengotorisasi (otorisasi SETUJU). Null = tanpa otorisasi / jurnal sistem /
+   * legacy.
+   */
+  @Column(name = "authorized_by_user_id")
+  private Long authorizedByUserId;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -123,6 +130,14 @@ public class JournalEntry {
 
   public void setCreatedByUserId(Long createdByUserId) {
     this.createdByUserId = createdByUserId;
+  }
+
+  public Long getAuthorizedByUserId() {
+    return authorizedByUserId;
+  }
+
+  public void setAuthorizedByUserId(Long authorizedByUserId) {
+    this.authorizedByUserId = authorizedByUserId;
   }
 
   public Instant getCreatedAt() {
