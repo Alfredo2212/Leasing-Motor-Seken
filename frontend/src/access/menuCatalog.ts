@@ -183,7 +183,8 @@ export const MENU_CATALOG: MenuDef[] = [
     path: '/audit/backend',
     label: 'Audit / Log Backend',
   },
-  { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Segera hadir / Notifikasi', stubName: 'notifikasi' },
+  // Bell header is primary UX; catalog entry kept for legacy menu grants only.
+  { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Notifikasi (header)', stubName: 'notifikasi' },
   { code: 'BANTUAN', path: '/stub/bantuan', label: 'Segera hadir / Bantuan', stubName: 'bantuan' },
 ]
 

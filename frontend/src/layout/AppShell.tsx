@@ -3,7 +3,6 @@ import {
   ApartmentOutlined,
   AuditOutlined,
   BarChartOutlined,
-  BellOutlined,
   CalendarOutlined,
   CameraOutlined,
   DashboardOutlined,
@@ -289,13 +288,7 @@ function buildSecondaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[
   const can = (code: string) => hasMenu(menus, code, sa)
   const items: MenuItem[] = []
 
-  if (can('NOTIFIKASI')) {
-    items.push({
-      key: '/stub/notifikasi',
-      icon: <BellOutlined />,
-      label: 'Notifikasi',
-    })
-  }
+  // NOTIFIKASI: header bell is the primary UX — no sidebar stub.
   if (can('BANTUAN')) {
     items.push({
       key: '/stub/bantuan',

@@ -167,7 +167,7 @@ class MeNotificationsServiceTest {
     assertEquals(MeNotificationCodes.ABA_DEPOSITO_PERPANJANG, item.code());
     assertEquals("Terdapat 4 Deposito perlu diperpanjang", item.message());
     assertEquals(Integer.valueOf(4), item.count());
-    assertEquals("/pembukuan/rincian-aba", item.ctaPath());
+    assertEquals("/pembukuan/rincian-aba?tab=deposito", item.ctaPath());
   }
 
   @Test
@@ -181,6 +181,7 @@ class MeNotificationsServiceTest {
     assertEquals(
         MeNotificationCodes.KREDIT_TANPA_AGUNAN, response.items().get(0).code());
     assertEquals("Terdapat 2 Kredit tanpa agunan", response.items().get(0).message());
+    assertEquals("/proses/agunan?action=tambah", response.items().get(0).ctaPath());
   }
 
   @Test

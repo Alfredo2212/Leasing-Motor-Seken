@@ -112,7 +112,7 @@ public class MeNotificationsService {
             "Terdapat " + count + " Deposito perlu diperpanjang",
             SEVERITY_WARNING,
             "Perpanjang",
-            "/pembukuan/rincian-aba",
+            "/pembukuan/rincian-aba?tab=deposito",
             (int) count));
   }
 
@@ -130,7 +130,7 @@ public class MeNotificationsService {
             "Terdapat " + count + " Kredit tanpa agunan",
             SEVERITY_INFO,
             "Tambah",
-            "/proses/agunan",
+            "/proses/agunan?action=tambah",
             (int) count));
   }
 }

@@ -52,7 +52,7 @@ public final class MenuLabels {
           Map.entry(MenuCodes.AUDIT_LOG_INTERFACE, "Audit / Log Interface"),
           Map.entry(MenuCodes.AUDIT_LOG_DATABASE, "Audit / Log Database"),
           Map.entry(MenuCodes.AUDIT_LOG_BACKEND, "Audit / Log Backend"),
-          Map.entry(MenuCodes.NOTIFIKASI, "Segera hadir / Notifikasi"),
+          Map.entry(MenuCodes.NOTIFIKASI, "Notifikasi (header)"),
           Map.entry(MenuCodes.BANTUAN, "Segera hadir / Bantuan"));
 
   private MenuLabels() {

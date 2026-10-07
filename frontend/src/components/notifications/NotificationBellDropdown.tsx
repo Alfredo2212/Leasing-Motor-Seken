@@ -39,7 +39,7 @@ function NotificationRow({
 
 export function NotificationBellDropdown() {
   const navigate = useNavigate()
-  const { items, loading } = useNotificationFeed()
+  const { items, loading, loadNotifications } = useNotificationFeed()
   const [open, setOpen] = useState(false)
 
   const badgeCount = items.length
@@ -76,7 +76,12 @@ export function NotificationBellDropdown() {
   return (
     <Dropdown
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          void loadNotifications()
+        }
+      }}
       trigger={['click']}
       placement="bottomRight"
       dropdownRender={() => panel}

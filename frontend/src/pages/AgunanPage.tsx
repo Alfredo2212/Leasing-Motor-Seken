@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   CarOutlined,
   PlusOutlined,
@@ -70,6 +71,7 @@ function toIsoDate(value: unknown): string | null {
 
 export function AgunanPage() {
   const { message } = App.useApp()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<AgunanListItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -87,6 +89,7 @@ export function AgunanPage() {
   const [hapusFotoIds, setHapusFotoIds] = useState<number[]>([])
   const [fotoList, setFotoList] = useState<UploadFile[]>([])
   const [form] = Form.useForm<FormValues>()
+  const deepLinkTambahHandled = useRef(false)
 
   const load = async () => {
     setLoading(true)
@@ -216,6 +219,25 @@ export function AgunanPage() {
     setMode('create')
     void searchKredit('')
   }
+
+  useEffect(() => {
+    if (deepLinkTambahHandled.current) return
+    if (searchParams.get('action') !== 'tambah') return
+    deepLinkTambahHandled.current = true
+    openCreate()
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete('action')
+        return next
+      },
+      { replace: true },
+    )
+    message.info(
+      'Tambah agunan untuk kredit ACTIVE yang belum punya agunan COMPLETE.',
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot deep link from notification CTA
+  }, [searchParams])
 
   const backToList = () => {
     resetFormState()

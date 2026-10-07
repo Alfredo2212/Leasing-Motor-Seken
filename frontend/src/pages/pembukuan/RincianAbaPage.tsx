@@ -22,6 +22,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   fetchRincianAbaDeposito,
   fetchRincianAbaDepositoPerpanjangan,
@@ -370,9 +371,24 @@ function DemandTabContent({
   )
 }
 
+function parseAbaTab(raw: string | null): AbaTabKey | null {
+  if (raw === 'tabungan' || raw === 'giro' || raw === 'deposito') {
+    return raw
+  }
+  return null
+}
+
 export function RincianAbaPage() {
   const { message } = App.useApp()
-  const [activeTab, setActiveTab] = useState<AbaTabKey>('tabungan')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabFromUrl = parseAbaTab(searchParams.get('tab'))
+  const [activeTab, setActiveTab] = useState<AbaTabKey>(tabFromUrl ?? 'tabungan')
+
+  useEffect(() => {
+    if (tabFromUrl) {
+      setActiveTab(tabFromUrl)
+    }
+  }, [tabFromUrl])
 
   const [loadingTabungan, setLoadingTabungan] = useState(false)
   const [treeTabungan, setTreeTabungan] = useState<RincianAbaDemandTree | null>(null)
@@ -1062,7 +1078,18 @@ export function RincianAbaPage() {
 
       <Tabs
         activeKey={activeTab}
-        onChange={(key) => setActiveTab(key as AbaTabKey)}
+        onChange={(key) => {
+          const next = key as AbaTabKey
+          setActiveTab(next)
+          setSearchParams(
+            (prev) => {
+              const nextParams = new URLSearchParams(prev)
+              nextParams.set('tab', next)
+              return nextParams
+            },
+            { replace: true },
+          )
+        }}
         items={[
           { key: 'tabungan', label: 'Tabungan', children: tabunganContent },
           { key: 'giro', label: 'Giro', children: giroContent },
