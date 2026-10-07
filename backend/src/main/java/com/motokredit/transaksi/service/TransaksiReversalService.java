@@ -25,6 +25,7 @@ import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
 import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
@@ -97,6 +98,7 @@ public class TransaksiReversalService {
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
 
   public TransaksiReversalService(
       TransaksiDepositRepository depositRepository,
@@ -120,7 +122,8 @@ public class TransaksiReversalService {
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService,
-      JurnalPreviewHelper jurnalPreviewHelper) {
+      JurnalPreviewHelper jurnalPreviewHelper,
+      OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
@@ -143,6 +146,7 @@ public class TransaksiReversalService {
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.authorizedByResolver = authorizedByResolver;
   }
 
   @Transactional(readOnly = true)
@@ -444,7 +448,9 @@ public class TransaksiReversalService {
           saved.getId(),
           src.loanContractId(),
           null,
-          pengajuId);
+          pengajuId,
+          authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
+          false);
     } else {
       jurnalService.postPair(
           systemDate(),
@@ -459,6 +465,7 @@ public class TransaksiReversalService {
           src.loanContractId(),
           null,
           pengajuId,
+          authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
           sameCoa);
     }
 

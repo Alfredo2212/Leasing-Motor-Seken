@@ -25,6 +25,7 @@ import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
 import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
@@ -80,6 +81,7 @@ public class TransaksiLedgerLokalService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final RincianAbaService rincianAbaService;
   private final MasterTransaksiService masterTransaksiService;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
 
   public TransaksiLedgerLokalService(
       TransaksiLedgerLokalRepository repository,
@@ -96,7 +98,8 @@ public class TransaksiLedgerLokalService {
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       RincianAbaService rincianAbaService,
-      MasterTransaksiService masterTransaksiService) {
+      MasterTransaksiService masterTransaksiService,
+      OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.repository = repository;
     this.lineRepository = lineRepository;
     this.coaService = coaService;
@@ -112,6 +115,7 @@ public class TransaksiLedgerLokalService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.rincianAbaService = rincianAbaService;
     this.masterTransaksiService = masterTransaksiService;
+    this.authorizedByResolver = authorizedByResolver;
   }
 
   /**
@@ -367,7 +371,9 @@ public class TransaksiLedgerLokalService {
         saved.getId(),
         null,
         null,
-        userTransaksiId);
+        userTransaksiId,
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
+        false);
 
     applyRincianAbaDemand(lines, saved.getId(), userTransaksiId);
     applyRincianAbaDeposito(lines, saved.getId(), userTransaksiId);

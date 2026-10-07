@@ -32,6 +32,7 @@ import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
 import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
@@ -78,6 +79,7 @@ public class TransaksiSetoranService {
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
 
   public TransaksiSetoranService(
       LoanContractRepository loanContractRepository,
@@ -95,7 +97,8 @@ public class TransaksiSetoranService {
       SystemDateService systemDateService,
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
-      JurnalKeteranganHelper jurnalKeteranganHelper) {
+      JurnalKeteranganHelper jurnalKeteranganHelper,
+      OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -112,6 +115,7 @@ public class TransaksiSetoranService {
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
+    this.authorizedByResolver = authorizedByResolver;
   }
 
   @Transactional(readOnly = true)
@@ -382,6 +386,7 @@ public class TransaksiSetoranService {
         loan.getId(),
         null,
         userTransaksiId,
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
         false);
 
     return toResponse(saved, balance.getSaldoTitipan());

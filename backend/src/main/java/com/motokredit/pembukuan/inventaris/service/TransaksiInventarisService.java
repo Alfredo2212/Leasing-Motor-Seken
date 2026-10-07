@@ -25,6 +25,7 @@ import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
 import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.pembukuan.amor.AmorFlatScheduleGenerator;
@@ -80,6 +81,7 @@ public class TransaksiInventarisService {
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final MasterTransaksiService masterTransaksiService;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
 
   @PersistenceContext private EntityManager entityManager;
 
@@ -97,7 +99,8 @@ public class TransaksiInventarisService {
       SystemDateService systemDateService,
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
-      MasterTransaksiService masterTransaksiService) {
+      MasterTransaksiService masterTransaksiService,
+      OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.amorSupport = amorSupport;
     this.inventarisRepository = inventarisRepository;
     this.amorLineRepository = amorLineRepository;
@@ -112,6 +115,7 @@ public class TransaksiInventarisService {
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.masterTransaksiService = masterTransaksiService;
+    this.authorizedByResolver = authorizedByResolver;
   }
 
   @Transactional(readOnly = true)
@@ -326,6 +330,7 @@ public class TransaksiInventarisService {
             null,
             null,
             userTransaksiId,
+            authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
             false);
     if (entry == null || entry.getId() == null) {
       throw new ApiException(HttpStatus.CONFLICT, "Gagal posting jurnal Pair 1 Inventaris.");
