@@ -177,7 +177,7 @@ public class ManualDebetService {
    * di-debit ulang; contiguity gagal dengan pesan ID jika pilihan sudah basi.
    */
   @Transactional
-  public ManualDebetExecuteResponse execute(List<Long> scheduleIds) {
+  public ManualDebetExecuteResponse execute(List<Long> scheduleIds, Long actingUserId) {
     if (scheduleIds == null || scheduleIds.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Pilih minimal satu angsuran.");
     }
@@ -255,7 +255,8 @@ public class ManualDebetService {
               selectedOrdered,
               AutoDebetAllocation.SUMBER_MANUAL_DEBET,
               AutoDebetService.KET_PREFIX_MANUAL,
-              null);
+              null,
+              actingUserId);
 
       if (outcome.allocations().size() != selectedOrdered.size()) {
         throw new ApiException(
@@ -279,7 +280,7 @@ public class ManualDebetService {
               .anyMatch(a -> InstallmentStatus.PARTIAL.equals(a.getStatusBarisSesudah()));
       boolean paidOff = allSchedulesPaid(rows);
       if (paidOff) {
-        applyPaidOffCloseout(loan, balance, businessDate);
+        applyPaidOffCloseout(loan, balance, businessDate, actingUserId);
       }
 
       allAllocs.addAll(outcome.allocations());
@@ -380,7 +381,7 @@ public class ManualDebetService {
    * saldo_berjalan=0, muntah PPKA, akui sisa amortisasi Pair 2.
    */
   private void applyPaidOffCloseout(
-      LoanContract loan, ContractBalance balance, LocalDate businessDate) {
+      LoanContract loan, ContractBalance balance, LocalDate businessDate, Long actingUserId) {
     balance.setSaldoBerjalan(BigDecimal.ZERO);
     balance.touchUpdatedAt();
     balanceRepository.save(balance);
@@ -396,20 +397,26 @@ public class ManualDebetService {
                   () ->
                       new ApiException(
                           HttpStatus.INTERNAL_SERVER_ERROR, "Mapping PPKA belum diinisialisasi."));
+      // Manual Debet tanpa otorisasi → authorized_by null (tampil -)
       jurnalService.postPair(
           businessDate,
           JournalEventTypes.PPKA_ADJUST,
           "PPKA muntah Manual Debet " + jurnalKeteranganHelper.kreditAnDebitur(loan),
+          null,
           mapping.getCoaAsetPencadanganId(),
           mapping.getCoaPendapatanPemulihanId(),
           ppkaSebelum,
           JournalEventTypes.SRC_AUTO_DEBET,
           loan.getId(),
           loan.getId(),
-          null);
+          null,
+          actingUserId,
+          null,
+          false);
     }
     loan.setSaldoPpkaTercatat(BigDecimal.ZERO);
-    amortisasiBiayaService.acknowledgeRemainingOnPayoff(loan.getId(), businessDate);
+    amortisasiBiayaService.acknowledgeRemainingOnPayoff(
+        loan.getId(), businessDate, actingUserId);
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
   }

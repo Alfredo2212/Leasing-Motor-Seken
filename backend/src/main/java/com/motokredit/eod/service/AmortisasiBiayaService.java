@@ -261,8 +261,18 @@ public class AmortisasiBiayaService {
 
   /**
    * Pelunasan dipercepat Setuju: akui sisa sekaligus + jurnal Pair 2.
+   * Tanpa user → {@code created_by_user_id} null (tampil SISTEM).
    */
   public int acknowledgeRemainingOnPayoff(Long loanContractId, LocalDate businessDate) {
+    return acknowledgeRemainingOnPayoff(loanContractId, businessDate, null);
+  }
+
+  /**
+   * Sama {@link #acknowledgeRemainingOnPayoff(Long, LocalDate)} dengan atribut User jurnal Pair 2
+   * (otor tetap null — penutup amortisasi ikut actor pelunasan/manual debet).
+   */
+  public int acknowledgeRemainingOnPayoff(
+      Long loanContractId, LocalDate businessDate, Long createdByUserId) {
     List<LoanFeeAmortState> states =
         stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
             loanContractId, BigDecimal.ZERO);
@@ -278,13 +288,17 @@ public class AmortisasiBiayaService {
     if (!steps.isEmpty()) {
       stepRepository.saveAll(steps);
       for (LoanFeeAmortStep step : steps) {
-        postPair2(step, null);
+        postPair2(step, null, createdByUserId);
       }
     }
     return n;
   }
 
   private void postPair2(LoanFeeAmortStep step, Long eodRunId) {
+    postPair2(step, eodRunId, null);
+  }
+
+  private void postPair2(LoanFeeAmortStep step, Long eodRunId, Long createdByUserId) {
     MasterKreditJenisBiaya jenis =
         jenisBiayaService.requirePair2ForBiayaId(step.getLoanContractBiayaId());
     jurnalService.postPair(
@@ -295,13 +309,17 @@ public class AmortisasiBiayaService {
             step.getLoanContractBiayaId(),
             step.getNoAngsuran(),
             step.getLoanContractId()),
+        null,
         jenis.getPair2CoaDebitId(),
         jenis.getPair2CoaCreditId(),
         step.getStepNominal(),
         JournalEventTypes.SRC_LOAN_FEE_AMORT_STEP,
         step.getId(),
         step.getLoanContractId(),
-        eodRunId);
+        eodRunId,
+        createdByUserId,
+        null,
+        false);
   }
 
   private String amortisasiPair2Keterangan(

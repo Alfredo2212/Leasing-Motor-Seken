@@ -42,6 +42,7 @@ import com.motokredit.otorisasi.domain.OtorisasiRequestStatus;
 import com.motokredit.otorisasi.domain.OtorisasiSnapshot;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
@@ -107,6 +108,7 @@ public class TransaksiPelunasanService {
   private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
   private final KolektibilitasRepository kolektibilitasRepository;
   private final AutoDebetAllocationRepository autoDebetAllocationRepository;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
 
   public TransaksiPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -130,7 +132,8 @@ public class TransaksiPelunasanService {
       JurnalKeteranganHelper jurnalKeteranganHelper,
       KolektibilitasPpkaCoaRepository ppkaCoaRepository,
       KolektibilitasRepository kolektibilitasRepository,
-      AutoDebetAllocationRepository autoDebetAllocationRepository) {
+      AutoDebetAllocationRepository autoDebetAllocationRepository,
+      OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -153,6 +156,7 @@ public class TransaksiPelunasanService {
     this.ppkaCoaRepository = ppkaCoaRepository;
     this.kolektibilitasRepository = kolektibilitasRepository;
     this.autoDebetAllocationRepository = autoDebetAllocationRepository;
+    this.authorizedByResolver = authorizedByResolver;
   }
 
   @Transactional(readOnly = true)
@@ -506,6 +510,9 @@ public class TransaksiPelunasanService {
     scheduleRepository.saveAll(rows);
 
     loan.setStatus(LoanContractStatus.PAID_OFF);
+    Long createdByUserId = pending.getUserPengajuId();
+    Long authorizedByUserId =
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId);
     // Muntahkan PPKA: target=0 → jurnal pemulihan jika saldo > 0, lalu saldo=0
     BigDecimal ppkaSebelum =
         loan.getSaldoPpkaTercatat() == null ? BigDecimal.ZERO : loan.getSaldoPpkaTercatat();
@@ -521,18 +528,22 @@ public class TransaksiPelunasanService {
           pending.getTanggalSistem(),
           JournalEventTypes.PPKA_ADJUST,
           "PPKA muntah pelunasan " + jurnalKeteranganHelper.kreditAnDebitur(loan),
+          null,
           mapping.getCoaAsetPencadanganId(),
           mapping.getCoaPendapatanPemulihanId(),
           ppkaSebelum,
           JournalEventTypes.SRC_EARLY_PAYOFF,
           pending.getId(),
           loan.getId(),
-          null);
+          null,
+          createdByUserId,
+          authorizedByUserId,
+          false);
     }
     loan.setSaldoPpkaTercatat(BigDecimal.ZERO);
     // 4B.3 + 6.3.1: akui sisa amortisasi sekaligus + jurnal Pair 2
     amortisasiBiayaService.acknowledgeRemainingOnPayoff(
-        loan.getId(), pending.getTanggalSistem());
+        loan.getId(), pending.getTanggalSistem(), createdByUserId);
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
 
@@ -565,7 +576,9 @@ public class TransaksiPelunasanService {
         pokok,
         pending.getPokokComponent(),
         saved.getId(),
-        loan);
+        loan,
+        createdByUserId,
+        authorizedByUserId);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_BUNGA,
@@ -573,7 +586,9 @@ public class TransaksiPelunasanService {
         bunga,
         pending.getBungaComponent(),
         saved.getId(),
-        loan);
+        loan,
+        createdByUserId,
+        authorizedByUserId);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_PENALTY,
@@ -581,7 +596,9 @@ public class TransaksiPelunasanService {
         penalty,
         pending.getPenaltyAmount(),
         saved.getId(),
-        loan);
+        loan,
+        createdByUserId,
+        authorizedByUserId);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_DENDA,
@@ -589,7 +606,9 @@ public class TransaksiPelunasanService {
         denda,
         pending.getDendaComponent(),
         saved.getId(),
-        loan);
+        loan,
+        createdByUserId,
+        authorizedByUserId);
 
     return toResponse(saved, balance.getSaldoTitipan());
   }
@@ -601,7 +620,9 @@ public class TransaksiPelunasanService {
       ProductCoaPair pair,
       BigDecimal nominal,
       Long sourceId,
-      LoanContract loan) {
+      LoanContract loan,
+      Long createdByUserId,
+      Long authorizedByUserId) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
@@ -609,13 +630,17 @@ public class TransaksiPelunasanService {
         tgl,
         eventType,
         pelunasanKomponenKeterangan(komponen, loan),
+        null,
         pair.coaDebitId(),
         pair.coaCreditId(),
         nominal,
         JournalEventTypes.SRC_EARLY_PAYOFF,
         sourceId,
         loan.getId(),
-        null);
+        null,
+        createdByUserId,
+        authorizedByUserId,
+        false);
   }
 
   /**

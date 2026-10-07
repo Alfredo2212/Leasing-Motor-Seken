@@ -52,6 +52,7 @@ public class ManualDebetController {
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody ManualDebetExecuteRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.MANUAL_DEBET_ANGSURAN);
-    return ResponseEntity.ok(manualDebetService.execute(request.scheduleIds()));
+    return ResponseEntity.ok(
+        manualDebetService.execute(request.scheduleIds(), principal.getUser().getId()));
   }
 }

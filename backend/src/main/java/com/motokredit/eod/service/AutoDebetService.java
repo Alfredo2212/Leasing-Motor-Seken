@@ -187,6 +187,31 @@ public class AutoDebetService {
       String sumber,
       String journalKetPrefix,
       String allocKeterangan) {
+    return debitSelectedRows(
+        businessDate,
+        loan,
+        balance,
+        selectedEligible,
+        sumber,
+        journalKetPrefix,
+        allocKeterangan,
+        null);
+  }
+
+  /**
+   * Sama engine {@link #debitSelectedRows(LocalDate, LoanContract, ContractBalance, List, String,
+   * String, String)} dengan {@code createdByUserId} untuk atribut jurnal (Manual Debet). EOD
+   * tetap pass null → SISTEM.
+   */
+  public DebitOutcome debitSelectedRows(
+      LocalDate businessDate,
+      LoanContract loan,
+      ContractBalance balance,
+      List<InstallmentSchedule> selectedEligible,
+      String sumber,
+      String journalKetPrefix,
+      String allocKeterangan,
+      Long createdByUserId) {
     short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
     String urutan = requireUrutan(kol);
     BigDecimal saldo = nz(balance.getSaldoTitipan());
@@ -281,7 +306,8 @@ public class AutoDebetService {
       if (product == null) {
         product = requireProduct(loan.getProductId());
       }
-      postJournalsForAllocation(businessDate, loan, product, alloc, journalKetPrefix);
+      postJournalsForAllocation(
+          businessDate, loan, product, alloc, journalKetPrefix, createdByUserId);
     }
 
     return new DebitOutcome(saldo, totalPotong, loanAllocs);
@@ -297,6 +323,16 @@ public class AutoDebetService {
       Product product,
       AutoDebetAllocation alloc,
       String journalKetPrefix) {
+    postJournalsForAllocation(businessDate, loan, product, alloc, journalKetPrefix, null);
+  }
+
+  public void postJournalsForAllocation(
+      LocalDate businessDate,
+      LoanContract loan,
+      Product product,
+      AutoDebetAllocation alloc,
+      String journalKetPrefix,
+      Long createdByUserId) {
     BigDecimal potongP = nz(alloc.getPotongPokok());
     BigDecimal potongB = nz(alloc.getPotongBunga());
     BigDecimal potongD = nz(alloc.getPotongDenda());
@@ -332,7 +368,8 @@ public class AutoDebetService {
         pokokBayar,
         potongP,
         scheduleId,
-        loan.getId());
+        loan.getId(),
+        createdByUserId);
     postKomponen(
         businessDate,
         JournalEventTypes.AUTO_DEBET_BUNGA,
@@ -340,7 +377,8 @@ public class AutoDebetService {
         bungaBayar,
         potongB,
         scheduleId,
-        loan.getId());
+        loan.getId(),
+        createdByUserId);
     postKomponen(
         businessDate,
         JournalEventTypes.AUTO_DEBET_DENDA,
@@ -348,7 +386,8 @@ public class AutoDebetService {
         dendaBayar,
         potongD,
         scheduleId,
-        loan.getId());
+        loan.getId(),
+        createdByUserId);
   }
 
   private void postKomponen(
@@ -358,7 +397,8 @@ public class AutoDebetService {
       ProductCoaPair pair,
       BigDecimal nominal,
       Long sourceId,
-      Long loanId) {
+      Long loanId,
+      Long createdByUserId) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
@@ -366,13 +406,17 @@ public class AutoDebetService {
         tgl,
         eventType,
         ket,
+        null,
         pair.coaDebitId(),
         pair.coaCreditId(),
         nominal,
         JournalEventTypes.SRC_AUTO_DEBET,
         sourceId,
         loanId,
-        null);
+        null,
+        createdByUserId,
+        null,
+        false);
   }
 
   private Product requireProduct(Long productId) {
