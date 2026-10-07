@@ -22,6 +22,14 @@ export type JournalEntry = {
   loanContractId: number | null
   eodRunId: number | null
   createdAt: string
+  /** User pengolah; null → tampil SISTEM. */
+  createdByUserId: number | null
+  /** Username login pengolah, atau `SISTEM`. */
+  createdByUsername: string
+  /** User otor; null jika tanpa otorisasi. */
+  authorizedByUserId: number | null
+  /** Username login otor, atau `-`. */
+  authorizedByUsername: string
   lines: JournalLine[]
 }
 
@@ -32,6 +40,10 @@ export type JournalLineRow = {
   kodeTransaksi: string
   businessDate: string
   createdAt: string
+  /** Username pengolah, atau `SISTEM`. */
+  user: string
+  /** Username otor, atau `-`. */
+  otor: string
   coaKode: string | null
   coaNama: string | null
   side: string

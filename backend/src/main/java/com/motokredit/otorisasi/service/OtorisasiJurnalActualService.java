@@ -6,6 +6,9 @@ import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.domain.JournalLine;
 import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.accounting.repo.JournalLineRepository;
+import com.motokredit.accounting.service.JurnalAttributionHelper;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.eod.domain.LoanFeeAmortStep;
 import com.motokredit.eod.repo.LoanFeeAmortStepRepository;
 import com.motokredit.loan.domain.ActivationStubJournal;
@@ -41,10 +44,12 @@ import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,6 +83,7 @@ public class OtorisasiJurnalActualService {
   private final TransaksiReversalRepository reversalRepository;
   private final TransaksiEarlyPayoffRepository earlyPayoffRepository;
   private final LoanFeeAmortStepRepository amortStepRepository;
+  private final UserAccountRepository userAccountRepository;
 
   public OtorisasiJurnalActualService(
       JournalEntryRepository entryRepository,
@@ -95,7 +101,8 @@ public class OtorisasiJurnalActualService {
       TransaksiBddRepository bddRepository,
       TransaksiReversalRepository reversalRepository,
       TransaksiEarlyPayoffRepository earlyPayoffRepository,
-      LoanFeeAmortStepRepository amortStepRepository) {
+      LoanFeeAmortStepRepository amortStepRepository,
+      UserAccountRepository userAccountRepository) {
     this.entryRepository = entryRepository;
     this.lineRepository = lineRepository;
     this.coaRepository = coaRepository;
@@ -112,6 +119,7 @@ public class OtorisasiJurnalActualService {
     this.reversalRepository = reversalRepository;
     this.earlyPayoffRepository = earlyPayoffRepository;
     this.amortStepRepository = amortStepRepository;
+    this.userAccountRepository = userAccountRepository;
   }
 
   @Transactional(readOnly = true)
@@ -131,7 +139,37 @@ public class OtorisasiJurnalActualService {
     if (lines.isEmpty()) {
       return OtorisasiJurnalBlockResponse.none(MSG_TIDAK_DITEMUKAN);
     }
-    return OtorisasiJurnalBlockResponse.actual(lines);
+    JournalEntry first = sources.entries().get(0);
+    Long createdByUserId = first.getCreatedByUserId();
+    Long authorizedByUserId = first.getAuthorizedByUserId();
+    Map<Long, String> usernameById = loadUsernames(createdByUserId, authorizedByUserId);
+    return OtorisasiJurnalBlockResponse.actual(
+        lines,
+        createdByUserId,
+        JurnalAttributionHelper.createdByUsername(createdByUserId, usernameById),
+        authorizedByUserId,
+        JurnalAttributionHelper.authorizedByUsername(
+            createdByUserId, authorizedByUserId, usernameById));
+  }
+
+  private Map<Long, String> loadUsernames(Long createdByUserId, Long authorizedByUserId) {
+    Set<Long> ids = new HashSet<>();
+    if (createdByUserId != null) {
+      ids.add(createdByUserId);
+    }
+    if (authorizedByUserId != null) {
+      ids.add(authorizedByUserId);
+    }
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(ids)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        out.put(u.getId(), u.getUsername().trim());
+      }
+    }
+    return out;
   }
 
   private ResolvedSources resolveSources(OtorisasiRequest req) {

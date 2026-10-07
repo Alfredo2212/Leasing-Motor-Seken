@@ -61,6 +61,14 @@ public record LaporanTransaksiDetailResponse(
     LocalDate journalBusinessDate,
     String journalEventType,
     String journalKeterangan,
+    /** User pengolah jurnal; null jika jurnal hilang. */
+    Long journalCreatedByUserId,
+    /** Username login pengolah, atau {@code SISTEM}; null jika jurnal hilang. */
+    String journalCreatedByUsername,
+    /** User otor jurnal; null jika tanpa otor / jurnal hilang. */
+    Long journalAuthorizedByUserId,
+    /** Username login otor, atau {@code -}; null jika jurnal hilang. */
+    String journalAuthorizedByUsername,
     boolean journalMissing,
     String peringatan,
     List<LaporanTransaksiJournalLineResponse> lines) {}

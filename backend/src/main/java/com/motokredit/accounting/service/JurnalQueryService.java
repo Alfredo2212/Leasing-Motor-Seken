@@ -7,6 +7,8 @@ import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.web.dto.JournalEntryResponse;
 import com.motokredit.accounting.web.dto.JournalLineResponse;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
@@ -53,6 +55,7 @@ public class JurnalQueryService {
   private final TransaksiReversalRepository transaksiReversalRepository;
   private final TransaksiKasKasanahRepository transaksiKasKasanahRepository;
   private final TransaksiLedgerLokalRepository transaksiLedgerLokalRepository;
+  private final UserAccountRepository userAccountRepository;
 
   public JurnalQueryService(
       JournalEntryRepository entryRepository,
@@ -65,7 +68,8 @@ public class JurnalQueryService {
       TransaksiExpenseRepository transaksiExpenseRepository,
       TransaksiReversalRepository transaksiReversalRepository,
       TransaksiKasKasanahRepository transaksiKasKasanahRepository,
-      TransaksiLedgerLokalRepository transaksiLedgerLokalRepository) {
+      TransaksiLedgerLokalRepository transaksiLedgerLokalRepository,
+      UserAccountRepository userAccountRepository) {
     this.entryRepository = entryRepository;
     this.lineRepository = lineRepository;
     this.coaRepository = coaRepository;
@@ -77,6 +81,7 @@ public class JurnalQueryService {
     this.transaksiReversalRepository = transaksiReversalRepository;
     this.transaksiKasKasanahRepository = transaksiKasKasanahRepository;
     this.transaksiLedgerLokalRepository = transaksiLedgerLokalRepository;
+    this.userAccountRepository = userAccountRepository;
   }
 
   @Transactional(readOnly = true)
@@ -114,6 +119,7 @@ public class JurnalQueryService {
     }
 
     Map<SourceKey, String> kodeBySource = loadKodeBySource(entries);
+    Map<Long, String> usernameById = loadUsernames(entries);
 
     List<JournalEntryResponse> out = new ArrayList<>();
     for (JournalEntry e : entries) {
@@ -137,6 +143,8 @@ public class JurnalQueryService {
               : null;
       String kodeTransaksi =
           TransaksiNoBuktiHelper.resolveNoBukti(resolvedKode, e.getEventType(), e.getCreatedAt());
+      Long createdByUserId = e.getCreatedByUserId();
+      Long authorizedByUserId = e.getAuthorizedByUserId();
       out.add(
           new JournalEntryResponse(
               e.getId(),
@@ -150,7 +158,34 @@ public class JurnalQueryService {
               e.getLoanContractId(),
               e.getEodRunId(),
               e.getCreatedAt(),
+              createdByUserId,
+              JurnalAttributionHelper.createdByUsername(createdByUserId, usernameById),
+              authorizedByUserId,
+              JurnalAttributionHelper.authorizedByUsername(
+                  createdByUserId, authorizedByUserId, usernameById),
               lines));
+    }
+    return out;
+  }
+
+  private Map<Long, String> loadUsernames(List<JournalEntry> entries) {
+    Set<Long> userIds = new HashSet<>();
+    for (JournalEntry e : entries) {
+      if (e.getCreatedByUserId() != null) {
+        userIds.add(e.getCreatedByUserId());
+      }
+      if (e.getAuthorizedByUserId() != null) {
+        userIds.add(e.getAuthorizedByUserId());
+      }
+    }
+    if (userIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(userIds)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        out.put(u.getId(), u.getUsername().trim());
+      }
     }
     return out;
   }

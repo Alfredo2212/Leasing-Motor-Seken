@@ -138,6 +138,14 @@ export type LaporanTransaksiDetail = {
   journalBusinessDate: string | null
   journalEventType: string | null
   journalKeterangan: string | null
+  /** User pengolah jurnal; null jika jurnal hilang. */
+  journalCreatedByUserId: number | null
+  /** Username login pengolah, atau `SISTEM`; null jika jurnal hilang. */
+  journalCreatedByUsername: string | null
+  /** User otor jurnal; null jika tanpa otor / jurnal hilang. */
+  journalAuthorizedByUserId: number | null
+  /** Username login otor, atau `-`; null jika jurnal hilang. */
+  journalAuthorizedByUsername: string | null
   journalMissing: boolean
   peringatan: string | null
   lines: LaporanTransaksiJournalLine[]

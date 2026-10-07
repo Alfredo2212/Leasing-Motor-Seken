@@ -5,6 +5,7 @@ import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.domain.JournalLine;
 import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.accounting.repo.JournalLineRepository;
+import com.motokredit.accounting.service.JurnalAttributionHelper;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -45,8 +46,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -250,6 +254,10 @@ public class LaporanTransaksiService {
     LocalDate journalBusinessDate = null;
     String journalEventType = null;
     String journalKeterangan = null;
+    Long journalCreatedByUserId = null;
+    String journalCreatedByUsername = null;
+    Long journalAuthorizedByUserId = null;
+    String journalAuthorizedByUsername = null;
     String keteranganSistem = null;
     String keteranganTeller = null;
     String peringatan = null;
@@ -262,6 +270,15 @@ public class LaporanTransaksiService {
       keteranganSistem = journal.getKeterangan();
       keteranganTeller = journal.getKeteranganTeller();
       lines = toJournalLines(journal.getId());
+      journalCreatedByUserId = journal.getCreatedByUserId();
+      journalAuthorizedByUserId = journal.getAuthorizedByUserId();
+      Map<Long, String> usernameById =
+          loadUsernames(journalCreatedByUserId, journalAuthorizedByUserId);
+      journalCreatedByUsername =
+          JurnalAttributionHelper.createdByUsername(journalCreatedByUserId, usernameById);
+      journalAuthorizedByUsername =
+          JurnalAttributionHelper.authorizedByUsername(
+              journalCreatedByUserId, journalAuthorizedByUserId, usernameById);
     } else {
       peringatan = PERINGATAN_JURNAL_HILANG;
     }
@@ -311,9 +328,33 @@ public class LaporanTransaksiService {
         journalBusinessDate,
         journalEventType,
         journalKeterangan,
+        journalCreatedByUserId,
+        journalCreatedByUsername,
+        journalAuthorizedByUserId,
+        journalAuthorizedByUsername,
         journalMissing,
         peringatan,
         lines);
+  }
+
+  private Map<Long, String> loadUsernames(Long createdByUserId, Long authorizedByUserId) {
+    Set<Long> ids = new HashSet<>();
+    if (createdByUserId != null) {
+      ids.add(createdByUserId);
+    }
+    if (authorizedByUserId != null) {
+      ids.add(authorizedByUserId);
+    }
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(ids)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        out.put(u.getId(), u.getUsername().trim());
+      }
+    }
+    return out;
   }
 
   private List<LaporanTransaksiJournalLineResponse> toJournalLines(Long journalEntryId) {

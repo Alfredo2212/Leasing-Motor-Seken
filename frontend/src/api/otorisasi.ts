@@ -53,6 +53,14 @@ export type OtorisasiJurnalBlock = {
   available: boolean
   message: string | null
   lines: OtorisasiJurnalLine[]
+  /** User pengolah (PREVIEW: pengaju; ACTUAL: dari jurnal). */
+  createdByUserId: number | null
+  /** Username login, atau `SISTEM`. */
+  createdByUsername: string | null
+  /** User otor (PREVIEW: assignee; ACTUAL: dari jurnal). */
+  authorizedByUserId: number | null
+  /** Username login otor, atau `-`. */
+  authorizedByUsername: string | null
 }
 
 export type OtorisasiDetail = OtorisasiListItem & {

@@ -6,7 +6,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.accounting.domain.JournalLine;
+import com.motokredit.accounting.service.JurnalAttributionHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.loan.service.DroppingAktivasiService;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
@@ -26,8 +29,11 @@ import com.motokredit.transaksi.service.TransaksiReversalService;
 import com.motokredit.transaksi.service.TransaksiSetoranService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,6 +65,7 @@ public class OtorisasiJurnalPreviewService {
   private final TransaksiReversalService reversalService;
   private final TransaksiPelunasanService pelunasanService;
   private final OtorisasiJurnalActualService jurnalActualService;
+  private final UserAccountRepository userAccountRepository;
   private final ObjectMapper objectMapper;
 
   public OtorisasiJurnalPreviewService(
@@ -75,6 +82,7 @@ public class OtorisasiJurnalPreviewService {
       TransaksiReversalService reversalService,
       TransaksiPelunasanService pelunasanService,
       OtorisasiJurnalActualService jurnalActualService,
+      UserAccountRepository userAccountRepository,
       ObjectMapper objectMapper) {
     this.droppingAktivasiService = droppingAktivasiService;
     this.setoranService = setoranService;
@@ -89,6 +97,7 @@ public class OtorisasiJurnalPreviewService {
     this.reversalService = reversalService;
     this.pelunasanService = pelunasanService;
     this.jurnalActualService = jurnalActualService;
+    this.userAccountRepository = userAccountRepository;
     this.objectMapper = objectMapper;
   }
 
@@ -106,7 +115,17 @@ public class OtorisasiJurnalPreviewService {
         return OtorisasiJurnalBlockResponse.previewUnavailable(
             "Tidak ada baris jurnal yang dapat di-preview untuk permintaan ini.");
       }
-      return OtorisasiJurnalBlockResponse.preview(toResponseLines(drafts));
+      // PREVIEW: User = pengaju, Otor = assignee (kandidat otor).
+      Long createdByUserId = req.getUserPengajuId();
+      Long authorizedByUserId = req.getAssigneeUserId();
+      Map<Long, String> usernameById = loadUsernames(createdByUserId, authorizedByUserId);
+      return OtorisasiJurnalBlockResponse.preview(
+          toResponseLines(drafts),
+          createdByUserId,
+          JurnalAttributionHelper.createdByUsername(createdByUserId, usernameById),
+          authorizedByUserId,
+          JurnalAttributionHelper.authorizedByUsername(
+              createdByUserId, authorizedByUserId, usernameById));
     } catch (ApiException ex) {
       String msg = ex.getMessage();
       if (msg == null || msg.isBlank()) {
@@ -185,6 +204,26 @@ public class OtorisasiJurnalPreviewService {
     } catch (JsonProcessingException e) {
       throw new ApiException(HttpStatus.CONFLICT, "Snapshot otorisasi transaksi tidak valid.");
     }
+  }
+
+  private Map<Long, String> loadUsernames(Long createdByUserId, Long authorizedByUserId) {
+    Set<Long> ids = new HashSet<>();
+    if (createdByUserId != null) {
+      ids.add(createdByUserId);
+    }
+    if (authorizedByUserId != null) {
+      ids.add(authorizedByUserId);
+    }
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(ids)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        out.put(u.getId(), u.getUsername().trim());
+      }
+    }
+    return out;
   }
 
   private static List<OtorisasiJurnalLineResponse> toResponseLines(
