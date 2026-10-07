@@ -80,7 +80,7 @@ export function TransaksiInventarisPage() {
 
   const masterAlertMessage = masterIncomplete
     ? `COA Belum diatur — atur induk ${jenisLabel(jenis)} di Master Pembukuan → Inventaris sebelum transaksi.`
-    : `COA ${jenisLabel(jenis)} siap — Pair 1 Debet terbatas pada leaf di bawah induk Master.`
+    : `COA ${jenisLabel(jenis)} siap — Pair 1 Debet di bawah induk Master; Pair 1 Kredit / Pair 2 bebas (kecuali Master Transaksi).`
 
   const coaLabels = useMemo(() => {
     const map = new Map<number, string>()

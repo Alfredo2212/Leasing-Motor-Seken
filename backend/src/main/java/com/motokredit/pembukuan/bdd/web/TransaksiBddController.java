@@ -40,7 +40,10 @@ public class TransaksiBddController {
     return ResponseEntity.ok(bddService.listPair1DebetOptions());
   }
 
-  /** Leaf bebas untuk Pair 1 Kredit / Pair 2 Debet / Pair 2 Kredit. */
+  /**
+   * Leaf bebas untuk Pair 1 Kredit / Pair 2 Debet / Pair 2 Kredit (exclude Master Transaksi:
+   * Titipan Nasabah, Kas, Non Tunai + turunan).
+   */
   @GetMapping("/leaf-options")
   public ResponseEntity<List<CoaNodeResponse>> leafOptions(
       @AuthenticationPrincipal AppUserDetails principal) {

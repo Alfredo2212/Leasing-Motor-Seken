@@ -64,6 +64,14 @@ public class MasterTransaksiService {
   public static final String MSG_TITIPAN_COA_TERLARANG_LEDGER =
       "COA Titipan Nasabah tidak dapat dipilih di Ledger Lokal.";
 
+  /**
+   * Free COA slot Inventaris/BDD (Pair 1 Kredit / Pair 2 Debet / Pair 2 Kredit) — COA Master
+   * Transaksi terlarang.
+   */
+  public static final String MSG_AMOR_FREE_COA_TERLARANG =
+      "COA %s tidak boleh memakai akun Master Transaksi (Titipan Nasabah, Kas Kasanah/Kas Teller,"
+          + " atau Non Tunai Tabungan/Giro/Deposito beserta turunannya).";
+
   private final MasterTransaksiCoaMapRepository mapRepository;
   private final MasterTransaksiGlobalRepository globalRepository;
   private final ChartOfAccountRepository coaRepository;
@@ -563,6 +571,59 @@ public class MasterTransaksiService {
       }
     }
     return ids;
+  }
+
+  /** Semua COA yang sudah di-assign sebagai KAS_KASANAH ke user mana pun. */
+  @Transactional(readOnly = true)
+  public Set<Long> collectAssignedKasKasanahCoaIds() {
+    Set<Long> ids = new HashSet<>();
+    for (MasterTransaksiCoaMap row :
+        mapRepository.findByMappingCode(MasterTransaksiMappingCodes.KAS_KASANAH)) {
+      if (row.getCoaDebitId() != null) {
+        ids.add(row.getCoaDebitId());
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * COA terlarang untuk free slot Inventaris/BDD: Titipan Nasabah, semua Kas Kasanah + Kas Teller
+   * (semua user), serta induk Non Tunai Tabungan/Giro/Deposito beserta seluruh leaf turunannya.
+   */
+  @Transactional(readOnly = true)
+  public Set<Long> collectReservedCoaIdsForAmorFreeSlots() {
+    Set<Long> reserved = new HashSet<>();
+    MasterTransaksiGlobal global = requireGlobal();
+    if (global.getTitipanNasabahCoaId() != null) {
+      reserved.add(global.getTitipanNasabahCoaId());
+    }
+    reserved.addAll(collectAssignedKasKasanahCoaIds());
+    reserved.addAll(collectAssignedKasTellerCoaIds());
+    for (Long parentId : listGlobalNonTunaiParentIds()) {
+      if (parentId == null) {
+        continue;
+      }
+      reserved.add(parentId);
+      reserved.addAll(coaService.collectSelfAndDescendantIds(parentId));
+    }
+    return reserved;
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isReservedForAmorFreeSlot(Long coaId) {
+    if (coaId == null) {
+      return false;
+    }
+    return collectReservedCoaIdsForAmorFreeSlots().contains(coaId);
+  }
+
+  /** Double protection submit/preview free slot Inventaris/BDD. */
+  @Transactional(readOnly = true)
+  public void requireNotReservedForAmorFreeSlot(Long coaId, String label) {
+    if (isReservedForAmorFreeSlot(coaId)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, String.format(MSG_AMOR_FREE_COA_TERLARANG, label));
+    }
   }
 
   /**

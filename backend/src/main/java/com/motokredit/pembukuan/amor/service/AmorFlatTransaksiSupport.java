@@ -7,6 +7,7 @@ import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.pembukuan.domain.MasterPembukuanJenis;
 import com.motokredit.master.pembukuan.service.MasterPembukuanService;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.pembukuan.amor.AmorFlatScheduleGenerator;
 import com.motokredit.pembukuan.amor.AmorMulaiMode;
 import com.motokredit.pembukuan.amor.AmorScheduleLine;
@@ -18,6 +19,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,14 +36,17 @@ public class AmorFlatTransaksiSupport {
   private final SystemDateService systemDateService;
   private final MasterPembukuanService masterPembukuanService;
   private final CoaService coaService;
+  private final MasterTransaksiService masterTransaksiService;
 
   public AmorFlatTransaksiSupport(
       SystemDateService systemDateService,
       MasterPembukuanService masterPembukuanService,
-      CoaService coaService) {
+      CoaService coaService,
+      MasterTransaksiService masterTransaksiService) {
     this.systemDateService = systemDateService;
     this.masterPembukuanService = masterPembukuanService;
     this.coaService = coaService;
+    this.masterTransaksiService = masterTransaksiService;
   }
 
   @Transactional(readOnly = true)
@@ -50,9 +55,16 @@ public class AmorFlatTransaksiSupport {
     return coaService.listDescendantLeavesForTransaksi(parentId);
   }
 
+  /**
+   * Leaf bebas untuk Pair 1 Kredit / Pair 2 Debet / Pair 2 Kredit — exclude COA Master Transaksi
+   * (Titipan Nasabah, semua Kas, Non Tunai + turunan).
+   */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listFreeLeafOptions() {
-    return coaService.listLeavesForTransaksi();
+    Set<Long> reserved = masterTransaksiService.collectReservedCoaIdsForAmorFreeSlots();
+    return coaService.listLeavesForTransaksi().stream()
+        .filter(n -> !reserved.contains(n.id()))
+        .toList();
   }
 
   /**
@@ -133,12 +145,9 @@ public class AmorFlatTransaksiSupport {
     Long parentId = masterPembukuanService.requireParentCoaId(masterJenis);
     ChartOfAccount pair1Debet =
         requireLeafUnderParent(parentId, coaPair1DebetId, "Pair 1 Debet");
-    ChartOfAccount pair1Kredit =
-        coaService.requireLeafForTransaksi(coaPair1KreditId, "Pair 1 Kredit");
-    ChartOfAccount pair2Debet =
-        coaService.requireLeafForTransaksi(coaPair2DebetId, "Pair 2 Debet");
-    ChartOfAccount pair2Kredit =
-        coaService.requireLeafForTransaksi(coaPair2KreditId, "Pair 2 Kredit");
+    ChartOfAccount pair1Kredit = requireFreeLeaf(coaPair1KreditId, "Pair 1 Kredit");
+    ChartOfAccount pair2Debet = requireFreeLeaf(coaPair2DebetId, "Pair 2 Debet");
+    ChartOfAccount pair2Kredit = requireFreeLeaf(coaPair2KreditId, "Pair 2 Kredit");
     if (Objects.equals(pair1Debet.getId(), pair1Kredit.getId())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Pair 1 Debet dan Kredit tidak boleh sama.");
     }
@@ -222,6 +231,16 @@ public class AmorFlatTransaksiSupport {
           HttpStatus.BAD_REQUEST,
           "COA " + label + " harus leaf di bawah induk Master Pembukuan.");
     }
+    return leaf;
+  }
+
+  /** Leaf postable bebas — tolak COA reserved Master Transaksi. */
+  private ChartOfAccount requireFreeLeaf(Long leafId, String label) {
+    if (leafId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA " + label + " wajib dipilih.");
+    }
+    ChartOfAccount leaf = coaService.requireLeafForTransaksi(leafId, label);
+    masterTransaksiService.requireNotReservedForAmorFreeSlot(leaf.getId(), label);
     return leaf;
   }
 }
