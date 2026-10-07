@@ -674,19 +674,24 @@ function exportConsolePdfSideBySide(
   const left = buildConsoleLeftRows(layer1, layer2)
   const right = buildConsoleRightRows(layer1, layer2)
   const head = headers(filters)
-  const leftBody = left.map((r) =>
-    consoleRowCells(r, filters, false, head.length).map(String),
-  )
-  const rightBody = right.map((r) =>
-    consoleRowCells(r, filters, false, head.length).map(String),
-  )
+  const colCount = head.length
+  const gutterCol = colCount
+  const blank = Array(colCount).fill('')
+  const maxLen = Math.max(left.length, right.length)
+  // Satu tabel digabung (seperti Excel) agar page-break kiri/kanan tetap sejajar.
+  const body: string[][] = []
+  for (let i = 0; i < maxLen; i++) {
+    const L = left[i]
+      ? consoleRowCells(left[i], filters, false, colCount).map(String)
+      : blank.map(String)
+    const R = right[i]
+      ? consoleRowCells(right[i], filters, false, colCount).map(String)
+      : blank.map(String)
+    body.push([...L, '', ...R])
+  }
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
-  const pageWidth = doc.internal.pageSize.getWidth()
-  const gutter = 16
   const sideMargin = 36
-  const halfWidth = (pageWidth - sideMargin * 2 - gutter) / 2
-  const rightLeft = sideMargin + halfWidth + gutter
 
   doc.setFontSize(14)
   doc.text('Laporan Laba Rugi', sideMargin, 36)
@@ -703,58 +708,52 @@ function exportConsolePdfSideBySide(
   }
   doc.setTextColor(0)
 
-  const tableStartY = y + 6
-  const sharedStyles = {
-    styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' as const },
-    alternateRowStyles: { fillColor: [245, 247, 250] as [number, number, number] },
+  const amountColLeft = 2
+  const amountColRight = gutterCol + 1 + 2
+
+  autoTable(doc, {
+    startY: y + 6,
+    head: [[...head, '', ...head]],
+    body,
+    margin: { left: sideMargin, right: sideMargin },
+    styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
     columnStyles: {
       0: { cellWidth: 52 },
-      2: { halign: 'right' as const },
+      [amountColLeft]: { halign: 'right' },
+      [gutterCol]: { cellWidth: 12 },
+      [gutterCol + 1]: { cellWidth: 52 },
+      [amountColRight]: { halign: 'right' },
     },
-  }
-
-  autoTable(doc, {
-    startY: tableStartY,
-    head: [head],
-    body: leftBody,
-    margin: { left: sideMargin, right: pageWidth - sideMargin - halfWidth },
-    tableWidth: halfWidth,
-    ...sharedStyles,
-    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     didParseCell: (hook) => {
+      const col = hook.column.index
+      if (col === gutterCol) {
+        hook.cell.styles.fillColor = [255, 255, 255]
+        hook.cell.styles.textColor = [255, 255, 255]
+        return
+      }
+      const isLeft = col < gutterCol
+      if (hook.section === 'head') {
+        hook.cell.styles.fillColor = isLeft ? [25, 103, 210] : [198, 40, 40]
+        hook.cell.styles.textColor = 255
+        return
+      }
       if (hook.section !== 'body') return
-      const row = left[hook.row.index]
+      const row = isLeft ? left[hook.row.index] : right[hook.row.index]
       if (!row) return
       applyConsoleCellStyles(row, hook.cell)
     },
   })
-  const leftFinalY =
-    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableStartY
 
-  autoTable(doc, {
-    startY: tableStartY,
-    head: [head],
-    body: rightBody,
-    margin: { left: rightLeft, right: sideMargin },
-    tableWidth: halfWidth,
-    ...sharedStyles,
-    headStyles: { fillColor: [198, 40, 40], textColor: 255 },
-    didParseCell: (hook) => {
-      if (hook.section !== 'body') return
-      const row = right[hook.row.index]
-      if (!row) return
-      applyConsoleCellStyles(row, hook.cell)
-    },
-  })
-  const rightFinalY =
-    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? tableStartY
+  const tableFinalY =
+    (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y + 6
 
   const summary = consoleSummaryRow(layer1)
   const summaryBody = [
     consoleRowCells(summary, filters, false, head.length).map(String),
   ]
   autoTable(doc, {
-    startY: Math.max(leftFinalY, rightFinalY) + 12,
+    startY: tableFinalY + 12,
     head: [head],
     body: summaryBody,
     margin: { left: sideMargin, right: sideMargin },
