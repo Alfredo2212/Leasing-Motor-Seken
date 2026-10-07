@@ -213,7 +213,7 @@ export function NominatifKreditPage() {
       render: (v: number | null) => formatRp(v),
     },
     {
-      title: 'Sisa Pokok Eff',
+      title: 'Sisa Pokok Ef.',
       dataIndex: 'sisaPokokEff',
       width: 120,
       align: 'right',
@@ -328,7 +328,7 @@ export function NominatifKreditPage() {
               ? 'Memuat tanggal sistem…'
               : 'Tanggal sistem belum tersedia'
         }
-        description={`${rows.length} rekening sesuai filter. Sisa Pokok Eff = pokok terjadwal untuk JTO ≥ tanggal sistem (asumsi pembayaran lancar).`}
+        description={`${rows.length} rekening sesuai filter. Sisa Pokok Ef. = sisa pokok unpaid dengan JTO > tanggal sistem.`}
       />
 
       {loadError ? (

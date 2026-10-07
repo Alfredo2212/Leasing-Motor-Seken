@@ -178,10 +178,6 @@ public class NominatifKreditService {
 
     for (InstallmentSchedule s : schedules) {
       totalKewajiban = totalKewajiban.add(nz(s.getTotal()));
-      // JTO hari ini masih dihitung; turun setelah tanggal sistem maju
-      if (s.getTglJatuhTempo() != null && !s.getTglJatuhTempo().isBefore(asOf)) {
-        sisaPokokEff = sisaPokokEff.add(nz(s.getPokok()));
-      }
       String st = s.getStatus();
       if (InstallmentStatus.PAID.equals(st)) {
         lunas++;
@@ -189,6 +185,10 @@ public class NominatifKreditService {
         sisaPokok = sisaPokok.add(nz(s.getSisaPokok()));
         sisaBunga = sisaBunga.add(nz(s.getSisaBunga()));
         denda = denda.add(nz(s.getDenda()));
+        // Sisa Pokok Ef.: unpaid + JTO > asOf (hari ini tidak dihitung)
+        if (s.getTglJatuhTempo() != null && s.getTglJatuhTempo().isAfter(asOf)) {
+          sisaPokokEff = sisaPokokEff.add(nz(s.getSisaPokok()));
+        }
         if (InstallmentStatus.BEFOREDUE.equals(st)) {
           before++;
         } else if (InstallmentStatus.DUE.equals(st)) {

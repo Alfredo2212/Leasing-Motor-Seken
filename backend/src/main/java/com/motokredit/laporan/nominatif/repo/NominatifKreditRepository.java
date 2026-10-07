@@ -12,8 +12,8 @@ import org.springframework.data.repository.query.Param;
 public interface NominatifKreditRepository extends JpaRepository<LoanContract, Long> {
 
   /**
-   * Sisa Pokok Eff = SUM(pokok) baris jadwal dengan tgl_jatuh_tempo &gt;= asOf (JTO hari ini masih
-   * dihitung; turun setelah tanggal sistem maju). Sisa Pokok = SUM(sisa_pokok) status ≠ PAID.
+   * Sisa Pokok Ef. = SUM(sisa_pokok) baris unpaid (status ≠ PAID) dengan tgl_jatuh_tempo &gt; asOf
+   * (JTO hari ini tidak dihitung). Sisa Pokok = SUM(sisa_pokok) status ≠ PAID.
    */
   @Query(
       """
@@ -30,8 +30,10 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
         l.status,
         l.plafon,
         COALESCE(
-          (SELECT SUM(s.pokok) FROM InstallmentSchedule s
-           WHERE s.loanContractId = l.id AND s.tglJatuhTempo >= :asOf),
+          (SELECT SUM(s.sisaPokok) FROM InstallmentSchedule s
+           WHERE s.loanContractId = l.id
+             AND s.status <> :paidStatus
+             AND s.tglJatuhTempo > :asOf),
           0),
         COALESCE(
           (SELECT SUM(s.sisaPokok) FROM InstallmentSchedule s
