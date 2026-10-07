@@ -280,10 +280,13 @@ public class RincianAbaService {
     return toRow(repository.save(row));
   }
 
-  /** Riwayat perpanjangan Deposito + status tombol (tanggal sistem >= JTO). */
+  /**
+   * Riwayat perpanjangan Deposito + status tombol (tanggal sistem >= JTO). Boleh dibaca untuk
+   * AKTIF maupun NONAKTIF (view-only history).
+   */
   @Transactional(readOnly = true)
   public RincianAbaDepositoPerpanjanganListResponse listDepositoPerpanjangan(Long id) {
-    RincianAba row = requireAktifDeposito(id);
+    RincianAba row = requireDeposito(id);
     return toPerpanjanganList(row);
   }
 
@@ -818,7 +821,8 @@ public class RincianAbaService {
         row.getTanggalJatuhTempo());
   }
 
-  private RincianAba requireAktifDeposito(Long id) {
+  /** Deposito apa pun statusnya (untuk baca riwayat). */
+  private RincianAba requireDeposito(Long id) {
     RincianAba row =
         repository
             .findById(id)
@@ -827,6 +831,11 @@ public class RincianAbaService {
     if (!RincianAbaJenis.DEPOSITO.equals(row.getJenis())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_EDIT_BUKAN_JENIS);
     }
+    return row;
+  }
+
+  private RincianAba requireAktifDeposito(Long id) {
+    RincianAba row = requireDeposito(id);
     if (!row.isAktif()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_EDIT_NONAKTIF);
     }
@@ -839,7 +848,8 @@ public class RincianAbaService {
     Integer jangka = row.getJangkaWaktuBulan();
     int nextUrutan = perpanjanganRepository.findMaxUrutanByRincianAbaId(row.getId()) + 1;
     boolean canPerpanjang =
-        jto != null
+        row.isAktif()
+            && jto != null
             && jangka != null
             && jangka >= 1
             && !tanggalSistem.isBefore(jto);

@@ -99,7 +99,7 @@ public class RincianAbaController {
         new RincianAbaMutationResponse("Deposito Rincian ABA berhasil diperbarui.", updated));
   }
 
-  /** Riwayat perpanjangan Deposito + status tombol (tanggal sistem >= JTO). */
+  /** Riwayat perpanjangan Deposito (AKTIF & NONAKTIF) + status tombol (tanggal sistem >= JTO). */
   @GetMapping("/{id}/perpanjangan")
   public ResponseEntity<RincianAbaDepositoPerpanjanganListResponse> listPerpanjangan(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {

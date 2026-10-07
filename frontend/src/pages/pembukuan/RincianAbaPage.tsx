@@ -1,4 +1,4 @@
-import { DownloadOutlined, EditOutlined } from '@ant-design/icons'
+import { DownloadOutlined, EditOutlined, HistoryOutlined } from '@ant-design/icons'
 import {
   Alert,
   App,
@@ -700,11 +700,8 @@ export function RincianAbaPage() {
     }
   }
 
-  const openEditDeposito = (row: RincianAbaRow) => {
-    if (row.status !== 'AKTIF') {
-      message.warning('Hanya Deposito AKTIF yang dapat diubah')
-      return
-    }
+  /** Buka modal edit (AKTIF) atau riwayat view-only (NONAKTIF). */
+  const openDepositoModal = (row: RincianAbaRow) => {
     setEditDepositoRow(row)
     setPerpanjanganState(null)
     setBungaPerpanjang(null)
@@ -717,8 +714,10 @@ export function RincianAbaPage() {
     void loadPerpanjangan(row.id)
   }
 
+  const depositoViewOnly = editDepositoRow?.status === 'NONAKTIF'
+
   const submitPerpanjangan = async () => {
-    if (!editDepositoRow) return
+    if (!editDepositoRow || editDepositoRow.status !== 'AKTIF') return
     if (bungaPerpanjang == null || Number.isNaN(Number(bungaPerpanjang))) {
       message.warning('Bunga perpanjangan wajib diisi')
       return
@@ -751,7 +750,7 @@ export function RincianAbaPage() {
   }
 
   const submitDeposito = async () => {
-    if (!editDepositoRow) return
+    if (!editDepositoRow || editDepositoRow.status !== 'AKTIF') return
     try {
       const values = await depositoForm.validateFields()
       setSavingDeposito(true)
@@ -877,18 +876,27 @@ export function RincianAbaPage() {
     {
       title: '',
       key: 'aksi',
-      width: 80,
+      width: 96,
       render: (_, row) =>
         row.status === 'AKTIF' ? (
           <Button
             type="link"
             size="small"
             icon={<EditOutlined />}
-            onClick={() => openEditDeposito(row)}
+            onClick={() => openDepositoModal(row)}
           >
             Edit
           </Button>
-        ) : null,
+        ) : (
+          <Button
+            type="link"
+            size="small"
+            icon={<HistoryOutlined />}
+            onClick={() => openDepositoModal(row)}
+          >
+            Riwayat
+          </Button>
+        ),
     },
   ]
 
@@ -1100,7 +1108,7 @@ export function RincianAbaPage() {
       </Modal>
 
       <Modal
-        title="Ubah Deposito"
+        title={depositoViewOnly ? 'Riwayat Deposito (Nonaktif)' : 'Ubah Deposito'}
         open={editDepositoRow != null}
         onCancel={() => {
           setEditDepositoRow(null)
@@ -1108,66 +1116,134 @@ export function RincianAbaPage() {
           setBungaPerpanjang(null)
           depositoForm.resetFields()
         }}
-        onOk={() => void submitDeposito()}
+        onOk={depositoViewOnly ? undefined : () => void submitDeposito()}
         okText="Simpan"
         cancelText="Batal"
         confirmLoading={savingDeposito}
         destroyOnClose
         width={520}
+        footer={
+          depositoViewOnly
+            ? [
+                <Button
+                  key="tutup"
+                  onClick={() => {
+                    setEditDepositoRow(null)
+                    setPerpanjanganState(null)
+                    setBungaPerpanjang(null)
+                    depositoForm.resetFields()
+                  }}
+                >
+                  Tutup
+                </Button>,
+              ]
+            : undefined
+        }
       >
         {editDepositoRow ? (
           <Paragraph type="secondary" style={{ marginBottom: 12 }}>
-            Nominal penempatan tetap{' '}
-            <Text strong>{formatRp(editDepositoRow.nominal)}</Text> (tidak diubah di sini). Jatuh
-            tempo dihitung ulang dari tanggal buka + jangka waktu (kecuali sudah ada
-            perpanjangan).
+            {depositoViewOnly ? (
+              <>
+                Penempatan nonaktif — hanya lihat. Nominal{' '}
+                <Text strong>{formatRp(editDepositoRow.nominal)}</Text>.
+              </>
+            ) : (
+              <>
+                Nominal penempatan tetap{' '}
+                <Text strong>{formatRp(editDepositoRow.nominal)}</Text> (tidak diubah di sini).
+                Jatuh tempo dihitung ulang dari tanggal buka + jangka waktu (kecuali sudah ada
+                perpanjangan).
+              </>
+            )}
           </Paragraph>
         ) : null}
         <Form form={depositoForm} layout="vertical">
           <Form.Item
             name="nomorRekening"
             label="Nomor Rekening"
-            rules={[
-              { required: true, message: 'Nomor rekening wajib diisi' },
-              { max: 64, message: 'Nomor rekening maksimal 64 karakter' },
-            ]}
+            rules={
+              depositoViewOnly
+                ? undefined
+                : [
+                    { required: true, message: 'Nomor rekening wajib diisi' },
+                    { max: 64, message: 'Nomor rekening maksimal 64 karakter' },
+                  ]
+            }
           >
-            <Input maxLength={64} placeholder="Nomor rekening deposito" />
+            <Input
+              maxLength={64}
+              placeholder="Nomor rekening deposito"
+              disabled={depositoViewOnly}
+              readOnly={depositoViewOnly}
+            />
           </Form.Item>
           <Form.Item
             name="bungaPa"
             label="Bunga (% p.a.)"
-            rules={[
-              { required: true, message: 'Bunga wajib diisi' },
-              {
-                type: 'number',
-                min: 0,
-                message: 'Bunga tidak boleh negatif',
-              },
-            ]}
+            rules={
+              depositoViewOnly
+                ? undefined
+                : [
+                    { required: true, message: 'Bunga wajib diisi' },
+                    {
+                      type: 'number',
+                      min: 0,
+                      message: 'Bunga tidak boleh negatif',
+                    },
+                  ]
+            }
           >
-            <InputNumber min={0} step={0.01} style={{ width: '100%' }} addonAfter="% p.a." />
+            <InputNumber
+              min={0}
+              step={0.01}
+              style={{ width: '100%' }}
+              addonAfter="% p.a."
+              disabled={depositoViewOnly}
+              readOnly={depositoViewOnly}
+            />
           </Form.Item>
           <Form.Item
             name="jangkaWaktuBulan"
             label="Jangka Waktu (bulan)"
-            rules={[
-              { required: true, message: 'Jangka waktu wajib diisi' },
-              {
-                type: 'number',
-                min: 1,
-                message: 'Jangka waktu minimal 1 bulan',
-              },
-            ]}
+            rules={
+              depositoViewOnly
+                ? undefined
+                : [
+                    { required: true, message: 'Jangka waktu wajib diisi' },
+                    {
+                      type: 'number',
+                      min: 1,
+                      message: 'Jangka waktu minimal 1 bulan',
+                    },
+                  ]
+            }
           >
-            <InputNumber min={1} step={1} precision={0} style={{ width: '100%' }} addonAfter="bln" />
+            <InputNumber
+              min={1}
+              step={1}
+              precision={0}
+              style={{ width: '100%' }}
+              addonAfter="bln"
+              disabled={depositoViewOnly}
+              readOnly={depositoViewOnly}
+            />
           </Form.Item>
           <Form.Item
             name="tanggalBuka"
             label="Tanggal Buka"
-            rules={[{ required: true, message: 'Tanggal buka wajib diisi' }]}
+            rules={
+              depositoViewOnly
+                ? undefined
+                : [{ required: true, message: 'Tanggal buka wajib diisi' }]
+            }
           >
-            <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
+            <DatePicker
+              format="DD/MM/YYYY"
+              style={{ width: '100%' }}
+              allowClear={false}
+              disabled={depositoViewOnly}
+              open={depositoViewOnly ? false : undefined}
+            />
           </Form.Item>
           <Form.Item label="Jatuh Tempo">
             <Input
@@ -1181,61 +1257,63 @@ export function RincianAbaPage() {
           </Form.Item>
         </Form>
 
-        <div
-          style={{
-            marginTop: 8,
-            padding: '10px 12px',
-            border: '1px solid #d9d9d9',
-            borderRadius: 6,
-            background: '#fafafa',
-          }}
-        >
-          <Text strong style={{ fontSize: 13 }}>
-            Perpanjang ke {perpanjanganState?.nextUrutan ?? 1}x
-            {bungaPerpanjang != null && !Number.isNaN(Number(bungaPerpanjang))
-              ? ` · ${Number(bungaPerpanjang).toLocaleString('id-ID', {
-                  maximumFractionDigits: 4,
-                })}%`
-              : ''}
-          </Text>
-          <Paragraph type="secondary" style={{ margin: '4px 0 8px', fontSize: 12 }}>
-            JKW mengikuti tenor awal
-            {perpanjanganState?.jangkaWaktuBulan != null
-              ? ` (${perpanjanganState.jangkaWaktuBulan} bln)`
-              : ''}
-            . Tombol aktif jika tanggal sistem ≥ JTO
-            {perpanjanganState?.tanggalJatuhTempo
-              ? ` (${formatDate(perpanjanganState.tanggalJatuhTempo)})`
-              : ''}
-            .
-          </Paragraph>
-          <Space wrap size={8} style={{ width: '100%' }}>
-            <InputNumber
-              min={0}
-              step={0.01}
-              value={bungaPerpanjang}
-              onChange={(v) => setBungaPerpanjang(typeof v === 'number' ? v : null)}
-              placeholder="Bunga perpanjangan"
-              addonAfter="% p.a."
-              style={{ width: 200 }}
-              size="small"
-            />
-            <Button
-              type="primary"
-              size="small"
-              loading={savingPerpanjangan}
-              disabled={
-                loadingPerpanjangan ||
-                savingPerpanjangan ||
-                !perpanjanganState?.canPerpanjang ||
-                bungaPerpanjang == null
-              }
-              onClick={() => void submitPerpanjangan()}
-            >
-              Perpanjang
-            </Button>
-          </Space>
-        </div>
+        {!depositoViewOnly ? (
+          <div
+            style={{
+              marginTop: 8,
+              padding: '10px 12px',
+              border: '1px solid #d9d9d9',
+              borderRadius: 6,
+              background: '#fafafa',
+            }}
+          >
+            <Text strong style={{ fontSize: 13 }}>
+              Perpanjang ke {perpanjanganState?.nextUrutan ?? 1}x
+              {bungaPerpanjang != null && !Number.isNaN(Number(bungaPerpanjang))
+                ? ` · ${Number(bungaPerpanjang).toLocaleString('id-ID', {
+                    maximumFractionDigits: 4,
+                  })}%`
+                : ''}
+            </Text>
+            <Paragraph type="secondary" style={{ margin: '4px 0 8px', fontSize: 12 }}>
+              JKW mengikuti tenor awal
+              {perpanjanganState?.jangkaWaktuBulan != null
+                ? ` (${perpanjanganState.jangkaWaktuBulan} bln)`
+                : ''}
+              . Tombol aktif jika tanggal sistem ≥ JTO
+              {perpanjanganState?.tanggalJatuhTempo
+                ? ` (${formatDate(perpanjanganState.tanggalJatuhTempo)})`
+                : ''}
+              .
+            </Paragraph>
+            <Space wrap size={8} style={{ width: '100%' }}>
+              <InputNumber
+                min={0}
+                step={0.01}
+                value={bungaPerpanjang}
+                onChange={(v) => setBungaPerpanjang(typeof v === 'number' ? v : null)}
+                placeholder="Bunga perpanjangan"
+                addonAfter="% p.a."
+                style={{ width: 200 }}
+                size="small"
+              />
+              <Button
+                type="primary"
+                size="small"
+                loading={savingPerpanjangan}
+                disabled={
+                  loadingPerpanjangan ||
+                  savingPerpanjangan ||
+                  !perpanjanganState?.canPerpanjang ||
+                  bungaPerpanjang == null
+                }
+                onClick={() => void submitPerpanjangan()}
+              >
+                Perpanjang
+              </Button>
+            </Space>
+          </div>
+        ) : null}
 
         <div
           style={{
