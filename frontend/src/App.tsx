@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
+import { NotificationFeedProvider } from './notifications/NotificationFeedContext'
 import { RequireAuth } from './auth/RequireAuth'
 import { RequireMenu } from './auth/RequireMenu'
 import { RequirePasswordOk } from './auth/RequirePasswordOk'
@@ -111,6 +112,7 @@ function RedirectPelaporanTransaksiTeller() {
 function App() {
   return (
     <AuthProvider>
+      <NotificationFeedProvider>
       <BrowserRouter>
         <SessionGuards />
         <Routes>
@@ -734,6 +736,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </NotificationFeedProvider>
     </AuthProvider>
   )
 }

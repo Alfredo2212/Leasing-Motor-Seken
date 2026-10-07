@@ -19,7 +19,7 @@ import {
   TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { App, Avatar, Badge, Button, Dropdown, Input, Layout, Menu, Modal, Upload, theme } from 'antd'
+import { App, Avatar, Button, Dropdown, Input, Layout, Menu, Modal, Upload, theme } from 'antd'
 import type { MenuProps } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useMemo, useState } from 'react'
@@ -32,6 +32,7 @@ import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
 import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
 import { SystemDateClock } from '../businessDay/SystemDateClock'
 import { BrandMark } from '../components/BrandMark'
+import { NotificationBellDropdown } from '../components/notifications/NotificationBellDropdown'
 import { OtorisasiAssigneePopup } from '../components/otorisasi/OtorisasiAssigneePopup'
 import styles from './AppShell.module.css'
 
@@ -292,12 +293,7 @@ function buildSecondaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[
     items.push({
       key: '/stub/notifikasi',
       icon: <BellOutlined />,
-      label: (
-        <span>
-          Notifikasi
-          <Badge count={3} size="small" className={styles.badgeDot} />
-        </span>
-      ),
+      label: 'Notifikasi',
     })
   }
   if (can('BANTUAN')) {
@@ -697,16 +693,7 @@ function AppShellInner() {
           </div>
 
           <div className={styles.headerRight}>
-            <Badge count={3} size="small" offset={[-2, 4]}>
-              <button
-                type="button"
-                className={styles.iconBtn}
-                aria-label="Notifikasi"
-                onClick={() => onStub('Notifikasi')}
-              >
-                <BellOutlined />
-              </button>
-            </Badge>
+            <NotificationBellDropdown />
 
             <Dropdown menu={{ items: profileMenu }} placement="bottomRight" trigger={['click']}>
               <button type="button" className={styles.profileBtn} aria-label="Menu profil">
