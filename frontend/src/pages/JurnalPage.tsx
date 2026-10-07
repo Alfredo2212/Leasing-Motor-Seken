@@ -48,6 +48,8 @@ function flattenJurnal(entries: JournalEntry[]): JournalLineRow[] {
   const rows: JournalLineRow[] = []
   for (const e of entries) {
     const kode = (e.kodeTransaksi ?? '').trim() || '—'
+    const user = (e.createdByUsername ?? '').trim() || 'SISTEM'
+    const otor = (e.authorizedByUsername ?? '').trim() || '-'
     const lines = [...(e.lines ?? [])].sort((a, b) => a.lineNo - b.lineNo)
     for (const ln of lines) {
       const isDebet = ln.side === 'D'
@@ -57,6 +59,8 @@ function flattenJurnal(entries: JournalEntry[]): JournalLineRow[] {
         kodeTransaksi: kode,
         businessDate: e.businessDate,
         createdAt: e.createdAt,
+        user,
+        otor,
         coaKode: ln.coaKode,
         coaNama: ln.coaNama,
         side: ln.side,
@@ -128,6 +132,20 @@ export function JurnalPage() {
         className: journalDenseStyles.amountCell,
         onCell: () => ({ className: journalDenseStyles.amountCell }),
         render: (v: string | null) => formatWaktuMutasi(v),
+      },
+      {
+        title: 'User',
+        dataIndex: 'user',
+        width: 110,
+        ellipsis: { showTitle: false },
+        render: (v: string) => renderClampedText(v),
+      },
+      {
+        title: 'Otor',
+        dataIndex: 'otor',
+        width: 110,
+        ellipsis: { showTitle: false },
+        render: (v: string) => renderClampedText(v),
       },
       {
         title: 'COA',
