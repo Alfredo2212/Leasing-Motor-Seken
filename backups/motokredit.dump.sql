@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict fw2fwzIS2iJUUA6Il5cDwEDlb2dXArs0mCNZ2KRK6MnNmGNh7PceFyjqbRKs7nw
+\restrict ux8zSQGIWRI2j95MK2acxIXc1BFcWHEmhjlswzoEhpZylQqUtLW5QJdPB0Zeekb
 
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg13+2)
 -- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg13+2)
@@ -37,6 +37,13 @@ ALTER TABLE IF EXISTS ONLY public.transaksi_ledger_lokal_lines DROP CONSTRAINT I
 ALTER TABLE IF EXISTS ONLY public.transaksi_kas_kasanah DROP CONSTRAINT IF EXISTS transaksi_kas_kasanah_user_transaksi_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_kas_kasanah DROP CONSTRAINT IF EXISTS transaksi_kas_kasanah_coa_debit_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_kas_kasanah DROP CONSTRAINT IF EXISTS transaksi_kas_kasanah_coa_credit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris DROP CONSTRAINT IF EXISTS transaksi_inventaris_user_transaksi_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris DROP CONSTRAINT IF EXISTS transaksi_inventaris_master_parent_coa_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris DROP CONSTRAINT IF EXISTS transaksi_inventaris_coa_pair2_kredit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris DROP CONSTRAINT IF EXISTS transaksi_inventaris_coa_pair2_debet_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris DROP CONSTRAINT IF EXISTS transaksi_inventaris_coa_pair1_kredit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris DROP CONSTRAINT IF EXISTS transaksi_inventaris_coa_pair1_debet_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris_amor_lines DROP CONSTRAINT IF EXISTS transaksi_inventaris_amor_lines_transaksi_inventaris_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_incomes DROP CONSTRAINT IF EXISTS transaksi_incomes_user_transaksi_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_incomes DROP CONSTRAINT IF EXISTS transaksi_incomes_loan_contract_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_incomes DROP CONSTRAINT IF EXISTS transaksi_incomes_coa_debit_id_fkey;
@@ -64,6 +71,13 @@ ALTER TABLE IF EXISTS ONLY public.transaksi_deposit_reversals DROP CONSTRAINT IF
 ALTER TABLE IF EXISTS ONLY public.transaksi_deposit_reversals DROP CONSTRAINT IF EXISTS transaksi_deposit_reversals_deposit_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_deposit_reversals DROP CONSTRAINT IF EXISTS transaksi_deposit_reversals_coa_debit_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_deposit_reversals DROP CONSTRAINT IF EXISTS transaksi_deposit_reversals_coa_credit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd DROP CONSTRAINT IF EXISTS transaksi_bdd_user_transaksi_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd DROP CONSTRAINT IF EXISTS transaksi_bdd_master_parent_coa_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd DROP CONSTRAINT IF EXISTS transaksi_bdd_coa_pair2_kredit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd DROP CONSTRAINT IF EXISTS transaksi_bdd_coa_pair2_debet_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd DROP CONSTRAINT IF EXISTS transaksi_bdd_coa_pair1_kredit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd DROP CONSTRAINT IF EXISTS transaksi_bdd_coa_pair1_debet_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd_amor_lines DROP CONSTRAINT IF EXISTS transaksi_bdd_amor_lines_transaksi_bdd_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.rincian_aba DROP CONSTRAINT IF EXISTS rincian_aba_updated_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.rincian_aba_deposito_perpanjangan DROP CONSTRAINT IF EXISTS rincian_aba_deposito_perpanjangan_rincian_aba_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.rincian_aba_deposito_perpanjangan DROP CONSTRAINT IF EXISTS rincian_aba_deposito_perpanjangan_created_by_fkey;
@@ -88,6 +102,10 @@ ALTER TABLE IF EXISTS ONLY public.master_transaksi_coa_maps DROP CONSTRAINT IF E
 ALTER TABLE IF EXISTS ONLY public.master_transaksi_coa_maps DROP CONSTRAINT IF EXISTS master_transaksi_coa_maps_updated_by_fkey;
 ALTER TABLE IF EXISTS ONLY public.master_transaksi_coa_maps DROP CONSTRAINT IF EXISTS master_transaksi_coa_maps_coa_debit_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.master_transaksi_coa_maps DROP CONSTRAINT IF EXISTS master_transaksi_coa_maps_coa_credit_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.master_pembukuan_globals DROP CONSTRAINT IF EXISTS master_pembukuan_globals_updated_by_fkey;
+ALTER TABLE IF EXISTS ONLY public.master_pembukuan_globals DROP CONSTRAINT IF EXISTS master_pembukuan_globals_inventaris_tidak_berwujud_coa_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.master_pembukuan_globals DROP CONSTRAINT IF EXISTS master_pembukuan_globals_inventaris_berwujud_coa_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.master_pembukuan_globals DROP CONSTRAINT IF EXISTS master_pembukuan_globals_bdd_coa_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.master_kredit_jenis_biaya DROP CONSTRAINT IF EXISTS master_kredit_jenis_biaya_pair2_coa_debit_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.master_kredit_jenis_biaya DROP CONSTRAINT IF EXISTS master_kredit_jenis_biaya_pair2_coa_credit_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.master_kredit_jenis_biaya DROP CONSTRAINT IF EXISTS master_kredit_jenis_biaya_pair1_coa_debit_id_fkey;
@@ -136,6 +154,8 @@ ALTER TABLE IF EXISTS ONLY public.debitur DROP CONSTRAINT IF EXISTS debitur_dom_
 ALTER TABLE IF EXISTS ONLY public.debitur DROP CONSTRAINT IF EXISTS debitur_dom_kecamatan_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.debitur DROP CONSTRAINT IF EXISTS debitur_dom_kabkota_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.dashboard_chat_messages DROP CONSTRAINT IF EXISTS dashboard_chat_messages_user_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.contract_eod_snapshots DROP CONSTRAINT IF EXISTS contract_eod_snapshots_loan_contract_id_fkey;
+ALTER TABLE IF EXISTS ONLY public.contract_eod_snapshots DROP CONSTRAINT IF EXISTS contract_eod_snapshots_eod_run_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.contract_balances DROP CONSTRAINT IF EXISTS contract_balances_loan_contract_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.auto_debet_allocations DROP CONSTRAINT IF EXISTS auto_debet_allocations_loan_contract_id_fkey;
 ALTER TABLE IF EXISTS ONLY public.auto_debet_allocations DROP CONSTRAINT IF EXISTS auto_debet_allocations_installment_schedule_id_fkey;
@@ -150,6 +170,7 @@ DROP INDEX IF EXISTS public.uq_transaksi_rev_posted_source;
 DROP INDEX IF EXISTS public.uq_transaksi_rev_menunggu_source;
 DROP INDEX IF EXISTS public.uq_transaksi_ledger_lokal_kode;
 DROP INDEX IF EXISTS public.uq_transaksi_kas_kasanah_kode;
+DROP INDEX IF EXISTS public.uq_transaksi_inventaris_nomor;
 DROP INDEX IF EXISTS public.uq_transaksi_incomes_kode;
 DROP INDEX IF EXISTS public.uq_transaksi_expenses_kode;
 DROP INDEX IF EXISTS public.uq_transaksi_ep_posted_loan;
@@ -176,6 +197,8 @@ DROP INDEX IF EXISTS public.idx_user_menus_user_id;
 DROP INDEX IF EXISTS public.idx_user_menus_menu_code;
 DROP INDEX IF EXISTS public.idx_user_hak_user_id;
 DROP INDEX IF EXISTS public.idx_user_calendar_notes_user_range;
+DROP INDEX IF EXISTS public.idx_trx_inv_amor_jt_status;
+DROP INDEX IF EXISTS public.idx_trx_bdd_amor_jt_status;
 DROP INDEX IF EXISTS public.idx_transaksi_withdrawals_user_tgl;
 DROP INDEX IF EXISTS public.idx_transaksi_withdrawals_status;
 DROP INDEX IF EXISTS public.idx_transaksi_withdrawals_norek;
@@ -194,6 +217,9 @@ DROP INDEX IF EXISTS public.idx_transaksi_ledger_lokal_status;
 DROP INDEX IF EXISTS public.idx_transaksi_ledger_lokal_lines_ledger;
 DROP INDEX IF EXISTS public.idx_transaksi_kas_kasanah_user_tgl;
 DROP INDEX IF EXISTS public.idx_transaksi_kas_kasanah_status;
+DROP INDEX IF EXISTS public.idx_transaksi_inventaris_user_tgl;
+DROP INDEX IF EXISTS public.idx_transaksi_inventaris_status;
+DROP INDEX IF EXISTS public.idx_transaksi_inventaris_otor;
 DROP INDEX IF EXISTS public.idx_transaksi_incomes_user_tgl;
 DROP INDEX IF EXISTS public.idx_transaksi_incomes_status;
 DROP INDEX IF EXISTS public.idx_transaksi_incomes_loan;
@@ -214,6 +240,9 @@ DROP INDEX IF EXISTS public.idx_transaksi_deposit_rev_pengaju;
 DROP INDEX IF EXISTS public.idx_transaksi_deposit_rev_otor;
 DROP INDEX IF EXISTS public.idx_transaksi_deposit_rev_loan;
 DROP INDEX IF EXISTS public.idx_transaksi_deposit_rev_deposit;
+DROP INDEX IF EXISTS public.idx_transaksi_bdd_user_tgl;
+DROP INDEX IF EXISTS public.idx_transaksi_bdd_status;
+DROP INDEX IF EXISTS public.idx_transaksi_bdd_otor;
 DROP INDEX IF EXISTS public.idx_security_audit_events_user_id;
 DROP INDEX IF EXISTS public.idx_security_audit_events_event_type;
 DROP INDEX IF EXISTS public.idx_security_audit_events_created_at;
@@ -265,6 +294,9 @@ DROP INDEX IF EXISTS public.idx_debitur_created;
 DROP INDEX IF EXISTS public.idx_debitur_aktif;
 DROP INDEX IF EXISTS public.idx_dashboard_chat_messages_user;
 DROP INDEX IF EXISTS public.idx_dashboard_chat_messages_created;
+DROP INDEX IF EXISTS public.idx_contract_eod_snap_loan;
+DROP INDEX IF EXISTS public.idx_contract_eod_snap_eod;
+DROP INDEX IF EXISTS public.idx_contract_eod_snap_date;
 DROP INDEX IF EXISTS public.idx_coa_parent_id;
 DROP INDEX IF EXISTS public.idx_coa_level;
 DROP INDEX IF EXISTS public.idx_coa_is_aktif;
@@ -286,6 +318,8 @@ ALTER TABLE IF EXISTS ONLY public.users DROP CONSTRAINT IF EXISTS uq_users_usern
 ALTER TABLE IF EXISTS ONLY public.user_menus DROP CONSTRAINT IF EXISTS uq_user_menus_user_menu;
 ALTER TABLE IF EXISTS ONLY public.user_hak_otorisasi DROP CONSTRAINT IF EXISTS uq_user_hak_user_jenis;
 ALTER TABLE IF EXISTS ONLY public.user_calendar_notes DROP CONSTRAINT IF EXISTS uq_user_calendar_notes_user_date;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris_amor_lines DROP CONSTRAINT IF EXISTS uq_trx_inv_amor_no;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd_amor_lines DROP CONSTRAINT IF EXISTS uq_trx_bdd_amor_no;
 ALTER TABLE IF EXISTS ONLY public.transaksi_reversals DROP CONSTRAINT IF EXISTS uq_transaksi_reversals_kode;
 ALTER TABLE IF EXISTS ONLY public.transaksi_ledger_lokal_lines DROP CONSTRAINT IF EXISTS uq_transaksi_ledger_lokal_lines_no;
 ALTER TABLE IF EXISTS ONLY public.rincian_aba_deposito_perpanjangan DROP CONSTRAINT IF EXISTS uq_rincian_aba_dep_perp_urutan;
@@ -301,6 +335,7 @@ ALTER TABLE IF EXISTS ONLY public.installment_schedules DROP CONSTRAINT IF EXIST
 ALTER TABLE IF EXISTS ONLY public.installment_eod_snapshots DROP CONSTRAINT IF EXISTS uq_installment_eod_snap;
 ALTER TABLE IF EXISTS ONLY public.debitur DROP CONSTRAINT IF EXISTS uq_debitur_nik;
 ALTER TABLE IF EXISTS ONLY public.debitur DROP CONSTRAINT IF EXISTS uq_debitur_cif;
+ALTER TABLE IF EXISTS ONLY public.contract_eod_snapshots DROP CONSTRAINT IF EXISTS uq_contract_eod_snap;
 ALTER TABLE IF EXISTS ONLY public.chart_of_accounts DROP CONSTRAINT IF EXISTS uq_coa_kode;
 ALTER TABLE IF EXISTS ONLY public.transaksi_withdrawals DROP CONSTRAINT IF EXISTS transaksi_withdrawals_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_transfers DROP CONSTRAINT IF EXISTS transaksi_transfers_pkey;
@@ -308,11 +343,15 @@ ALTER TABLE IF EXISTS ONLY public.transaksi_reversals DROP CONSTRAINT IF EXISTS 
 ALTER TABLE IF EXISTS ONLY public.transaksi_ledger_lokal DROP CONSTRAINT IF EXISTS transaksi_ledger_lokal_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_ledger_lokal_lines DROP CONSTRAINT IF EXISTS transaksi_ledger_lokal_lines_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_kas_kasanah DROP CONSTRAINT IF EXISTS transaksi_kas_kasanah_pkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris DROP CONSTRAINT IF EXISTS transaksi_inventaris_pkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_inventaris_amor_lines DROP CONSTRAINT IF EXISTS transaksi_inventaris_amor_lines_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_incomes DROP CONSTRAINT IF EXISTS transaksi_incomes_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_expenses DROP CONSTRAINT IF EXISTS transaksi_expenses_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_early_payoffs DROP CONSTRAINT IF EXISTS transaksi_early_payoffs_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_deposits DROP CONSTRAINT IF EXISTS transaksi_deposits_pkey;
 ALTER TABLE IF EXISTS ONLY public.transaksi_deposit_reversals DROP CONSTRAINT IF EXISTS transaksi_deposit_reversals_pkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd DROP CONSTRAINT IF EXISTS transaksi_bdd_pkey;
+ALTER TABLE IF EXISTS ONLY public.transaksi_bdd_amor_lines DROP CONSTRAINT IF EXISTS transaksi_bdd_amor_lines_pkey;
 ALTER TABLE IF EXISTS ONLY public.system_business_date DROP CONSTRAINT IF EXISTS system_business_date_pkey;
 ALTER TABLE IF EXISTS ONLY public.security_settings DROP CONSTRAINT IF EXISTS security_settings_pkey;
 ALTER TABLE IF EXISTS ONLY public.security_audit_events DROP CONSTRAINT IF EXISTS security_audit_events_pkey;
@@ -329,6 +368,7 @@ ALTER TABLE IF EXISTS ONLY public.otorisasi_snapshots DROP CONSTRAINT IF EXISTS 
 ALTER TABLE IF EXISTS ONLY public.otorisasi_requests DROP CONSTRAINT IF EXISTS otorisasi_requests_pkey;
 ALTER TABLE IF EXISTS ONLY public.master_transaksi_globals DROP CONSTRAINT IF EXISTS master_transaksi_globals_pkey;
 ALTER TABLE IF EXISTS ONLY public.master_transaksi_coa_maps DROP CONSTRAINT IF EXISTS master_transaksi_coa_maps_pkey;
+ALTER TABLE IF EXISTS ONLY public.master_pembukuan_globals DROP CONSTRAINT IF EXISTS master_pembukuan_globals_pkey;
 ALTER TABLE IF EXISTS ONLY public.kolektibilitas_ppka_coa DROP CONSTRAINT IF EXISTS master_kredit_ppka_coa_pkey;
 ALTER TABLE IF EXISTS ONLY public.master_kredit_jenis_biaya DROP CONSTRAINT IF EXISTS master_kredit_jenis_biaya_pkey;
 ALTER TABLE IF EXISTS ONLY public.loan_ref_seq DROP CONSTRAINT IF EXISTS loan_ref_seq_pkey;
@@ -342,6 +382,7 @@ ALTER TABLE IF EXISTS ONLY public.kolektibilitas DROP CONSTRAINT IF EXISTS kolek
 ALTER TABLE IF EXISTS ONLY public.jto_settings DROP CONSTRAINT IF EXISTS jto_settings_pkey;
 ALTER TABLE IF EXISTS ONLY public.journal_lines DROP CONSTRAINT IF EXISTS journal_lines_pkey;
 ALTER TABLE IF EXISTS ONLY public.journal_entries DROP CONSTRAINT IF EXISTS journal_entries_pkey;
+ALTER TABLE IF EXISTS ONLY public.inventaris_nomor_seq DROP CONSTRAINT IF EXISTS inventaris_nomor_seq_pkey;
 ALTER TABLE IF EXISTS ONLY public.installment_schedules DROP CONSTRAINT IF EXISTS installment_schedules_pkey;
 ALTER TABLE IF EXISTS ONLY public.installment_eod_snapshots DROP CONSTRAINT IF EXISTS installment_eod_snapshots_pkey;
 ALTER TABLE IF EXISTS ONLY public.hari_masuk_override DROP CONSTRAINT IF EXISTS hari_masuk_override_pkey;
@@ -353,6 +394,7 @@ ALTER TABLE IF EXISTS ONLY public.debitur DROP CONSTRAINT IF EXISTS debitur_pkey
 ALTER TABLE IF EXISTS ONLY public.debitur_kontak_darurat DROP CONSTRAINT IF EXISTS debitur_kontak_darurat_pkey;
 ALTER TABLE IF EXISTS ONLY public.debitur_cif_seq DROP CONSTRAINT IF EXISTS debitur_cif_seq_pkey;
 ALTER TABLE IF EXISTS ONLY public.dashboard_chat_messages DROP CONSTRAINT IF EXISTS dashboard_chat_messages_pkey;
+ALTER TABLE IF EXISTS ONLY public.contract_eod_snapshots DROP CONSTRAINT IF EXISTS contract_eod_snapshots_pkey;
 ALTER TABLE IF EXISTS ONLY public.contract_balances DROP CONSTRAINT IF EXISTS contract_balances_pkey;
 ALTER TABLE IF EXISTS ONLY public.chart_of_accounts DROP CONSTRAINT IF EXISTS chart_of_accounts_pkey;
 ALTER TABLE IF EXISTS ONLY public.auto_debet_settings DROP CONSTRAINT IF EXISTS auto_debet_settings_pkey;
@@ -372,11 +414,15 @@ ALTER TABLE IF EXISTS public.transaksi_reversals ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_ledger_lokal_lines ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_ledger_lokal ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_kas_kasanah ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.transaksi_inventaris_amor_lines ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.transaksi_inventaris ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_incomes ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_expenses ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_early_payoffs ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_deposits ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.transaksi_deposit_reversals ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.transaksi_bdd_amor_lines ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.transaksi_bdd ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.security_audit_events ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.rincian_aba_deposito_perpanjangan ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.rincian_aba ALTER COLUMN id DROP DEFAULT;
@@ -399,6 +445,7 @@ ALTER TABLE IF EXISTS public.eod_ppka_stub_journals ALTER COLUMN id DROP DEFAULT
 ALTER TABLE IF EXISTS public.debitur_kontak_darurat ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.debitur ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.dashboard_chat_messages ALTER COLUMN id DROP DEFAULT;
+ALTER TABLE IF EXISTS public.contract_eod_snapshots ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.chart_of_accounts ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.auto_debet_allocations ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.agunan_foto ALTER COLUMN id DROP DEFAULT;
@@ -427,6 +474,10 @@ DROP SEQUENCE IF EXISTS public.transaksi_ledger_lokal_id_seq;
 DROP TABLE IF EXISTS public.transaksi_ledger_lokal;
 DROP SEQUENCE IF EXISTS public.transaksi_kas_kasanah_id_seq;
 DROP TABLE IF EXISTS public.transaksi_kas_kasanah;
+DROP SEQUENCE IF EXISTS public.transaksi_inventaris_id_seq;
+DROP SEQUENCE IF EXISTS public.transaksi_inventaris_amor_lines_id_seq;
+DROP TABLE IF EXISTS public.transaksi_inventaris_amor_lines;
+DROP TABLE IF EXISTS public.transaksi_inventaris;
 DROP SEQUENCE IF EXISTS public.transaksi_incomes_id_seq;
 DROP TABLE IF EXISTS public.transaksi_incomes;
 DROP SEQUENCE IF EXISTS public.transaksi_expenses_id_seq;
@@ -437,6 +488,10 @@ DROP SEQUENCE IF EXISTS public.transaksi_deposits_id_seq;
 DROP TABLE IF EXISTS public.transaksi_deposits;
 DROP SEQUENCE IF EXISTS public.transaksi_deposit_reversals_id_seq;
 DROP TABLE IF EXISTS public.transaksi_deposit_reversals;
+DROP SEQUENCE IF EXISTS public.transaksi_bdd_id_seq;
+DROP SEQUENCE IF EXISTS public.transaksi_bdd_amor_lines_id_seq;
+DROP TABLE IF EXISTS public.transaksi_bdd_amor_lines;
+DROP TABLE IF EXISTS public.transaksi_bdd;
 DROP TABLE IF EXISTS public.system_business_date;
 DROP TABLE IF EXISTS public.security_settings;
 DROP SEQUENCE IF EXISTS public.security_audit_events_id_seq;
@@ -460,6 +515,7 @@ DROP TABLE IF EXISTS public.otorisasi_requests;
 DROP TABLE IF EXISTS public.master_transaksi_globals;
 DROP SEQUENCE IF EXISTS public.master_transaksi_coa_maps_id_seq;
 DROP TABLE IF EXISTS public.master_transaksi_coa_maps;
+DROP TABLE IF EXISTS public.master_pembukuan_globals;
 DROP SEQUENCE IF EXISTS public.master_kredit_jenis_biaya_id_seq;
 DROP TABLE IF EXISTS public.master_kredit_jenis_biaya;
 DROP TABLE IF EXISTS public.loan_ref_seq;
@@ -480,6 +536,7 @@ DROP SEQUENCE IF EXISTS public.journal_lines_id_seq;
 DROP TABLE IF EXISTS public.journal_lines;
 DROP SEQUENCE IF EXISTS public.journal_entries_id_seq;
 DROP TABLE IF EXISTS public.journal_entries;
+DROP TABLE IF EXISTS public.inventaris_nomor_seq;
 DROP SEQUENCE IF EXISTS public.installment_schedules_id_seq;
 DROP TABLE IF EXISTS public.installment_schedules;
 DROP SEQUENCE IF EXISTS public.installment_eod_snapshots_id_seq;
@@ -498,6 +555,8 @@ DROP TABLE IF EXISTS public.debitur_cif_seq;
 DROP TABLE IF EXISTS public.debitur;
 DROP SEQUENCE IF EXISTS public.dashboard_chat_messages_id_seq;
 DROP TABLE IF EXISTS public.dashboard_chat_messages;
+DROP SEQUENCE IF EXISTS public.contract_eod_snapshots_id_seq;
+DROP TABLE IF EXISTS public.contract_eod_snapshots;
 DROP TABLE IF EXISTS public.contract_balances;
 DROP TABLE IF EXISTS public.coa_warna_settings;
 DROP SEQUENCE IF EXISTS public.chart_of_accounts_id_seq;
@@ -681,7 +740,7 @@ CREATE TABLE public.auto_debet_allocations (
     sumber character varying(32) DEFAULT 'AUTO_DEBET'::character varying NOT NULL,
     keterangan character varying(255),
     CONSTRAINT ck_auto_debet_alloc_potong CHECK (((potong_pokok >= (0)::numeric) AND (potong_bunga >= (0)::numeric) AND (potong_denda >= (0)::numeric) AND (total_potong >= (0)::numeric))),
-    CONSTRAINT ck_auto_debet_alloc_sumber CHECK (((sumber)::text = ANY ((ARRAY['AUTO_DEBET'::character varying, 'PELUNASAN_DIPERCEPAT'::character varying])::text[]))),
+    CONSTRAINT ck_auto_debet_alloc_sumber CHECK (((sumber)::text = ANY ((ARRAY['AUTO_DEBET'::character varying, 'PELUNASAN_DIPERCEPAT'::character varying, 'MANUAL_DEBET'::character varying])::text[]))),
     CONSTRAINT ck_auto_debet_alloc_urutan CHECK (((urutan_pemotongan)::text = ANY (ARRAY[('P-B-D'::character varying)::text, ('P-D-B'::character varying)::text, ('B-P-D'::character varying)::text, ('B-D-P'::character varying)::text, ('D-P-B'::character varying)::text, ('D-B-P'::character varying)::text])))
 );
 
@@ -791,6 +850,40 @@ CREATE TABLE public.contract_balances (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ck_contract_balances_mode CHECK (((mode_denda)::text = ANY (ARRAY[('SISA_PB'::character varying)::text, ('FULL_SAMPAI_SALAH_SATU_NOL'::character varying)::text, ('FULL_SAMPAI_KEDUANYA_NOL'::character varying)::text])))
 );
+
+
+--
+-- Name: contract_eod_snapshots; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.contract_eod_snapshots (
+    id bigint NOT NULL,
+    eod_run_id bigint NOT NULL,
+    business_date date NOT NULL,
+    loan_contract_id bigint NOT NULL,
+    baki_debet numeric(18,2) NOT NULL,
+    kol_saat_itu smallint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: contract_eod_snapshots_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.contract_eod_snapshots_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: contract_eod_snapshots_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.contract_eod_snapshots_id_seq OWNED BY public.contract_eod_snapshots.id;
 
 
 --
@@ -1180,6 +1273,18 @@ ALTER SEQUENCE public.installment_schedules_id_seq OWNED BY public.installment_s
 
 
 --
+-- Name: inventaris_nomor_seq; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.inventaris_nomor_seq (
+    id smallint DEFAULT 1 NOT NULL,
+    next_value bigint DEFAULT 1 NOT NULL,
+    CONSTRAINT ck_inventaris_nomor_seq_next CHECK ((next_value >= 1)),
+    CONSTRAINT ck_inventaris_nomor_seq_singleton CHECK ((id = 1))
+);
+
+
+--
 -- Name: journal_entries; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1538,6 +1643,21 @@ CREATE SEQUENCE public.master_kredit_jenis_biaya_id_seq
 --
 
 ALTER SEQUENCE public.master_kredit_jenis_biaya_id_seq OWNED BY public.master_kredit_jenis_biaya.id;
+
+
+--
+-- Name: master_pembukuan_globals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.master_pembukuan_globals (
+    id smallint NOT NULL,
+    inventaris_berwujud_coa_id bigint,
+    inventaris_tidak_berwujud_coa_id bigint,
+    bdd_coa_id bigint,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by bigint,
+    CONSTRAINT ck_master_pembukuan_globals_singleton CHECK ((id = 1))
+);
 
 
 --
@@ -1954,6 +2074,95 @@ CREATE TABLE public.system_business_date (
 
 
 --
+-- Name: transaksi_bdd; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.transaksi_bdd (
+    id bigint NOT NULL,
+    user_transaksi_id bigint NOT NULL,
+    keterangan character varying(1000) NOT NULL,
+    nominal numeric(18,2) NOT NULL,
+    jangka_waktu_bulan integer NOT NULL,
+    amor_mulai character varying(32) NOT NULL,
+    tanggal_set date NOT NULL,
+    status character varying(24) NOT NULL,
+    coa_pair1_debet_id bigint NOT NULL,
+    coa_pair1_kredit_id bigint NOT NULL,
+    coa_pair2_debet_id bigint NOT NULL,
+    coa_pair2_kredit_id bigint NOT NULL,
+    master_parent_coa_id bigint NOT NULL,
+    otorisasi_request_id bigint,
+    pair1_journal_entry_id bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_transaksi_bdd_amor_mulai CHECK (((amor_mulai)::text = ANY ((ARRAY['AKHIR_BULAN_INI'::character varying, 'AKHIR_BULAN_BERIKUTNYA'::character varying])::text[]))),
+    CONSTRAINT ck_transaksi_bdd_jangka CHECK (((jangka_waktu_bulan >= 1) AND (jangka_waktu_bulan <= 600))),
+    CONSTRAINT ck_transaksi_bdd_nominal CHECK ((nominal > (0)::numeric)),
+    CONSTRAINT ck_transaksi_bdd_pair2_kredit CHECK ((coa_pair2_kredit_id = coa_pair1_debet_id)),
+    CONSTRAINT ck_transaksi_bdd_status CHECK (((status)::text = ANY ((ARRAY['MENUNGGU_OTOR'::character varying, 'AKTIF'::character varying, 'DITOLAK'::character varying])::text[])))
+);
+
+
+--
+-- Name: transaksi_bdd_amor_lines; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.transaksi_bdd_amor_lines (
+    id bigint NOT NULL,
+    transaksi_bdd_id bigint NOT NULL,
+    no_bulan integer NOT NULL,
+    tgl_jatuh_tempo date NOT NULL,
+    nominal numeric(18,2) NOT NULL,
+    status character varying(16) DEFAULT 'PENDING'::character varying NOT NULL,
+    journal_entry_id bigint,
+    eod_run_id bigint,
+    posted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_trx_bdd_amor_no CHECK ((no_bulan >= 1)),
+    CONSTRAINT ck_trx_bdd_amor_nominal CHECK ((nominal > (0)::numeric)),
+    CONSTRAINT ck_trx_bdd_amor_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'POSTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: transaksi_bdd_amor_lines_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.transaksi_bdd_amor_lines_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: transaksi_bdd_amor_lines_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.transaksi_bdd_amor_lines_id_seq OWNED BY public.transaksi_bdd_amor_lines.id;
+
+
+--
+-- Name: transaksi_bdd_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.transaksi_bdd_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: transaksi_bdd_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.transaksi_bdd_id_seq OWNED BY public.transaksi_bdd.id;
+
+
+--
 -- Name: transaksi_deposit_reversals; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2188,6 +2397,98 @@ CREATE SEQUENCE public.transaksi_incomes_id_seq
 --
 
 ALTER SEQUENCE public.transaksi_incomes_id_seq OWNED BY public.transaksi_incomes.id;
+
+
+--
+-- Name: transaksi_inventaris; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.transaksi_inventaris (
+    id bigint NOT NULL,
+    nomor_inventaris character varying(16),
+    jenis character varying(24) NOT NULL,
+    user_transaksi_id bigint NOT NULL,
+    keterangan character varying(1000) NOT NULL,
+    nominal numeric(18,2) NOT NULL,
+    jangka_waktu_bulan integer NOT NULL,
+    amor_mulai character varying(32) NOT NULL,
+    tanggal_set date NOT NULL,
+    status character varying(24) NOT NULL,
+    coa_pair1_debet_id bigint NOT NULL,
+    coa_pair1_kredit_id bigint NOT NULL,
+    coa_pair2_debet_id bigint NOT NULL,
+    coa_pair2_kredit_id bigint NOT NULL,
+    master_parent_coa_id bigint NOT NULL,
+    otorisasi_request_id bigint,
+    pair1_journal_entry_id bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_transaksi_inventaris_amor_mulai CHECK (((amor_mulai)::text = ANY ((ARRAY['AKHIR_BULAN_INI'::character varying, 'AKHIR_BULAN_BERIKUTNYA'::character varying])::text[]))),
+    CONSTRAINT ck_transaksi_inventaris_jangka CHECK (((jangka_waktu_bulan >= 1) AND (jangka_waktu_bulan <= 600))),
+    CONSTRAINT ck_transaksi_inventaris_jenis CHECK (((jenis)::text = ANY ((ARRAY['BERWUJUD'::character varying, 'TIDAK_BERWUJUD'::character varying])::text[]))),
+    CONSTRAINT ck_transaksi_inventaris_nominal CHECK ((nominal > (0)::numeric)),
+    CONSTRAINT ck_transaksi_inventaris_pair2_kredit CHECK ((coa_pair2_kredit_id = coa_pair1_debet_id)),
+    CONSTRAINT ck_transaksi_inventaris_status CHECK (((status)::text = ANY ((ARRAY['MENUNGGU_OTOR'::character varying, 'AKTIF'::character varying, 'DITOLAK'::character varying])::text[])))
+);
+
+
+--
+-- Name: transaksi_inventaris_amor_lines; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.transaksi_inventaris_amor_lines (
+    id bigint NOT NULL,
+    transaksi_inventaris_id bigint NOT NULL,
+    no_bulan integer NOT NULL,
+    tgl_jatuh_tempo date NOT NULL,
+    nominal numeric(18,2) NOT NULL,
+    status character varying(16) DEFAULT 'PENDING'::character varying NOT NULL,
+    journal_entry_id bigint,
+    eod_run_id bigint,
+    posted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_trx_inv_amor_no CHECK ((no_bulan >= 1)),
+    CONSTRAINT ck_trx_inv_amor_nominal CHECK ((nominal > (0)::numeric)),
+    CONSTRAINT ck_trx_inv_amor_status CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'POSTED'::character varying])::text[])))
+);
+
+
+--
+-- Name: transaksi_inventaris_amor_lines_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.transaksi_inventaris_amor_lines_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: transaksi_inventaris_amor_lines_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.transaksi_inventaris_amor_lines_id_seq OWNED BY public.transaksi_inventaris_amor_lines.id;
+
+
+--
+-- Name: transaksi_inventaris_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.transaksi_inventaris_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: transaksi_inventaris_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.transaksi_inventaris_id_seq OWNED BY public.transaksi_inventaris.id;
 
 
 --
@@ -2528,7 +2829,9 @@ CREATE TABLE public.user_limits (
     limit_pendapatan numeric(18,2),
     limit_biaya numeric(18,2),
     limit_kas_kasanah numeric(18,2),
-    limit_ledger numeric(18,2)
+    limit_ledger numeric(18,2),
+    limit_inventaris numeric(18,2),
+    limit_bdd numeric(18,2)
 );
 
 
@@ -2682,6 +2985,13 @@ ALTER TABLE ONLY public.auto_debet_allocations ALTER COLUMN id SET DEFAULT nextv
 --
 
 ALTER TABLE ONLY public.chart_of_accounts ALTER COLUMN id SET DEFAULT nextval('public.chart_of_accounts_id_seq'::regclass);
+
+
+--
+-- Name: contract_eod_snapshots id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contract_eod_snapshots ALTER COLUMN id SET DEFAULT nextval('public.contract_eod_snapshots_id_seq'::regclass);
 
 
 --
@@ -2839,6 +3149,20 @@ ALTER TABLE ONLY public.security_audit_events ALTER COLUMN id SET DEFAULT nextva
 
 
 --
+-- Name: transaksi_bdd id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd ALTER COLUMN id SET DEFAULT nextval('public.transaksi_bdd_id_seq'::regclass);
+
+
+--
+-- Name: transaksi_bdd_amor_lines id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd_amor_lines ALTER COLUMN id SET DEFAULT nextval('public.transaksi_bdd_amor_lines_id_seq'::regclass);
+
+
+--
 -- Name: transaksi_deposit_reversals id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -2871,6 +3195,20 @@ ALTER TABLE ONLY public.transaksi_expenses ALTER COLUMN id SET DEFAULT nextval('
 --
 
 ALTER TABLE ONLY public.transaksi_incomes ALTER COLUMN id SET DEFAULT nextval('public.transaksi_incomes_id_seq'::regclass);
+
+
+--
+-- Name: transaksi_inventaris id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris ALTER COLUMN id SET DEFAULT nextval('public.transaksi_inventaris_id_seq'::regclass);
+
+
+--
+-- Name: transaksi_inventaris_amor_lines id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris_amor_lines ALTER COLUMN id SET DEFAULT nextval('public.transaksi_inventaris_amor_lines_id_seq'::regclass);
 
 
 --
@@ -3059,6 +3397,12 @@ schema_rincian_aba_tabungan	V73	2026-10-04 15:01:29.27259+00
 schema_rincian_aba_deposito	V74	2026-10-04 15:01:29.311467+00
 schema_rincian_aba_giro_and_demand_norek	V75	2026-10-04 15:01:29.327857+00
 schema_rincian_aba_deposito_perpanjangan	V76	2026-10-04 16:35:05.9942+00
+schema_manual_debet_angsuran_menu	1	2026-10-05 15:28:47.074704+00
+schema_admin_kredit_label_rename	1	2026-10-05 15:50:12.350712+00
+schema_master_pembukuan_inventaris_bdd	V82	2026-10-06 16:08:37.242683+00
+schema_transaksi_inventaris_bdd	V83	2026-10-06 16:08:37.276099+00
+schema_inventaris_nomor_seq	V84	2026-10-06 16:08:37.307134+00
+schema_laporan_inventaris_bdd_menus	V85	2026-10-06 17:00:09.306375+00
 \.
 
 
@@ -3069,6 +3413,23 @@ schema_rincian_aba_deposito_perpanjangan	V76	2026-10-04 16:35:05.9942+00
 COPY public.auto_debet_allocations (id, eod_run_id, business_date, loan_contract_id, installment_schedule_id, no_angsuran, kol_saat_itu, urutan_pemotongan, potong_pokok, potong_bunga, potong_denda, total_potong, saldo_titipan_sebelum, saldo_titipan_sesudah, status_baris_sebelum, status_baris_sesudah, created_at, sumber, keterangan) FROM stdin;
 1	33	2026-11-04	2	13	1	1	P-B-D	6611111.00	1586667.00	0.00	8197778.00	227450000.00	219252222.00	DUE	PAID	2026-10-04 17:03:48.827362+00	AUTO_DEBET	\N
 2	34	2026-11-05	1	1	1	1	P-B-D	10000000.00	1200000.00	112000.00	11312000.00	11312000.00	0.00	OVERDUE	PAID	2026-10-04 17:47:14.286269+00	AUTO_DEBET	\N
+3	41	2026-11-12	3	49	1	1	P-B-D	8333333.00	1166667.00	0.00	9500000.00	200000000.00	190500000.00	DUE	PAID	2026-10-04 18:04:39.098538+00	AUTO_DEBET	\N
+4	62	2026-12-03	1	2	2	1	P-B-D	1500000.00	0.00	0.00	1500000.00	1500000.00	0.00	DUE	PARTIAL	2026-10-05 15:36:25.795798+00	AUTO_DEBET	\N
+5	63	2026-12-04	2	14	2	1	P-B-D	6611111.00	1586667.00	0.00	8197778.00	219252222.00	211054444.00	DUE	PAID	2026-10-05 15:36:33.043262+00	AUTO_DEBET	\N
+6	66	2026-12-07	1	2	2	1	P-B-D	5000000.00	0.00	0.00	5000000.00	5000000.00	0.00	OVERDUE	PARTIAL	2026-10-05 15:41:24.821312+00	AUTO_DEBET	\N
+7	\N	2026-12-08	1	2	2	1	P-B-D	3500000.00	1200000.00	217500.00	4917500.00	4917500.00	0.00	OVERDUE	PAID	2026-10-05 15:59:27.055115+00	MANUAL_DEBET	Manual Debet angsuran ke-2
+8	71	2026-12-12	3	50	2	1	P-B-D	8333333.00	1166667.00	0.00	9500000.00	179082500.00	169582500.00	DUE	PAID	2026-10-05 16:19:22.271947+00	AUTO_DEBET	\N
+9	96	2027-01-04	2	15	3	1	P-B-D	6611111.00	1586667.00	0.00	8197778.00	211054444.00	202856666.00	DUE	PAID	2026-10-06 13:09:48.295487+00	AUTO_DEBET	\N
+10	\N	2027-01-06	1	3	3	1	P-B-D	10000000.00	1200000.00	168000.00	11368000.00	102380000.00	91012000.00	OVERDUE	PAID	2026-10-06 17:01:23.779675+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+11	\N	2027-01-06	1	4	4	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	91012000.00	79812000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782047+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+12	\N	2027-01-06	1	5	5	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	79812000.00	68612000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782108+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+13	\N	2027-01-06	1	6	6	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	68612000.00	57412000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782153+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+14	\N	2027-01-06	1	7	7	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	57412000.00	46212000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782196+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+15	\N	2027-01-06	1	8	8	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	46212000.00	35012000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782235+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+16	\N	2027-01-06	1	9	9	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	35012000.00	23812000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782273+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+17	\N	2027-01-06	1	10	10	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	23812000.00	12612000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782312+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+18	\N	2027-01-06	1	11	11	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	12612000.00	1412000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782374+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
+19	\N	2027-01-06	1	12	12	1	P-B-D	10000000.00	1200000.00	0.00	11200000.00	1412000.00	-9788000.00	BEFOREDUE	PAID	2026-10-06 17:01:23.782411+00	PELUNASAN_DIPERCEPAT	Pelunasan dipercepat kredit a/n DERMANTO (00001/000001)
 \.
 
 
@@ -3111,7 +3472,6 @@ COPY public.chart_of_accounts (id, kode, nama, keterangan, level, parent_id, is_
 3	300000	EKUITAS	Ekuitas pemilik	1	\N	t	f	f	2026-09-30 11:38:43.523664+00	2026-09-30 11:38:43.523664+00	t	f	f
 56	141000	PPKA	\N	3	55	f	f	f	2026-10-02 16:12:24.150847+00	2026-10-02 16:13:09.846805+00	t	f	f
 60	150000	ASET TETAP DAN INVENTARIS	\N	2	1	f	f	f	2026-10-02 16:13:35.843134+00	2026-10-02 16:13:35.843135+00	t	f	f
-61	151000	ASET TETAP DAN INVENTARIS	\N	3	60	f	f	f	2026-10-02 16:13:57.523982+00	2026-10-02 16:13:57.523982+00	t	f	f
 62	151100	TANAH DAN BANGUNAN	\N	4	61	f	f	f	2026-10-02 16:14:30.83271+00	2026-10-02 16:14:30.83271+00	t	f	f
 63	151101	TANAH DAN BANGUNAN	\N	5	62	f	f	f	2026-10-02 16:14:45.086231+00	2026-10-02 16:14:45.086231+00	t	f	f
 64	151102	AKUM TANAH DAN BANGUNAN (-)	\N	5	62	f	f	f	2026-10-02 16:15:19.801875+00	2026-10-02 16:15:19.801875+00	t	f	f
@@ -3124,9 +3484,7 @@ COPY public.chart_of_accounts (id, kode, nama, keterangan, level, parent_id, is_
 68	151202	AKUM KENDARAAN MOBIL (-)	\N	5	65	f	f	f	2026-10-02 16:18:05.065494+00	2026-10-02 16:18:51.327194+00	t	f	f
 71	151301	INVENTARIS	\N	5	66	f	f	f	2026-10-02 16:19:03.622386+00	2026-10-02 16:19:03.622386+00	t	f	f
 72	151302	AKUM INVENTARIS (-)	\N	5	66	f	f	f	2026-10-02 16:19:24.989393+00	2026-10-02 16:19:24.989393+00	t	f	f
-73	152000	INVENTARIS TIDAK BERWUJUD	\N	3	60	f	f	f	2026-10-02 16:20:06.212011+00	2026-10-02 16:20:06.212011+00	t	f	f
 74	152100	INVENTARIS TIDAK BERWUJUD	\N	4	73	f	f	f	2026-10-02 16:20:16.658945+00	2026-10-02 16:20:16.658945+00	t	f	f
-21	191000	BIAYA DIBAYAR DIMUKA	Header L3 uji Module 6.1	3	20	f	f	f	2026-09-30 11:38:44.375777+00	2026-10-02 16:22:22.948827+00	t	f	f
 22	191100	BIAYA DIBAYAR DIMUKA	Header L4 uji Module 6.1	4	21	f	f	f	2026-09-30 11:38:44.375777+00	2026-10-02 16:22:38.790163+00	t	f	f
 23	191101	BDD ASURANSI GEDUNG	Leaf L5 — pengganti 110901	5	22	f	f	t	2026-09-30 11:38:44.375777+00	2026-10-02 16:22:52.054922+00	t	f	f
 77	191102	BDD ASURANSI KENDARAAN	\N	5	22	f	f	f	2026-10-02 16:23:06.644521+00	2026-10-02 16:23:06.644521+00	t	f	f
@@ -3150,6 +3508,9 @@ COPY public.chart_of_accounts (id, kode, nama, keterangan, level, parent_id, is_
 49	121301	DEPOSITO BRI	\N	5	48	f	f	t	2026-10-02 05:37:02.791793+00	2026-10-04 15:14:18.070321+00	t	f	f
 47	121201	TABUNGAN CIMB	\N	5	46	f	f	t	2026-10-02 05:36:31.734357+00	2026-10-04 15:33:12.418217+00	t	f	f
 45	121103	GIRO MANDIRI	\N	5	18	f	f	t	2026-10-02 05:36:05.284909+00	2026-10-04 16:16:49.802113+00	t	f	f
+61	151000	ASET TETAP DAN INVENTARIS	\N	3	60	f	f	t	2026-10-02 16:13:57.523982+00	2026-10-06 16:33:12.727713+00	t	f	f
+73	152000	INVENTARIS TIDAK BERWUJUD	\N	3	60	f	f	t	2026-10-02 16:20:06.212011+00	2026-10-06 16:33:12.728347+00	t	f	f
+21	191000	BIAYA DIBAYAR DIMUKA	Header L3 uji Module 6.1	3	20	f	f	t	2026-09-30 11:38:44.375777+00	2026-10-06 16:33:43.675093+00	t	f	f
 75	152101	INVENTARIS TIDAK BERWUJUD	\N	5	74	f	f	f	2026-10-02 16:20:25.477771+00	2026-10-02 16:20:25.477771+00	t	f	f
 20	190000	ASET LAIN LAIN	Header L2 uji Module 6.1	2	1	f	f	f	2026-09-30 11:38:44.375777+00	2026-10-02 16:21:26.767551+00	t	f	f
 79	192100	PERSEDIAAN	\N	4	78	f	f	f	2026-10-02 16:23:41.119666+00	2026-10-02 16:23:41.119666+00	t	f	f
@@ -3200,7 +3561,6 @@ COPY public.chart_of_accounts (id, kode, nama, keterangan, level, parent_id, is_
 131	420000	PENDAPATAN NON OPERASIONAL	\N	2	4	f	f	f	2026-10-02 16:48:38.368837+00	2026-10-02 16:48:38.368837+00	t	f	f
 132	421000	PENDAPATAN NON OPERASIONAL	\N	3	131	f	f	f	2026-10-02 16:48:57.362568+00	2026-10-02 16:48:57.362568+00	t	f	f
 133	421100	PENDAPATAN NON OPERASIONAL	\N	4	132	f	f	f	2026-10-02 16:49:02.373987+00	2026-10-02 16:49:02.373988+00	t	f	f
-112	321101	LABA RUGI TAHUN LALU	\N	5	111	f	f	f	2026-10-02 16:39:08.727581+00	2026-10-03 10:31:23.452559+00	t	f	t
 136	412105	PENDAPATAN LAINNYA	\N	5	125	f	f	f	2026-10-02 16:52:07.345238+00	2026-10-02 16:52:07.345238+00	t	f	f
 137	421101	PENDAPATAN NON OPERASIONAL LAINNYA	\N	5	133	f	f	f	2026-10-02 16:54:49.945394+00	2026-10-02 16:54:49.945394+00	t	f	f
 138	520000	BEBAN NON OPERASIONAL	\N	2	5	f	f	f	2026-10-02 16:56:02.335261+00	2026-10-02 16:56:02.335261+00	t	f	f
@@ -3240,6 +3600,7 @@ COPY public.chart_of_accounts (id, kode, nama, keterangan, level, parent_id, is_
 149	513101	BEBAN PPKA	\N	5	148	f	f	t	2026-10-02 17:00:54.69168+00	2026-10-02 17:43:51.509407+00	t	f	f
 129	412104	PEMULIHAN PPKA	\N	5	125	f	f	t	2026-10-02 16:47:53.450135+00	2026-10-02 17:43:51.509568+00	t	f	f
 155	515101	BEBAN LISTRIK	\N	5	154	f	f	t	2026-10-02 17:04:54.212324+00	2026-10-04 12:21:38.621841+00	t	f	f
+112	321101	LABA RUGI TAHUN LALU	\N	5	111	f	f	t	2026-10-02 16:39:08.727581+00	2026-10-06 12:30:20.521091+00	t	f	t
 \.
 
 
@@ -3281,9 +3642,179 @@ COPY public.coa_warna_settings (root_kode, level, color_hex, updated_at) FROM st
 --
 
 COPY public.contract_balances (loan_contract_id, saldo_titipan, saldo_berjalan, thresh_denda_pct, mode_denda, created_at, updated_at) FROM stdin;
-3	200000000.00	200000000.00	0.5000	SISA_PB	2026-10-04 16:46:31.605049+00	2026-10-04 16:46:31.605049+00
-2	219252222.00	231388889.00	0.5000	SISA_PB	2026-10-04 15:44:21.402043+00	2026-10-04 17:03:48.82745+00
-1	0.00	110000000.00	0.5000	SISA_PB	2026-10-04 09:46:53.220983+00	2026-10-04 17:47:14.286332+00
+2	202856666.00	218166667.00	0.5000	SISA_PB	2026-10-04 15:44:21.402043+00	2026-10-06 13:09:48.359921+00
+3	67202500.00	183333334.00	0.5000	SISA_PB	2026-10-04 16:46:31.605049+00	2026-10-06 13:18:55.902001+00
+1	0.00	0.00	0.5000	SISA_PB	2026-10-04 09:46:53.220983+00	2026-10-06 17:01:23.797221+00
+\.
+
+
+--
+-- Data for Name: contract_eod_snapshots; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.contract_eod_snapshots (id, eod_run_id, business_date, loan_contract_id, baki_debet, kol_saat_itu, created_at) FROM stdin;
+1	42	2026-11-13	1	110000000.00	1	2026-10-05 15:35:08.860743+00
+2	42	2026-11-13	2	231388889.00	1	2026-10-05 15:35:08.862068+00
+3	42	2026-11-13	3	191666667.00	1	2026-10-05 15:35:08.863552+00
+4	43	2026-11-14	1	110000000.00	1	2026-10-05 15:35:09.004352+00
+5	43	2026-11-14	2	231388889.00	1	2026-10-05 15:35:09.00493+00
+6	43	2026-11-14	3	191666667.00	1	2026-10-05 15:35:09.005574+00
+7	44	2026-11-15	1	110000000.00	1	2026-10-05 15:35:09.078225+00
+8	44	2026-11-15	2	231388889.00	1	2026-10-05 15:35:09.078753+00
+9	44	2026-11-15	3	191666667.00	1	2026-10-05 15:35:09.07934+00
+10	45	2026-11-16	1	110000000.00	1	2026-10-05 15:35:11.085931+00
+11	45	2026-11-16	2	231388889.00	1	2026-10-05 15:35:11.087871+00
+12	45	2026-11-16	3	191666667.00	1	2026-10-05 15:35:11.090552+00
+13	46	2026-11-17	1	110000000.00	1	2026-10-05 15:35:13.382806+00
+14	46	2026-11-17	2	231388889.00	1	2026-10-05 15:35:13.385717+00
+15	46	2026-11-17	3	191666667.00	1	2026-10-05 15:35:13.388753+00
+16	47	2026-11-18	1	110000000.00	1	2026-10-05 15:35:15.835553+00
+17	47	2026-11-18	2	231388889.00	1	2026-10-05 15:35:15.837898+00
+18	47	2026-11-18	3	191666667.00	1	2026-10-05 15:35:15.840065+00
+19	48	2026-11-19	1	110000000.00	1	2026-10-05 15:35:18.222634+00
+20	48	2026-11-19	2	231388889.00	1	2026-10-05 15:35:18.224353+00
+21	48	2026-11-19	3	191666667.00	1	2026-10-05 15:35:18.226026+00
+22	49	2026-11-20	1	110000000.00	1	2026-10-05 15:35:20.177281+00
+23	49	2026-11-20	2	231388889.00	1	2026-10-05 15:35:20.179902+00
+24	49	2026-11-20	3	191666667.00	1	2026-10-05 15:35:20.182696+00
+25	50	2026-11-21	1	110000000.00	1	2026-10-05 15:35:20.36518+00
+26	50	2026-11-21	2	231388889.00	1	2026-10-05 15:35:20.366723+00
+27	50	2026-11-21	3	191666667.00	1	2026-10-05 15:35:20.36858+00
+28	51	2026-11-22	1	110000000.00	1	2026-10-05 15:35:20.526992+00
+29	51	2026-11-22	2	231388889.00	1	2026-10-05 15:35:20.529077+00
+30	51	2026-11-22	3	191666667.00	1	2026-10-05 15:35:20.530943+00
+31	52	2026-11-23	1	110000000.00	1	2026-10-05 15:35:23.186308+00
+32	52	2026-11-23	2	231388889.00	1	2026-10-05 15:35:23.18879+00
+33	52	2026-11-23	3	191666667.00	1	2026-10-05 15:35:23.190943+00
+34	53	2026-11-24	1	110000000.00	1	2026-10-05 15:35:25.287017+00
+35	53	2026-11-24	2	231388889.00	1	2026-10-05 15:35:25.290035+00
+36	53	2026-11-24	3	191666667.00	1	2026-10-05 15:35:25.292588+00
+37	54	2026-11-25	1	110000000.00	1	2026-10-05 15:35:27.65928+00
+38	54	2026-11-25	2	231388889.00	1	2026-10-05 15:35:27.662539+00
+39	54	2026-11-25	3	191666667.00	1	2026-10-05 15:35:27.672503+00
+40	55	2026-11-26	1	110000000.00	1	2026-10-05 15:35:53.935594+00
+41	55	2026-11-26	2	231388889.00	1	2026-10-05 15:35:53.937396+00
+42	55	2026-11-26	3	191666667.00	1	2026-10-05 15:35:53.939088+00
+43	56	2026-11-27	1	110000000.00	1	2026-10-05 15:35:56.11799+00
+44	56	2026-11-27	2	231388889.00	1	2026-10-05 15:35:56.120053+00
+45	56	2026-11-27	3	191666667.00	1	2026-10-05 15:35:56.121612+00
+46	57	2026-11-28	1	110000000.00	1	2026-10-05 15:35:56.312842+00
+47	57	2026-11-28	2	231388889.00	1	2026-10-05 15:35:56.314644+00
+48	57	2026-11-28	3	191666667.00	1	2026-10-05 15:35:56.316463+00
+49	58	2026-11-29	1	110000000.00	1	2026-10-05 15:35:56.488177+00
+50	58	2026-11-29	2	231388889.00	1	2026-10-05 15:35:56.489786+00
+51	58	2026-11-29	3	191666667.00	1	2026-10-05 15:35:56.491458+00
+52	59	2026-11-30	1	110000000.00	1	2026-10-05 15:35:59.526846+00
+53	59	2026-11-30	2	231388889.00	1	2026-10-05 15:35:59.528336+00
+54	59	2026-11-30	3	191666667.00	1	2026-10-05 15:35:59.530539+00
+55	60	2026-12-01	1	110000000.00	1	2026-10-05 15:36:03.480072+00
+56	60	2026-12-01	2	231388889.00	1	2026-10-05 15:36:03.481873+00
+57	60	2026-12-01	3	191666667.00	1	2026-10-05 15:36:03.483914+00
+58	61	2026-12-02	1	110000000.00	1	2026-10-05 15:36:05.718308+00
+59	61	2026-12-02	2	231388889.00	1	2026-10-05 15:36:05.719688+00
+60	61	2026-12-02	3	191666667.00	1	2026-10-05 15:36:05.72065+00
+61	62	2026-12-03	1	108500000.00	1	2026-10-05 15:36:25.991304+00
+62	62	2026-12-03	2	231388889.00	1	2026-10-05 15:36:25.992265+00
+63	62	2026-12-03	3	191666667.00	1	2026-10-05 15:36:25.993172+00
+64	63	2026-12-04	1	108500000.00	1	2026-10-05 15:36:33.194594+00
+65	63	2026-12-04	2	224777778.00	1	2026-10-05 15:36:33.196635+00
+66	63	2026-12-04	3	191666667.00	1	2026-10-05 15:36:33.211391+00
+67	64	2026-12-05	1	108500000.00	1	2026-10-05 15:36:33.388472+00
+68	64	2026-12-05	2	224777778.00	1	2026-10-05 15:36:33.389594+00
+69	64	2026-12-05	3	191666667.00	1	2026-10-05 15:36:33.390784+00
+70	65	2026-12-06	1	108500000.00	1	2026-10-05 15:36:33.537947+00
+71	65	2026-12-06	2	224777778.00	1	2026-10-05 15:36:33.539422+00
+72	65	2026-12-06	3	191666667.00	1	2026-10-05 15:36:33.54086+00
+73	66	2026-12-07	1	103500000.00	1	2026-10-05 15:41:24.976818+00
+74	66	2026-12-07	2	224777778.00	1	2026-10-05 15:41:24.979633+00
+75	66	2026-12-07	3	191666667.00	1	2026-10-05 15:41:24.982423+00
+76	67	2026-12-08	1	100000000.00	1	2026-10-05 16:19:12.069873+00
+77	67	2026-12-08	2	224777778.00	1	2026-10-05 16:19:12.07155+00
+78	67	2026-12-08	3	191666667.00	1	2026-10-05 16:19:12.081635+00
+79	68	2026-12-09	1	100000000.00	1	2026-10-05 16:19:14.699926+00
+80	68	2026-12-09	2	224777778.00	1	2026-10-05 16:19:14.701788+00
+81	68	2026-12-09	3	191666667.00	1	2026-10-05 16:19:14.703935+00
+82	69	2026-12-10	1	100000000.00	1	2026-10-05 16:19:19.742216+00
+83	69	2026-12-10	2	224777778.00	1	2026-10-05 16:19:19.74413+00
+84	69	2026-12-10	3	191666667.00	1	2026-10-05 16:19:19.74672+00
+85	70	2026-12-11	1	100000000.00	1	2026-10-05 16:19:22.116234+00
+86	70	2026-12-11	2	224777778.00	1	2026-10-05 16:19:22.117865+00
+87	70	2026-12-11	3	191666667.00	1	2026-10-05 16:19:22.119836+00
+88	71	2026-12-12	1	100000000.00	1	2026-10-05 16:19:22.391562+00
+89	71	2026-12-12	2	224777778.00	1	2026-10-05 16:19:22.394682+00
+90	71	2026-12-12	3	183333334.00	1	2026-10-05 16:19:22.396953+00
+91	72	2026-12-13	1	100000000.00	1	2026-10-05 16:19:22.559257+00
+92	72	2026-12-13	2	224777778.00	1	2026-10-05 16:19:22.561345+00
+93	72	2026-12-13	3	183333334.00	1	2026-10-05 16:19:22.563385+00
+94	73	2026-12-14	1	100000000.00	1	2026-10-05 16:19:24.289298+00
+95	73	2026-12-14	2	224777778.00	1	2026-10-05 16:19:24.290875+00
+96	73	2026-12-14	3	183333334.00	1	2026-10-05 16:19:24.292644+00
+97	74	2026-12-15	1	100000000.00	1	2026-10-05 16:19:27.687409+00
+98	74	2026-12-15	2	224777778.00	1	2026-10-05 16:19:27.688346+00
+99	74	2026-12-15	3	183333334.00	1	2026-10-05 16:19:27.689371+00
+139	88	2026-12-29	1	100000000.00	1	2026-10-05 16:20:34.285272+00
+140	88	2026-12-29	2	224777778.00	1	2026-10-05 16:20:34.28747+00
+141	88	2026-12-29	3	183333334.00	1	2026-10-05 16:20:34.28967+00
+142	89	2026-12-30	1	100000000.00	1	2026-10-05 16:20:44.842512+00
+143	89	2026-12-30	2	224777778.00	1	2026-10-05 16:20:44.844725+00
+144	89	2026-12-30	3	183333334.00	1	2026-10-05 16:20:44.850488+00
+100	75	2026-12-16	1	100000000.00	1	2026-10-05 16:19:29.978175+00
+101	75	2026-12-16	2	224777778.00	1	2026-10-05 16:19:29.97978+00
+102	75	2026-12-16	3	183333334.00	1	2026-10-05 16:19:29.981288+00
+115	80	2026-12-21	1	100000000.00	1	2026-10-05 16:19:40.149537+00
+116	80	2026-12-21	2	224777778.00	1	2026-10-05 16:19:40.151938+00
+117	80	2026-12-21	3	183333334.00	1	2026-10-05 16:19:40.154365+00
+124	83	2026-12-24	1	100000000.00	1	2026-10-05 16:20:15.170862+00
+125	83	2026-12-24	2	224777778.00	1	2026-10-05 16:20:15.174608+00
+126	83	2026-12-24	3	183333334.00	1	2026-10-05 16:20:15.176669+00
+103	76	2026-12-17	1	100000000.00	1	2026-10-05 16:19:31.857656+00
+104	76	2026-12-17	2	224777778.00	1	2026-10-05 16:19:31.85935+00
+105	76	2026-12-17	3	183333334.00	1	2026-10-05 16:19:31.861702+00
+118	81	2026-12-22	1	100000000.00	1	2026-10-05 16:20:02.612214+00
+119	81	2026-12-22	2	224777778.00	1	2026-10-05 16:20:02.614265+00
+120	81	2026-12-22	3	183333334.00	1	2026-10-05 16:20:02.616126+00
+136	87	2026-12-28	1	100000000.00	1	2026-10-05 16:20:22.986662+00
+137	87	2026-12-28	2	224777778.00	1	2026-10-05 16:20:22.988965+00
+138	87	2026-12-28	3	183333334.00	1	2026-10-05 16:20:22.991733+00
+106	77	2026-12-18	1	100000000.00	1	2026-10-05 16:19:36.31158+00
+107	77	2026-12-18	2	224777778.00	1	2026-10-05 16:19:36.313252+00
+108	77	2026-12-18	3	183333334.00	1	2026-10-05 16:19:36.315529+00
+109	78	2026-12-19	1	100000000.00	1	2026-10-05 16:19:36.487701+00
+110	78	2026-12-19	2	224777778.00	1	2026-10-05 16:19:36.488877+00
+111	78	2026-12-19	3	183333334.00	1	2026-10-05 16:19:36.490015+00
+112	79	2026-12-20	1	100000000.00	1	2026-10-05 16:19:36.641614+00
+113	79	2026-12-20	2	224777778.00	1	2026-10-05 16:19:36.642706+00
+114	79	2026-12-20	3	183333334.00	1	2026-10-05 16:19:36.644041+00
+121	82	2026-12-23	1	100000000.00	1	2026-10-05 16:20:09.653631+00
+122	82	2026-12-23	2	224777778.00	1	2026-10-05 16:20:09.655083+00
+123	82	2026-12-23	3	183333334.00	1	2026-10-05 16:20:09.656703+00
+127	84	2026-12-25	1	100000000.00	1	2026-10-05 16:20:17.789228+00
+128	84	2026-12-25	2	224777778.00	1	2026-10-05 16:20:17.791074+00
+129	84	2026-12-25	3	183333334.00	1	2026-10-05 16:20:17.792665+00
+130	85	2026-12-26	1	100000000.00	1	2026-10-05 16:20:17.934065+00
+131	85	2026-12-26	2	224777778.00	1	2026-10-05 16:20:17.93669+00
+132	85	2026-12-26	3	183333334.00	1	2026-10-05 16:20:17.938811+00
+133	86	2026-12-27	1	100000000.00	1	2026-10-05 16:20:18.107992+00
+134	86	2026-12-27	2	224777778.00	1	2026-10-05 16:20:18.108913+00
+135	86	2026-12-27	3	183333334.00	1	2026-10-05 16:20:18.110217+00
+151	92	2026-12-31	1	100000000.00	1	2026-10-06 12:57:57.595118+00
+152	92	2026-12-31	2	224777778.00	1	2026-10-06 12:57:57.597578+00
+153	92	2026-12-31	3	183333334.00	1	2026-10-06 12:57:57.599294+00
+154	93	2027-01-01	1	100000000.00	1	2026-10-06 13:09:46.325137+00
+155	93	2027-01-01	2	224777778.00	1	2026-10-06 13:09:46.329956+00
+156	93	2027-01-01	3	183333334.00	1	2026-10-06 13:09:46.334022+00
+157	94	2027-01-02	1	100000000.00	1	2026-10-06 13:09:46.56116+00
+158	94	2027-01-02	2	224777778.00	1	2026-10-06 13:09:46.562134+00
+159	94	2027-01-02	3	183333334.00	1	2026-10-06 13:09:46.563041+00
+160	95	2027-01-03	1	100000000.00	1	2026-10-06 13:09:46.685703+00
+161	95	2027-01-03	2	224777778.00	1	2026-10-06 13:09:46.686296+00
+162	95	2027-01-03	3	183333334.00	1	2026-10-06 13:09:46.68718+00
+163	96	2027-01-04	1	100000000.00	1	2026-10-06 13:09:48.446056+00
+164	96	2027-01-04	2	218166667.00	1	2026-10-06 13:09:48.447928+00
+165	96	2027-01-04	3	183333334.00	1	2026-10-06 13:09:48.449968+00
+166	97	2027-01-05	1	100000000.00	1	2026-10-06 13:09:50.624528+00
+167	97	2027-01-05	2	218166667.00	1	2026-10-06 13:09:50.626425+00
+168	97	2027-01-05	3	183333334.00	1	2026-10-06 13:09:50.628447+00
 \.
 
 
@@ -3334,6 +3865,13 @@ COPY public.debitur_kontak_darurat (id, debitur_id, nama, hubungan, nomor_hp, ur
 COPY public.eod_ppka_stub_journals (id, eod_run_id, business_date, loan_contract_id, kol_saat_itu, baki_debet, ppka_pct, sigma_taksasi, target_ppka, saldo_sebelum, delta, jenis, coa_debet_id, coa_kredit_id, created_at) FROM stdin;
 1	33	2026-11-04	2	1	231388889.00	1.0000	\N	2313889.00	2380000.00	-66111.00	PPKA_ADJUST	59	129	2026-10-04 17:03:48.899086+00
 2	34	2026-11-05	1	1	110000000.00	1.0000	\N	1100000.00	1200000.00	-100000.00	PPKA_ADJUST	59	129	2026-10-04 17:47:14.4054+00
+3	41	2026-11-12	3	1	191666667.00	1.0000	\N	1916667.00	2000000.00	-83333.00	PPKA_ADJUST	59	129	2026-10-04 18:04:39.211046+00
+4	62	2026-12-03	1	1	108500000.00	1.0000	\N	1085000.00	1100000.00	-15000.00	PPKA_ADJUST	59	129	2026-10-05 15:36:25.977156+00
+5	63	2026-12-04	2	1	224777778.00	1.0000	\N	2247778.00	2313889.00	-66111.00	PPKA_ADJUST	59	129	2026-10-05 15:36:33.160696+00
+6	66	2026-12-07	1	1	103500000.00	1.0000	\N	1035000.00	1085000.00	-50000.00	PPKA_ADJUST	59	129	2026-10-05 15:41:24.94267+00
+7	67	2026-12-08	1	1	100000000.00	1.0000	\N	1000000.00	1035000.00	-35000.00	PPKA_ADJUST	59	129	2026-10-05 16:19:12.026626+00
+8	71	2026-12-12	3	1	183333334.00	1.0000	\N	1833333.00	1916667.00	-83334.00	PPKA_ADJUST	59	129	2026-10-05 16:19:22.367478+00
+9	96	2027-01-04	2	1	218166667.00	1.0000	\N	2181667.00	2247778.00	-66111.00	PPKA_ADJUST	59	129	2026-10-06 13:09:48.414046+00
 \.
 
 
@@ -3382,6 +3920,61 @@ COPY public.eod_runs (id, business_date, status, started_at, finished_at, trigge
 38	2026-11-09	SUCCESS	2026-10-04 18:01:21.177874+00	2026-10-04 18:01:21.177875+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72;NERACA=OK;ADVANCE=OK;DAY=CLOSED
 39	2026-11-10	SUCCESS	2026-10-04 18:01:22.871687+00	2026-10-04 18:01:22.871688+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72;NERACA=OK;ADVANCE=OK;DAY=CLOSED
 40	2026-11-11	SUCCESS	2026-10-04 18:01:24.582887+00	2026-10-04 18:01:24.582888+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+41	2026-11-12	SUCCESS	2026-10-04 18:04:39.231532+00	2026-10-04 18:04:39.231534+00	5	\N	AUTO_DEBET=OK contracts=1 skipTitipan=1 allocs=1 total=9500000.00;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=1 absDelta=83333.00;SNAPSHOT=OK contracts=3 rows=72;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+42	2026-11-13	SUCCESS	2026-10-05 15:35:08.889502+00	2026-10-05 15:35:08.889506+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+43	2026-11-14	SUCCESS	2026-10-05 15:35:09.009041+00	2026-10-05 15:35:09.009042+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+44	2026-11-15	SUCCESS	2026-10-05 15:35:09.082388+00	2026-10-05 15:35:09.082388+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+45	2026-11-16	SUCCESS	2026-10-05 15:35:11.104187+00	2026-10-05 15:35:11.10419+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+46	2026-11-17	SUCCESS	2026-10-05 15:35:13.401743+00	2026-10-05 15:35:13.401745+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+47	2026-11-18	SUCCESS	2026-10-05 15:35:15.848765+00	2026-10-05 15:35:15.848767+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+48	2026-11-19	SUCCESS	2026-10-05 15:35:18.235811+00	2026-10-05 15:35:18.235814+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+49	2026-11-20	SUCCESS	2026-10-05 15:35:20.191851+00	2026-10-05 15:35:20.191853+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+50	2026-11-21	SUCCESS	2026-10-05 15:35:20.375664+00	2026-10-05 15:35:20.375666+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+51	2026-11-22	SUCCESS	2026-10-05 15:35:20.546811+00	2026-10-05 15:35:20.546813+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+52	2026-11-23	SUCCESS	2026-10-05 15:35:23.20256+00	2026-10-05 15:35:23.202562+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+53	2026-11-24	SUCCESS	2026-10-05 15:35:25.306882+00	2026-10-05 15:35:25.306885+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+54	2026-11-25	SUCCESS	2026-10-05 15:35:27.686136+00	2026-10-05 15:35:27.686138+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+55	2026-11-26	SUCCESS	2026-10-05 15:35:53.949062+00	2026-10-05 15:35:53.949064+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+56	2026-11-27	SUCCESS	2026-10-05 15:35:56.130829+00	2026-10-05 15:35:56.13083+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+57	2026-11-28	SUCCESS	2026-10-05 15:35:56.326692+00	2026-10-05 15:35:56.326695+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+58	2026-11-29	SUCCESS	2026-10-05 15:35:56.501554+00	2026-10-05 15:35:56.501556+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+59	2026-11-30	SUCCESS	2026-10-05 15:35:59.544942+00	2026-10-05 15:35:59.544945+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+60	2026-12-01	SUCCESS	2026-10-05 15:36:03.495876+00	2026-10-05 15:36:03.495878+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+61	2026-12-02	SUCCESS	2026-10-05 15:36:05.730854+00	2026-10-05 15:36:05.730856+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=0 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+62	2026-12-03	SUCCESS	2026-10-05 15:36:25.997502+00	2026-10-05 15:36:25.997503+00	5	\N	AUTO_DEBET=OK contracts=1 skipTitipan=0 allocs=1 total=1500000.00;AMORTISASI=OK contracts=1 jto=2 stopAmor=0 total=125000;TUNGGAK_DENDA=OK rows=1 accrued=1 denda=48500;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=1 absDelta=15000.00;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+63	2026-12-04	SUCCESS	2026-10-05 15:36:33.222578+00	2026-10-05 15:36:33.22258+00	5	\N	AUTO_DEBET=OK contracts=1 skipTitipan=1 allocs=1 total=8197778.00;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=1 accrued=1 denda=48500;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=1 absDelta=66111.00;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+64	2026-12-05	SUCCESS	2026-10-05 15:36:33.398652+00	2026-10-05 15:36:33.398655+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=1 accrued=1 denda=48500;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+65	2026-12-06	SUCCESS	2026-10-05 15:36:33.553566+00	2026-10-05 15:36:33.553567+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=1 accrued=1 denda=48500;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+66	2026-12-07	SUCCESS	2026-10-05 15:41:24.992724+00	2026-10-05 15:41:24.992726+00	5	\N	AUTO_DEBET=OK contracts=1 skipTitipan=0 allocs=1 total=5000000.00;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=1 accrued=1 denda=23500;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=1 absDelta=50000.00;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+67	2026-12-08	SUCCESS	2026-10-05 16:19:12.094445+00	2026-10-05 16:19:12.09445+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=1 absDelta=35000.00;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+68	2026-12-09	SUCCESS	2026-10-05 16:19:14.716375+00	2026-10-05 16:19:14.716376+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+69	2026-12-10	SUCCESS	2026-10-05 16:19:19.756573+00	2026-10-05 16:19:19.756574+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+70	2026-12-11	SUCCESS	2026-10-05 16:19:22.128919+00	2026-10-05 16:19:22.12892+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+71	2026-12-12	SUCCESS	2026-10-05 16:19:22.408276+00	2026-10-05 16:19:22.408277+00	5	\N	AUTO_DEBET=OK contracts=1 skipTitipan=1 allocs=1 total=9500000.00;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=1 absDelta=83334.00;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+72	2026-12-13	SUCCESS	2026-10-05 16:19:22.577293+00	2026-10-05 16:19:22.577294+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+73	2026-12-14	SUCCESS	2026-10-05 16:19:24.303574+00	2026-10-05 16:19:24.303575+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+74	2026-12-15	SUCCESS	2026-10-05 16:19:27.697112+00	2026-10-05 16:19:27.697114+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+88	2026-12-29	SUCCESS	2026-10-05 16:20:34.296797+00	2026-10-05 16:20:34.296798+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+89	2026-12-30	SUCCESS	2026-10-05 16:20:44.863248+00	2026-10-05 16:20:44.86325+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+75	2026-12-16	SUCCESS	2026-10-05 16:19:29.988785+00	2026-10-05 16:19:29.988786+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+80	2026-12-21	SUCCESS	2026-10-05 16:19:40.165771+00	2026-10-05 16:19:40.165772+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+83	2026-12-24	SUCCESS	2026-10-05 16:20:15.184979+00	2026-10-05 16:20:15.184981+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+76	2026-12-17	SUCCESS	2026-10-05 16:19:31.871338+00	2026-10-05 16:19:31.871339+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+81	2026-12-22	SUCCESS	2026-10-05 16:20:02.626212+00	2026-10-05 16:20:02.626213+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+87	2026-12-28	SUCCESS	2026-10-05 16:20:23.000299+00	2026-10-05 16:20:23.0003+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+77	2026-12-18	SUCCESS	2026-10-05 16:19:36.326479+00	2026-10-05 16:19:36.32648+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+78	2026-12-19	SUCCESS	2026-10-05 16:19:36.497127+00	2026-10-05 16:19:36.497128+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+79	2026-12-20	SUCCESS	2026-10-05 16:19:36.651008+00	2026-10-05 16:19:36.651009+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+82	2026-12-23	SUCCESS	2026-10-05 16:20:09.665945+00	2026-10-05 16:20:09.665946+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+84	2026-12-25	SUCCESS	2026-10-05 16:20:17.800123+00	2026-10-05 16:20:17.800124+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+85	2026-12-26	SUCCESS	2026-10-05 16:20:17.946328+00	2026-10-05 16:20:17.946329+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+86	2026-12-27	SUCCESS	2026-10-05 16:20:18.117031+00	2026-10-05 16:20:18.117033+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+92	2026-12-31	SUCCESS	2026-10-06 12:57:57.611709+00	2026-10-06 12:57:57.611712+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+93	2027-01-01	SUCCESS	2026-10-06 13:09:46.350406+00	2026-10-06 13:09:46.350407+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+94	2027-01-02	SUCCESS	2026-10-06 13:09:46.567868+00	2026-10-06 13:09:46.567869+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=0 accrued=0 denda=0;UPDATE_KOL=OK contracts=0 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+95	2027-01-03	SUCCESS	2026-10-06 13:09:46.690871+00	2026-10-06 13:09:46.690872+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=1 jto=2 stopAmor=0 total=125000;TUNGGAK_DENDA=OK rows=1 accrued=0 denda=0;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+96	2027-01-04	SUCCESS	2026-10-06 13:09:48.45859+00	2026-10-06 13:09:48.458592+00	5	\N	AUTO_DEBET=OK contracts=1 skipTitipan=1 allocs=1 total=8197778.00;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=1 accrued=1 denda=112000;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=1 absDelta=66111.00;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
+97	2027-01-05	SUCCESS	2026-10-06 13:09:50.635297+00	2026-10-06 13:09:50.635298+00	5	\N	AUTO_DEBET=OK contracts=0 skipTitipan=1 allocs=0 total=0;AMORTISASI=OK contracts=0 jto=0 stopAmor=0 total=0;TUNGGAK_DENDA=OK rows=1 accrued=1 denda=56000;UPDATE_KOL=OK contracts=1 kolChanged=0;PPKA=OK contracts=3 journals=0 absDelta=0;SNAPSHOT=OK contracts=3 rows=72 contractSnaps=3;NERACA=OK;ADVANCE=OK;DAY=CLOSED
 \.
 
 
@@ -3467,6 +4060,14 @@ COPY public.flyway_schema_history (installed_rank, version, description, type, s
 76	76	rincian aba deposito perpanjangan	SQL	V76__rincian_aba_deposito_perpanjangan.sql	52150004	motokredit	2026-10-04 23:35:05.985814	18	t
 23	23	auto debet sisa and allocations	SQL	V23__auto_debet_sisa_and_allocations.sql	-1835625159	motokredit	2026-09-30 18:38:44.212734	27	t
 77	77	auto debet alloc sumber nullable eod	SQL	V77__auto_debet_alloc_sumber_nullable_eod.sql	-1862248799	motokredit	2026-10-05 00:51:29.318521	15	t
+78	78	contract eod snapshots	SQL	V78__contract_eod_snapshots.sql	-1266790986	motokredit	2026-10-05 22:28:47.01749	30	t
+79	79	auto debet alloc sumber manual debet	SQL	V79__auto_debet_alloc_sumber_manual_debet.sql	-278217570	motokredit	2026-10-05 22:28:47.061227	4	t
+80	80	manual debet angsuran menu	SQL	V80__manual_debet_angsuran_menu.sql	-324979006	motokredit	2026-10-05 22:28:47.071875	4	t
+81	81	admin kredit label rename	SQL	V81__admin_kredit_label_rename.sql	132931329	motokredit	2026-10-05 22:50:12.335344	23	t
+82	82	master pembukuan inventaris bdd	SQL	V82__master_pembukuan_inventaris_bdd.sql	1451307905	motokredit	2026-10-06 23:08:37.235049	24	t
+83	83	transaksi inventaris bdd	SQL	V83__transaksi_inventaris_bdd.sql	-591756748	motokredit	2026-10-06 23:08:37.271279	24	t
+84	84	inventaris nomor seq	SQL	V84__inventaris_nomor_seq.sql	-1324314977	motokredit	2026-10-06 23:08:37.304199	3	t
+85	85	laporan inventaris bdd menus	SQL	V85__laporan_inventaris_bdd_menus.sql	2093865982	motokredit	2026-10-07 00:00:09.298382	16	t
 \.
 
 
@@ -3475,31 +4076,33 @@ COPY public.flyway_schema_history (installed_rank, version, description, type, s
 --
 
 COPY public.gl_balances (coa_id, saldo_debet, saldo_kredit, updated_at) FROM stdin;
-104	3000000000.00	0.00	2026-10-03 10:02:00.052449+00
-101	0.00	5000000000.00	2026-10-03 10:02:00.054689+00
-38	312312000.00	312312000.00	2026-10-04 17:46:24.261837+00
-15	191862000.00	50000000.00	2026-10-04 17:46:24.261759+00
-59	166111.00	5580000.00	2026-10-04 17:47:14.418739+00
-129	0.00	166111.00	2026-10-04 17:47:14.419271+00
-42	558000000.00	16611111.00	2026-10-04 17:56:06.851131+00
-31	0.00	2786667.00	2026-10-04 17:56:06.851131+00
-27	150059778.00	569312000.00	2026-10-04 17:56:06.851131+00
-126	0.00	112000.00	2026-10-04 17:56:06.851131+00
-155	1200000.00	0.00	2026-10-04 12:21:38.620201+00
-47	18800000.00	0.00	2026-10-04 15:33:12.417094+00
-121	0.00	10000000.00	2026-10-04 15:44:21.445756+00
-97	0.00	1500000.00	2026-10-04 15:44:21.455262+00
-91	0.00	550000.00	2026-10-04 15:44:21.463229+00
-92	0.00	450000.00	2026-10-04 15:44:21.470116+00
-80	102000000.00	101100000.00	2026-10-04 15:44:21.476789+00
-19	2240000000.00	2010000000.00	2026-10-04 16:21:08.473034+00
-149	5580000.00	0.00	2026-10-04 16:46:31.63052+00
-120	0.00	83333.00	2026-10-04 17:02:12.83296+00
-51	83333.00	1000000.00	2026-10-04 17:02:12.83175+00
-158	1041667.00	0.00	2026-10-04 17:02:12.85552+00
-53	500000.00	41667.00	2026-10-04 17:02:12.856202+00
-49	700000000.00	0.00	2026-10-04 17:31:37.276598+00
-45	1230000000.00	430000000.00	2026-10-04 17:31:37.277952+00
+112	0.00	11038389.00	2026-10-06 12:59:59.368489+00
+121	10000000.00	10000000.00	2026-10-06 12:59:59.353658+00
+155	1200000.00	1200000.00	2026-10-06 12:59:59.360691+00
+149	5580000.00	5580000.00	2026-10-06 12:59:59.365895+00
+49	700000000.00	200000000.00	2026-10-06 16:22:04.88118+00
+19	2441000000.00	2240000000.00	2026-10-06 16:22:04.880537+00
+127	0.00	1012000.00	2026-10-06 17:01:23.920721+00
+59	1565000.00	5580000.00	2026-10-06 17:01:23.810512+00
+129	498889.00	1565000.00	2026-10-06 17:01:23.811098+00
+51	1000000.00	1000000.00	2026-10-06 17:01:23.861796+00
+120	166666.00	1000000.00	2026-10-06 17:01:23.862741+00
+158	1500000.00	1083334.00	2026-10-06 17:01:23.884135+00
+53	500000.00	500000.00	2026-10-06 17:01:23.884912+00
+27	413050334.00	683109500.00	2026-10-06 17:01:23.941918+00
+42	558000000.00	156499999.00	2026-10-06 17:01:23.902228+00
+31	7906668.00	10693335.00	2026-10-06 17:01:23.912151+00
+126	329500.00	497500.00	2026-10-06 17:01:23.942541+00
+80	102000000.00	101100000.00	2026-10-06 12:33:18.331621+00
+45	1230000000.00	430000000.00	2026-10-06 12:33:18.331621+00
+38	542312000.00	542312000.00	2026-10-06 12:33:18.331621+00
+15	420862000.00	50000000.00	2026-10-06 12:33:18.331621+00
+92	0.00	450000.00	2026-10-06 12:33:18.331621+00
+101	0.00	5000000000.00	2026-10-06 12:33:18.331621+00
+47	18800000.00	0.00	2026-10-06 12:33:18.331621+00
+97	0.00	1500000.00	2026-10-06 12:33:18.331621+00
+104	3000000000.00	0.00	2026-10-06 12:33:18.331621+00
+91	0.00	550000.00	2026-10-06 12:33:18.331621+00
 \.
 
 
@@ -5677,6 +6280,51 @@ COPY public.installment_eod_snapshots (id, eod_run_id, business_date, loan_contr
 2158	33	2026-11-04	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 17:03:48.953497+00
 2159	33	2026-11-04	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 17:03:48.953499+00
 2160	33	2026-11-04	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 17:03:48.953501+00
+3673	55	2026-11-26	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:53.93737+00
+3674	55	2026-11-26	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937382+00
+3675	55	2026-11-26	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937383+00
+3676	55	2026-11-26	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937384+00
+3677	55	2026-11-26	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937385+00
+3678	55	2026-11-26	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937389+00
+3679	55	2026-11-26	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.93739+00
+3680	55	2026-11-26	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937391+00
+3681	55	2026-11-26	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937391+00
+3682	55	2026-11-26	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937392+00
+3683	55	2026-11-26	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937393+00
+3684	55	2026-11-26	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.937394+00
+3685	55	2026-11-26	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:53.939042+00
+3686	55	2026-11-26	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939051+00
+3687	55	2026-11-26	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939053+00
+3688	55	2026-11-26	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939053+00
+3689	55	2026-11-26	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939055+00
+3690	55	2026-11-26	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939055+00
+3691	55	2026-11-26	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939056+00
+3692	55	2026-11-26	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939057+00
+3693	55	2026-11-26	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939058+00
+3694	55	2026-11-26	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939058+00
+3695	55	2026-11-26	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939059+00
+3696	55	2026-11-26	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.93906+00
+3697	55	2026-11-26	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939061+00
+3698	55	2026-11-26	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939061+00
+3699	55	2026-11-26	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939062+00
+3700	55	2026-11-26	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939063+00
+3701	55	2026-11-26	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939064+00
+3702	55	2026-11-26	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939064+00
+3703	55	2026-11-26	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939065+00
+3704	55	2026-11-26	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939066+00
+3705	55	2026-11-26	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939067+00
+3706	55	2026-11-26	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939067+00
+3707	55	2026-11-26	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939068+00
+3708	55	2026-11-26	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939069+00
+3709	55	2026-11-26	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.93907+00
+3710	55	2026-11-26	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.93907+00
+3711	55	2026-11-26	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939071+00
+3712	55	2026-11-26	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939072+00
+3713	55	2026-11-26	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939072+00
+3714	55	2026-11-26	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939073+00
+3715	55	2026-11-26	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939074+00
+3716	55	2026-11-26	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939075+00
+3717	55	2026-11-26	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939075+00
 2162	34	2026-11-05	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 17:47:14.446002+00
 2163	34	2026-11-05	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 17:47:14.446003+00
 2164	34	2026-11-05	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 17:47:14.446004+00
@@ -5848,6 +6496,7 @@ COPY public.installment_eod_snapshots (id, eod_run_id, business_date, loan_contr
 2330	36	2026-11-07	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.012979+00
 2331	36	2026-11-07	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.012979+00
 2332	36	2026-11-07	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.01298+00
+2674	41	2026-11-12	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225844+00
 2333	36	2026-11-07	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.012981+00
 2334	36	2026-11-07	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.012981+00
 2335	36	2026-11-07	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.012982+00
@@ -5905,6 +6554,7 @@ COPY public.installment_eod_snapshots (id, eod_run_id, business_date, loan_contr
 2387	37	2026-11-08	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.104905+00
 2388	37	2026-11-08	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.104905+00
 2389	37	2026-11-08	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-04 18:01:17.105639+00
+2675	41	2026-11-12	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225844+00
 2390	37	2026-11-08	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.105641+00
 2391	37	2026-11-08	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.105642+00
 2392	37	2026-11-08	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:17.105642+00
@@ -6132,6 +6782,7 @@ COPY public.installment_eod_snapshots (id, eod_run_id, business_date, loan_contr
 2614	40	2026-11-11	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.566936+00
 2615	40	2026-11-11	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.566937+00
 2616	40	2026-11-11	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.566937+00
+2676	41	2026-11-12	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225845+00
 2617	40	2026-11-11	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.566938+00
 2618	40	2026-11-11	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.566939+00
 2619	40	2026-11-11	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.566939+00
@@ -6180,6 +6831,3918 @@ COPY public.installment_eod_snapshots (id, eod_run_id, business_date, loan_contr
 2662	40	2026-11-11	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.571999+00
 2663	40	2026-11-11	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.571999+00
 2664	40	2026-11-11	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:01:24.572+00
+2665	41	2026-11-12	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-04 18:04:39.225823+00
+2666	41	2026-11-12	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225839+00
+2667	41	2026-11-12	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22584+00
+2668	41	2026-11-12	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22584+00
+2669	41	2026-11-12	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225841+00
+2670	41	2026-11-12	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225842+00
+2671	41	2026-11-12	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225842+00
+2672	41	2026-11-12	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225843+00
+2673	41	2026-11-12	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.225843+00
+2677	41	2026-11-12	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-04 18:04:39.227046+00
+2678	41	2026-11-12	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227047+00
+2679	41	2026-11-12	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227048+00
+2680	41	2026-11-12	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227048+00
+2681	41	2026-11-12	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227049+00
+2682	41	2026-11-12	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22705+00
+2683	41	2026-11-12	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22705+00
+2684	41	2026-11-12	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227051+00
+2685	41	2026-11-12	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227051+00
+2686	41	2026-11-12	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227052+00
+2687	41	2026-11-12	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227052+00
+2688	41	2026-11-12	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227053+00
+2689	41	2026-11-12	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227054+00
+2690	41	2026-11-12	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227054+00
+2691	41	2026-11-12	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227055+00
+2692	41	2026-11-12	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227055+00
+2693	41	2026-11-12	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227056+00
+2694	41	2026-11-12	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227056+00
+2695	41	2026-11-12	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227057+00
+2696	41	2026-11-12	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227058+00
+2697	41	2026-11-12	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227058+00
+2698	41	2026-11-12	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227059+00
+2699	41	2026-11-12	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227059+00
+2700	41	2026-11-12	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22706+00
+2701	41	2026-11-12	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22706+00
+2702	41	2026-11-12	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227061+00
+2703	41	2026-11-12	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227061+00
+2704	41	2026-11-12	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227062+00
+2705	41	2026-11-12	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227062+00
+2706	41	2026-11-12	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227064+00
+2707	41	2026-11-12	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227065+00
+2708	41	2026-11-12	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227066+00
+2709	41	2026-11-12	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227066+00
+2710	41	2026-11-12	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227067+00
+2711	41	2026-11-12	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227067+00
+2712	41	2026-11-12	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227068+00
+2713	41	2026-11-12	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-04 18:04:39.227911+00
+2714	41	2026-11-12	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227913+00
+2715	41	2026-11-12	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227914+00
+2716	41	2026-11-12	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227914+00
+2717	41	2026-11-12	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227915+00
+2718	41	2026-11-12	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227915+00
+2719	41	2026-11-12	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227916+00
+2720	41	2026-11-12	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227916+00
+2721	41	2026-11-12	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227917+00
+2722	41	2026-11-12	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227918+00
+2723	41	2026-11-12	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227918+00
+2724	41	2026-11-12	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227919+00
+2725	41	2026-11-12	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227919+00
+2726	41	2026-11-12	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22792+00
+2727	41	2026-11-12	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.22792+00
+2728	41	2026-11-12	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227921+00
+2729	41	2026-11-12	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227921+00
+2730	41	2026-11-12	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227922+00
+2731	41	2026-11-12	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227923+00
+2732	41	2026-11-12	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227923+00
+2733	41	2026-11-12	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227924+00
+2734	41	2026-11-12	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227924+00
+2735	41	2026-11-12	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227925+00
+2736	41	2026-11-12	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-04 18:04:39.227925+00
+2737	42	2026-11-13	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:08.862+00
+2738	42	2026-11-13	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862056+00
+2739	42	2026-11-13	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862058+00
+2740	42	2026-11-13	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862059+00
+2741	42	2026-11-13	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.86206+00
+2742	42	2026-11-13	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862061+00
+2743	42	2026-11-13	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862062+00
+2744	42	2026-11-13	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862063+00
+2745	42	2026-11-13	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862064+00
+2746	42	2026-11-13	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862065+00
+2747	42	2026-11-13	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862066+00
+2748	42	2026-11-13	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.862067+00
+2749	42	2026-11-13	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:08.86351+00
+2750	42	2026-11-13	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863514+00
+2751	42	2026-11-13	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863515+00
+2752	42	2026-11-13	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863516+00
+2753	42	2026-11-13	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863517+00
+2754	42	2026-11-13	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863518+00
+2755	42	2026-11-13	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863519+00
+2756	42	2026-11-13	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.86352+00
+2757	42	2026-11-13	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863521+00
+2758	42	2026-11-13	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863522+00
+2759	42	2026-11-13	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863523+00
+2760	42	2026-11-13	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863524+00
+2761	42	2026-11-13	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863525+00
+2762	42	2026-11-13	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863526+00
+2763	42	2026-11-13	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863527+00
+2764	42	2026-11-13	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863528+00
+2765	42	2026-11-13	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863529+00
+2766	42	2026-11-13	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.86353+00
+2767	42	2026-11-13	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863534+00
+2768	42	2026-11-13	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863535+00
+2769	42	2026-11-13	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863536+00
+2770	42	2026-11-13	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863537+00
+2771	42	2026-11-13	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863538+00
+2772	42	2026-11-13	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863539+00
+2773	42	2026-11-13	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.86354+00
+2774	42	2026-11-13	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863541+00
+2775	42	2026-11-13	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863542+00
+2776	42	2026-11-13	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863543+00
+2777	42	2026-11-13	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863544+00
+2778	42	2026-11-13	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863545+00
+2779	42	2026-11-13	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863546+00
+2780	42	2026-11-13	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863547+00
+2781	42	2026-11-13	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863548+00
+2782	42	2026-11-13	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863549+00
+2783	42	2026-11-13	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.86355+00
+2784	42	2026-11-13	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.863551+00
+2785	42	2026-11-13	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:08.864973+00
+2786	42	2026-11-13	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864976+00
+2787	42	2026-11-13	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864978+00
+2788	42	2026-11-13	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864979+00
+2789	42	2026-11-13	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.86498+00
+2790	42	2026-11-13	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864981+00
+2791	42	2026-11-13	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864982+00
+2792	42	2026-11-13	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864983+00
+2793	42	2026-11-13	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864987+00
+2794	42	2026-11-13	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864988+00
+2795	42	2026-11-13	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864989+00
+2796	42	2026-11-13	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.86499+00
+2797	42	2026-11-13	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864991+00
+2798	42	2026-11-13	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864992+00
+2799	42	2026-11-13	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864993+00
+2800	42	2026-11-13	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864994+00
+2801	42	2026-11-13	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864995+00
+2802	42	2026-11-13	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864996+00
+2803	42	2026-11-13	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864997+00
+2804	42	2026-11-13	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864998+00
+2805	42	2026-11-13	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.864999+00
+2806	42	2026-11-13	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.865+00
+2807	42	2026-11-13	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.865002+00
+2808	42	2026-11-13	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:08.865003+00
+2809	43	2026-11-14	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:09.004921+00
+2810	43	2026-11-14	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004924+00
+2811	43	2026-11-14	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004924+00
+2812	43	2026-11-14	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004925+00
+2813	43	2026-11-14	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004926+00
+2814	43	2026-11-14	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004926+00
+2815	43	2026-11-14	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004927+00
+2816	43	2026-11-14	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004927+00
+2817	43	2026-11-14	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004928+00
+2818	43	2026-11-14	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004928+00
+2819	43	2026-11-14	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004929+00
+2820	43	2026-11-14	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.004929+00
+2821	43	2026-11-14	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:09.005549+00
+2822	43	2026-11-14	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.00555+00
+2823	43	2026-11-14	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005551+00
+2824	43	2026-11-14	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005552+00
+2825	43	2026-11-14	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005552+00
+2826	43	2026-11-14	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005553+00
+2827	43	2026-11-14	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005554+00
+2828	43	2026-11-14	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005554+00
+2829	43	2026-11-14	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005555+00
+2830	43	2026-11-14	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005555+00
+2831	43	2026-11-14	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005556+00
+2832	43	2026-11-14	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005556+00
+2833	43	2026-11-14	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005557+00
+2834	43	2026-11-14	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005558+00
+2835	43	2026-11-14	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005558+00
+2836	43	2026-11-14	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005559+00
+2837	43	2026-11-14	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005559+00
+2838	43	2026-11-14	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.00556+00
+2839	43	2026-11-14	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005561+00
+2840	43	2026-11-14	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005561+00
+2841	43	2026-11-14	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005562+00
+2842	43	2026-11-14	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005566+00
+2843	43	2026-11-14	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005566+00
+2844	43	2026-11-14	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005567+00
+2845	43	2026-11-14	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005567+00
+2846	43	2026-11-14	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005568+00
+2847	43	2026-11-14	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005569+00
+2848	43	2026-11-14	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005569+00
+2849	43	2026-11-14	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.00557+00
+2850	43	2026-11-14	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.00557+00
+2851	43	2026-11-14	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005571+00
+2852	43	2026-11-14	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005571+00
+2853	43	2026-11-14	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005572+00
+2854	43	2026-11-14	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005572+00
+2855	43	2026-11-14	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005573+00
+2856	43	2026-11-14	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.005573+00
+2857	43	2026-11-14	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:09.006166+00
+2858	43	2026-11-14	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006167+00
+2859	43	2026-11-14	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006168+00
+2860	43	2026-11-14	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006169+00
+2861	43	2026-11-14	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006169+00
+2862	43	2026-11-14	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.00617+00
+2863	43	2026-11-14	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006171+00
+2864	43	2026-11-14	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006171+00
+2865	43	2026-11-14	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006229+00
+2866	43	2026-11-14	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.00623+00
+2867	43	2026-11-14	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006232+00
+2868	43	2026-11-14	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006233+00
+2869	43	2026-11-14	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006233+00
+2870	43	2026-11-14	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006234+00
+2871	43	2026-11-14	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006234+00
+2872	43	2026-11-14	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006235+00
+2873	43	2026-11-14	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006235+00
+2874	43	2026-11-14	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006236+00
+2875	43	2026-11-14	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006236+00
+2876	43	2026-11-14	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006237+00
+2877	43	2026-11-14	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006237+00
+2878	43	2026-11-14	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006238+00
+2879	43	2026-11-14	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006238+00
+2880	43	2026-11-14	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.006239+00
+2881	44	2026-11-15	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:09.078743+00
+2882	44	2026-11-15	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078748+00
+2883	44	2026-11-15	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078748+00
+2884	44	2026-11-15	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078749+00
+2885	44	2026-11-15	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078749+00
+2886	44	2026-11-15	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078749+00
+2887	44	2026-11-15	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.07875+00
+2888	44	2026-11-15	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.07875+00
+2889	44	2026-11-15	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078751+00
+2890	44	2026-11-15	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078751+00
+2891	44	2026-11-15	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078752+00
+2892	44	2026-11-15	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.078752+00
+2893	44	2026-11-15	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:09.079323+00
+2894	44	2026-11-15	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079324+00
+2895	44	2026-11-15	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079325+00
+2896	44	2026-11-15	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079325+00
+2897	44	2026-11-15	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079326+00
+2898	44	2026-11-15	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079326+00
+2899	44	2026-11-15	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079327+00
+2900	44	2026-11-15	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079327+00
+2901	44	2026-11-15	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079328+00
+2902	44	2026-11-15	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079328+00
+2903	44	2026-11-15	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079328+00
+2961	45	2026-11-16	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087867+00
+2904	44	2026-11-15	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079329+00
+2905	44	2026-11-15	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079329+00
+2906	44	2026-11-15	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.07933+00
+2907	44	2026-11-15	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.07933+00
+2908	44	2026-11-15	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079331+00
+2909	44	2026-11-15	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079331+00
+2910	44	2026-11-15	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079332+00
+2911	44	2026-11-15	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079332+00
+2912	44	2026-11-15	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079332+00
+2913	44	2026-11-15	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079333+00
+2914	44	2026-11-15	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079333+00
+2915	44	2026-11-15	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079334+00
+2916	44	2026-11-15	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079334+00
+2917	44	2026-11-15	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079335+00
+2918	44	2026-11-15	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079335+00
+2919	44	2026-11-15	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079336+00
+2920	44	2026-11-15	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079336+00
+2921	44	2026-11-15	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079336+00
+2922	44	2026-11-15	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079337+00
+2923	44	2026-11-15	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079337+00
+2924	44	2026-11-15	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079338+00
+2925	44	2026-11-15	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079338+00
+2926	44	2026-11-15	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079338+00
+2927	44	2026-11-15	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079339+00
+2928	44	2026-11-15	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079339+00
+2929	44	2026-11-15	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:09.079884+00
+2930	44	2026-11-15	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079886+00
+2931	44	2026-11-15	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079886+00
+2932	44	2026-11-15	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079887+00
+2933	44	2026-11-15	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079887+00
+2934	44	2026-11-15	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079888+00
+2935	44	2026-11-15	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079888+00
+2936	44	2026-11-15	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079889+00
+2937	44	2026-11-15	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079889+00
+2938	44	2026-11-15	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.07989+00
+2939	44	2026-11-15	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.07989+00
+2940	44	2026-11-15	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.07989+00
+2941	44	2026-11-15	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079891+00
+2942	44	2026-11-15	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079891+00
+2943	44	2026-11-15	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079892+00
+2944	44	2026-11-15	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079892+00
+2945	44	2026-11-15	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079893+00
+2946	44	2026-11-15	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079893+00
+2947	44	2026-11-15	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079894+00
+2948	44	2026-11-15	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079894+00
+2949	44	2026-11-15	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079894+00
+2950	44	2026-11-15	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079895+00
+2951	44	2026-11-15	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079895+00
+2952	44	2026-11-15	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:09.079896+00
+2953	45	2026-11-16	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:11.087845+00
+2954	45	2026-11-16	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087859+00
+2955	45	2026-11-16	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087861+00
+2956	45	2026-11-16	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087862+00
+2957	45	2026-11-16	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087863+00
+2958	45	2026-11-16	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087864+00
+2959	45	2026-11-16	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087865+00
+2960	45	2026-11-16	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087866+00
+2962	45	2026-11-16	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087868+00
+2963	45	2026-11-16	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.087869+00
+2964	45	2026-11-16	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.08787+00
+2965	45	2026-11-16	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:11.090403+00
+2966	45	2026-11-16	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090419+00
+2967	45	2026-11-16	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.09042+00
+2968	45	2026-11-16	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090421+00
+2969	45	2026-11-16	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090422+00
+2970	45	2026-11-16	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090423+00
+2971	45	2026-11-16	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090424+00
+2972	45	2026-11-16	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090424+00
+2973	45	2026-11-16	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090425+00
+2974	45	2026-11-16	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090454+00
+2975	45	2026-11-16	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090455+00
+2976	45	2026-11-16	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090456+00
+2977	45	2026-11-16	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090457+00
+2978	45	2026-11-16	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090458+00
+2979	45	2026-11-16	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090458+00
+2980	45	2026-11-16	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090459+00
+2981	45	2026-11-16	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.09046+00
+2982	45	2026-11-16	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090461+00
+2983	45	2026-11-16	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090461+00
+2984	45	2026-11-16	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090462+00
+2985	45	2026-11-16	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090463+00
+2986	45	2026-11-16	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090464+00
+2987	45	2026-11-16	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090465+00
+2988	45	2026-11-16	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090465+00
+2989	45	2026-11-16	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090466+00
+2990	45	2026-11-16	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090467+00
+2991	45	2026-11-16	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090486+00
+2992	45	2026-11-16	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090487+00
+2993	45	2026-11-16	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090488+00
+2994	45	2026-11-16	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090544+00
+2995	45	2026-11-16	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090546+00
+2996	45	2026-11-16	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090547+00
+2997	45	2026-11-16	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090548+00
+2998	45	2026-11-16	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090548+00
+2999	45	2026-11-16	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.090549+00
+3000	45	2026-11-16	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.09055+00
+3001	45	2026-11-16	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:11.094445+00
+3002	45	2026-11-16	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094459+00
+3003	45	2026-11-16	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094461+00
+3004	45	2026-11-16	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094462+00
+3005	45	2026-11-16	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094463+00
+3006	45	2026-11-16	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094463+00
+3007	45	2026-11-16	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094464+00
+3008	45	2026-11-16	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094465+00
+3009	45	2026-11-16	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094465+00
+3010	45	2026-11-16	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094466+00
+3011	45	2026-11-16	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094467+00
+3012	45	2026-11-16	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094467+00
+3013	45	2026-11-16	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094468+00
+3014	45	2026-11-16	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094469+00
+3015	45	2026-11-16	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094469+00
+3016	45	2026-11-16	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.09447+00
+3017	45	2026-11-16	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.09447+00
+3018	45	2026-11-16	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094471+00
+3019	45	2026-11-16	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094472+00
+3020	45	2026-11-16	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094473+00
+3021	45	2026-11-16	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094473+00
+3022	45	2026-11-16	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094474+00
+3023	45	2026-11-16	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094474+00
+3024	45	2026-11-16	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:11.094475+00
+3718	55	2026-11-26	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939076+00
+3719	55	2026-11-26	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939077+00
+3720	55	2026-11-26	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.939078+00
+3721	55	2026-11-26	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:53.940977+00
+3722	55	2026-11-26	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940985+00
+3723	55	2026-11-26	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940987+00
+3724	55	2026-11-26	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940988+00
+3725	55	2026-11-26	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940989+00
+3726	55	2026-11-26	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.94099+00
+3727	55	2026-11-26	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940991+00
+3728	55	2026-11-26	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940991+00
+3729	55	2026-11-26	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940992+00
+3730	55	2026-11-26	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940993+00
+3731	55	2026-11-26	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940994+00
+3732	55	2026-11-26	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940995+00
+3733	55	2026-11-26	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940995+00
+3734	55	2026-11-26	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940996+00
+3735	55	2026-11-26	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940997+00
+3736	55	2026-11-26	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940998+00
+3737	55	2026-11-26	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940998+00
+3738	55	2026-11-26	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.940999+00
+3739	55	2026-11-26	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.941+00
+3740	55	2026-11-26	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.941001+00
+3741	55	2026-11-26	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.941002+00
+3742	55	2026-11-26	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.941002+00
+3743	55	2026-11-26	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.941003+00
+3744	55	2026-11-26	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:53.941004+00
+3839	57	2026-11-28	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316443+00
+3840	57	2026-11-28	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316444+00
+3841	57	2026-11-28	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316444+00
+3842	57	2026-11-28	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316445+00
+3843	57	2026-11-28	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316446+00
+3844	57	2026-11-28	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316447+00
+3845	57	2026-11-28	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316447+00
+3846	57	2026-11-28	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316448+00
+3847	57	2026-11-28	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316449+00
+3848	57	2026-11-28	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.31645+00
+3849	57	2026-11-28	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316451+00
+3850	57	2026-11-28	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316451+00
+3851	57	2026-11-28	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316452+00
+3852	57	2026-11-28	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316453+00
+3853	57	2026-11-28	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316453+00
+3854	57	2026-11-28	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316454+00
+3855	57	2026-11-28	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316454+00
+3856	57	2026-11-28	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316455+00
+3857	57	2026-11-28	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316456+00
+3858	57	2026-11-28	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316456+00
+3859	57	2026-11-28	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316457+00
+3860	57	2026-11-28	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316457+00
+3025	46	2026-11-17	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:13.385687+00
+3026	46	2026-11-17	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385705+00
+3027	46	2026-11-17	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385706+00
+3028	46	2026-11-17	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385707+00
+3029	46	2026-11-17	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385708+00
+3030	46	2026-11-17	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385709+00
+3031	46	2026-11-17	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385709+00
+3032	46	2026-11-17	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.38571+00
+3033	46	2026-11-17	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385711+00
+3034	46	2026-11-17	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385712+00
+3035	46	2026-11-17	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385713+00
+3036	46	2026-11-17	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.385714+00
+3037	46	2026-11-17	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:13.388669+00
+3038	46	2026-11-17	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.38868+00
+3039	46	2026-11-17	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388681+00
+3040	46	2026-11-17	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388682+00
+3041	46	2026-11-17	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388683+00
+3042	46	2026-11-17	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388684+00
+3043	46	2026-11-17	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388685+00
+3044	46	2026-11-17	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388685+00
+3045	46	2026-11-17	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388686+00
+3046	46	2026-11-17	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388687+00
+3047	46	2026-11-17	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388687+00
+3048	46	2026-11-17	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388688+00
+3049	46	2026-11-17	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388689+00
+3050	46	2026-11-17	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388689+00
+3051	46	2026-11-17	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.38869+00
+3052	46	2026-11-17	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388691+00
+3053	46	2026-11-17	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388691+00
+3054	46	2026-11-17	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388692+00
+3055	46	2026-11-17	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388693+00
+3056	46	2026-11-17	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388693+00
+3057	46	2026-11-17	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388694+00
+3058	46	2026-11-17	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388695+00
+3059	46	2026-11-17	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388695+00
+3060	46	2026-11-17	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388696+00
+3061	46	2026-11-17	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388697+00
+3062	46	2026-11-17	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388697+00
+3063	46	2026-11-17	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388698+00
+3064	46	2026-11-17	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388698+00
+3065	46	2026-11-17	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388699+00
+3066	46	2026-11-17	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.3887+00
+3067	46	2026-11-17	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.3887+00
+3068	46	2026-11-17	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388701+00
+3069	46	2026-11-17	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388701+00
+3070	46	2026-11-17	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388702+00
+3071	46	2026-11-17	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388703+00
+3072	46	2026-11-17	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.388703+00
+3073	46	2026-11-17	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:13.391348+00
+3074	46	2026-11-17	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.39136+00
+3075	46	2026-11-17	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391361+00
+3076	46	2026-11-17	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391361+00
+3077	46	2026-11-17	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391362+00
+3078	46	2026-11-17	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391363+00
+3079	46	2026-11-17	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391363+00
+3080	46	2026-11-17	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391364+00
+3081	46	2026-11-17	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391364+00
+3082	46	2026-11-17	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391365+00
+3083	46	2026-11-17	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391366+00
+3084	46	2026-11-17	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391366+00
+3085	46	2026-11-17	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391367+00
+3086	46	2026-11-17	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391367+00
+3087	46	2026-11-17	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391368+00
+3088	46	2026-11-17	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391368+00
+3089	46	2026-11-17	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391369+00
+3090	46	2026-11-17	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.39137+00
+3091	46	2026-11-17	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.39137+00
+3092	46	2026-11-17	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391371+00
+3093	46	2026-11-17	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391372+00
+3094	46	2026-11-17	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391372+00
+3095	46	2026-11-17	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391373+00
+3096	46	2026-11-17	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:13.391373+00
+3097	47	2026-11-18	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:15.83787+00
+3098	47	2026-11-18	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837886+00
+3099	47	2026-11-18	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837887+00
+3100	47	2026-11-18	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837888+00
+3101	47	2026-11-18	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837889+00
+3102	47	2026-11-18	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.83789+00
+3103	47	2026-11-18	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837891+00
+3104	47	2026-11-18	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837892+00
+3105	47	2026-11-18	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837893+00
+3106	47	2026-11-18	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837893+00
+3107	47	2026-11-18	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837894+00
+3108	47	2026-11-18	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.837895+00
+3109	47	2026-11-18	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:15.840015+00
+3110	47	2026-11-18	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840023+00
+3111	47	2026-11-18	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840025+00
+3112	47	2026-11-18	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840026+00
+3113	47	2026-11-18	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840028+00
+3114	47	2026-11-18	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840029+00
+3115	47	2026-11-18	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840031+00
+3116	47	2026-11-18	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840032+00
+3117	47	2026-11-18	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840033+00
+3118	47	2026-11-18	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840035+00
+3119	47	2026-11-18	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840036+00
+3120	47	2026-11-18	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840037+00
+3121	47	2026-11-18	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840038+00
+3122	47	2026-11-18	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840039+00
+3123	47	2026-11-18	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.84004+00
+3124	47	2026-11-18	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840041+00
+3125	47	2026-11-18	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840042+00
+3126	47	2026-11-18	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840043+00
+3127	47	2026-11-18	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840044+00
+3128	47	2026-11-18	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840045+00
+3129	47	2026-11-18	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840046+00
+3130	47	2026-11-18	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840048+00
+3131	47	2026-11-18	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840049+00
+3132	47	2026-11-18	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.84005+00
+3133	47	2026-11-18	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840051+00
+3134	47	2026-11-18	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840052+00
+3135	47	2026-11-18	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840053+00
+3136	47	2026-11-18	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840054+00
+3137	47	2026-11-18	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840055+00
+3138	47	2026-11-18	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840056+00
+3139	47	2026-11-18	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840057+00
+3140	47	2026-11-18	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840058+00
+3141	47	2026-11-18	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840059+00
+3142	47	2026-11-18	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.84006+00
+3143	47	2026-11-18	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840061+00
+3144	47	2026-11-18	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.840063+00
+3145	47	2026-11-18	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:15.841461+00
+3146	47	2026-11-18	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841466+00
+3147	47	2026-11-18	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841468+00
+3148	47	2026-11-18	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841469+00
+3149	47	2026-11-18	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841471+00
+3150	47	2026-11-18	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841472+00
+3151	47	2026-11-18	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841473+00
+3152	47	2026-11-18	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841475+00
+3153	47	2026-11-18	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841476+00
+3154	47	2026-11-18	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841477+00
+3155	47	2026-11-18	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841478+00
+3156	47	2026-11-18	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841479+00
+3157	47	2026-11-18	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.84148+00
+3158	47	2026-11-18	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841481+00
+3159	47	2026-11-18	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841482+00
+3160	47	2026-11-18	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841483+00
+3161	47	2026-11-18	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841484+00
+3162	47	2026-11-18	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841485+00
+3163	47	2026-11-18	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841486+00
+3164	47	2026-11-18	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841487+00
+3165	47	2026-11-18	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841489+00
+3166	47	2026-11-18	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.84149+00
+3167	47	2026-11-18	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841491+00
+3168	47	2026-11-18	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:15.841492+00
+3169	48	2026-11-19	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:18.224331+00
+3170	48	2026-11-19	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224344+00
+3171	48	2026-11-19	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224345+00
+3172	48	2026-11-19	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224346+00
+3173	48	2026-11-19	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224347+00
+3174	48	2026-11-19	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224348+00
+3175	48	2026-11-19	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224348+00
+3176	48	2026-11-19	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224349+00
+3177	48	2026-11-19	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.22435+00
+3178	48	2026-11-19	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.22435+00
+3179	48	2026-11-19	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224351+00
+3180	48	2026-11-19	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.224352+00
+3181	48	2026-11-19	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:18.225997+00
+3182	48	2026-11-19	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226004+00
+3183	48	2026-11-19	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226005+00
+3184	48	2026-11-19	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226005+00
+3185	48	2026-11-19	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226006+00
+3186	48	2026-11-19	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226007+00
+3187	48	2026-11-19	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226007+00
+3188	48	2026-11-19	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226008+00
+3189	48	2026-11-19	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226009+00
+3190	48	2026-11-19	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226009+00
+3191	48	2026-11-19	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.22601+00
+3192	48	2026-11-19	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226011+00
+3193	48	2026-11-19	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226011+00
+3194	48	2026-11-19	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226012+00
+3195	48	2026-11-19	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226013+00
+3241	49	2026-11-20	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:20.17985+00
+3196	48	2026-11-19	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226013+00
+3197	48	2026-11-19	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226014+00
+3198	48	2026-11-19	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226014+00
+3199	48	2026-11-19	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226015+00
+3200	48	2026-11-19	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226015+00
+3201	48	2026-11-19	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226016+00
+3202	48	2026-11-19	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226017+00
+3203	48	2026-11-19	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226017+00
+3204	48	2026-11-19	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226018+00
+3205	48	2026-11-19	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226019+00
+3206	48	2026-11-19	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226019+00
+3207	48	2026-11-19	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.22602+00
+3208	48	2026-11-19	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.22602+00
+3209	48	2026-11-19	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226021+00
+3210	48	2026-11-19	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226021+00
+3211	48	2026-11-19	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226022+00
+3212	48	2026-11-19	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226023+00
+3213	48	2026-11-19	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226023+00
+3214	48	2026-11-19	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226024+00
+3215	48	2026-11-19	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226024+00
+3216	48	2026-11-19	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.226025+00
+3217	48	2026-11-19	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:18.22819+00
+3218	48	2026-11-19	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228197+00
+3219	48	2026-11-19	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228199+00
+3220	48	2026-11-19	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.2282+00
+3221	48	2026-11-19	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228201+00
+3222	48	2026-11-19	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228202+00
+3223	48	2026-11-19	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228202+00
+3224	48	2026-11-19	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228203+00
+3225	48	2026-11-19	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228204+00
+3226	48	2026-11-19	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228205+00
+3227	48	2026-11-19	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228206+00
+3228	48	2026-11-19	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228206+00
+3229	48	2026-11-19	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228207+00
+3230	48	2026-11-19	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228208+00
+3231	48	2026-11-19	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228209+00
+3232	48	2026-11-19	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228209+00
+3233	48	2026-11-19	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.22821+00
+3234	48	2026-11-19	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228211+00
+3235	48	2026-11-19	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228212+00
+3236	48	2026-11-19	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228213+00
+3237	48	2026-11-19	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228214+00
+3238	48	2026-11-19	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228214+00
+3239	48	2026-11-19	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228221+00
+3240	48	2026-11-19	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:18.228221+00
+3529	53	2026-11-24	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:25.290009+00
+3530	53	2026-11-24	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290023+00
+3531	53	2026-11-24	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290024+00
+3532	53	2026-11-24	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290025+00
+3533	53	2026-11-24	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290026+00
+3534	53	2026-11-24	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290027+00
+3535	53	2026-11-24	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290028+00
+3536	53	2026-11-24	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290029+00
+3537	53	2026-11-24	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290029+00
+3538	53	2026-11-24	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.29003+00
+3539	53	2026-11-24	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290031+00
+3540	53	2026-11-24	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.290032+00
+3242	49	2026-11-20	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179867+00
+3243	49	2026-11-20	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179868+00
+3244	49	2026-11-20	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179868+00
+3245	49	2026-11-20	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179869+00
+3246	49	2026-11-20	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.17987+00
+3247	49	2026-11-20	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179871+00
+3248	49	2026-11-20	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179871+00
+3249	49	2026-11-20	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179872+00
+3250	49	2026-11-20	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179873+00
+3251	49	2026-11-20	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179873+00
+3252	49	2026-11-20	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.179874+00
+3253	49	2026-11-20	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:20.182666+00
+3254	49	2026-11-20	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182673+00
+3255	49	2026-11-20	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182674+00
+3256	49	2026-11-20	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182675+00
+3257	49	2026-11-20	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182676+00
+3258	49	2026-11-20	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182676+00
+3259	49	2026-11-20	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182677+00
+3260	49	2026-11-20	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182678+00
+3261	49	2026-11-20	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182678+00
+3262	49	2026-11-20	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182679+00
+3263	49	2026-11-20	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182679+00
+3264	49	2026-11-20	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.18268+00
+3265	49	2026-11-20	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182681+00
+3266	49	2026-11-20	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182681+00
+3267	49	2026-11-20	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182682+00
+3268	49	2026-11-20	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182682+00
+3269	49	2026-11-20	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182683+00
+3270	49	2026-11-20	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182684+00
+3271	49	2026-11-20	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182684+00
+3272	49	2026-11-20	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182685+00
+3273	49	2026-11-20	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182685+00
+3274	49	2026-11-20	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182686+00
+3275	49	2026-11-20	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182687+00
+3276	49	2026-11-20	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182687+00
+3277	49	2026-11-20	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182688+00
+3278	49	2026-11-20	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182688+00
+3279	49	2026-11-20	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182689+00
+3280	49	2026-11-20	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182689+00
+3281	49	2026-11-20	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.18269+00
+3282	49	2026-11-20	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182691+00
+3283	49	2026-11-20	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182691+00
+3284	49	2026-11-20	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182692+00
+3285	49	2026-11-20	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182692+00
+3286	49	2026-11-20	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182693+00
+3287	49	2026-11-20	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182693+00
+3288	49	2026-11-20	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.182694+00
+3289	49	2026-11-20	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:20.18457+00
+3290	49	2026-11-20	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184577+00
+3291	49	2026-11-20	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184579+00
+3292	49	2026-11-20	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184581+00
+3293	49	2026-11-20	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184583+00
+3294	49	2026-11-20	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184584+00
+3295	49	2026-11-20	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184586+00
+3296	49	2026-11-20	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184587+00
+3297	49	2026-11-20	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184589+00
+3298	49	2026-11-20	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.18459+00
+3299	49	2026-11-20	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184592+00
+3300	49	2026-11-20	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184593+00
+3301	49	2026-11-20	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184595+00
+3302	49	2026-11-20	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184596+00
+3303	49	2026-11-20	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184598+00
+3304	49	2026-11-20	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184599+00
+3305	49	2026-11-20	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184601+00
+3306	49	2026-11-20	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184602+00
+3307	49	2026-11-20	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184604+00
+3308	49	2026-11-20	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184605+00
+3309	49	2026-11-20	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184607+00
+3310	49	2026-11-20	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184608+00
+3311	49	2026-11-20	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.18461+00
+3312	49	2026-11-20	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.184611+00
+3313	50	2026-11-21	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:20.3667+00
+3314	50	2026-11-21	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366712+00
+3315	50	2026-11-21	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366713+00
+3316	50	2026-11-21	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366714+00
+3317	50	2026-11-21	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366715+00
+3318	50	2026-11-21	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366715+00
+3319	50	2026-11-21	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366716+00
+3320	50	2026-11-21	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366717+00
+3321	50	2026-11-21	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366717+00
+3322	50	2026-11-21	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366718+00
+3323	50	2026-11-21	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366719+00
+3324	50	2026-11-21	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.366719+00
+3325	50	2026-11-21	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:20.368548+00
+3326	50	2026-11-21	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368556+00
+3327	50	2026-11-21	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368557+00
+3328	50	2026-11-21	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368558+00
+3329	50	2026-11-21	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368559+00
+3330	50	2026-11-21	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368559+00
+3331	50	2026-11-21	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.36856+00
+3332	50	2026-11-21	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368561+00
+3333	50	2026-11-21	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368561+00
+3334	50	2026-11-21	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368562+00
+3335	50	2026-11-21	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368562+00
+3336	50	2026-11-21	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368563+00
+3337	50	2026-11-21	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368564+00
+3338	50	2026-11-21	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368564+00
+3339	50	2026-11-21	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368565+00
+3340	50	2026-11-21	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368565+00
+3341	50	2026-11-21	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368566+00
+3342	50	2026-11-21	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368567+00
+3343	50	2026-11-21	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368567+00
+3344	50	2026-11-21	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368568+00
+3345	50	2026-11-21	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368568+00
+3346	50	2026-11-21	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368569+00
+3347	50	2026-11-21	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.36857+00
+3348	50	2026-11-21	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.36857+00
+3349	50	2026-11-21	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368571+00
+3350	50	2026-11-21	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368571+00
+3351	50	2026-11-21	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368572+00
+3352	50	2026-11-21	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368572+00
+3353	50	2026-11-21	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368573+00
+3354	50	2026-11-21	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368574+00
+3355	50	2026-11-21	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368574+00
+3356	50	2026-11-21	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368575+00
+3357	50	2026-11-21	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368575+00
+3358	50	2026-11-21	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368576+00
+3359	50	2026-11-21	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368577+00
+3360	50	2026-11-21	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.368577+00
+3361	50	2026-11-21	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:20.369901+00
+3362	50	2026-11-21	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369906+00
+3363	50	2026-11-21	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369907+00
+3364	50	2026-11-21	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369908+00
+3365	50	2026-11-21	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369909+00
+3366	50	2026-11-21	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369909+00
+3367	50	2026-11-21	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.36991+00
+3368	50	2026-11-21	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.36991+00
+3369	50	2026-11-21	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369911+00
+3370	50	2026-11-21	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369912+00
+3371	50	2026-11-21	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369912+00
+3372	50	2026-11-21	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369913+00
+3373	50	2026-11-21	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369913+00
+3374	50	2026-11-21	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369914+00
+3375	50	2026-11-21	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369915+00
+3376	50	2026-11-21	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369915+00
+3377	50	2026-11-21	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369916+00
+3378	50	2026-11-21	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369916+00
+3379	50	2026-11-21	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369917+00
+3380	50	2026-11-21	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369917+00
+3381	50	2026-11-21	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369918+00
+3382	50	2026-11-21	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369922+00
+3383	50	2026-11-21	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369923+00
+3384	50	2026-11-21	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.369924+00
+3385	51	2026-11-22	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:20.529045+00
+3386	51	2026-11-22	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529061+00
+3387	51	2026-11-22	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529063+00
+3388	51	2026-11-22	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529065+00
+3389	51	2026-11-22	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529066+00
+3390	51	2026-11-22	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529067+00
+3391	51	2026-11-22	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529068+00
+3392	51	2026-11-22	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.52907+00
+3393	51	2026-11-22	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529071+00
+3394	51	2026-11-22	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529072+00
+3395	51	2026-11-22	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529073+00
+3396	51	2026-11-22	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.529074+00
+3397	51	2026-11-22	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:20.5309+00
+3398	51	2026-11-22	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530908+00
+3399	51	2026-11-22	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530908+00
+3400	51	2026-11-22	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530909+00
+3401	51	2026-11-22	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.53091+00
+3402	51	2026-11-22	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530911+00
+3403	51	2026-11-22	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530911+00
+3404	51	2026-11-22	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530912+00
+3405	51	2026-11-22	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530913+00
+3406	51	2026-11-22	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530913+00
+3407	51	2026-11-22	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530914+00
+3408	51	2026-11-22	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530915+00
+3409	51	2026-11-22	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530915+00
+3410	51	2026-11-22	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530916+00
+3411	51	2026-11-22	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530916+00
+3412	51	2026-11-22	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530917+00
+3457	52	2026-11-23	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:23.188761+00
+3413	51	2026-11-22	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530918+00
+3414	51	2026-11-22	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530925+00
+3415	51	2026-11-22	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530926+00
+3416	51	2026-11-22	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530927+00
+3417	51	2026-11-22	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530928+00
+3418	51	2026-11-22	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530929+00
+3419	51	2026-11-22	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.53093+00
+3420	51	2026-11-22	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530931+00
+3421	51	2026-11-22	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530932+00
+3422	51	2026-11-22	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530932+00
+3423	51	2026-11-22	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530933+00
+3424	51	2026-11-22	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530934+00
+3425	51	2026-11-22	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530935+00
+3426	51	2026-11-22	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530936+00
+3427	51	2026-11-22	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530936+00
+3428	51	2026-11-22	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530937+00
+3429	51	2026-11-22	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530938+00
+3430	51	2026-11-22	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.530939+00
+3431	51	2026-11-22	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.53094+00
+3432	51	2026-11-22	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.53094+00
+3433	51	2026-11-22	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:20.534408+00
+3434	51	2026-11-22	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534422+00
+3435	51	2026-11-22	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534423+00
+3436	51	2026-11-22	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534424+00
+3437	51	2026-11-22	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534425+00
+3438	51	2026-11-22	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534426+00
+3439	51	2026-11-22	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534426+00
+3440	51	2026-11-22	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534427+00
+3441	51	2026-11-22	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534427+00
+3442	51	2026-11-22	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534428+00
+3443	51	2026-11-22	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534429+00
+3444	51	2026-11-22	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534429+00
+3445	51	2026-11-22	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.53443+00
+3446	51	2026-11-22	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534431+00
+3447	51	2026-11-22	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534431+00
+3448	51	2026-11-22	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534432+00
+3449	51	2026-11-22	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534432+00
+3450	51	2026-11-22	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534433+00
+3451	51	2026-11-22	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534434+00
+3452	51	2026-11-22	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534434+00
+3453	51	2026-11-22	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534435+00
+3454	51	2026-11-22	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534435+00
+3455	51	2026-11-22	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534436+00
+3456	51	2026-11-22	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:20.534437+00
+3745	56	2026-11-27	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:56.12003+00
+3746	56	2026-11-27	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.12004+00
+3747	56	2026-11-27	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120042+00
+3748	56	2026-11-27	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120043+00
+3749	56	2026-11-27	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120044+00
+3750	56	2026-11-27	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120045+00
+3751	56	2026-11-27	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120046+00
+3752	56	2026-11-27	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120047+00
+3753	56	2026-11-27	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120048+00
+3754	56	2026-11-27	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120049+00
+3755	56	2026-11-27	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.120049+00
+3756	56	2026-11-27	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.12005+00
+3757	56	2026-11-27	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:56.121581+00
+3961	59	2026-11-30	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:59.528312+00
+3458	52	2026-11-23	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188778+00
+3459	52	2026-11-23	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188779+00
+3460	52	2026-11-23	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.18878+00
+3461	52	2026-11-23	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.18878+00
+3462	52	2026-11-23	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188781+00
+3463	52	2026-11-23	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188782+00
+3464	52	2026-11-23	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188782+00
+3465	52	2026-11-23	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188783+00
+3466	52	2026-11-23	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188784+00
+3467	52	2026-11-23	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188784+00
+3468	52	2026-11-23	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.188785+00
+3469	52	2026-11-23	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:23.190911+00
+3470	52	2026-11-23	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19092+00
+3471	52	2026-11-23	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19092+00
+3472	52	2026-11-23	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190921+00
+3473	52	2026-11-23	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190922+00
+3474	52	2026-11-23	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190923+00
+3475	52	2026-11-23	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190923+00
+3476	52	2026-11-23	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190924+00
+3477	52	2026-11-23	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190924+00
+3478	52	2026-11-23	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190925+00
+3479	52	2026-11-23	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190926+00
+3480	52	2026-11-23	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190926+00
+3481	52	2026-11-23	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190927+00
+3482	52	2026-11-23	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190927+00
+3483	52	2026-11-23	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190928+00
+3484	52	2026-11-23	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190929+00
+3485	52	2026-11-23	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190929+00
+3486	52	2026-11-23	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19093+00
+3487	52	2026-11-23	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19093+00
+3488	52	2026-11-23	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190931+00
+3489	52	2026-11-23	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190932+00
+3490	52	2026-11-23	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190932+00
+3491	52	2026-11-23	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190933+00
+3492	52	2026-11-23	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190933+00
+3493	52	2026-11-23	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190934+00
+3494	52	2026-11-23	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190934+00
+3495	52	2026-11-23	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190935+00
+3496	52	2026-11-23	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190936+00
+3497	52	2026-11-23	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190936+00
+3498	52	2026-11-23	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190937+00
+3499	52	2026-11-23	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190937+00
+3500	52	2026-11-23	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190938+00
+3501	52	2026-11-23	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190938+00
+3502	52	2026-11-23	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.190939+00
+3503	52	2026-11-23	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19094+00
+3504	52	2026-11-23	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19094+00
+3505	52	2026-11-23	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:23.192715+00
+3506	52	2026-11-23	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192725+00
+3507	52	2026-11-23	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192726+00
+3508	52	2026-11-23	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192727+00
+3509	52	2026-11-23	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192729+00
+3510	52	2026-11-23	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19273+00
+3511	52	2026-11-23	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192731+00
+3512	52	2026-11-23	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192732+00
+3513	52	2026-11-23	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192733+00
+3514	52	2026-11-23	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192733+00
+3515	52	2026-11-23	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192735+00
+3516	52	2026-11-23	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192735+00
+3517	52	2026-11-23	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192736+00
+3518	52	2026-11-23	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192737+00
+3519	52	2026-11-23	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192738+00
+3520	52	2026-11-23	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192739+00
+3521	52	2026-11-23	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192739+00
+3522	52	2026-11-23	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.19274+00
+3523	52	2026-11-23	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192741+00
+3524	52	2026-11-23	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192742+00
+3525	52	2026-11-23	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192743+00
+3526	52	2026-11-23	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192743+00
+3527	52	2026-11-23	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192744+00
+3528	52	2026-11-23	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:23.192745+00
+3601	54	2026-11-25	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:27.662515+00
+3602	54	2026-11-25	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662529+00
+3603	54	2026-11-25	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.66253+00
+3604	54	2026-11-25	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662531+00
+3605	54	2026-11-25	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662532+00
+3606	54	2026-11-25	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662532+00
+3607	54	2026-11-25	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662533+00
+3608	54	2026-11-25	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662533+00
+3609	54	2026-11-25	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662534+00
+3610	54	2026-11-25	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662535+00
+3611	54	2026-11-25	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662535+00
+3612	54	2026-11-25	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.662536+00
+3613	54	2026-11-25	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:27.672467+00
+3614	54	2026-11-25	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672478+00
+3615	54	2026-11-25	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672479+00
+3616	54	2026-11-25	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67248+00
+3617	54	2026-11-25	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67248+00
+3618	54	2026-11-25	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672481+00
+3619	54	2026-11-25	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672482+00
+3620	54	2026-11-25	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672482+00
+3621	54	2026-11-25	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672483+00
+3622	54	2026-11-25	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672484+00
+3623	54	2026-11-25	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672484+00
+3624	54	2026-11-25	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672485+00
+3625	54	2026-11-25	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672486+00
+3626	54	2026-11-25	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672486+00
+3627	54	2026-11-25	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672487+00
+3628	54	2026-11-25	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672487+00
+3629	54	2026-11-25	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672488+00
+3630	54	2026-11-25	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672488+00
+3631	54	2026-11-25	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672489+00
+3632	54	2026-11-25	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67249+00
+3633	54	2026-11-25	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67249+00
+3634	54	2026-11-25	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672491+00
+3635	54	2026-11-25	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672491+00
+3636	54	2026-11-25	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672492+00
+3637	54	2026-11-25	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672493+00
+3638	54	2026-11-25	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672493+00
+3639	54	2026-11-25	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672494+00
+3640	54	2026-11-25	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672494+00
+3641	54	2026-11-25	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672495+00
+3642	54	2026-11-25	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672495+00
+3643	54	2026-11-25	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672496+00
+3541	53	2026-11-24	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:25.292547+00
+3542	53	2026-11-24	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292557+00
+3543	53	2026-11-24	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292558+00
+3544	53	2026-11-24	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292559+00
+3545	53	2026-11-24	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.29256+00
+3546	53	2026-11-24	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292561+00
+3547	53	2026-11-24	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292562+00
+3548	53	2026-11-24	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292563+00
+3549	53	2026-11-24	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292564+00
+3550	53	2026-11-24	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292565+00
+3551	53	2026-11-24	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292566+00
+3552	53	2026-11-24	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292567+00
+3553	53	2026-11-24	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292567+00
+3554	53	2026-11-24	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292568+00
+3555	53	2026-11-24	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292569+00
+3556	53	2026-11-24	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.29257+00
+3557	53	2026-11-24	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292571+00
+3558	53	2026-11-24	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292571+00
+3559	53	2026-11-24	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292572+00
+3560	53	2026-11-24	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292573+00
+3561	53	2026-11-24	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292574+00
+3562	53	2026-11-24	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292575+00
+3563	53	2026-11-24	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292575+00
+3564	53	2026-11-24	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292576+00
+3565	53	2026-11-24	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292577+00
+3566	53	2026-11-24	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292578+00
+3567	53	2026-11-24	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292579+00
+3568	53	2026-11-24	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292579+00
+3569	53	2026-11-24	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.29258+00
+3570	53	2026-11-24	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292581+00
+3571	53	2026-11-24	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292582+00
+3572	53	2026-11-24	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292583+00
+3573	53	2026-11-24	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292583+00
+3574	53	2026-11-24	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292584+00
+3575	53	2026-11-24	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292585+00
+3576	53	2026-11-24	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.292586+00
+3577	53	2026-11-24	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:25.294969+00
+3578	53	2026-11-24	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294976+00
+3579	53	2026-11-24	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294977+00
+3580	53	2026-11-24	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294978+00
+3581	53	2026-11-24	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294979+00
+3582	53	2026-11-24	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.29498+00
+3583	53	2026-11-24	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294981+00
+3584	53	2026-11-24	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294982+00
+3585	53	2026-11-24	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294982+00
+3586	53	2026-11-24	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294983+00
+3587	53	2026-11-24	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294984+00
+3588	53	2026-11-24	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294985+00
+3589	53	2026-11-24	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294986+00
+3590	53	2026-11-24	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294986+00
+3591	53	2026-11-24	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294987+00
+3592	53	2026-11-24	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294988+00
+3593	53	2026-11-24	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294989+00
+3594	53	2026-11-24	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294989+00
+3595	53	2026-11-24	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.29499+00
+3596	53	2026-11-24	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294991+00
+3597	53	2026-11-24	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294992+00
+3598	53	2026-11-24	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294993+00
+3599	53	2026-11-24	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294993+00
+3600	53	2026-11-24	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:25.294994+00
+3758	56	2026-11-27	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121589+00
+3759	56	2026-11-27	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.12159+00
+3760	56	2026-11-27	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.12159+00
+3761	56	2026-11-27	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121591+00
+3762	56	2026-11-27	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121592+00
+3763	56	2026-11-27	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121592+00
+3764	56	2026-11-27	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121593+00
+3765	56	2026-11-27	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121594+00
+3766	56	2026-11-27	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121594+00
+3767	56	2026-11-27	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121595+00
+3768	56	2026-11-27	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121596+00
+3769	56	2026-11-27	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121596+00
+3770	56	2026-11-27	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121597+00
+3771	56	2026-11-27	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121597+00
+3772	56	2026-11-27	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121598+00
+3773	56	2026-11-27	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121598+00
+3774	56	2026-11-27	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121599+00
+3775	56	2026-11-27	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.1216+00
+3776	56	2026-11-27	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.1216+00
+3777	56	2026-11-27	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121601+00
+3778	56	2026-11-27	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121601+00
+3779	56	2026-11-27	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121602+00
+3780	56	2026-11-27	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121603+00
+3781	56	2026-11-27	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121603+00
+3782	56	2026-11-27	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121604+00
+3783	56	2026-11-27	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121604+00
+3784	56	2026-11-27	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121605+00
+3785	56	2026-11-27	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121606+00
+3786	56	2026-11-27	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121606+00
+3787	56	2026-11-27	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121607+00
+3788	56	2026-11-27	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121607+00
+3789	56	2026-11-27	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121608+00
+3790	56	2026-11-27	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121608+00
+3791	56	2026-11-27	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.121609+00
+3792	56	2026-11-27	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.12161+00
+3793	56	2026-11-27	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:56.123608+00
+3794	56	2026-11-27	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123615+00
+3795	56	2026-11-27	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123616+00
+3796	56	2026-11-27	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123616+00
+3797	56	2026-11-27	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123617+00
+3798	56	2026-11-27	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123618+00
+3799	56	2026-11-27	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123618+00
+3800	56	2026-11-27	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123619+00
+3801	56	2026-11-27	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123619+00
+3802	56	2026-11-27	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.12362+00
+3803	56	2026-11-27	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123621+00
+3804	56	2026-11-27	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123621+00
+3805	56	2026-11-27	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123622+00
+3806	56	2026-11-27	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123622+00
+3807	56	2026-11-27	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123623+00
+3808	56	2026-11-27	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123624+00
+3809	56	2026-11-27	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123624+00
+3644	54	2026-11-25	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672496+00
+3645	54	2026-11-25	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672497+00
+3646	54	2026-11-25	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672498+00
+3647	54	2026-11-25	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672498+00
+3648	54	2026-11-25	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.672499+00
+3649	54	2026-11-25	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:27.675029+00
+3650	54	2026-11-25	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675039+00
+3651	54	2026-11-25	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67504+00
+3652	54	2026-11-25	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67504+00
+3653	54	2026-11-25	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675041+00
+3654	54	2026-11-25	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675041+00
+3655	54	2026-11-25	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675042+00
+3656	54	2026-11-25	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675043+00
+3657	54	2026-11-25	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675043+00
+3658	54	2026-11-25	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675044+00
+3659	54	2026-11-25	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675045+00
+3660	54	2026-11-25	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675045+00
+3661	54	2026-11-25	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675046+00
+3662	54	2026-11-25	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675047+00
+3663	54	2026-11-25	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675047+00
+3664	54	2026-11-25	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675048+00
+3665	54	2026-11-25	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675048+00
+3666	54	2026-11-25	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675049+00
+3667	54	2026-11-25	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67505+00
+3668	54	2026-11-25	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.67505+00
+3669	54	2026-11-25	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675051+00
+3670	54	2026-11-25	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675052+00
+3671	54	2026-11-25	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675052+00
+3672	54	2026-11-25	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:27.675053+00
+3810	56	2026-11-27	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123625+00
+3811	56	2026-11-27	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123625+00
+3812	56	2026-11-27	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123626+00
+3813	56	2026-11-27	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123627+00
+3814	56	2026-11-27	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123627+00
+3815	56	2026-11-27	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123628+00
+3816	56	2026-11-27	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.123628+00
+3817	57	2026-11-28	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:56.314618+00
+3818	57	2026-11-28	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314633+00
+3819	57	2026-11-28	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314634+00
+3820	57	2026-11-28	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314635+00
+3821	57	2026-11-28	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314636+00
+3822	57	2026-11-28	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314636+00
+3823	57	2026-11-28	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314637+00
+3824	57	2026-11-28	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314638+00
+3825	57	2026-11-28	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314639+00
+3826	57	2026-11-28	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314639+00
+3827	57	2026-11-28	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.31464+00
+3828	57	2026-11-28	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.314641+00
+3829	57	2026-11-28	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:56.316425+00
+3830	57	2026-11-28	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316435+00
+3831	57	2026-11-28	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316436+00
+3832	57	2026-11-28	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316437+00
+3833	57	2026-11-28	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316438+00
+3834	57	2026-11-28	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316439+00
+3835	57	2026-11-28	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.31644+00
+3836	57	2026-11-28	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.31644+00
+3837	57	2026-11-28	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316441+00
+3838	57	2026-11-28	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316442+00
+3861	57	2026-11-28	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316458+00
+3862	57	2026-11-28	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316459+00
+3863	57	2026-11-28	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.316459+00
+3864	57	2026-11-28	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.31646+00
+3865	57	2026-11-28	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:56.318283+00
+3866	57	2026-11-28	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318294+00
+3867	57	2026-11-28	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318295+00
+3868	57	2026-11-28	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318296+00
+3869	57	2026-11-28	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318296+00
+3870	57	2026-11-28	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318297+00
+3871	57	2026-11-28	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318298+00
+3872	57	2026-11-28	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318299+00
+3873	57	2026-11-28	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318299+00
+3874	57	2026-11-28	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.3183+00
+3875	57	2026-11-28	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318301+00
+3876	57	2026-11-28	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318301+00
+3877	57	2026-11-28	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318302+00
+3878	57	2026-11-28	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318303+00
+3879	57	2026-11-28	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318304+00
+3880	57	2026-11-28	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318304+00
+3881	57	2026-11-28	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318305+00
+3882	57	2026-11-28	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318306+00
+3883	57	2026-11-28	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318306+00
+3884	57	2026-11-28	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318307+00
+3885	57	2026-11-28	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318308+00
+3886	57	2026-11-28	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318309+00
+3887	57	2026-11-28	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.318309+00
+3888	57	2026-11-28	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.31831+00
+3889	58	2026-11-29	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:35:56.489763+00
+3890	58	2026-11-29	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489773+00
+3891	58	2026-11-29	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489775+00
+3892	58	2026-11-29	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489776+00
+3893	58	2026-11-29	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489777+00
+3894	58	2026-11-29	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489778+00
+3895	58	2026-11-29	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489779+00
+3896	58	2026-11-29	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.48978+00
+3897	58	2026-11-29	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489781+00
+3898	58	2026-11-29	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489782+00
+3899	58	2026-11-29	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489783+00
+3900	58	2026-11-29	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.489783+00
+3901	58	2026-11-29	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:56.491398+00
+3902	58	2026-11-29	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491405+00
+3903	58	2026-11-29	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491406+00
+3904	58	2026-11-29	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491407+00
+3905	58	2026-11-29	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491427+00
+3906	58	2026-11-29	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.49143+00
+3907	58	2026-11-29	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491432+00
+3908	58	2026-11-29	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491433+00
+3909	58	2026-11-29	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491434+00
+3910	58	2026-11-29	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491435+00
+3911	58	2026-11-29	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491436+00
+3912	58	2026-11-29	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491437+00
+3913	58	2026-11-29	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491437+00
+3914	58	2026-11-29	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491438+00
+3915	58	2026-11-29	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491439+00
+3916	58	2026-11-29	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.49144+00
+3917	58	2026-11-29	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491441+00
+3962	59	2026-11-30	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528327+00
+3918	58	2026-11-29	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491441+00
+3919	58	2026-11-29	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491442+00
+3920	58	2026-11-29	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491443+00
+3921	58	2026-11-29	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491444+00
+3922	58	2026-11-29	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491445+00
+3923	58	2026-11-29	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491446+00
+3924	58	2026-11-29	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491447+00
+3925	58	2026-11-29	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491447+00
+3926	58	2026-11-29	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491448+00
+3927	58	2026-11-29	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491449+00
+3928	58	2026-11-29	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.49145+00
+3929	58	2026-11-29	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491451+00
+3930	58	2026-11-29	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491451+00
+3931	58	2026-11-29	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491452+00
+3932	58	2026-11-29	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491453+00
+3933	58	2026-11-29	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491454+00
+3934	58	2026-11-29	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491455+00
+3935	58	2026-11-29	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491455+00
+3936	58	2026-11-29	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.491456+00
+3937	58	2026-11-29	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:56.49283+00
+3938	58	2026-11-29	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492839+00
+3939	58	2026-11-29	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.49284+00
+3940	58	2026-11-29	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492841+00
+3941	58	2026-11-29	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492842+00
+3942	58	2026-11-29	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492843+00
+3943	58	2026-11-29	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492843+00
+3944	58	2026-11-29	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492844+00
+3945	58	2026-11-29	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492844+00
+3946	58	2026-11-29	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492845+00
+3947	58	2026-11-29	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492846+00
+3948	58	2026-11-29	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492846+00
+3949	58	2026-11-29	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492847+00
+3950	58	2026-11-29	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492847+00
+3951	58	2026-11-29	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492848+00
+3952	58	2026-11-29	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492849+00
+3953	58	2026-11-29	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492849+00
+3954	58	2026-11-29	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.49285+00
+3955	58	2026-11-29	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.49285+00
+3956	58	2026-11-29	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492851+00
+3957	58	2026-11-29	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492852+00
+3958	58	2026-11-29	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492852+00
+3959	58	2026-11-29	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492853+00
+3960	58	2026-11-29	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:56.492853+00
+4177	62	2026-12-03	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:36:25.992246+00
+4178	62	2026-12-03	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	8500000.00	1200000.00	48500.00	1	0	OVERDUE	1	2026-10-05 15:36:25.992258+00
+4179	62	2026-12-03	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992258+00
+4180	62	2026-12-03	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992259+00
+4181	62	2026-12-03	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99226+00
+4182	62	2026-12-03	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99226+00
+4183	62	2026-12-03	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992261+00
+4184	62	2026-12-03	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992262+00
+4185	62	2026-12-03	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992262+00
+4186	62	2026-12-03	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992263+00
+4187	62	2026-12-03	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992263+00
+4188	62	2026-12-03	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.992264+00
+4189	62	2026-12-03	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:25.993145+00
+4190	62	2026-12-03	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993148+00
+4476	66	2026-12-07	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979629+00
+3963	59	2026-11-30	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528328+00
+3964	59	2026-11-30	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528329+00
+3965	59	2026-11-30	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528329+00
+3966	59	2026-11-30	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.52833+00
+3967	59	2026-11-30	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528331+00
+3968	59	2026-11-30	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528331+00
+3969	59	2026-11-30	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528332+00
+3970	59	2026-11-30	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528333+00
+3971	59	2026-11-30	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528333+00
+3972	59	2026-11-30	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.528334+00
+3973	59	2026-11-30	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:59.530489+00
+3974	59	2026-11-30	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530502+00
+3975	59	2026-11-30	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530503+00
+3976	59	2026-11-30	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530504+00
+3977	59	2026-11-30	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530505+00
+3978	59	2026-11-30	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530506+00
+3979	59	2026-11-30	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530507+00
+3980	59	2026-11-30	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530507+00
+3981	59	2026-11-30	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530508+00
+3982	59	2026-11-30	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530509+00
+3983	59	2026-11-30	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530509+00
+3984	59	2026-11-30	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.53051+00
+3985	59	2026-11-30	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530511+00
+3986	59	2026-11-30	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530511+00
+3987	59	2026-11-30	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530512+00
+3988	59	2026-11-30	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530512+00
+3989	59	2026-11-30	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530513+00
+3990	59	2026-11-30	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530524+00
+3991	59	2026-11-30	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530525+00
+3992	59	2026-11-30	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530525+00
+3993	59	2026-11-30	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530526+00
+3994	59	2026-11-30	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530527+00
+3995	59	2026-11-30	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530527+00
+3996	59	2026-11-30	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530528+00
+3997	59	2026-11-30	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530528+00
+3998	59	2026-11-30	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530529+00
+3999	59	2026-11-30	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.53053+00
+4000	59	2026-11-30	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.53053+00
+4001	59	2026-11-30	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530531+00
+4002	59	2026-11-30	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530532+00
+4003	59	2026-11-30	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530532+00
+4004	59	2026-11-30	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530533+00
+4005	59	2026-11-30	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530533+00
+4006	59	2026-11-30	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530534+00
+4007	59	2026-11-30	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530534+00
+4008	59	2026-11-30	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.530535+00
+4009	59	2026-11-30	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:35:59.53264+00
+4010	59	2026-11-30	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532651+00
+4011	59	2026-11-30	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532652+00
+4012	59	2026-11-30	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532653+00
+4013	59	2026-11-30	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532653+00
+4014	59	2026-11-30	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532654+00
+4015	59	2026-11-30	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532654+00
+4016	59	2026-11-30	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532655+00
+4017	59	2026-11-30	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532655+00
+4018	59	2026-11-30	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532656+00
+4019	59	2026-11-30	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532657+00
+4020	59	2026-11-30	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532657+00
+4021	59	2026-11-30	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532658+00
+4022	59	2026-11-30	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532658+00
+4023	59	2026-11-30	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532659+00
+4024	59	2026-11-30	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.53266+00
+4025	59	2026-11-30	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.53266+00
+4026	59	2026-11-30	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532661+00
+4027	59	2026-11-30	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532661+00
+4028	59	2026-11-30	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532662+00
+4029	59	2026-11-30	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532662+00
+4030	59	2026-11-30	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532663+00
+4031	59	2026-11-30	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532664+00
+4032	59	2026-11-30	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:35:59.532664+00
+4033	60	2026-12-01	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:36:03.481851+00
+4034	60	2026-12-01	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481862+00
+4035	60	2026-12-01	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481863+00
+4036	60	2026-12-01	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481864+00
+4037	60	2026-12-01	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481865+00
+4038	60	2026-12-01	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481866+00
+4039	60	2026-12-01	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481866+00
+4040	60	2026-12-01	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481867+00
+4041	60	2026-12-01	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481868+00
+4042	60	2026-12-01	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481868+00
+4043	60	2026-12-01	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.481869+00
+4044	60	2026-12-01	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.48187+00
+4045	60	2026-12-01	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:03.483873+00
+4046	60	2026-12-01	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483883+00
+4047	60	2026-12-01	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483884+00
+4048	60	2026-12-01	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483885+00
+4049	60	2026-12-01	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483886+00
+4050	60	2026-12-01	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483887+00
+4051	60	2026-12-01	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483887+00
+4052	60	2026-12-01	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483888+00
+4053	60	2026-12-01	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483889+00
+4054	60	2026-12-01	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483889+00
+4055	60	2026-12-01	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.48389+00
+4056	60	2026-12-01	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483891+00
+4057	60	2026-12-01	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483891+00
+4058	60	2026-12-01	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483892+00
+4059	60	2026-12-01	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483893+00
+4060	60	2026-12-01	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483893+00
+4061	60	2026-12-01	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483894+00
+4062	60	2026-12-01	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483895+00
+4063	60	2026-12-01	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483895+00
+4064	60	2026-12-01	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483896+00
+4065	60	2026-12-01	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483897+00
+4066	60	2026-12-01	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483898+00
+4067	60	2026-12-01	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483903+00
+4068	60	2026-12-01	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483903+00
+4069	60	2026-12-01	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483904+00
+4070	60	2026-12-01	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483905+00
+4071	60	2026-12-01	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483906+00
+4072	60	2026-12-01	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483906+00
+4073	60	2026-12-01	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483907+00
+4074	60	2026-12-01	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483907+00
+4075	60	2026-12-01	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483908+00
+4076	60	2026-12-01	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483909+00
+4077	60	2026-12-01	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483909+00
+4078	60	2026-12-01	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.48391+00
+4079	60	2026-12-01	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483911+00
+4080	60	2026-12-01	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.483911+00
+4081	60	2026-12-01	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:03.485987+00
+4082	60	2026-12-01	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.48601+00
+4083	60	2026-12-01	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486011+00
+4084	60	2026-12-01	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486012+00
+4085	60	2026-12-01	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486013+00
+4086	60	2026-12-01	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486014+00
+4087	60	2026-12-01	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486014+00
+4088	60	2026-12-01	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486015+00
+4089	60	2026-12-01	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486016+00
+4090	60	2026-12-01	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486017+00
+4091	60	2026-12-01	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486017+00
+4092	60	2026-12-01	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486018+00
+4093	60	2026-12-01	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486019+00
+4094	60	2026-12-01	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.48602+00
+4095	60	2026-12-01	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.48602+00
+4096	60	2026-12-01	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486021+00
+4097	60	2026-12-01	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486022+00
+4098	60	2026-12-01	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486023+00
+4099	60	2026-12-01	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486023+00
+4100	60	2026-12-01	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486024+00
+4101	60	2026-12-01	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486025+00
+4102	60	2026-12-01	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486026+00
+4103	60	2026-12-01	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486026+00
+4104	60	2026-12-01	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:03.486027+00
+4105	61	2026-12-02	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:36:05.719673+00
+4106	61	2026-12-02	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719681+00
+4107	61	2026-12-02	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719682+00
+4108	61	2026-12-02	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719683+00
+4109	61	2026-12-02	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719683+00
+4110	61	2026-12-02	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719684+00
+4111	61	2026-12-02	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719684+00
+4112	61	2026-12-02	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719685+00
+4113	61	2026-12-02	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719686+00
+4114	61	2026-12-02	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719686+00
+4115	61	2026-12-02	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719687+00
+4116	61	2026-12-02	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.719687+00
+4117	61	2026-12-02	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:05.72061+00
+4118	61	2026-12-02	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720616+00
+4119	61	2026-12-02	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720617+00
+4120	61	2026-12-02	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720618+00
+4121	61	2026-12-02	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.72062+00
+4122	61	2026-12-02	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.72062+00
+4123	61	2026-12-02	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720621+00
+4124	61	2026-12-02	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720622+00
+4125	61	2026-12-02	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720623+00
+4126	61	2026-12-02	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720624+00
+4127	61	2026-12-02	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720624+00
+4128	61	2026-12-02	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720625+00
+4129	61	2026-12-02	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720626+00
+4130	61	2026-12-02	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720627+00
+4131	61	2026-12-02	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720628+00
+4132	61	2026-12-02	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720628+00
+4133	61	2026-12-02	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720629+00
+4134	61	2026-12-02	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.72063+00
+4135	61	2026-12-02	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720631+00
+4136	61	2026-12-02	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720632+00
+4137	61	2026-12-02	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720632+00
+4138	61	2026-12-02	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720633+00
+4139	61	2026-12-02	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720638+00
+4140	61	2026-12-02	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720639+00
+4141	61	2026-12-02	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.72064+00
+4142	61	2026-12-02	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720641+00
+4143	61	2026-12-02	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720641+00
+4144	61	2026-12-02	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720642+00
+4145	61	2026-12-02	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720643+00
+4146	61	2026-12-02	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720644+00
+4147	61	2026-12-02	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720645+00
+4148	61	2026-12-02	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720645+00
+4149	61	2026-12-02	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720646+00
+4150	61	2026-12-02	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720647+00
+4151	61	2026-12-02	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720648+00
+4152	61	2026-12-02	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.720648+00
+4153	61	2026-12-02	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:05.721988+00
+4154	61	2026-12-02	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.721994+00
+4155	61	2026-12-02	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.721996+00
+4156	61	2026-12-02	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.721997+00
+4157	61	2026-12-02	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.721998+00
+4158	61	2026-12-02	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.721999+00
+4159	61	2026-12-02	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722+00
+4160	61	2026-12-02	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722001+00
+4161	61	2026-12-02	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722002+00
+4162	61	2026-12-02	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722002+00
+4163	61	2026-12-02	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722003+00
+4164	61	2026-12-02	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722004+00
+4165	61	2026-12-02	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722005+00
+4166	61	2026-12-02	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722006+00
+4167	61	2026-12-02	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722006+00
+4168	61	2026-12-02	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722007+00
+4169	61	2026-12-02	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722008+00
+4170	61	2026-12-02	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722009+00
+4171	61	2026-12-02	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722009+00
+4172	61	2026-12-02	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.72201+00
+4173	61	2026-12-02	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722011+00
+4174	61	2026-12-02	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722012+00
+4175	61	2026-12-02	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722013+00
+4176	61	2026-12-02	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:05.722013+00
+6409	93	2027-01-01	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-06 13:09:46.329915+00
+6410	93	2027-01-01	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-06 13:09:46.329934+00
+6411	93	2027-01-01	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329936+00
+6412	93	2027-01-01	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329937+00
+6413	93	2027-01-01	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329939+00
+6414	93	2027-01-01	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.32994+00
+6415	93	2027-01-01	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329942+00
+6416	93	2027-01-01	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329944+00
+6417	93	2027-01-01	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329945+00
+6418	93	2027-01-01	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329949+00
+6419	93	2027-01-01	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.32995+00
+6420	93	2027-01-01	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.329952+00
+6421	93	2027-01-01	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.333923+00
+6422	93	2027-01-01	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.33394+00
+6423	93	2027-01-01	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333941+00
+6424	93	2027-01-01	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333943+00
+6425	93	2027-01-01	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333945+00
+6426	93	2027-01-01	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333946+00
+6427	93	2027-01-01	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333948+00
+6428	93	2027-01-01	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333949+00
+6429	93	2027-01-01	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333951+00
+6430	93	2027-01-01	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333952+00
+6431	93	2027-01-01	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333954+00
+6432	93	2027-01-01	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333956+00
+6433	93	2027-01-01	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333957+00
+6434	93	2027-01-01	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333959+00
+6435	93	2027-01-01	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333961+00
+6436	93	2027-01-01	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333962+00
+6437	93	2027-01-01	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333964+00
+6438	93	2027-01-01	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333965+00
+6439	93	2027-01-01	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333967+00
+6440	93	2027-01-01	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333968+00
+6441	93	2027-01-01	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.33397+00
+6442	93	2027-01-01	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333998+00
+6443	93	2027-01-01	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.333999+00
+6444	93	2027-01-01	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334001+00
+6445	93	2027-01-01	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334002+00
+6446	93	2027-01-01	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334004+00
+6447	93	2027-01-01	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334006+00
+6448	93	2027-01-01	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334007+00
+6449	93	2027-01-01	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334009+00
+4191	62	2026-12-03	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993148+00
+4192	62	2026-12-03	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993149+00
+4193	62	2026-12-03	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993152+00
+4194	62	2026-12-03	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993153+00
+4195	62	2026-12-03	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993154+00
+4196	62	2026-12-03	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993154+00
+4197	62	2026-12-03	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993155+00
+4198	62	2026-12-03	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993155+00
+4199	62	2026-12-03	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993156+00
+4200	62	2026-12-03	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993157+00
+4201	62	2026-12-03	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993157+00
+4202	62	2026-12-03	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993158+00
+4203	62	2026-12-03	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993159+00
+4204	62	2026-12-03	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993159+00
+4205	62	2026-12-03	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99316+00
+4206	62	2026-12-03	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99316+00
+4207	62	2026-12-03	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993161+00
+4208	62	2026-12-03	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993162+00
+4209	62	2026-12-03	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993162+00
+4210	62	2026-12-03	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993163+00
+4211	62	2026-12-03	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993163+00
+4212	62	2026-12-03	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993164+00
+4213	62	2026-12-03	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993165+00
+4214	62	2026-12-03	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993165+00
+4215	62	2026-12-03	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993166+00
+4216	62	2026-12-03	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993166+00
+4217	62	2026-12-03	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993167+00
+4218	62	2026-12-03	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993168+00
+4219	62	2026-12-03	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993168+00
+4220	62	2026-12-03	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993169+00
+4221	62	2026-12-03	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993169+00
+4222	62	2026-12-03	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99317+00
+4223	62	2026-12-03	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993171+00
+4224	62	2026-12-03	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.993171+00
+4225	62	2026-12-03	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:25.994018+00
+4226	62	2026-12-03	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99402+00
+4227	62	2026-12-03	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99402+00
+4228	62	2026-12-03	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994021+00
+4229	62	2026-12-03	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994022+00
+4230	62	2026-12-03	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994022+00
+4231	62	2026-12-03	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994023+00
+4232	62	2026-12-03	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994023+00
+4233	62	2026-12-03	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994024+00
+4234	62	2026-12-03	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994025+00
+4235	62	2026-12-03	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994025+00
+4236	62	2026-12-03	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994026+00
+4237	62	2026-12-03	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994026+00
+4238	62	2026-12-03	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994027+00
+4239	62	2026-12-03	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994028+00
+4240	62	2026-12-03	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994028+00
+4241	62	2026-12-03	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994029+00
+4242	62	2026-12-03	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994029+00
+4243	62	2026-12-03	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.99403+00
+4244	62	2026-12-03	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994031+00
+4245	62	2026-12-03	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994031+00
+4246	62	2026-12-03	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994032+00
+4247	62	2026-12-03	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994032+00
+4248	62	2026-12-03	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:25.994033+00
+4249	63	2026-12-04	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:36:33.19661+00
+4250	63	2026-12-04	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	8500000.00	1200000.00	97000.00	2	0	OVERDUE	1	2026-10-05 15:36:33.196624+00
+4251	63	2026-12-04	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196626+00
+4252	63	2026-12-04	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196626+00
+4253	63	2026-12-04	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196627+00
+4254	63	2026-12-04	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196628+00
+4255	63	2026-12-04	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196629+00
+4256	63	2026-12-04	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.19663+00
+4257	63	2026-12-04	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.19663+00
+4258	63	2026-12-04	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196631+00
+4259	63	2026-12-04	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196632+00
+4260	63	2026-12-04	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.196633+00
+4261	63	2026-12-04	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.21133+00
+4262	63	2026-12-04	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.211348+00
+4263	63	2026-12-04	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.21135+00
+4264	63	2026-12-04	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211351+00
+4265	63	2026-12-04	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211352+00
+4266	63	2026-12-04	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211352+00
+4267	63	2026-12-04	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211353+00
+4268	63	2026-12-04	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211354+00
+4269	63	2026-12-04	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211355+00
+4270	63	2026-12-04	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211356+00
+4271	63	2026-12-04	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211357+00
+4272	63	2026-12-04	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211358+00
+4273	63	2026-12-04	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211358+00
+4274	63	2026-12-04	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211359+00
+4275	63	2026-12-04	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.21136+00
+4276	63	2026-12-04	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211361+00
+4277	63	2026-12-04	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211362+00
+4278	63	2026-12-04	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211362+00
+4279	63	2026-12-04	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211363+00
+4280	63	2026-12-04	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211364+00
+4281	63	2026-12-04	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211365+00
+4282	63	2026-12-04	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211366+00
+4283	63	2026-12-04	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211375+00
+4284	63	2026-12-04	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211376+00
+4285	63	2026-12-04	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211377+00
+4286	63	2026-12-04	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211377+00
+4287	63	2026-12-04	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211378+00
+4288	63	2026-12-04	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211379+00
+4289	63	2026-12-04	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.21138+00
+4290	63	2026-12-04	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211381+00
+4291	63	2026-12-04	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211381+00
+4292	63	2026-12-04	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211382+00
+4293	63	2026-12-04	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211383+00
+4294	63	2026-12-04	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211384+00
+4295	63	2026-12-04	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211385+00
+4296	63	2026-12-04	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.211385+00
+4297	63	2026-12-04	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.21451+00
+4298	63	2026-12-04	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214521+00
+4299	63	2026-12-04	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214523+00
+4300	63	2026-12-04	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214524+00
+4301	63	2026-12-04	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214525+00
+4302	63	2026-12-04	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214525+00
+4303	63	2026-12-04	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214526+00
+4304	63	2026-12-04	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214527+00
+4305	63	2026-12-04	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214528+00
+4306	63	2026-12-04	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214528+00
+4307	63	2026-12-04	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214529+00
+4308	63	2026-12-04	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.21453+00
+4309	63	2026-12-04	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214531+00
+4310	63	2026-12-04	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214531+00
+4311	63	2026-12-04	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214532+00
+4312	63	2026-12-04	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214533+00
+4313	63	2026-12-04	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214534+00
+4314	63	2026-12-04	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214534+00
+4315	63	2026-12-04	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214535+00
+4316	63	2026-12-04	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214536+00
+4317	63	2026-12-04	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214537+00
+4318	63	2026-12-04	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214537+00
+4319	63	2026-12-04	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214538+00
+4320	63	2026-12-04	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.214539+00
+4321	64	2026-12-05	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:36:33.389571+00
+4322	64	2026-12-05	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	8500000.00	1200000.00	145500.00	3	0	OVERDUE	1	2026-10-05 15:36:33.389582+00
+4323	64	2026-12-05	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389583+00
+4324	64	2026-12-05	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389584+00
+4325	64	2026-12-05	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389585+00
+4326	64	2026-12-05	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389586+00
+4327	64	2026-12-05	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389587+00
+4328	64	2026-12-05	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389588+00
+4329	64	2026-12-05	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389589+00
+4330	64	2026-12-05	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.38959+00
+4331	64	2026-12-05	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389591+00
+4332	64	2026-12-05	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.389592+00
+4333	64	2026-12-05	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.39076+00
+4334	64	2026-12-05	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.390763+00
+4335	64	2026-12-05	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390764+00
+4336	64	2026-12-05	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390764+00
+4337	64	2026-12-05	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390765+00
+4338	64	2026-12-05	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390766+00
+4339	64	2026-12-05	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390767+00
+4340	64	2026-12-05	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390767+00
+4341	64	2026-12-05	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390768+00
+4342	64	2026-12-05	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390768+00
+4343	64	2026-12-05	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390769+00
+4344	64	2026-12-05	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390769+00
+4345	64	2026-12-05	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.39077+00
+4346	64	2026-12-05	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390771+00
+4347	64	2026-12-05	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390771+00
+4348	64	2026-12-05	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390772+00
+4349	64	2026-12-05	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390772+00
+4350	64	2026-12-05	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390773+00
+4351	64	2026-12-05	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390773+00
+4352	64	2026-12-05	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390774+00
+4353	64	2026-12-05	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390775+00
+4354	64	2026-12-05	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390775+00
+4355	64	2026-12-05	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390776+00
+4356	64	2026-12-05	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390776+00
+4357	64	2026-12-05	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390777+00
+4358	64	2026-12-05	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390778+00
+4359	64	2026-12-05	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390778+00
+4360	64	2026-12-05	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390779+00
+4361	64	2026-12-05	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390779+00
+4362	64	2026-12-05	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.39078+00
+4363	64	2026-12-05	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.39078+00
+4364	64	2026-12-05	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390781+00
+4365	64	2026-12-05	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390781+00
+4366	64	2026-12-05	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390782+00
+4367	64	2026-12-05	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390783+00
+4368	64	2026-12-05	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.390783+00
+4369	64	2026-12-05	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.391935+00
+4370	64	2026-12-05	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391936+00
+4371	64	2026-12-05	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391937+00
+4372	64	2026-12-05	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391938+00
+4373	64	2026-12-05	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391939+00
+4374	64	2026-12-05	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391939+00
+4375	64	2026-12-05	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.39194+00
+4376	64	2026-12-05	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.39194+00
+4377	64	2026-12-05	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391941+00
+4378	64	2026-12-05	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391941+00
+4379	64	2026-12-05	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391942+00
+4380	64	2026-12-05	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391943+00
+4381	64	2026-12-05	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391943+00
+4382	64	2026-12-05	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391944+00
+4383	64	2026-12-05	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391944+00
+4384	64	2026-12-05	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391945+00
+4385	64	2026-12-05	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391945+00
+4386	64	2026-12-05	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391946+00
+4387	64	2026-12-05	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391947+00
+4388	64	2026-12-05	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391947+00
+4389	64	2026-12-05	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391948+00
+4390	64	2026-12-05	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391948+00
+4391	64	2026-12-05	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391949+00
+4392	64	2026-12-05	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.391949+00
+4393	65	2026-12-06	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:36:33.539389+00
+4394	65	2026-12-06	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	8500000.00	1200000.00	194000.00	4	0	OVERDUE	1	2026-10-05 15:36:33.539405+00
+4395	65	2026-12-06	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539406+00
+4396	65	2026-12-06	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539407+00
+4397	65	2026-12-06	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539408+00
+4398	65	2026-12-06	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539409+00
+4399	65	2026-12-06	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539409+00
+4400	65	2026-12-06	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.53941+00
+4401	65	2026-12-06	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539411+00
+4402	65	2026-12-06	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539412+00
+4403	65	2026-12-06	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539412+00
+4404	65	2026-12-06	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.539419+00
+4405	65	2026-12-06	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.540824+00
+4406	65	2026-12-06	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.54083+00
+4407	65	2026-12-06	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540831+00
+4408	65	2026-12-06	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540832+00
+4409	65	2026-12-06	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540833+00
+4410	65	2026-12-06	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540834+00
+4411	65	2026-12-06	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540835+00
+4412	65	2026-12-06	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540836+00
+4413	65	2026-12-06	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540837+00
+4414	65	2026-12-06	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540837+00
+4415	65	2026-12-06	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540838+00
+4416	65	2026-12-06	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540839+00
+4417	65	2026-12-06	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.54084+00
+4418	65	2026-12-06	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540841+00
+4419	65	2026-12-06	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540841+00
+4420	65	2026-12-06	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540842+00
+4421	65	2026-12-06	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540843+00
+4422	65	2026-12-06	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540844+00
+4423	65	2026-12-06	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540845+00
+4424	65	2026-12-06	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540845+00
+4425	65	2026-12-06	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540846+00
+4426	65	2026-12-06	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540847+00
+4427	65	2026-12-06	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540848+00
+4428	65	2026-12-06	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540849+00
+4429	65	2026-12-06	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540849+00
+4430	65	2026-12-06	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.54085+00
+4431	65	2026-12-06	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540851+00
+4432	65	2026-12-06	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540852+00
+4433	65	2026-12-06	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540853+00
+4434	65	2026-12-06	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540853+00
+4435	65	2026-12-06	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540854+00
+4436	65	2026-12-06	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540855+00
+4437	65	2026-12-06	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540856+00
+4438	65	2026-12-06	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540857+00
+4439	65	2026-12-06	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540857+00
+4440	65	2026-12-06	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.540858+00
+4441	65	2026-12-06	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:36:33.542284+00
+4442	65	2026-12-06	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542289+00
+4443	65	2026-12-06	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.54229+00
+4444	65	2026-12-06	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542291+00
+4445	65	2026-12-06	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542292+00
+4446	65	2026-12-06	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542293+00
+4447	65	2026-12-06	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542294+00
+4448	65	2026-12-06	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542295+00
+4449	65	2026-12-06	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542296+00
+4450	65	2026-12-06	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542296+00
+4451	65	2026-12-06	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542297+00
+4452	65	2026-12-06	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542298+00
+4453	65	2026-12-06	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542299+00
+4454	65	2026-12-06	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.5423+00
+4455	65	2026-12-06	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.5423+00
+4456	65	2026-12-06	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542301+00
+4457	65	2026-12-06	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542302+00
+4458	65	2026-12-06	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542303+00
+4459	65	2026-12-06	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542304+00
+4460	65	2026-12-06	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542305+00
+4461	65	2026-12-06	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542305+00
+4462	65	2026-12-06	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542306+00
+4463	65	2026-12-06	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542307+00
+4464	65	2026-12-06	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:36:33.542308+00
+4465	66	2026-12-07	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 15:41:24.979609+00
+4466	66	2026-12-07	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	3500000.00	1200000.00	217500.00	5	0	OVERDUE	1	2026-10-05 15:41:24.979619+00
+4467	66	2026-12-07	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979621+00
+4468	66	2026-12-07	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979622+00
+4469	66	2026-12-07	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979623+00
+4470	66	2026-12-07	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979624+00
+4471	66	2026-12-07	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979624+00
+4472	66	2026-12-07	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979625+00
+4473	66	2026-12-07	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979626+00
+4474	66	2026-12-07	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979627+00
+4475	66	2026-12-07	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.979628+00
+4477	66	2026-12-07	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:41:24.982371+00
+4478	66	2026-12-07	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:41:24.982382+00
+4479	66	2026-12-07	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982383+00
+4480	66	2026-12-07	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982384+00
+4481	66	2026-12-07	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982385+00
+4482	66	2026-12-07	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982386+00
+4483	66	2026-12-07	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982386+00
+4484	66	2026-12-07	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982387+00
+4485	66	2026-12-07	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982388+00
+4486	66	2026-12-07	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982388+00
+4487	66	2026-12-07	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982389+00
+4488	66	2026-12-07	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.98239+00
+4489	66	2026-12-07	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.98239+00
+4490	66	2026-12-07	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982391+00
+4491	66	2026-12-07	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982392+00
+4492	66	2026-12-07	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982392+00
+4493	66	2026-12-07	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982393+00
+4494	66	2026-12-07	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982394+00
+4495	66	2026-12-07	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982394+00
+4496	66	2026-12-07	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982395+00
+4497	66	2026-12-07	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982395+00
+4498	66	2026-12-07	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982411+00
+4499	66	2026-12-07	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982412+00
+4500	66	2026-12-07	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982412+00
+4501	66	2026-12-07	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982413+00
+4502	66	2026-12-07	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982413+00
+4503	66	2026-12-07	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982414+00
+4504	66	2026-12-07	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982415+00
+4505	66	2026-12-07	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982415+00
+4506	66	2026-12-07	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982416+00
+4507	66	2026-12-07	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982417+00
+4508	66	2026-12-07	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982417+00
+4509	66	2026-12-07	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982418+00
+4510	66	2026-12-07	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982419+00
+4511	66	2026-12-07	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.982419+00
+4512	66	2026-12-07	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.98242+00
+4513	66	2026-12-07	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 15:41:24.985219+00
+4514	66	2026-12-07	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985233+00
+4515	66	2026-12-07	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985234+00
+4516	66	2026-12-07	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985235+00
+4517	66	2026-12-07	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985236+00
+4518	66	2026-12-07	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985236+00
+4519	66	2026-12-07	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985237+00
+4520	66	2026-12-07	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985238+00
+4521	66	2026-12-07	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985238+00
+4522	66	2026-12-07	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985239+00
+4523	66	2026-12-07	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985239+00
+4524	66	2026-12-07	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.98524+00
+4525	66	2026-12-07	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985241+00
+4526	66	2026-12-07	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985241+00
+4527	66	2026-12-07	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985242+00
+4528	66	2026-12-07	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985242+00
+4529	66	2026-12-07	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985243+00
+4530	66	2026-12-07	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985244+00
+4531	66	2026-12-07	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985244+00
+4532	66	2026-12-07	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985245+00
+4533	66	2026-12-07	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985245+00
+4534	66	2026-12-07	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985246+00
+4535	66	2026-12-07	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985247+00
+4536	66	2026-12-07	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 15:41:24.985247+00
+4537	67	2026-12-08	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:12.071507+00
+4538	67	2026-12-08	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:12.071536+00
+4539	67	2026-12-08	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071538+00
+4540	67	2026-12-08	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071539+00
+4541	67	2026-12-08	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.07154+00
+4542	67	2026-12-08	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071541+00
+4543	67	2026-12-08	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071542+00
+4544	67	2026-12-08	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071543+00
+4545	67	2026-12-08	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071545+00
+4546	67	2026-12-08	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071546+00
+4547	67	2026-12-08	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071547+00
+4548	67	2026-12-08	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.071548+00
+4549	67	2026-12-08	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:12.081571+00
+4550	67	2026-12-08	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:12.081579+00
+4551	67	2026-12-08	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.08158+00
+4552	67	2026-12-08	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081582+00
+4553	67	2026-12-08	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081584+00
+4554	67	2026-12-08	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081586+00
+4555	67	2026-12-08	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081587+00
+4556	67	2026-12-08	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081589+00
+4557	67	2026-12-08	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.08159+00
+4558	67	2026-12-08	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081592+00
+4559	67	2026-12-08	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081593+00
+4560	67	2026-12-08	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081595+00
+4561	67	2026-12-08	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081597+00
+4562	67	2026-12-08	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081598+00
+4563	67	2026-12-08	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.0816+00
+4564	67	2026-12-08	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081601+00
+4565	67	2026-12-08	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081603+00
+4566	67	2026-12-08	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081604+00
+4567	67	2026-12-08	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081606+00
+4568	67	2026-12-08	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081607+00
+4569	67	2026-12-08	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081609+00
+4570	67	2026-12-08	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081611+00
+4571	67	2026-12-08	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081612+00
+4572	67	2026-12-08	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081614+00
+4573	67	2026-12-08	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081615+00
+4574	67	2026-12-08	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081617+00
+4575	67	2026-12-08	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081618+00
+4576	67	2026-12-08	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.08162+00
+4577	67	2026-12-08	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081621+00
+4578	67	2026-12-08	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081623+00
+4579	67	2026-12-08	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081625+00
+4580	67	2026-12-08	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081626+00
+4581	67	2026-12-08	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081628+00
+4582	67	2026-12-08	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081629+00
+4583	67	2026-12-08	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081631+00
+4584	67	2026-12-08	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.081632+00
+4585	67	2026-12-08	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:12.083655+00
+4586	67	2026-12-08	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083661+00
+4587	67	2026-12-08	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083662+00
+4588	67	2026-12-08	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083663+00
+4589	67	2026-12-08	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083664+00
+4590	67	2026-12-08	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083666+00
+4591	67	2026-12-08	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083667+00
+4592	67	2026-12-08	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083668+00
+4593	67	2026-12-08	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083669+00
+4594	67	2026-12-08	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.08367+00
+4595	67	2026-12-08	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083671+00
+4596	67	2026-12-08	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083672+00
+4597	67	2026-12-08	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083674+00
+4598	67	2026-12-08	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083675+00
+4599	67	2026-12-08	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083676+00
+4600	67	2026-12-08	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083677+00
+4601	67	2026-12-08	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083678+00
+4602	67	2026-12-08	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083679+00
+4603	67	2026-12-08	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083681+00
+4604	67	2026-12-08	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083682+00
+4605	67	2026-12-08	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083683+00
+4606	67	2026-12-08	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083684+00
+4607	67	2026-12-08	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083685+00
+4608	67	2026-12-08	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:12.083686+00
+4609	68	2026-12-09	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:14.701764+00
+4610	68	2026-12-09	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:14.701772+00
+4611	68	2026-12-09	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701773+00
+4612	68	2026-12-09	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701774+00
+4613	68	2026-12-09	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701776+00
+4614	68	2026-12-09	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701777+00
+4615	68	2026-12-09	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701779+00
+4616	68	2026-12-09	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.70178+00
+4617	68	2026-12-09	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701781+00
+4618	68	2026-12-09	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701783+00
+4619	68	2026-12-09	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701784+00
+4620	68	2026-12-09	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.701786+00
+4621	68	2026-12-09	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:14.703875+00
+4622	68	2026-12-09	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:14.703881+00
+4623	68	2026-12-09	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703882+00
+4624	68	2026-12-09	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703884+00
+4625	68	2026-12-09	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703885+00
+4626	68	2026-12-09	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703887+00
+4627	68	2026-12-09	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703893+00
+4628	68	2026-12-09	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703895+00
+4629	68	2026-12-09	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703896+00
+4630	68	2026-12-09	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703897+00
+4631	68	2026-12-09	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703899+00
+4632	68	2026-12-09	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.7039+00
+4633	68	2026-12-09	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703902+00
+4634	68	2026-12-09	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703903+00
+4635	68	2026-12-09	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703904+00
+4636	68	2026-12-09	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703906+00
+4637	68	2026-12-09	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703907+00
+4638	68	2026-12-09	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703909+00
+4639	68	2026-12-09	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.70391+00
+4640	68	2026-12-09	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703911+00
+4641	68	2026-12-09	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703913+00
+4642	68	2026-12-09	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703914+00
+4643	68	2026-12-09	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703916+00
+4644	68	2026-12-09	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703917+00
+4645	68	2026-12-09	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703918+00
+4646	68	2026-12-09	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.70392+00
+4647	68	2026-12-09	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703921+00
+4648	68	2026-12-09	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703922+00
+4649	68	2026-12-09	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703924+00
+4650	68	2026-12-09	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703925+00
+4651	68	2026-12-09	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703927+00
+4652	68	2026-12-09	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703928+00
+4653	68	2026-12-09	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703929+00
+4654	68	2026-12-09	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703931+00
+4655	68	2026-12-09	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703932+00
+4656	68	2026-12-09	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.703933+00
+4657	68	2026-12-09	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:14.705533+00
+4658	68	2026-12-09	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705538+00
+4659	68	2026-12-09	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705539+00
+4660	68	2026-12-09	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.70554+00
+4661	68	2026-12-09	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705541+00
+4662	68	2026-12-09	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705542+00
+4663	68	2026-12-09	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705547+00
+4664	68	2026-12-09	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705548+00
+4665	68	2026-12-09	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705721+00
+4666	68	2026-12-09	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705724+00
+4667	68	2026-12-09	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705725+00
+4668	68	2026-12-09	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705727+00
+4669	68	2026-12-09	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705728+00
+4670	68	2026-12-09	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.70573+00
+4671	68	2026-12-09	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705731+00
+4672	68	2026-12-09	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705732+00
+4673	68	2026-12-09	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705734+00
+4674	68	2026-12-09	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705735+00
+4675	68	2026-12-09	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705736+00
+4676	68	2026-12-09	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705737+00
+4677	68	2026-12-09	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705739+00
+4678	68	2026-12-09	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.70574+00
+4679	68	2026-12-09	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705741+00
+4680	68	2026-12-09	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:14.705743+00
+4681	69	2026-12-10	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:19.744111+00
+4682	69	2026-12-10	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:19.744121+00
+4683	69	2026-12-10	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744122+00
+4684	69	2026-12-10	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744122+00
+4685	69	2026-12-10	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744123+00
+4686	69	2026-12-10	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744124+00
+4687	69	2026-12-10	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744125+00
+4688	69	2026-12-10	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744126+00
+4689	69	2026-12-10	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744126+00
+4690	69	2026-12-10	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744127+00
+4691	69	2026-12-10	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744128+00
+4692	69	2026-12-10	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.744128+00
+4693	69	2026-12-10	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:19.74664+00
+4694	69	2026-12-10	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:19.746648+00
+4695	69	2026-12-10	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746649+00
+4696	69	2026-12-10	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.74665+00
+4697	69	2026-12-10	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746652+00
+4698	69	2026-12-10	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746653+00
+4699	69	2026-12-10	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746654+00
+4700	69	2026-12-10	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746655+00
+4701	69	2026-12-10	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746656+00
+4702	69	2026-12-10	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746656+00
+4703	69	2026-12-10	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746657+00
+4704	69	2026-12-10	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746658+00
+4705	69	2026-12-10	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746659+00
+4706	69	2026-12-10	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.74666+00
+4707	69	2026-12-10	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746663+00
+4708	69	2026-12-10	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746664+00
+4709	69	2026-12-10	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746665+00
+4710	69	2026-12-10	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746665+00
+4711	69	2026-12-10	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746666+00
+4712	69	2026-12-10	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746667+00
+4713	69	2026-12-10	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746682+00
+4714	69	2026-12-10	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746685+00
+4715	69	2026-12-10	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746687+00
+4716	69	2026-12-10	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746688+00
+4717	69	2026-12-10	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746689+00
+4718	69	2026-12-10	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.74669+00
+4719	69	2026-12-10	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746712+00
+4720	69	2026-12-10	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746712+00
+4721	69	2026-12-10	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746713+00
+4722	69	2026-12-10	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746714+00
+4723	69	2026-12-10	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746714+00
+4724	69	2026-12-10	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746715+00
+4725	69	2026-12-10	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746716+00
+4726	69	2026-12-10	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746717+00
+4727	69	2026-12-10	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746717+00
+4728	69	2026-12-10	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.746718+00
+4729	69	2026-12-10	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:19.749434+00
+4730	69	2026-12-10	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.74944+00
+4731	69	2026-12-10	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749441+00
+4732	69	2026-12-10	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749442+00
+4733	69	2026-12-10	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749443+00
+4734	69	2026-12-10	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749444+00
+4735	69	2026-12-10	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749445+00
+4736	69	2026-12-10	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749445+00
+4737	69	2026-12-10	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749446+00
+4738	69	2026-12-10	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749447+00
+4739	69	2026-12-10	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749447+00
+4740	69	2026-12-10	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749448+00
+4741	69	2026-12-10	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749449+00
+4742	69	2026-12-10	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749449+00
+4743	69	2026-12-10	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.74945+00
+4744	69	2026-12-10	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749451+00
+4745	69	2026-12-10	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749451+00
+4746	69	2026-12-10	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749452+00
+4747	69	2026-12-10	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749453+00
+4748	69	2026-12-10	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749453+00
+4749	69	2026-12-10	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749454+00
+4750	69	2026-12-10	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749454+00
+4751	69	2026-12-10	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749455+00
+4752	69	2026-12-10	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:19.749456+00
+4753	70	2026-12-11	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:22.117846+00
+4754	70	2026-12-11	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:22.117854+00
+4755	70	2026-12-11	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117855+00
+4756	70	2026-12-11	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117856+00
+4757	70	2026-12-11	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117857+00
+4758	70	2026-12-11	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117858+00
+4759	70	2026-12-11	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117859+00
+4760	70	2026-12-11	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.11786+00
+4761	70	2026-12-11	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117861+00
+4762	70	2026-12-11	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117861+00
+4763	70	2026-12-11	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117862+00
+4764	70	2026-12-11	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.117863+00
+4765	70	2026-12-11	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.11976+00
+4766	70	2026-12-11	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.119768+00
+4767	70	2026-12-11	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119769+00
+4768	70	2026-12-11	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.11977+00
+4769	70	2026-12-11	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119782+00
+4770	70	2026-12-11	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119783+00
+4771	70	2026-12-11	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119784+00
+4772	70	2026-12-11	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119785+00
+4773	70	2026-12-11	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119786+00
+4774	70	2026-12-11	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119787+00
+4775	70	2026-12-11	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119788+00
+4776	70	2026-12-11	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119789+00
+4777	70	2026-12-11	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.11979+00
+4778	70	2026-12-11	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119791+00
+4779	70	2026-12-11	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119792+00
+4780	70	2026-12-11	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119793+00
+4781	70	2026-12-11	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119793+00
+4782	70	2026-12-11	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119794+00
+4783	70	2026-12-11	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119795+00
+4784	70	2026-12-11	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119796+00
+4785	70	2026-12-11	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119797+00
+4786	70	2026-12-11	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119798+00
+4787	70	2026-12-11	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119799+00
+4788	70	2026-12-11	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.1198+00
+4789	70	2026-12-11	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119801+00
+4790	70	2026-12-11	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119802+00
+4791	70	2026-12-11	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119826+00
+4792	70	2026-12-11	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119827+00
+4793	70	2026-12-11	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119828+00
+4794	70	2026-12-11	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119829+00
+4795	70	2026-12-11	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.11983+00
+4796	70	2026-12-11	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.11983+00
+4797	70	2026-12-11	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119831+00
+4798	70	2026-12-11	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119832+00
+4799	70	2026-12-11	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119833+00
+4800	70	2026-12-11	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.119834+00
+4801	70	2026-12-11	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.122131+00
+4802	70	2026-12-11	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122137+00
+4803	70	2026-12-11	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122138+00
+4804	70	2026-12-11	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122139+00
+4805	70	2026-12-11	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.12214+00
+4806	70	2026-12-11	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.12214+00
+4807	70	2026-12-11	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122141+00
+4808	70	2026-12-11	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122142+00
+4809	70	2026-12-11	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122142+00
+4810	70	2026-12-11	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122143+00
+4811	70	2026-12-11	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122144+00
+4812	70	2026-12-11	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122144+00
+4813	70	2026-12-11	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122145+00
+4814	70	2026-12-11	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122145+00
+4815	70	2026-12-11	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122146+00
+4816	70	2026-12-11	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122147+00
+4817	70	2026-12-11	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122147+00
+4818	70	2026-12-11	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122148+00
+4819	70	2026-12-11	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122148+00
+4820	70	2026-12-11	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122149+00
+4821	70	2026-12-11	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.12215+00
+4822	70	2026-12-11	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.12215+00
+4823	70	2026-12-11	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122151+00
+4824	70	2026-12-11	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.122152+00
+4825	71	2026-12-12	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:22.394664+00
+4826	71	2026-12-12	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:22.394672+00
+4827	71	2026-12-12	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394673+00
+4828	71	2026-12-12	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394674+00
+4829	71	2026-12-12	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394675+00
+4830	71	2026-12-12	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394675+00
+4831	71	2026-12-12	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394676+00
+4832	71	2026-12-12	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394677+00
+4833	71	2026-12-12	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394677+00
+4834	71	2026-12-12	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394678+00
+4835	71	2026-12-12	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394678+00
+4836	71	2026-12-12	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.394679+00
+4837	71	2026-12-12	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.396921+00
+4838	71	2026-12-12	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.396929+00
+4839	71	2026-12-12	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.39693+00
+4840	71	2026-12-12	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396931+00
+4841	71	2026-12-12	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396932+00
+4842	71	2026-12-12	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396932+00
+4843	71	2026-12-12	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396933+00
+4844	71	2026-12-12	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396934+00
+4845	71	2026-12-12	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396934+00
+4846	71	2026-12-12	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396935+00
+4847	71	2026-12-12	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396935+00
+4848	71	2026-12-12	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396936+00
+4849	71	2026-12-12	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396937+00
+4850	71	2026-12-12	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396937+00
+4851	71	2026-12-12	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396938+00
+4852	71	2026-12-12	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396939+00
+4853	71	2026-12-12	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396939+00
+4854	71	2026-12-12	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.39694+00
+4855	71	2026-12-12	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.39694+00
+4856	71	2026-12-12	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396941+00
+4857	71	2026-12-12	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396942+00
+4858	71	2026-12-12	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396942+00
+4859	71	2026-12-12	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396943+00
+4860	71	2026-12-12	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396943+00
+4861	71	2026-12-12	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396944+00
+4862	71	2026-12-12	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396945+00
+4863	71	2026-12-12	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396945+00
+4864	71	2026-12-12	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396946+00
+4865	71	2026-12-12	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396946+00
+4866	71	2026-12-12	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396947+00
+4867	71	2026-12-12	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396948+00
+4868	71	2026-12-12	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396948+00
+4869	71	2026-12-12	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396949+00
+4870	71	2026-12-12	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396949+00
+4871	71	2026-12-12	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.39695+00
+4872	71	2026-12-12	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.396951+00
+4873	71	2026-12-12	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.398927+00
+4874	71	2026-12-12	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.398934+00
+4875	71	2026-12-12	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398935+00
+4876	71	2026-12-12	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398936+00
+4877	71	2026-12-12	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398936+00
+4878	71	2026-12-12	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398937+00
+4879	71	2026-12-12	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398938+00
+4880	71	2026-12-12	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398938+00
+4881	71	2026-12-12	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398939+00
+4882	71	2026-12-12	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.39894+00
+4883	71	2026-12-12	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.39894+00
+4884	71	2026-12-12	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398941+00
+4885	71	2026-12-12	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398941+00
+4886	71	2026-12-12	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398942+00
+4887	71	2026-12-12	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398943+00
+4888	71	2026-12-12	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398943+00
+4889	71	2026-12-12	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398944+00
+4890	71	2026-12-12	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398944+00
+4891	71	2026-12-12	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398945+00
+4892	71	2026-12-12	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398946+00
+4893	71	2026-12-12	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398946+00
+4894	71	2026-12-12	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398947+00
+4895	71	2026-12-12	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398947+00
+4896	71	2026-12-12	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.398948+00
+4897	72	2026-12-13	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:22.561308+00
+4898	72	2026-12-13	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:22.561321+00
+4899	72	2026-12-13	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561323+00
+4900	72	2026-12-13	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561325+00
+4901	72	2026-12-13	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561327+00
+4902	72	2026-12-13	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561329+00
+4903	72	2026-12-13	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561331+00
+4904	72	2026-12-13	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561333+00
+4905	72	2026-12-13	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561335+00
+4906	72	2026-12-13	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561337+00
+4907	72	2026-12-13	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561338+00
+4908	72	2026-12-13	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.561341+00
+4909	72	2026-12-13	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.563353+00
+4910	72	2026-12-13	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.563361+00
+4911	72	2026-12-13	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563362+00
+4912	72	2026-12-13	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563362+00
+4913	72	2026-12-13	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563363+00
+4914	72	2026-12-13	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563364+00
+4915	72	2026-12-13	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563365+00
+4916	72	2026-12-13	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563365+00
+4917	72	2026-12-13	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563366+00
+4918	72	2026-12-13	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563366+00
+4919	72	2026-12-13	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563367+00
+4920	72	2026-12-13	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563368+00
+4921	72	2026-12-13	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563369+00
+4922	72	2026-12-13	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563369+00
+4923	72	2026-12-13	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.56337+00
+4924	72	2026-12-13	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.56337+00
+4925	72	2026-12-13	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563371+00
+4926	72	2026-12-13	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563372+00
+4927	72	2026-12-13	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563372+00
+4928	72	2026-12-13	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563373+00
+4929	72	2026-12-13	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563373+00
+4930	72	2026-12-13	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563374+00
+4931	72	2026-12-13	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563375+00
+5047	74	2026-12-15	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688342+00
+4932	72	2026-12-13	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563375+00
+4933	72	2026-12-13	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563376+00
+4934	72	2026-12-13	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563377+00
+4935	72	2026-12-13	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563377+00
+4936	72	2026-12-13	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563378+00
+4937	72	2026-12-13	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563378+00
+4938	72	2026-12-13	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563379+00
+4939	72	2026-12-13	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.56338+00
+4940	72	2026-12-13	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.56338+00
+4941	72	2026-12-13	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563381+00
+4942	72	2026-12-13	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563381+00
+4943	72	2026-12-13	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563382+00
+4944	72	2026-12-13	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.563382+00
+4945	72	2026-12-13	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.565299+00
+4946	72	2026-12-13	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:22.565305+00
+4947	72	2026-12-13	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565306+00
+4948	72	2026-12-13	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565307+00
+4949	72	2026-12-13	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565308+00
+4950	72	2026-12-13	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565308+00
+4951	72	2026-12-13	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565309+00
+4952	72	2026-12-13	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.56531+00
+4953	72	2026-12-13	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.56531+00
+4954	72	2026-12-13	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565311+00
+4955	72	2026-12-13	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565311+00
+4956	72	2026-12-13	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565312+00
+4957	72	2026-12-13	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565313+00
+4958	72	2026-12-13	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565313+00
+4959	72	2026-12-13	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565314+00
+4960	72	2026-12-13	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565314+00
+4961	72	2026-12-13	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565315+00
+4962	72	2026-12-13	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565327+00
+4963	72	2026-12-13	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565328+00
+4964	72	2026-12-13	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565329+00
+4965	72	2026-12-13	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565329+00
+4966	72	2026-12-13	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.56533+00
+4967	72	2026-12-13	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565331+00
+4968	72	2026-12-13	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:22.565331+00
+4969	73	2026-12-14	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:24.290855+00
+4970	73	2026-12-14	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:24.290863+00
+4971	73	2026-12-14	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290864+00
+4972	73	2026-12-14	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290865+00
+4973	73	2026-12-14	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290866+00
+4974	73	2026-12-14	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290867+00
+4975	73	2026-12-14	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290868+00
+4976	73	2026-12-14	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290869+00
+4977	73	2026-12-14	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.29087+00
+4978	73	2026-12-14	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290871+00
+4979	73	2026-12-14	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290872+00
+4980	73	2026-12-14	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.290873+00
+4981	73	2026-12-14	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:24.292614+00
+4982	73	2026-12-14	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:24.29262+00
+4983	73	2026-12-14	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292621+00
+4984	73	2026-12-14	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292622+00
+4985	73	2026-12-14	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292623+00
+4986	73	2026-12-14	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292624+00
+4987	73	2026-12-14	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292624+00
+4988	73	2026-12-14	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292625+00
+4989	73	2026-12-14	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292626+00
+4990	73	2026-12-14	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292626+00
+4991	73	2026-12-14	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292627+00
+4992	73	2026-12-14	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292627+00
+4993	73	2026-12-14	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292628+00
+4994	73	2026-12-14	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292629+00
+4995	73	2026-12-14	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292629+00
+4996	73	2026-12-14	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.29263+00
+4997	73	2026-12-14	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292631+00
+4998	73	2026-12-14	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292631+00
+4999	73	2026-12-14	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292632+00
+5000	73	2026-12-14	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292632+00
+5001	73	2026-12-14	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292633+00
+5002	73	2026-12-14	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292634+00
+5003	73	2026-12-14	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292634+00
+5004	73	2026-12-14	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292635+00
+5005	73	2026-12-14	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292635+00
+5006	73	2026-12-14	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292636+00
+5007	73	2026-12-14	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292637+00
+5008	73	2026-12-14	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292637+00
+5009	73	2026-12-14	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292638+00
+5010	73	2026-12-14	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292638+00
+5011	73	2026-12-14	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292639+00
+5012	73	2026-12-14	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.29264+00
+5013	73	2026-12-14	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.29264+00
+5014	73	2026-12-14	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292641+00
+5015	73	2026-12-14	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292641+00
+5016	73	2026-12-14	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.292642+00
+5017	73	2026-12-14	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:24.294466+00
+5018	73	2026-12-14	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:24.294473+00
+5019	73	2026-12-14	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294474+00
+5020	73	2026-12-14	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294475+00
+5021	73	2026-12-14	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294476+00
+5022	73	2026-12-14	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294477+00
+5023	73	2026-12-14	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294477+00
+5024	73	2026-12-14	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294478+00
+5025	73	2026-12-14	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294479+00
+5026	73	2026-12-14	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294479+00
+5027	73	2026-12-14	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.29448+00
+5028	73	2026-12-14	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294481+00
+5029	73	2026-12-14	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294481+00
+5030	73	2026-12-14	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294482+00
+5031	73	2026-12-14	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294483+00
+5032	73	2026-12-14	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294483+00
+5033	73	2026-12-14	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294487+00
+5034	73	2026-12-14	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294487+00
+5035	73	2026-12-14	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294488+00
+5036	73	2026-12-14	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294489+00
+5037	73	2026-12-14	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294489+00
+5038	73	2026-12-14	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.29449+00
+5039	73	2026-12-14	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294491+00
+5040	73	2026-12-14	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:24.294491+00
+5041	74	2026-12-15	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:27.688332+00
+5042	74	2026-12-15	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:27.688338+00
+5043	74	2026-12-15	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688339+00
+5044	74	2026-12-15	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.68834+00
+5045	74	2026-12-15	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688341+00
+5046	74	2026-12-15	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688341+00
+5048	74	2026-12-15	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688343+00
+5049	74	2026-12-15	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688343+00
+5050	74	2026-12-15	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688344+00
+5051	74	2026-12-15	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688344+00
+5052	74	2026-12-15	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.688345+00
+5053	74	2026-12-15	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:27.689344+00
+5054	74	2026-12-15	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:27.689348+00
+5055	74	2026-12-15	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689349+00
+5056	74	2026-12-15	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.68935+00
+5057	74	2026-12-15	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689351+00
+5058	74	2026-12-15	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689351+00
+5059	74	2026-12-15	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689352+00
+5060	74	2026-12-15	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689353+00
+5061	74	2026-12-15	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689354+00
+5062	74	2026-12-15	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689354+00
+5063	74	2026-12-15	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689355+00
+5064	74	2026-12-15	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689355+00
+5065	74	2026-12-15	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689356+00
+5066	74	2026-12-15	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689357+00
+5067	74	2026-12-15	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689357+00
+5068	74	2026-12-15	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689358+00
+5069	74	2026-12-15	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689358+00
+5070	74	2026-12-15	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689359+00
+5071	74	2026-12-15	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.68936+00
+5072	74	2026-12-15	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.68936+00
+5073	74	2026-12-15	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689361+00
+5074	74	2026-12-15	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689361+00
+5075	74	2026-12-15	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689362+00
+5076	74	2026-12-15	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689363+00
+5077	74	2026-12-15	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689363+00
+5078	74	2026-12-15	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689364+00
+5079	74	2026-12-15	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689365+00
+5080	74	2026-12-15	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689365+00
+5081	74	2026-12-15	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689366+00
+5082	74	2026-12-15	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689366+00
+5083	74	2026-12-15	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689367+00
+5084	74	2026-12-15	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689368+00
+5085	74	2026-12-15	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689368+00
+5086	74	2026-12-15	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689369+00
+5087	74	2026-12-15	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.689369+00
+5088	74	2026-12-15	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.68937+00
+5089	74	2026-12-15	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:27.690246+00
+5090	74	2026-12-15	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:27.690253+00
+5091	74	2026-12-15	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690255+00
+5092	74	2026-12-15	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690257+00
+5093	74	2026-12-15	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690259+00
+5094	74	2026-12-15	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690261+00
+5095	74	2026-12-15	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690263+00
+5096	74	2026-12-15	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690265+00
+5097	74	2026-12-15	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690266+00
+5098	74	2026-12-15	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690268+00
+5099	74	2026-12-15	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.69027+00
+5100	74	2026-12-15	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690272+00
+5101	74	2026-12-15	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690274+00
+5102	74	2026-12-15	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690275+00
+5103	74	2026-12-15	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690277+00
+5104	74	2026-12-15	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690279+00
+5105	74	2026-12-15	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690281+00
+5106	74	2026-12-15	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690283+00
+5107	74	2026-12-15	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690284+00
+5108	74	2026-12-15	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690286+00
+5109	74	2026-12-15	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690295+00
+5110	74	2026-12-15	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690297+00
+5111	74	2026-12-15	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690299+00
+5112	74	2026-12-15	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:27.690303+00
+5113	75	2026-12-16	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:29.979762+00
+5114	75	2026-12-16	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:29.979769+00
+5115	75	2026-12-16	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.97977+00
+5116	75	2026-12-16	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979771+00
+5117	75	2026-12-16	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979772+00
+5118	75	2026-12-16	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979773+00
+5119	75	2026-12-16	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979773+00
+5120	75	2026-12-16	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979774+00
+5121	75	2026-12-16	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979775+00
+5122	75	2026-12-16	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979776+00
+5123	75	2026-12-16	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979776+00
+5124	75	2026-12-16	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.979777+00
+5125	75	2026-12-16	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:29.981254+00
+5126	75	2026-12-16	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:29.981263+00
+5127	75	2026-12-16	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981264+00
+5128	75	2026-12-16	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981264+00
+5129	75	2026-12-16	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981265+00
+5130	75	2026-12-16	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981266+00
+5131	75	2026-12-16	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981267+00
+5132	75	2026-12-16	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981267+00
+5133	75	2026-12-16	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981268+00
+5134	75	2026-12-16	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981269+00
+5135	75	2026-12-16	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981269+00
+5136	75	2026-12-16	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.98127+00
+5137	75	2026-12-16	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981271+00
+5138	75	2026-12-16	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981271+00
+5139	75	2026-12-16	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981272+00
+5140	75	2026-12-16	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981272+00
+5141	75	2026-12-16	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981273+00
+5142	75	2026-12-16	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981274+00
+5143	75	2026-12-16	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981274+00
+5144	75	2026-12-16	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981275+00
+5145	75	2026-12-16	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981275+00
+5146	75	2026-12-16	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981276+00
+5147	75	2026-12-16	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981277+00
+5148	75	2026-12-16	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981277+00
+5149	75	2026-12-16	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981278+00
+5150	75	2026-12-16	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981278+00
+5151	75	2026-12-16	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981279+00
+5152	75	2026-12-16	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.98128+00
+5153	75	2026-12-16	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.98128+00
+5154	75	2026-12-16	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981281+00
+5155	75	2026-12-16	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981282+00
+5156	75	2026-12-16	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981282+00
+5157	75	2026-12-16	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981283+00
+5158	75	2026-12-16	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981283+00
+5159	75	2026-12-16	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981284+00
+5160	75	2026-12-16	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.981284+00
+5161	75	2026-12-16	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:29.982664+00
+5162	75	2026-12-16	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:29.98267+00
+5163	75	2026-12-16	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982671+00
+5164	75	2026-12-16	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982672+00
+5165	75	2026-12-16	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982672+00
+5166	75	2026-12-16	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982673+00
+5167	75	2026-12-16	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982674+00
+5168	75	2026-12-16	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982675+00
+5169	75	2026-12-16	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982675+00
+5170	75	2026-12-16	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982676+00
+5171	75	2026-12-16	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982676+00
+5172	75	2026-12-16	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982677+00
+5173	75	2026-12-16	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982678+00
+5174	75	2026-12-16	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982679+00
+5175	75	2026-12-16	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982679+00
+5176	75	2026-12-16	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.98268+00
+5177	75	2026-12-16	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.98268+00
+5178	75	2026-12-16	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982681+00
+5179	75	2026-12-16	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982682+00
+5180	75	2026-12-16	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982682+00
+5181	75	2026-12-16	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982683+00
+5182	75	2026-12-16	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982683+00
+5183	75	2026-12-16	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982684+00
+5184	75	2026-12-16	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:29.982685+00
+5473	80	2026-12-21	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:40.151917+00
+5474	80	2026-12-21	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:40.151926+00
+5475	80	2026-12-21	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151927+00
+5476	80	2026-12-21	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151928+00
+5477	80	2026-12-21	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151929+00
+5478	80	2026-12-21	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15193+00
+5479	80	2026-12-21	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151931+00
+5480	80	2026-12-21	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151932+00
+5481	80	2026-12-21	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151933+00
+5482	80	2026-12-21	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151933+00
+5483	80	2026-12-21	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151934+00
+5484	80	2026-12-21	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.151935+00
+5485	80	2026-12-21	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:40.154056+00
+5486	80	2026-12-21	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:40.154063+00
+5487	80	2026-12-21	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154064+00
+5488	80	2026-12-21	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154065+00
+5489	80	2026-12-21	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154066+00
+5490	80	2026-12-21	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154067+00
+5491	80	2026-12-21	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154068+00
+5492	80	2026-12-21	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154069+00
+5493	80	2026-12-21	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15407+00
+5494	80	2026-12-21	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15407+00
+5495	80	2026-12-21	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154071+00
+5496	80	2026-12-21	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154072+00
+5497	80	2026-12-21	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154073+00
+5498	80	2026-12-21	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154074+00
+5499	80	2026-12-21	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154075+00
+5500	80	2026-12-21	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154076+00
+5501	80	2026-12-21	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154077+00
+5502	80	2026-12-21	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154078+00
+5503	80	2026-12-21	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154078+00
+5504	80	2026-12-21	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154079+00
+5505	80	2026-12-21	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15408+00
+5506	80	2026-12-21	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154081+00
+5507	80	2026-12-21	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154081+00
+5508	80	2026-12-21	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154082+00
+5509	80	2026-12-21	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154347+00
+5510	80	2026-12-21	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154349+00
+5511	80	2026-12-21	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15435+00
+5512	80	2026-12-21	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15435+00
+5513	80	2026-12-21	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154351+00
+5514	80	2026-12-21	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154352+00
+5185	76	2026-12-17	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:31.859311+00
+5186	76	2026-12-17	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:31.859319+00
+5187	76	2026-12-17	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859341+00
+5188	76	2026-12-17	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859342+00
+5189	76	2026-12-17	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859343+00
+5190	76	2026-12-17	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859344+00
+5191	76	2026-12-17	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859345+00
+5192	76	2026-12-17	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859345+00
+5193	76	2026-12-17	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859346+00
+5194	76	2026-12-17	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859347+00
+5195	76	2026-12-17	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859347+00
+5196	76	2026-12-17	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.859348+00
+5197	76	2026-12-17	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:31.861658+00
+5198	76	2026-12-17	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:31.861668+00
+5199	76	2026-12-17	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.86167+00
+5200	76	2026-12-17	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861671+00
+5201	76	2026-12-17	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861672+00
+5202	76	2026-12-17	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861673+00
+5203	76	2026-12-17	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861674+00
+5204	76	2026-12-17	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861675+00
+5205	76	2026-12-17	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861676+00
+5206	76	2026-12-17	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861677+00
+5207	76	2026-12-17	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861678+00
+5208	76	2026-12-17	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861679+00
+5209	76	2026-12-17	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861679+00
+5210	76	2026-12-17	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.86168+00
+5211	76	2026-12-17	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861681+00
+5212	76	2026-12-17	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861682+00
+5213	76	2026-12-17	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861683+00
+5214	76	2026-12-17	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861683+00
+5215	76	2026-12-17	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861684+00
+5216	76	2026-12-17	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861685+00
+5217	76	2026-12-17	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861686+00
+5218	76	2026-12-17	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861687+00
+5219	76	2026-12-17	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861688+00
+5220	76	2026-12-17	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861688+00
+5221	76	2026-12-17	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861689+00
+5222	76	2026-12-17	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.86169+00
+5223	76	2026-12-17	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861691+00
+5224	76	2026-12-17	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861692+00
+5225	76	2026-12-17	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861693+00
+5226	76	2026-12-17	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861693+00
+5227	76	2026-12-17	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861694+00
+5228	76	2026-12-17	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861695+00
+5229	76	2026-12-17	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861696+00
+5230	76	2026-12-17	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861697+00
+5231	76	2026-12-17	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861697+00
+5232	76	2026-12-17	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.861698+00
+5233	76	2026-12-17	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:31.864244+00
+5234	76	2026-12-17	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:31.864254+00
+5235	76	2026-12-17	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864255+00
+5236	76	2026-12-17	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864257+00
+5237	76	2026-12-17	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864258+00
+5238	76	2026-12-17	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864259+00
+5239	76	2026-12-17	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.86426+00
+5240	76	2026-12-17	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.86426+00
+5241	76	2026-12-17	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864261+00
+5242	76	2026-12-17	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864262+00
+5243	76	2026-12-17	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864263+00
+5244	76	2026-12-17	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864264+00
+5245	76	2026-12-17	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864265+00
+5246	76	2026-12-17	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864266+00
+5247	76	2026-12-17	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864266+00
+5248	76	2026-12-17	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864267+00
+5249	76	2026-12-17	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864268+00
+5250	76	2026-12-17	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864269+00
+5251	76	2026-12-17	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.86427+00
+5252	76	2026-12-17	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.86427+00
+5253	76	2026-12-17	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864271+00
+5254	76	2026-12-17	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864272+00
+5255	76	2026-12-17	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864273+00
+5256	76	2026-12-17	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:31.864274+00
+6450	93	2027-01-01	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.33401+00
+6451	93	2027-01-01	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334012+00
+6452	93	2027-01-01	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334013+00
+6453	93	2027-01-01	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334015+00
+6454	93	2027-01-01	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334016+00
+6455	93	2027-01-01	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.334018+00
+6456	93	2027-01-01	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.33402+00
+6457	93	2027-01-01	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.337915+00
+6458	93	2027-01-01	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.337931+00
+6459	93	2027-01-01	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.337933+00
+6460	93	2027-01-01	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.337935+00
+6461	93	2027-01-01	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.337936+00
+6462	93	2027-01-01	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.337938+00
+6463	93	2027-01-01	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.337947+00
+6464	93	2027-01-01	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.337949+00
+6465	93	2027-01-01	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338003+00
+6466	93	2027-01-01	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338005+00
+6467	93	2027-01-01	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338006+00
+6468	93	2027-01-01	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338008+00
+5257	77	2026-12-18	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:36.313233+00
+5258	77	2026-12-18	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:36.313241+00
+5259	77	2026-12-18	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313242+00
+5260	77	2026-12-18	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313243+00
+5261	77	2026-12-18	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313244+00
+5262	77	2026-12-18	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313245+00
+5263	77	2026-12-18	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313245+00
+5264	77	2026-12-18	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313246+00
+5265	77	2026-12-18	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313247+00
+5266	77	2026-12-18	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313248+00
+5267	77	2026-12-18	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.313249+00
+5268	77	2026-12-18	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.31325+00
+5269	77	2026-12-18	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.315497+00
+5270	77	2026-12-18	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.315505+00
+5271	77	2026-12-18	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315506+00
+5272	77	2026-12-18	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315507+00
+5273	77	2026-12-18	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315508+00
+5274	77	2026-12-18	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315508+00
+5275	77	2026-12-18	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315509+00
+5276	77	2026-12-18	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315509+00
+5277	77	2026-12-18	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.31551+00
+5278	77	2026-12-18	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315511+00
+5279	77	2026-12-18	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315511+00
+5280	77	2026-12-18	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315512+00
+5281	77	2026-12-18	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315513+00
+5282	77	2026-12-18	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315513+00
+5283	77	2026-12-18	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315514+00
+5284	77	2026-12-18	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315514+00
+5285	77	2026-12-18	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315515+00
+5286	77	2026-12-18	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315516+00
+5287	77	2026-12-18	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315516+00
+5288	77	2026-12-18	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315517+00
+5289	77	2026-12-18	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315517+00
+5290	77	2026-12-18	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315518+00
+5291	77	2026-12-18	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315519+00
+5292	77	2026-12-18	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315519+00
+5293	77	2026-12-18	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.31552+00
+5294	77	2026-12-18	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315521+00
+5295	77	2026-12-18	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315521+00
+5296	77	2026-12-18	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315522+00
+5297	77	2026-12-18	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315522+00
+5298	77	2026-12-18	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315523+00
+5299	77	2026-12-18	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315524+00
+5300	77	2026-12-18	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315524+00
+5301	77	2026-12-18	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315525+00
+5302	77	2026-12-18	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315525+00
+5303	77	2026-12-18	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315526+00
+5304	77	2026-12-18	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.315527+00
+5305	77	2026-12-18	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.318146+00
+5306	77	2026-12-18	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.318153+00
+5307	77	2026-12-18	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318155+00
+5308	77	2026-12-18	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318155+00
+5309	77	2026-12-18	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318156+00
+5310	77	2026-12-18	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318157+00
+5311	77	2026-12-18	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318158+00
+5312	77	2026-12-18	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318159+00
+5313	77	2026-12-18	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.31816+00
+5314	77	2026-12-18	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318161+00
+5315	77	2026-12-18	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318162+00
+5316	77	2026-12-18	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318162+00
+5317	77	2026-12-18	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318163+00
+5318	77	2026-12-18	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318164+00
+5319	77	2026-12-18	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318165+00
+5320	77	2026-12-18	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318165+00
+5321	77	2026-12-18	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318166+00
+5322	77	2026-12-18	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318167+00
+5323	77	2026-12-18	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318168+00
+5324	77	2026-12-18	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318168+00
+5325	77	2026-12-18	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318169+00
+5326	77	2026-12-18	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.31817+00
+5327	77	2026-12-18	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318171+00
+5328	77	2026-12-18	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.318171+00
+5329	78	2026-12-19	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:36.488861+00
+5330	78	2026-12-19	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:36.488869+00
+5331	78	2026-12-19	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.48887+00
+5332	78	2026-12-19	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488871+00
+5333	78	2026-12-19	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488871+00
+5334	78	2026-12-19	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488872+00
+5335	78	2026-12-19	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488873+00
+5336	78	2026-12-19	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488873+00
+5337	78	2026-12-19	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488874+00
+5338	78	2026-12-19	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488875+00
+5339	78	2026-12-19	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488875+00
+5340	78	2026-12-19	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.488876+00
+5341	78	2026-12-19	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.489987+00
+5342	78	2026-12-19	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.489992+00
+5343	78	2026-12-19	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489993+00
+5344	78	2026-12-19	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489994+00
+5345	78	2026-12-19	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489994+00
+5346	78	2026-12-19	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489995+00
+5347	78	2026-12-19	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489996+00
+5348	78	2026-12-19	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489996+00
+5349	78	2026-12-19	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489997+00
+5350	78	2026-12-19	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489998+00
+5351	78	2026-12-19	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489998+00
+5352	78	2026-12-19	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.489999+00
+5353	78	2026-12-19	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.49+00
+5354	78	2026-12-19	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490001+00
+5355	78	2026-12-19	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490001+00
+5356	78	2026-12-19	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490002+00
+5357	78	2026-12-19	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490003+00
+5358	78	2026-12-19	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490003+00
+5359	78	2026-12-19	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490004+00
+5360	78	2026-12-19	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490004+00
+5361	78	2026-12-19	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490005+00
+5362	78	2026-12-19	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490005+00
+5363	78	2026-12-19	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490006+00
+5364	78	2026-12-19	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490007+00
+5365	78	2026-12-19	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490007+00
+5366	78	2026-12-19	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490008+00
+5367	78	2026-12-19	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490008+00
+5368	78	2026-12-19	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490009+00
+5369	78	2026-12-19	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.49001+00
+5370	78	2026-12-19	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.49001+00
+5371	78	2026-12-19	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490011+00
+5372	78	2026-12-19	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490011+00
+5373	78	2026-12-19	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490012+00
+5374	78	2026-12-19	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490013+00
+5375	78	2026-12-19	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490013+00
+5376	78	2026-12-19	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490014+00
+5377	78	2026-12-19	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.490911+00
+5378	78	2026-12-19	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.490915+00
+5379	78	2026-12-19	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490916+00
+5380	78	2026-12-19	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490917+00
+5381	78	2026-12-19	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490918+00
+5382	78	2026-12-19	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490919+00
+5383	78	2026-12-19	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490919+00
+5384	78	2026-12-19	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.49092+00
+5385	78	2026-12-19	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490921+00
+5386	78	2026-12-19	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490922+00
+5387	78	2026-12-19	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490922+00
+5388	78	2026-12-19	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490923+00
+5389	78	2026-12-19	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490923+00
+5390	78	2026-12-19	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490934+00
+5391	78	2026-12-19	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490934+00
+5392	78	2026-12-19	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490935+00
+5393	78	2026-12-19	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490936+00
+5394	78	2026-12-19	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490936+00
+5395	78	2026-12-19	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490937+00
+5396	78	2026-12-19	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490937+00
+5397	78	2026-12-19	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490938+00
+5398	78	2026-12-19	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490939+00
+5399	78	2026-12-19	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.490939+00
+5400	78	2026-12-19	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.49094+00
+5401	79	2026-12-20	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:19:36.64269+00
+5402	79	2026-12-20	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:19:36.642697+00
+5403	79	2026-12-20	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642698+00
+5404	79	2026-12-20	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642698+00
+5405	79	2026-12-20	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642699+00
+5406	79	2026-12-20	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.6427+00
+5407	79	2026-12-20	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.6427+00
+5408	79	2026-12-20	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642701+00
+5409	79	2026-12-20	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642702+00
+5410	79	2026-12-20	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642702+00
+5411	79	2026-12-20	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642703+00
+5412	79	2026-12-20	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.642704+00
+5413	79	2026-12-20	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.644009+00
+5414	79	2026-12-20	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.644015+00
+5415	79	2026-12-20	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644016+00
+5416	79	2026-12-20	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644017+00
+5417	79	2026-12-20	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644018+00
+5418	79	2026-12-20	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644018+00
+5419	79	2026-12-20	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644019+00
+5420	79	2026-12-20	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.64402+00
+5421	79	2026-12-20	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.64402+00
+5422	79	2026-12-20	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644021+00
+5423	79	2026-12-20	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644022+00
+5424	79	2026-12-20	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644023+00
+5425	79	2026-12-20	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644023+00
+5426	79	2026-12-20	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644024+00
+5427	79	2026-12-20	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644025+00
+5428	79	2026-12-20	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644025+00
+5429	79	2026-12-20	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644026+00
+5430	79	2026-12-20	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644027+00
+5431	79	2026-12-20	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644027+00
+5432	79	2026-12-20	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644028+00
+5433	79	2026-12-20	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644029+00
+5434	79	2026-12-20	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644029+00
+5435	79	2026-12-20	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.64403+00
+5436	79	2026-12-20	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644031+00
+5437	79	2026-12-20	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644032+00
+5438	79	2026-12-20	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644033+00
+5439	79	2026-12-20	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644033+00
+5440	79	2026-12-20	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644034+00
+5441	79	2026-12-20	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644034+00
+5442	79	2026-12-20	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644035+00
+5443	79	2026-12-20	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644036+00
+5444	79	2026-12-20	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644036+00
+5445	79	2026-12-20	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644037+00
+5446	79	2026-12-20	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644038+00
+5447	79	2026-12-20	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644038+00
+5448	79	2026-12-20	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.644039+00
+5449	79	2026-12-20	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.645083+00
+5450	79	2026-12-20	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:36.645087+00
+5451	79	2026-12-20	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645088+00
+5452	79	2026-12-20	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645089+00
+5453	79	2026-12-20	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.64509+00
+5454	79	2026-12-20	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.64509+00
+5455	79	2026-12-20	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645091+00
+5456	79	2026-12-20	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645092+00
+5457	79	2026-12-20	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645092+00
+5458	79	2026-12-20	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645093+00
+5459	79	2026-12-20	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645094+00
+5460	79	2026-12-20	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645094+00
+5461	79	2026-12-20	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645095+00
+5462	79	2026-12-20	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645095+00
+5463	79	2026-12-20	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645096+00
+5464	79	2026-12-20	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645097+00
+5465	79	2026-12-20	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645097+00
+5466	79	2026-12-20	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645098+00
+5467	79	2026-12-20	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645098+00
+5468	79	2026-12-20	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645099+00
+5469	79	2026-12-20	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.6451+00
+5470	79	2026-12-20	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645104+00
+5471	79	2026-12-20	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645104+00
+5472	79	2026-12-20	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:36.645105+00
+6337	92	2026-12-31	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-06 12:57:57.597527+00
+6338	92	2026-12-31	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-06 12:57:57.597561+00
+6339	92	2026-12-31	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597563+00
+6340	92	2026-12-31	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597565+00
+6341	92	2026-12-31	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597566+00
+6342	92	2026-12-31	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597567+00
+6343	92	2026-12-31	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597569+00
+6344	92	2026-12-31	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.59757+00
+6345	92	2026-12-31	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597572+00
+6346	92	2026-12-31	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597573+00
+6347	92	2026-12-31	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597574+00
+6348	92	2026-12-31	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.597576+00
+6349	92	2026-12-31	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 12:57:57.599242+00
+6350	92	2026-12-31	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 12:57:57.599246+00
+5515	80	2026-12-21	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154353+00
+5516	80	2026-12-21	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154356+00
+5517	80	2026-12-21	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154356+00
+5518	80	2026-12-21	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154357+00
+5519	80	2026-12-21	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154358+00
+5520	80	2026-12-21	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.154359+00
+5521	80	2026-12-21	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:40.156032+00
+5522	80	2026-12-21	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:19:40.156038+00
+5523	80	2026-12-21	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156039+00
+5524	80	2026-12-21	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15604+00
+5525	80	2026-12-21	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15604+00
+5526	80	2026-12-21	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156041+00
+5527	80	2026-12-21	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156042+00
+5528	80	2026-12-21	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156043+00
+5529	80	2026-12-21	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156044+00
+5530	80	2026-12-21	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156044+00
+5531	80	2026-12-21	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156045+00
+5532	80	2026-12-21	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156046+00
+5533	80	2026-12-21	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156047+00
+5534	80	2026-12-21	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156048+00
+5535	80	2026-12-21	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156048+00
+5536	80	2026-12-21	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156049+00
+5537	80	2026-12-21	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15605+00
+5538	80	2026-12-21	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.15605+00
+5539	80	2026-12-21	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156051+00
+5540	80	2026-12-21	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156052+00
+5541	80	2026-12-21	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156053+00
+5542	80	2026-12-21	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156053+00
+5543	80	2026-12-21	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156054+00
+5544	80	2026-12-21	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:19:40.156055+00
+5545	81	2026-12-22	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:02.614238+00
+5546	81	2026-12-22	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:02.614247+00
+5547	81	2026-12-22	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614249+00
+5548	81	2026-12-22	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.61425+00
+5549	81	2026-12-22	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614251+00
+5550	81	2026-12-22	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614252+00
+5551	81	2026-12-22	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614252+00
+5552	81	2026-12-22	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614253+00
+5553	81	2026-12-22	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614254+00
+5554	81	2026-12-22	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.61426+00
+5555	81	2026-12-22	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614261+00
+5556	81	2026-12-22	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.614262+00
+5557	81	2026-12-22	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:02.616085+00
+5558	81	2026-12-22	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:02.616091+00
+5559	81	2026-12-22	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616092+00
+5560	81	2026-12-22	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616093+00
+5561	81	2026-12-22	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616094+00
+5562	81	2026-12-22	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616095+00
+5563	81	2026-12-22	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616096+00
+5564	81	2026-12-22	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616097+00
+5565	81	2026-12-22	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616097+00
+5566	81	2026-12-22	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616098+00
+5567	81	2026-12-22	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616099+00
+5568	81	2026-12-22	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.6161+00
+5569	81	2026-12-22	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616101+00
+5570	81	2026-12-22	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616102+00
+5571	81	2026-12-22	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616103+00
+5572	81	2026-12-22	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616103+00
+5573	81	2026-12-22	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616104+00
+5574	81	2026-12-22	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616105+00
+5575	81	2026-12-22	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616106+00
+5576	81	2026-12-22	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616107+00
+5577	81	2026-12-22	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616108+00
+5578	81	2026-12-22	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616109+00
+5579	81	2026-12-22	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616109+00
+5580	81	2026-12-22	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.61611+00
+5581	81	2026-12-22	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616111+00
+5582	81	2026-12-22	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616112+00
+5583	81	2026-12-22	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616113+00
+5584	81	2026-12-22	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616113+00
+5585	81	2026-12-22	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616114+00
+5586	81	2026-12-22	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616115+00
+5587	81	2026-12-22	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616116+00
+5588	81	2026-12-22	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616116+00
+5589	81	2026-12-22	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616117+00
+5590	81	2026-12-22	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616118+00
+5591	81	2026-12-22	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616119+00
+5592	81	2026-12-22	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.616124+00
+5593	81	2026-12-22	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:02.618142+00
+5594	81	2026-12-22	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:02.618148+00
+5595	81	2026-12-22	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618149+00
+5596	81	2026-12-22	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.61815+00
+5597	81	2026-12-22	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618151+00
+5598	81	2026-12-22	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618151+00
+5599	81	2026-12-22	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618152+00
+5600	81	2026-12-22	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618153+00
+5601	81	2026-12-22	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618154+00
+5602	81	2026-12-22	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618154+00
+5603	81	2026-12-22	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618155+00
+5604	81	2026-12-22	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618156+00
+5605	81	2026-12-22	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618156+00
+5606	81	2026-12-22	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618157+00
+5607	81	2026-12-22	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618158+00
+5608	81	2026-12-22	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618158+00
+5609	81	2026-12-22	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618159+00
+5610	81	2026-12-22	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618159+00
+5611	81	2026-12-22	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.61816+00
+5612	81	2026-12-22	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618161+00
+5613	81	2026-12-22	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618161+00
+5614	81	2026-12-22	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618162+00
+5615	81	2026-12-22	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618162+00
+5616	81	2026-12-22	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:02.618163+00
+5617	82	2026-12-23	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:09.655066+00
+5618	82	2026-12-23	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:09.655074+00
+5619	82	2026-12-23	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655075+00
+5620	82	2026-12-23	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655076+00
+5621	82	2026-12-23	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655076+00
+5622	82	2026-12-23	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655077+00
+5623	82	2026-12-23	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655078+00
+5624	82	2026-12-23	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655078+00
+5625	82	2026-12-23	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655079+00
+5626	82	2026-12-23	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65508+00
+5627	82	2026-12-23	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65508+00
+5628	82	2026-12-23	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.655081+00
+5629	82	2026-12-23	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:09.656661+00
+5630	82	2026-12-23	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:09.656667+00
+5631	82	2026-12-23	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656668+00
+5632	82	2026-12-23	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656669+00
+5633	82	2026-12-23	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65667+00
+5634	82	2026-12-23	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65667+00
+5635	82	2026-12-23	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656671+00
+5636	82	2026-12-23	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656672+00
+5637	82	2026-12-23	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656673+00
+5638	82	2026-12-23	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656673+00
+5639	82	2026-12-23	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656674+00
+5640	82	2026-12-23	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656675+00
+5641	82	2026-12-23	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656675+00
+5642	82	2026-12-23	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656676+00
+5643	82	2026-12-23	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656677+00
+5644	82	2026-12-23	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656677+00
+5645	82	2026-12-23	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656678+00
+5646	82	2026-12-23	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656679+00
+5647	82	2026-12-23	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65668+00
+5648	82	2026-12-23	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65668+00
+5649	82	2026-12-23	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656681+00
+5650	82	2026-12-23	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656692+00
+5651	82	2026-12-23	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656693+00
+5652	82	2026-12-23	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656693+00
+5653	82	2026-12-23	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656694+00
+5654	82	2026-12-23	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656695+00
+5655	82	2026-12-23	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656695+00
+5656	82	2026-12-23	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656696+00
+5657	82	2026-12-23	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656697+00
+5658	82	2026-12-23	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656697+00
+5659	82	2026-12-23	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656698+00
+5660	82	2026-12-23	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656698+00
+5661	82	2026-12-23	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656699+00
+5662	82	2026-12-23	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.6567+00
+5663	82	2026-12-23	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.6567+00
+5664	82	2026-12-23	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.656701+00
+5665	82	2026-12-23	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:09.658312+00
+5666	82	2026-12-23	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:09.658317+00
+5667	82	2026-12-23	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658319+00
+5668	82	2026-12-23	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65832+00
+5669	82	2026-12-23	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65832+00
+5670	82	2026-12-23	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658321+00
+5671	82	2026-12-23	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658322+00
+5672	82	2026-12-23	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658323+00
+5673	82	2026-12-23	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658324+00
+5674	82	2026-12-23	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658324+00
+5675	82	2026-12-23	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658325+00
+5676	82	2026-12-23	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658326+00
+5677	82	2026-12-23	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658327+00
+5678	82	2026-12-23	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658327+00
+5679	82	2026-12-23	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658328+00
+5680	82	2026-12-23	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658329+00
+5681	82	2026-12-23	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65833+00
+5682	82	2026-12-23	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.65833+00
+5683	82	2026-12-23	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658331+00
+5684	82	2026-12-23	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658332+00
+5685	82	2026-12-23	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658332+00
+5686	82	2026-12-23	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658333+00
+5687	82	2026-12-23	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658334+00
+5688	82	2026-12-23	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:09.658335+00
+5689	83	2026-12-24	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:15.17459+00
+5690	83	2026-12-24	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:15.174598+00
+5691	83	2026-12-24	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174599+00
+5692	83	2026-12-24	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.1746+00
+5693	83	2026-12-24	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.1746+00
+5694	83	2026-12-24	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174601+00
+5695	83	2026-12-24	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174602+00
+5696	83	2026-12-24	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174603+00
+5697	83	2026-12-24	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174603+00
+5698	83	2026-12-24	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174604+00
+5699	83	2026-12-24	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174605+00
+5700	83	2026-12-24	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.174606+00
+5701	83	2026-12-24	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:15.176635+00
+5702	83	2026-12-24	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:15.17664+00
+5703	83	2026-12-24	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176641+00
+5704	83	2026-12-24	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176642+00
+5705	83	2026-12-24	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176643+00
+5706	83	2026-12-24	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176644+00
+5707	83	2026-12-24	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176645+00
+5708	83	2026-12-24	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176646+00
+5709	83	2026-12-24	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176647+00
+5710	83	2026-12-24	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176647+00
+5711	83	2026-12-24	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176648+00
+5712	83	2026-12-24	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176649+00
+5713	83	2026-12-24	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.17665+00
+5714	83	2026-12-24	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.17665+00
+5715	83	2026-12-24	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176651+00
+5716	83	2026-12-24	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176652+00
+5717	83	2026-12-24	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176653+00
+5718	83	2026-12-24	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176653+00
+5719	83	2026-12-24	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176654+00
+5720	83	2026-12-24	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176655+00
+5721	83	2026-12-24	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176656+00
+5722	83	2026-12-24	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176656+00
+5723	83	2026-12-24	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176657+00
+5724	83	2026-12-24	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176658+00
+5725	83	2026-12-24	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176659+00
+5726	83	2026-12-24	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176659+00
+5727	83	2026-12-24	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.17666+00
+5728	83	2026-12-24	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176661+00
+5729	83	2026-12-24	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176661+00
+5730	83	2026-12-24	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176662+00
+5731	83	2026-12-24	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176663+00
+5732	83	2026-12-24	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176664+00
+5733	83	2026-12-24	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176664+00
+5734	83	2026-12-24	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176665+00
+5735	83	2026-12-24	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176666+00
+5736	83	2026-12-24	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.176667+00
+5737	83	2026-12-24	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:15.178132+00
+5738	83	2026-12-24	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:15.178137+00
+5739	83	2026-12-24	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178138+00
+5740	83	2026-12-24	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178139+00
+5741	83	2026-12-24	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178139+00
+5742	83	2026-12-24	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.17814+00
+5743	83	2026-12-24	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178141+00
+5744	83	2026-12-24	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178142+00
+5745	83	2026-12-24	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178142+00
+5746	83	2026-12-24	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178143+00
+5747	83	2026-12-24	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178144+00
+5748	83	2026-12-24	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178144+00
+5749	83	2026-12-24	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178145+00
+5750	83	2026-12-24	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178145+00
+5751	83	2026-12-24	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178146+00
+5752	83	2026-12-24	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178147+00
+5753	83	2026-12-24	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178147+00
+5754	83	2026-12-24	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178148+00
+5755	83	2026-12-24	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178149+00
+5756	83	2026-12-24	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178149+00
+5757	83	2026-12-24	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.17815+00
+5758	83	2026-12-24	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.17815+00
+5759	83	2026-12-24	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178151+00
+5760	83	2026-12-24	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:15.178152+00
+5761	84	2026-12-25	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:17.791057+00
+5762	84	2026-12-25	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:17.791064+00
+5763	84	2026-12-25	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791065+00
+5764	84	2026-12-25	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791066+00
+5765	84	2026-12-25	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791067+00
+5766	84	2026-12-25	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791067+00
+5767	84	2026-12-25	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791068+00
+5768	84	2026-12-25	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791069+00
+5769	84	2026-12-25	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79107+00
+5770	84	2026-12-25	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791071+00
+5771	84	2026-12-25	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791071+00
+5772	84	2026-12-25	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.791072+00
+5773	84	2026-12-25	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.792632+00
+5774	84	2026-12-25	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.792637+00
+5775	84	2026-12-25	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792638+00
+5776	84	2026-12-25	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792639+00
+5777	84	2026-12-25	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79264+00
+5778	84	2026-12-25	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792641+00
+5779	84	2026-12-25	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792642+00
+5780	84	2026-12-25	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792642+00
+5781	84	2026-12-25	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792643+00
+5782	84	2026-12-25	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792644+00
+5783	84	2026-12-25	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792644+00
+5784	84	2026-12-25	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792645+00
+5785	84	2026-12-25	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792646+00
+5786	84	2026-12-25	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792646+00
+5787	84	2026-12-25	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792647+00
+5788	84	2026-12-25	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792648+00
+5789	84	2026-12-25	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792648+00
+5790	84	2026-12-25	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792649+00
+5791	84	2026-12-25	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79265+00
+5792	84	2026-12-25	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79265+00
+5793	84	2026-12-25	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792651+00
+5794	84	2026-12-25	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792652+00
+5795	84	2026-12-25	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792654+00
+5796	84	2026-12-25	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792655+00
+5797	84	2026-12-25	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792656+00
+5798	84	2026-12-25	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792657+00
+5799	84	2026-12-25	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792657+00
+5800	84	2026-12-25	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792658+00
+5801	84	2026-12-25	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792658+00
+5802	84	2026-12-25	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792659+00
+5803	84	2026-12-25	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79266+00
+5804	84	2026-12-25	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79266+00
+5805	84	2026-12-25	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792661+00
+5806	84	2026-12-25	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792662+00
+5807	84	2026-12-25	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792662+00
+5808	84	2026-12-25	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.792663+00
+5809	84	2026-12-25	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.794073+00
+5810	84	2026-12-25	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.794078+00
+5811	84	2026-12-25	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794079+00
+5812	84	2026-12-25	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79408+00
+5813	84	2026-12-25	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794081+00
+5814	84	2026-12-25	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794081+00
+5815	84	2026-12-25	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794082+00
+5816	84	2026-12-25	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794083+00
+5817	84	2026-12-25	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794084+00
+5818	84	2026-12-25	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794085+00
+5819	84	2026-12-25	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794085+00
+5820	84	2026-12-25	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794086+00
+5821	84	2026-12-25	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794087+00
+5822	84	2026-12-25	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794088+00
+5823	84	2026-12-25	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794088+00
+5824	84	2026-12-25	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794089+00
+5825	84	2026-12-25	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.79409+00
+5826	84	2026-12-25	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794091+00
+5827	84	2026-12-25	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794091+00
+5828	84	2026-12-25	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794092+00
+5829	84	2026-12-25	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794093+00
+5830	84	2026-12-25	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794093+00
+5831	84	2026-12-25	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794094+00
+5832	84	2026-12-25	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.794095+00
+5833	85	2026-12-26	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:17.93667+00
+5834	85	2026-12-26	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:17.936679+00
+5835	85	2026-12-26	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.93668+00
+5836	85	2026-12-26	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936681+00
+5837	85	2026-12-26	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936682+00
+5838	85	2026-12-26	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936683+00
+5839	85	2026-12-26	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936683+00
+5840	85	2026-12-26	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936684+00
+5841	85	2026-12-26	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936685+00
+5842	85	2026-12-26	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936685+00
+5843	85	2026-12-26	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936686+00
+5844	85	2026-12-26	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.936687+00
+5845	85	2026-12-26	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.938777+00
+5846	85	2026-12-26	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.938786+00
+5847	85	2026-12-26	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938787+00
+5848	85	2026-12-26	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938788+00
+5849	85	2026-12-26	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938789+00
+5850	85	2026-12-26	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938789+00
+5851	85	2026-12-26	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.93879+00
+5852	85	2026-12-26	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.93879+00
+5853	85	2026-12-26	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938791+00
+5854	85	2026-12-26	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938792+00
+5855	85	2026-12-26	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938792+00
+5856	85	2026-12-26	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938793+00
+5857	85	2026-12-26	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938794+00
+5858	85	2026-12-26	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938794+00
+5859	85	2026-12-26	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938795+00
+5860	85	2026-12-26	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938796+00
+5861	85	2026-12-26	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938796+00
+5862	85	2026-12-26	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938797+00
+5863	85	2026-12-26	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938797+00
+5864	85	2026-12-26	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938798+00
+5865	85	2026-12-26	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938799+00
+5866	85	2026-12-26	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938799+00
+5867	85	2026-12-26	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.9388+00
+5868	85	2026-12-26	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.9388+00
+5869	85	2026-12-26	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938801+00
+5870	85	2026-12-26	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938802+00
+5871	85	2026-12-26	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938802+00
+5872	85	2026-12-26	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938803+00
+5873	85	2026-12-26	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938803+00
+5874	85	2026-12-26	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938804+00
+5875	85	2026-12-26	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938805+00
+5876	85	2026-12-26	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938805+00
+5877	85	2026-12-26	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938806+00
+5878	85	2026-12-26	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938806+00
+5879	85	2026-12-26	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938807+00
+5880	85	2026-12-26	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.938808+00
+5881	85	2026-12-26	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.940452+00
+5882	85	2026-12-26	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:17.94046+00
+5883	85	2026-12-26	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940461+00
+5884	85	2026-12-26	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940462+00
+5885	85	2026-12-26	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940463+00
+5886	85	2026-12-26	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940463+00
+5887	85	2026-12-26	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940464+00
+5888	85	2026-12-26	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940465+00
+5889	85	2026-12-26	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940465+00
+5890	85	2026-12-26	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940466+00
+5891	85	2026-12-26	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940467+00
+5892	85	2026-12-26	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940467+00
+5893	85	2026-12-26	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940468+00
+5894	85	2026-12-26	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940469+00
+5895	85	2026-12-26	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940469+00
+5896	85	2026-12-26	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.94047+00
+5897	85	2026-12-26	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940471+00
+5898	85	2026-12-26	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940471+00
+5899	85	2026-12-26	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940472+00
+5900	85	2026-12-26	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940473+00
+5901	85	2026-12-26	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940473+00
+5902	85	2026-12-26	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940474+00
+5903	85	2026-12-26	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940474+00
+5904	85	2026-12-26	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:17.940475+00
+5905	86	2026-12-27	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:18.108898+00
+5906	86	2026-12-27	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:18.108905+00
+5907	86	2026-12-27	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108906+00
+5908	86	2026-12-27	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108906+00
+5909	86	2026-12-27	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108907+00
+5910	86	2026-12-27	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108908+00
+5911	86	2026-12-27	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108909+00
+5912	86	2026-12-27	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108909+00
+5913	86	2026-12-27	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.10891+00
+5914	86	2026-12-27	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.10891+00
+5915	86	2026-12-27	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108911+00
+5916	86	2026-12-27	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.108912+00
+5917	86	2026-12-27	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:18.110165+00
+5918	86	2026-12-27	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:18.110171+00
+5919	86	2026-12-27	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110172+00
+5920	86	2026-12-27	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110172+00
+5921	86	2026-12-27	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110173+00
+5922	86	2026-12-27	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110174+00
+5923	86	2026-12-27	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110175+00
+5924	86	2026-12-27	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110175+00
+5925	86	2026-12-27	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110176+00
+5926	86	2026-12-27	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.11018+00
+5927	86	2026-12-27	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110181+00
+5928	86	2026-12-27	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110187+00
+5929	86	2026-12-27	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110187+00
+5930	86	2026-12-27	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110188+00
+5931	86	2026-12-27	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110189+00
+5932	86	2026-12-27	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110189+00
+5933	86	2026-12-27	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.11019+00
+5934	86	2026-12-27	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110191+00
+5935	86	2026-12-27	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110191+00
+5936	86	2026-12-27	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110192+00
+5937	86	2026-12-27	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110192+00
+5938	86	2026-12-27	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110193+00
+5939	86	2026-12-27	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110194+00
+5940	86	2026-12-27	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110194+00
+5941	86	2026-12-27	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110195+00
+5942	86	2026-12-27	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110195+00
+5943	86	2026-12-27	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110196+00
+5944	86	2026-12-27	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110197+00
+5945	86	2026-12-27	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110211+00
+5946	86	2026-12-27	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110212+00
+5947	86	2026-12-27	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110213+00
+5948	86	2026-12-27	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110213+00
+5949	86	2026-12-27	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110214+00
+5950	86	2026-12-27	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110215+00
+5951	86	2026-12-27	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110215+00
+5952	86	2026-12-27	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.110216+00
+5953	86	2026-12-27	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:18.111644+00
+5954	86	2026-12-27	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:18.111649+00
+5955	86	2026-12-27	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.11165+00
+5956	86	2026-12-27	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.11165+00
+5957	86	2026-12-27	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111651+00
+5958	86	2026-12-27	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111652+00
+5959	86	2026-12-27	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111653+00
+5960	86	2026-12-27	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111653+00
+5961	86	2026-12-27	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111654+00
+5962	86	2026-12-27	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111655+00
+5963	86	2026-12-27	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111656+00
+5964	86	2026-12-27	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111656+00
+5965	86	2026-12-27	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111657+00
+5966	86	2026-12-27	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111658+00
+5967	86	2026-12-27	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111658+00
+5968	86	2026-12-27	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111659+00
+5969	86	2026-12-27	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111659+00
+5970	86	2026-12-27	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.11166+00
+5971	86	2026-12-27	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111661+00
+5972	86	2026-12-27	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111661+00
+5973	86	2026-12-27	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111662+00
+5974	86	2026-12-27	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111662+00
+5975	86	2026-12-27	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111663+00
+5976	86	2026-12-27	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:18.111664+00
+6351	92	2026-12-31	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599247+00
+6352	92	2026-12-31	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599248+00
+6353	92	2026-12-31	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.59925+00
+6354	92	2026-12-31	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599251+00
+6355	92	2026-12-31	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599253+00
+6356	92	2026-12-31	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599254+00
+6357	92	2026-12-31	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599255+00
+6358	92	2026-12-31	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599257+00
+6359	92	2026-12-31	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599258+00
+6360	92	2026-12-31	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.59926+00
+6361	92	2026-12-31	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599261+00
+6362	92	2026-12-31	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599263+00
+6363	92	2026-12-31	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599264+00
+6364	92	2026-12-31	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599265+00
+6365	92	2026-12-31	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599267+00
+6366	92	2026-12-31	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599268+00
+6367	92	2026-12-31	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599269+00
+6368	92	2026-12-31	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599271+00
+6369	92	2026-12-31	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599272+00
+6370	92	2026-12-31	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599273+00
+6371	92	2026-12-31	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599275+00
+6372	92	2026-12-31	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599276+00
+6373	92	2026-12-31	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599277+00
+6374	92	2026-12-31	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599279+00
+6375	92	2026-12-31	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.59928+00
+6376	92	2026-12-31	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599282+00
+6377	92	2026-12-31	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599283+00
+6378	92	2026-12-31	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599284+00
+6379	92	2026-12-31	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599286+00
+6380	92	2026-12-31	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599287+00
+6381	92	2026-12-31	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599288+00
+6382	92	2026-12-31	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.59929+00
+6383	92	2026-12-31	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599291+00
+6384	92	2026-12-31	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.599292+00
+6385	92	2026-12-31	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 12:57:57.602761+00
+6386	92	2026-12-31	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 12:57:57.602765+00
+6387	92	2026-12-31	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602767+00
+6388	92	2026-12-31	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602768+00
+6389	92	2026-12-31	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602769+00
+6390	92	2026-12-31	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602771+00
+6391	92	2026-12-31	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602772+00
+6392	92	2026-12-31	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602774+00
+6393	92	2026-12-31	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602882+00
+6394	92	2026-12-31	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602884+00
+6395	92	2026-12-31	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602886+00
+6396	92	2026-12-31	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602893+00
+6397	92	2026-12-31	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602894+00
+6398	92	2026-12-31	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602896+00
+6399	92	2026-12-31	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602897+00
+6400	92	2026-12-31	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602899+00
+6401	92	2026-12-31	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.6029+00
+5977	87	2026-12-28	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:22.988945+00
+5978	87	2026-12-28	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:22.988954+00
+5979	87	2026-12-28	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988955+00
+5980	87	2026-12-28	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988956+00
+5981	87	2026-12-28	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988957+00
+5982	87	2026-12-28	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988958+00
+5983	87	2026-12-28	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988958+00
+5984	87	2026-12-28	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988959+00
+5985	87	2026-12-28	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.98896+00
+5986	87	2026-12-28	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.98896+00
+5987	87	2026-12-28	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988961+00
+5988	87	2026-12-28	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.988962+00
+5989	87	2026-12-28	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:22.991696+00
+5990	87	2026-12-28	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:22.991702+00
+5991	87	2026-12-28	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991703+00
+5992	87	2026-12-28	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991704+00
+5993	87	2026-12-28	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991705+00
+5994	87	2026-12-28	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991705+00
+5995	87	2026-12-28	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991706+00
+5996	87	2026-12-28	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991711+00
+5997	87	2026-12-28	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991712+00
+5998	87	2026-12-28	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991713+00
+5999	87	2026-12-28	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991714+00
+6000	87	2026-12-28	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991715+00
+6001	87	2026-12-28	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991715+00
+6002	87	2026-12-28	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991716+00
+6003	87	2026-12-28	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991717+00
+6004	87	2026-12-28	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991717+00
+6005	87	2026-12-28	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991718+00
+6006	87	2026-12-28	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991719+00
+6007	87	2026-12-28	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991719+00
+6008	87	2026-12-28	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.99172+00
+6009	87	2026-12-28	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991721+00
+6010	87	2026-12-28	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991721+00
+6011	87	2026-12-28	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991722+00
+6012	87	2026-12-28	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991723+00
+6013	87	2026-12-28	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991723+00
+6014	87	2026-12-28	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991724+00
+6015	87	2026-12-28	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991725+00
+6016	87	2026-12-28	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991725+00
+6017	87	2026-12-28	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991726+00
+6018	87	2026-12-28	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991727+00
+6019	87	2026-12-28	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991727+00
+6020	87	2026-12-28	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991728+00
+6021	87	2026-12-28	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991729+00
+6022	87	2026-12-28	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991729+00
+6023	87	2026-12-28	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.99173+00
+6024	87	2026-12-28	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.991731+00
+6025	87	2026-12-28	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:22.993373+00
+6026	87	2026-12-28	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:22.993378+00
+6027	87	2026-12-28	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.99338+00
+6028	87	2026-12-28	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.99338+00
+6029	87	2026-12-28	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993381+00
+6030	87	2026-12-28	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993382+00
+6031	87	2026-12-28	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993383+00
+6032	87	2026-12-28	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993384+00
+6033	87	2026-12-28	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993384+00
+6034	87	2026-12-28	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993385+00
+6035	87	2026-12-28	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993386+00
+6036	87	2026-12-28	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993386+00
+6037	87	2026-12-28	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993387+00
+6038	87	2026-12-28	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993388+00
+6039	87	2026-12-28	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993388+00
+6040	87	2026-12-28	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993389+00
+6041	87	2026-12-28	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.99339+00
+6042	87	2026-12-28	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.99339+00
+6043	87	2026-12-28	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993391+00
+6044	87	2026-12-28	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993392+00
+6045	87	2026-12-28	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993392+00
+6046	87	2026-12-28	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993393+00
+6047	87	2026-12-28	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993393+00
+6048	87	2026-12-28	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:22.993394+00
+6049	88	2026-12-29	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:34.28745+00
+6050	88	2026-12-29	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:34.287456+00
+6051	88	2026-12-29	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287457+00
+6052	88	2026-12-29	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287458+00
+6053	88	2026-12-29	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287459+00
+6054	88	2026-12-29	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.28746+00
+6055	88	2026-12-29	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.28746+00
+6056	88	2026-12-29	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287464+00
+6057	88	2026-12-29	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287465+00
+6058	88	2026-12-29	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287466+00
+6059	88	2026-12-29	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287466+00
+6060	88	2026-12-29	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.287467+00
+6061	88	2026-12-29	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:34.289604+00
+6062	88	2026-12-29	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:34.289613+00
+6063	88	2026-12-29	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289614+00
+6064	88	2026-12-29	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289615+00
+6065	88	2026-12-29	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289616+00
+6066	88	2026-12-29	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289617+00
+6067	88	2026-12-29	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289619+00
+6068	88	2026-12-29	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289621+00
+6069	88	2026-12-29	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289622+00
+6070	88	2026-12-29	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289624+00
+6071	88	2026-12-29	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289626+00
+6072	88	2026-12-29	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289628+00
+6073	88	2026-12-29	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289629+00
+6074	88	2026-12-29	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289631+00
+6075	88	2026-12-29	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289632+00
+6076	88	2026-12-29	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289634+00
+6077	88	2026-12-29	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289636+00
+6078	88	2026-12-29	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289637+00
+6079	88	2026-12-29	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289639+00
+6080	88	2026-12-29	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289641+00
+6081	88	2026-12-29	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289642+00
+6082	88	2026-12-29	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289644+00
+6083	88	2026-12-29	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289646+00
+6084	88	2026-12-29	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289647+00
+6085	88	2026-12-29	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289649+00
+6086	88	2026-12-29	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289651+00
+6087	88	2026-12-29	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289652+00
+6088	88	2026-12-29	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289654+00
+6089	88	2026-12-29	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289655+00
+6090	88	2026-12-29	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289657+00
+6091	88	2026-12-29	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289658+00
+6092	88	2026-12-29	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.28966+00
+6093	88	2026-12-29	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289661+00
+6094	88	2026-12-29	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289663+00
+6095	88	2026-12-29	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289665+00
+6096	88	2026-12-29	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.289666+00
+6097	88	2026-12-29	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:34.29099+00
+6098	88	2026-12-29	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:34.290995+00
+6099	88	2026-12-29	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.290996+00
+6100	88	2026-12-29	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.290997+00
+6101	88	2026-12-29	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.290998+00
+6102	88	2026-12-29	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.290999+00
+6103	88	2026-12-29	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.290999+00
+6104	88	2026-12-29	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291+00
+6105	88	2026-12-29	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291+00
+6106	88	2026-12-29	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291001+00
+6107	88	2026-12-29	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291002+00
+6108	88	2026-12-29	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291002+00
+6109	88	2026-12-29	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291003+00
+6110	88	2026-12-29	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291003+00
+6111	88	2026-12-29	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291004+00
+6112	88	2026-12-29	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291005+00
+6113	88	2026-12-29	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291005+00
+6114	88	2026-12-29	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291006+00
+6115	88	2026-12-29	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291006+00
+6116	88	2026-12-29	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291007+00
+6117	88	2026-12-29	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291008+00
+6118	88	2026-12-29	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291008+00
+6119	88	2026-12-29	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.291009+00
+6120	88	2026-12-29	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:34.29101+00
+6121	89	2026-12-30	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-05 16:20:44.844707+00
+6122	89	2026-12-30	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-05 16:20:44.844715+00
+6123	89	2026-12-30	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844716+00
+6124	89	2026-12-30	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844717+00
+6125	89	2026-12-30	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844718+00
+6126	89	2026-12-30	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844718+00
+6127	89	2026-12-30	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844719+00
+6128	89	2026-12-30	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.84472+00
+6129	89	2026-12-30	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.84472+00
+6130	89	2026-12-30	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844721+00
+6131	89	2026-12-30	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844722+00
+6132	89	2026-12-30	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.844722+00
+6133	89	2026-12-30	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:44.850452+00
+6134	89	2026-12-30	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:44.850462+00
+6135	89	2026-12-30	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850463+00
+6136	89	2026-12-30	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850464+00
+6137	89	2026-12-30	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850465+00
+6138	89	2026-12-30	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850465+00
+6139	89	2026-12-30	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850466+00
+6140	89	2026-12-30	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850467+00
+6141	89	2026-12-30	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850468+00
+6142	89	2026-12-30	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850469+00
+6143	89	2026-12-30	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.85047+00
+6144	89	2026-12-30	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.85047+00
+6145	89	2026-12-30	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850471+00
+6146	89	2026-12-30	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850471+00
+6147	89	2026-12-30	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850472+00
+6148	89	2026-12-30	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850473+00
+6149	89	2026-12-30	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850473+00
+6150	89	2026-12-30	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850474+00
+6151	89	2026-12-30	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850474+00
+6152	89	2026-12-30	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850475+00
+6153	89	2026-12-30	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850476+00
+6154	89	2026-12-30	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850476+00
+6155	89	2026-12-30	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850477+00
+6156	89	2026-12-30	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850478+00
+6157	89	2026-12-30	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850478+00
+6158	89	2026-12-30	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850479+00
+6159	89	2026-12-30	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.85048+00
+6160	89	2026-12-30	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.85048+00
+6161	89	2026-12-30	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850481+00
+6162	89	2026-12-30	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850482+00
+6163	89	2026-12-30	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850482+00
+6164	89	2026-12-30	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850483+00
+6165	89	2026-12-30	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850484+00
+6166	89	2026-12-30	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850484+00
+6167	89	2026-12-30	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850485+00
+6168	89	2026-12-30	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.850486+00
+6169	89	2026-12-30	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:44.852878+00
+6170	89	2026-12-30	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-05 16:20:44.852884+00
+6171	89	2026-12-30	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852885+00
+6172	89	2026-12-30	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852886+00
+6173	89	2026-12-30	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852887+00
+6174	89	2026-12-30	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852887+00
+6175	89	2026-12-30	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852888+00
+6176	89	2026-12-30	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852889+00
+6177	89	2026-12-30	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.85289+00
+6178	89	2026-12-30	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.85289+00
+6179	89	2026-12-30	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852891+00
+6180	89	2026-12-30	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852892+00
+6181	89	2026-12-30	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852893+00
+6182	89	2026-12-30	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852893+00
+6183	89	2026-12-30	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852894+00
+6184	89	2026-12-30	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852895+00
+6185	89	2026-12-30	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852895+00
+6186	89	2026-12-30	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852896+00
+6187	89	2026-12-30	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852896+00
+6188	89	2026-12-30	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852897+00
+6189	89	2026-12-30	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852898+00
+6190	89	2026-12-30	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852898+00
+6191	89	2026-12-30	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852899+00
+6192	89	2026-12-30	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-05 16:20:44.852899+00
+6402	92	2026-12-31	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602901+00
+6403	92	2026-12-31	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602903+00
+6404	92	2026-12-31	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602904+00
+6405	92	2026-12-31	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602905+00
+6406	92	2026-12-31	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602907+00
+6407	92	2026-12-31	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602908+00
+6408	92	2026-12-31	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 12:57:57.602909+00
+6469	93	2027-01-01	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.33801+00
+6470	93	2027-01-01	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338011+00
+6471	93	2027-01-01	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338013+00
+6472	93	2027-01-01	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338014+00
+6473	93	2027-01-01	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338016+00
+6474	93	2027-01-01	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338017+00
+6475	93	2027-01-01	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338019+00
+6476	93	2027-01-01	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.33802+00
+6477	93	2027-01-01	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338022+00
+6478	93	2027-01-01	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338024+00
+6479	93	2027-01-01	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338025+00
+6480	93	2027-01-01	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.338027+00
+6481	94	2027-01-02	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-06 13:09:46.562116+00
+6482	94	2027-01-02	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-06 13:09:46.562126+00
+6483	94	2027-01-02	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562127+00
+6484	94	2027-01-02	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562127+00
+6485	94	2027-01-02	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562128+00
+6486	94	2027-01-02	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562129+00
+6487	94	2027-01-02	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.56213+00
+6488	94	2027-01-02	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.56213+00
+6489	94	2027-01-02	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562131+00
+6490	94	2027-01-02	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562132+00
+6491	94	2027-01-02	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562132+00
+6492	94	2027-01-02	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.562133+00
+6493	94	2027-01-02	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.563013+00
+6494	94	2027-01-02	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.563015+00
+6495	94	2027-01-02	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563016+00
+6496	94	2027-01-02	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563016+00
+6497	94	2027-01-02	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563017+00
+6498	94	2027-01-02	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563018+00
+6499	94	2027-01-02	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563019+00
+6500	94	2027-01-02	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563019+00
+6501	94	2027-01-02	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.56302+00
+6502	94	2027-01-02	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563021+00
+6503	94	2027-01-02	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563022+00
+6504	94	2027-01-02	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563022+00
+6505	94	2027-01-02	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563023+00
+6506	94	2027-01-02	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563024+00
+6507	94	2027-01-02	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563025+00
+6508	94	2027-01-02	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563025+00
+6509	94	2027-01-02	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563026+00
+6510	94	2027-01-02	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563027+00
+6511	94	2027-01-02	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563027+00
+6512	94	2027-01-02	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563028+00
+6513	94	2027-01-02	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563029+00
+6514	94	2027-01-02	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.56303+00
+6515	94	2027-01-02	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.56303+00
+6516	94	2027-01-02	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563031+00
+6517	94	2027-01-02	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563032+00
+6518	94	2027-01-02	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563033+00
+6519	94	2027-01-02	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563033+00
+6520	94	2027-01-02	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563034+00
+6521	94	2027-01-02	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563035+00
+6522	94	2027-01-02	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563035+00
+6523	94	2027-01-02	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563036+00
+6524	94	2027-01-02	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563037+00
+6525	94	2027-01-02	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563038+00
+6526	94	2027-01-02	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563038+00
+6527	94	2027-01-02	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563039+00
+6528	94	2027-01-02	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.56304+00
+6529	94	2027-01-02	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.563881+00
+6530	94	2027-01-02	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.563883+00
+6531	94	2027-01-02	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563884+00
+6532	94	2027-01-02	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563884+00
+6533	94	2027-01-02	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563885+00
+6534	94	2027-01-02	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563886+00
+6535	94	2027-01-02	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563887+00
+6536	94	2027-01-02	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563887+00
+6537	94	2027-01-02	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563888+00
+6538	94	2027-01-02	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563889+00
+6539	94	2027-01-02	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563889+00
+6540	94	2027-01-02	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.56389+00
+6541	94	2027-01-02	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563891+00
+6542	94	2027-01-02	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563892+00
+6543	94	2027-01-02	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563892+00
+6544	94	2027-01-02	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563893+00
+6545	94	2027-01-02	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563894+00
+6546	94	2027-01-02	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563894+00
+6547	94	2027-01-02	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563895+00
+6548	94	2027-01-02	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563896+00
+6549	94	2027-01-02	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563897+00
+6550	94	2027-01-02	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563897+00
+6551	94	2027-01-02	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563898+00
+6552	94	2027-01-02	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.563899+00
+6553	95	2027-01-03	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-06 13:09:46.686285+00
+6554	95	2027-01-03	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-06 13:09:46.686289+00
+6555	95	2027-01-03	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	1	DUE	1	2026-10-06 13:09:46.68629+00
+6556	95	2027-01-03	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686291+00
+6557	95	2027-01-03	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686291+00
+6558	95	2027-01-03	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686292+00
+6559	95	2027-01-03	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686292+00
+6560	95	2027-01-03	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686293+00
+6561	95	2027-01-03	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686293+00
+6562	95	2027-01-03	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686294+00
+6563	95	2027-01-03	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686294+00
+6564	95	2027-01-03	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.686295+00
+6565	95	2027-01-03	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.68715+00
+6566	95	2027-01-03	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.687153+00
+6567	95	2027-01-03	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687153+00
+6568	95	2027-01-03	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687154+00
+6569	95	2027-01-03	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687154+00
+6570	95	2027-01-03	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687155+00
+6571	95	2027-01-03	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687155+00
+6572	95	2027-01-03	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687156+00
+6573	95	2027-01-03	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687156+00
+6574	95	2027-01-03	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687157+00
+6575	95	2027-01-03	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687157+00
+6576	95	2027-01-03	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687158+00
+6577	95	2027-01-03	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687158+00
+6578	95	2027-01-03	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687159+00
+6579	95	2027-01-03	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.68716+00
+6580	95	2027-01-03	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.68716+00
+6581	95	2027-01-03	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687161+00
+6582	95	2027-01-03	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687161+00
+6583	95	2027-01-03	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687162+00
+6584	95	2027-01-03	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687162+00
+6585	95	2027-01-03	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687163+00
+6586	95	2027-01-03	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687163+00
+6587	95	2027-01-03	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687164+00
+6588	95	2027-01-03	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687164+00
+6697	97	2027-01-05	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-06 13:09:50.626397+00
+6589	95	2027-01-03	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687165+00
+6590	95	2027-01-03	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687165+00
+6591	95	2027-01-03	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687175+00
+6592	95	2027-01-03	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687176+00
+6593	95	2027-01-03	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687176+00
+6594	95	2027-01-03	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687177+00
+6595	95	2027-01-03	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687177+00
+6596	95	2027-01-03	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687178+00
+6597	95	2027-01-03	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687178+00
+6598	95	2027-01-03	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687179+00
+6599	95	2027-01-03	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687179+00
+6600	95	2027-01-03	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.68718+00
+6601	95	2027-01-03	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.687765+00
+6602	95	2027-01-03	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:46.687767+00
+6603	95	2027-01-03	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687767+00
+6604	95	2027-01-03	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687768+00
+6605	95	2027-01-03	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687768+00
+6606	95	2027-01-03	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687769+00
+6607	95	2027-01-03	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687769+00
+6608	95	2027-01-03	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.68777+00
+6609	95	2027-01-03	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.68777+00
+6610	95	2027-01-03	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687771+00
+6611	95	2027-01-03	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687771+00
+6612	95	2027-01-03	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687772+00
+6613	95	2027-01-03	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687772+00
+6614	95	2027-01-03	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687773+00
+6615	95	2027-01-03	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687773+00
+6616	95	2027-01-03	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687774+00
+6617	95	2027-01-03	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687774+00
+6618	95	2027-01-03	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687775+00
+6619	95	2027-01-03	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687775+00
+6620	95	2027-01-03	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687775+00
+6621	95	2027-01-03	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687776+00
+6622	95	2027-01-03	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687776+00
+6623	95	2027-01-03	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687777+00
+6624	95	2027-01-03	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:46.687777+00
+6625	96	2027-01-04	1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	2	0	PAID	1	2026-10-06 13:09:48.447905+00
+6626	96	2027-01-04	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-06 13:09:48.447918+00
+6627	96	2027-01-04	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	112000.00	2	0	OVERDUE	1	2026-10-06 13:09:48.447919+00
+6628	96	2027-01-04	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.44792+00
+6629	96	2027-01-04	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447921+00
+6630	96	2027-01-04	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447922+00
+6631	96	2027-01-04	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447922+00
+6632	96	2027-01-04	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447923+00
+6633	96	2027-01-04	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447924+00
+6634	96	2027-01-04	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447924+00
+6635	96	2027-01-04	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447925+00
+6636	96	2027-01-04	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.447926+00
+6637	96	2027-01-04	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:48.449931+00
+6638	96	2027-01-04	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:48.449942+00
+6639	96	2027-01-04	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:48.449944+00
+6640	96	2027-01-04	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449944+00
+6641	96	2027-01-04	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449945+00
+6642	96	2027-01-04	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449946+00
+6643	96	2027-01-04	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449947+00
+6644	96	2027-01-04	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449947+00
+6645	96	2027-01-04	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449948+00
+6646	96	2027-01-04	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449949+00
+6647	96	2027-01-04	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449949+00
+6648	96	2027-01-04	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.44995+00
+6649	96	2027-01-04	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449951+00
+6650	96	2027-01-04	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449952+00
+6651	96	2027-01-04	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449952+00
+6652	96	2027-01-04	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449953+00
+6653	96	2027-01-04	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449953+00
+6654	96	2027-01-04	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449954+00
+6655	96	2027-01-04	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449955+00
+6656	96	2027-01-04	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449956+00
+6657	96	2027-01-04	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449956+00
+6658	96	2027-01-04	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449957+00
+6659	96	2027-01-04	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449958+00
+6660	96	2027-01-04	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449958+00
+6661	96	2027-01-04	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449959+00
+6662	96	2027-01-04	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449959+00
+6663	96	2027-01-04	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.44996+00
+6664	96	2027-01-04	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449961+00
+6665	96	2027-01-04	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449961+00
+6666	96	2027-01-04	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449962+00
+6667	96	2027-01-04	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449963+00
+6668	96	2027-01-04	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449963+00
+6669	96	2027-01-04	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449964+00
+6670	96	2027-01-04	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449964+00
+6671	96	2027-01-04	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449965+00
+6672	96	2027-01-04	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.449966+00
+6673	96	2027-01-04	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:48.452129+00
+6674	96	2027-01-04	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:48.452138+00
+6675	96	2027-01-04	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.45214+00
+6676	96	2027-01-04	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452141+00
+6677	96	2027-01-04	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452142+00
+6678	96	2027-01-04	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452142+00
+6679	96	2027-01-04	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452143+00
+6680	96	2027-01-04	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452144+00
+6681	96	2027-01-04	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452145+00
+6682	96	2027-01-04	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452145+00
+6683	96	2027-01-04	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452146+00
+6684	96	2027-01-04	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452146+00
+6685	96	2027-01-04	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452147+00
+6686	96	2027-01-04	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452153+00
+6687	96	2027-01-04	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452154+00
+6688	96	2027-01-04	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452155+00
+6689	96	2027-01-04	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452156+00
+6690	96	2027-01-04	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452156+00
+6691	96	2027-01-04	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452157+00
+6692	96	2027-01-04	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452158+00
+6693	96	2027-01-04	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452158+00
+6694	96	2027-01-04	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452159+00
+6695	96	2027-01-04	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.452159+00
+6696	96	2027-01-04	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:48.45216+00
+6698	97	2027-01-05	1	2	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0.00	0.00	5	0	PAID	1	2026-10-06 13:09:50.626409+00
+6699	97	2027-01-05	1	3	3	2027-01-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	168000.00	3	0	OVERDUE	1	2026-10-06 13:09:50.62641+00
+6700	97	2027-01-05	1	4	4	2027-02-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626412+00
+6701	97	2027-01-05	1	5	5	2027-03-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626413+00
+6702	97	2027-01-05	1	6	6	2027-04-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626414+00
+6703	97	2027-01-05	1	7	7	2027-05-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626415+00
+6704	97	2027-01-05	1	8	8	2027-06-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626416+00
+6705	97	2027-01-05	1	9	9	2027-07-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626419+00
+6706	97	2027-01-05	1	10	10	2027-08-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.62642+00
+6707	97	2027-01-05	1	11	11	2027-09-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626421+00
+6708	97	2027-01-05	1	12	12	2027-10-03	10000000.00	1200000.00	11200000.00	10000000.00	1200000.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.626422+00
+6709	97	2027-01-05	2	13	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:50.628393+00
+6710	97	2027-01-05	2	14	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:50.6284+00
+6711	97	2027-01-05	2	15	3	2027-01-04	6611111.00	1586667.00	8197778.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:50.628402+00
+6712	97	2027-01-05	2	16	4	2027-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628403+00
+6713	97	2027-01-05	2	17	5	2027-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628404+00
+6714	97	2027-01-05	2	18	6	2027-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628405+00
+6715	97	2027-01-05	2	19	7	2027-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628406+00
+6716	97	2027-01-05	2	20	8	2027-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628407+00
+6717	97	2027-01-05	2	21	9	2027-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628408+00
+6718	97	2027-01-05	2	22	10	2027-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628409+00
+6719	97	2027-01-05	2	23	11	2027-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.62841+00
+6720	97	2027-01-05	2	24	12	2027-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628424+00
+6721	97	2027-01-05	2	25	13	2027-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628425+00
+6722	97	2027-01-05	2	26	14	2027-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628426+00
+6723	97	2027-01-05	2	27	15	2028-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628426+00
+6724	97	2027-01-05	2	28	16	2028-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628427+00
+6725	97	2027-01-05	2	29	17	2028-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628428+00
+6726	97	2027-01-05	2	30	18	2028-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628429+00
+6727	97	2027-01-05	2	31	19	2028-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.62843+00
+6728	97	2027-01-05	2	32	20	2028-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628431+00
+6729	97	2027-01-05	2	33	21	2028-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628431+00
+6730	97	2027-01-05	2	34	22	2028-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628432+00
+6731	97	2027-01-05	2	35	23	2028-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628433+00
+6732	97	2027-01-05	2	36	24	2028-10-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628434+00
+6733	97	2027-01-05	2	37	25	2028-11-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628435+00
+6734	97	2027-01-05	2	38	26	2028-12-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628435+00
+6735	97	2027-01-05	2	39	27	2029-01-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628436+00
+6736	97	2027-01-05	2	40	28	2029-02-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628437+00
+6737	97	2027-01-05	2	41	29	2029-03-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628438+00
+6738	97	2027-01-05	2	42	30	2029-04-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628439+00
+6739	97	2027-01-05	2	43	31	2029-05-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.62844+00
+6740	97	2027-01-05	2	44	32	2029-06-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.62844+00
+6741	97	2027-01-05	2	45	33	2029-07-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628441+00
+6742	97	2027-01-05	2	46	34	2029-08-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628442+00
+6743	97	2027-01-05	2	47	35	2029-09-04	6611111.00	1586667.00	8197778.00	6611111.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628443+00
+6744	97	2027-01-05	2	48	36	2029-10-04	6611115.00	1586667.00	8197782.00	6611115.00	1586667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.628444+00
+6745	97	2027-01-05	3	49	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:50.629784+00
+6746	97	2027-01-05	3	50	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0.00	0.00	0	0	PAID	1	2026-10-06 13:09:50.629787+00
+6747	97	2027-01-05	3	51	3	2027-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629788+00
+6748	97	2027-01-05	3	52	4	2027-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629789+00
+6749	97	2027-01-05	3	53	5	2027-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.62979+00
+6750	97	2027-01-05	3	54	6	2027-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629791+00
+6751	97	2027-01-05	3	55	7	2027-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629792+00
+6752	97	2027-01-05	3	56	8	2027-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629792+00
+6753	97	2027-01-05	3	57	9	2027-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629793+00
+6754	97	2027-01-05	3	58	10	2027-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629794+00
+6755	97	2027-01-05	3	59	11	2027-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629795+00
+6756	97	2027-01-05	3	60	12	2027-10-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629795+00
+6757	97	2027-01-05	3	61	13	2027-11-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629796+00
+6758	97	2027-01-05	3	62	14	2027-12-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629797+00
+6759	97	2027-01-05	3	63	15	2028-01-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629798+00
+6760	97	2027-01-05	3	64	16	2028-02-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629798+00
+6761	97	2027-01-05	3	65	17	2028-03-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629799+00
+6762	97	2027-01-05	3	66	18	2028-04-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.6298+00
+6763	97	2027-01-05	3	67	19	2028-05-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629801+00
+6764	97	2027-01-05	3	68	20	2028-06-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629801+00
+6765	97	2027-01-05	3	69	21	2028-07-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629802+00
+6766	97	2027-01-05	3	70	22	2028-08-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629803+00
+6767	97	2027-01-05	3	71	23	2028-09-12	8333333.00	1166667.00	9500000.00	8333333.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629804+00
+6768	97	2027-01-05	3	72	24	2028-10-12	8333341.00	1166667.00	9500008.00	8333341.00	1166667.00	0.00	0	0	BEFOREDUE	1	2026-10-06 13:09:50.629805+00
 \.
 
 
@@ -6188,24 +10751,6 @@ COPY public.installment_eod_snapshots (id, eod_run_id, business_date, loan_contr
 --
 
 COPY public.installment_schedules (id, loan_contract_id, no_angsuran, tgl_jatuh_tempo, pokok, bunga, total, denda, hari_tunggak, hari_tunggak_libur, status, created_at, sisa_pokok, sisa_bunga) FROM stdin;
-2	1	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206427+00	10000000.00	1200000.00
-3	1	3	2027-01-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.20643+00	10000000.00	1200000.00
-4	1	4	2027-02-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206431+00	10000000.00	1200000.00
-5	1	5	2027-03-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206433+00	10000000.00	1200000.00
-6	1	6	2027-04-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206434+00	10000000.00	1200000.00
-7	1	7	2027-05-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206435+00	10000000.00	1200000.00
-8	1	8	2027-06-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206437+00	10000000.00	1200000.00
-9	1	9	2027-07-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206438+00	10000000.00	1200000.00
-10	1	10	2027-08-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206439+00	10000000.00	1200000.00
-11	1	11	2027-09-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.20644+00	10000000.00	1200000.00
-12	1	12	2027-10-03	10000000.00	1200000.00	11200000.00	0.00	0	0	BEFOREDUE	2026-10-04 09:46:53.206443+00	10000000.00	1200000.00
-14	2	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.35065+00	6611111.00	1586667.00
-15	2	3	2027-01-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350652+00	6611111.00	1586667.00
-16	2	4	2027-02-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350653+00	6611111.00	1586667.00
-17	2	5	2027-03-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350654+00	6611111.00	1586667.00
-18	2	6	2027-04-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350654+00	6611111.00	1586667.00
-19	2	7	2027-05-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350655+00	6611111.00	1586667.00
-20	2	8	2027-06-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350656+00	6611111.00	1586667.00
 21	2	9	2027-07-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350657+00	6611111.00	1586667.00
 22	2	10	2027-08-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350658+00	6611111.00	1586667.00
 23	2	11	2027-09-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350658+00	6611111.00	1586667.00
@@ -6234,12 +10779,32 @@ COPY public.installment_schedules (id, loan_contract_id, no_angsuran, tgl_jatuh_
 46	2	34	2029-08-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.35068+00	6611111.00	1586667.00
 47	2	35	2029-09-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.35068+00	6611111.00	1586667.00
 48	2	36	2029-10-04	6611115.00	1586667.00	8197782.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350682+00	6611115.00	1586667.00
-49	3	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.57622+00	8333333.00	1166667.00
-50	3	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576234+00	8333333.00	1166667.00
+49	3	1	2026-11-12	8333333.00	1166667.00	9500000.00	0.00	0	0	PAID	2026-10-04 16:46:31.57622+00	0.00	0.00
+50	3	2	2026-12-12	8333333.00	1166667.00	9500000.00	0.00	0	0	PAID	2026-10-04 16:46:31.576234+00	0.00	0.00
 51	3	3	2027-01-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576235+00	8333333.00	1166667.00
 52	3	4	2027-02-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576236+00	8333333.00	1166667.00
 53	3	5	2027-03-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576237+00	8333333.00	1166667.00
 54	3	6	2027-04-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576237+00	8333333.00	1166667.00
+3	1	3	2027-01-03	10000000.00	1200000.00	11200000.00	0.00	3	0	PAID	2026-10-04 09:46:53.20643+00	0.00	0.00
+4	1	4	2027-02-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206431+00	0.00	0.00
+5	1	5	2027-03-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206433+00	0.00	0.00
+1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	2	0	PAID	2026-10-04 09:46:53.206409+00	0.00	0.00
+2	1	2	2026-12-03	10000000.00	1200000.00	11200000.00	0.00	5	0	PAID	2026-10-04 09:46:53.206427+00	0.00	0.00
+13	2	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0	0	PAID	2026-10-04 15:44:21.35063+00	0.00	0.00
+14	2	2	2026-12-04	6611111.00	1586667.00	8197778.00	0.00	0	0	PAID	2026-10-04 15:44:21.35065+00	0.00	0.00
+16	2	4	2027-02-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350653+00	6611111.00	1586667.00
+17	2	5	2027-03-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350654+00	6611111.00	1586667.00
+15	2	3	2027-01-04	6611111.00	1586667.00	8197778.00	0.00	0	0	PAID	2026-10-04 15:44:21.350652+00	0.00	0.00
+6	1	6	2027-04-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206434+00	0.00	0.00
+7	1	7	2027-05-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206435+00	0.00	0.00
+8	1	8	2027-06-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206437+00	0.00	0.00
+9	1	9	2027-07-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206438+00	0.00	0.00
+10	1	10	2027-08-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206439+00	0.00	0.00
+11	1	11	2027-09-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.20644+00	0.00	0.00
+12	1	12	2027-10-03	10000000.00	1200000.00	11200000.00	0.00	0	0	PAID	2026-10-04 09:46:53.206443+00	0.00	0.00
+18	2	6	2027-04-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350654+00	6611111.00	1586667.00
+19	2	7	2027-05-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350655+00	6611111.00	1586667.00
+20	2	8	2027-06-04	6611111.00	1586667.00	8197778.00	0.00	0	0	BEFOREDUE	2026-10-04 15:44:21.350656+00	6611111.00	1586667.00
 55	3	7	2027-05-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576238+00	8333333.00	1166667.00
 56	3	8	2027-06-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576239+00	8333333.00	1166667.00
 57	3	9	2027-07-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576239+00	8333333.00	1166667.00
@@ -6252,14 +10817,21 @@ COPY public.installment_schedules (id, loan_contract_id, no_angsuran, tgl_jatuh_
 64	3	16	2028-02-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576244+00	8333333.00	1166667.00
 65	3	17	2028-03-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576245+00	8333333.00	1166667.00
 66	3	18	2028-04-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576246+00	8333333.00	1166667.00
-13	2	1	2026-11-04	6611111.00	1586667.00	8197778.00	0.00	0	0	PAID	2026-10-04 15:44:21.35063+00	0.00	0.00
 67	3	19	2028-05-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576246+00	8333333.00	1166667.00
 68	3	20	2028-06-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576247+00	8333333.00	1166667.00
 69	3	21	2028-07-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576248+00	8333333.00	1166667.00
 70	3	22	2028-08-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576248+00	8333333.00	1166667.00
 71	3	23	2028-09-12	8333333.00	1166667.00	9500000.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576249+00	8333333.00	1166667.00
 72	3	24	2028-10-12	8333341.00	1166667.00	9500008.00	0.00	0	0	BEFOREDUE	2026-10-04 16:46:31.576255+00	8333341.00	1166667.00
-1	1	1	2026-11-03	10000000.00	1200000.00	11200000.00	0.00	2	0	PAID	2026-10-04 09:46:53.206409+00	0.00	0.00
+\.
+
+
+--
+-- Data for Name: inventaris_nomor_seq; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.inventaris_nomor_seq (id, next_value) FROM stdin;
+1	1
 \.
 
 
@@ -6315,6 +10887,46 @@ COPY public.journal_entries (id, business_date, event_type, keterangan, source_t
 45	2026-11-05	AUTO_DEBET_POKOK	Auto debet pokok angsuran ke-1 kredit a/n DERMANTO (00001)	AUTO_DEBET	1	1	\N	2026-10-04 17:56:06.851131+00	\N	\N
 46	2026-11-05	AUTO_DEBET_BUNGA	Auto debet bunga angsuran ke-1 kredit a/n DERMANTO (00001)	AUTO_DEBET	1	1	\N	2026-10-04 17:56:06.851131+00	\N	\N
 47	2026-11-05	AUTO_DEBET_DENDA	Auto debet denda angsuran ke-1 kredit a/n DERMANTO (00001)	AUTO_DEBET	1	1	\N	2026-10-04 17:56:06.851131+00	\N	\N
+48	2026-11-12	AUTO_DEBET_POKOK	Auto debet pokok angsuran ke-1 kredit a/n DERMANTO (00001)	AUTO_DEBET	49	3	\N	2026-10-04 18:04:39.115418+00	\N	\N
+49	2026-11-12	AUTO_DEBET_BUNGA	Auto debet bunga angsuran ke-1 kredit a/n DERMANTO (00001)	AUTO_DEBET	49	3	\N	2026-10-04 18:04:39.153819+00	\N	\N
+50	2026-11-12	PPKA_ADJUST	PPKA EOD kredit a/n DERMANTO (00001) delta=-83333.00	EOD_PPKA	3	3	\N	2026-10-04 18:04:39.212167+00	\N	\N
+51	2026-11-13	TRANSAKSI_LEDGER_LOKAL	Ledger Lokal	TRANSAKSI_LEDGER_LOKAL	12	\N	\N	2026-10-05 14:57:22.79512+00	\N	5
+52	2026-11-13	TRANSAKSI_LEDGER_LOKAL	Ledger Lokal	TRANSAKSI_LEDGER_LOKAL	13	\N	\N	2026-10-05 14:59:27.434253+00	\N	5
+57	2026-11-13	TRANSAKSI_TRANSFER	Pemindahbukuan	TRANSAKSI_TRANSFER	5	3	\N	2026-10-05 15:33:21.541701+00	PB dari rek 000001 ke rek 000003 an Dermanto	5
+58	2026-11-13	TRANSAKSI_KAS_KASANAH	Pengembalian Kas Kasanah	TRANSAKSI_KAS_KASANAH	5	\N	\N	2026-10-05 15:34:55.012065+00	Pengembalian kas teller	5
+59	2026-12-03	AUTO_DEBET_POKOK	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	AUTO_DEBET	2	1	\N	2026-10-05 15:36:25.812548+00	\N	\N
+60	2026-12-03	LOAN_FEE_AMORT	Amortisasi JTO_STEP biaya#1 angs#2	LOAN_FEE_AMORT_STEP	3	1	\N	2026-10-05 15:36:25.922661+00	\N	\N
+61	2026-12-03	LOAN_FEE_AMORT	Amortisasi JTO_STEP biaya#3 angs#2	LOAN_FEE_AMORT_STEP	4	1	\N	2026-10-05 15:36:25.937389+00	\N	\N
+62	2026-12-03	PPKA_ADJUST	PPKA EOD kredit a/n DERMANTO (00001) delta=-15000.00	EOD_PPKA	1	1	\N	2026-10-05 15:36:25.978995+00	\N	\N
+63	2026-12-04	AUTO_DEBET_POKOK	Auto debet pokok angsuran ke-2 kredit a/n DAVID (00002)	AUTO_DEBET	14	2	\N	2026-10-05 15:36:33.051129+00	\N	\N
+64	2026-12-04	AUTO_DEBET_BUNGA	Auto debet bunga angsuran ke-2 kredit a/n DAVID (00002)	AUTO_DEBET	14	2	\N	2026-10-05 15:36:33.076699+00	\N	\N
+65	2026-12-04	PPKA_ADJUST	PPKA EOD kredit a/n DAVID (00002) delta=-66111.00	EOD_PPKA	2	2	\N	2026-10-05 15:36:33.162924+00	\N	\N
+66	2026-12-07	TRANSAKSI_TRANSFER	Pemindahbukuan	TRANSAKSI_TRANSFER	6	3	\N	2026-10-05 15:40:28.794347+00	PB dari rek 000001 ke rek 000003 an Dermanto	5
+67	2026-12-07	AUTO_DEBET_POKOK	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	AUTO_DEBET	2	1	\N	2026-10-05 15:41:24.846338+00	\N	\N
+68	2026-12-07	PPKA_ADJUST	PPKA EOD kredit a/n DERMANTO (00001) delta=-50000.00	EOD_PPKA	1	1	\N	2026-10-05 15:41:24.945191+00	\N	\N
+69	2026-12-08	TRANSAKSI_TRANSFER	Pemindahbukuan	TRANSAKSI_TRANSFER	7	3	\N	2026-10-05 15:45:44.771874+00	PB dari rek 000001 ke rek 000003 an Dermanto	5
+70	2026-12-08	AUTO_DEBET_POKOK	Manual Debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	AUTO_DEBET	2	1	\N	2026-10-05 15:59:27.091429+00	\N	\N
+71	2026-12-08	AUTO_DEBET_BUNGA	Manual Debet bunga angsuran ke-2 kredit a/n DERMANTO (00001)	AUTO_DEBET	2	1	\N	2026-10-05 15:59:27.123329+00	\N	\N
+72	2026-12-08	AUTO_DEBET_DENDA	Manual Debet denda angsuran ke-2 kredit a/n DERMANTO (00001)	AUTO_DEBET	2	1	\N	2026-10-05 15:59:27.131266+00	\N	\N
+73	2026-12-08	PPKA_ADJUST	PPKA EOD kredit a/n DERMANTO (00001) delta=-35000.00	EOD_PPKA	1	1	\N	2026-10-05 16:19:12.032672+00	\N	\N
+74	2026-12-12	AUTO_DEBET_POKOK	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	AUTO_DEBET	50	3	\N	2026-10-05 16:19:22.277795+00	\N	\N
+75	2026-12-12	AUTO_DEBET_BUNGA	Auto debet bunga angsuran ke-2 kredit a/n DERMANTO (00001)	AUTO_DEBET	50	3	\N	2026-10-05 16:19:22.290679+00	\N	\N
+76	2026-12-12	PPKA_ADJUST	PPKA EOD kredit a/n DERMANTO (00001) delta=-83334.00	EOD_PPKA	3	3	\N	2026-10-05 16:19:22.369615+00	\N	\N
+78	2027-01-01	SOD_LABA_RUGI_TUTUP	Penutupan laba rugi ke tahun lalu per 01/01/2027	SOD_LABA_RUGI	\N	\N	\N	2026-10-06 12:59:59.34011+00	\N	5
+79	2027-01-03	LOAN_FEE_AMORT	Amortisasi JTO_STEP biaya#1 angs#3	LOAN_FEE_AMORT_STEP	5	1	\N	2026-10-06 13:09:46.665086+00	\N	\N
+80	2027-01-03	LOAN_FEE_AMORT	Amortisasi JTO_STEP biaya#3 angs#3	LOAN_FEE_AMORT_STEP	6	1	\N	2026-10-06 13:09:46.670896+00	\N	\N
+81	2027-01-04	AUTO_DEBET_POKOK	Auto debet pokok angsuran ke-3 kredit a/n DAVID (00002)	AUTO_DEBET	15	2	\N	2026-10-06 13:09:48.309433+00	\N	\N
+82	2027-01-04	AUTO_DEBET_BUNGA	Auto debet bunga angsuran ke-3 kredit a/n DAVID (00002)	AUTO_DEBET	15	2	\N	2026-10-06 13:09:48.342339+00	\N	\N
+83	2027-01-04	PPKA_ADJUST	PPKA EOD kredit a/n DAVID (00002) delta=-66111.00	EOD_PPKA	2	2	\N	2026-10-06 13:09:48.416224+00	\N	\N
+84	2027-01-06	TRANSAKSI_TRANSFER	Pemindahbukuan	TRANSAKSI_TRANSFER	8	3	\N	2026-10-06 13:18:55.910638+00	PB dari rek 000003 ke rek 000001 an Dermanto	5
+85	2027-01-06	TRANSAKSI_LEDGER_LOKAL	Ledger Lokal	TRANSAKSI_LEDGER_LOKAL	14	\N	\N	2026-10-06 16:22:04.877004+00	\N	5
+86	2027-01-06	PPKA_ADJUST	PPKA muntah pelunasan kredit a/n DERMANTO (00001/000001)	EARLY_PAYOFF	1	1	\N	2026-10-06 17:01:23.805679+00	\N	\N
+87	2027-01-06	LOAN_FEE_AMORT	Amortisasi PENUTUP_PELUNASAN biaya#1 kredit a/n DERMANTO (00001/000001)	LOAN_FEE_AMORT_STEP	7	1	\N	2026-10-06 17:01:23.850975+00	\N	\N
+88	2027-01-06	LOAN_FEE_AMORT	Amortisasi PENUTUP_PELUNASAN biaya#3 kredit a/n DERMANTO (00001/000001)	LOAN_FEE_AMORT_STEP	8	1	\N	2026-10-06 17:01:23.880654+00	\N	\N
+89	2027-01-06	EARLY_PAYOFF_POKOK	Pelunasan dipercepat pokok kredit a/n DERMANTO (00001/000001)	EARLY_PAYOFF	1	1	\N	2026-10-06 17:01:23.898613+00	\N	\N
+90	2027-01-06	EARLY_PAYOFF_BUNGA	Pelunasan dipercepat bunga kredit a/n DERMANTO (00001/000001)	EARLY_PAYOFF	1	1	\N	2026-10-06 17:01:23.909678+00	\N	\N
+91	2027-01-06	EARLY_PAYOFF_PENALTY	Pelunasan dipercepat penalty kredit a/n DERMANTO (00001/000001)	EARLY_PAYOFF	1	1	\N	2026-10-06 17:01:23.917664+00	\N	\N
+92	2027-01-06	EARLY_PAYOFF_DENDA	Pelunasan dipercepat denda kredit a/n DERMANTO (00001/000001)	EARLY_PAYOFF	1	1	\N	2026-10-06 17:01:23.935568+00	\N	\N
 \.
 
 
@@ -6418,6 +11030,93 @@ COPY public.journal_lines (id, journal_entry_id, line_no, coa_id, side, nominal,
 93	46	2	31	C	1200000.00	Auto debet bunga angsuran ke-1 kredit a/n DERMANTO (00001)	\N
 94	47	1	27	D	112000.00	Auto debet denda angsuran ke-1 kredit a/n DERMANTO (00001)	\N
 95	47	2	126	C	112000.00	Auto debet denda angsuran ke-1 kredit a/n DERMANTO (00001)	\N
+96	48	1	27	D	8333333.00	Auto debet pokok angsuran ke-1 kredit a/n DERMANTO (00001)	\N
+97	48	2	42	C	8333333.00	Auto debet pokok angsuran ke-1 kredit a/n DERMANTO (00001)	\N
+98	49	1	27	D	1166667.00	Auto debet bunga angsuran ke-1 kredit a/n DERMANTO (00001)	\N
+99	49	2	31	C	1166667.00	Auto debet bunga angsuran ke-1 kredit a/n DERMANTO (00001)	\N
+100	50	1	59	D	83333.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-83333.00	\N
+101	50	2	129	C	83333.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-83333.00	\N
+102	51	1	38	D	230000000.00	Ledger Lokal	Penutupan giro BCA
+103	51	2	19	C	230000000.00	Ledger Lokal	Penutupan giro BCA
+104	52	1	19	D	1000000.00	Ledger Lokal	Buka Giro BCA Mapan
+105	52	2	38	C	1000000.00	Ledger Lokal	Buka Giro BCA Mapan
+114	57	1	27	D	1500000.00	Pemindahbukuan	PB dari rek 000001 ke rek 000003 an Dermanto
+115	57	2	27	C	1500000.00	Pemindahbukuan	PB dari rek 000001 ke rek 000003 an Dermanto
+116	58	1	15	D	229000000.00	Pengembalian Kas Kasanah	Pengembalian kas teller
+117	58	2	38	C	229000000.00	Pengembalian Kas Kasanah	Pengembalian kas teller
+118	59	1	27	D	1500000.00	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+119	59	2	42	C	1500000.00	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+120	60	1	51	D	83333.00	Amortisasi JTO_STEP biaya#1 angs#2	\N
+121	60	2	120	C	83333.00	Amortisasi JTO_STEP biaya#1 angs#2	\N
+122	61	1	158	D	41667.00	Amortisasi JTO_STEP biaya#3 angs#2	\N
+123	61	2	53	C	41667.00	Amortisasi JTO_STEP biaya#3 angs#2	\N
+124	62	1	59	D	15000.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-15000.00	\N
+125	62	2	129	C	15000.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-15000.00	\N
+126	63	1	27	D	6611111.00	Auto debet pokok angsuran ke-2 kredit a/n DAVID (00002)	\N
+127	63	2	42	C	6611111.00	Auto debet pokok angsuran ke-2 kredit a/n DAVID (00002)	\N
+128	64	1	27	D	1586667.00	Auto debet bunga angsuran ke-2 kredit a/n DAVID (00002)	\N
+129	64	2	31	C	1586667.00	Auto debet bunga angsuran ke-2 kredit a/n DAVID (00002)	\N
+130	65	1	59	D	66111.00	PPKA EOD kredit a/n DAVID (00002) delta=-66111.00	\N
+131	65	2	129	C	66111.00	PPKA EOD kredit a/n DAVID (00002) delta=-66111.00	\N
+132	66	1	27	D	5000000.00	Pemindahbukuan	PB dari rek 000001 ke rek 000003 an Dermanto
+133	66	2	27	C	5000000.00	Pemindahbukuan	PB dari rek 000001 ke rek 000003 an Dermanto
+134	67	1	27	D	5000000.00	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+135	67	2	42	C	5000000.00	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+136	68	1	59	D	50000.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-50000.00	\N
+137	68	2	129	C	50000.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-50000.00	\N
+138	69	1	27	D	4917500.00	Pemindahbukuan	PB dari rek 000001 ke rek 000003 an Dermanto
+139	69	2	27	C	4917500.00	Pemindahbukuan	PB dari rek 000001 ke rek 000003 an Dermanto
+140	70	1	27	D	3500000.00	Manual Debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+141	70	2	42	C	3500000.00	Manual Debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+142	71	1	27	D	1200000.00	Manual Debet bunga angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+143	71	2	31	C	1200000.00	Manual Debet bunga angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+144	72	1	27	D	217500.00	Manual Debet denda angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+145	72	2	126	C	217500.00	Manual Debet denda angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+146	73	1	59	D	35000.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-35000.00	\N
+147	73	2	129	C	35000.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-35000.00	\N
+148	74	1	27	D	8333333.00	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+149	74	2	42	C	8333333.00	Auto debet pokok angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+150	75	1	27	D	1166667.00	Auto debet bunga angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+151	75	2	31	C	1166667.00	Auto debet bunga angsuran ke-2 kredit a/n DERMANTO (00001)	\N
+152	76	1	59	D	83334.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-83334.00	\N
+153	76	2	129	C	83334.00	PPKA EOD kredit a/n DERMANTO (00001) delta=-83334.00	\N
+163	78	1	121	D	10000000.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+164	78	2	120	D	166666.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+165	78	3	31	D	7906668.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+166	78	4	158	C	1083334.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+167	78	5	155	C	1200000.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+168	78	6	129	D	498889.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+169	78	7	126	D	329500.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+170	78	8	149	C	5580000.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+171	78	9	112	C	11038389.00	Penutupan laba rugi ke tahun lalu per 01/01/2027	\N
+172	79	1	51	D	83333.00	Amortisasi JTO_STEP biaya#1 angs#3	\N
+173	79	2	120	C	83333.00	Amortisasi JTO_STEP biaya#1 angs#3	\N
+174	80	1	158	D	41667.00	Amortisasi JTO_STEP biaya#3 angs#3	\N
+175	80	2	53	C	41667.00	Amortisasi JTO_STEP biaya#3 angs#3	\N
+176	81	1	27	D	6611111.00	Auto debet pokok angsuran ke-3 kredit a/n DAVID (00002)	\N
+177	81	2	42	C	6611111.00	Auto debet pokok angsuran ke-3 kredit a/n DAVID (00002)	\N
+178	82	1	27	D	1586667.00	Auto debet bunga angsuran ke-3 kredit a/n DAVID (00002)	\N
+179	82	2	31	C	1586667.00	Auto debet bunga angsuran ke-3 kredit a/n DAVID (00002)	\N
+180	83	1	59	D	66111.00	PPKA EOD kredit a/n DAVID (00002) delta=-66111.00	\N
+181	83	2	129	C	66111.00	PPKA EOD kredit a/n DAVID (00002) delta=-66111.00	\N
+182	84	1	27	D	102380000.00	Pemindahbukuan	PB dari rek 000003 ke rek 000001 an Dermanto
+183	84	2	27	C	102380000.00	Pemindahbukuan	PB dari rek 000003 ke rek 000001 an Dermanto
+184	85	1	19	D	200000000.00	Ledger Lokal	Pencairan deposito pada bank BRI
+185	85	2	49	C	200000000.00	Ledger Lokal	Pencairan deposito pada bank BRI
+186	86	1	59	D	1000000.00	PPKA muntah pelunasan kredit a/n DERMANTO (00001/000001)	\N
+187	86	2	129	C	1000000.00	PPKA muntah pelunasan kredit a/n DERMANTO (00001/000001)	\N
+188	87	1	51	D	750001.00	Amortisasi PENUTUP_PELUNASAN biaya#1 kredit a/n DERMANTO (00001/000001)	\N
+189	87	2	120	C	750001.00	Amortisasi PENUTUP_PELUNASAN biaya#1 kredit a/n DERMANTO (00001/000001)	\N
+190	88	1	158	D	374999.00	Amortisasi PENUTUP_PELUNASAN biaya#3 kredit a/n DERMANTO (00001/000001)	\N
+191	88	2	53	C	374999.00	Amortisasi PENUTUP_PELUNASAN biaya#3 kredit a/n DERMANTO (00001/000001)	\N
+192	89	1	27	D	100000000.00	Pelunasan dipercepat pokok kredit a/n DERMANTO (00001/000001)	\N
+193	89	2	42	C	100000000.00	Pelunasan dipercepat pokok kredit a/n DERMANTO (00001/000001)	\N
+194	90	1	27	D	1200000.00	Pelunasan dipercepat bunga kredit a/n DERMANTO (00001/000001)	\N
+195	90	2	31	C	1200000.00	Pelunasan dipercepat bunga kredit a/n DERMANTO (00001/000001)	\N
+196	91	1	27	D	1012000.00	Pelunasan dipercepat penalty kredit a/n DERMANTO (00001/000001)	\N
+197	91	2	127	C	1012000.00	Pelunasan dipercepat penalty kredit a/n DERMANTO (00001/000001)	\N
+198	92	1	27	D	168000.00	Pelunasan dipercepat denda kredit a/n DERMANTO (00001/000001)	\N
+199	92	2	126	C	168000.00	Pelunasan dipercepat denda kredit a/n DERMANTO (00001/000001)	\N
 \.
 
 
@@ -6504,9 +11203,9 @@ COPY public.loan_contract_biaya (id, loan_contract_id, nama, nominal, urutan, cr
 --
 
 COPY public.loan_contracts (id, no_referensi_internal, debtor_id, product_id, status, metode_bunga, tujuan_penggunaan, harga_kendaraan, uang_muka, plafon, tenor_bulan, suku_bunga_flat, tanggal_pengajuan, target_pencairan, tanggal_mulai, keterangan, nomor_kontrak, nomor_rekening_kredit, created_at, updated_at, last_otor_keterangan, kol_saat_ini, saldo_ppka_tercatat) FROM stdin;
-3	REF/2026/00003	1	1	ACTIVE	FLAT	Pembelian kendaraan	200000000.00	0.00	200000000.00	24	7.0000	2026-10-12	2026-10-12	2026-11-12	\N	0003/BAS/KRD/2026	000003	2026-10-04 16:43:42.238873+00	2026-10-04 16:46:31.64311+00	\N	1	2000000.00
-2	REF/2026/00002	2	1	ACTIVE	FLAT	Pembelian kendaraan	250000000.00	12000000.00	238000000.00	36	8.0000	2026-10-04	2026-10-04	2026-11-04	\N	0002/BAS/KRD/2026	000002	2026-10-04 12:39:22.487502+00	2026-10-04 17:03:48.93838+00	\N	1	2313889.00
-1	REF/2026/00001	1	1	ACTIVE	FLAT	Pembelian kendaraan	140000000.00	20000000.00	120000000.00	12	12.0000	2026-10-03	2026-10-03	2026-11-03	\N	0001/BAS/KRD/2026	000001	2026-10-03 11:11:21.318662+00	2026-10-04 17:47:14.436659+00	\N	1	1100000.00
+3	REF/2026/00003	1	1	ACTIVE	FLAT	Pembelian kendaraan	200000000.00	0.00	200000000.00	24	7.0000	2026-10-12	2026-10-12	2026-11-12	\N	0003/BAS/KRD/2026	000003	2026-10-04 16:43:42.238873+00	2026-10-06 12:33:18.331621+00	\N	1	1833333.00
+2	REF/2026/00002	2	1	ACTIVE	FLAT	Pembelian kendaraan	250000000.00	12000000.00	238000000.00	36	8.0000	2026-10-04	2026-10-04	2026-11-04	\N	0002/BAS/KRD/2026	000002	2026-10-04 12:39:22.487502+00	2026-10-06 13:09:48.432228+00	\N	1	2181667.00
+1	REF/2026/00001	1	1	PAID_OFF	FLAT	Pembelian kendaraan	140000000.00	20000000.00	120000000.00	12	12.0000	2026-10-03	2026-10-03	2026-11-03	\N	0001/BAS/KRD/2026	000001	2026-10-03 11:11:21.318662+00	2026-10-06 17:01:23.894352+00	\N	1	0.00
 \.
 
 
@@ -6515,8 +11214,8 @@ COPY public.loan_contracts (id, no_referensi_internal, debtor_id, product_id, st
 --
 
 COPY public.loan_fee_amort_states (id, loan_contract_id, loan_contract_biaya_id, nama_biaya, nominal_awal, tenor, jumlah_step_sudah, sisa_belum_diamor, baris_jto_terakhir_amor, created_at, updated_at) FROM stdin;
-1	1	1	PROVISI AMOR	1000000.00	12	1	916667.00	1	2026-10-04 09:46:53.272102+00	2026-10-04 17:02:12.78145+00
-2	1	3	BIAYA TRANSAKSI AMOR	500000.00	12	1	458333.00	1	2026-10-04 09:46:53.274691+00	2026-10-04 17:02:12.784939+00
+1	1	1	PROVISI AMOR	1000000.00	12	4	0.00	3	2026-10-04 09:46:53.272102+00	2026-10-06 17:01:23.840023+00
+2	1	3	BIAYA TRANSAKSI AMOR	500000.00	12	4	0.00	3	2026-10-04 09:46:53.274691+00	2026-10-06 17:01:23.840546+00
 \.
 
 
@@ -6527,6 +11226,12 @@ COPY public.loan_fee_amort_states (id, loan_contract_id, loan_contract_biaya_id,
 COPY public.loan_fee_amort_steps (id, eod_run_id, business_date, loan_contract_id, loan_fee_amort_state_id, loan_contract_biaya_id, no_angsuran, step_nominal, sisa_sebelum, sisa_sesudah, jenis, created_at) FROM stdin;
 1	32	2026-11-03	1	1	1	1	83333.00	1000000.00	916667.00	JTO_STEP	2026-10-04 17:02:12.78409+00
 2	32	2026-11-03	1	2	3	1	41667.00	500000.00	458333.00	JTO_STEP	2026-10-04 17:02:12.78503+00
+3	62	2026-12-03	1	1	1	2	83333.00	916667.00	833334.00	JTO_STEP	2026-10-05 15:36:25.907568+00
+4	62	2026-12-03	1	2	3	2	41667.00	458333.00	416666.00	JTO_STEP	2026-10-05 15:36:25.907808+00
+5	95	2027-01-03	1	1	1	3	83333.00	833334.00	750001.00	JTO_STEP	2026-10-06 13:09:46.655219+00
+6	95	2027-01-03	1	2	3	3	41667.00	416666.00	374999.00	JTO_STEP	2026-10-06 13:09:46.655308+00
+7	\N	2027-01-06	1	1	1	\N	750001.00	750001.00	0.00	PENUTUP_PELUNASAN	2026-10-06 17:01:23.840404+00
+8	\N	2027-01-06	1	2	3	\N	374999.00	374999.00	0.00	PENUTUP_PELUNASAN	2026-10-06 17:01:23.840621+00
 \.
 
 
@@ -6551,6 +11256,15 @@ COPY public.master_kredit_jenis_biaya (id, nama, pair1_coa_debit_id, pair1_coa_c
 5	ASURANSI JIWA	27	91	\N	\N	t	2026-10-02 17:41:48.109637+00	2026-10-03 11:11:21.398046+00	t
 6	ASURANSI UMUM	27	92	\N	\N	t	2026-10-02 17:42:10.81248+00	2026-10-03 11:11:21.398656+00	t
 7	MATERAI	27	80	\N	\N	t	2026-10-02 17:42:32.065013+00	2026-10-03 11:11:21.3993+00	t
+\.
+
+
+--
+-- Data for Name: master_pembukuan_globals; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.master_pembukuan_globals (id, inventaris_berwujud_coa_id, inventaris_tidak_berwujud_coa_id, bdd_coa_id, updated_at, updated_by) FROM stdin;
+1	61	73	21	2026-10-06 16:33:43.673926+00	1
 \.
 
 
@@ -6598,6 +11312,11 @@ COPY public.otorisasi_requests (id, jenis, status, jalur, loan_contract_id, user
 10	OTOR_TRANSAKSI	DISETUJUI	MEJA	\N	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":230000000.00,"tanggalSistem":"2026-10-03","lines":[{"side":"D","coaId":19,"nominal":230000000.00,"keterangan":"PB DARI MANDIRI BCA","pembukaanRekening":true,"nomorRekening":"787878787878789999","bungaPa":0},{"side":"C","coaId":45,"nominal":230000000.00,"keterangan":"PB DARI MANDIRI BCA"}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-04 16:21:08.445024+00	2026-10-04 16:21:08.445003+00	2026-10-04 16:21:08.445024+00
 11	DROPPING_KREDIT	DISETUJUI	MEJA	3	5	1	\N	{"loanId":3,"noReferensiInternal":"REF/2026/00003","debtorId":1,"plafon":200000000.00,"tenorBulan":24,"sukuBungaFlat":7.0000,"statusSaatAjukan":"DRAFT_INPUT","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-04 16:46:31.526174+00	2026-10-04 16:46:31.526172+00	2026-10-04 16:46:31.526174+00
 12	OTOR_TRANSAKSI	DISETUJUI	MEJA	\N	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":200000000.00,"tanggalSistem":"2026-11-05","lines":[{"side":"D","coaId":49,"nominal":200000000.00,"keterangan":"Penempatan deposito pada BRI","penempatanDeposito":true,"nomorRekening":"23456789","bungaPa":6.25,"jangkaWaktuBulan":1,"tanggalBuka":"2026-11-05"},{"side":"C","coaId":45,"nominal":200000000.00,"keterangan":"Penempatan deposito pada BRI"}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-04 17:31:37.246065+00	2026-10-04 17:31:37.24604+00	2026-10-04 17:31:37.246065+00
+13	OTOR_TRANSAKSI	DISETUJUI	REMOTE	\N	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":230000000.00,"tanggalSistem":"2026-11-13","lines":[{"side":"D","coaId":38,"nominal":230000000.00,"keterangan":"Penutupan giro BCA"},{"side":"C","coaId":19,"nominal":230000000.00,"keterangan":"Penutupan giro BCA","penutupanRekening":true}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-05 14:53:54.179788+00	2026-10-05 14:57:22.741476+00	2026-10-05 14:57:22.741485+00
+14	OTOR_TRANSAKSI	DISETUJUI	MEJA	\N	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"KAS_KASANAH","jenisKas":"PENGEMBALIAN","txnCode":"13","nominal":229000000.00,"keterangan":"Pengembalian kas teller","tanggalSistem":"2026-11-13","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-05 15:34:54.988135+00	2026-10-05 15:34:54.988111+00	2026-10-05 15:34:54.988136+00
+15	OTOR_TRANSAKSI	DISETUJUI	MEJA	3	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"PEMINDAHBUKUAN","loanContractIdSumber":3,"loanContractIdTujuan":1,"nomorRekeningSumber":"000003","nomorRekeningTujuan":"000001","noReferensiInternalSumber":"REF/2026/00003","noReferensiInternalTujuan":"REF/2026/00001","nomorKontrakSumber":"0003/BAS/KRD/2026","nomorKontrakTujuan":"0001/BAS/KRD/2026","nominal":102380000.00,"keterangan":"PB dari rek 000003 ke rek 000001 an Dermanto","tanggalSistem":"2027-01-06","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-06 13:18:55.883721+00	2026-10-06 13:18:55.883677+00	2026-10-06 13:18:55.883722+00
+17	OTOR_TRANSAKSI	DISETUJUI	REMOTE	\N	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":200000000.00,"tanggalSistem":"2027-01-06","lines":[{"side":"D","coaId":19,"nominal":200000000.00,"keterangan":"Pencairan deposito pada bank BRI"},{"side":"C","coaId":49,"nominal":200000000.00,"keterangan":"Pencairan deposito pada bank BRI","pencairanDeposito":true,"rincianAbaId":5}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-06 16:20:06.443602+00	2026-10-06 16:22:04.815468+00	2026-10-06 16:22:04.815472+00
+16	OTOR_PELUNASAN_DIPERCEPAT	DISETUJUI	REMOTE	1	5	1	\N	{"jenis":"OTOR_PELUNASAN_DIPERCEPAT","earlyPayoffId":1,"loanContractId":1,"nomorRekeningKredit":"000001","noReferensiInternal":"REF/2026/00001","nomorKontrak":"0001/BAS/KRD/2026","modeBunga":"BUNGA_SAMPAI_JTO_LEWAT","penaltyPct":1.0000,"pokokComponent":100000000,"bungaComponent":1200000,"dasarPenalty":101200000,"penaltyAmount":1012000,"dendaComponent":168000,"total":102380000,"cutoffJto":"2027-01-03","n":null,"N":null,"tanggalSistem":"2027-01-06","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-06 16:05:59.291318+00	2026-10-06 17:01:23.74063+00	2026-10-06 17:01:23.740636+00
 \.
 
 
@@ -6617,6 +11336,11 @@ COPY public.otorisasi_snapshots (id, otorisasi_request_id, keputusan, user_penga
 9	10	SETUJU	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":230000000.00,"tanggalSistem":"2026-10-03","lines":[{"side":"D","coaId":19,"nominal":230000000.00,"keterangan":"PB DARI MANDIRI BCA","pembukaanRekening":true,"nomorRekening":"787878787878789999","bungaPa":0},{"side":"C","coaId":45,"nominal":230000000.00,"keterangan":"PB DARI MANDIRI BCA"}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-04 16:21:08.458305+00
 10	11	SETUJU	5	1	\N	{"loanId":3,"noReferensiInternal":"REF/2026/00003","debtorId":1,"plafon":200000000.00,"tenorBulan":24,"sukuBungaFlat":7.0000,"statusSaatAjukan":"DRAFT_INPUT","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-04 16:46:31.533677+00
 11	12	SETUJU	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":200000000.00,"tanggalSistem":"2026-11-05","lines":[{"side":"D","coaId":49,"nominal":200000000.00,"keterangan":"Penempatan deposito pada BRI","penempatanDeposito":true,"nomorRekening":"23456789","bungaPa":6.25,"jangkaWaktuBulan":1,"tanggalBuka":"2026-11-05"},{"side":"C","coaId":45,"nominal":200000000.00,"keterangan":"Penempatan deposito pada BRI"}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-04 17:31:37.255865+00
+12	13	SETUJU	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":230000000.00,"tanggalSistem":"2026-11-13","lines":[{"side":"D","coaId":38,"nominal":230000000.00,"keterangan":"Penutupan giro BCA"},{"side":"C","coaId":19,"nominal":230000000.00,"keterangan":"Penutupan giro BCA","penutupanRekening":true}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-05 14:57:22.741669+00
+13	14	SETUJU	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"KAS_KASANAH","jenisKas":"PENGEMBALIAN","txnCode":"13","nominal":229000000.00,"keterangan":"Pengembalian kas teller","tanggalSistem":"2026-11-13","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-05 15:34:54.998836+00
+14	15	SETUJU	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"PEMINDAHBUKUAN","loanContractIdSumber":3,"loanContractIdTujuan":1,"nomorRekeningSumber":"000003","nomorRekeningTujuan":"000001","noReferensiInternalSumber":"REF/2026/00003","noReferensiInternalTujuan":"REF/2026/00001","nomorKontrakSumber":"0003/BAS/KRD/2026","nomorKontrakTujuan":"0001/BAS/KRD/2026","nominal":102380000.00,"keterangan":"PB dari rek 000003 ke rek 000001 an Dermanto","tanggalSistem":"2027-01-06","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-06 13:18:55.895791+00
+15	17	SETUJU	5	1	\N	{"jenis":"OTOR_TRANSAKSI","limitJenis":"LEDGER","txnCode":"15","nominal":200000000.00,"tanggalSistem":"2027-01-06","lines":[{"side":"D","coaId":19,"nominal":200000000.00,"keterangan":"Pencairan deposito pada bank BRI"},{"side":"C","coaId":49,"nominal":200000000.00,"keterangan":"Pencairan deposito pada bank BRI","pencairanDeposito":true,"rincianAbaId":5}],"pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-06 16:22:04.815837+00
+16	16	SETUJU	5	1	\N	{"jenis":"OTOR_PELUNASAN_DIPERCEPAT","earlyPayoffId":1,"loanContractId":1,"nomorRekeningKredit":"000001","noReferensiInternal":"REF/2026/00001","nomorKontrak":"0001/BAS/KRD/2026","modeBunga":"BUNGA_SAMPAI_JTO_LEWAT","penaltyPct":1.0000,"pokokComponent":100000000,"bungaComponent":1200000,"dasarPenalty":101200000,"penaltyAmount":1012000,"dendaComponent":168000,"total":102380000,"cutoffJto":"2027-01-03","n":null,"N":null,"tanggalSistem":"2027-01-06","pengajuId":5,"pengajuUsername":"dermanto","pengajuNama":"dermanto","assigneeId":1,"assigneeUsername":"admin","assigneeNama":"Security Administrator"}	2026-10-06 17:01:23.74165+00
 \.
 
 
@@ -6686,10 +11410,11 @@ COPY public.products (id, kode, nama, aktif, keterangan, created_at, updated_at,
 
 COPY public.rincian_aba (id, coa_id, jenis, nomor_rekening, nominal, bunga_pa, tanggal_buka, keterangan_sistem, keterangan_user, status, source_txn_type, source_txn_id, created_at, updated_at, created_by, updated_by, jangka_waktu_bulan, tanggal_jatuh_tempo) FROM stdin;
 1	49	DEPOSITO	12345678	500000000.00	7.0000	2026-10-03	Penempatan Deposito	Penempatan deposito pada BRI	AKTIF	TRANSAKSI_LEDGER_LOKAL	7	2026-10-04 15:14:18.082354+00	2026-10-04 15:14:18.082354+00	5	5	3	2027-01-03
-2	47	TABUNGAN	888800888	18800000.00	0.0000	2026-10-03	Pembukaan rekening Tabungan 888800888	Setoran buka rekening tabungan cimb	AKTIF	TRANSAKSI_LEDGER_LOKAL	8	2026-10-04 15:33:12.447249+00	2026-10-04 15:33:12.44725+00	5	5	\N	\N
-4	19	GIRO	787878787878789999	230000000.00	0.0000	2026-10-03	Pembukaan rekening Giro 787878787878789999	PB DARI MANDIRI BCA	AKTIF	TRANSAKSI_LEDGER_LOKAL	10	2026-10-04 16:21:08.489305+00	2026-10-04 16:21:08.489305+00	5	5	\N	\N
-3	45	GIRO	000000000	800000000.00	0.0000	2026-10-03	Pembukaan rekening Giro 000000000	PB DARI BCA KE MANDIRI	AKTIF	TRANSAKSI_LEDGER_LOKAL	9	2026-10-04 16:16:49.836933+00	2026-10-04 17:31:37.284254+00	5	5	\N	\N
-5	49	DEPOSITO	23456789	200000000.00	6.2500	2026-11-05	Penempatan Deposito	Penempatan deposito pada BRI	AKTIF	TRANSAKSI_LEDGER_LOKAL	11	2026-10-04 17:31:37.293143+00	2026-10-04 17:31:37.293143+00	5	5	1	2026-12-05
+4	19	GIRO	787878787878789999	0.00	0.0000	2026-10-03	Pembukaan rekening Giro 787878787878789999	PB DARI MANDIRI BCA	NONAKTIF	TRANSAKSI_LEDGER_LOKAL	12	2026-10-04 16:21:08.489305+00	2026-10-05 14:57:22.81335+00	5	5	\N	\N
+3	45	GIRO	000000000	0.00	0.0000	2026-10-03	Pembukaan rekening Giro 000000000	PB DARI BCA KE MANDIRI	AKTIF	TRANSAKSI_LEDGER_LOKAL	9	2026-10-04 16:16:49.836933+00	2026-10-06 12:33:18.331621+00	5	5	\N	\N
+2	47	TABUNGAN	888800888	0.00	0.0000	2026-10-03	Pembukaan rekening Tabungan 888800888	Setoran buka rekening tabungan cimb	AKTIF	TRANSAKSI_LEDGER_LOKAL	8	2026-10-04 15:33:12.447249+00	2026-10-06 12:33:18.331621+00	5	5	\N	\N
+6	19	GIRO	909090909090	201000000.00	7.0000	2026-11-13	Pembukaan rekening Giro 909090909090	Buka Giro BCA Mapan	AKTIF	TRANSAKSI_LEDGER_LOKAL	13	2026-10-05 14:59:27.470919+00	2026-10-06 16:22:04.884294+00	5	5	\N	\N
+5	49	DEPOSITO	23456789	200000000.00	6.2500	2026-11-05	Pencairan Deposito	Penempatan deposito pada BRI	NONAKTIF	TRANSAKSI_LEDGER_LOKAL	14	2026-10-04 17:31:37.293143+00	2026-10-06 16:22:04.889551+00	5	5	1	2027-02-05
 \.
 
 
@@ -6698,6 +11423,8 @@ COPY public.rincian_aba (id, coa_id, jenis, nomor_rekening, nominal, bunga_pa, t
 --
 
 COPY public.rincian_aba_deposito_perpanjangan (id, rincian_aba_id, urutan, tanggal_jto_awal, tanggal_jto_baru, bunga_pa, created_at, created_by) FROM stdin;
+1	5	1	2026-12-05	2027-01-05	7.0000	2026-10-05 16:14:20.220392+00	5
+2	5	2	2027-01-05	2027-02-05	5.0000	2026-10-06 13:10:30.425204+00	5
 \.
 
 
@@ -6796,6 +11523,36 @@ COPY public.security_audit_events (id, event_type, user_id, username, actor_user
 88	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-04 17:57:50.204607+00
 89	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-04 18:00:22.52828+00
 90	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-04 18:00:38.058444+00
+91	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-04 18:04:31.466895+00
+92	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 14:48:50.757017+00
+93	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 14:54:09.670684+00
+94	LOGIN_FAIL	5	dermanto	\N	\N	0:0:0:0:0:0:0:1	Username atau password salah	2026-10-05 14:56:19.070641+00
+95	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 14:56:24.478487+00
+96	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 14:57:10.467738+00
+97	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 14:57:40.839056+00
+98	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 15:29:04.104634+00
+99	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 15:32:28.611121+00
+100	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 15:51:31.420296+00
+101	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 15:52:52.304617+00
+102	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 15:54:48.064615+00
+103	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-05 16:33:50.15787+00
+104	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 12:30:15.57981+00
+105	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 12:30:20.446042+00
+106	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 12:30:37.319269+00
+107	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 12:30:53.762732+00
+108	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 12:31:48.236156+00
+109	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 12:52:05.529544+00
+110	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 16:04:44.752717+00
+111	LOGIN_FAIL	1	admin	\N	\N	0:0:0:0:0:0:0:1	Username atau password salah	2026-10-06 16:06:08.184648+00
+112	LOGIN_FAIL	1	admin	\N	\N	0:0:0:0:0:0:0:1	Username atau password salah	2026-10-06 16:06:09.030437+00
+113	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 16:06:14.786254+00
+114	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 16:08:53.079405+00
+115	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 16:17:12.659449+00
+116	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 16:17:34.258198+00
+117	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 16:18:23.787746+00
+118	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 16:19:28.893418+00
+119	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 17:00:29.940296+00
+120	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-06 17:01:39.552354+00
 \.
 
 
@@ -6813,7 +11570,23 @@ session_idle_minutes	15	2026-10-02 05:04:47.389994+00
 --
 
 COPY public.system_business_date (id, business_date, updated_at, day_status) FROM stdin;
-1	2026-11-12	2026-10-04 18:01:24.582829+00	CLOSED
+1	2027-01-06	2026-10-06 13:09:51.70755+00	OPEN
+\.
+
+
+--
+-- Data for Name: transaksi_bdd; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.transaksi_bdd (id, user_transaksi_id, keterangan, nominal, jangka_waktu_bulan, amor_mulai, tanggal_set, status, coa_pair1_debet_id, coa_pair1_kredit_id, coa_pair2_debet_id, coa_pair2_kredit_id, master_parent_coa_id, otorisasi_request_id, pair1_journal_entry_id, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: transaksi_bdd_amor_lines; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.transaksi_bdd_amor_lines (id, transaksi_bdd_id, no_bulan, tgl_jatuh_tempo, nominal, status, journal_entry_id, eod_run_id, posted_at, created_at) FROM stdin;
 \.
 
 
@@ -6839,6 +11612,7 @@ COPY public.transaksi_deposits (id, loan_contract_id, user_transaksi_id, nomor_r
 --
 
 COPY public.transaksi_early_payoffs (id, loan_contract_id, nomor_rekening_kredit, user_pengaju_id, mode_bunga, penalty_pct, pokok_component, bunga_component, dasar_penalty, penalty_amount, denda_component, total, saldo_titipan_saat_aju, tanggal_sistem, status, coa_debit_pokok_id, coa_credit_pokok_id, coa_debit_bunga_id, coa_credit_bunga_id, coa_debit_penalty_id, coa_credit_penalty_id, coa_debit_denda_id, coa_credit_denda_id, otorisasi_request_id, created_at, updated_at) FROM stdin;
+1	1	000001	5	BUNGA_SAMPAI_JTO_LEWAT	1.0000	100000000.00	1200000.00	101200000.00	1012000.00	168000.00	102380000.00	102380000.00	2027-01-06	POSTED	27	42	27	31	27	127	27	126	16	2026-10-06 16:05:59.280024+00	2026-10-06 17:01:23.894851+00
 \.
 
 
@@ -6860,6 +11634,22 @@ COPY public.transaksi_incomes (id, loan_contract_id, user_transaksi_id, nomor_re
 
 
 --
+-- Data for Name: transaksi_inventaris; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.transaksi_inventaris (id, nomor_inventaris, jenis, user_transaksi_id, keterangan, nominal, jangka_waktu_bulan, amor_mulai, tanggal_set, status, coa_pair1_debet_id, coa_pair1_kredit_id, coa_pair2_debet_id, coa_pair2_kredit_id, master_parent_coa_id, otorisasi_request_id, pair1_journal_entry_id, created_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: transaksi_inventaris_amor_lines; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.transaksi_inventaris_amor_lines (id, transaksi_inventaris_id, no_bulan, tgl_jatuh_tempo, nominal, status, journal_entry_id, eod_run_id, posted_at, created_at) FROM stdin;
+\.
+
+
+--
 -- Data for Name: transaksi_kas_kasanah; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -6868,6 +11658,7 @@ COPY public.transaksi_kas_kasanah (id, user_transaksi_id, jenis, txn_code, nomin
 2	5	PENERIMAAN	12	50000000.00	Pengambilan untuk kas teller	2026-10-03	POSTED	38	15	\N	2026-10-04 12:09:42.441322+00	2026-10-04 12:09:42.441322+00	1219094204102602
 3	5	PENGEMBALIAN	13	49000000.00	Pengembalian kas teller	2026-10-03	POSTED	15	38	\N	2026-10-04 15:40:08.007795+00	2026-10-04 15:40:08.007795+00	1322400804102603
 4	5	PENGEMBALIAN	13	11312000.00	Pengembalian kas teller	2026-11-05	POSTED	15	38	\N	2026-10-04 17:46:24.228077+00	2026-10-04 17:46:24.228077+00	1300462405102604
+5	5	PENGEMBALIAN	13	229000000.00	Pengembalian kas teller	2026-11-13	POSTED	15	38	14	2026-10-05 15:34:55.0017+00	2026-10-05 15:34:55.0017+00	1322345505102605
 \.
 
 
@@ -6887,6 +11678,9 @@ COPY public.transaksi_ledger_lokal (id, user_transaksi_id, txn_code, kode_transa
 9	5	15	1523164904102609	1230000000.00	2026-10-03	POSTED	9	2026-10-04 16:16:49.780583+00	2026-10-04 16:16:49.780583+00
 10	5	15	1523210804102610	230000000.00	2026-10-03	POSTED	10	2026-10-04 16:21:08.461303+00	2026-10-04 16:21:08.461303+00
 11	5	15	1500313705102611	200000000.00	2026-11-05	POSTED	12	2026-10-04 17:31:37.260423+00	2026-10-04 17:31:37.260423+00
+12	5	15	1521572205102612	230000000.00	2026-11-13	POSTED	13	2026-10-05 14:57:22.780511+00	2026-10-05 14:57:22.780511+00
+13	5	15	1521592705102613	1000000.00	2026-11-13	POSTED	\N	2026-10-05 14:59:27.41682+00	2026-10-05 14:59:27.41682+00
+14	5	15	1523220406102614	200000000.00	2027-01-06	POSTED	17	2026-10-06 16:22:04.864254+00	2026-10-06 16:22:04.864254+00
 \.
 
 
@@ -6918,6 +11712,12 @@ COPY public.transaksi_ledger_lokal_lines (id, ledger_id, line_no, side, coa_id, 
 21	10	2	C	45	230000000.00	PB DARI MANDIRI BCA	2026-10-04 16:21:08.46798+00
 22	11	1	D	49	200000000.00	Penempatan deposito pada BRI	2026-10-04 17:31:37.266572+00
 23	11	2	C	45	200000000.00	Penempatan deposito pada BRI	2026-10-04 17:31:37.269656+00
+24	12	1	D	38	230000000.00	Penutupan giro BCA	2026-10-05 14:57:22.789834+00
+25	12	2	C	19	230000000.00	Penutupan giro BCA	2026-10-05 14:57:22.793398+00
+26	13	1	D	19	1000000.00	Buka Giro BCA Mapan	2026-10-05 14:59:27.428438+00
+27	13	2	C	38	1000000.00	Buka Giro BCA Mapan	2026-10-05 14:59:27.431771+00
+28	14	1	D	19	200000000.00	Pencairan deposito pada bank BRI	2026-10-06 16:22:04.871028+00
+29	14	2	C	49	200000000.00	Pencairan deposito pada bank BRI	2026-10-06 16:22:04.874911+00
 \.
 
 
@@ -6937,6 +11737,10 @@ COPY public.transaksi_reversals (id, txn_code, kode_transaksi, source_txn_code, 
 --
 
 COPY public.transaksi_transfers (id, loan_contract_id_sumber, loan_contract_id_tujuan, user_transaksi_id, nomor_rekening_sumber, nomor_rekening_tujuan, nominal, keterangan, tanggal_transfer, status, coa_titipan_id, otorisasi_request_id, created_at, updated_at, txn_code, kode_transaksi) FROM stdin;
+5	3	1	5	000003	000001	1500000.00	PB dari rek 000001 ke rek 000003 an Dermanto	2026-11-13	POSTED	27	\N	2026-10-05 15:33:21.50952+00	2026-10-05 15:33:21.50952+00	05	0522332105102605
+6	3	1	5	000003	000001	5000000.00	PB dari rek 000001 ke rek 000003 an Dermanto	2026-12-07	POSTED	27	\N	2026-10-05 15:40:28.77509+00	2026-10-05 15:40:28.77509+00	05	0522402805102606
+7	3	1	5	000003	000001	4917500.00	PB dari rek 000001 ke rek 000003 an Dermanto	2026-12-08	POSTED	27	\N	2026-10-05 15:45:44.750399+00	2026-10-05 15:45:44.750399+00	05	0522454405102607
+8	3	1	5	000003	000001	102380000.00	PB dari rek 000003 ke rek 000001 an Dermanto	2027-01-06	POSTED	27	15	2026-10-06 13:18:55.902089+00	2026-10-06 13:18:55.902089+00	05	0520185506102608
 \.
 
 
@@ -6981,12 +11785,12 @@ COPY public.user_hak_otorisasi (id, user_id, jenis_otorisasi) FROM stdin;
 -- Data for Name: user_limits; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.user_limits (user_id, limit_reversal, updated_at, limit_setoran, limit_penarikan, limit_pemindahbukuan, limit_pendapatan, limit_biaya, limit_kas_kasanah, limit_ledger) FROM stdin;
-4	1000000.00	2026-09-30 12:38:08.471404+00	1000000.00	1000000.00	1000000.00	1000000.00	1000000.00	1000000.00	1000000.00
-2	50000.00	2026-09-30 12:38:24.423028+00	50000.00	50000.00	50000.00	50000.00	50000.00	50000.00	50000.00
-5	100000000.00	2026-10-02 05:21:37.808605+00	100000000.00	100000000.00	100000000.00	100000000.00	100000000.00	100000000.00	100000000.00
-3	0.00	2026-10-03 09:08:51.285263+00	0.00	0.00	0.00	0.00	0.00	0.00	0.00
-1	100000000000000.00	2026-10-03 09:09:02.510858+00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00
+COPY public.user_limits (user_id, limit_reversal, updated_at, limit_setoran, limit_penarikan, limit_pemindahbukuan, limit_pendapatan, limit_biaya, limit_kas_kasanah, limit_ledger, limit_inventaris, limit_bdd) FROM stdin;
+4	1000000.00	2026-09-30 12:38:08.471404+00	1000000.00	1000000.00	1000000.00	1000000.00	1000000.00	1000000.00	1000000.00	\N	\N
+2	50000.00	2026-09-30 12:38:24.423028+00	50000.00	50000.00	50000.00	50000.00	50000.00	50000.00	50000.00	\N	\N
+5	100000000.00	2026-10-02 05:21:37.808605+00	100000000.00	100000000.00	100000000.00	100000000.00	100000000.00	100000000.00	100000000.00	\N	\N
+3	0.00	2026-10-03 09:08:51.285263+00	0.00	0.00	0.00	0.00	0.00	0.00	0.00	\N	\N
+1	100000000000000.00	2026-10-03 09:09:02.510858+00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00	100000000000000.00	\N	\N
 \.
 
 
@@ -7054,48 +11858,57 @@ COPY public.user_menus (id, user_id, menu_code) FROM stdin;
 91	1	AUDIT_LOG_DATABASE
 92	1	AUDIT_LOG_BACKEND
 137	1	PEMBUKUAN_RINCIAN_ABA
-138	5	SETTING_USER
-139	5	SETTING_MENU
-140	5	SETTING_HAK
-141	5	SETTING_LIMIT_USER
-142	5	SETTING_PENOMORAN
-143	5	MASTER_OPERASIONAL
-144	5	MASTER_PEMBUKUAN
-145	5	MASTER_TRANSAKSI
-146	5	MASTER_KREDIT
-147	5	TRANSAKSI_SETORAN
-148	5	TRANSAKSI_PENARIKAN
-149	5	TRANSAKSI_PEMINDAHBUKUAN
-150	5	TRANSAKSI_PENDAPATAN
-151	5	TRANSAKSI_BIAYA
-152	5	TRANSAKSI_KAS_KASANAH
-153	5	TRANSAKSI_LEDGER_LOKAL
-154	5	TRANSAKSI_REVERSAL
-155	5	TRANSAKSI_PELUNASAN_DIPERCEPAT
-156	5	NASABAH
-157	5	KREDIT
-158	5	DROPPING
-159	5	OTORISASI_INBOX
-160	5	OTORISASI_OUTBOX
-161	5	AGUNAN
-162	5	JADWAL
-163	5	LAPORAN_JURNAL
-164	5	LAPORAN_BUKU_BESAR
-165	5	LAPORAN_ANGSURAN
-166	5	LAPORAN_NOMINATIF_KREDIT
-167	5	LAPORAN_NASABAH
-168	5	LAPORAN_AGUNAN
-169	5	LAPORAN_TRANSAKSI
-170	5	LAPORAN_NERACA
-171	5	LAPORAN_LABA_RUGI
-172	5	EOD
-173	5	PEMBUKUAN_RINCIAN_ABA
-174	5	AUDIT_LOG_INTERFACE
-175	5	AUDIT_LOG_DATABASE
-176	5	AUDIT_LOG_BACKEND
-177	5	NOTIFIKASI
-178	5	BANTUAN
-179	5	OTORISASI_PENDING
+180	1	MANUAL_DEBET_ANGSURAN
+182	3	MANUAL_DEBET_ANGSURAN
+184	1	LAPORAN_INVENTARIS
+185	1	LAPORAN_BDD
+186	5	SETTING_USER
+187	5	SETTING_MENU
+188	5	SETTING_HAK
+189	5	SETTING_LIMIT_USER
+190	5	SETTING_PENOMORAN
+191	5	MASTER_OPERASIONAL
+192	5	MASTER_PEMBUKUAN
+193	5	MASTER_TRANSAKSI
+194	5	MASTER_KREDIT
+195	5	TRANSAKSI_SETORAN
+196	5	TRANSAKSI_PENARIKAN
+197	5	TRANSAKSI_PEMINDAHBUKUAN
+198	5	TRANSAKSI_PENDAPATAN
+199	5	TRANSAKSI_BIAYA
+200	5	TRANSAKSI_KAS_KASANAH
+201	5	TRANSAKSI_LEDGER_LOKAL
+202	5	TRANSAKSI_REVERSAL
+203	5	TRANSAKSI_PELUNASAN_DIPERCEPAT
+204	5	MANUAL_DEBET_ANGSURAN
+205	5	NASABAH
+206	5	KREDIT
+207	5	DROPPING
+208	5	OTORISASI_INBOX
+209	5	OTORISASI_OUTBOX
+210	5	AGUNAN
+211	5	JADWAL
+212	5	LAPORAN_JURNAL
+213	5	LAPORAN_BUKU_BESAR
+214	5	LAPORAN_ANGSURAN
+215	5	LAPORAN_NOMINATIF_KREDIT
+216	5	LAPORAN_NASABAH
+217	5	LAPORAN_AGUNAN
+218	5	LAPORAN_TRANSAKSI
+219	5	LAPORAN_NERACA
+220	5	LAPORAN_LABA_RUGI
+221	5	LAPORAN_INVENTARIS
+222	5	LAPORAN_BDD
+223	5	EOD
+224	5	PEMBUKUAN_RINCIAN_ABA
+225	5	PEMBUKUAN_INVENTARIS
+226	5	PEMBUKUAN_BDD
+227	5	AUDIT_LOG_INTERFACE
+228	5	AUDIT_LOG_DATABASE
+229	5	AUDIT_LOG_BACKEND
+230	5	NOTIFIKASI
+231	5	BANTUAN
+232	5	OTORISASI_PENDING
 \.
 
 
@@ -7107,8 +11920,8 @@ COPY public.users (id, username, password_hash, full_name, is_active, is_sa, cre
 2	Teller	$2a$10$tkJKrzk1XAPYQLpoUpHrNeMRaLSZ2A8t93c4E4mxicPSg8XPgC7pe	Teller	t	f	2026-09-30 12:34:26.828563+00	2026-09-30 12:34:37.117098+00	12312341232	12341234123	123412414	Teller	Teller	Teller	ACTIVE	2026-09-30	2026-10-11	2026-09-30 14:01:45.170952+00	tester	\N	0	f	2026-09-30 12:34:37.117098+00
 3	Adminkredit	$2a$10$.npTGNp9crKbZDa.oY/FGeAksFJXuZl1BEz4McN2TpQUPh9g6W7jy	Admin Kredit	t	f	2026-09-30 12:35:06.049169+00	2026-09-30 12:35:06.049169+00	1234	1234	1234	qwdf	qwfewqf	wfqw	ACTIVE	2026-09-30	2026-10-11	2026-09-30 14:03:07.033787+00	asdfasfsd	\N	0	f	2026-09-30 12:35:06.049169+00
 4	Pembukuan	$2a$10$lFfYgnmQ/HM5KzY1X80ZwenxvD6WBj597BX8t7UGzq16jTaOaTep.	Pembukuan	t	f	2026-09-30 12:35:29.376706+00	2026-09-30 12:35:29.376706+00	1234314	3123441234	1234123	adf	qfwqwf	wqqwe	ACTIVE	2026-09-30	2026-10-11	2026-09-30 14:04:19.149829+00	asfasfsadf	\N	0	f	2026-09-30 12:35:29.376706+00
-1	admin	$2a$10$ePKwY.VRHurcxezvdmgHb.xYOtkxSoFFiKdbHgZNYQxNRDjLUhoK2	Security Administrator	t	t	2026-09-30 11:38:43.277543+00	2026-09-30 11:38:43.277543+00	\N	\N	\N	\N	\N	\N	ACTIVE	\N	\N	2026-10-04 18:00:22.501357+00	\N	\N	0	f	2026-09-30 11:38:43.277543+00
-5	dermanto	$2a$10$/MvEJid0Vm6w89Z93qiuLuS5uBcLaLQdCgHn0NBbqknlwwGLbd42i	dermanto	t	f	2026-10-02 05:15:17.801466+00	2026-10-04 15:43:44.078037+00	220917	dermanto_mx@yahoo.com	081276023995	pembukuan	operasional	pembukuan	ACTIVE	2026-10-02	2027-10-02	2026-10-04 18:00:38.050971+00	pembukuan	\N	0	f	2026-10-02 16:07:19.860281+00
+1	admin	$2a$10$ePKwY.VRHurcxezvdmgHb.xYOtkxSoFFiKdbHgZNYQxNRDjLUhoK2	Security Administrator	t	t	2026-09-30 11:38:43.277543+00	2026-10-06 16:06:14.777+00	\N	\N	\N	\N	\N	\N	ACTIVE	\N	\N	2026-10-06 17:00:29.921744+00	\N	\N	0	f	2026-09-30 11:38:43.277543+00
+5	dermanto	$2a$10$/MvEJid0Vm6w89Z93qiuLuS5uBcLaLQdCgHn0NBbqknlwwGLbd42i	dermanto	t	f	2026-10-02 05:15:17.801466+00	2026-10-05 14:56:24.466138+00	220917	dermanto_mx@yahoo.com	081276023995	pembukuan	operasional	pembukuan	ACTIVE	2026-10-02	2027-10-02	2026-10-06 17:01:39.543249+00	pembukuan	\N	0	f	2026-10-02 16:07:19.860281+00
 \.
 
 
@@ -98744,7 +103557,7 @@ SELECT pg_catalog.setval('public.agunan_id_seq', 1, false);
 -- Name: auto_debet_allocations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.auto_debet_allocations_id_seq', 2, true);
+SELECT pg_catalog.setval('public.auto_debet_allocations_id_seq', 19, true);
 
 
 --
@@ -98752,6 +103565,13 @@ SELECT pg_catalog.setval('public.auto_debet_allocations_id_seq', 2, true);
 --
 
 SELECT pg_catalog.setval('public.chart_of_accounts_id_seq', 167, true);
+
+
+--
+-- Name: contract_eod_snapshots_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.contract_eod_snapshots_id_seq', 168, true);
 
 
 --
@@ -98779,21 +103599,21 @@ SELECT pg_catalog.setval('public.debitur_kontak_darurat_id_seq', 2, true);
 -- Name: eod_ppka_stub_journals_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.eod_ppka_stub_journals_id_seq', 2, true);
+SELECT pg_catalog.setval('public.eod_ppka_stub_journals_id_seq', 9, true);
 
 
 --
 -- Name: eod_runs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.eod_runs_id_seq', 40, true);
+SELECT pg_catalog.setval('public.eod_runs_id_seq', 97, true);
 
 
 --
 -- Name: installment_eod_snapshots_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.installment_eod_snapshots_id_seq', 2664, true);
+SELECT pg_catalog.setval('public.installment_eod_snapshots_id_seq', 6768, true);
 
 
 --
@@ -98807,14 +103627,14 @@ SELECT pg_catalog.setval('public.installment_schedules_id_seq', 72, true);
 -- Name: journal_entries_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.journal_entries_id_seq', 47, true);
+SELECT pg_catalog.setval('public.journal_entries_id_seq', 92, true);
 
 
 --
 -- Name: journal_lines_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.journal_lines_id_seq', 95, true);
+SELECT pg_catalog.setval('public.journal_lines_id_seq', 199, true);
 
 
 --
@@ -98842,7 +103662,7 @@ SELECT pg_catalog.setval('public.loan_fee_amort_states_id_seq', 2, true);
 -- Name: loan_fee_amort_steps_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.loan_fee_amort_steps_id_seq', 2, true);
+SELECT pg_catalog.setval('public.loan_fee_amort_steps_id_seq', 8, true);
 
 
 --
@@ -98863,14 +103683,14 @@ SELECT pg_catalog.setval('public.master_transaksi_coa_maps_id_seq', 27, true);
 -- Name: otorisasi_requests_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.otorisasi_requests_id_seq', 12, true);
+SELECT pg_catalog.setval('public.otorisasi_requests_id_seq', 17, true);
 
 
 --
 -- Name: otorisasi_snapshots_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.otorisasi_snapshots_id_seq', 11, true);
+SELECT pg_catalog.setval('public.otorisasi_snapshots_id_seq', 16, true);
 
 
 --
@@ -98891,21 +103711,35 @@ SELECT pg_catalog.setval('public.products_id_seq', 1, true);
 -- Name: rincian_aba_deposito_perpanjangan_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.rincian_aba_deposito_perpanjangan_id_seq', 1, false);
+SELECT pg_catalog.setval('public.rincian_aba_deposito_perpanjangan_id_seq', 2, true);
 
 
 --
 -- Name: rincian_aba_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.rincian_aba_id_seq', 5, true);
+SELECT pg_catalog.setval('public.rincian_aba_id_seq', 6, true);
 
 
 --
 -- Name: security_audit_events_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.security_audit_events_id_seq', 90, true);
+SELECT pg_catalog.setval('public.security_audit_events_id_seq', 120, true);
+
+
+--
+-- Name: transaksi_bdd_amor_lines_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.transaksi_bdd_amor_lines_id_seq', 1, false);
+
+
+--
+-- Name: transaksi_bdd_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.transaksi_bdd_id_seq', 1, false);
 
 
 --
@@ -98926,7 +103760,7 @@ SELECT pg_catalog.setval('public.transaksi_deposits_id_seq', 1, true);
 -- Name: transaksi_early_payoffs_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.transaksi_early_payoffs_id_seq', 1, false);
+SELECT pg_catalog.setval('public.transaksi_early_payoffs_id_seq', 1, true);
 
 
 --
@@ -98944,24 +103778,38 @@ SELECT pg_catalog.setval('public.transaksi_incomes_id_seq', 1, false);
 
 
 --
+-- Name: transaksi_inventaris_amor_lines_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.transaksi_inventaris_amor_lines_id_seq', 1, false);
+
+
+--
+-- Name: transaksi_inventaris_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.transaksi_inventaris_id_seq', 1, false);
+
+
+--
 -- Name: transaksi_kas_kasanah_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.transaksi_kas_kasanah_id_seq', 4, true);
+SELECT pg_catalog.setval('public.transaksi_kas_kasanah_id_seq', 5, true);
 
 
 --
 -- Name: transaksi_ledger_lokal_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.transaksi_ledger_lokal_id_seq', 11, true);
+SELECT pg_catalog.setval('public.transaksi_ledger_lokal_id_seq', 14, true);
 
 
 --
 -- Name: transaksi_ledger_lokal_lines_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.transaksi_ledger_lokal_lines_id_seq', 23, true);
+SELECT pg_catalog.setval('public.transaksi_ledger_lokal_lines_id_seq', 29, true);
 
 
 --
@@ -98975,7 +103823,7 @@ SELECT pg_catalog.setval('public.transaksi_reversals_id_seq', 3, true);
 -- Name: transaksi_transfers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.transaksi_transfers_id_seq', 1, false);
+SELECT pg_catalog.setval('public.transaksi_transfers_id_seq', 8, true);
 
 
 --
@@ -99003,7 +103851,7 @@ SELECT pg_catalog.setval('public.user_hak_otorisasi_id_seq', 11, true);
 -- Name: user_menus_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.user_menus_id_seq', 179, true);
+SELECT pg_catalog.setval('public.user_menus_id_seq', 232, true);
 
 
 --
@@ -99082,6 +103930,14 @@ ALTER TABLE ONLY public.chart_of_accounts
 
 ALTER TABLE ONLY public.contract_balances
     ADD CONSTRAINT contract_balances_pkey PRIMARY KEY (loan_contract_id);
+
+
+--
+-- Name: contract_eod_snapshots contract_eod_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contract_eod_snapshots
+    ADD CONSTRAINT contract_eod_snapshots_pkey PRIMARY KEY (id);
 
 
 --
@@ -99170,6 +104026,14 @@ ALTER TABLE ONLY public.installment_eod_snapshots
 
 ALTER TABLE ONLY public.installment_schedules
     ADD CONSTRAINT installment_schedules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: inventaris_nomor_seq inventaris_nomor_seq_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.inventaris_nomor_seq
+    ADD CONSTRAINT inventaris_nomor_seq_pkey PRIMARY KEY (id);
 
 
 --
@@ -99274,6 +104138,14 @@ ALTER TABLE ONLY public.master_kredit_jenis_biaya
 
 ALTER TABLE ONLY public.kolektibilitas_ppka_coa
     ADD CONSTRAINT master_kredit_ppka_coa_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: master_pembukuan_globals master_pembukuan_globals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.master_pembukuan_globals
+    ADD CONSTRAINT master_pembukuan_globals_pkey PRIMARY KEY (id);
 
 
 --
@@ -99405,6 +104277,22 @@ ALTER TABLE ONLY public.system_business_date
 
 
 --
+-- Name: transaksi_bdd_amor_lines transaksi_bdd_amor_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd_amor_lines
+    ADD CONSTRAINT transaksi_bdd_amor_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: transaksi_bdd transaksi_bdd_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd
+    ADD CONSTRAINT transaksi_bdd_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: transaksi_deposit_reversals transaksi_deposit_reversals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -99442,6 +104330,22 @@ ALTER TABLE ONLY public.transaksi_expenses
 
 ALTER TABLE ONLY public.transaksi_incomes
     ADD CONSTRAINT transaksi_incomes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: transaksi_inventaris_amor_lines transaksi_inventaris_amor_lines_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris_amor_lines
+    ADD CONSTRAINT transaksi_inventaris_amor_lines_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: transaksi_inventaris transaksi_inventaris_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris
+    ADD CONSTRAINT transaksi_inventaris_pkey PRIMARY KEY (id);
 
 
 --
@@ -99498,6 +104402,14 @@ ALTER TABLE ONLY public.transaksi_withdrawals
 
 ALTER TABLE ONLY public.chart_of_accounts
     ADD CONSTRAINT uq_coa_kode UNIQUE (kode);
+
+
+--
+-- Name: contract_eod_snapshots uq_contract_eod_snap; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contract_eod_snapshots
+    ADD CONSTRAINT uq_contract_eod_snap UNIQUE (eod_run_id, loan_contract_id);
 
 
 --
@@ -99618,6 +104530,22 @@ ALTER TABLE ONLY public.transaksi_ledger_lokal_lines
 
 ALTER TABLE ONLY public.transaksi_reversals
     ADD CONSTRAINT uq_transaksi_reversals_kode UNIQUE (kode_transaksi);
+
+
+--
+-- Name: transaksi_bdd_amor_lines uq_trx_bdd_amor_no; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd_amor_lines
+    ADD CONSTRAINT uq_trx_bdd_amor_no UNIQUE (transaksi_bdd_id, no_bulan);
+
+
+--
+-- Name: transaksi_inventaris_amor_lines uq_trx_inv_amor_no; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris_amor_lines
+    ADD CONSTRAINT uq_trx_inv_amor_no UNIQUE (transaksi_inventaris_id, no_bulan);
 
 
 --
@@ -99776,6 +104704,27 @@ CREATE INDEX idx_coa_level ON public.chart_of_accounts USING btree (level);
 --
 
 CREATE INDEX idx_coa_parent_id ON public.chart_of_accounts USING btree (parent_id);
+
+
+--
+-- Name: idx_contract_eod_snap_date; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_contract_eod_snap_date ON public.contract_eod_snapshots USING btree (business_date);
+
+
+--
+-- Name: idx_contract_eod_snap_eod; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_contract_eod_snap_eod ON public.contract_eod_snapshots USING btree (eod_run_id);
+
+
+--
+-- Name: idx_contract_eod_snap_loan; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_contract_eod_snap_loan ON public.contract_eod_snapshots USING btree (loan_contract_id);
 
 
 --
@@ -100136,6 +105085,27 @@ CREATE INDEX idx_security_audit_events_user_id ON public.security_audit_events U
 
 
 --
+-- Name: idx_transaksi_bdd_otor; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_transaksi_bdd_otor ON public.transaksi_bdd USING btree (otorisasi_request_id) WHERE (otorisasi_request_id IS NOT NULL);
+
+
+--
+-- Name: idx_transaksi_bdd_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_transaksi_bdd_status ON public.transaksi_bdd USING btree (status);
+
+
+--
+-- Name: idx_transaksi_bdd_user_tgl; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_transaksi_bdd_user_tgl ON public.transaksi_bdd USING btree (user_transaksi_id, tanggal_set);
+
+
+--
 -- Name: idx_transaksi_deposit_rev_deposit; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -100276,6 +105246,27 @@ CREATE INDEX idx_transaksi_incomes_user_tgl ON public.transaksi_incomes USING bt
 
 
 --
+-- Name: idx_transaksi_inventaris_otor; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_transaksi_inventaris_otor ON public.transaksi_inventaris USING btree (otorisasi_request_id) WHERE (otorisasi_request_id IS NOT NULL);
+
+
+--
+-- Name: idx_transaksi_inventaris_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_transaksi_inventaris_status ON public.transaksi_inventaris USING btree (status);
+
+
+--
+-- Name: idx_transaksi_inventaris_user_tgl; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_transaksi_inventaris_user_tgl ON public.transaksi_inventaris USING btree (user_transaksi_id, tanggal_set);
+
+
+--
 -- Name: idx_transaksi_kas_kasanah_status; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -100399,6 +105390,20 @@ CREATE INDEX idx_transaksi_withdrawals_status ON public.transaksi_withdrawals US
 --
 
 CREATE INDEX idx_transaksi_withdrawals_user_tgl ON public.transaksi_withdrawals USING btree (user_transaksi_id, tanggal_tarik);
+
+
+--
+-- Name: idx_trx_bdd_amor_jt_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_trx_bdd_amor_jt_status ON public.transaksi_bdd_amor_lines USING btree (tgl_jatuh_tempo, status);
+
+
+--
+-- Name: idx_trx_inv_amor_jt_status; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_trx_inv_amor_jt_status ON public.transaksi_inventaris_amor_lines USING btree (tgl_jatuh_tempo, status);
 
 
 --
@@ -100584,6 +105589,13 @@ CREATE UNIQUE INDEX uq_transaksi_incomes_kode ON public.transaksi_incomes USING 
 
 
 --
+-- Name: uq_transaksi_inventaris_nomor; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX uq_transaksi_inventaris_nomor ON public.transaksi_inventaris USING btree (nomor_inventaris) WHERE (nomor_inventaris IS NOT NULL);
+
+
+--
 -- Name: uq_transaksi_kas_kasanah_kode; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -100686,6 +105698,22 @@ ALTER TABLE ONLY public.auto_debet_allocations
 
 ALTER TABLE ONLY public.contract_balances
     ADD CONSTRAINT contract_balances_loan_contract_id_fkey FOREIGN KEY (loan_contract_id) REFERENCES public.loan_contracts(id);
+
+
+--
+-- Name: contract_eod_snapshots contract_eod_snapshots_eod_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contract_eod_snapshots
+    ADD CONSTRAINT contract_eod_snapshots_eod_run_id_fkey FOREIGN KEY (eod_run_id) REFERENCES public.eod_runs(id);
+
+
+--
+-- Name: contract_eod_snapshots contract_eod_snapshots_loan_contract_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contract_eod_snapshots
+    ADD CONSTRAINT contract_eod_snapshots_loan_contract_id_fkey FOREIGN KEY (loan_contract_id) REFERENCES public.loan_contracts(id);
 
 
 --
@@ -101073,6 +106101,38 @@ ALTER TABLE ONLY public.master_kredit_jenis_biaya
 
 
 --
+-- Name: master_pembukuan_globals master_pembukuan_globals_bdd_coa_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.master_pembukuan_globals
+    ADD CONSTRAINT master_pembukuan_globals_bdd_coa_id_fkey FOREIGN KEY (bdd_coa_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: master_pembukuan_globals master_pembukuan_globals_inventaris_berwujud_coa_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.master_pembukuan_globals
+    ADD CONSTRAINT master_pembukuan_globals_inventaris_berwujud_coa_id_fkey FOREIGN KEY (inventaris_berwujud_coa_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: master_pembukuan_globals master_pembukuan_globals_inventaris_tidak_berwujud_coa_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.master_pembukuan_globals
+    ADD CONSTRAINT master_pembukuan_globals_inventaris_tidak_berwujud_coa_id_fkey FOREIGN KEY (inventaris_tidak_berwujud_coa_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: master_pembukuan_globals master_pembukuan_globals_updated_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.master_pembukuan_globals
+    ADD CONSTRAINT master_pembukuan_globals_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
+
+
+--
 -- Name: master_transaksi_coa_maps master_transaksi_coa_maps_coa_credit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -101262,6 +106322,62 @@ ALTER TABLE ONLY public.rincian_aba_deposito_perpanjangan
 
 ALTER TABLE ONLY public.rincian_aba
     ADD CONSTRAINT rincian_aba_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id);
+
+
+--
+-- Name: transaksi_bdd_amor_lines transaksi_bdd_amor_lines_transaksi_bdd_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd_amor_lines
+    ADD CONSTRAINT transaksi_bdd_amor_lines_transaksi_bdd_id_fkey FOREIGN KEY (transaksi_bdd_id) REFERENCES public.transaksi_bdd(id);
+
+
+--
+-- Name: transaksi_bdd transaksi_bdd_coa_pair1_debet_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd
+    ADD CONSTRAINT transaksi_bdd_coa_pair1_debet_id_fkey FOREIGN KEY (coa_pair1_debet_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_bdd transaksi_bdd_coa_pair1_kredit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd
+    ADD CONSTRAINT transaksi_bdd_coa_pair1_kredit_id_fkey FOREIGN KEY (coa_pair1_kredit_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_bdd transaksi_bdd_coa_pair2_debet_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd
+    ADD CONSTRAINT transaksi_bdd_coa_pair2_debet_id_fkey FOREIGN KEY (coa_pair2_debet_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_bdd transaksi_bdd_coa_pair2_kredit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd
+    ADD CONSTRAINT transaksi_bdd_coa_pair2_kredit_id_fkey FOREIGN KEY (coa_pair2_kredit_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_bdd transaksi_bdd_master_parent_coa_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd
+    ADD CONSTRAINT transaksi_bdd_master_parent_coa_id_fkey FOREIGN KEY (master_parent_coa_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_bdd transaksi_bdd_user_transaksi_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_bdd
+    ADD CONSTRAINT transaksi_bdd_user_transaksi_id_fkey FOREIGN KEY (user_transaksi_id) REFERENCES public.users(id);
 
 
 --
@@ -101481,6 +106597,62 @@ ALTER TABLE ONLY public.transaksi_incomes
 
 
 --
+-- Name: transaksi_inventaris_amor_lines transaksi_inventaris_amor_lines_transaksi_inventaris_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris_amor_lines
+    ADD CONSTRAINT transaksi_inventaris_amor_lines_transaksi_inventaris_id_fkey FOREIGN KEY (transaksi_inventaris_id) REFERENCES public.transaksi_inventaris(id);
+
+
+--
+-- Name: transaksi_inventaris transaksi_inventaris_coa_pair1_debet_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris
+    ADD CONSTRAINT transaksi_inventaris_coa_pair1_debet_id_fkey FOREIGN KEY (coa_pair1_debet_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_inventaris transaksi_inventaris_coa_pair1_kredit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris
+    ADD CONSTRAINT transaksi_inventaris_coa_pair1_kredit_id_fkey FOREIGN KEY (coa_pair1_kredit_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_inventaris transaksi_inventaris_coa_pair2_debet_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris
+    ADD CONSTRAINT transaksi_inventaris_coa_pair2_debet_id_fkey FOREIGN KEY (coa_pair2_debet_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_inventaris transaksi_inventaris_coa_pair2_kredit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris
+    ADD CONSTRAINT transaksi_inventaris_coa_pair2_kredit_id_fkey FOREIGN KEY (coa_pair2_kredit_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_inventaris transaksi_inventaris_master_parent_coa_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris
+    ADD CONSTRAINT transaksi_inventaris_master_parent_coa_id_fkey FOREIGN KEY (master_parent_coa_id) REFERENCES public.chart_of_accounts(id);
+
+
+--
+-- Name: transaksi_inventaris transaksi_inventaris_user_transaksi_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.transaksi_inventaris
+    ADD CONSTRAINT transaksi_inventaris_user_transaksi_id_fkey FOREIGN KEY (user_transaksi_id) REFERENCES public.users(id);
+
+
+--
 -- Name: transaksi_kas_kasanah transaksi_kas_kasanah_coa_credit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -101636,5 +106808,5 @@ ALTER TABLE ONLY public.wilayah
 -- PostgreSQL database dump complete
 --
 
-\unrestrict fw2fwzIS2iJUUA6Il5cDwEDlb2dXArs0mCNZ2KRK6MnNmGNh7PceFyjqbRKs7nw
+\unrestrict ux8zSQGIWRI2j95MK2acxIXc1BFcWHEmhjlswzoEhpZylQqUtLW5QJdPB0Zeekb
 
