@@ -49,7 +49,9 @@ function flattenJurnal(entries: JournalEntry[]): JournalLineRow[] {
   for (const e of entries) {
     const kode = (e.kodeTransaksi ?? '').trim() || '—'
     const user = (e.createdByUsername ?? '').trim() || 'SISTEM'
-    const otor = (e.authorizedByUsername ?? '').trim() || '-'
+    // SISTEM selalu tanpa otor (selaras helper backend + layar detail lain)
+    const otor =
+      user === 'SISTEM' ? '-' : (e.authorizedByUsername ?? '').trim() || '-'
     const lines = [...(e.lines ?? [])].sort((a, b) => a.lineNo - b.lineNo)
     for (const ln of lines) {
       const isDebet = ln.side === 'D'
