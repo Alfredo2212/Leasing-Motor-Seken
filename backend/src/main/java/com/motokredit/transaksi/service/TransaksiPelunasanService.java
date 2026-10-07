@@ -56,6 +56,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -163,7 +164,8 @@ public class TransaksiPelunasanService {
         penaltyPctOverride != null
             ? normalizePenaltyPct(penaltyPctOverride)
             : settings.penaltyPct();
-    EarlyPayoffCalculator.Result calc = compute(loan.getId(), settings.modeBunga(), penaltyPct);
+    EarlyPayoffCalculator.Result calc =
+        compute(loan.getId(), settings.modeBunga(), settings.modePenalty(), penaltyPct);
     return toPreview(loan, balance, settings, calc);
   }
 
@@ -194,14 +196,14 @@ public class TransaksiPelunasanService {
         produkService.requireCompleteForPelunasan(loan.getProductId());
 
     ContractBalance balance = requireBalance(loan.getId());
+    ModePenalty settings = resolveModePenalty(loan);
     BigDecimal penaltyPct = normalizePenaltyPct(request.penaltyPct());
     BigDecimal bungaComponent = normalizeBungaComponent(request.bungaComponent());
     BigDecimal dendaComponent = normalizeDendaComponent(request.dendaComponent());
+    EarlyPayoffCalculator.Result modeCalc =
+        compute(loan.getId(), settings.modeBunga(), settings.modePenalty(), penaltyPct);
     EarlyPayoffCalculator.Result calc =
-        EarlyPayoffCalculator.withDendaOverride(
-            EarlyPayoffCalculator.withBungaOverride(
-                compute(loan.getId(), coaBundle.modeBunga(), penaltyPct), bungaComponent),
-            dendaComponent);
+        applyComponentOverrides(modeCalc, bungaComponent, dendaComponent);
 
     if (calc.total().compareTo(BigDecimal.ZERO) <= 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tidak ada sisa angsuran untuk dilunasi.");
@@ -483,7 +485,9 @@ public class TransaksiPelunasanService {
         scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
     // Nominatif nested history: persist per-installment remainder BEFORE zeroing.
     // Titipan running starts from balance before the lump-sum debit below.
-    writePelunasanAllocations(loan, rows, balance.getSaldoTitipan(), pending.getTanggalSistem());
+    ModePenalty settings = resolveModePenalty(loan);
+    writePelunasanAllocations(
+        loan, rows, balance.getSaldoTitipan(), pending, settings.modePenalty());
 
     balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(pending.getTotal()));
     // Patch 4A: bakidebet habis saat lunas (seed/auto debet pakai saldo_berjalan).
@@ -615,28 +619,52 @@ public class TransaksiPelunasanService {
   }
 
   /**
-   * One allocation per unpaid installment with outstanding remainder. Amounts = live sisa/denda
-   * (not original pokok/bunga). Running titipan: subtract each row {@code totalPotong} in
-   * {@code noAngsuran} order from the pre-debit balance. Penalty / mode-bunga gap vs lump-sum
-   * debit is outside these rows (journals already cover the full payoff).
+   * One allocation per unpaid installment. Pokok = full {@code sisaPokok}; bunga/denda = waterfall
+   * pour of final (possibly reduced) aggregates into mode-preview line capacities (oldest JTO
+   * first). Penalty is journal-only — not allocated to installment rows.
    */
   private void writePelunasanAllocations(
       LoanContract loan,
       List<InstallmentSchedule> rows,
       BigDecimal titipanSebelumDebit,
-      LocalDate businessDate) {
+      TransaksiEarlyPayoff pending,
+      String modePenalty) {
+    LocalDate businessDate = pending.getTanggalSistem();
+    EarlyPayoffCalculator.Result modeCalc =
+        EarlyPayoffCalculator.calculate(
+            rows,
+            pending.getModeBunga(),
+            modePenalty,
+            pending.getPenaltyPct(),
+            businessDate);
+
+    Map<Long, EarlyPayoffCalculator.LineBreakdown> capacityByScheduleId = new HashMap<>();
+    for (EarlyPayoffCalculator.LineBreakdown line : modeCalc.lines()) {
+      capacityByScheduleId.put(line.scheduleId(), line);
+    }
+
     short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
     String urutan = requireUrutanPemotongan(kol);
     BigDecimal running = nz(titipanSebelumDebit);
+    BigDecimal remainingBunga = nz(pending.getBungaComponent());
+    BigDecimal remainingDenda = nz(pending.getDendaComponent());
     List<AutoDebetAllocation> allocs = new ArrayList<>();
 
     for (InstallmentSchedule row : rows) {
       if (InstallmentStatus.PAID.equals(row.getStatus())) {
         continue;
       }
-      BigDecimal potongP = nz(row.getSisaPokok());
-      BigDecimal potongB = nz(row.getSisaBunga());
-      BigDecimal potongD = nz(row.getDenda());
+      EarlyPayoffCalculator.LineBreakdown cap = capacityByScheduleId.get(row.getId());
+      BigDecimal capBunga = cap == null ? BigDecimal.ZERO : nz(cap.bungaHitung());
+      BigDecimal capDenda = cap == null ? BigDecimal.ZERO : nz(cap.dendaHitung());
+
+      BigDecimal potongP =
+          cap != null ? nz(cap.pokokHitung()) : nz(row.getSisaPokok());
+      BigDecimal potongB = remainingBunga.min(capBunga);
+      BigDecimal potongD = remainingDenda.min(capDenda);
+      remainingBunga = remainingBunga.subtract(potongB);
+      remainingDenda = remainingDenda.subtract(potongD);
+
       BigDecimal totalPotong = potongP.add(potongB).add(potongD);
       if (totalPotong.compareTo(BigDecimal.ZERO) <= 0) {
         continue;
@@ -718,10 +746,40 @@ public class TransaksiPelunasanService {
   }
 
   private EarlyPayoffCalculator.Result compute(
-      Long loanId, String modeBunga, BigDecimal penaltyPct) {
+      Long loanId, String modeBunga, String modePenalty, BigDecimal penaltyPct) {
     List<InstallmentSchedule> rows =
         scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loanId);
-    return EarlyPayoffCalculator.calculate(rows, modeBunga, penaltyPct, systemDate());
+    return EarlyPayoffCalculator.calculate(
+        rows, modeBunga, modePenalty, penaltyPct, systemDate());
+  }
+
+  /**
+   * Cap bunga/denda ke hasil mode (0..max). Tolak dengan ApiException jika di luar rentang.
+   */
+  private EarlyPayoffCalculator.Result applyComponentOverrides(
+      EarlyPayoffCalculator.Result modeCalc,
+      BigDecimal bungaComponent,
+      BigDecimal dendaComponent) {
+    if (bungaComponent.compareTo(modeCalc.bungaComponent()) > 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Bunga tidak boleh melebihi maksimal mode ("
+              + modeCalc.bungaComponent().toPlainString()
+              + ").");
+    }
+    if (dendaComponent.compareTo(modeCalc.dendaComponent()) > 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Denda tidak boleh melebihi maksimal mode ("
+              + modeCalc.dendaComponent().toPlainString()
+              + ").");
+    }
+    try {
+      return EarlyPayoffCalculator.withDendaOverride(
+          EarlyPayoffCalculator.withBungaOverride(modeCalc, bungaComponent), dendaComponent);
+    } catch (IllegalArgumentException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
   }
 
   private OtorisasiRequest createRequest(
@@ -774,8 +832,10 @@ public class TransaksiPelunasanService {
     map.put("noReferensiInternal", loan.getNoReferensiInternal());
     map.put("nomorKontrak", loan.getNomorKontrak());
     map.put("modeBunga", calc.modeBunga());
+    map.put("modePenalty", calc.modePenalty());
     map.put("penaltyPct", calc.penaltyPct());
     map.put("pokokComponent", calc.pokokComponent());
+    map.put("sisaPokokEf", calc.sisaPokokEf());
     map.put("bungaComponent", calc.bungaComponent());
     map.put("dasarPenalty", calc.dasarPenalty());
     map.put("penaltyAmount", calc.penaltyAmount());
@@ -911,7 +971,9 @@ public class TransaksiPelunasanService {
   }
 
   /**
-   * Mode + penalty: prefer setting per produk; fallback singleton global (preview soft).
+   * Mode bunga + mode penalty + penalty%: prefer setting per produk; fallback singleton global
+   * untuk mode bunga / penalty% (preview soft). Mode penalty tanpa kolom global → default
+   * {@link EarlyPayoffCalculator#MODE_PENALTY_SISA_POKOK_EFEKTIF}.
    */
   private ModePenalty resolveModePenalty(LoanContract loan) {
     if (loan.getProductId() != null) {
@@ -920,14 +982,27 @@ public class TransaksiPelunasanService {
           && p.getModeBungaPelunasan() != null
           && !p.getModeBungaPelunasan().isBlank()
           && p.getPenaltyPctDefault() != null) {
-        return new ModePenalty(p.getModeBungaPelunasan(), p.getPenaltyPctDefault());
+        return new ModePenalty(
+            p.getModeBungaPelunasan(),
+            resolveModePenaltyOrDefault(p.getModePenaltyPelunasan()),
+            p.getPenaltyPctDefault());
       }
     }
     PelunasanDipercepatSettings g = requireGlobalSettings();
-    return new ModePenalty(g.getModeBunga(), g.getPenaltyPctDefault());
+    return new ModePenalty(
+        g.getModeBunga(),
+        EarlyPayoffCalculator.MODE_PENALTY_SISA_POKOK_EFEKTIF,
+        g.getPenaltyPctDefault());
   }
 
-  private record ModePenalty(String modeBunga, BigDecimal penaltyPct) {}
+  private static String resolveModePenaltyOrDefault(String modePenalty) {
+    if (modePenalty == null || modePenalty.isBlank()) {
+      return EarlyPayoffCalculator.MODE_PENALTY_SISA_POKOK_EFEKTIF;
+    }
+    return modePenalty.trim().toUpperCase(Locale.ROOT);
+  }
+
+  private record ModePenalty(String modeBunga, String modePenalty, BigDecimal penaltyPct) {}
 
   private LocalDate systemDate() {
     return systemDateService.current();
@@ -968,15 +1043,19 @@ public class TransaksiPelunasanService {
         balance.getSaldoTitipan(),
         calc.tanggalSistem(),
         calc.modeBunga(),
+        calc.modePenalty(),
         settings.penaltyPct(),
         calc.penaltyPct(),
         calc.cutoffJto(),
         calc.n(),
         calc.N(),
         calc.pokokComponent(),
+        calc.sisaPokokEf(),
+        calc.bungaComponent(),
         calc.bungaComponent(),
         calc.dasarPenalty(),
         calc.penaltyAmount(),
+        calc.dendaComponent(),
         calc.dendaComponent(),
         calc.total(),
         balance.getSaldoTitipan().compareTo(calc.total()) >= 0,

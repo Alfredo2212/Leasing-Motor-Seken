@@ -813,16 +813,20 @@ export type TransaksiPelunasanPreview = {
   saldoTitipan: number
   tanggalSistem: string
   modeBunga: string
+  modePenalty: string
   penaltyPctDefault: number
   penaltyPct: number
   cutoffJto: string | null
   n: number | null
   N: number | null
   pokokComponent: number
+  sisaPokokEf: number
   bungaComponent: number
+  maxBungaComponent: number
   dasarPenalty: number
   penaltyAmount: number
   dendaComponent: number
+  maxDendaComponent: number
   total: number
   saldoCukup: boolean
   jadwal: TransaksiPelunasanLine[]

@@ -13,13 +13,17 @@ import java.util.Objects;
 
 /**
  * Rumus pelunasan dipercepat v0.24 — blueprint §13.5.
- * Mode: BUNGA_SAMPAI_JTO_LEWAT | BUNGA_SAMPAI_AKHIR_KONTRAK | BUNGA_PROPORSIONAL.
+ * Mode bunga: BUNGA_SAMPAI_JTO_LEWAT | BUNGA_SAMPAI_AKHIR_KONTRAK | BUNGA_PROPORSIONAL.
+ * Mode penalty (dasar = pokok only): SISA_POKOK | SISA_POKOK_EFEKTIF.
  */
 public final class EarlyPayoffCalculator {
 
   public static final String MODE_SAMPAI_JTO_LEWAT = "BUNGA_SAMPAI_JTO_LEWAT";
   public static final String MODE_SAMPAI_AKHIR = "BUNGA_SAMPAI_AKHIR_KONTRAK";
   public static final String MODE_PROPORSIONAL = "BUNGA_PROPORSIONAL";
+
+  public static final String MODE_PENALTY_SISA_POKOK = "SISA_POKOK";
+  public static final String MODE_PENALTY_SISA_POKOK_EFEKTIF = "SISA_POKOK_EFEKTIF";
 
   private EarlyPayoffCalculator() {}
 
@@ -38,12 +42,14 @@ public final class EarlyPayoffCalculator {
 
   public record Result(
       String modeBunga,
+      String modePenalty,
       BigDecimal penaltyPct,
       LocalDate tanggalSistem,
       LocalDate cutoffJto,
       Integer n,
       Integer N,
       BigDecimal pokokComponent,
+      BigDecimal sisaPokokEf,
       BigDecimal bungaComponent,
       BigDecimal dasarPenalty,
       BigDecimal penaltyAmount,
@@ -54,9 +60,11 @@ public final class EarlyPayoffCalculator {
   public static Result calculate(
       List<InstallmentSchedule> allRows,
       String modeBunga,
+      String modePenalty,
       BigDecimal penaltyPct,
       LocalDate tanggalSistem) {
     Objects.requireNonNull(modeBunga, "modeBunga");
+    Objects.requireNonNull(modePenalty, "modePenalty");
     Objects.requireNonNull(penaltyPct, "penaltyPct");
     Objects.requireNonNull(tanggalSistem, "tanggalSistem");
     if (penaltyPct.compareTo(BigDecimal.ZERO) < 0) {
@@ -64,6 +72,7 @@ public final class EarlyPayoffCalculator {
     }
 
     String mode = modeBunga.trim().toUpperCase();
+    String modePen = modePenalty.trim().toUpperCase();
     List<InstallmentSchedule> unpaid =
         allRows.stream()
             .filter(r -> !InstallmentStatus.PAID.equals(r.getStatus()))
@@ -86,6 +95,7 @@ public final class EarlyPayoffCalculator {
 
     List<LineBreakdown> lines = new ArrayList<>();
     BigDecimal pokokSum = BigDecimal.ZERO;
+    BigDecimal sisaPokokEfSum = BigDecimal.ZERO;
     BigDecimal bungaSum = BigDecimal.ZERO;
     BigDecimal dendaSum = BigDecimal.ZERO;
 
@@ -138,25 +148,34 @@ public final class EarlyPayoffCalculator {
               denda,
               catatan));
       pokokSum = pokokSum.add(pokok);
+      if (row.getTglJatuhTempo().isAfter(tanggalSistem)) {
+        sisaPokokEfSum = sisaPokokEfSum.add(pokok);
+      }
       bungaSum = bungaSum.add(bungaHitung);
       dendaSum = dendaSum.add(denda);
     }
 
-    BigDecimal dasar = roundRp(pokokSum.add(bungaSum));
+    BigDecimal pokokRounded = roundRp(pokokSum);
+    BigDecimal sisaPokokEf = roundRp(sisaPokokEfSum);
+    BigDecimal dasar =
+        MODE_PENALTY_SISA_POKOK.equals(modePen) ? pokokRounded : sisaPokokEf;
     BigDecimal penalty =
         roundRp(dasar.multiply(penaltyPct).divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP));
+    BigDecimal bungaRounded = roundRp(bungaSum);
     BigDecimal dendaRounded = roundRp(dendaSum);
-    BigDecimal total = roundRp(dasar.add(penalty).add(dendaRounded));
+    BigDecimal total = roundRp(pokokRounded.add(bungaRounded).add(penalty).add(dendaRounded));
 
     return new Result(
         mode,
+        modePen,
         penaltyPct,
         tanggalSistem,
         cutoffJto,
         n,
         N,
-        roundRp(pokokSum),
-        roundRp(bungaSum),
+        pokokRounded,
+        sisaPokokEf,
+        bungaRounded,
         dasar,
         penalty,
         dendaRounded,
@@ -165,59 +184,79 @@ public final class EarlyPayoffCalculator {
   }
 
   /**
-   * Override nominal bunga tanpa menghitung ulang mode per baris. Dasar penalty, penalty amount,
-   * dan total dihitung ulang dari pokok + bunga override + penaltyPct yang sama.
+   * Override nominal bunga aggregate (0 ≤ value ≤ mode max). Dasar penalty & penalty amount
+   * tidak berubah (dasar = pokok only per mode penalty).
    */
   public static Result withBungaOverride(Result base, BigDecimal bungaOverride) {
     Objects.requireNonNull(base, "base");
     Objects.requireNonNull(bungaOverride, "bungaOverride");
-    if (bungaOverride.compareTo(BigDecimal.ZERO) < 0) {
+    BigDecimal bunga = roundRp(bungaOverride);
+    if (bunga.compareTo(BigDecimal.ZERO) < 0) {
       throw new IllegalArgumentException("bungaComponent tidak boleh negatif");
     }
-    BigDecimal bunga = roundRp(bungaOverride);
-    BigDecimal dasar = roundRp(base.pokokComponent().add(bunga));
-    BigDecimal penalty =
+    if (bunga.compareTo(base.bungaComponent()) > 0) {
+      throw new IllegalArgumentException(
+          "bungaComponent tidak boleh melebihi maksimal mode ("
+              + base.bungaComponent().toPlainString()
+              + ")");
+    }
+    BigDecimal total =
         roundRp(
-            dasar
-                .multiply(base.penaltyPct())
-                .divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP));
-    BigDecimal total = roundRp(dasar.add(penalty).add(base.dendaComponent()));
+            base.pokokComponent()
+                .add(bunga)
+                .add(base.penaltyAmount())
+                .add(base.dendaComponent()));
     return new Result(
         base.modeBunga(),
+        base.modePenalty(),
         base.penaltyPct(),
         base.tanggalSistem(),
         base.cutoffJto(),
         base.n(),
         base.N(),
         base.pokokComponent(),
+        base.sisaPokokEf(),
         bunga,
-        dasar,
-        penalty,
+        base.dasarPenalty(),
+        base.penaltyAmount(),
         base.dendaComponent(),
         total,
         base.lines());
   }
 
   /**
-   * Override nominal denda aggregate tanpa mengubah breakdown per baris. Pokok, bunga, dasar
-   * penalty, dan penalty amount tetap; hanya denda + total yang dihitung ulang.
+   * Override nominal denda aggregate (0 ≤ value ≤ mode max). Pokok, bunga, dasar penalty, dan
+   * penalty amount tetap; hanya denda + total yang dihitung ulang.
    */
   public static Result withDendaOverride(Result base, BigDecimal dendaOverride) {
     Objects.requireNonNull(base, "base");
     Objects.requireNonNull(dendaOverride, "dendaOverride");
-    if (dendaOverride.compareTo(BigDecimal.ZERO) < 0) {
+    BigDecimal denda = roundRp(dendaOverride);
+    if (denda.compareTo(BigDecimal.ZERO) < 0) {
       throw new IllegalArgumentException("dendaComponent tidak boleh negatif");
     }
-    BigDecimal denda = roundRp(dendaOverride);
-    BigDecimal total = roundRp(base.dasarPenalty().add(base.penaltyAmount()).add(denda));
+    if (denda.compareTo(base.dendaComponent()) > 0) {
+      throw new IllegalArgumentException(
+          "dendaComponent tidak boleh melebihi maksimal mode ("
+              + base.dendaComponent().toPlainString()
+              + ")");
+    }
+    BigDecimal total =
+        roundRp(
+            base.pokokComponent()
+                .add(base.bungaComponent())
+                .add(base.penaltyAmount())
+                .add(denda));
     return new Result(
         base.modeBunga(),
+        base.modePenalty(),
         base.penaltyPct(),
         base.tanggalSistem(),
         base.cutoffJto(),
         base.n(),
         base.N(),
         base.pokokComponent(),
+        base.sisaPokokEf(),
         base.bungaComponent(),
         base.dasarPenalty(),
         base.penaltyAmount(),
