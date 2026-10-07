@@ -255,6 +255,46 @@ const AUDIT_MENU_CODES: MenuCode[] = [
   'AUDIT_LOG_BACKEND',
 ]
 
+const PEMBUKUAN_MENU_CODES: MenuCode[] = [
+  'PEMBUKUAN_RINCIAN_ABA',
+  'PEMBUKUAN_INVENTARIS',
+  'PEMBUKUAN_BDD',
+]
+
+/** Child Otorisasi yang boleh di checklist (Pending di-inject otomatis di backend). */
+const OTORISASI_ASSIGNABLE_CODES: MenuCode[] = ['OTORISASI_INBOX', 'OTORISASI_OUTBOX']
+
+/** Menu tanpa parent di halaman Aktifkan Menu. */
+export const MENU_ASSIGNMENT_STANDALONE: MenuCode[] = ['EOD', 'NOTIFIKASI', 'BANTUAN']
+
+export type MenuAssignmentGroup = {
+  key: string
+  label: string
+  /** Kode child yang di-cascade saat parent dicentang/di-uncentang. */
+  childCodes: MenuCode[]
+}
+
+/**
+ * Grup parent→child untuk checklist Aktifkan Menu (selaras sidebar).
+ * Parent virtual — tidak disimpan ke DB; hanya mempercepat centang massal.
+ */
+export const MENU_ASSIGNMENT_GROUPS: MenuAssignmentGroup[] = [
+  { key: 'setting', label: 'Setting', childCodes: SETTING_MENU_CODES },
+  { key: 'master', label: 'Master', childCodes: MASTER_MENU_CODES },
+  { key: 'transaksi', label: 'Transaksi', childCodes: TRANSAKSI_MENU_CODES },
+  { key: 'admin-kredit', label: 'Admin Kredit', childCodes: PROSES_PINJAM_MENU_CODES },
+  { key: 'otorisasi', label: 'Otorisasi', childCodes: OTORISASI_ASSIGNABLE_CODES },
+  { key: 'pembukuan', label: 'Pembukuan', childCodes: PEMBUKUAN_MENU_CODES },
+  { key: 'pelaporan', label: 'Pelaporan', childCodes: PELAPORAN_MENU_CODES },
+  { key: 'audit', label: 'Audit', childCodes: AUDIT_MENU_CODES },
+]
+
+/** Label child tanpa prefix "Parent / ". */
+export function menuChildLabel(fullLabel: string): string {
+  const parts = fullLabel.split(' / ')
+  return parts[parts.length - 1]?.trim() || fullLabel
+}
+
 export type HubMenuCode =
   | 'SETTING_HUB'
   | 'MASTER_HUB'

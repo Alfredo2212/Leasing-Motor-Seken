@@ -294,6 +294,46 @@
   margin: 12px 0 16px;
 }
 
+.menuTree {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.menuGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menuParentLabel {
+  font-weight: 600;
+  color: var(--mk-navy, #002d62);
+}
+
+.menuChildren {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 24px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(25, 103, 210, 0.18);
+}
+
+.menuStandaloneLabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--mk-text-secondary, #6b7280);
+}
+
+.menuStandalone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .hint {
   margin: 0 0 4px;
   font-size: 13px;

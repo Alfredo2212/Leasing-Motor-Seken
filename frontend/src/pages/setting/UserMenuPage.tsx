@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { App, Button, Checkbox } from 'antd'
 import { ArrowLeftOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
-import { MENU_CATALOG } from '../../access/menuCatalog'
+import {
+  MENU_ASSIGNMENT_GROUPS,
+  MENU_ASSIGNMENT_STANDALONE,
+  MENU_CATALOG,
+  menuChildLabel,
+} from '../../access/menuCatalog'
 import {
   fetchMenuCatalog,
   getUser,
@@ -13,6 +18,15 @@ import {
 import { useAuth } from '../../auth/AuthContext'
 import { SettingPageLayout } from './SettingPageLayout'
 import styles from './SettingPage.module.css'
+
+function toggleCodes(selected: string[], codes: string[], checked: boolean): string[] {
+  const next = new Set(selected)
+  for (const code of codes) {
+    if (checked) next.add(code)
+    else next.delete(code)
+  }
+  return Array.from(next)
+}
 
 export function UserMenuPage() {
   const { message } = App.useApp()
@@ -46,10 +60,9 @@ export function UserMenuPage() {
           ),
         )
       } catch (err) {
-        if (!cancelled) {
-          message.error(err instanceof Error ? err.message : 'Gagal memuat data menu')
-          navigate('/setting/menu', { replace: true })
-        }
+        if (cancelled) return
+        message.error(err instanceof Error ? err.message : 'Gagal memuat data menu')
+        navigate('/setting/menu', { replace: true })
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -59,6 +72,30 @@ export function UserMenuPage() {
       cancelled = true
     }
   }, [navigate, userId])
+
+  const labelByCode = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of catalog) map.set(item.code, item.label)
+    return map
+  }, [catalog])
+
+  const catalogCodes = useMemo(() => new Set(catalog.map((c) => c.code)), [catalog])
+
+  const groups = useMemo(
+    () =>
+      MENU_ASSIGNMENT_GROUPS.map((g) => ({
+        ...g,
+        childCodes: g.childCodes.filter((code) => catalogCodes.has(code)),
+      })).filter((g) => g.childCodes.length > 0),
+    [catalogCodes],
+  )
+
+  const standalone = useMemo(
+    () => MENU_ASSIGNMENT_STANDALONE.filter((code) => catalogCodes.has(code)),
+    [catalogCodes],
+  )
+
+  const selectedSet = useMemo(() => new Set(selectedMenus), [selectedMenus])
 
   const onSave = async () => {
     if (!editing) return
@@ -102,17 +139,65 @@ export function UserMenuPage() {
           </div>
         ) : null}
         <p className={styles.hint}>
-          Centang menu yang boleh diakses user ini di sidebar. Untuk Otorisasi, centang Inbox
-          dan/atau Outbox — menu Otorisasi Pending ditambahkan otomatis.
+          Centang parent (mis. Transaksi) untuk mengaktifkan semua child sekaligus. Child tetap bisa
+          dipilih satu per satu. Untuk Otorisasi, centang Inbox dan/atau Outbox — menu Otorisasi
+          Pending ditambahkan otomatis.
         </p>
         <div className={styles.checkboxScroll}>
-          <Checkbox.Group
-            style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-            value={selectedMenus}
-            onChange={(vals) => setSelectedMenus(vals as string[])}
-            options={catalog.map((c) => ({ label: c.label, value: c.code }))}
-            disabled={loading}
-          />
+          <div className={styles.menuTree} aria-busy={loading}>
+            {groups.map((group) => {
+              const checkedCount = group.childCodes.filter((c) => selectedSet.has(c)).length
+              const allChecked = checkedCount === group.childCodes.length && group.childCodes.length > 0
+              const indeterminate = checkedCount > 0 && !allChecked
+              return (
+                <div key={group.key} className={styles.menuGroup}>
+                  <Checkbox
+                    disabled={loading}
+                    checked={allChecked}
+                    indeterminate={indeterminate}
+                    onChange={(e) =>
+                      setSelectedMenus((prev) => toggleCodes(prev, group.childCodes, e.target.checked))
+                    }
+                  >
+                    <span className={styles.menuParentLabel}>{group.label}</span>
+                  </Checkbox>
+                  <div className={styles.menuChildren}>
+                    {group.childCodes.map((code) => (
+                      <Checkbox
+                        key={code}
+                        disabled={loading}
+                        checked={selectedSet.has(code)}
+                        onChange={(e) =>
+                          setSelectedMenus((prev) => toggleCodes(prev, [code], e.target.checked))
+                        }
+                      >
+                        {menuChildLabel(labelByCode.get(code) ?? code)}
+                      </Checkbox>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+            {standalone.length > 0 ? (
+              <div className={styles.menuGroup}>
+                <div className={styles.menuStandaloneLabel}>Lainnya</div>
+                <div className={styles.menuStandalone}>
+                  {standalone.map((code) => (
+                    <Checkbox
+                      key={code}
+                      disabled={loading}
+                      checked={selectedSet.has(code)}
+                      onChange={(e) =>
+                        setSelectedMenus((prev) => toggleCodes(prev, [code], e.target.checked))
+                      }
+                    >
+                      {labelByCode.get(code) ?? code}
+                    </Checkbox>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <Button type="primary" loading={saving} disabled={loading} onClick={() => void onSave()}>
