@@ -10,7 +10,8 @@ import {
   newPasswordDiffersFromOldRules,
   passwordPolicyRules,
 } from '../auth/passwordPolicy'
-import { BrandMark } from '../components/BrandMark'
+import { useBranding } from '../branding/BrandingContext'
+import { BrandLogo } from '../components/BrandLogo'
 import styles from './ChangePasswordPage.module.css'
 
 type FormValues = {
@@ -22,6 +23,7 @@ type FormValues = {
 export function ChangePasswordPage() {
   const { message } = App.useApp()
   const { user, loading, logout, refresh } = useAuth()
+  const { namaSistem } = useBranding()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
   const [form] = Form.useForm<FormValues>()
@@ -68,10 +70,8 @@ export function ChangePasswordPage() {
     <div className={styles.page}>
       <div className={styles.card}>
         <div className={styles.brandRow}>
-          <BrandMark className={styles.brandIcon} />
-          <div className={styles.brandName}>
-            Moto<span>Kredit</span>
-          </div>
+          <BrandLogo className={styles.brandIcon} size={32} />
+          <div className={styles.brandName}>{namaSistem}</div>
         </div>
 
         <h1 className={styles.title}>

@@ -1,21 +1,33 @@
 import { App as AntApp, ConfigProvider } from 'antd'
 import idID from 'antd/locale/id_ID'
-import { StrictMode } from 'react'
+import { StrictMode, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { installInterfaceMutationAudit } from './audit/interfaceAudit'
+import { BrandingProvider, useBranding } from './branding/BrandingContext'
 import './styles/global.css'
-import { motokreditTheme } from './theme/motokreditTheme'
+import { buildMotokreditTheme } from './theme/motokreditTheme'
 
 installInterfaceMutationAudit()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ConfigProvider locale={idID} theme={motokreditTheme}>
+function ThemedApp() {
+  const { colorPrimary } = useBranding()
+  const theme = useMemo(() => buildMotokreditTheme(colorPrimary), [colorPrimary])
+
+  return (
+    <ConfigProvider locale={idID} theme={theme}>
       {/* Ant App holder: message/Modal/notification tetap tampil setelah ganti mode list/form */}
       <AntApp>
         <App />
       </AntApp>
     </ConfigProvider>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrandingProvider>
+      <ThemedApp />
+    </BrandingProvider>
   </StrictMode>,
 )

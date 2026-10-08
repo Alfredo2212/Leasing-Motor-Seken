@@ -11,7 +11,8 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { requiresPasswordChange } from '../auth/passwordGate'
-import { BrandMark } from '../components/BrandMark'
+import { useBranding } from '../branding/BrandingContext'
+import { BrandLogo } from '../components/BrandLogo'
 import styles from './LoginPage.module.css'
 
 type LoginFormValues = {
@@ -56,9 +57,14 @@ function BarChartIcon() {
 export function LoginPage() {
   const { message } = App.useApp()
   const { user, loading, login } = useAuth()
+  const { namaSistem, tagline, loginBackgroundUrl, emailIt } = useBranding()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const year = new Date().getFullYear()
+  const supportMailto = emailIt
+    ? `mailto:${emailIt}`
+    : 'mailto:it-support@motokredit.local'
 
   if (!loading && user) {
     return (
@@ -90,18 +96,24 @@ export function LoginPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.bg} aria-hidden />
+      <div
+        className={styles.bg}
+        style={
+          loginBackgroundUrl
+            ? { backgroundImage: `url(${loginBackgroundUrl})` }
+            : undefined
+        }
+        aria-hidden
+      />
       <div className={styles.overlay} aria-hidden />
 
       <header className={styles.topBar}>
         <div className={styles.brand}>
           <div className={styles.brandRow}>
-            <BrandMark className={styles.brandIcon} />
-            <div className={styles.brandName}>
-              Moto<span>Kredit</span>
-            </div>
+            <BrandLogo className={styles.brandIcon} size={36} />
+            <div className={styles.brandName}>{namaSistem}</div>
           </div>
-          <p className={styles.brandTagline}>Solusi Pembiayaan Motor Bekas.</p>
+          <p className={styles.brandTagline}>{tagline}</p>
         </div>
 
         <div className={styles.lang} title="Pemilih bahasa (dekoratif)">
@@ -132,7 +144,7 @@ export function LoginPage() {
 
         <section className={styles.card} aria-label="Form login">
           <h2 className={styles.cardTitle}>Selamat Datang</h2>
-          <p className={styles.cardSubtitle}>Masuk ke Sistem MotoKredit</p>
+          <p className={styles.cardSubtitle}>Masuk ke Sistem {namaSistem}</p>
 
           {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
 
@@ -185,15 +197,14 @@ export function LoginPage() {
           </Form>
 
           <p className={styles.help}>
-            Butuh bantuan? <a href="mailto:it-support@motokredit.local">Hubungi IT Support</a>
+            Butuh bantuan? <a href={supportMailto}>Hubungi IT Support</a>
           </p>
         </section>
       </main>
 
       <footer className={styles.footer}>
         <span>
-          © {new Date().getFullYear()} MotoKredit. All rights reserved. · Copyright (C){' '}
-          {new Date().getFullYear()} XentriX Inc.
+          © {year} {namaSistem}. All rights reserved. · Copyright (C) {year} XentriX Inc.
         </span>
         <div className={styles.footerLinks}>
           <span>Kebijakan Privasi</span>

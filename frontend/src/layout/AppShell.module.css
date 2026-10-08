@@ -28,6 +28,11 @@
   flex-shrink: 0;
 }
 
+.brandLogo {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
 .brandText {
   min-width: 0;
   overflow: hidden;
@@ -41,10 +46,8 @@
   color: #fff;
   line-height: 1.15;
   white-space: nowrap;
-}
-
-.brandName span {
-  color: var(--mk-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brandTagline {

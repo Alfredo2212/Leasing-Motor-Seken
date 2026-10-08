@@ -53,6 +53,11 @@ async function apiMultipart<T>(url: string, form: FormData, method = 'POST'): Pr
   return readJsonOrThrow<T>(response, 'Permintaan gagal')
 }
 
+/** Public branding — available on login (unauthenticated). */
+export async function getPublicBranding(): Promise<CompanyBranding> {
+  return apiJson<CompanyBranding>('/api/public/branding')
+}
+
 export async function getBranding(): Promise<CompanyBranding> {
   return apiJson<CompanyBranding>('/api/setting/branding')
 }

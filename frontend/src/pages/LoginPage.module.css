@@ -60,25 +60,30 @@
   width: 36px;
   height: 36px;
   flex-shrink: 0;
+  object-fit: contain;
 }
 
 .brandName {
+  max-width: min(420px, 55vw);
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.1;
-}
-
-.brandName span {
-  color: var(--mk-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brandTagline {
   margin: 0;
   margin-left: 46px;
+  max-width: min(420px, 55vw);
   font-size: 12px;
   opacity: 0.85;
   font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lang {

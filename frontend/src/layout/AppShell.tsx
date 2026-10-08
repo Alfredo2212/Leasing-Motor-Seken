@@ -27,10 +27,11 @@ import { fetchMeAvatarBlob, uploadOwnAvatar } from '../api/auth'
 import { InterfaceAuditTracker } from '../audit/InterfaceAuditTracker'
 import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub, canAccessAuditHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
+import { useBranding } from '../branding/BrandingContext'
 import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
 import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
 import { SystemDateClock } from '../businessDay/SystemDateClock'
-import { BrandMark } from '../components/BrandMark'
+import { BrandLogo } from '../components/BrandLogo'
 import { NotificationBellDropdown } from '../components/notifications/NotificationBellDropdown'
 import { OtorisasiAssigneePopup } from '../components/otorisasi/OtorisasiAssigneePopup'
 import styles from './AppShell.module.css'
@@ -344,6 +345,7 @@ export function AppShell() {
 function AppShellInner() {
   const { message } = App.useApp()
   const { user, logout, avatarRevision, applyUser } = useAuth()
+  const { namaSistem, tagline } = useBranding()
   const { dayStatus } = useBusinessDay()
   const navigate = useNavigate()
   const location = useLocation()
@@ -606,12 +608,10 @@ function AppShellInner() {
         }}
       >
         <div className={styles.brandBlock}>
-          <BrandMark size={collapsed ? 32 : 36} />
+          <BrandLogo className={styles.brandLogo} size={collapsed ? 32 : 36} />
           <div className={styles.brandText}>
-            <p className={styles.brandName}>
-              Moto<span>Kredit</span>
-            </p>
-            <p className={styles.brandTagline}>Solusi Pembiayaan Motor Bekas</p>
+            <p className={styles.brandName}>{namaSistem}</p>
+            <p className={styles.brandTagline}>{tagline}</p>
           </div>
         </div>
 
@@ -750,7 +750,9 @@ function AppShellInner() {
         <OtorisasiAssigneePopup />
 
         <Footer className={styles.footer}>
-          <span>© {YEAR} MotoKredit. All rights reserved.</span>
+          <span>
+            © {YEAR} {namaSistem}. All rights reserved.
+          </span>
           <div className={styles.footerLinks}>
             <button type="button" className={styles.footerLink} onClick={() => onStub('Kebijakan Privasi')}>
               Kebijakan Privasi

@@ -22,6 +22,11 @@ import {
   uploadLoginBackground,
   type CompanyBranding,
 } from '../../api/branding'
+import { useBranding } from '../../branding/BrandingContext'
+import {
+  DEFAULT_SYSTEM_NAME,
+  DEFAULT_TAGLINE,
+} from '../../branding/brandingDefaults'
 import { BrandMark } from '../../components/BrandMark'
 import { brand } from '../../theme/motokreditTheme'
 import { SettingPageLayout } from './SettingPageLayout'
@@ -29,7 +34,6 @@ import settingStyles from './SettingPage.module.css'
 import styles from './PengaturanSistemPage.module.css'
 
 const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/
-const DEFAULT_TAGLINE = 'Solusi Pembiayaan Motor Bekas'
 const LOGO_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
 const LOGO_MAX_BYTES = 2 * 1024 * 1024
 const LOGIN_BG_MAX_BYTES = 5 * 1024 * 1024
@@ -103,6 +107,7 @@ function cacheKey(branding: CompanyBranding | null): string {
 
 export function PengaturanSistemPage() {
   const { message } = App.useApp()
+  const { apply: applyRuntimeBranding } = useBranding()
   const [form] = Form.useForm<FormValues>()
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -119,7 +124,7 @@ export function PengaturanSistemPage() {
   const watchEmail = Form.useWatch('emailPerusahaan', form)
 
   const previewNamaSistem =
-    (watchNamaSistem ?? branding?.namaSistem ?? '').trim() || 'MotoKredit'
+    (watchNamaSistem ?? branding?.namaSistem ?? '').trim() || DEFAULT_SYSTEM_NAME
   const previewNamaPdf =
     (watchNamaPdf ?? branding?.namaPdf ?? '').trim() || previewNamaSistem
   const previewTaglineRaw = (watchTagline ?? branding?.tagline ?? '').trim()
@@ -137,6 +142,7 @@ export function PengaturanSistemPage() {
 
   const applyBranding = (next: CompanyBranding) => {
     setBranding(next)
+    applyRuntimeBranding(next)
     form.setFieldsValue({
       namaSistem: next.namaSistem ?? '',
       namaPdf: next.namaPdf ?? '',
@@ -338,9 +344,9 @@ export function PengaturanSistemPage() {
               label="Nama sistem"
               name="namaSistem"
               rules={[{ max: 100, message: 'Nama sistem maksimal 100 karakter' }]}
-              extra="Kosongkan untuk memakai default: MotoKredit"
+              extra={`Kosongkan untuk memakai default: ${DEFAULT_SYSTEM_NAME}`}
             >
-              <Input maxLength={100} placeholder="MotoKredit" allowClear />
+              <Input maxLength={100} placeholder={DEFAULT_SYSTEM_NAME} allowClear />
             </Form.Item>
             <Form.Item
               label="Nama PDF / kop surat"
