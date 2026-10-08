@@ -13,11 +13,9 @@ import {
   Input,
   InputNumber,
   Row,
-  Select,
   Space,
   Table,
   Tag,
-  Typography,
   Upload,
   App,
 } from 'antd'
@@ -34,11 +32,13 @@ import {
   type AgunanListItem,
   type AgunanPayload,
 } from '../api/agunan'
-import { lookupKredit, type KreditListItem } from '../api/kredit'
+import { type KreditListItem } from '../api/kredit'
+import {
+  formatRekeningKreditRow,
+  RekeningKreditSearchInput,
+} from '../components/form/RekeningKreditSearchInput'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './AgunanPage.module.css'
-
-const { Text } = Typography
 
 type FormValues = {
   loanContractId?: number | null
@@ -79,8 +79,7 @@ export function AgunanPage() {
   const [listQ, setListQ] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingStatus, setEditingStatus] = useState<string | null>(null)
-  const [kreditOptions, setKreditOptions] = useState<KreditListItem[]>([])
-  const [searchingKredit, setSearchingKredit] = useState(false)
+  const [kreditSearchQ, setKreditSearchQ] = useState('')
   const [selectedKredit, setSelectedKredit] = useState<KreditListItem | null>(null)
   const [existingFoto, setExistingFoto] = useState<AgunanFotoItem[]>([])
   const [existingFotoUrls, setExistingFotoUrls] = useState<
@@ -129,17 +128,6 @@ export function AgunanPage() {
     })
   }, [rows, listQ])
 
-  const searchKredit = async (q: string) => {
-    setSearchingKredit(true)
-    try {
-      setKreditOptions(await lookupKredit(q))
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal mencari kredit')
-    } finally {
-      setSearchingKredit(false)
-    }
-  }
-
   const resetFormState = () => {
     form.resetFields()
     setFotoList([])
@@ -151,7 +139,7 @@ export function AgunanPage() {
       return {}
     })
     setHapusFotoIds([])
-    setKreditOptions([])
+    setKreditSearchQ('')
     setSelectedKredit(null)
     setEditingId(null)
     setEditingStatus(null)
@@ -217,7 +205,6 @@ export function AgunanPage() {
   const openCreate = () => {
     resetFormState()
     setMode('create')
-    void searchKredit('')
   }
 
   useEffect(() => {
@@ -272,7 +259,7 @@ export function AgunanPage() {
             }
           : null
       setSelectedKredit(kreditHint)
-      setKreditOptions(kreditHint ? [kreditHint] : [])
+      setKreditSearchQ(kreditHint ? formatRekeningKreditRow(kreditHint) : '')
 
       form.setFieldsValue({
         loanContractId: d.loanContractId ?? undefined,
@@ -297,7 +284,6 @@ export function AgunanPage() {
         keterangan: d.keterangan ?? undefined,
       })
       setMode('edit')
-      void searchKredit(d.noReferensiInternal ?? '')
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
     }
@@ -353,13 +339,16 @@ export function AgunanPage() {
     }
   }
 
-  const onKreditChange = (id: number | null | undefined) => {
-    if (id == null) {
-      setSelectedKredit(null)
-      return
-    }
-    const found = kreditOptions.find((k) => k.id === id) ?? null
-    setSelectedKredit(found)
+  const onKreditPicked = (item: KreditListItem) => {
+    form.setFieldsValue({ loanContractId: item.id })
+    setSelectedKredit(item)
+    setKreditSearchQ(formatRekeningKreditRow(item))
+  }
+
+  const clearKredit = () => {
+    form.setFieldsValue({ loanContractId: undefined })
+    setSelectedKredit(null)
+    setKreditSearchQ('')
   }
 
   const removeExistingFoto = (fotoId: number) => {
@@ -486,21 +475,30 @@ export function AgunanPage() {
                   </div>
                 </div>
               )}
-              <Form.Item name="loanContractId" label="Kredit terkait">
-                <Select
-                  allowClear
-                  showSearch
-                  filterOption={false}
-                  loading={searchingKredit}
-                  placeholder="Cari No. Ref / kontrak / CIF / nama (semua status)"
-                  onSearch={(q) => void searchKredit(q)}
-                  onChange={(v) => onKreditChange(v)}
-                  options={kreditOptions.map((k) => ({
-                    value: k.id,
-                    label: `${k.noReferensiInternal} — ${k.debtorCif ?? '?'} ${k.debtorNama ?? ''} [${k.status}]`,
-                  }))}
+              <Form.Item name="loanContractId" hidden>
+                <Input />
+              </Form.Item>
+              <Form.Item
+                label="Kredit terkait"
+                extra="Cari no. rekening / nama / CIF (semua status). Draft boleh tanpa kredit."
+              >
+                <RekeningKreditSearchInput
+                  value={kreditSearchQ}
+                  onChange={setKreditSearchQ}
+                  onPicked={onKreditPicked}
+                  activeOnly={false}
+                  placeholder="Cari no. rekening / nama / CIF"
                 />
               </Form.Item>
+              {selectedKredit && (
+                <Button
+                  type="link"
+                  onClick={clearKredit}
+                  style={{ padding: 0, marginTop: -8, marginBottom: 16 }}
+                >
+                  Hapus pilihan kredit
+                </Button>
+              )}
             </section>
 
             <section className={styles.card}>
