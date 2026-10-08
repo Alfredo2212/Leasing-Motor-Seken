@@ -28,6 +28,8 @@ import {
 import {
   exportNominatifDetailExcel,
   exportNominatifDetailPdf,
+  exportNominatifJadwalBerjalanExcel,
+  exportNominatifJadwalBerjalanPdf,
 } from '../../utils/nominatifExport'
 import styles from './NominatifKredit.module.css'
 
@@ -163,6 +165,41 @@ export function NominatifKreditDetailPage() {
           try {
             await exportNominatifDetailPdf(data)
             message.success('PDF detail nominatif berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
+      },
+    },
+  ]
+
+  const jadwalBerjalanExportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      disabled: !data,
+      onClick: () => {
+        if (!data) return
+        void (async () => {
+          try {
+            await exportNominatifJadwalBerjalanExcel(data)
+            message.success('Excel jadwal angsuran berjalan berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      disabled: !data,
+      onClick: () => {
+        if (!data) return
+        void (async () => {
+          try {
+            await exportNominatifJadwalBerjalanPdf(data)
+            message.success('PDF jadwal angsuran berjalan berhasil diunduh')
           } catch (err) {
             message.error(err instanceof Error ? err.message : 'Gagal export PDF')
           }
@@ -593,7 +630,27 @@ export function NominatifKreditDetailPage() {
             </div>
 
             <div className={`${styles.tableCard} ${styles.blockGap}`}>
-              <p className={styles.sectionTitle}>Jadwal Angsuran Berjalan</p>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  marginBottom: 4,
+                }}
+              >
+                <p className={styles.sectionTitle} style={{ marginBottom: 0 }}>
+                  Jadwal Angsuran Berjalan
+                </p>
+                <Dropdown
+                  menu={{ items: jadwalBerjalanExportMenu }}
+                  placement="bottomRight"
+                  disabled={!data}
+                >
+                  <Button disabled={!data}>Export Jadwal Berjalan</Button>
+                </Dropdown>
+              </div>
               {posisiJadwal?.ringkas ? (
                 <Alert
                   type="info"

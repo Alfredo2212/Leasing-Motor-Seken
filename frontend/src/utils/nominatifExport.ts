@@ -3,6 +3,7 @@ import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type {
   NominatifDetail,
+  NominatifJadwalBerjalanBaris,
   NominatifJadwalRingkas,
   NominatifListItem,
 } from '../api/nominatifKredit'
@@ -417,4 +418,329 @@ export async function exportNominatifDetailPdf(detail: NominatifDetail, filename
   }
 
   doc.save(filename ?? detailFilename(detail, 'pdf'))
+}
+
+function labelStatusAngsuran(status: string | null | undefined): string {
+  switch ((status ?? '').toUpperCase()) {
+    case 'BEFOREDUE':
+      return 'Belum Jatuh Tempo'
+    case 'DUE':
+      return 'Jatuh Tempo'
+    case 'OVERDUE':
+      return 'Tunggak'
+    case 'PARTIAL':
+      return 'Sebagian'
+    case 'PAID':
+      return 'Lunas'
+    default:
+      return status && status.trim() !== '' ? status : '—'
+  }
+}
+
+function labelSumberAlokasi(sumber: string | null | undefined): string {
+  switch ((sumber ?? '').toUpperCase()) {
+    case 'AUTO_DEBET':
+      return 'Auto Debet'
+    case 'MANUAL_DEBET':
+      return 'Manual Debet'
+    case 'PELUNASAN_DIPERCEPAT':
+      return 'Pelunasan Dipercepat'
+    default:
+      return sumber && sumber.trim() !== '' ? sumber : '—'
+  }
+}
+
+function jadwalBerjalanFilename(detail: NominatifDetail, ext: 'xlsx' | 'pdf'): string {
+  const idPart = safeFilenamePart(
+    detail.nomorRekeningKredit || detail.nomorKontrak || String(detail.loanContractId),
+    String(detail.loanContractId || 'jadwal'),
+  )
+  const tgl = safeFilenamePart(detail.tanggalSistem, '')
+  return tgl
+    ? `jadwal-angsuran-berjalan-${idPart}-${tgl}.${ext}`
+    : `jadwal-angsuran-berjalan-${idPart}.${ext}`
+}
+
+const JADWAL_BERJALAN_HEADERS = [
+  'No.',
+  'Tgl Jatuh Tempo',
+  'Pokok',
+  'Bunga',
+  'Total',
+  'Sisa Pokok',
+  'Sisa Bunga',
+  'Denda',
+  'Hari Tunggak',
+  'Status',
+  'Angsuran Aktif',
+] as const
+
+const RIWAYAT_HEADERS = [
+  'No. Angsuran',
+  'Tanggal',
+  'Sumber',
+  'Potong Pokok',
+  'Potong Bunga',
+  'Potong Denda',
+  'Total Potong',
+  'Titipan Sebelum',
+  'Titipan Sesudah',
+  'Status Sebelum',
+  'Status Sesudah',
+  'Keterangan',
+] as const
+
+function jadwalBerjalanBodyRow(r: NominatifJadwalBerjalanBaris): (string | number)[] {
+  return [
+    r.noAngsuran,
+    excelDate(r.tglJatuhTempo),
+    formatRpPlain(r.pokok),
+    formatRpPlain(r.bunga),
+    formatRpPlain(r.total),
+    formatRpPlain(r.sisaPokok),
+    formatRpPlain(r.sisaBunga),
+    formatRpPlain(r.denda),
+    r.hariTunggak ?? 0,
+    labelStatusAngsuran(r.status),
+    r.aktif ? 'Ya' : 'Tidak',
+  ]
+}
+
+function jadwalBerjalanPdfRow(r: NominatifJadwalBerjalanBaris): string[] {
+  return [
+    String(r.noAngsuran),
+    formatDate(r.tglJatuhTempo),
+    formatRp(r.pokok),
+    formatRp(r.bunga),
+    formatRp(r.total),
+    formatRp(r.sisaPokok),
+    formatRp(r.sisaBunga),
+    formatRp(r.denda),
+    String(r.hariTunggak ?? 0),
+    labelStatusAngsuran(r.status),
+    r.aktif ? 'Ya' : 'Tidak',
+  ]
+}
+
+function riwayatExcelRow(
+  noAngsuran: number,
+  rw: NominatifJadwalBerjalanBaris['riwayat'][number],
+): (string | number)[] {
+  return [
+    noAngsuran,
+    excelDate(rw.businessDate),
+    labelSumberAlokasi(rw.sumber),
+    formatRpPlain(rw.potongPokok),
+    formatRpPlain(rw.potongBunga),
+    formatRpPlain(rw.potongDenda),
+    formatRpPlain(rw.totalPotong),
+    formatRpPlain(rw.saldoTitipanSebelum),
+    formatRpPlain(rw.saldoTitipanSesudah),
+    labelStatusAngsuran(rw.statusBarisSebelum),
+    labelStatusAngsuran(rw.statusBarisSesudah),
+    rw.keterangan ?? '',
+  ]
+}
+
+function riwayatPdfRow(
+  noAngsuran: number,
+  rw: NominatifJadwalBerjalanBaris['riwayat'][number],
+): string[] {
+  return [
+    String(noAngsuran),
+    formatDate(rw.businessDate),
+    labelSumberAlokasi(rw.sumber),
+    formatRp(rw.potongPokok),
+    formatRp(rw.potongBunga),
+    formatRp(rw.potongDenda),
+    formatRp(rw.totalPotong),
+    formatRp(rw.saldoTitipanSebelum),
+    formatRp(rw.saldoTitipanSesudah),
+    labelStatusAngsuran(rw.statusBarisSebelum),
+    labelStatusAngsuran(rw.statusBarisSesudah),
+    rw.keterangan?.trim() ? rw.keterangan : '—',
+  ]
+}
+
+function lastAutoTableY(doc: jsPDF, fallback: number): number {
+  return (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? fallback
+}
+
+/** Export khusus Jadwal Angsuran Berjalan + riwayat (isi expand +). */
+export async function exportNominatifJadwalBerjalanExcel(
+  detail: NominatifDetail,
+  filename?: string,
+) {
+  const letterhead = await loadLetterheadAssets()
+  const baris = detail.jadwalBerjalan?.baris ?? []
+  const posisi = detail.jadwalBerjalan?.posisi
+  const riwayatRows: (string | number)[][] = []
+  for (const b of baris) {
+    for (const rw of b.riwayat ?? []) {
+      riwayatRows.push(riwayatExcelRow(b.noAngsuran, rw))
+    }
+  }
+
+  const meta: (string | number)[][] = [
+    ...excelLetterheadPreamble(letterhead),
+    ['Jadwal Angsuran Berjalan'],
+    [`Posisi per: ${formatDate(detail.tanggalSistem)}`],
+    [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
+    ['No. Rekening', detail.nomorRekeningKredit ?? ''],
+    ['No. Kontrak', detail.nomorKontrak ?? ''],
+    ['No. Ref', detail.noReferensiInternal ?? ''],
+    ['CIF', detail.debtorCif ?? ''],
+    ['Nama Nasabah', detail.debtorNama ?? ''],
+    [
+      'Posisi Angsuran',
+      posisi?.ringkas?.trim()
+        ? posisi.ringkas
+        : baris.length === 0
+          ? 'Belum ada jadwal angsuran'
+          : 'Tidak ada angsuran aktif — semua angsuran sudah lunas.',
+    ],
+    [],
+    [...JADWAL_BERJALAN_HEADERS],
+  ]
+
+  if (baris.length === 0) {
+    meta.push(['Tidak ada jadwal angsuran.', '', '', '', '', '', '', '', '', '', ''])
+  } else {
+    for (const b of baris) {
+      meta.push(jadwalBerjalanBodyRow(b))
+    }
+  }
+
+  const sheetJadwal = XLSX.utils.aoa_to_sheet(meta)
+  const sheetRiwayat = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
+    ['Riwayat Pembayaran Angsuran'],
+    [`Posisi per: ${formatDate(detail.tanggalSistem)}`],
+    [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
+    ['No. Rekening', detail.nomorRekeningKredit ?? ''],
+    ['No. Kontrak', detail.nomorKontrak ?? ''],
+    ['Nama Nasabah', detail.debtorNama ?? ''],
+    [],
+    [...RIWAYAT_HEADERS],
+    ...(riwayatRows.length > 0
+      ? riwayatRows
+      : [['Belum ada riwayat pembayaran.', '', '', '', '', '', '', '', '', '', '', '']]),
+  ])
+
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book, sheetJadwal, 'Jadwal Berjalan')
+  XLSX.utils.book_append_sheet(book, sheetRiwayat, 'Riwayat')
+  XLSX.writeFile(book, filename ?? jadwalBerjalanFilename(detail, 'xlsx'))
+}
+
+/** Export PDF Jadwal Angsuran Berjalan + riwayat per angsuran (setara expand semua +). */
+export async function exportNominatifJadwalBerjalanPdf(
+  detail: NominatifDetail,
+  filename?: string,
+) {
+  const letterhead = await loadLetterheadAssets()
+  const baris = detail.jadwalBerjalan?.baris ?? []
+  const posisi = detail.jadwalBerjalan?.posisi
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(14)
+  doc.setTextColor(0)
+  doc.text('Jadwal Angsuran Berjalan', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9)
+  doc.setTextColor(100)
+  doc.text(
+    `Posisi per ${formatDate(detail.tanggalSistem)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    40,
+    y,
+  )
+  doc.setTextColor(0)
+  y += 14
+
+  const posisiText = posisi?.ringkas?.trim()
+    ? posisi.ringkas
+    : baris.length === 0
+      ? 'Belum ada jadwal angsuran'
+      : 'Tidak ada angsuran aktif — semua angsuran sudah lunas.'
+
+  const metaLines = [
+    `No. Rekening: ${detail.nomorRekeningKredit ?? '—'} · No. Kontrak: ${detail.nomorKontrak ?? '—'} · No. Ref: ${detail.noReferensiInternal?.trim() ? detail.noReferensiInternal : '—'}`,
+    `Nasabah: ${detail.debtorNama ?? '—'}${detail.debtorCif ? ` · CIF ${detail.debtorCif}` : ''}`,
+    `Posisi: ${posisiText}`,
+  ]
+  doc.setFontSize(8)
+  for (const line of metaLines) {
+    const wrapped = doc.splitTextToSize(line, 760)
+    doc.text(wrapped, 40, y)
+    y += 11 * (Array.isArray(wrapped) ? wrapped.length : 1)
+  }
+
+  autoTable(doc, {
+    startY: y + 8,
+    head: [[...JADWAL_BERJALAN_HEADERS]],
+    body:
+      baris.length > 0
+        ? baris.map((r) => jadwalBerjalanPdfRow(r))
+        : [['—', 'Tidak ada jadwal angsuran', '', '', '', '', '', '', '', '', '']],
+    styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 28 },
+      2: { halign: 'right' },
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right' },
+      6: { halign: 'right' },
+      7: { halign: 'right' },
+      8: { halign: 'center' },
+      10: { halign: 'center' },
+    },
+  })
+
+  y = lastAutoTableY(doc, y) + 18
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(11)
+  doc.setTextColor(0)
+  doc.text('Riwayat Pembayaran (semua angsuran)', 40, y)
+  y += 10
+
+  const allRiwayat: string[][] = []
+  for (const b of baris) {
+    for (const rw of b.riwayat ?? []) {
+      allRiwayat.push(riwayatPdfRow(b.noAngsuran, rw))
+    }
+  }
+
+  if (allRiwayat.length === 0) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(100)
+    doc.text('Belum ada riwayat pembayaran untuk angsuran mana pun.', 40, y + 12)
+    doc.setTextColor(0)
+  } else {
+    autoTable(doc, {
+      startY: y + 6,
+      head: [[...RIWAYAT_HEADERS]],
+      body: allRiwayat,
+      styles: { fontSize: 6.5, cellPadding: 2, overflow: 'linebreak' },
+      headStyles: { fillColor: [25, 103, 210], textColor: 255 },
+      alternateRowStyles: { fillColor: [245, 247, 250] },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 36 },
+        3: { halign: 'right' },
+        4: { halign: 'right' },
+        5: { halign: 'right' },
+        6: { halign: 'right' },
+        7: { halign: 'right' },
+        8: { halign: 'right' },
+      },
+    })
+  }
+
+  doc.save(filename ?? jadwalBerjalanFilename(detail, 'pdf'))
 }
