@@ -243,6 +243,34 @@ class LaporanBddProgressTest {
     assertEquals(0, BigDecimal.ZERO.compareTo(p.sisa()));
   }
 
+  /**
+   * BDD tidak memakai residu Rp1: Σ jadwal = nominal (Susut Akhir menyerap rounding). Jadwal
+   * penuh POSTED → sisa tepat 0, bukan 1.
+   */
+  @Test
+  void asOf_noRp1Residual_fullPostedScheduleSisaExactlyZero() {
+    BigDecimal nominal = new BigDecimal("1000001.00");
+    List<TransaksiBddAmorLine> lines =
+        List.of(
+            line(1, LocalDate.of(2026, 1, 31), "333333.00", AmorLineStatuses.POSTED),
+            line(2, LocalDate.of(2026, 2, 28), "333333.00", AmorLineStatuses.POSTED),
+            line(3, LocalDate.of(2026, 3, 31), "333335.00", AmorLineStatuses.POSTED));
+
+    AsOfProgress aktifFull =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.AKTIF, null, nominal, lines, SISTEM, SISTEM);
+
+    assertEquals(TransaksiAmorStatuses.AKTIF, aktifFull.statusAsOf());
+    assertEquals(3, aktifFull.bulanKe());
+    assertEquals(0, nominal.compareTo(aktifFull.sudahDiamor()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(aktifFull.sisa()));
+    assertEquals(0, new BigDecimal("333333.00").compareTo(aktifFull.susut()));
+    assertEquals(0, new BigDecimal("333335.00").compareTo(aktifFull.susutAkhir()));
+    assertEquals(
+        0,
+        aktifFull.susut().add(new BigDecimal("333333.00")).add(aktifFull.susutAkhir()).compareTo(nominal));
+  }
+
   @Test
   void asOf_backdateBeforeTanggalSelesai_treatsAsAktifFromAmorLines() {
     List<TransaksiBddAmorLine> lines =
