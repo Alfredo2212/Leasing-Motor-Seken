@@ -37,13 +37,20 @@ import {
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
-const { RangePicker } = DatePicker
 
-/** Laporan hanya menampilkan dokumen AKTIF. */
-const STATUS_LAPORAN = 'AKTIF'
+/** Default filter status UI. SEMUA = omit param API. */
+const STATUS_DEFAULT = 'AKTIF'
+const STATUS_SEMUA = 'SEMUA'
+
+const STATUS_OPTIONS = [
+  { value: 'AKTIF', label: 'Aktif' },
+  { value: 'SELESAI', label: 'Selesai' },
+  { value: STATUS_SEMUA, label: 'Semua' },
+]
 
 type FilterValues = {
-  tanggalRange?: [Dayjs, Dayjs] | null
+  posisi?: Dayjs | null
+  status?: string
   userId?: number | null
   q?: string
 }
@@ -89,7 +96,21 @@ function userDisplay(row: {
 
 function statusDokumenTag(status: string) {
   if (status === 'AKTIF') return <Tag color="success">AKTIF</Tag>
+  if (status === 'SELESAI') return <Tag color="default">SELESAI</Tag>
   return <Tag>{status}</Tag>
+}
+
+function statusFilterLabel(status: string | undefined) {
+  if (status === 'AKTIF') return 'Aktif'
+  if (status === 'SELESAI') return 'Selesai'
+  return 'Semua'
+}
+
+/** Map UI status → API param (SEMUA / blank → omit). */
+function statusToApiParam(status: string | undefined): string | undefined {
+  const v = (status ?? STATUS_DEFAULT).trim()
+  if (!v || v === STATUS_SEMUA) return undefined
+  return v
 }
 
 function mergeUserOptions(
@@ -159,7 +180,7 @@ function toScheduleData(j: LaporanInventarisJadwalResponse): AmorScheduleData {
 }
 
 /**
- * Laporan Inventaris — 1 baris = 1 dokumen AKTIF (tab Berwujud / Tidak Berwujud).
+ * Laporan Inventaris — 1 baris = 1 dokumen (tab Berwujud / Tidak Berwujud), as-of posisi tanggal.
  */
 export function LaporanInventarisPage() {
   const { message } = App.useApp()
@@ -167,6 +188,7 @@ export function LaporanInventarisPage() {
   const [jenis, setJenis] = useState<InventarisJenis>('BERWUJUD')
   const [rows, setRows] = useState<LaporanInventarisListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
+  const [posisiAktif, setPosisiAktif] = useState<string | null>(null)
   const [userOptions, setUserOptions] = useState<UserOption[]>([])
   const [loading, setLoading] = useState(false)
   const [bootstrapping, setBootstrapping] = useState(true)
@@ -180,33 +202,34 @@ export function LaporanInventarisPage() {
   const [jadwalKeterangan, setJadwalKeterangan] = useState<string | null>(null)
   const [jadwalTitle, setJadwalTitle] = useState('Jadwal Amortisasi Inventaris')
 
+  const statusFilter = Form.useWatch('status', form) ?? STATUS_DEFAULT
+
   const load = async (values?: FilterValues, nextJenis?: InventarisJenis) => {
     setLoading(true)
     setLoadError(null)
     const activeJenis = nextJenis ?? jenis
     try {
       const v = values ?? form.getFieldsValue()
-      let range = v.tanggalRange
+      let posisi = v.posisi
       let tglSistem = tanggalSistem
 
-      if (!range?.[0] || !range?.[1]) {
+      if (!posisi) {
         const st = await getTanggalSistem()
         tglSistem = st.tanggalSistem
-        const d = dayjs(st.tanggalSistem)
-        range = [d, d]
-        form.setFieldsValue({ tanggalRange: range })
+        posisi = dayjs(st.tanggalSistem)
+        form.setFieldsValue({ posisi, status: v.status ?? STATUS_DEFAULT })
         setTanggalSistem(st.tanggalSistem)
       }
 
       const data = await listLaporanInventaris({
-        from: range[0].format('YYYY-MM-DD'),
-        to: range[1].format('YYYY-MM-DD'),
+        posisi: posisi.format('YYYY-MM-DD'),
         jenis: activeJenis,
-        status: STATUS_LAPORAN,
+        status: statusToApiParam(v.status),
         userId: v.userId ?? undefined,
         q: v.q,
       })
       setTanggalSistem(data.tanggalSistem || tglSistem)
+      setPosisiAktif(data.posisi || posisi.format('YYYY-MM-DD'))
       setRows(data.items)
       setUserOptions((prev) => mergeUserOptions(prev, data.items))
     } catch (err) {
@@ -232,9 +255,9 @@ export function LaporanInventarisPage() {
       message.error(err instanceof Error ? err.message : 'Gagal memuat tanggal sistem')
       return
     }
-    const d = dayjs(tgl)
     const next: FilterValues = {
-      tanggalRange: [d, d],
+      posisi: dayjs(tgl),
+      status: STATUS_DEFAULT,
       userId: null,
       q: undefined,
     }
@@ -274,9 +297,11 @@ export function LaporanInventarisPage() {
       setBootstrapping(true)
       try {
         const st = await getTanggalSistem()
-        const d = dayjs(st.tanggalSistem)
         setTanggalSistem(st.tanggalSistem)
-        form.setFieldsValue({ tanggalRange: [d, d] })
+        form.setFieldsValue({
+          posisi: dayjs(st.tanggalSistem),
+          status: STATUS_DEFAULT,
+        })
       } catch (err) {
         message.error(err instanceof Error ? err.message : 'Gagal memuat tanggal sistem')
       }
@@ -305,16 +330,16 @@ export function LaporanInventarisPage() {
 
   const buildExportMeta = () => {
     const v = form.getFieldsValue()
-    const range = v.tanggalRange
-    const from = range?.[0]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
-    const to = range?.[1]?.format('YYYY-MM-DD') ?? tanggalSistem ?? ''
+    const posisiIso =
+      v.posisi?.format('YYYY-MM-DD') ?? posisiAktif ?? tanggalSistem ?? ''
     const userOpt = userOptions.find((o) => o.value === v.userId)
+    // Phase 4 akan ganti meta ke posisi tunggal; shim from=to=posisi agar export lama tetap jalan.
     return {
       tanggalSistem: tanggalSistem ?? '',
-      from,
-      to,
+      from: posisiIso,
+      to: posisiIso,
       jenis,
-      statusLabel: STATUS_LAPORAN,
+      statusLabel: statusFilterLabel(v.status),
       userLabel: userOpt?.label ?? null,
       q: v.q ?? null,
     }
@@ -384,11 +409,25 @@ export function LaporanInventarisPage() {
       render: (v: string | null) => v?.trim() || '—',
     },
     {
-      title: 'Nominal',
+      title: 'Nilai Pengadaan',
       dataIndex: 'nominal',
-      width: 130,
+      width: 140,
       align: 'right',
       render: (v: number) => formatRp(v),
+    },
+    {
+      title: 'Susut',
+      dataIndex: 'susut',
+      width: 120,
+      align: 'right',
+      render: (v: number | null) => formatRp(v),
+    },
+    {
+      title: 'Susut Akhir',
+      dataIndex: 'susutAkhir',
+      width: 120,
+      align: 'right',
+      render: (v: number | null) => formatRp(v),
     },
     {
       title: 'Tenor',
@@ -464,14 +503,14 @@ export function LaporanInventarisPage() {
       render: (_, row) => `bulan ke-${row.bulanKe} / ${row.jangkaWaktuBulan}`,
     },
     {
-      title: 'Sudah Diamor',
+      title: 'Akumulasi',
       dataIndex: 'sudahDiamor',
       width: 130,
       align: 'right',
       render: (v: number) => formatRp(v),
     },
     {
-      title: 'Sisa',
+      title: 'Sisa Nilai',
       dataIndex: 'sisa',
       width: 130,
       align: 'right',
@@ -513,8 +552,9 @@ export function LaporanInventarisPage() {
             Laporan Inventaris
           </Title>
           <p className={styles.subtitle}>
-            Satu baris = satu dokumen inventaris berstatus AKTIF. Filter tanggal set (default
-            hari sistem). Klik Jadwal untuk melihat jadwal amortisasi tersimpan.
+            Satu baris = satu dokumen inventaris pada posisi tanggal. Menampilkan inventaris
+            dengan tanggal set ≤ posisi; akumulasi, sisa nilai, dan progress dihitung as-of
+            posisi tersebut. Klik Jadwal untuk melihat jadwal amortisasi tersimpan.
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
@@ -542,12 +582,14 @@ export function LaporanInventarisPage() {
         className={styles.posisiAlert}
         message={
           tanggalSistem
-            ? `Tanggal sistem: ${formatDateId(tanggalSistem)} · Tab: ${jenisLabel(jenis)}`
+            ? `Tanggal sistem: ${formatDateId(tanggalSistem)} · Tab: ${jenisLabel(jenis)}${
+                posisiAktif ? ` · Posisi: ${formatDateId(posisiAktif)}` : ''
+              }`
             : busy
               ? 'Memuat tanggal sistem…'
               : 'Tanggal sistem belum tersedia'
         }
-        description={`${rows.length} dokumen AKTIF sesuai filter.`}
+        description={`${rows.length} dokumen (${statusFilterLabel(statusFilter)}) sesuai filter posisi tanggal — bukan hanya yang dibuat di tanggal tersebut.`}
       />
 
       {loadError ? (
@@ -569,12 +611,20 @@ export function LaporanInventarisPage() {
         <Form form={form} layout="vertical" onFinish={(v) => void load(v)}>
           <div className={styles.filterGrid}>
             <Form.Item
-              name="tanggalRange"
-              label="Tanggal Set"
-              className={styles.filterItemWide}
-              rules={[{ required: true, message: 'Rentang tanggal wajib diisi' }]}
+              name="posisi"
+              label="Posisi Tanggal"
+              className={styles.filterItem}
+              rules={[{ required: true, message: 'Posisi tanggal wajib diisi' }]}
             >
-              <RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
+              <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} allowClear={false} />
+            </Form.Item>
+            <Form.Item
+              name="status"
+              label="Status"
+              className={styles.filterItem}
+              initialValue={STATUS_DEFAULT}
+            >
+              <Select options={STATUS_OPTIONS} />
             </Form.Item>
             <Form.Item name="userId" label="User" className={styles.filterItem}>
               <Select
@@ -610,7 +660,7 @@ export function LaporanInventarisPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 2600 }}
+          scroll={{ x: 2860 }}
           size="middle"
           locale={{
             emptyText: loadError
