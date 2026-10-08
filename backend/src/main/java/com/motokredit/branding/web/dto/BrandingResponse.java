@@ -7,6 +7,7 @@ public record BrandingResponse(
     String namaPdf,
     String tagline,
     String colorPrimary,
+    String colorSidebar,
     String alamat,
     String telepon,
     String emailPerusahaan,

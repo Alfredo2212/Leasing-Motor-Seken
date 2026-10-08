@@ -8,7 +8,12 @@
   top: 0;
   height: 100vh;
   overflow: hidden;
-  background: linear-gradient(180deg, var(--mk-navy-deep) 0%, #00152f 55%, #000f22 100%) !important;
+  background: linear-gradient(
+    180deg,
+    var(--mk-sidebar) 0%,
+    var(--mk-sidebar-mid) 55%,
+    var(--mk-sidebar-deep) 100%
+  ) !important;
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   z-index: 20;
 }

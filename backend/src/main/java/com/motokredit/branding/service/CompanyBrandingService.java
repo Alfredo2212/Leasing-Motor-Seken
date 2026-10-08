@@ -41,7 +41,8 @@ public class CompanyBrandingService {
     row.setNamaSistem(blankToNull(request.namaSistem()));
     row.setNamaPdf(blankToNull(request.namaPdf()));
     row.setTagline(blankToNull(request.tagline()));
-    row.setColorPrimary(normalizeColor(request.colorPrimary()));
+    row.setColorPrimary(normalizeColor(request.colorPrimary(), "Warna primer harus format #RRGGBB"));
+    row.setColorSidebar(normalizeColor(request.colorSidebar(), "Warna sidebar harus format #RRGGBB"));
     row.setAlamat(blankToNull(request.alamat()));
     row.setTelepon(blankToNull(request.telepon()));
     row.setEmailPerusahaan(blankToNull(request.emailPerusahaan()));
@@ -143,6 +144,7 @@ public class CompanyBrandingService {
         row.getNamaPdf(),
         row.getTagline(),
         row.getColorPrimary(),
+        row.getColorSidebar(),
         row.getAlamat(),
         row.getTelepon(),
         row.getEmailPerusahaan(),
@@ -163,14 +165,14 @@ public class CompanyBrandingService {
     return trimmed.isEmpty() ? null : trimmed;
   }
 
-  private static String normalizeColor(String color) {
+  private static String normalizeColor(String color, String invalidMessage) {
     String trimmed = blankToNull(color);
     if (trimmed == null) {
       return null;
     }
     String upper = trimmed.toUpperCase();
     if (!HEX_COLOR.matcher(upper).matches()) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Warna primer harus format #RRGGBB");
+      throw new ApiException(HttpStatus.BAD_REQUEST, invalidMessage);
     }
     return upper;
   }

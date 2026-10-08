@@ -29,7 +29,11 @@ import {
   DEFAULT_TAGLINE,
 } from '../../branding/brandingDefaults'
 import { BrandMark } from '../../components/BrandMark'
-import { brand } from '../../theme/motokreditTheme'
+import {
+  brand,
+  deriveSidebarDeep,
+  deriveSidebarMid,
+} from '../../theme/motokreditTheme'
 import { SettingPageLayout } from './SettingPageLayout'
 import settingStyles from './SettingPage.module.css'
 import styles from './PengaturanSistemPage.module.css'
@@ -44,6 +48,7 @@ type FormValues = {
   namaPdf: string
   tagline: string
   colorPrimary: string
+  colorSidebar: string
   alamat: string
   telepon: string
   emailPerusahaan: string
@@ -51,9 +56,12 @@ type FormValues = {
   kopSuratAktif: boolean
 }
 
-function normalizeHex(value: string | Color | null | undefined): string {
+function normalizeHex(
+  value: string | Color | null | undefined,
+  fallback: string = brand.colorPrimary,
+): string {
   if (value == null || value === '') {
-    return brand.colorPrimary
+    return fallback
   }
   if (typeof value === 'string') {
     const raw = value.startsWith('#') ? value : `#${value}`
@@ -66,8 +74,11 @@ function isValidHex(value: string | null | undefined): boolean {
   return Boolean(value && HEX_PATTERN.test(value))
 }
 
-function effectiveColor(value: string | null | undefined): string {
-  return isValidHex(value) ? value!.toUpperCase() : brand.colorPrimary
+function effectiveColor(
+  value: string | null | undefined,
+  fallback: string = brand.colorPrimary,
+): string {
+  return isValidHex(value) ? value!.toUpperCase() : fallback
 }
 
 function fileFromList(list: UploadFile[] | undefined): File | null {
@@ -121,6 +132,7 @@ export function PengaturanSistemPage() {
   const watchNamaPdf = Form.useWatch('namaPdf', form)
   const watchTagline = Form.useWatch('tagline', form)
   const watchColor = Form.useWatch('colorPrimary', form)
+  const watchSidebarColor = Form.useWatch('colorSidebar', form)
   const watchAlamat = Form.useWatch('alamat', form)
   const watchTelepon = Form.useWatch('telepon', form)
   const watchEmail = Form.useWatch('emailPerusahaan', form)
@@ -135,6 +147,10 @@ export function PengaturanSistemPage() {
   const previewTagline = previewTaglineRaw || DEFAULT_TAGLINE
   const showDefaultTagline = !previewTaglineRaw
   const previewColor = effectiveColor(watchColor ?? branding?.colorPrimary)
+  const previewSidebar = effectiveColor(
+    watchSidebarColor ?? branding?.colorSidebar,
+    brand.colorNavyDeep,
+  )
   const previewAlamat = (watchAlamat ?? branding?.alamat ?? '').trim()
   const previewTelepon = (watchTelepon ?? branding?.telepon ?? '').trim()
   const previewEmail = (watchEmail ?? branding?.emailPerusahaan ?? '').trim()
@@ -152,6 +168,7 @@ export function PengaturanSistemPage() {
       namaPdf: next.namaPdf ?? '',
       tagline: next.tagline ?? '',
       colorPrimary: effectiveColor(next.colorPrimary),
+      colorSidebar: effectiveColor(next.colorSidebar, brand.colorNavyDeep),
       alamat: next.alamat ?? '',
       telepon: next.telepon ?? '',
       emailPerusahaan: next.emailPerusahaan ?? '',
@@ -186,6 +203,17 @@ export function PengaturanSistemPage() {
       message.error('Warna primer harus format #RRGGBB')
       return
     }
+    const sidebarRaw =
+      typeof values.colorSidebar === 'string'
+        ? values.colorSidebar.trim()
+        : normalizeHex(values.colorSidebar, brand.colorNavyDeep)
+    const colorSidebar = sidebarRaw
+      ? normalizeHex(sidebarRaw, brand.colorNavyDeep)
+      : brand.colorNavyDeep
+    if (sidebarRaw && !isValidHex(colorSidebar)) {
+      message.error('Warna sidebar harus format #RRGGBB')
+      return
+    }
     setSaving(true)
     try {
       const result = await updateBranding({
@@ -193,6 +221,7 @@ export function PengaturanSistemPage() {
         namaPdf: values.namaPdf?.trim() ?? '',
         tagline: values.tagline?.trim() ?? '',
         colorPrimary,
+        colorSidebar,
         alamat: values.alamat?.trim() ?? '',
         telepon: values.telepon?.trim() ?? '',
         emailPerusahaan: values.emailPerusahaan?.trim() ?? '',
@@ -300,7 +329,11 @@ export function PengaturanSistemPage() {
         layout="vertical"
         onFinish={onFinish}
         disabled={loading}
-        initialValues={{ colorPrimary: brand.colorPrimary, kopSuratAktif: true }}
+        initialValues={{
+          colorPrimary: brand.colorPrimary,
+          colorSidebar: brand.colorNavyDeep,
+          kopSuratAktif: true,
+        }}
       >
         <div className={styles.layout}>
           <p className={styles.sectionHint} style={{ marginTop: 0, marginBottom: 0 }}>
@@ -310,7 +343,12 @@ export function PengaturanSistemPage() {
           <div className={styles.previewStrip}>
             <div>
               <p className={styles.previewLabel}>Preview sidebar</p>
-              <div className={styles.sidebarSwatch}>
+              <div
+                className={styles.sidebarSwatch}
+                style={{
+                  background: `linear-gradient(180deg, ${previewSidebar} 0%, ${deriveSidebarMid(previewSidebar)} 55%, ${deriveSidebarDeep(previewSidebar)} 100%)`,
+                }}
+              >
                 <div className={styles.sidebarBrand}>
                   <span className={styles.sidebarLogo}>
                     {logoSrc ? (
@@ -336,7 +374,10 @@ export function PengaturanSistemPage() {
               {previewKopAktif ? (
                 <div className={styles.letterheadPreview}>
                   <div className={styles.letterheadRow}>
-                    <span className={styles.letterheadLogo}>
+                    <span
+                      className={styles.letterheadLogo}
+                      style={{ background: previewSidebar }}
+                    >
                       {logoSrc ? (
                         <img className={styles.letterheadLogoImg} src={logoSrc} alt="" />
                       ) : (
@@ -401,8 +442,9 @@ export function PengaturanSistemPage() {
           <div className={settingStyles.panel}>
             <p className={styles.sectionTitle}>Branding</p>
             <p className={styles.sectionHint}>
-              Satu warna utama untuk aksen aplikasi. Logo dipakai di UI dan kop surat. Latar login
-              mengisi seluruh halaman login.
+              Warna utama untuk aksen aplikasi. Warna sidebar juga dipakai sebagai tint overlay
+              halaman login. Logo dipakai di UI dan kop surat. Latar login mengisi seluruh halaman
+              login.
             </p>
 
             <Form.Item label="Warna utama" extra={`Default: ${brand.colorPrimary}`}>
@@ -456,10 +498,72 @@ export function PengaturanSistemPage() {
               </Space>
             </Form.Item>
 
+            <Form.Item
+              label="Warna sidebar / login"
+              extra={`Default: ${brand.colorNavyDeep}. Dipakai di menu sidebar dan overlay semi-transparan halaman login.`}
+            >
+              <Space className={styles.colorRow} wrap>
+                <ColorPicker
+                  disabled={busy}
+                  disabledAlpha
+                  showText
+                  format="hex"
+                  value={previewSidebar}
+                  onChangeComplete={(color) => {
+                    form.setFieldValue(
+                      'colorSidebar',
+                      normalizeHex(color, brand.colorNavyDeep),
+                    )
+                  }}
+                />
+                <Form.Item
+                  name="colorSidebar"
+                  noStyle
+                  rules={[
+                    {
+                      validator: async (_, value) => {
+                        const hex =
+                          typeof value === 'string'
+                            ? value.trim()
+                            : normalizeHex(value, brand.colorNavyDeep)
+                        if (!hex) {
+                          return
+                        }
+                        if (!HEX_PATTERN.test(hex)) {
+                          throw new Error('Warna sidebar harus format #RRGGBB')
+                        }
+                      },
+                    },
+                  ]}
+                >
+                  <Input
+                    className={styles.colorHex}
+                    maxLength={7}
+                    placeholder={brand.colorNavyDeep}
+                    onBlur={(e) => {
+                      const next = e.target.value.trim()
+                      if (!next) {
+                        form.setFieldValue('colorSidebar', brand.colorNavyDeep)
+                        return
+                      }
+                      const hex = normalizeHex(next, brand.colorNavyDeep)
+                      form.setFieldValue('colorSidebar', hex)
+                      if (!isValidHex(hex)) {
+                        message.error('Warna sidebar harus format #RRGGBB')
+                      }
+                    }}
+                  />
+                </Form.Item>
+              </Space>
+            </Form.Item>
+
             <Form.Item label="Logo">
               <div className={styles.uploadBlock}>
                 <div className={styles.uploadPreviewRow}>
-                  <div className={styles.logoPreview}>
+                  <div
+                    className={styles.logoPreview}
+                    style={{ background: previewSidebar }}
+                  >
                     {logoSrc ? (
                       <img className={styles.logoPreviewImg} src={logoSrc} alt="Preview logo" />
                     ) : (

@@ -45,6 +45,14 @@ export function resolveColorPrimary(value: string | null | undefined): string {
   return brand.colorPrimary
 }
 
+/** Fallback ke #001A3A (navy sidebar default) bila kosong/invalid. */
+export function resolveColorSidebar(value: string | null | undefined): string {
+  if (isValidHexColor(value)) {
+    return value!.toUpperCase()
+  }
+  return brand.colorNavyDeep
+}
+
 /** Hover lebih gelap dari primary (mirip #1967D2 → #1557B0). */
 export function derivePrimaryHover(hex: string): string {
   const [r, g, b] = parseHex(hex)
@@ -62,19 +70,49 @@ export function derivePrimaryShadow(hex: string): string {
   return `0 4px 12px rgba(${r}, ${g}, ${b}, 0.35)`
 }
 
-/** Terapkan CSS vars --mk-* ke :root (navy sidebar tidak diubah). */
-export function applyBrandCssVars(primaryHex: string): void {
+/** Variasi lebih gelap untuk gradient sidebar (mid / deep). */
+export function deriveSidebarMid(hex: string): string {
+  const [r, g, b] = parseHex(hex)
+  return toHex(r * 0.78, g * 0.78, b * 0.82)
+}
+
+export function deriveSidebarDeep(hex: string): string {
+  const [r, g, b] = parseHex(hex)
+  return toHex(r * 0.55, g * 0.55, b * 0.6)
+}
+
+function toRgbTriplet(hex: string): string {
+  const [r, g, b] = parseHex(hex)
+  return `${r}, ${g}, ${b}`
+}
+
+/** Terapkan CSS vars --mk-* ke :root (primary + sidebar). */
+export function applyBrandCssVars(
+  primaryHex: string,
+  sidebarHex?: string | null,
+): void {
   const primary = resolveColorPrimary(primaryHex)
+  const sidebar = resolveColorSidebar(sidebarHex)
   const hover = derivePrimaryHover(primary)
   const accent = deriveAccent(primary)
+  const sidebarMid = deriveSidebarMid(sidebar)
+  const sidebarDeep = deriveSidebarDeep(sidebar)
   const root = document.documentElement
   root.style.setProperty('--mk-primary', primary)
   root.style.setProperty('--mk-primary-hover', hover)
   root.style.setProperty('--mk-accent', accent)
+  root.style.setProperty('--mk-sidebar', sidebar)
+  root.style.setProperty('--mk-sidebar-mid', sidebarMid)
+  root.style.setProperty('--mk-sidebar-deep', sidebarDeep)
+  root.style.setProperty('--mk-sidebar-rgb', toRgbTriplet(sidebar))
 }
 
-export function buildMotokreditTheme(primaryHex?: string | null): ThemeConfig {
+export function buildMotokreditTheme(
+  primaryHex?: string | null,
+  sidebarHex?: string | null,
+): ThemeConfig {
   const colorPrimary = resolveColorPrimary(primaryHex)
+  const colorSidebar = resolveColorSidebar(sidebarHex)
   return {
     token: {
       colorPrimary,
@@ -112,7 +150,7 @@ export function buildMotokreditTheme(primaryHex?: string | null): ThemeConfig {
       Layout: {
         bodyBg: brand.colorBgLayout,
         headerBg: brand.colorBgElevated,
-        siderBg: brand.colorNavyDeep,
+        siderBg: colorSidebar,
         triggerBg: brand.colorNavy,
       },
       Menu: {

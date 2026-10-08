@@ -19,6 +19,12 @@ public record UpdateBrandingRequest(
         message = "Warna primer harus format #RRGGBB")
     String colorPrimary,
 
+    @Size(max = 7, message = "Warna sidebar tidak valid")
+    @Pattern(
+        regexp = "^$|^#[0-9A-Fa-f]{6}$",
+        message = "Warna sidebar harus format #RRGGBB")
+    String colorSidebar,
+
     @Size(max = 300, message = "Alamat maksimal 300 karakter")
     String alamat,
 

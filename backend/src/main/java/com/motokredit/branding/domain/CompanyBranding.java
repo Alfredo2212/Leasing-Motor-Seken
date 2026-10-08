@@ -33,6 +33,9 @@ public class CompanyBranding {
   @Column(name = "color_primary", length = 7)
   private String colorPrimary;
 
+  @Column(name = "color_sidebar", length = 7)
+  private String colorSidebar;
+
   @Column(name = "alamat", length = 300)
   private String alamat;
 
@@ -104,6 +107,14 @@ public class CompanyBranding {
 
   public void setColorPrimary(String colorPrimary) {
     this.colorPrimary = colorPrimary;
+  }
+
+  public String getColorSidebar() {
+    return colorSidebar;
+  }
+
+  public void setColorSidebar(String colorSidebar) {
+    this.colorSidebar = colorSidebar;
   }
 
   public String getAlamat() {

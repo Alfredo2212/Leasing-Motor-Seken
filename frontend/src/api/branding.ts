@@ -5,6 +5,7 @@ export type CompanyBranding = {
   namaPdf: string | null
   tagline: string | null
   colorPrimary: string | null
+  colorSidebar: string | null
   alamat: string | null
   telepon: string | null
   emailPerusahaan: string | null
@@ -23,6 +24,7 @@ export type UpdateBrandingPayload = {
   namaPdf: string
   tagline: string
   colorPrimary: string
+  colorSidebar: string
   alamat: string
   telepon: string
   emailPerusahaan: string

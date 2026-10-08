@@ -16,6 +16,7 @@ import {
 import {
   applyBrandCssVars,
   resolveColorPrimary,
+  resolveColorSidebar,
 } from '../theme/motokreditTheme'
 import { resolveSystemName, resolveTagline } from './brandingDefaults'
 
@@ -27,6 +28,8 @@ type BrandingContextValue = {
   /** Tagline tampilan (custom atau default). */
   tagline: string
   colorPrimary: string
+  /** Warna sidebar + overlay login (fallback navy deep). */
+  colorSidebar: string
   emailIt: string | null
   /** URL logo publik + cache-bust, atau null jika belum diunggah. */
   logoUrl: string | null
@@ -97,13 +100,14 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   const namaSistem = resolveSystemName(branding?.namaSistem)
   const tagline = resolveTagline(branding?.tagline)
   const colorPrimary = resolveColorPrimary(branding?.colorPrimary)
+  const colorSidebar = resolveColorSidebar(branding?.colorSidebar)
   const logoUrl = resolveLogoUrl(branding)
   const loginBackgroundUrl = resolveLoginBgUrl(branding)
   const emailIt = branding?.emailIt?.trim() || null
 
   useEffect(() => {
-    applyBrandCssVars(colorPrimary)
-  }, [colorPrimary])
+    applyBrandCssVars(colorPrimary, colorSidebar)
+  }, [colorPrimary, colorSidebar])
 
   useEffect(() => {
     document.title = namaSistem
@@ -116,6 +120,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       namaSistem,
       tagline,
       colorPrimary,
+      colorSidebar,
       emailIt,
       logoUrl,
       loginBackgroundUrl,
@@ -128,6 +133,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       namaSistem,
       tagline,
       colorPrimary,
+      colorSidebar,
       emailIt,
       logoUrl,
       loginBackgroundUrl,

@@ -6,7 +6,7 @@
   overflow: hidden;
   color: #fff;
   font-family: var(--mk-font);
-  background: var(--mk-navy-deep);
+  background: var(--mk-sidebar);
 }
 
 .bg {
@@ -23,10 +23,10 @@
   inset: 0;
   background: linear-gradient(
     105deg,
-    rgba(0, 26, 58, 0.92) 0%,
-    rgba(0, 45, 98, 0.78) 42%,
-    rgba(0, 45, 98, 0.35) 68%,
-    rgba(0, 45, 98, 0.18) 100%
+    rgba(var(--mk-sidebar-rgb), 0.92) 0%,
+    rgba(var(--mk-sidebar-rgb), 0.78) 42%,
+    rgba(var(--mk-sidebar-rgb), 0.35) 68%,
+    rgba(var(--mk-sidebar-rgb), 0.18) 100%
   );
 }
 
@@ -35,12 +35,12 @@
   background:
     linear-gradient(
       105deg,
-      rgba(0, 18, 40, 0.94) 0%,
-      rgba(0, 32, 70, 0.82) 40%,
-      rgba(0, 32, 70, 0.48) 70%,
-      rgba(0, 26, 58, 0.36) 100%
+      rgba(var(--mk-sidebar-rgb), 0.94) 0%,
+      rgba(var(--mk-sidebar-rgb), 0.82) 40%,
+      rgba(var(--mk-sidebar-rgb), 0.48) 70%,
+      rgba(var(--mk-sidebar-rgb), 0.36) 100%
     ),
-    rgba(0, 12, 28, 0.22);
+    rgba(var(--mk-sidebar-rgb), 0.22);
 }
 
 .topBar,
