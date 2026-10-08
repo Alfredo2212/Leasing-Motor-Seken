@@ -56,16 +56,15 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function consoleFilename(from: string, to: string, ext: 'xlsx' | 'pdf'): string {
-  const f = safeFilenamePart(from, 'from')
-  const t = safeFilenamePart(to, 'to')
-  return `laporan-bdd-${f}_${t}.${ext}`
+function consoleFilename(posisi: string, ext: 'xlsx' | 'pdf'): string {
+  const p = safeFilenamePart(posisi, 'posisi')
+  return `laporan-bdd-${p}.${ext}`
 }
 
 export type BddExportMeta = {
   tanggalSistem: string
-  from: string
-  to: string
+  /** Posisi tanggal (as-of). */
+  posisi: string
   statusLabel?: string | null
   userLabel?: string | null
   q?: string | null
@@ -75,7 +74,9 @@ const HEADERS = [
   'No',
   'Tanggal Set',
   'Keterangan',
-  'Nominal',
+  'Nilai Pengadaan',
+  'Susut',
+  'Susut Akhir',
   'Tenor (bulan)',
   'Mode Amor',
   'Amor Mulai',
@@ -87,15 +88,15 @@ const HEADERS = [
   'Pair 2 Kredit',
   'Status',
   'Progress',
-  'Sudah Diamor',
-  'Sisa',
+  'Akumulasi',
+  'Sisa Nilai',
   'User',
 ] as const
 
 function filterLines(meta: BddExportMeta): string[] {
   const lines = [
     `Tanggal sistem: ${formatDate(meta.tanggalSistem)}`,
-    `Periode tanggal set: ${formatDate(meta.from)} – ${formatDate(meta.to)}`,
+    `Posisi tanggal: ${formatDate(meta.posisi)}`,
   ]
   const status = meta.statusLabel?.trim()
   lines.push(`Status: ${status || 'Semua'}`)
@@ -114,6 +115,8 @@ function excelBodyRow(r: LaporanBddListItem, index: number): (string | number)[]
     formatDate(r.tanggalSet) === '—' ? '' : formatDate(r.tanggalSet),
     r.keterangan ?? '',
     formatRpPlain(r.nominal),
+    formatRpPlain(r.susut),
+    formatRpPlain(r.susutAkhir),
     r.jangkaWaktuBulan ?? '',
     'Flat',
     amorMulai,
@@ -145,6 +148,8 @@ function pdfBodyRow(r: LaporanBddListItem, index: number): string[] {
     formatDate(r.tanggalSet),
     r.keterangan?.trim() || '—',
     formatRp(r.nominal),
+    formatRp(r.susut),
+    formatRp(r.susutAkhir),
     String(r.jangkaWaktuBulan ?? '—'),
     'Flat',
     r.amorMulaiLabel?.trim() || r.amorMulai || '—',
@@ -179,7 +184,7 @@ export function exportLaporanBddExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'BDD')
-  XLSX.writeFile(book, filename ?? consoleFilename(meta.from, meta.to, 'xlsx'))
+  XLSX.writeFile(book, filename ?? consoleFilename(meta.posisi, 'xlsx'))
 }
 
 export function exportLaporanBddPdf(
@@ -216,13 +221,15 @@ export function exportLaporanBddPdf(
     alternateRowStyles: { fillColor: [245, 247, 250] },
     columnStyles: {
       0: { halign: 'center', cellWidth: 22 },
-      3: { halign: 'right' },
-      4: { halign: 'center' },
-      5: { halign: 'center' },
-      13: { halign: 'center' },
-      14: { halign: 'center' },
-      15: { halign: 'right' },
-      16: { halign: 'right' },
+      3: { halign: 'right' }, // Nilai Pengadaan
+      4: { halign: 'right' }, // Susut
+      5: { halign: 'right' }, // Susut Akhir
+      6: { halign: 'center' }, // Tenor
+      7: { halign: 'center' }, // Mode Amor
+      15: { halign: 'center' }, // Status
+      16: { halign: 'center' }, // Progress
+      17: { halign: 'right' }, // Akumulasi
+      18: { halign: 'right' }, // Sisa Nilai
     },
   })
 
@@ -235,5 +242,5 @@ export function exportLaporanBddPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(meta.from, meta.to, 'pdf'))
+  doc.save(filename ?? consoleFilename(meta.posisi, 'pdf'))
 }

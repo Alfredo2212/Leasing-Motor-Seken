@@ -323,11 +323,9 @@ export function LaporanBddPage() {
     const posisiIso =
       v.posisi?.format('YYYY-MM-DD') ?? posisiAktif ?? tanggalSistem ?? ''
     const userOpt = userOptions.find((o) => o.value === v.userId)
-    // Phase 5: export util masih from/to — bridge posisi ke keduanya sampai Phase 6.
     return {
       tanggalSistem: tanggalSistem ?? '',
-      from: posisiIso,
-      to: posisiIso,
+      posisi: posisiIso,
       statusLabel: statusFilterLabel(v.status),
       userLabel: userOpt?.label ?? null,
       q: v.q ?? null,
