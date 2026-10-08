@@ -78,7 +78,7 @@ export function RekeningKreditSearchInput({
   /** AutoComplete memanggil onChange(option.value) setelah onSelect — abaikan. */
   const ignoreChangeRef = useRef(false)
 
-  // Sinkron dari parent (Form reset, Agunan set label, dll.)
+  // Sinkron dari parent (Form reset, Agunan edit/hydrate, dll.)
   useEffect(() => {
     const v = value ?? ''
 
@@ -92,12 +92,13 @@ export function RekeningKreditSearchInput({
         setOpen(false)
         return
       }
-      // Parent mengganti value jadi label display (mis. Agunan setelah pick) — tetap terpilih.
+      // Parent mengganti value jadi label display — tetap terpilih.
       if (pickedLabelRef.current != null && v === pickedLabelRef.current) return
-      if (v !== selectedNorekRef.current) {
-        setText(v)
-        return
-      }
+      // Parent ganti norek terpilih (bukan lewat onSelect).
+      selectedNorekRef.current = v
+      pickedLabelRef.current = v
+      setText(v)
+      return
     }
 
     if (!v) {
@@ -105,6 +106,10 @@ export function RekeningKreditSearchInput({
       return
     }
 
+    // Norek dari parent tanpa onSelect (Form / Agunan edit) — anggap terpilih
+    // agar tidak auto-lookup, dan edit teks memanggil onCleared.
+    selectedNorekRef.current = v
+    pickedLabelRef.current = v
     setText(v)
   }, [value])
 
