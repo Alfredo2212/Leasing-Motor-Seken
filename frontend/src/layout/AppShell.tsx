@@ -627,9 +627,11 @@ function AppShellInner() {
             onClick={onMenuClick}
             inlineCollapsed={collapsed}
           />
-          {secondaryItems.length > 0 ? (
-            <>
-              <div className={styles.menuSpacer} />
+        </div>
+
+        {secondaryItems.length > 0 || eodItems.length > 0 ? (
+          <div className={styles.siderBottomActions}>
+            {secondaryItems.length > 0 ? (
               <Menu
                 className={styles.secondaryMenu}
                 theme="dark"
@@ -639,11 +641,8 @@ function AppShellInner() {
                 onClick={onMenuClick}
                 inlineCollapsed={collapsed}
               />
-            </>
-          ) : null}
-          {eodItems.length > 0 ? (
-            <>
-              <div className={styles.menuSpacer} />
+            ) : null}
+            {eodItems.length > 0 ? (
               <Menu
                 className={styles.eodMenu}
                 theme="dark"
@@ -653,9 +652,9 @@ function AppShellInner() {
                 onClick={onMenuClick}
                 inlineCollapsed={collapsed}
               />
-            </>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className={styles.siderFoot}>
           <MotifMotor />
