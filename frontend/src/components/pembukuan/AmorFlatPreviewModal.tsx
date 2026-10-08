@@ -76,6 +76,8 @@ type Props = {
   title: string
   loading?: boolean
   data: AmorScheduleData | null
+  /** Error fetch jadwal — modal tetap terbuka, toast boleh paralel. */
+  error?: string | null
   coaLabels?: CoaLabelMap
   keterangan?: string | null
   /**
@@ -101,6 +103,7 @@ export function AmorFlatPreviewModal({
   title,
   loading = false,
   data,
+  error = null,
   coaLabels,
   keterangan,
   mode = 'preview',
@@ -110,6 +113,7 @@ export function AmorFlatPreviewModal({
   const isPreview =
     showPreviewWatermark !== undefined ? showPreviewWatermark : mode === 'preview'
   const isLive = !isPreview
+  const errorMessage = error?.trim() || null
 
   const hasLineStatus = Boolean(data?.jadwal.some((r) => r.status != null && r.status !== ''))
   const hasPostedMeta = Boolean(
@@ -183,7 +187,14 @@ export function AmorFlatPreviewModal({
       styles={{ body: { paddingTop: 12 } }}
     >
       <Spin spinning={loading}>
-        {!loading && data == null ? (
+        {!loading && errorMessage ? (
+          <Alert
+            type="error"
+            showIcon
+            message="Gagal memuat jadwal"
+            description={errorMessage}
+          />
+        ) : !loading && data == null ? (
           <Alert
             type="warning"
             showIcon

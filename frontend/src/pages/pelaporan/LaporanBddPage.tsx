@@ -166,6 +166,7 @@ export function LaporanBddPage() {
   const [jadwalOpen, setJadwalOpen] = useState(false)
   const [jadwalLoading, setJadwalLoading] = useState(false)
   const [jadwalData, setJadwalData] = useState<AmorScheduleData | null>(null)
+  const [jadwalError, setJadwalError] = useState<string | null>(null)
   const [jadwalCoaLabels, setJadwalCoaLabels] = useState<Map<number, string> | undefined>()
   const [jadwalKeterangan, setJadwalKeterangan] = useState<string | null>(null)
   const [jadwalMode, setJadwalMode] = useState<'preview' | 'live'>('live')
@@ -233,6 +234,8 @@ export function LaporanBddPage() {
     setJadwalOpen(true)
     setJadwalLoading(true)
     setJadwalData(null)
+    setJadwalError(null)
+    setJadwalCoaLabels(undefined)
     setJadwalKeterangan(row.keterangan)
     setJadwalMode(row.status === 'MENUNGGU_OTOR' ? 'preview' : 'live')
     try {
@@ -244,8 +247,9 @@ export function LaporanBddPage() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Gagal memuat jadwal amortisasi'
+      setJadwalError(msg)
       message.error(msg)
-      setJadwalOpen(false)
+      // Biarkan modal terbuka agar Alert error terlihat (bukan flash close).
     } finally {
       setJadwalLoading(false)
     }
@@ -434,7 +438,7 @@ export function LaporanBddPage() {
     },
     {
       title: 'Progress',
-      width: 120,
+      width: 150,
       align: 'center',
       render: (_, row) => `bulan ke-${row.bulanKe} / ${row.jangkaWaktuBulan}`,
     },
@@ -461,7 +465,7 @@ export function LaporanBddPage() {
     {
       title: 'Aksi',
       fixed: 'right',
-      width: 120,
+      width: 140,
       render: (_, row) => (
         <Button
           type="link"
@@ -472,7 +476,7 @@ export function LaporanBddPage() {
             void openJadwal(row)
           }}
         >
-          Preview jadwal
+          Jadwal
         </Button>
       ),
     },
@@ -490,7 +494,7 @@ export function LaporanBddPage() {
           <p className={styles.subtitle}>
             Satu baris = satu dokumen Biaya Dibayar Di Muka berstatus AKTIF. Filter tanggal set
             (default hari sistem). Identitas dokumen: keterangan + user + tanggal set. Klik
-            Preview jadwal untuk melihat jadwal amortisasi tersimpan.
+            Jadwal untuk melihat jadwal amortisasi tersimpan.
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
@@ -572,7 +576,7 @@ export function LaporanBddPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 2200 }}
+          scroll={{ x: 2500 }}
           size="middle"
           locale={{
             emptyText: loadError
@@ -593,12 +597,14 @@ export function LaporanBddPage() {
         title="Jadwal Amortisasi BDD"
         loading={jadwalLoading}
         data={jadwalData}
+        error={jadwalError}
         coaLabels={jadwalCoaLabels}
         keterangan={jadwalKeterangan}
         mode={jadwalMode}
         onClose={() => {
           setJadwalOpen(false)
           setJadwalData(null)
+          setJadwalError(null)
         }}
       />
     </div>

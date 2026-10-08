@@ -171,6 +171,7 @@ export function LaporanInventarisPage() {
   const [jadwalOpen, setJadwalOpen] = useState(false)
   const [jadwalLoading, setJadwalLoading] = useState(false)
   const [jadwalData, setJadwalData] = useState<AmorScheduleData | null>(null)
+  const [jadwalError, setJadwalError] = useState<string | null>(null)
   const [jadwalCoaLabels, setJadwalCoaLabels] = useState<Map<number, string> | undefined>()
   const [jadwalKeterangan, setJadwalKeterangan] = useState<string | null>(null)
   const [jadwalTitle, setJadwalTitle] = useState('Jadwal Amortisasi Inventaris')
@@ -241,6 +242,8 @@ export function LaporanInventarisPage() {
     setJadwalOpen(true)
     setJadwalLoading(true)
     setJadwalData(null)
+    setJadwalError(null)
+    setJadwalCoaLabels(undefined)
     setJadwalKeterangan(row.keterangan)
     const no = row.nomorInventaris?.trim() || '—'
     const rowJenis =
@@ -254,8 +257,9 @@ export function LaporanInventarisPage() {
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Gagal memuat jadwal amortisasi'
+      setJadwalError(msg)
       message.error(msg)
-      setJadwalOpen(false)
+      // Biarkan modal terbuka agar Alert error terlihat (bukan flash close).
     } finally {
       setJadwalLoading(false)
     }
@@ -451,7 +455,7 @@ export function LaporanInventarisPage() {
     },
     {
       title: 'Progress',
-      width: 120,
+      width: 150,
       align: 'center',
       render: (_, row) => `bulan ke-${row.bulanKe} / ${row.jangkaWaktuBulan}`,
     },
@@ -478,7 +482,7 @@ export function LaporanInventarisPage() {
     {
       title: 'Aksi',
       fixed: 'right',
-      width: 120,
+      width: 140,
       render: (_, row) => (
         <Button
           type="link"
@@ -489,7 +493,7 @@ export function LaporanInventarisPage() {
             void openJadwal(row)
           }}
         >
-          Preview jadwal
+          Jadwal
         </Button>
       ),
     },
@@ -506,7 +510,7 @@ export function LaporanInventarisPage() {
           </Title>
           <p className={styles.subtitle}>
             Satu baris = satu dokumen inventaris berstatus AKTIF. Filter tanggal set (default
-            hari sistem). Klik Preview jadwal untuk melihat jadwal amortisasi tersimpan.
+            hari sistem). Klik Jadwal untuk melihat jadwal amortisasi tersimpan.
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
@@ -602,7 +606,7 @@ export function LaporanInventarisPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 2400 }}
+          scroll={{ x: 2600 }}
           size="middle"
           locale={{
             emptyText: loadError
@@ -623,12 +627,14 @@ export function LaporanInventarisPage() {
         title={jadwalTitle}
         loading={jadwalLoading}
         data={jadwalData}
+        error={jadwalError}
         coaLabels={jadwalCoaLabels}
         keterangan={jadwalKeterangan}
         mode="live"
         onClose={() => {
           setJadwalOpen(false)
           setJadwalData(null)
+          setJadwalError(null)
         }}
       />
     </div>
