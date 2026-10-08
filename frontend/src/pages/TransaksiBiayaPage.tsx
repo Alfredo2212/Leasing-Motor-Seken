@@ -14,6 +14,7 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
+import { type KreditListItem } from '../api/kredit'
 import {
   createBiaya,
   fetchCoaSaldo,
@@ -26,6 +27,7 @@ import {
   type TransaksiRekeningLookup,
 } from '../api/transaksi'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
+import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 import { wouldGoNegative } from '../utils/coaSaldoNature'
 
@@ -318,8 +320,9 @@ export function TransaksiBiayaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- react to sumber select only
   }, [coaSumberId])
 
-  const doLookup = async () => {
-    const norek = (form.getFieldValue('nomorRekeningKredit') as string | undefined)?.trim()
+  const doLookup = async (norekOverride?: string) => {
+    const norek =
+      (norekOverride ?? (form.getFieldValue('nomorRekeningKredit') as string | undefined))?.trim()
     if (!norek) {
       message.warning('Nomor rekening kredit wajib diisi untuk penempatan titipan')
       return
@@ -340,6 +343,16 @@ export function TransaksiBiayaPage() {
     } finally {
       setLooking(false)
     }
+  }
+
+  const onRekeningPicked = async (item: KreditListItem) => {
+    const norek = item.nomorRekeningKredit?.trim()
+    if (!norek) {
+      message.warning('Rekening tidak memiliki nomor rekening kredit')
+      return
+    }
+    form.setFieldsValue({ nomorRekeningKredit: norek })
+    await doLookup(norek)
   }
 
   const clearTitipanPenempatan = () => {
@@ -601,30 +614,24 @@ export function TransaksiBiayaPage() {
           name="nomorRekeningKredit"
           label="Nomor rekening (opsional — kredit titipan)"
           extra="Terisi = via Titipan. Kosongkan jika Tunai atau Non Tunai."
+          style={{ marginBottom: lookup ? 8 : undefined }}
         >
-          <Input
-            placeholder="Contoh: 0100001"
+          <RekeningKreditSearchInput
+            loading={looking}
+            activeOnly
             disabled={norekDisabled}
-            onPressEnter={() => void doLookup()}
-            addonAfter={
-              lookup ? (
-                <Button type="link" onClick={clearTitipanPenempatan} style={{ padding: 0 }}>
-                  Hapus
-                </Button>
-              ) : (
-                <Button
-                  type="link"
-                  loading={looking}
-                  disabled={norekDisabled}
-                  onClick={() => void doLookup()}
-                  style={{ padding: 0 }}
-                >
-                  Cari
-                </Button>
-              )
-            }
+            onPicked={(item) => void onRekeningPicked(item)}
           />
         </Form.Item>
+        {lookup && (
+          <Button
+            type="link"
+            onClick={clearTitipanPenempatan}
+            style={{ padding: 0, marginBottom: 16, display: 'block' }}
+          >
+            Hapus
+          </Button>
+        )}
 
         {lookup && (
           <Alert
