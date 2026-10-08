@@ -35,6 +35,7 @@ const { Title, Paragraph, Text } = Typography
 type FilterValues = {
   asOf?: Dayjs | null
   kol?: number | null
+  kolCif?: number | null
   minHariTunggak?: number | null
 }
 
@@ -124,6 +125,7 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
       const data = await listKolek({
         asOf: asOfDay?.isValid() ? asOfDay.format('YYYY-MM-DD') : undefined,
         kol: v.kol != null && !Number.isNaN(v.kol) ? v.kol : undefined,
+        kolCif: v.kolCif != null && !Number.isNaN(v.kolCif) ? v.kolCif : undefined,
         minHariTunggak:
           v.minHariTunggak != null && !Number.isNaN(v.minHariTunggak)
             ? v.minHariTunggak
@@ -219,6 +221,13 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
       render: (v: number | null) => (v == null ? '-' : v),
     },
     {
+      title: 'KOL CIF',
+      dataIndex: 'kolCif',
+      width: 80,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '-' : v),
+    },
+    {
       title: 'Hari Tunggak (max)',
       dataIndex: 'maxHariTunggak',
       width: 140,
@@ -301,6 +310,14 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
             options={[1, 2, 3, 4, 5].map((k) => ({ value: k, label: String(k) }))}
           />
         </Form.Item>
+        <Form.Item name="kolCif" label="KOL CIF">
+          <Select
+            allowClear
+            style={{ width: 90 }}
+            placeholder="Semua"
+            options={[1, 2, 3, 4, 5].map((k) => ({ value: k, label: String(k) }))}
+          />
+        </Form.Item>
         <Form.Item name="minHariTunggak" label="Min. hari tunggak">
           <InputNumber min={0} style={{ width: 100 }} placeholder="0" />
         </Form.Item>
@@ -338,7 +355,7 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
           columns={columns}
           dataSource={rows}
           size="small"
-          scroll={{ x: 1100 }}
+          scroll={{ x: 1200 }}
           pagination={{ pageSize: 20, showSizeChanger: true }}
         />
       ) : null}
@@ -346,7 +363,7 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
       {!tableBlocked && npl ? (
         <Card
           size="small"
-          title="Ringkasan NPL"
+          title="Ringkasan NPL (group by KOL CIF)"
           style={{ marginTop: 16 }}
           extra={
             <Text type="secondary">
@@ -358,7 +375,7 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
             {[1, 2, 3, 4, 5].map((k) => (
               <Col xs={24} sm={12} md={8} lg={4} key={k}>
                 <Statistic
-                  title={`Baki KOL ${k}`}
+                  title={`Baki KOL CIF ${k}`}
                   value={mapNum(npl.bakiPerKol, k)}
                   formatter={(v) => formatRp(Number(v))}
                   suffix={
@@ -380,7 +397,7 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
           <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
             <Col xs={24} sm={12} md={8}>
               <Statistic
-                title="Baki NPL (KOL 3–5)"
+                title="Baki NPL (KOL CIF 3–5)"
                 value={npl.bakiNpl}
                 formatter={(v) => formatRp(Number(v))}
               />

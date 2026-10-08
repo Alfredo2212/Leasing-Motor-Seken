@@ -357,6 +357,7 @@ export function NominatifKreditDetailPage() {
             <>
               <Tag color={labelStatus(data.status).color}>{labelStatus(data.status).text}</Tag>
               {data.kolSaatIni != null ? <Tag color="blue">KOL {data.kolSaatIni}</Tag> : null}
+              {data.kolCif != null ? <Tag color="geekblue">KOL CIF {data.kolCif}</Tag> : null}
             </>
           ) : null}
           <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data}>
@@ -436,6 +437,7 @@ export function NominatifKreditDetailPage() {
                     <div className={styles.fieldValue}>
                       {labelStatus(data.status).text}
                       {data.kolSaatIni != null ? ` · KOL ${data.kolSaatIni}` : ''}
+                      {data.kolCif != null ? ` · KOL CIF ${data.kolCif}` : ''}
                     </div>
                   </div>
                 </div>

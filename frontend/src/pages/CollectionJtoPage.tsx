@@ -29,6 +29,7 @@ type FilterValues = {
   tglRange?: [Dayjs, Dayjs] | null
   minHariTunggak?: number | null
   kol?: number | null
+  kolCif?: number | null
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -103,6 +104,7 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
             ? v.minHariTunggak
             : undefined,
         kol: v.kol != null && !Number.isNaN(v.kol) ? v.kol : undefined,
+        kolCif: v.kolCif != null && !Number.isNaN(v.kolCif) ? v.kolCif : undefined,
       })
       setTanggalSistem(data.tanggalSistem)
       setAsOfLoaded(data.asOf)
@@ -247,6 +249,13 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
       align: 'center',
       render: (v: number | null) => (v == null ? '-' : v),
     },
+    {
+      title: 'KOL CIF',
+      dataIndex: 'kolCif',
+      width: 80,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '-' : v),
+    },
   ]
 
   return (
@@ -294,6 +303,14 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
             options={[1, 2, 3, 4, 5].map((k) => ({ value: k, label: String(k) }))}
           />
         </Form.Item>
+        <Form.Item name="kolCif" label="KOL CIF">
+          <Select
+            allowClear
+            style={{ width: 90 }}
+            placeholder="Semua"
+            options={[1, 2, 3, 4, 5].map((k) => ({ value: k, label: String(k) }))}
+          />
+        </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit" loading={loading}>
@@ -328,7 +345,7 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           columns={columns}
           dataSource={rows}
           size="small"
-          scroll={{ x: 1100 }}
+          scroll={{ x: 1200 }}
           pagination={{ pageSize: 20, showSizeChanger: true }}
         />
       ) : null}

@@ -40,12 +40,14 @@ const STATUS_OPTIONS = [
 ]
 
 const KOL_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `KOL ${n}` }))
+const KOL_CIF_OPTIONS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: `KOL CIF ${n}` }))
 
 type FilterValues = {
   q?: string
   status?: string[]
   productId?: number | null
   kol?: number[]
+  kolCif?: number[]
   tglMulai?: [Dayjs, Dayjs] | null
   outstandingOnly?: boolean
 }
@@ -98,6 +100,7 @@ export function NominatifKreditPage() {
         status: v.status?.length ? v.status : undefined,
         productId: v.productId ?? undefined,
         kol: v.kol?.length ? v.kol : undefined,
+        kolCif: v.kolCif?.length ? v.kolCif : undefined,
         tglMulaiFrom: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
         tglMulaiTo: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
         outstandingOnly: !!v.outstandingOnly,
@@ -255,6 +258,13 @@ export function NominatifKreditPage() {
       render: (v: number | null) => (v == null ? '—' : v),
     },
     {
+      title: 'KOL CIF',
+      dataIndex: 'kolCif',
+      width: 72,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '—' : v),
+    },
+    {
       title: 'Tunggak',
       dataIndex: 'maxHariTunggak',
       width: 72,
@@ -382,6 +392,15 @@ export function NominatifKreditPage() {
                 maxTagCount="responsive"
               />
             </Form.Item>
+            <Form.Item name="kolCif" label="KOL CIF" className={styles.filterItemNarrow}>
+              <Select
+                mode="multiple"
+                allowClear
+                placeholder="Semua"
+                options={KOL_CIF_OPTIONS}
+                maxTagCount="responsive"
+              />
+            </Form.Item>
             <Form.Item name="productId" label="Produk" className={styles.filterItem}>
               <Select
                 allowClear
@@ -433,7 +452,7 @@ export function NominatifKreditPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1780 }}
+          scroll={{ x: 1860 }}
           size="middle"
           locale={{
             emptyText: loadError

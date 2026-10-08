@@ -90,6 +90,7 @@ const JTO_HEADERS = [
   'Denda',
   'Total Tgk',
   'KOL',
+  'KOL CIF',
 ] as const
 
 function jtoBodyRow(r: JtoListItem, index: number): (string | number)[] {
@@ -106,6 +107,7 @@ function jtoBodyRow(r: JtoListItem, index: number): (string | number)[] {
     formatRpPlain(r.denda),
     formatRpPlain(r.sisaPokok + r.sisaBunga + r.denda),
     r.kolSaatIni ?? '',
+    r.kolCif ?? '',
   ]
 }
 
@@ -123,6 +125,7 @@ function jtoPdfRow(r: JtoListItem, index: number): string[] {
     formatRp(r.denda),
     formatRp(r.sisaPokok + r.sisaBunga + r.denda),
     r.kolSaatIni == null ? '—' : String(r.kolSaatIni),
+    r.kolCif == null ? '—' : String(r.kolCif),
   ]
 }
 
@@ -185,6 +188,7 @@ export function exportLaporanAngsuranJtoPdf(
       9: { halign: 'right' },
       10: { halign: 'right' },
       11: { halign: 'center' },
+      12: { halign: 'center' },
     },
   })
 
@@ -207,6 +211,7 @@ const KOLEK_HEADERS = [
   'No. Kontrak',
   'Nama Debitur',
   'KOL',
+  'KOL CIF',
   'Hari Tunggak (max)',
   'Tgk Pokok',
   'Tgk Bunga',
@@ -222,6 +227,7 @@ function kolekBodyRow(r: KolekListItem, index: number): (string | number)[] {
     r.nomorKontrak ?? '',
     r.debtorNama ?? '',
     r.kolSaatIni ?? '',
+    r.kolCif ?? '',
     r.maxHariTunggak ?? 0,
     formatRpPlain(r.sisaPokok),
     formatRpPlain(r.sisaBunga),
@@ -238,6 +244,7 @@ function kolekPdfRow(r: KolekListItem, index: number): string[] {
     r.nomorKontrak ?? '—',
     r.debtorNama ?? '—',
     r.kolSaatIni == null ? '—' : String(r.kolSaatIni),
+    r.kolCif == null ? '—' : String(r.kolCif),
     String(r.maxHariTunggak ?? 0),
     formatRp(r.sisaPokok),
     formatRp(r.sisaBunga),
@@ -252,14 +259,14 @@ function nplSummaryRows(npl: KolekNplSummary | null | undefined): (string | numb
     return [['Ringkasan NPL', 'Tidak tersedia']]
   }
   const rows: (string | number)[][] = [
-    ['Ringkasan NPL'],
-    ['KOL', 'Jumlah kontrak (baki > 0)', 'Baki Debet'],
+    ['Ringkasan NPL (group by KOL CIF)'],
+    ['KOL CIF', 'Jumlah kontrak (baki > 0)', 'Baki Debet'],
   ]
   for (let k = 1; k <= 5; k++) {
-    rows.push([`KOL ${k}`, mapNum(npl.countPerKol, k), formatRpPlain(mapNum(npl.bakiPerKol, k))])
+    rows.push([`KOL CIF ${k}`, mapNum(npl.countPerKol, k), formatRpPlain(mapNum(npl.bakiPerKol, k))])
   }
-  rows.push(['Total portfolio (KOL 1–5)', '', formatRpPlain(npl.totalBaki)])
-  rows.push(['Baki NPL (KOL 3–5)', '', formatRpPlain(npl.bakiNpl)])
+  rows.push(['Total portfolio (KOL CIF 1–5)', '', formatRpPlain(npl.totalBaki)])
+  rows.push(['Baki NPL (KOL CIF 3–5)', '', formatRpPlain(npl.bakiNpl)])
   rows.push(['Rasio NPL', '', formatNplPct(npl.nplRatio)])
   return rows
 }
@@ -271,13 +278,13 @@ function nplPdfBody(npl: KolekNplSummary | null | undefined): string[][] {
   const rows: string[][] = []
   for (let k = 1; k <= 5; k++) {
     rows.push([
-      `KOL ${k}`,
+      `KOL CIF ${k}`,
       String(mapNum(npl.countPerKol, k)),
       formatRp(mapNum(npl.bakiPerKol, k)),
     ])
   }
-  rows.push(['Total portfolio (KOL 1–5)', '', formatRp(npl.totalBaki)])
-  rows.push(['Baki NPL (KOL 3–5)', '', formatRp(npl.bakiNpl)])
+  rows.push(['Total portfolio (KOL CIF 1–5)', '', formatRp(npl.totalBaki)])
+  rows.push(['Baki NPL (KOL CIF 3–5)', '', formatRp(npl.bakiNpl)])
   rows.push(['Rasio NPL', '', formatNplPct(npl.nplRatio)])
   return rows
 }
@@ -339,12 +346,13 @@ export function exportLaporanAngsuranKolekPdf(
     columnStyles: {
       0: { halign: 'center', cellWidth: 28 },
       4: { halign: 'center' },
-      5: { halign: 'right' },
+      5: { halign: 'center' },
       6: { halign: 'right' },
       7: { halign: 'right' },
       8: { halign: 'right' },
       9: { halign: 'right' },
       10: { halign: 'right' },
+      11: { halign: 'right' },
     },
   })
 
@@ -353,11 +361,11 @@ export function exportLaporanAngsuranKolekPdf(
 
   doc.setFontSize(11)
   doc.setTextColor(0)
-  doc.text('Ringkasan NPL', 40, afterListY + 24)
+  doc.text('Ringkasan NPL (group by KOL CIF)', 40, afterListY + 24)
 
   autoTable(doc, {
     startY: afterListY + 32,
-    head: [['KOL', 'Jumlah kontrak (baki > 0)', 'Baki Debet']],
+    head: [['KOL CIF', 'Jumlah kontrak (baki > 0)', 'Baki Debet']],
     body: nplPdfBody(npl),
     styles: { fontSize: 8, cellPadding: 3 },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },

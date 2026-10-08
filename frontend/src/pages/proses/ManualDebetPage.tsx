@@ -30,6 +30,7 @@ type FilterValues = {
   tglRange?: [Dayjs, Dayjs] | null
   minHariTunggak?: number | null
   kol?: number | null
+  kolCif?: number | null
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -188,6 +189,7 @@ export function ManualDebetPage() {
         ? values.minHariTunggak
         : null
     const kol = values.kol != null && !Number.isNaN(values.kol) ? values.kol : null
+    const kolCif = values.kolCif != null && !Number.isNaN(values.kolCif) ? values.kolCif : null
 
     const filtered = source.filter((row) => {
       if (search) {
@@ -199,6 +201,7 @@ export function ManualDebetPage() {
       if (tglTo && row.tglJatuhTempo > tglTo) return false
       if (minHari != null && row.hariTunggak < minHari) return false
       if (kol != null && row.kolSaatIni !== kol) return false
+      if (kolCif != null && row.kolCif !== kolCif) return false
       return true
     })
     setDisplayRows(filtered)
@@ -383,6 +386,13 @@ export function ManualDebetPage() {
       align: 'center',
       render: (v: number | null) => (v == null ? '-' : v),
     },
+    {
+      title: 'KOL CIF',
+      dataIndex: 'kolCif',
+      width: 80,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '-' : v),
+    },
   ]
 
   const est = estimateTotalPotong(catalog, selectedIds)
@@ -447,6 +457,14 @@ export function ManualDebetPage() {
             options={[1, 2, 3, 4, 5].map((k) => ({ value: k, label: String(k) }))}
           />
         </Form.Item>
+        <Form.Item name="kolCif" label="KOL CIF">
+          <Select
+            allowClear
+            style={{ width: 90 }}
+            placeholder="Semua"
+            options={[1, 2, 3, 4, 5].map((k) => ({ value: k, label: String(k) }))}
+          />
+        </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit" disabled={loading}>
@@ -471,7 +489,7 @@ export function ManualDebetPage() {
         columns={columns}
         dataSource={displayRows}
         size="small"
-        scroll={{ x: 1400 }}
+        scroll={{ x: 1500 }}
         pagination={{ pageSize: 20, showSizeChanger: true }}
         rowSelection={rowSelection}
       />
