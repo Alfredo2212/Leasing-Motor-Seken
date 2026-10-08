@@ -1,18 +1,19 @@
 package com.motokredit.laporan.bdd.repo;
 
 import com.motokredit.laporan.bdd.web.dto.LaporanBddListRow;
-import com.motokredit.laporan.bdd.web.dto.LaporanBddProgressRow;
 import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
 import java.time.LocalDate;
-import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Baca-saja Laporan BDD. Filter tanggal_set + status + user + q (keterangan). Tanpa jenis /
- * nomor inventaris.
+ * Baca-saja Laporan BDD. Filter {@code tanggal_set <= posisi} + user + q (keterangan). Tanpa jenis
+ * / nomor inventaris.
+ *
+ * <p>Status filter tidak di JPQL — harus as-of {@code tanggal_selesai}/posisi, dihitung di service
+ * setelah batch-load baris amor.
  */
 public interface LaporanBddRepository extends JpaRepository<TransaksiBdd, Long> {
 
@@ -26,6 +27,7 @@ public interface LaporanBddRepository extends JpaRepository<TransaksiBdd, Long> 
         t.jangkaWaktuBulan,
         t.amorMulai,
         t.status,
+        t.tanggalSelesai,
         t.coaPair1DebetId,
         t.coaPair1KreditId,
         t.coaPair2DebetId,
@@ -36,8 +38,7 @@ public interface LaporanBddRepository extends JpaRepository<TransaksiBdd, Long> 
       )
       FROM TransaksiBdd t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
-      WHERE t.tanggalSet BETWEEN :from AND :to
-        AND (:status IS NULL OR t.status = :status)
+      WHERE t.tanggalSet <= :posisi
         AND (:userId IS NULL OR t.userTransaksiId = :userId)
         AND (
           :qBlank = true
@@ -46,25 +47,8 @@ public interface LaporanBddRepository extends JpaRepository<TransaksiBdd, Long> 
       ORDER BY t.tanggalSet DESC, t.id DESC
       """)
   List<LaporanBddListRow> findList(
-      @Param("from") LocalDate from,
-      @Param("to") LocalDate to,
-      @Param("status") String status,
+      @Param("posisi") LocalDate posisi,
       @Param("userId") Long userId,
       @Param("qBlank") boolean qBlank,
       @Param("q") String q);
-
-  @Query(
-      """
-      SELECT new com.motokredit.laporan.bdd.web.dto.LaporanBddProgressRow(
-        l.transaksiBddId,
-        MIN(l.tglJatuhTempo),
-        MAX(l.tglJatuhTempo),
-        COALESCE(SUM(CASE WHEN l.status = 'POSTED' THEN 1L ELSE 0L END), 0L),
-        COALESCE(SUM(CASE WHEN l.status = 'POSTED' THEN l.nominal ELSE 0 END), 0)
-      )
-      FROM TransaksiBddAmorLine l
-      WHERE l.transaksiBddId IN :ids
-      GROUP BY l.transaksiBddId
-      """)
-  List<LaporanBddProgressRow> findProgressByBddIds(@Param("ids") Collection<Long> ids);
 }

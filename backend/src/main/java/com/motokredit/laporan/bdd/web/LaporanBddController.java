@@ -30,21 +30,25 @@ public class LaporanBddController {
   }
 
   /**
-   * Layer 1: 1 baris = 1 dokumen BDD. Default {@code from}/{@code to} = tanggal sistem.
+   * Layer 1: 1 baris = 1 dokumen BDD. Filter tanggal = {@code posisi} (tanggal_set &le; posisi).
+   * Default posisi = tanggal sistem.
    *
-   * <p>Query: {@code from}, {@code to} (tanggal_set), {@code status} (opsional; blank = semua),
-   * {@code userId}, {@code q} (keterangan).
+   * <p>Query: {@code posisi} (opsional), {@code status} (opsional; blank = semua; filter as-of
+   * AKTIF|SELESAI), {@code userId}, {@code q} (keterangan).
+   *
+   * <p>Clean cut: query param {@code from}/{@code to} tidak didukung (diabaikan Spring jika
+   * masih dikirim FE lama).
    */
   @GetMapping
   public ResponseEntity<LaporanBddListResponse> list(
       @AuthenticationPrincipal AppUserDetails principal,
-      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate posisi,
       @RequestParam(required = false) String status,
       @RequestParam(required = false) Long userId,
       @RequestParam(required = false) String q) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_BDD);
-    return ResponseEntity.ok(laporanBddService.list(from, to, status, userId, q));
+    return ResponseEntity.ok(laporanBddService.list(posisi, status, userId, q));
   }
 
   /**

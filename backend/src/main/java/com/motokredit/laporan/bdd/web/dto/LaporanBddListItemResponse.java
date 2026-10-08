@@ -8,8 +8,10 @@ import java.time.LocalDate;
  *
  * <p>Tanpa nomor inventaris / id internal di kolom tampilan (id hanya untuk aksi jadwal).
  *
- * <p>Progress: {@code bulanKe} = jumlah baris amor POSTED; {@code sudahDiamor} = sum nominal
- * POSTED; {@code sisa} = nominal − sudahDiamor. Mode amor selalu Flat.
+ * <p>{@code nominal} = Nilai Pengadaan (label UI). {@code susut}/{@code susutAkhir} = nominal
+ * baris amor pertama/terakhir (Σ jadwal = nominal; tidak ada residu Rp1). Progress ({@code
+ * bulanKe}, {@code sudahDiamor}, {@code sisa}, {@code status}) dihitung as-of posisi tanggal.
+ * Mode amor selalu Flat.
  */
 public record LaporanBddListItemResponse(
     Long id,
@@ -38,6 +40,8 @@ public record LaporanBddListItemResponse(
     int bulanKe,
     BigDecimal sudahDiamor,
     BigDecimal sisa,
+    BigDecimal susut,
+    BigDecimal susutAkhir,
     Long userId,
     String userUsername,
     String userNama) {}
