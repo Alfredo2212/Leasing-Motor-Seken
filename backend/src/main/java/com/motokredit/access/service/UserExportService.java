@@ -12,6 +12,8 @@ import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
 import com.motokredit.access.web.dto.UserDetailResponse;
+import com.motokredit.branding.service.CompanyBrandingService;
+import com.motokredit.branding.web.dto.BrandingResponse;
 import com.motokredit.common.web.ApiException;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -34,11 +36,18 @@ import org.springframework.stereotype.Service;
 @Service
 public class UserExportService {
 
+  private static final String DEFAULT_SYSTEM_NAME = "MotoKredit";
   private static final ZoneId WIB = ZoneId.of("Asia/Jakarta");
   private static final DateTimeFormatter DT_FMT =
       DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(WIB);
   private static final DateTimeFormatter DATE_FMT =
       DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(WIB);
+
+  private final CompanyBrandingService brandingService;
+
+  public UserExportService(CompanyBrandingService brandingService) {
+    this.brandingService = brandingService;
+  }
 
   public byte[] exportXlsx(List<UserDetailResponse> users) {
     try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -101,7 +110,7 @@ public class UserExportService {
       Font headerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
       Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 8);
 
-      document.add(new Paragraph("Daftar Pengguna — MotoKredit", titleFont));
+      document.add(new Paragraph("Daftar Pengguna — " + resolveSystemName(), titleFont));
       document.add(new Paragraph(" ", bodyFont));
 
       PdfPTable table = new PdfPTable(8);
@@ -179,5 +188,14 @@ public class UserExportService {
       return "—";
     }
     return DATE_FMT.format(date.atStartOfDay(WIB));
+  }
+
+  private String resolveSystemName() {
+    BrandingResponse branding = brandingService.get();
+    String nama = branding.namaSistem();
+    if (nama == null || nama.isBlank()) {
+      return DEFAULT_SYSTEM_NAME;
+    }
+    return nama.trim();
   }
 }

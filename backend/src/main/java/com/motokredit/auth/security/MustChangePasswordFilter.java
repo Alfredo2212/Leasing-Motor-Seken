@@ -55,7 +55,7 @@ public class MustChangePasswordFilter extends OncePerRequestFilter {
         && authentication.isAuthenticated()
         && authentication.getPrincipal() instanceof AppUserDetails principal) {
       String path = request.getServletPath();
-      if (!ALLOWED_PATHS.contains(path)) {
+      if (!isAllowedWhileMustChange(path)) {
         Long userId = principal.getUser().getId();
         UserAccount user = userAccountRepository.findById(userId).orElse(null);
         if (user != null && passwordCredentialService.requiresPasswordChange(user)) {
@@ -69,5 +69,13 @@ public class MustChangePasswordFilter extends OncePerRequestFilter {
       }
     }
     filterChain.doFilter(request, response);
+  }
+
+  /** Public branding must stay readable on login / ganti-password screens. */
+  private static boolean isAllowedWhileMustChange(String path) {
+    if (ALLOWED_PATHS.contains(path)) {
+      return true;
+    }
+    return path != null && path.startsWith("/api/public/branding");
   }
 }

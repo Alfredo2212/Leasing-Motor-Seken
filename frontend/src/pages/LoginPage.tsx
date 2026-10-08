@@ -105,7 +105,12 @@ export function LoginPage() {
         }
         aria-hidden
       />
-      <div className={styles.overlay} aria-hidden />
+      <div
+        className={
+          loginBackgroundUrl ? `${styles.overlay} ${styles.overlayScrim}` : styles.overlay
+        }
+        aria-hidden
+      />
 
       <header className={styles.topBar}>
         <div className={styles.brand}>

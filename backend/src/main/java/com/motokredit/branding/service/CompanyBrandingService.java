@@ -5,6 +5,7 @@ import com.motokredit.branding.repo.CompanyBrandingRepository;
 import com.motokredit.branding.web.dto.BrandingResponse;
 import com.motokredit.branding.web.dto.UpdateBrandingRequest;
 import com.motokredit.common.web.ApiException;
+import java.util.regex.Pattern;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,8 @@ public class CompanyBrandingService {
 
   public static final String PUBLIC_LOGO_URL = "/api/public/branding/logo";
   public static final String PUBLIC_LOGIN_BG_URL = "/api/public/branding/login-background";
+
+  private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
 
   private final CompanyBrandingRepository repository;
   private final CompanyBrandingStorageService storageService;
@@ -161,6 +164,10 @@ public class CompanyBrandingService {
     if (trimmed == null) {
       return null;
     }
-    return trimmed.toUpperCase();
+    String upper = trimmed.toUpperCase();
+    if (!HEX_COLOR.matcher(upper).matches()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Warna primer harus format #RRGGBB");
+    }
+    return upper;
   }
 }

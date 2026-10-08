@@ -172,13 +172,22 @@ export function PengaturanSistemPage() {
   }, [])
 
   const onFinish = async (values: FormValues) => {
+    const colorRaw =
+      typeof values.colorPrimary === 'string'
+        ? values.colorPrimary.trim()
+        : normalizeHex(values.colorPrimary)
+    const colorPrimary = colorRaw ? normalizeHex(colorRaw) : brand.colorPrimary
+    if (colorRaw && !isValidHex(colorPrimary)) {
+      message.error('Warna primer harus format #RRGGBB')
+      return
+    }
     setSaving(true)
     try {
       const result = await updateBranding({
         namaSistem: values.namaSistem?.trim() ?? '',
         namaPdf: values.namaPdf?.trim() ?? '',
         tagline: values.tagline?.trim() ?? '',
-        colorPrimary: normalizeHex(values.colorPrimary),
+        colorPrimary,
         alamat: values.alamat?.trim() ?? '',
         telepon: values.telepon?.trim() ?? '',
         emailPerusahaan: values.emailPerusahaan?.trim() ?? '',
@@ -276,6 +285,10 @@ export function PengaturanSistemPage() {
       description="Atur identitas, logo, warna merek, dan kontak perusahaan untuk tampilan aplikasi serta kop surat."
       icon={<BgColorsOutlined />}
     >
+      {/*
+        File logo & latar login disimpan lokal di disk server:
+        data/uploads/company — tidak memerlukan CDN / internet.
+      */}
       <Form
         form={form}
         layout="vertical"
@@ -284,6 +297,10 @@ export function PengaturanSistemPage() {
         initialValues={{ colorPrimary: brand.colorPrimary }}
       >
         <div className={styles.layout}>
+          <p className={styles.sectionHint} style={{ marginTop: 0, marginBottom: 0 }}>
+            Logo dan gambar latar disimpan lokal di folder <code>data/uploads/company</code> pada
+            server — tidak memerlukan koneksi internet atau CDN.
+          </p>
           <div className={styles.previewStrip}>
             <div>
               <p className={styles.previewLabel}>Preview sidebar</p>
@@ -413,7 +430,11 @@ export function PengaturanSistemPage() {
                         form.setFieldValue('colorPrimary', brand.colorPrimary)
                         return
                       }
-                      form.setFieldValue('colorPrimary', normalizeHex(next))
+                      const hex = normalizeHex(next)
+                      form.setFieldValue('colorPrimary', hex)
+                      if (!isValidHex(hex)) {
+                        message.error('Warna primer harus format #RRGGBB')
+                      }
                     }}
                   />
                 </Form.Item>
@@ -456,7 +477,8 @@ export function PengaturanSistemPage() {
                   </div>
                 </div>
                 <p className={styles.sectionHint}>
-                  PNG, JPG, atau WebP. Maksimal 2MB. Jika kosong, dipakai ikon default MotoKredit.
+                  PNG, JPG, atau WebP. Maksimal 2MB. Jika kosong, dipakai ikon default{' '}
+                  {DEFAULT_SYSTEM_NAME}.
                 </p>
               </div>
             </Form.Item>

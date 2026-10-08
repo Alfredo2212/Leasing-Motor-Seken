@@ -30,6 +30,19 @@
   );
 }
 
+/* Extra scrim when custom login background may be light — keeps hero/footer text readable. */
+.overlayScrim {
+  background:
+    linear-gradient(
+      105deg,
+      rgba(0, 18, 40, 0.94) 0%,
+      rgba(0, 32, 70, 0.82) 40%,
+      rgba(0, 32, 70, 0.48) 70%,
+      rgba(0, 26, 58, 0.36) 100%
+    ),
+    rgba(0, 12, 28, 0.22);
+}
+
 .topBar,
 .main,
 .footer {
@@ -193,6 +206,11 @@
   margin: 0 0 24px;
   font-size: 14px;
   color: var(--mk-text-secondary);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
 }
 
 .formExtras {

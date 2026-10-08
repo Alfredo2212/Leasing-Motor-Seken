@@ -98,9 +98,14 @@ chmod +x scripts/smoke-1.2*.sh
 ./scripts/smoke-1.2.sh
 ```
 
+## Branding perusahaan (offline)
+
+Pengaturan Sistem (`Setting → Pengaturan Sistem`) menyimpan identitas merek (nama, warna, logo, latar login, kop surat) sebagai singleton di DB. File logo & latar login disimpan **lokal** di `data/uploads/company` (sama pola dengan avatar/nasabah/agunan) — **tanpa CDN / internet**. Baca publik untuk halaman login: `GET /api/public/branding`.
+
 ## Struktur
 
 - `backend/` — API Spring Boot 3 (Java 21)
 - `frontend/` — UI React + Vite + TypeScript + Ant Design
 - `scripts/` — smoke test bash (Mac)
 - `docker-compose.yml` — PostgreSQL 16 lokal
+- `data/uploads/company/` — file branding lokal (logo, latar login)
