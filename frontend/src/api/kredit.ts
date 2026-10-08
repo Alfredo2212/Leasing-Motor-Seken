@@ -103,9 +103,13 @@ export async function listKredit(): Promise<KreditListItem[]> {
 }
 
 /** Lookup kredit untuk form Agunan — semua status. */
-export async function lookupKredit(q?: string): Promise<KreditListItem[]> {
+export async function lookupKredit(
+  q?: string,
+  opts?: { activeOnly?: boolean },
+): Promise<KreditListItem[]> {
   const qs = new URLSearchParams()
   if (q != null && q.trim() !== '') qs.set('q', q.trim())
+  if (opts?.activeOnly) qs.set('activeOnly', 'true')
   const url = `/api/kredit/lookup?${qs}`
   const response = await fetch(url, { credentials: 'include' })
   if (!response.ok) {
@@ -113,6 +117,11 @@ export async function lookupKredit(q?: string): Promise<KreditListItem[]> {
     throw new Error(body.message ?? 'Gagal mencari kredit')
   }
   return (await response.json()) as KreditListItem[]
+}
+
+/** Lookup kredit ACTIVE saja (teller transaksi picker). */
+export async function lookupKreditActive(q: string): Promise<KreditListItem[]> {
+  return lookupKredit(q, { activeOnly: true })
 }
 
 export async function getKredit(id: number): Promise<Kredit> {

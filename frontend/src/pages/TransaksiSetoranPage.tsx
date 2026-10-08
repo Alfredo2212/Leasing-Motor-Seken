@@ -12,6 +12,7 @@ import {
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '../auth/AuthContext'
+import type { KreditListItem } from '../api/kredit'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createSetoran,
@@ -23,6 +24,7 @@ import {
   type TransaksiRekeningLookup,
 } from '../api/transaksi'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
+import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 
 const { Title, Paragraph, Text } = Typography
@@ -111,8 +113,9 @@ export function TransaksiSetoranPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
   }, [])
 
-  const doLookup = async () => {
-    const norek = (form.getFieldValue('nomorRekeningKredit') as string | undefined)?.trim()
+  const doLookup = async (norekOverride?: string) => {
+    const norek =
+      (norekOverride ?? (form.getFieldValue('nomorRekeningKredit') as string | undefined))?.trim()
     if (!norek) {
       message.warning('Nomor rekening kredit wajib diisi')
       return
@@ -130,6 +133,16 @@ export function TransaksiSetoranPage() {
     } finally {
       setLooking(false)
     }
+  }
+
+  const onRekeningPicked = async (item: KreditListItem) => {
+    const norek = item.nomorRekeningKredit?.trim()
+    if (!norek) {
+      message.warning('Rekening tidak memiliki nomor rekening kredit')
+      return
+    }
+    form.setFieldsValue({ nomorRekeningKredit: norek })
+    await doLookup(norek)
   }
 
   const refreshAfterPost = async (norek: string) => {
@@ -279,14 +292,10 @@ export function TransaksiSetoranPage() {
           label="Nomor rekening kredit"
           rules={[{ required: true, message: 'Nomor rekening kredit wajib diisi' }]}
         >
-          <Input
-            placeholder="Contoh: 0100001"
-            onPressEnter={() => void doLookup()}
-            addonAfter={
-              <Button type="link" loading={looking} onClick={() => void doLookup()} style={{ padding: 0 }}>
-                Cari
-              </Button>
-            }
+          <RekeningKreditSearchInput
+            loading={looking}
+            activeOnly
+            onPicked={(item) => void onRekeningPicked(item)}
           />
         </Form.Item>
 

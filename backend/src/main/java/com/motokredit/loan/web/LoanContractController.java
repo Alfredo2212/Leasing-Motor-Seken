@@ -62,16 +62,16 @@ public class LoanContractController {
   }
 
   /**
-   * Picker kredit untuk form Agunan (Section 3.4). Hak: AGUNAN atau KREDIT.
-   * Semua status (termasuk DRAFT / DITOLAK). Query: {@code q} (ref / kontrak / rekening / CIF / nama).
+   * Picker kredit (Agunan + teller transaksi). Authenticated only — no menu ACL (Phase 1 Option A).
+   *
+   * <p>{@code activeOnly=false} (default): semua status (Agunan). {@code activeOnly=true}: ACTIVE
+   * saja, norek wajib, max 30 (teller).
    */
   @GetMapping("/lookup")
   public ResponseEntity<List<LoanContractListItemResponse>> lookup(
-      @AuthenticationPrincipal AppUserDetails principal,
-      @RequestParam(required = false) String q) {
-    menuAccessService.requireAnyMenu(
-        principal.getUser(), MenuCodes.AGUNAN, MenuCodes.KREDIT);
-    return ResponseEntity.ok(loanContractService.lookup(q));
+      @RequestParam(required = false) String q,
+      @RequestParam(required = false, defaultValue = "false") boolean activeOnly) {
+    return ResponseEntity.ok(loanContractService.lookup(q, activeOnly));
   }
 
   @GetMapping("/{id}")

@@ -50,6 +50,34 @@ public interface LoanContractRepository extends JpaRepository<LoanContract, Long
       """)
   List<LoanContract> lookup(@Param("q") String q, @Param("qBlank") boolean qBlank);
 
+  /**
+   * Lookup ACTIVE saja (teller transaksi picker). Wajib punya nomor rekening kredit.
+   * q cocok No. Ref / kontrak / rekening / CIF / nama / NIK.
+   */
+  @Query("""
+      SELECT l FROM LoanContract l
+      WHERE l.status = :activeStatus
+        AND l.nomorRekeningKredit IS NOT NULL
+        AND l.nomorRekeningKredit <> ''
+        AND (
+          LOWER(l.noReferensiInternal) LIKE LOWER(CONCAT('%', :q, '%'))
+          OR LOWER(COALESCE(l.nomorKontrak, '')) LIKE LOWER(CONCAT('%', :q, '%'))
+          OR LOWER(l.nomorRekeningKredit) LIKE LOWER(CONCAT('%', :q, '%'))
+          OR EXISTS (
+            SELECT 1 FROM Debitur d
+            WHERE d.id = l.debtorId
+              AND (
+                LOWER(d.cif) LIKE LOWER(CONCAT('%', :q, '%'))
+                OR LOWER(d.namaLengkap) LIKE LOWER(CONCAT('%', :q, '%'))
+                OR LOWER(d.nik) LIKE LOWER(CONCAT('%', :q, '%'))
+              )
+          )
+        )
+      ORDER BY l.createdAt DESC
+      """)
+  List<LoanContract> lookupActive(
+      @Param("q") String q, @Param("activeStatus") String activeStatus);
+
   /** Kredit ACTIVE tanpa agunan berstatus COMPLETE (draft tidak menghapus alert). */
   @Query("""
       SELECT COUNT(l) FROM LoanContract l

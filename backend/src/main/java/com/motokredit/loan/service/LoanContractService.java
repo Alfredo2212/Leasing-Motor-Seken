@@ -43,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoanContractService {
 
   private static final BigDecimal LTV_WARN_THRESHOLD = new BigDecimal("90");
+  private static final int LOOKUP_ACTIVE_LIMIT = 30;
 
   private final LoanContractRepository loanContractRepository;
   private final LoanContractBiayaRepository biayaRepository;
@@ -87,7 +88,30 @@ public class LoanContractService {
 
   @Transactional(readOnly = true)
   public List<LoanContractListItemResponse> lookup(String q) {
+    return lookup(q, false);
+  }
+
+  /**
+   * @param activeOnly bila true: hanya ACTIVE, norek wajib terisi, max {@link #LOOKUP_ACTIVE_LIMIT}
+   */
+  @Transactional(readOnly = true)
+  public List<LoanContractListItemResponse> lookup(String q, boolean activeOnly) {
     String trimmed = q == null ? "" : q.trim();
+    if (activeOnly) {
+      if (trimmed.isEmpty()) {
+        return List.of();
+      }
+      return loanContractRepository
+          .lookupActive(trimmed, LoanContractStatus.ACTIVE)
+          .stream()
+          .filter(
+              l ->
+                  l.getNomorRekeningKredit() != null
+                      && !l.getNomorRekeningKredit().isBlank())
+          .limit(LOOKUP_ACTIVE_LIMIT)
+          .map(this::toListItem)
+          .toList();
+    }
     boolean qBlank = trimmed.isEmpty();
     return loanContractRepository.lookup(trimmed, qBlank).stream().map(this::toListItem).toList();
   }
