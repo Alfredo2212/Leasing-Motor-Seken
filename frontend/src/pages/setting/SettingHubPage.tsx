@@ -1,5 +1,6 @@
 import {
   ArrowRightOutlined,
+  BgColorsOutlined,
   InfoCircleOutlined,
   NumberOutlined,
   SafetyCertificateOutlined,
@@ -41,6 +42,7 @@ export function SettingHubPage() {
   const { user } = useAuth()
   const canUser = hasMenu(user?.menus, 'SETTING_USER', user?.sa)
   const canPenomoran = hasMenu(user?.menus, 'SETTING_PENOMORAN', user?.sa)
+  const canSistem = hasMenu(user?.menus, 'SETTING_SISTEM', user?.sa)
 
   const cards = useMemo<SettingCard[]>(
     () =>
@@ -92,6 +94,15 @@ export function SettingHubPage() {
           visible: canPenomoran,
         },
         {
+          key: 'sistem',
+          path: '/setting/sistem',
+          title: 'Pengaturan Sistem',
+          description: 'Atur nama, logo, warna, dan kontak perusahaan untuk tampilan aplikasi.',
+          icon: <BgColorsOutlined />,
+          tone: 'blue' as const,
+          visible: canSistem,
+        },
+        {
           key: 'keamanan',
           path: '/setting/keamanan/sesi',
           title: 'Keamanan',
@@ -101,7 +112,7 @@ export function SettingHubPage() {
           visible: canUser,
         },
       ].filter((c) => c.visible),
-    [canUser, canPenomoran],
+    [canUser, canPenomoran, canSistem],
   )
 
   return (

@@ -1,0 +1,560 @@
+import { useEffect, useState } from 'react'
+import {
+  App,
+  Button,
+  ColorPicker,
+  Form,
+  Input,
+  Space,
+  Upload,
+} from 'antd'
+import type { Color } from 'antd/es/color-picker'
+import type { UploadFile } from 'antd/es/upload/interface'
+import { BgColorsOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons'
+import {
+  brandingLogoUrl,
+  brandingLoginBackgroundUrl,
+  deleteBrandingLogo,
+  deleteLoginBackground,
+  getBranding,
+  updateBranding,
+  uploadBrandingLogo,
+  uploadLoginBackground,
+  type CompanyBranding,
+} from '../../api/branding'
+import { BrandMark } from '../../components/BrandMark'
+import { brand } from '../../theme/motokreditTheme'
+import { SettingPageLayout } from './SettingPageLayout'
+import settingStyles from './SettingPage.module.css'
+import styles from './PengaturanSistemPage.module.css'
+
+const HEX_PATTERN = /^#[0-9A-Fa-f]{6}$/
+const DEFAULT_TAGLINE = 'Solusi Pembiayaan Motor Bekas'
+const LOGO_ACCEPT = 'image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp'
+const LOGO_MAX_BYTES = 2 * 1024 * 1024
+const LOGIN_BG_MAX_BYTES = 5 * 1024 * 1024
+
+type FormValues = {
+  namaSistem: string
+  namaPdf: string
+  tagline: string
+  colorPrimary: string
+  alamat: string
+  telepon: string
+  emailPerusahaan: string
+  emailIt: string
+}
+
+function normalizeHex(value: string | Color | null | undefined): string {
+  if (value == null || value === '') {
+    return brand.colorPrimary
+  }
+  if (typeof value === 'string') {
+    const raw = value.startsWith('#') ? value : `#${value}`
+    return raw.slice(0, 7).toUpperCase()
+  }
+  return value.toHexString().slice(0, 7).toUpperCase()
+}
+
+function isValidHex(value: string | null | undefined): boolean {
+  return Boolean(value && HEX_PATTERN.test(value))
+}
+
+function effectiveColor(value: string | null | undefined): string {
+  return isValidHex(value) ? value!.toUpperCase() : brand.colorPrimary
+}
+
+function fileFromList(list: UploadFile[] | undefined): File | null {
+  const file = list?.[0]?.originFileObj
+  return file instanceof File ? file : null
+}
+
+function validateImageFile(
+  file: File,
+  maxBytes: number,
+  sizeLabel: string,
+): string | null {
+  const name = file.name.toLowerCase()
+  const okExt =
+    name.endsWith('.jpg') ||
+    name.endsWith('.jpeg') ||
+    name.endsWith('.png') ||
+    name.endsWith('.webp')
+  const okMime =
+    file.type === 'image/jpeg' ||
+    file.type === 'image/png' ||
+    file.type === 'image/webp' ||
+    file.type === ''
+  if (!okExt || !okMime) {
+    return 'Format file harus JPG, PNG, atau WebP.'
+  }
+  if (file.size > maxBytes) {
+    return `Ukuran file maksimal ${sizeLabel}.`
+  }
+  return null
+}
+
+function cacheKey(branding: CompanyBranding | null): string {
+  if (!branding?.updatedAt) {
+    return String(Date.now())
+  }
+  return branding.updatedAt
+}
+
+export function PengaturanSistemPage() {
+  const { message } = App.useApp()
+  const [form] = Form.useForm<FormValues>()
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [uploadingBg, setUploadingBg] = useState(false)
+  const [branding, setBranding] = useState<CompanyBranding | null>(null)
+
+  const watchNamaSistem = Form.useWatch('namaSistem', form)
+  const watchNamaPdf = Form.useWatch('namaPdf', form)
+  const watchTagline = Form.useWatch('tagline', form)
+  const watchColor = Form.useWatch('colorPrimary', form)
+  const watchAlamat = Form.useWatch('alamat', form)
+  const watchTelepon = Form.useWatch('telepon', form)
+  const watchEmail = Form.useWatch('emailPerusahaan', form)
+
+  const previewNamaSistem =
+    (watchNamaSistem ?? branding?.namaSistem ?? '').trim() || 'MotoKredit'
+  const previewNamaPdf =
+    (watchNamaPdf ?? branding?.namaPdf ?? '').trim() || previewNamaSistem
+  const previewTaglineRaw = (watchTagline ?? branding?.tagline ?? '').trim()
+  const previewTagline = previewTaglineRaw || DEFAULT_TAGLINE
+  const showDefaultTagline = !previewTaglineRaw
+  const previewColor = effectiveColor(watchColor ?? branding?.colorPrimary)
+  const previewAlamat = (watchAlamat ?? branding?.alamat ?? '').trim()
+  const previewTelepon = (watchTelepon ?? branding?.telepon ?? '').trim()
+  const previewEmail = (watchEmail ?? branding?.emailPerusahaan ?? '').trim()
+  const contactLine = [previewTelepon, previewEmail].filter(Boolean).join(' · ')
+  const hasLogo = Boolean(branding?.hasLogo)
+  const hasLoginBg = Boolean(branding?.hasLoginBackground)
+  const logoSrc = hasLogo ? brandingLogoUrl(cacheKey(branding)) : null
+  const loginBgSrc = hasLoginBg ? brandingLoginBackgroundUrl(cacheKey(branding)) : null
+
+  const applyBranding = (next: CompanyBranding) => {
+    setBranding(next)
+    form.setFieldsValue({
+      namaSistem: next.namaSistem ?? '',
+      namaPdf: next.namaPdf ?? '',
+      tagline: next.tagline ?? '',
+      colorPrimary: effectiveColor(next.colorPrimary),
+      alamat: next.alamat ?? '',
+      telepon: next.telepon ?? '',
+      emailPerusahaan: next.emailPerusahaan ?? '',
+      emailIt: next.emailIt ?? '',
+    })
+  }
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const data = await getBranding()
+      applyBranding(data)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat pengaturan sistem')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const onFinish = async (values: FormValues) => {
+    setSaving(true)
+    try {
+      const result = await updateBranding({
+        namaSistem: values.namaSistem?.trim() ?? '',
+        namaPdf: values.namaPdf?.trim() ?? '',
+        tagline: values.tagline?.trim() ?? '',
+        colorPrimary: normalizeHex(values.colorPrimary),
+        alamat: values.alamat?.trim() ?? '',
+        telepon: values.telepon?.trim() ?? '',
+        emailPerusahaan: values.emailPerusahaan?.trim() ?? '',
+        emailIt: values.emailIt?.trim() ?? '',
+      })
+      applyBranding(result.branding)
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan sistem')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const onLogoSelect = async (fileList: UploadFile[]) => {
+    const file = fileFromList(fileList)
+    if (!file) {
+      return
+    }
+    const error = validateImageFile(file, LOGO_MAX_BYTES, '2MB')
+    if (error) {
+      message.error(error)
+      return
+    }
+    setUploadingLogo(true)
+    try {
+      const result = await uploadBrandingLogo(file)
+      applyBranding(result.branding)
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mengunggah logo')
+    } finally {
+      setUploadingLogo(false)
+    }
+  }
+
+  const onLoginBgSelect = async (fileList: UploadFile[]) => {
+    const file = fileFromList(fileList)
+    if (!file) {
+      return
+    }
+    const error = validateImageFile(file, LOGIN_BG_MAX_BYTES, '5MB')
+    if (error) {
+      message.error(error)
+      return
+    }
+    setUploadingBg(true)
+    try {
+      const result = await uploadLoginBackground(file)
+      applyBranding(result.branding)
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal mengunggah gambar latar login')
+    } finally {
+      setUploadingBg(false)
+    }
+  }
+
+  const onDeleteLogo = async () => {
+    setUploadingLogo(true)
+    try {
+      const result = await deleteBrandingLogo()
+      applyBranding(result.branding)
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menghapus logo')
+    } finally {
+      setUploadingLogo(false)
+    }
+  }
+
+  const onDeleteLoginBg = async () => {
+    setUploadingBg(true)
+    try {
+      const result = await deleteLoginBackground()
+      applyBranding(result.branding)
+      message.success(result.message)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menghapus gambar latar login')
+    } finally {
+      setUploadingBg(false)
+    }
+  }
+
+  const busy = loading || saving || uploadingLogo || uploadingBg
+
+  return (
+    <SettingPageLayout
+      crumbs={[
+        { label: 'Dashboard', to: '/' },
+        { label: 'Setting', to: '/setting' },
+        { label: 'Pengaturan Sistem' },
+      ]}
+      title="Pengaturan Sistem"
+      description="Atur identitas, logo, warna merek, dan kontak perusahaan untuk tampilan aplikasi serta kop surat."
+      icon={<BgColorsOutlined />}
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={onFinish}
+        disabled={loading}
+        initialValues={{ colorPrimary: brand.colorPrimary }}
+      >
+        <div className={styles.layout}>
+          <div className={styles.previewStrip}>
+            <div>
+              <p className={styles.previewLabel}>Preview sidebar</p>
+              <div className={styles.sidebarSwatch}>
+                <div className={styles.sidebarBrand}>
+                  <span className={styles.sidebarLogo}>
+                    {logoSrc ? (
+                      <img className={styles.sidebarLogoImg} src={logoSrc} alt="" />
+                    ) : (
+                      <BrandMark size={22} />
+                    )}
+                  </span>
+                  <span className={styles.sidebarName}>{previewNamaSistem}</span>
+                </div>
+                <p className={styles.sidebarTagline}>
+                  {showDefaultTagline ? DEFAULT_TAGLINE : previewTagline}
+                </p>
+                <div
+                  className={styles.sidebarAccent}
+                  style={{ background: previewColor }}
+                  aria-hidden
+                />
+              </div>
+            </div>
+            <div>
+              <p className={styles.previewLabel}>Preview kop surat</p>
+              <div className={styles.letterheadPreview}>
+                <div className={styles.letterheadRow}>
+                  <span className={styles.letterheadLogo}>
+                    {logoSrc ? (
+                      <img className={styles.letterheadLogoImg} src={logoSrc} alt="" />
+                    ) : (
+                      <BrandMark size={28} />
+                    )}
+                  </span>
+                  <div>
+                    <p className={styles.letterheadName}>{previewNamaPdf}</p>
+                    {previewAlamat ? (
+                      <p className={styles.letterheadMeta}>{previewAlamat}</p>
+                    ) : null}
+                    {contactLine ? (
+                      <p className={styles.letterheadMeta}>{contactLine}</p>
+                    ) : null}
+                  </div>
+                </div>
+                <p className={styles.letterheadTitle}>Judul Laporan (contoh)</p>
+              </div>
+            </div>
+          </div>
+
+          <div className={settingStyles.panel}>
+            <p className={styles.sectionTitle}>Identitas</p>
+            <p className={styles.sectionHint}>
+              Nama sistem tampil di sidebar, login, judul browser, dan copyright. Nama PDF dipakai
+              sebagai kop surat.
+            </p>
+            <Form.Item
+              label="Nama sistem"
+              name="namaSistem"
+              rules={[{ max: 100, message: 'Nama sistem maksimal 100 karakter' }]}
+              extra="Kosongkan untuk memakai default: MotoKredit"
+            >
+              <Input maxLength={100} placeholder="MotoKredit" allowClear />
+            </Form.Item>
+            <Form.Item
+              label="Nama PDF / kop surat"
+              name="namaPdf"
+              rules={[{ max: 100, message: 'Nama PDF maksimal 100 karakter' }]}
+              extra="Nama perusahaan pada letterhead PDF & Excel"
+            >
+              <Input maxLength={100} placeholder="PT Contoh Pembiayaan" allowClear />
+            </Form.Item>
+            <Form.Item
+              label="Tagline"
+              name="tagline"
+              rules={[{ max: 80, message: 'Tagline maksimal 80 karakter' }]}
+              extra={`Opsional. Kosongkan untuk tagline default: "${DEFAULT_TAGLINE}"`}
+            >
+              <Input maxLength={80} showCount placeholder={DEFAULT_TAGLINE} allowClear />
+            </Form.Item>
+          </div>
+
+          <div className={settingStyles.panel}>
+            <p className={styles.sectionTitle}>Branding</p>
+            <p className={styles.sectionHint}>
+              Satu warna utama untuk aksen aplikasi. Logo dipakai di UI dan kop surat. Latar login
+              mengisi seluruh halaman login.
+            </p>
+
+            <Form.Item label="Warna utama" extra={`Default: ${brand.colorPrimary}`}>
+              <Space className={styles.colorRow} wrap>
+                <ColorPicker
+                  disabled={busy}
+                  disabledAlpha
+                  showText
+                  format="hex"
+                  value={previewColor}
+                  onChangeComplete={(color) => {
+                    form.setFieldValue('colorPrimary', normalizeHex(color))
+                  }}
+                />
+                <Form.Item
+                  name="colorPrimary"
+                  noStyle
+                  rules={[
+                    {
+                      validator: async (_, value) => {
+                        const hex =
+                          typeof value === 'string' ? value.trim() : normalizeHex(value)
+                        if (!hex) {
+                          return
+                        }
+                        if (!HEX_PATTERN.test(hex)) {
+                          throw new Error('Warna primer harus format #RRGGBB')
+                        }
+                      },
+                    },
+                  ]}
+                >
+                  <Input
+                    className={styles.colorHex}
+                    maxLength={7}
+                    placeholder={brand.colorPrimary}
+                    onBlur={(e) => {
+                      const next = e.target.value.trim()
+                      if (!next) {
+                        form.setFieldValue('colorPrimary', brand.colorPrimary)
+                        return
+                      }
+                      form.setFieldValue('colorPrimary', normalizeHex(next))
+                    }}
+                  />
+                </Form.Item>
+              </Space>
+            </Form.Item>
+
+            <Form.Item label="Logo">
+              <div className={styles.uploadBlock}>
+                <div className={styles.uploadPreviewRow}>
+                  <div className={styles.logoPreview}>
+                    {logoSrc ? (
+                      <img className={styles.logoPreviewImg} src={logoSrc} alt="Preview logo" />
+                    ) : (
+                      <BrandMark size={40} />
+                    )}
+                  </div>
+                  <div className={styles.uploadActions}>
+                    <Upload
+                      accept={LOGO_ACCEPT}
+                      maxCount={1}
+                      showUploadList={false}
+                      beforeUpload={() => false}
+                      disabled={busy}
+                      onChange={({ fileList }) => void onLogoSelect(fileList)}
+                    >
+                      <Button icon={<UploadOutlined />} loading={uploadingLogo} disabled={busy}>
+                        Unggah logo
+                      </Button>
+                    </Upload>
+                    {hasLogo ? (
+                      <Button
+                        danger
+                        icon={<DeleteOutlined />}
+                        onClick={() => void onDeleteLogo()}
+                        disabled={busy}
+                      >
+                        Hapus
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                <p className={styles.sectionHint}>
+                  PNG, JPG, atau WebP. Maksimal 2MB. Jika kosong, dipakai ikon default MotoKredit.
+                </p>
+              </div>
+            </Form.Item>
+
+            <Form.Item label="Latar halaman login" style={{ marginBottom: 0 }}>
+              <div className={styles.uploadBlock}>
+                <div className={styles.uploadPreviewRow}>
+                  <div className={styles.bgPreview}>
+                    {loginBgSrc ? (
+                      <img
+                        className={styles.bgPreviewImg}
+                        src={loginBgSrc}
+                        alt="Preview latar login"
+                      />
+                    ) : (
+                      <span className={styles.bgPreviewEmpty}>Latar default login</span>
+                    )}
+                  </div>
+                  <div className={styles.uploadActions}>
+                    <Upload
+                      accept={LOGO_ACCEPT}
+                      maxCount={1}
+                      showUploadList={false}
+                      beforeUpload={() => false}
+                      disabled={busy}
+                      onChange={({ fileList }) => void onLoginBgSelect(fileList)}
+                    >
+                      <Button icon={<UploadOutlined />} loading={uploadingBg} disabled={busy}>
+                        Unggah latar
+                      </Button>
+                    </Upload>
+                    {hasLoginBg ? (
+                      <Button
+                        danger
+                        icon={<DeleteOutlined />}
+                        onClick={() => void onDeleteLoginBg()}
+                        disabled={busy}
+                      >
+                        Hapus
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+                <p className={styles.sectionHint}>
+                  PNG, JPG, atau WebP. Maksimal 5MB. Jika kosong, tampilan login tetap seperti
+                  sekarang.
+                </p>
+              </div>
+            </Form.Item>
+          </div>
+
+          <div className={settingStyles.panel}>
+            <p className={styles.sectionTitle}>Kontak &amp; Kop Surat</p>
+            <p className={styles.sectionHint}>
+              Data di bawah tampil pada letterhead PDF/Excel. Email IT terpisah untuk kontak
+              dukungan teknis.
+            </p>
+            <Form.Item
+              label="Alamat"
+              name="alamat"
+              rules={[{ max: 300, message: 'Alamat maksimal 300 karakter' }]}
+            >
+              <Input.TextArea rows={3} maxLength={300} showCount allowClear />
+            </Form.Item>
+            <Form.Item
+              label="Telepon"
+              name="telepon"
+              rules={[{ max: 100, message: 'Telepon maksimal 100 karakter' }]}
+            >
+              <Input maxLength={100} allowClear placeholder="021-1234567" />
+            </Form.Item>
+            <Form.Item
+              label="Email perusahaan"
+              name="emailPerusahaan"
+              rules={[
+                { max: 100, message: 'Email perusahaan maksimal 100 karakter' },
+                { type: 'email', message: 'Format email perusahaan tidak valid' },
+              ]}
+            >
+              <Input maxLength={100} allowClear placeholder="info@perusahaan.co.id" />
+            </Form.Item>
+            <Form.Item
+              label="Email IT / dukungan"
+              name="emailIt"
+              rules={[
+                { max: 100, message: 'Email IT maksimal 100 karakter' },
+                { type: 'email', message: 'Format email IT tidak valid' },
+              ]}
+              style={{ marginBottom: 0 }}
+            >
+              <Input maxLength={100} allowClear placeholder="it@perusahaan.co.id" />
+            </Form.Item>
+          </div>
+
+          <div className={styles.actions}>
+            <Button type="primary" htmlType="submit" loading={saving} disabled={busy && !saving}>
+              Simpan
+            </Button>
+            <Button onClick={() => void load()} disabled={busy}>
+              Muat ulang
+            </Button>
+          </div>
+        </div>
+      </Form>
+    </SettingPageLayout>
+  )
+}

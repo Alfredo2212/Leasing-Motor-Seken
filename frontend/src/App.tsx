@@ -40,6 +40,7 @@ import {
 } from './pages/master/MasterGroupPages'
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
+import { PengaturanSistemPage } from './pages/setting/PengaturanSistemPage'
 import { SessionIdlePage } from './pages/setting/SessionIdlePage'
 import { UserHakPage } from './pages/setting/UserHakPage'
 import { UserLimitPage } from './pages/setting/UserLimitPage'
@@ -193,6 +194,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <PenomoranPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/sistem"
+                element={
+                  <RequireMenu>
+                    <PengaturanSistemPage />
                   </RequireMenu>
                 }
               />
