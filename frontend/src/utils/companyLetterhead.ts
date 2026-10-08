@@ -9,6 +9,8 @@ export type LetterheadBranding = {
   alamat: string
   telepon: string
   emailPerusahaan: string
+  /** When false, PDF/Excel helpers omit letterhead. Default true. */
+  kopSuratAktif: boolean
   hasLogo: boolean
   logoUrl: string | null
 }
@@ -46,11 +48,14 @@ export function resolveLetterheadBranding(
     trimOrEmpty(branding?.namaSistem) ||
     DEFAULT_SYSTEM_NAME
   const hasLogo = Boolean(branding?.hasLogo)
+  // Missing / undefined → ON (backward compatible)
+  const kopSuratAktif = branding?.kopSuratAktif !== false
   return {
     namaPdf,
     alamat: trimOrEmpty(branding?.alamat),
     telepon: trimOrEmpty(branding?.telepon),
     emailPerusahaan: trimOrEmpty(branding?.emailPerusahaan),
+    kopSuratAktif,
     hasLogo,
     logoUrl: hasLogo ? brandingLogoUrl(branding?.updatedAt) : null,
   }
@@ -111,7 +116,8 @@ export async function loadLetterheadAssets(
   }
 
   const resolved = resolveLetterheadBranding(source)
-  if (!resolved.hasLogo || !resolved.logoUrl) {
+  // Skip logo fetch when kop is OFF (not drawn anyway)
+  if (!resolved.kopSuratAktif || !resolved.hasLogo || !resolved.logoUrl) {
     return { ...resolved, logoDataUrl: null, logoFormat: null }
   }
 
@@ -143,6 +149,11 @@ export function drawPdfLetterhead(
   const marginX = opts?.marginX ?? 40
   const marginY = opts?.marginY ?? 28
   const logoSize = opts?.logoSize ?? 48
+
+  // Kop OFF: draw nothing; content starts at the same top margin as letterhead
+  if (branding.kopSuratAktif === false) {
+    return marginY
+  }
 
   const assets = branding as LetterheadAssets
   const hasImage = Boolean(assets.logoDataUrl && assets.logoFormat)
@@ -215,10 +226,13 @@ export function drawPdfLetterhead(
 /**
  * Text-only Excel preamble rows for company identity.
  * Logo is omitted (see EXCEL_LETTERHEAD_LOGO_LIMITATION).
+ * Returns [] when kop surat is OFF (no identity rows).
  */
 export function buildExcelLetterheadRows(
   branding: LetterheadBranding | LetterheadAssets,
 ): string[][] {
+  if (branding.kopSuratAktif === false) return []
+
   const rows: string[][] = [[branding.namaPdf]]
   if (branding.alamat) rows.push([branding.alamat])
   const contact = contactLine(branding.telepon, branding.emailPerusahaan)
@@ -226,9 +240,14 @@ export function buildExcelLetterheadRows(
   return rows
 }
 
-/** Convenience: letterhead rows + blank separator before report content. */
+/**
+ * Convenience: letterhead rows + blank separator before report content.
+ * Returns [] when kop surat is OFF (no preamble, no blank separator).
+ */
 export function excelLetterheadPreamble(
   branding: LetterheadBranding | LetterheadAssets,
 ): string[][] {
-  return [...buildExcelLetterheadRows(branding), []]
+  const rows = buildExcelLetterheadRows(branding)
+  if (!rows.length) return []
+  return [...rows, []]
 }
