@@ -69,8 +69,8 @@ public class MasterTransaksiService {
    * Transaksi terlarang.
    */
   public static final String MSG_AMOR_FREE_COA_TERLARANG =
-      "COA %s tidak boleh memakai akun Master Transaksi (Titipan Nasabah, Kas Kasanah/Kas Teller,"
-          + " atau Non Tunai Tabungan/Giro/Deposito beserta turunannya).";
+      "COA %s tidak boleh memakai akun Master Transaksi (Titipan Nasabah atau Kas Kasanah/Kas"
+          + " Teller).";
 
   private final MasterTransaksiCoaMapRepository mapRepository;
   private final MasterTransaksiGlobalRepository globalRepository;
@@ -588,7 +588,7 @@ public class MasterTransaksiService {
 
   /**
    * COA terlarang untuk free slot Inventaris/BDD: Titipan Nasabah, semua Kas Kasanah + Kas Teller
-   * (semua user), serta induk Non Tunai Tabungan/Giro/Deposito beserta seluruh leaf turunannya.
+   * (semua user). Non Tunai Tabungan/Giro/Deposito boleh dipilih.
    */
   @Transactional(readOnly = true)
   public Set<Long> collectReservedCoaIdsForAmorFreeSlots() {
@@ -599,13 +599,6 @@ public class MasterTransaksiService {
     }
     reserved.addAll(collectAssignedKasKasanahCoaIds());
     reserved.addAll(collectAssignedKasTellerCoaIds());
-    for (Long parentId : listGlobalNonTunaiParentIds()) {
-      if (parentId == null) {
-        continue;
-      }
-      reserved.add(parentId);
-      reserved.addAll(coaService.collectSelfAndDescendantIds(parentId));
-    }
     return reserved;
   }
 

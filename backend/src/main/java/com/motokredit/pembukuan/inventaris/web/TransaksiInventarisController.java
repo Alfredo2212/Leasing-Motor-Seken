@@ -46,7 +46,7 @@ public class TransaksiInventarisController {
 
   /**
    * Leaf bebas untuk Pair 1 Kredit / Pair 2 Debet / Pair 2 Kredit (exclude Master Transaksi:
-   * Titipan Nasabah, Kas, Non Tunai + turunan).
+   * Titipan Nasabah, Kas). Non Tunai boleh dipilih.
    */
   @GetMapping("/leaf-options")
   public ResponseEntity<List<CoaNodeResponse>> leafOptions(

@@ -57,7 +57,7 @@ public class AmorFlatTransaksiSupport {
 
   /**
    * Leaf bebas untuk Pair 1 Kredit / Pair 2 Debet / Pair 2 Kredit — exclude COA Master Transaksi
-   * (Titipan Nasabah, semua Kas, Non Tunai + turunan).
+   * (Titipan Nasabah, semua Kas). Non Tunai boleh dipilih.
    */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listFreeLeafOptions() {

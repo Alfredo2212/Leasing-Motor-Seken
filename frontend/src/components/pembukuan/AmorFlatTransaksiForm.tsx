@@ -225,7 +225,7 @@ export function AmorFlatTransaksiForm({
           name="coaPair1KreditId"
           label="Pair 1 Kredit"
           rules={[{ required: !isPengaturan, message: 'Pair 1 Kredit wajib dipilih' }]}
-          extra="Leaf bebas — tanpa COA Master Transaksi (Titipan Nasabah, Kas, Non Tunai)."
+          extra="Leaf bebas — tanpa COA Master Transaksi (Titipan Nasabah, Kas)."
         >
           <LongLabelSelect
             showSearch
@@ -243,7 +243,7 @@ export function AmorFlatTransaksiForm({
           name="coaPair2DebetId"
           label="Pair 2 Debet"
           rules={[{ required: !isPengaturan, message: 'Pair 2 Debet wajib dipilih' }]}
-          extra="Leaf bebas — tanpa COA Master Transaksi (Titipan Nasabah, Kas, Non Tunai)."
+          extra="Leaf bebas — tanpa COA Master Transaksi (Titipan Nasabah, Kas)."
         >
           <LongLabelSelect
             showSearch
@@ -259,7 +259,7 @@ export function AmorFlatTransaksiForm({
           name="coaPair2KreditId"
           label="Pair 2 Kredit"
           rules={[{ required: !isPengaturan, message: 'Pair 2 Kredit wajib dipilih' }]}
-          extra="Leaf bebas (boleh berbeda dari Pair 1 Debet) — tanpa COA Master Transaksi."
+          extra="Leaf bebas (boleh berbeda dari Pair 1 Debet) — tanpa COA Master Transaksi (Titipan Nasabah, Kas)."
         >
           <LongLabelSelect
             showSearch
