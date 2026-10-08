@@ -258,7 +258,6 @@ export function RekeningKreditSearchInput({
       defaultActiveFirstOption={false}
       style={{ width: '100%' }}
       listHeight={256}
-      placeholder={placeholder}
     >
       <Input
         disabled={disabled}
