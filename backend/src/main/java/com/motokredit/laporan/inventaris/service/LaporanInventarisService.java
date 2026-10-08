@@ -132,13 +132,13 @@ public class LaporanInventarisService {
         amorLineRepository.findByTransaksiInventarisIdOrderByNoBulanAsc(id);
     Progress progress = Progress.fromStoredLines(header.getNominal(), lines);
 
-    Map<Long, ChartOfAccount> coaById =
-        loadCoaMapIds(
-            Set.of(
-                header.getCoaPair1DebetId(),
-                header.getCoaPair1KreditId(),
-                header.getCoaPair2DebetId(),
-                header.getCoaPair2KreditId()));
+    // HashSet: Pair 1 Debet sering = Pair 2 Kredit (pola amortisasi); Set.of menolak duplikat.
+    Set<Long> coaIds = new HashSet<>();
+    coaIds.add(header.getCoaPair1DebetId());
+    coaIds.add(header.getCoaPair1KreditId());
+    coaIds.add(header.getCoaPair2DebetId());
+    coaIds.add(header.getCoaPair2KreditId());
+    Map<Long, ChartOfAccount> coaById = loadCoaMapIds(coaIds);
 
     CoaSnapshot p1d = coaSnapshot(header.getCoaPair1DebetId(), coaById);
     CoaSnapshot p1k = coaSnapshot(header.getCoaPair1KreditId(), coaById);

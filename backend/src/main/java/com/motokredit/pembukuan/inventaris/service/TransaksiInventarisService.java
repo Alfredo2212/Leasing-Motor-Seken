@@ -57,6 +57,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -234,13 +235,13 @@ public class TransaksiInventarisService {
     boolean seimbang = totalJadwal.compareTo(expectedTotal) == 0;
     BigDecimal sisa = nominal.subtract(sudahDiamor);
 
-    Map<Long, ChartOfAccount> coaById =
-        loadCoaMap(
-            Set.of(
-                header.getCoaPair1DebetId(),
-                header.getCoaPair1KreditId(),
-                header.getCoaPair2DebetId(),
-                header.getCoaPair2KreditId()));
+    // HashSet: Pair 1 Debet sering = Pair 2 Kredit (pola amortisasi); Set.of menolak duplikat.
+    Set<Long> coaIds = new HashSet<>();
+    coaIds.add(header.getCoaPair1DebetId());
+    coaIds.add(header.getCoaPair1KreditId());
+    coaIds.add(header.getCoaPair2DebetId());
+    coaIds.add(header.getCoaPair2KreditId());
+    Map<Long, ChartOfAccount> coaById = loadCoaMap(coaIds);
     CoaSnap p1d = coaSnap(header.getCoaPair1DebetId(), coaById);
     CoaSnap p1k = coaSnap(header.getCoaPair1KreditId(), coaById);
     CoaSnap p2d = coaSnap(header.getCoaPair2DebetId(), coaById);
