@@ -13,8 +13,10 @@ import {
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { type KreditListItem } from '../api/kredit'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
+import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
 import {
   createPelunasan,
   previewPelunasan,
@@ -125,8 +127,8 @@ export function TransaksiPelunasanPage() {
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [otorForm] = Form.useForm<OtorForm>()
 
-  const doPreview = async (pct?: number | null) => {
-    const key = norek.trim()
+  const doPreview = async (pct?: number | null, norekOverride?: string) => {
+    const key = (norekOverride ?? norek).trim()
     if (!key) {
       message.warning('Nomor rekening kredit wajib diisi')
       return
@@ -147,6 +149,16 @@ export function TransaksiPelunasanPage() {
     } finally {
       setLooking(false)
     }
+  }
+
+  const onRekeningPicked = async (item: KreditListItem) => {
+    const picked = item.nomorRekeningKredit?.trim()
+    if (!picked) {
+      message.warning('Rekening tidak memiliki nomor rekening kredit')
+      return
+    }
+    setNorek(picked)
+    await doPreview(undefined, picked)
   }
 
   const onPenaltyChange = (value: number | null) => {
@@ -285,16 +297,12 @@ export function TransaksiPelunasanPage() {
     >
       <Form layout="vertical" style={{ maxWidth: 520 }}>
         <Form.Item label="Nomor rekening kredit" required>
-          <Input
+          <RekeningKreditSearchInput
             value={norek}
-            placeholder="Contoh: 0100001"
-            onChange={(e) => setNorek(e.target.value)}
-            onPressEnter={() => void doPreview()}
-            addonAfter={
-              <Button type="link" loading={looking} onClick={() => void doPreview()} style={{ padding: 0 }}>
-                Cari
-              </Button>
-            }
+            onChange={setNorek}
+            loading={looking}
+            activeOnly
+            onPicked={(item) => void onRekeningPicked(item)}
           />
         </Form.Item>
       </Form>
