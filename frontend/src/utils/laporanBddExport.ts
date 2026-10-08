@@ -2,6 +2,11 @@ import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { LaporanBddListItem } from '../api/laporanBdd'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -167,13 +172,15 @@ function pdfBodyRow(r: LaporanBddListItem, index: number): string[] {
   ]
 }
 
-export function exportLaporanBddExcel(
+export async function exportLaporanBddExcel(
   rows: LaporanBddListItem[],
   meta: BddExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan BDD'],
     ...filterLines(meta).map((line) => [line]),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -187,15 +194,21 @@ export function exportLaporanBddExcel(
   XLSX.writeFile(book, filename ?? consoleFilename(meta.posisi, 'xlsx'))
 }
 
-export function exportLaporanBddPdf(
+export async function exportLaporanBddPdf(
   rows: LaporanBddListItem[],
   meta: BddExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan BDD', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan BDD', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   doc.setTextColor(100)
 
@@ -203,7 +216,6 @@ export function exportLaporanBddPdf(
     ...filterLines(meta),
     `${list.length} dokumen · Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   const maxWidth = 760
   for (const line of metaLines) {
     const wrapped = doc.splitTextToSize(line, maxWidth)

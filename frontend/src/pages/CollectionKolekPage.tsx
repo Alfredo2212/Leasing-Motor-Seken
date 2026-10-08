@@ -164,13 +164,13 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
     {
       key: 'excel',
       label: 'Ekspor Excel',
-      onClick: () => {
+      onClick: async () => {
         if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
           message.warning('Tidak ada data laporan untuk diekspor')
           return
         }
         try {
-          exportLaporanAngsuranKolekExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
+          await exportLaporanAngsuranKolekExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
           message.success('Excel Kolek berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor Excel')
@@ -180,13 +180,13 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
     {
       key: 'pdf',
       label: 'Ekspor PDF',
-      onClick: () => {
+      onClick: async () => {
         if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
           message.warning('Tidak ada data laporan untuk diekspor')
           return
         }
         try {
-          exportLaporanAngsuranKolekPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
+          await exportLaporanAngsuranKolekPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
           message.success('PDF Kolek berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor PDF')

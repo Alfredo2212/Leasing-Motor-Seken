@@ -2,6 +2,11 @@ import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { BukuBesarItem, BukuBesarResponse } from '../api/pembukuan'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 const HEADERS = [
   'Tanggal',
@@ -145,12 +150,14 @@ function pdfBodyRow(r: ExportRow): string[] {
   ]
 }
 
-export function exportLaporanBukuBesarExcel(
+export async function exportLaporanBukuBesarExcel(
   data: BukuBesarResponse,
   filenameOverride?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildRows(data)
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Buku Besar'],
     [`COA: ${data.kode} — ${data.nama}`],
     [`Root: ${data.rootLabel} · ${natureHint(data.rootLabel)}`],
@@ -167,14 +174,20 @@ export function exportLaporanBukuBesarExcel(
   XLSX.writeFile(book, filenameOverride ?? filename(data, 'xlsx'))
 }
 
-export function exportLaporanBukuBesarPdf(
+export async function exportLaporanBukuBesarPdf(
   data: BukuBesarResponse,
   filenameOverride?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildRows(data)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Buku Besar', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Buku Besar', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
@@ -182,7 +195,6 @@ export function exportLaporanBukuBesarPdf(
     `Periode ${formatDate(data.from)} – ${formatDate(data.to)} · Tanggal sistem ${formatDate(data.tanggalSistem)}`,
     `Saldo awal ${formatRpParen(data.saldoAwal)} · Saldo akhir ${formatRpParen(data.saldoAkhir)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, 40, y)
     y += 12

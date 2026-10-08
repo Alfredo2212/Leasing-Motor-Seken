@@ -7,6 +7,11 @@ import type {
   KolekListItem,
   KolekNplSummary,
 } from '../api/collection'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -133,13 +138,15 @@ function jtoFilename(meta: LaporanAngsuranExportMeta, ext: 'xlsx' | 'pdf'): stri
   return `laporan-angsuran-jto-${safeFilenamePart(meta.asOf, 'export')}.${ext}`
 }
 
-export function exportLaporanAngsuranJtoExcel(
+export async function exportLaporanAngsuranJtoExcel(
   rows: JtoListItem[],
   meta: LaporanAngsuranExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Angsuran — JTO'],
     [modeLabel(meta.mode, meta.asOf, meta.tanggalSistem)],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -153,27 +160,35 @@ export function exportLaporanAngsuranJtoExcel(
   XLSX.writeFile(book, filename ?? jtoFilename(meta, 'xlsx'))
 }
 
-export function exportLaporanAngsuranJtoPdf(
+export async function exportLaporanAngsuranJtoPdf(
   rows: JtoListItem[],
   meta: LaporanAngsuranExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Angsuran — JTO', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Angsuran — JTO', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  doc.text(modeLabel(meta.mode, meta.asOf, meta.tanggalSistem), 40, 52)
+  doc.text(modeLabel(meta.mode, meta.asOf, meta.tanggalSistem), 40, y)
+  y += 14
   doc.text(
     `${list.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    66,
+    y,
   )
+  y += 12
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 78,
+    startY: y + 6,
     head: [[...JTO_HEADERS]],
     body: list.map((r, i) => jtoPdfRow(r, i)),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
@@ -194,7 +209,7 @@ export function exportLaporanAngsuranJtoPdf(
 
   if (list.length === 0) {
     const finalY =
-      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 90
+      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 20
     doc.setFontSize(8)
     doc.setTextColor(120)
     doc.text('Tidak ada data.', 40, finalY + 16)
@@ -293,14 +308,16 @@ function kolekFilename(meta: LaporanAngsuranExportMeta, ext: 'xlsx' | 'pdf'): st
   return `laporan-angsuran-kolek-${safeFilenamePart(meta.asOf, 'export')}.${ext}`
 }
 
-export function exportLaporanAngsuranKolekExcel(
+export async function exportLaporanAngsuranKolekExcel(
   rows: KolekListItem[],
   meta: LaporanAngsuranExportMeta,
   npl: KolekNplSummary | null | undefined,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Angsuran — Kolek'],
     [modeLabel(meta.mode, meta.asOf, meta.tanggalSistem)],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -316,28 +333,36 @@ export function exportLaporanAngsuranKolekExcel(
   XLSX.writeFile(book, filename ?? kolekFilename(meta, 'xlsx'))
 }
 
-export function exportLaporanAngsuranKolekPdf(
+export async function exportLaporanAngsuranKolekPdf(
   rows: KolekListItem[],
   meta: LaporanAngsuranExportMeta,
   npl: KolekNplSummary | null | undefined,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Angsuran — Kolek', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Angsuran — Kolek', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  doc.text(modeLabel(meta.mode, meta.asOf, meta.tanggalSistem), 40, 52)
+  doc.text(modeLabel(meta.mode, meta.asOf, meta.tanggalSistem), 40, y)
+  y += 14
   doc.text(
     `${list.length} kontrak · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    66,
+    y,
   )
+  y += 12
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 78,
+    startY: y + 6,
     head: [[...KOLEK_HEADERS]],
     body: list.map((r, i) => kolekPdfRow(r, i)),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
@@ -357,7 +382,7 @@ export function exportLaporanAngsuranKolekPdf(
   })
 
   const afterListY =
-    (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 90
+    (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 20
 
   doc.setFontSize(11)
   doc.setTextColor(0)

@@ -336,13 +336,13 @@ export function LaporanBddPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
         try {
-          exportLaporanBddExcel(rows, buildExportMeta())
+          await exportLaporanBddExcel(rows, buildExportMeta())
           message.success('Excel laporan BDD berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -352,13 +352,13 @@ export function LaporanBddPage() {
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
         try {
-          exportLaporanBddPdf(rows, buildExportMeta())
+          await exportLaporanBddPdf(rows, buildExportMeta())
           message.success('PDF laporan BDD berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')

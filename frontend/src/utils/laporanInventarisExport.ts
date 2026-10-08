@@ -2,6 +2,11 @@ import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { InventarisJenis, LaporanInventarisListItem } from '../api/laporanInventaris'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -190,14 +195,16 @@ function pdfBodyRow(r: LaporanInventarisListItem, index: number): string[] {
   ]
 }
 
-export function exportLaporanInventarisExcel(
+export async function exportLaporanInventarisExcel(
   rows: LaporanInventarisListItem[],
   meta: InventarisExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const title = `Laporan Inventaris — ${jenisLabel(meta.jenis)}`
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     [title],
     ...filterLines(meta).map((line) => [line]),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -211,16 +218,22 @@ export function exportLaporanInventarisExcel(
   XLSX.writeFile(book, filename ?? consoleFilename(meta.jenis, meta.posisi, 'xlsx'))
 }
 
-export function exportLaporanInventarisPdf(
+export async function exportLaporanInventarisPdf(
   rows: LaporanInventarisListItem[],
   meta: InventarisExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const title = `Laporan Inventaris — ${jenisLabel(meta.jenis)}`
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text(title, 40, 36)
+  doc.setTextColor(0)
+  doc.text(title, 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(8)
   doc.setTextColor(100)
 
@@ -228,7 +241,6 @@ export function exportLaporanInventarisPdf(
     ...filterLines(meta),
     `${list.length} dokumen · Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   const maxWidth = 760
   for (const line of metaLines) {
     const wrapped = doc.splitTextToSize(line, maxWidth)

@@ -170,13 +170,13 @@ export function GlPage() {
       key: 'excel',
       label: 'Export Excel',
       disabled: !data,
-      onClick: () => {
+      onClick: async () => {
         if (!data) {
           message.warning('Muat Buku Besar terlebih dahulu sebelum mengekspor.')
           return
         }
         try {
-          exportLaporanBukuBesarExcel(data)
+          await exportLaporanBukuBesarExcel(data)
           message.success('Excel Buku Besar berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -187,13 +187,13 @@ export function GlPage() {
       key: 'pdf',
       label: 'Export PDF',
       disabled: !data,
-      onClick: () => {
+      onClick: async () => {
         if (!data) {
           message.warning('Muat Buku Besar terlebih dahulu sebelum mengekspor.')
           return
         }
         try {
-          exportLaporanBukuBesarPdf(data)
+          await exportLaporanBukuBesarPdf(data)
           message.success('PDF Buku Besar berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')

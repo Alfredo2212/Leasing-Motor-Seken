@@ -138,7 +138,7 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
     {
       key: 'excel',
       label: 'Ekspor Excel',
-      onClick: () => {
+      onClick: async () => {
         if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
           message.warning('Tidak ada data laporan untuk diekspor')
           return
@@ -148,7 +148,7 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           return
         }
         try {
-          exportLaporanAngsuranJtoExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode })
+          await exportLaporanAngsuranJtoExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode })
           message.success('Excel JTO berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor Excel')
@@ -158,7 +158,7 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
     {
       key: 'pdf',
       label: 'Ekspor PDF',
-      onClick: () => {
+      onClick: async () => {
         if (tableBlocked || !mode || !asOfLoaded || !tanggalSistem) {
           message.warning('Tidak ada data laporan untuk diekspor')
           return
@@ -168,7 +168,7 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           return
         }
         try {
-          exportLaporanAngsuranJtoPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode })
+          await exportLaporanAngsuranJtoPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode })
           message.success('PDF JTO berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor PDF')

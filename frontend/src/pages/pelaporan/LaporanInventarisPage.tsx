@@ -347,13 +347,13 @@ export function LaporanInventarisPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
         try {
-          exportLaporanInventarisExcel(rows, buildExportMeta())
+          await exportLaporanInventarisExcel(rows, buildExportMeta())
           message.success('Excel laporan inventaris berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -363,13 +363,13 @@ export function LaporanInventarisPage() {
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
         try {
-          exportLaporanInventarisPdf(rows, buildExportMeta())
+          await exportLaporanInventarisPdf(rows, buildExportMeta())
           message.success('PDF laporan inventaris berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
