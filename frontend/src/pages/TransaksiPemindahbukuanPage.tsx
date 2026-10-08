@@ -148,6 +148,11 @@ export function TransaksiPemindahbukuanPage() {
     await doLookupSumber(norek)
   }
 
+  const onSumberCleared = () => {
+    setLookupSumber(null)
+    setHistori([])
+  }
+
   const onTujuanPicked = async (item: KreditListItem) => {
     const norek = item.nomorRekeningKredit?.trim()
     if (!norek) {
@@ -156,6 +161,10 @@ export function TransaksiPemindahbukuanPage() {
     }
     form.setFieldsValue({ nomorRekeningTujuan: norek })
     await doLookupTujuan(norek)
+  }
+
+  const onTujuanCleared = () => {
+    setLookupTujuan(null)
   }
 
   const refreshAfterPost = async () => {
@@ -284,12 +293,14 @@ export function TransaksiPemindahbukuanPage() {
         <Form.Item
           name="nomorRekeningSumber"
           label="Nomor rekening sumber"
+          extra="Cari no. rekening / nama / CIF (min. 4 karakter)."
           rules={[{ required: true, message: 'Nomor rekening sumber wajib diisi' }]}
         >
           <RekeningKreditSearchInput
             loading={lookingSumber}
             activeOnly
             onPicked={(item) => void onSumberPicked(item)}
+            onCleared={onSumberCleared}
           />
         </Form.Item>
         {lookupSumber && rekeningAlert(lookupSumber, 'Rekening sumber')}
@@ -297,12 +308,14 @@ export function TransaksiPemindahbukuanPage() {
         <Form.Item
           name="nomorRekeningTujuan"
           label="Nomor rekening tujuan"
+          extra="Cari no. rekening / nama / CIF (min. 4 karakter)."
           rules={[{ required: true, message: 'Nomor rekening tujuan wajib diisi' }]}
         >
           <RekeningKreditSearchInput
             loading={lookingTujuan}
             activeOnly
             onPicked={(item) => void onTujuanPicked(item)}
+            onCleared={onTujuanCleared}
           />
         </Form.Item>
         {lookupTujuan && rekeningAlert(lookupTujuan, 'Rekening tujuan')}

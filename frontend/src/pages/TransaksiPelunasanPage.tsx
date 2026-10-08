@@ -161,6 +161,13 @@ export function TransaksiPelunasanPage() {
     await doPreview(undefined, picked)
   }
 
+  const onRekeningCleared = () => {
+    setPreview(null)
+    setPenaltyPct(null)
+    setBungaComponent(null)
+    setDendaComponent(null)
+  }
+
   const onPenaltyChange = (value: number | null) => {
     setPenaltyPct(value)
     if (preview == null || value == null || bungaComponent == null || dendaComponent == null) return
@@ -296,13 +303,18 @@ export function TransaksiPelunasanPage() {
       icon={<ThunderboltOutlined />}
     >
       <Form layout="vertical" style={{ maxWidth: 520 }}>
-        <Form.Item label="Nomor rekening kredit" required>
+        <Form.Item
+          label="Nomor rekening kredit"
+          extra="Cari no. rekening / nama / CIF (min. 4 karakter)."
+          required
+        >
           <RekeningKreditSearchInput
             value={norek}
             onChange={setNorek}
             loading={looking}
             activeOnly
             onPicked={(item) => void onRekeningPicked(item)}
+            onCleared={onRekeningCleared}
           />
         </Form.Item>
       </Form>

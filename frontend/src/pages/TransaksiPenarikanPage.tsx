@@ -221,6 +221,11 @@ export function TransaksiPenarikanPage() {
     await doLookup(norek)
   }
 
+  const onRekeningCleared = () => {
+    setLookup(null)
+    setHistori([])
+  }
+
   const refreshAfterPost = async (norek: string) => {
     const refreshed = await lookupRekeningPenarikan(norek)
     setLookup(refreshed)
@@ -402,12 +407,14 @@ export function TransaksiPenarikanPage() {
         <Form.Item
           name="nomorRekeningKredit"
           label="Nomor rekening kredit"
+          extra="Cari no. rekening / nama / CIF (min. 4 karakter)."
           rules={[{ required: true, message: 'Nomor rekening kredit wajib diisi' }]}
         >
           <RekeningKreditSearchInput
             loading={looking}
             activeOnly
             onPicked={(item) => void onRekeningPicked(item)}
+            onCleared={onRekeningCleared}
           />
         </Form.Item>
 

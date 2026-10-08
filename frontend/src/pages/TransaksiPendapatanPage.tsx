@@ -508,6 +508,7 @@ export function TransaksiPendapatanPage() {
             activeOnly
             disabled={norekDisabled}
             onPicked={(item) => void onRekeningPicked(item)}
+            onCleared={clearTitipanSumber}
           />
         </Form.Item>
         {lookup && (

@@ -33,10 +33,7 @@ import {
   type AgunanPayload,
 } from '../api/agunan'
 import { type KreditListItem } from '../api/kredit'
-import {
-  formatRekeningKreditRow,
-  RekeningKreditSearchInput,
-} from '../components/form/RekeningKreditSearchInput'
+import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './AgunanPage.module.css'
 
@@ -259,7 +256,7 @@ export function AgunanPage() {
             }
           : null
       setSelectedKredit(kreditHint)
-      setKreditSearchQ(kreditHint ? formatRekeningKreditRow(kreditHint) : '')
+      setKreditSearchQ(kreditHint?.nomorRekeningKredit?.trim() ?? '')
 
       form.setFieldsValue({
         loanContractId: d.loanContractId ?? undefined,
@@ -342,7 +339,7 @@ export function AgunanPage() {
   const onKreditPicked = (item: KreditListItem) => {
     form.setFieldsValue({ loanContractId: item.id })
     setSelectedKredit(item)
-    setKreditSearchQ(formatRekeningKreditRow(item))
+    setKreditSearchQ(item.nomorRekeningKredit?.trim() ?? '')
   }
 
   const clearKredit = () => {
@@ -486,6 +483,7 @@ export function AgunanPage() {
                   value={kreditSearchQ}
                   onChange={setKreditSearchQ}
                   onPicked={onKreditPicked}
+                  onCleared={clearKredit}
                   activeOnly={false}
                   placeholder="Cari no. rekening / nama / CIF"
                 />
