@@ -112,12 +112,12 @@ public final class MenuCodes {
   public static final String AUDIT_LOG_BACKEND = "AUDIT_LOG_BACKEND";
 
   public static final List<String> ASSIGNABLE = List.of(
+      SETTING_SISTEM,
       SETTING_USER,
       SETTING_MENU,
       SETTING_HAK,
       SETTING_LIMIT_USER,
       SETTING_PENOMORAN,
-      SETTING_SISTEM,
       MASTER_OPERASIONAL,
       MASTER_PEMBUKUAN,
       MASTER_TRANSAKSI,

@@ -82,6 +82,9 @@ function buildPrimaryMenu(
   const can = (code: string) => hasMenu(menus, code, sa)
 
   const settingChildren: MenuItem[] = []
+  if (can('SETTING_SISTEM')) {
+    settingChildren.push({ key: '/setting/sistem', label: 'Pengaturan Sistem' })
+  }
   if (can('SETTING_USER')) {
     settingChildren.push({ key: '/setting/users', label: 'Pengguna & Akses' })
     settingChildren.push({ key: '/setting/menu', label: 'Aktifkan Menu' })
@@ -429,6 +432,9 @@ function AppShellInner() {
     }
     if (path === '/audit' || path === '/audit/') {
       return 'audit'
+    }
+    if (path.startsWith('/setting/sistem')) {
+      return '/setting/sistem'
     }
     if (path.startsWith('/setting/users')) {
       return '/setting/users'

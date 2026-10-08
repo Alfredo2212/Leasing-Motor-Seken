@@ -57,12 +57,12 @@ export type MenuDef = {
 
 /** Katalog assignable — DASHBOARD tidak perlu di checklist. */
 export const MENU_CATALOG: MenuDef[] = [
+  { code: 'SETTING_SISTEM', path: '/setting/sistem', label: 'Setting / Pengaturan Sistem' },
   { code: 'SETTING_USER', path: '/setting/users', label: 'Setting / Pengguna & Akses' },
   { code: 'SETTING_MENU', path: '/setting/menu', label: 'Setting / Aktifkan Menu' },
   { code: 'SETTING_HAK', path: '/setting/hak', label: 'Setting / Hak Otorisasi' },
   { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit Transaksi' },
   { code: 'SETTING_PENOMORAN', path: '/setting/penomoran', label: 'Setting / Penomoran' },
-  { code: 'SETTING_SISTEM', path: '/setting/sistem', label: 'Setting / Pengaturan Sistem' },
   {
     code: 'MASTER_OPERASIONAL',
     path: '/master/operasional',
@@ -199,12 +199,12 @@ const STUB_TO_MENU = new Map<string, MenuCode>(
 )
 
 const SETTING_MENU_CODES: MenuCode[] = [
+  'SETTING_SISTEM',
   'SETTING_USER',
   'SETTING_MENU',
   'SETTING_HAK',
   'SETTING_LIMIT_USER',
   'SETTING_PENOMORAN',
-  'SETTING_SISTEM',
 ]
 
 const MASTER_MENU_CODES: MenuCode[] = [

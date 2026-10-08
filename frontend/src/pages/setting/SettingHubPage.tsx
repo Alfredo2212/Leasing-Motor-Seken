@@ -48,6 +48,15 @@ export function SettingHubPage() {
     () =>
       [
         {
+          key: 'sistem',
+          path: '/setting/sistem',
+          title: 'Pengaturan Sistem',
+          description: 'Atur nama, logo, warna, dan kontak perusahaan untuk tampilan aplikasi.',
+          icon: <BgColorsOutlined />,
+          tone: 'blue' as const,
+          visible: canSistem,
+        },
+        {
           key: 'users',
           path: '/setting/users',
           title: 'Pengguna & Akses',
@@ -92,15 +101,6 @@ export function SettingHubPage() {
           icon: <NumberOutlined />,
           tone: 'slate' as const,
           visible: canPenomoran,
-        },
-        {
-          key: 'sistem',
-          path: '/setting/sistem',
-          title: 'Pengaturan Sistem',
-          description: 'Atur nama, logo, warna, dan kontak perusahaan untuk tampilan aplikasi.',
-          icon: <BgColorsOutlined />,
-          tone: 'blue' as const,
-          visible: canSistem,
         },
         {
           key: 'keamanan',
