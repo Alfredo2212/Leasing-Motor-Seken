@@ -123,15 +123,19 @@ function buildCoaLabels(j: LaporanBddJadwalResponse): Map<number, string> {
 }
 
 function toScheduleData(j: LaporanBddJadwalResponse): AmorScheduleData {
+  const nominal = Number(j.nominal)
   const totalJadwal = j.jadwal.reduce((acc, row) => acc + Number(row.nominal ?? 0), 0)
+  // BDD: tidak ada residual Rp1 (penyisihan = 0); Σ jadwal harus = nominal.
+  const penyisihanAsetAktif = 0
   return {
     tanggalSet: j.tanggalSet,
     amorMulai: j.amorMulai,
     modeAmor: j.modeAmor || 'FLAT',
-    nominal: Number(j.nominal),
+    nominal,
     jangkaWaktuBulan: j.jangkaWaktuBulan,
     totalJadwal,
-    seimbang: Number(j.nominal) === totalJadwal,
+    penyisihanAsetAktif,
+    seimbang: totalJadwal === nominal - penyisihanAsetAktif,
     coaPair1DebetId: j.coaPair1DebetId ?? 0,
     coaPair1KreditId: j.coaPair1KreditId ?? 0,
     coaPair2DebetId: j.coaPair2DebetId ?? 0,

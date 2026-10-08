@@ -127,15 +127,19 @@ function buildCoaLabels(j: LaporanInventarisJadwalResponse): Map<number, string>
 }
 
 function toScheduleData(j: LaporanInventarisJadwalResponse): AmorScheduleData {
+  const nominal = Number(j.nominal)
   const totalJadwal = j.jadwal.reduce((acc, row) => acc + Number(row.nominal ?? 0), 0)
+  // Inventaris flat: Σ jadwal = nominal − Rp1 (penyisihan aset aktif); sama seperti dry-run preview.
+  const penyisihanAsetAktif = 1
   return {
     tanggalSet: j.tanggalSet,
     amorMulai: j.amorMulai,
     modeAmor: j.modeAmor || 'FLAT',
-    nominal: Number(j.nominal),
+    nominal,
     jangkaWaktuBulan: j.jangkaWaktuBulan,
     totalJadwal,
-    seimbang: Number(j.nominal) === totalJadwal,
+    penyisihanAsetAktif,
+    seimbang: totalJadwal === nominal - penyisihanAsetAktif,
     coaPair1DebetId: j.coaPair1DebetId ?? 0,
     coaPair1KreditId: j.coaPair1KreditId ?? 0,
     coaPair2DebetId: j.coaPair2DebetId ?? 0,
