@@ -5,6 +5,11 @@ import type {
   LaporanAgunanDetail,
   LaporanAgunanListItem,
 } from '../api/laporanAgunan'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -110,13 +115,15 @@ function consolePdfRow(r: LaporanAgunanListItem, index: number): string[] {
   ]
 }
 
-export function exportLaporanAgunanConsoleExcel(
+export async function exportLaporanAgunanConsoleExcel(
   rows: LaporanAgunanListItem[],
   tanggalSistem: string,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Agunan'],
     [`Posisi per: ${formatDate(tanggalSistem)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -130,26 +137,32 @@ export function exportLaporanAgunanConsoleExcel(
   XLSX.writeFile(book, filename ?? consoleFilename(tanggalSistem, 'xlsx'))
 }
 
-export function exportLaporanAgunanConsolePdf(
+export async function exportLaporanAgunanConsolePdf(
   rows: LaporanAgunanListItem[],
   tanggalSistem: string,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Agunan', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Agunan', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
     `Posisi per ${formatDate(tanggalSistem)} · ${list.length} agunan · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    52,
+    y,
   )
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 64,
+    startY: y + 12,
     head: [[...CONSOLE_HEADERS]],
     body: list.map((r, i) => consolePdfRow(r, i)),
     styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
@@ -164,7 +177,7 @@ export function exportLaporanAgunanConsolePdf(
 
   if (list.length === 0) {
     const finalY =
-      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 80
+      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 20
     doc.setFontSize(8)
     doc.setTextColor(100)
     doc.text('Tidak ada data agunan sesuai filter.', 40, finalY + 16)
@@ -182,12 +195,14 @@ function fotoFilenames(detail: LaporanAgunanDetail): string[] {
   )
 }
 
-export function exportLaporanAgunanDetailExcel(
+export async function exportLaporanAgunanDetailExcel(
   detail: LaporanAgunanDetail,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const fotoNames = fotoFilenames(detail)
   const meta: (string | number)[][] = [
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Agunan — Detail'],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [],
@@ -255,19 +270,26 @@ export function exportLaporanAgunanDetailExcel(
   XLSX.writeFile(book, filename ?? detailFilename(detail, 'xlsx'))
 }
 
-export function exportLaporanAgunanDetailPdf(
+export async function exportLaporanAgunanDetailPdf(
   detail: LaporanAgunanDetail,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
   const fotoNames = fotoFilenames(detail)
 
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Agunan — Detail', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Agunan — Detail', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  doc.text(`Diekspor: ${new Date().toLocaleString('id-ID')}`, 40, 52)
+  doc.text(`Diekspor: ${new Date().toLocaleString('id-ID')}`, 40, y)
   doc.setTextColor(0)
+  y += 16
 
   const ringkas = [
     `ID: ${detail.id} · Status: ${dash(detail.status)} · No. Polisi: ${dash(detail.nomorPolisi)}`,
@@ -277,7 +299,6 @@ export function exportLaporanAgunanDetailPdf(
     `Jenis: ${dash(detail.jenisKendaraan)} · Nilai Taksasi: ${formatRp(detail.nilaiTaksasi)}`,
   ]
 
-  let y = 68
   doc.setFontSize(8)
   const maxWidth = 515
   for (const line of ringkas) {

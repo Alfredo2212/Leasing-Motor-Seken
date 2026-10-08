@@ -86,13 +86,13 @@ export function LaporanAgunanPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
         try {
-          exportLaporanAgunanConsoleExcel(rows, tanggalSistem ?? '')
+          await exportLaporanAgunanConsoleExcel(rows, tanggalSistem ?? '')
           message.success('Excel laporan agunan berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -102,13 +102,13 @@ export function LaporanAgunanPage() {
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
         try {
-          exportLaporanAgunanConsolePdf(rows, tanggalSistem ?? '')
+          await exportLaporanAgunanConsolePdf(rows, tanggalSistem ?? '')
           message.success('PDF laporan agunan berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')

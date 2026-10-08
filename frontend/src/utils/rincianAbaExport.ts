@@ -6,6 +6,11 @@ import type {
   RincianAbaRow,
   RincianAbaTabunganLeaf,
 } from '../api/rincianAba'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 /** Filter export Tabungan & Giro (tanpa Balance — selalu balance). */
 export type RincianAbaDemandExportFilters = {
@@ -297,7 +302,7 @@ function filterSummaryDeposito(filters: RincianAbaExportFilters): string {
 type DemandExportJenis = 'tabungan' | 'giro'
 
 /** Excel demand-deposit — shared by Tabungan & Giro. */
-function exportRincianAbaDemandExcel(
+async function exportRincianAbaDemandExcel(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaDemandExportFilters,
   jenis: DemandExportJenis,
@@ -305,8 +310,10 @@ function exportRincianAbaDemandExcel(
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildRincianAbaDemandExportRows(leaves)
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     [`Rincian ABA — ${jenisLabel}`],
     [`Induk: ${meta?.parentLabel?.trim() || '—'}`],
     [filterSummaryDemand(filters)],
@@ -323,7 +330,7 @@ function exportRincianAbaDemandExcel(
 }
 
 /** PDF demand-deposit — shared by Tabungan & Giro. */
-function exportRincianAbaDemandPdf(
+async function exportRincianAbaDemandPdf(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaDemandExportFilters,
   jenis: DemandExportJenis,
@@ -331,22 +338,29 @@ function exportRincianAbaDemandPdf(
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildRincianAbaDemandExportRows(leaves)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text(`Rincian ABA — ${jenisLabel}`, 40, 36)
+  doc.setTextColor(0)
+  doc.text(`Rincian ABA — ${jenisLabel}`, 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, 52)
+  doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, y)
+  y += 14
   doc.text(
     `${filterSummaryDemand(filters)} · ${rows.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    66,
+    y,
   )
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 78,
+    startY: y + 12,
     head: [[...HEADERS_DEMAND]],
     body: rows.map((r, i) => pdfBodyRowDemand(r, i)),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
@@ -362,7 +376,7 @@ function exportRincianAbaDemandPdf(
 
   if (rows.length === 0) {
     const finalY =
-      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 96
+      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 20
     doc.setFontSize(8)
     doc.setTextColor(100)
     doc.text('Tidak ada data sesuai filter.', 40, finalY + 16)
@@ -372,50 +386,52 @@ function exportRincianAbaDemandPdf(
   doc.save(filename ?? exportFilename(jenis, 'pdf'))
 }
 
-export function exportRincianAbaTabunganExcel(
+export async function exportRincianAbaTabunganExcel(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
-  exportRincianAbaDemandExcel(leaves, filters, 'tabungan', 'Tabungan', meta, filename)
+  await exportRincianAbaDemandExcel(leaves, filters, 'tabungan', 'Tabungan', meta, filename)
 }
 
-export function exportRincianAbaTabunganPdf(
+export async function exportRincianAbaTabunganPdf(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
-  exportRincianAbaDemandPdf(leaves, filters, 'tabungan', 'Tabungan', meta, filename)
+  await exportRincianAbaDemandPdf(leaves, filters, 'tabungan', 'Tabungan', meta, filename)
 }
 
-export function exportRincianAbaGiroExcel(
+export async function exportRincianAbaGiroExcel(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
-  exportRincianAbaDemandExcel(leaves, filters, 'giro', 'Giro', meta, filename)
+  await exportRincianAbaDemandExcel(leaves, filters, 'giro', 'Giro', meta, filename)
 }
 
-export function exportRincianAbaGiroPdf(
+export async function exportRincianAbaGiroPdf(
   leaves: RincianAbaTabunganLeaf[],
   filters: RincianAbaDemandExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
-  exportRincianAbaDemandPdf(leaves, filters, 'giro', 'Giro', meta, filename)
+  await exportRincianAbaDemandPdf(leaves, filters, 'giro', 'Giro', meta, filename)
 }
 
-export function exportRincianAbaDepositoExcel(
+export async function exportRincianAbaDepositoExcel(
   leaves: RincianAbaDepositoLeaf[],
   filters: RincianAbaExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildRincianAbaDepositoExportRows(leaves)
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Rincian ABA — Deposito'],
     [`Induk: ${meta?.parentLabel?.trim() || '—'}`],
     [filterSummaryDeposito(filters)],
@@ -431,28 +447,35 @@ export function exportRincianAbaDepositoExcel(
   XLSX.writeFile(book, filename ?? exportFilename('deposito', 'xlsx'))
 }
 
-export function exportRincianAbaDepositoPdf(
+export async function exportRincianAbaDepositoPdf(
   leaves: RincianAbaDepositoLeaf[],
   filters: RincianAbaExportFilters,
   meta?: { parentLabel?: string | null },
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildRincianAbaDepositoExportRows(leaves)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Rincian ABA — Deposito', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Rincian ABA — Deposito', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, 52)
+  doc.text(`Induk: ${meta?.parentLabel?.trim() || '—'}`, 40, y)
+  y += 14
   doc.text(
     `${filterSummaryDeposito(filters)} · ${rows.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    66,
+    y,
   )
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 78,
+    startY: y + 12,
     head: [[...HEADERS_DEPOSITO]],
     body: rows.map((r, i) => pdfBodyRowDeposito(r, i)),
     styles: { fontSize: 6.5, cellPadding: 2, overflow: 'linebreak' },
@@ -469,7 +492,7 @@ export function exportRincianAbaDepositoPdf(
 
   if (rows.length === 0) {
     const finalY =
-      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 96
+      (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? y + 20
     doc.setFontSize(8)
     doc.setTextColor(100)
     doc.text('Tidak ada data sesuai filter.', 40, finalY + 16)

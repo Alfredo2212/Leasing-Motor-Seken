@@ -500,13 +500,13 @@ export function RincianAbaPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!treeTabungan?.parentConfigured) {
           message.warning('Induk Tabungan belum diatur')
           return
         }
         try {
-          exportRincianAbaTabunganExcel(
+          await exportRincianAbaTabunganExcel(
             filteredTabunganLeaves,
             {
               status: statusFilterTabungan,
@@ -527,13 +527,13 @@ export function RincianAbaPage() {
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!treeTabungan?.parentConfigured) {
           message.warning('Induk Tabungan belum diatur')
           return
         }
         try {
-          exportRincianAbaTabunganPdf(
+          await exportRincianAbaTabunganPdf(
             filteredTabunganLeaves,
             {
               status: statusFilterTabungan,
@@ -557,13 +557,13 @@ export function RincianAbaPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!treeGiro?.parentConfigured) {
           message.warning('Induk Giro belum diatur')
           return
         }
         try {
-          exportRincianAbaGiroExcel(
+          await exportRincianAbaGiroExcel(
             filteredGiroLeaves,
             {
               status: statusFilterGiro,
@@ -584,13 +584,13 @@ export function RincianAbaPage() {
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!treeGiro?.parentConfigured) {
           message.warning('Induk Giro belum diatur')
           return
         }
         try {
-          exportRincianAbaGiroPdf(
+          await exportRincianAbaGiroPdf(
             filteredGiroLeaves,
             {
               status: statusFilterGiro,
@@ -614,13 +614,13 @@ export function RincianAbaPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!treeDeposito?.parentConfigured) {
           message.warning('Induk Deposito belum diatur')
           return
         }
         try {
-          exportRincianAbaDepositoExcel(
+          await exportRincianAbaDepositoExcel(
             filteredDepositoLeaves,
             {
               status: statusFilterDeposito,
@@ -642,13 +642,13 @@ export function RincianAbaPage() {
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!treeDeposito?.parentConfigured) {
           message.warning('Induk Deposito belum diatur')
           return
         }
         try {
-          exportRincianAbaDepositoPdf(
+          await exportRincianAbaDepositoPdf(
             filteredDepositoLeaves,
             {
               status: statusFilterDeposito,

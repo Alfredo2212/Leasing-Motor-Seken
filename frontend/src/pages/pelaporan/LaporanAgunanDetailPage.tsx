@@ -190,13 +190,13 @@ export function LaporanAgunanDetailPage() {
       key: 'excel',
       label: 'Export Excel',
       disabled: !data,
-      onClick: () => {
+      onClick: async () => {
         if (!data) {
           message.warning('Data detail belum tersedia untuk diekspor')
           return
         }
         try {
-          exportLaporanAgunanDetailExcel(data)
+          await exportLaporanAgunanDetailExcel(data)
           message.success('Excel detail agunan berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -207,13 +207,13 @@ export function LaporanAgunanDetailPage() {
       key: 'pdf',
       label: 'Export PDF',
       disabled: !data,
-      onClick: () => {
+      onClick: async () => {
         if (!data) {
           message.warning('Data detail belum tersedia untuk diekspor')
           return
         }
         try {
-          exportLaporanAgunanDetailPdf(data)
+          await exportLaporanAgunanDetailPdf(data)
           message.success('PDF detail agunan berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
