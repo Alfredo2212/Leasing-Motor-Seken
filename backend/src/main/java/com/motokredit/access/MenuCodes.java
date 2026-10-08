@@ -16,6 +16,7 @@ public final class MenuCodes {
   public static final String SETTING_HAK = "SETTING_HAK";
   public static final String SETTING_LIMIT_USER = "SETTING_LIMIT_USER";
   public static final String SETTING_PENOMORAN = "SETTING_PENOMORAN";
+  public static final String SETTING_SISTEM = "SETTING_SISTEM";
 
   public static final String MASTER_OPERASIONAL = "MASTER_OPERASIONAL";
   public static final String MASTER_PEMBUKUAN = "MASTER_PEMBUKUAN";
@@ -116,6 +117,7 @@ public final class MenuCodes {
       SETTING_HAK,
       SETTING_LIMIT_USER,
       SETTING_PENOMORAN,
+      SETTING_SISTEM,
       MASTER_OPERASIONAL,
       MASTER_PEMBUKUAN,
       MASTER_TRANSAKSI,

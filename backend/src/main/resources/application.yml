@@ -29,7 +29,7 @@ spring:
     locations: classpath:db/migration
   servlet:
     multipart:
-      max-file-size: 2MB
+      max-file-size: 5MB
       max-request-size: 10MB
 
 management:
@@ -41,7 +41,7 @@ management:
     health:
       show-details: never
 
-# Path upload lokal (lihat .env.example) — pisah nasabah vs agunan vs avatar vs audit
+# Path upload lokal (lihat .env.example) — pisah nasabah vs agunan vs avatar vs company vs audit
 # Audit log memakai tanggal lokal JVM (hibernate.jdbc.time_zone = Asia/Jakarta).
 # Log Backend (logback-spring.xml) juga membaca FILE_STORAGE_PATH_AUDIT langsung dari env
 # (default ./data/audit) karena Logback start sebelum Spring resolve property ini.
@@ -49,4 +49,5 @@ app:
   file-storage-path-nasabah: ${FILE_STORAGE_PATH_NASABAH:./data/uploads/nasabah}
   file-storage-path-agunan: ${FILE_STORAGE_PATH_AGUNAN:./data/uploads/agunan}
   file-storage-path-avatar: ${FILE_STORAGE_PATH_AVATAR:./data/uploads/avatar}
+  file-storage-path-company: ${FILE_STORAGE_PATH_COMPANY:./data/uploads/company}
   file-storage-path-audit: ${FILE_STORAGE_PATH_AUDIT:./data/audit}

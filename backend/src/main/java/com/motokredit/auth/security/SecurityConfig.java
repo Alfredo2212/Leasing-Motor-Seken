@@ -44,7 +44,13 @@ public class SecurityConfig {
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
         .securityContext(context -> context.securityContextRepository(securityContextRepository()))
         .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/actuator/health", "/api/auth/login", "/api/auth/logout").permitAll()
+            .requestMatchers(
+                "/actuator/health",
+                "/api/auth/login",
+                "/api/auth/logout",
+                "/api/public/branding",
+                "/api/public/branding/**")
+            .permitAll()
             .anyRequest().authenticated())
         .exceptionHandling(ex -> ex
             .authenticationEntryPoint((request, response, authException) -> {

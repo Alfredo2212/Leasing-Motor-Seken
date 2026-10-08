@@ -8,6 +8,8 @@ public final class ImageMediaTypes {
 
   private ImageMediaTypes() {}
 
+  private static final MediaType IMAGE_WEBP = MediaType.parseMediaType("image/webp");
+
   public static MediaType fromPathOrFilename(String pathOrFilename) {
     if (pathOrFilename == null || pathOrFilename.isBlank()) {
       return MediaType.IMAGE_JPEG;
@@ -15,6 +17,9 @@ public final class ImageMediaTypes {
     String lower = pathOrFilename.toLowerCase(Locale.ROOT);
     if (lower.endsWith(".png")) {
       return MediaType.IMAGE_PNG;
+    }
+    if (lower.endsWith(".webp")) {
+      return IMAGE_WEBP;
     }
     return MediaType.IMAGE_JPEG;
   }

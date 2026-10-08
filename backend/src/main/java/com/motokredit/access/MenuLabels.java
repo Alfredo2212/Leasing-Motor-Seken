@@ -12,6 +12,7 @@ public final class MenuLabels {
           Map.entry(MenuCodes.SETTING_HAK, "Setting / Hak Otorisasi"),
           Map.entry(MenuCodes.SETTING_LIMIT_USER, "Setting / Limit Transaksi"),
           Map.entry(MenuCodes.SETTING_PENOMORAN, "Setting / Penomoran"),
+          Map.entry(MenuCodes.SETTING_SISTEM, "Setting / Pengaturan Sistem"),
           Map.entry(MenuCodes.MASTER_OPERASIONAL, "Master / Master Operasional"),
           Map.entry(MenuCodes.MASTER_PEMBUKUAN, "Master / Master Pembukuan"),
           Map.entry(MenuCodes.MASTER_TRANSAKSI, "Master / Master Transaksi"),
