@@ -4,6 +4,7 @@ export type LaporanBddListItem = {
   id: number
   tanggalSet: string
   keterangan: string | null
+  /** Nilai Pengadaan (label UI). */
   nominal: number
   jangkaWaktuBulan: number
   modeAmor: string
@@ -23,10 +24,17 @@ export type LaporanBddListItem = {
   coaPair2KreditId: number | null
   coaPair2KreditKode: string | null
   coaPair2KreditNama: string | null
+  /** Status as-of posisi. */
   status: string
   bulanKe: number
+  /** Akumulasi as-of posisi (label UI). */
   sudahDiamor: number
+  /** Sisa Nilai as-of posisi (label UI). */
   sisa: number
+  /** Nominal baris amor pertama (JTO awal). */
+  susut: number | null
+  /** Nominal baris amor terakhir (rounding tail; Σ jadwal = nominal). */
+  susutAkhir: number | null
   userId: number | null
   userUsername: string | null
   userNama: string | null
@@ -34,15 +42,14 @@ export type LaporanBddListItem = {
 
 export type LaporanBddListResponse = {
   tanggalSistem: string
-  from: string
-  to: string
+  posisi: string
   items: LaporanBddListItem[]
 }
 
 export type LaporanBddListParams = {
-  from?: string
-  to?: string
-  /** Default FE: AKTIF. Blank = semua (BE). */
+  /** Posisi tanggal (tanggal_set <= posisi). Default BE = tanggal sistem. */
+  posisi?: string
+  /** AKTIF | SELESAI. Blank/omit = semua. Default FE: AKTIF. */
   status?: string
   userId?: number
   q?: string
@@ -92,8 +99,7 @@ export async function listLaporanBdd(
   params: LaporanBddListParams = {},
 ): Promise<LaporanBddListResponse> {
   const qs = new URLSearchParams()
-  if (params.from) qs.set('from', params.from)
-  if (params.to) qs.set('to', params.to)
+  if (params.posisi) qs.set('posisi', params.posisi)
   if (params.status?.trim()) qs.set('status', params.status.trim())
   if (params.userId != null) qs.set('userId', String(params.userId))
   if (params.q?.trim()) qs.set('q', params.q.trim())
