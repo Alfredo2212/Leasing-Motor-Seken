@@ -65,7 +65,7 @@ public class LoanContractController {
    * Picker kredit (Agunan + teller transaksi). Authenticated only — no menu ACL (Phase 1 Option A).
    *
    * <p>{@code activeOnly=false} (default): semua status (Agunan). {@code activeOnly=true}: ACTIVE
-   * saja, norek wajib, max 30 (teller).
+   * saja, norek wajib (teller; tanpa batas jumlah hasil).
    */
   @GetMapping("/lookup")
   public ResponseEntity<List<LoanContractListItemResponse>> lookup(
