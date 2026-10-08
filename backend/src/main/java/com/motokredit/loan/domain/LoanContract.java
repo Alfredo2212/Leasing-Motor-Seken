@@ -77,6 +77,13 @@ public class LoanContract {
   @Column(name = "kol_saat_ini")
   private Short kolSaatIni;
 
+  /**
+   * KOL CIF — MAX(kol_saat_ini) antar kontrak ACTIVE dengan debtor_id yang sama.
+   * Di-update tiap EOD setelah KOL rekening; dipakai keputusan operasional/laporan.
+   */
+  @Column(name = "kol_cif")
+  private Short kolCif;
+
   /** Saldo pencadangan yang sudah dibukukan — update tiap jurnal PPKA. */
   @Column(name = "saldo_ppka_tercatat", precision = 18, scale = 2)
   private BigDecimal saldoPpkaTercatat;
@@ -241,6 +248,14 @@ public class LoanContract {
 
   public void setKolSaatIni(Short kolSaatIni) {
     this.kolSaatIni = kolSaatIni;
+  }
+
+  public Short getKolCif() {
+    return kolCif;
+  }
+
+  public void setKolCif(Short kolCif) {
+    this.kolCif = kolCif;
   }
 
   public BigDecimal getSaldoPpkaTercatat() {

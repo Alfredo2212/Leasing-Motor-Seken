@@ -34,6 +34,10 @@ public class ContractEodSnapshot {
   @Column(name = "kol_saat_itu")
   private Short kolSaatItu;
 
+  /** KOL CIF pada saat snapshot EOD (denormalisasi dari loan_contracts.kol_cif). */
+  @Column(name = "kol_cif_saat_itu")
+  private Short kolCifSaatItu;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -79,6 +83,14 @@ public class ContractEodSnapshot {
 
   public void setKolSaatItu(Short kolSaatItu) {
     this.kolSaatItu = kolSaatItu;
+  }
+
+  public Short getKolCifSaatItu() {
+    return kolCifSaatItu;
+  }
+
+  public void setKolCifSaatItu(Short kolCifSaatItu) {
+    this.kolCifSaatItu = kolCifSaatItu;
   }
 
   public Instant getCreatedAt() {
