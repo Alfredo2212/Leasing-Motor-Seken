@@ -71,20 +71,18 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
 
 function consoleFilename(
   jenis: InventarisJenis | string,
-  from: string,
-  to: string,
+  posisi: string,
   ext: 'xlsx' | 'pdf',
 ): string {
   const j = jenisFilenameSlug(jenis)
-  const f = safeFilenamePart(from, 'from')
-  const t = safeFilenamePart(to, 'to')
-  return `laporan-inventaris-${j}-${f}_${t}.${ext}`
+  const p = safeFilenamePart(posisi, 'posisi')
+  return `laporan-inventaris-${j}-${p}.${ext}`
 }
 
 export type InventarisExportMeta = {
   tanggalSistem: string
-  from: string
-  to: string
+  /** Posisi tanggal (as-of). */
+  posisi: string
   jenis: InventarisJenis | string
   statusLabel?: string | null
   userLabel?: string | null
@@ -96,7 +94,9 @@ const HEADERS = [
   'No Inventaris',
   'Tanggal Set',
   'Keterangan',
-  'Nominal',
+  'Nilai Pengadaan',
+  'Susut',
+  'Susut Akhir',
   'Tenor (bulan)',
   'Mode Amor',
   'Amor Mulai',
@@ -108,15 +108,15 @@ const HEADERS = [
   'Pair 2 Kredit',
   'Status',
   'Progress',
-  'Sudah Diamor',
-  'Sisa',
+  'Akumulasi',
+  'Sisa Nilai',
   'User',
 ] as const
 
 function filterLines(meta: InventarisExportMeta): string[] {
   const lines = [
     `Tanggal sistem: ${formatDate(meta.tanggalSistem)}`,
-    `Periode tanggal set: ${formatDate(meta.from)} – ${formatDate(meta.to)}`,
+    `Posisi tanggal: ${formatDate(meta.posisi)}`,
     `Jenis: ${jenisLabel(meta.jenis)}`,
   ]
   const status = meta.statusLabel?.trim()
@@ -137,6 +137,8 @@ function excelBodyRow(r: LaporanInventarisListItem, index: number): (string | nu
     formatDate(r.tanggalSet) === '—' ? '' : formatDate(r.tanggalSet),
     r.keterangan ?? '',
     formatRpPlain(r.nominal),
+    formatRpPlain(r.susut),
+    formatRpPlain(r.susutAkhir),
     r.jangkaWaktuBulan ?? '',
     'Flat',
     amorMulai,
@@ -169,6 +171,8 @@ function pdfBodyRow(r: LaporanInventarisListItem, index: number): string[] {
     formatDate(r.tanggalSet),
     r.keterangan?.trim() || '—',
     formatRp(r.nominal),
+    formatRp(r.susut),
+    formatRp(r.susutAkhir),
     String(r.jangkaWaktuBulan ?? '—'),
     'Flat',
     r.amorMulaiLabel?.trim() || r.amorMulai || '—',
@@ -204,7 +208,7 @@ export function exportLaporanInventarisExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Inventaris')
-  XLSX.writeFile(book, filename ?? consoleFilename(meta.jenis, meta.from, meta.to, 'xlsx'))
+  XLSX.writeFile(book, filename ?? consoleFilename(meta.jenis, meta.posisi, 'xlsx'))
 }
 
 export function exportLaporanInventarisPdf(
@@ -233,22 +237,25 @@ export function exportLaporanInventarisPdf(
   }
   doc.setTextColor(0)
 
+  // Kolom indeks (0-based) setelah Susut/Susut Akhir ditambah.
   autoTable(doc, {
     startY: y + 6,
     head: [[...HEADERS]],
     body: list.map((r, i) => pdfBodyRow(r, i)),
-    styles: { fontSize: 5.5, cellPadding: 2, overflow: 'linebreak' },
-    headStyles: { fillColor: [25, 103, 210], textColor: 255, fontSize: 5.5 },
+    styles: { fontSize: 5, cellPadding: 1.5, overflow: 'linebreak' },
+    headStyles: { fillColor: [25, 103, 210], textColor: 255, fontSize: 5 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
     columnStyles: {
-      0: { halign: 'center', cellWidth: 22 },
-      4: { halign: 'right' },
-      5: { halign: 'center' },
-      6: { halign: 'center' },
-      14: { halign: 'center' },
-      15: { halign: 'center' },
-      16: { halign: 'right' },
-      17: { halign: 'right' },
+      0: { halign: 'center', cellWidth: 18 },
+      4: { halign: 'right' }, // Nilai Pengadaan
+      5: { halign: 'right' }, // Susut
+      6: { halign: 'right' }, // Susut Akhir
+      7: { halign: 'center' }, // Tenor
+      8: { halign: 'center' }, // Mode Amor
+      16: { halign: 'center' }, // Status
+      17: { halign: 'center' }, // Progress
+      18: { halign: 'right' }, // Akumulasi
+      19: { halign: 'right' }, // Sisa Nilai
     },
   })
 
@@ -261,5 +268,5 @@ export function exportLaporanInventarisPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(meta.jenis, meta.from, meta.to, 'pdf'))
+  doc.save(filename ?? consoleFilename(meta.jenis, meta.posisi, 'pdf'))
 }

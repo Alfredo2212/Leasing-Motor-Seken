@@ -333,11 +333,9 @@ export function LaporanInventarisPage() {
     const posisiIso =
       v.posisi?.format('YYYY-MM-DD') ?? posisiAktif ?? tanggalSistem ?? ''
     const userOpt = userOptions.find((o) => o.value === v.userId)
-    // Phase 4 akan ganti meta ke posisi tunggal; shim from=to=posisi agar export lama tetap jalan.
     return {
       tanggalSistem: tanggalSistem ?? '',
-      from: posisiIso,
-      to: posisiIso,
+      posisi: posisiIso,
       jenis,
       statusLabel: statusFilterLabel(v.status),
       userLabel: userOpt?.label ?? null,
