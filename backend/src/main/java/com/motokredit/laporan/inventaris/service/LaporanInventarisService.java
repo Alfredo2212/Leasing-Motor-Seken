@@ -8,7 +8,6 @@ import com.motokredit.laporan.inventaris.web.dto.LaporanInventarisJadwalResponse
 import com.motokredit.laporan.inventaris.web.dto.LaporanInventarisListItemResponse;
 import com.motokredit.laporan.inventaris.web.dto.LaporanInventarisListResponse;
 import com.motokredit.laporan.inventaris.web.dto.LaporanInventarisListRow;
-import com.motokredit.laporan.inventaris.web.dto.LaporanInventarisProgressRow;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.pembukuan.amor.AmorLineStatuses;
@@ -22,13 +21,13 @@ import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisAmorLineRepos
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -41,7 +40,8 @@ public class LaporanInventarisService {
       Set.of(
           TransaksiAmorStatuses.MENUNGGU_OTOR,
           TransaksiAmorStatuses.AKTIF,
-          TransaksiAmorStatuses.DITOLAK);
+          TransaksiAmorStatuses.DITOLAK,
+          TransaksiAmorStatuses.SELESAI);
 
   private final LaporanInventarisRepository laporanRepository;
   private final TransaksiInventarisRepository inventarisRepository;
@@ -63,42 +63,58 @@ public class LaporanInventarisService {
   }
 
   /**
-   * Layer 1: daftar dokumen Inventaris per jenis. Default {@code from}/{@code to} = tanggal
-   * sistem. Status blank = semua; default AKTIF ditangani FE.
+   * Layer 1: daftar dokumen Inventaris per jenis. Filter {@code tanggal_set <= posisi}. Default
+   * posisi = tanggal sistem. Status blank = semua; filter membandingkan status as-of.
+   *
+   * @param posisi posisi tanggal (prioritas)
+   * @param deprecatedTo bridge FE lama: dipakai sebagai posisi jika {@code posisi} null
    */
   @Transactional(readOnly = true)
   public LaporanInventarisListResponse list(
-      LocalDate from, LocalDate to, String jenisRaw, String statusRaw, Long userId, String q) {
+      LocalDate posisi,
+      LocalDate deprecatedTo,
+      String jenisRaw,
+      String statusRaw,
+      Long userId,
+      String q) {
     InventarisJenis jenis = InventarisJenis.fromCode(jenisRaw);
     LocalDate tanggalSistem = systemDateService.current();
-    LocalDate rangeFrom = from != null ? from : tanggalSistem;
-    LocalDate rangeTo = to != null ? to : tanggalSistem;
-    if (rangeFrom.isAfter(rangeTo)) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Tanggal dari tidak boleh setelah tanggal sampai.");
-    }
+    LocalDate posisiEfektif = posisi != null ? posisi : (deprecatedTo != null ? deprecatedTo : tanggalSistem);
 
-    String status = normalizeStatusFilter(statusRaw);
+    String statusFilter = normalizeStatusFilter(statusRaw);
     String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
     boolean qBlank = needle.isEmpty();
     String like = qBlank ? "%" : "%" + needle + "%";
 
     List<LaporanInventarisListRow> rows =
-        laporanRepository.findList(
-            rangeFrom, rangeTo, jenis.name(), status, userId, qBlank, like);
+        laporanRepository.findList(posisiEfektif, jenis.name(), userId, qBlank, like);
 
-    Map<Long, LaporanInventarisProgressRow> progressById = loadProgress(rows);
+    Map<Long, List<TransaksiInventarisAmorLine>> linesById = loadAmorLines(rows);
     Map<Long, ChartOfAccount> coaById = loadCoaMap(rows);
 
-    List<LaporanInventarisListItemResponse> items =
-        rows.stream().map(row -> toListItem(row, progressById.get(row.id()), coaById)).toList();
+    List<LaporanInventarisListItemResponse> items = new ArrayList<>();
+    for (LaporanInventarisListRow row : rows) {
+      AsOfProgress asOf =
+          AsOfProgress.compute(
+              row.status(),
+              row.tanggalPenyelesaian(),
+              row.nominal(),
+              linesById.getOrDefault(row.id(), List.of()),
+              posisiEfektif,
+              tanggalSistem);
+      if (statusFilter != null && !statusFilter.equals(asOf.statusAsOf())) {
+        continue;
+      }
+      items.add(toListItem(row, asOf, coaById));
+    }
 
     return new LaporanInventarisListResponse(
-        tanggalSistem, rangeFrom, rangeTo, jenis.name(), items);
+        tanggalSistem, posisiEfektif, jenis.name(), items);
   }
 
   /**
-   * Jadwal amor tersimpan (urutan no_bulan). 404 jika dokumen tidak ada.
+   * Jadwal amor tersimpan (urutan no_bulan). 404 jika dokumen tidak ada. Ringkasan progress di
+   * sini tetap dari baris POSTED tersimpan (bukan simulasi as-of).
    */
   @Transactional(readOnly = true)
   public LaporanInventarisJadwalResponse jadwal(Long id) {
@@ -176,14 +192,7 @@ public class LaporanInventarisService {
   }
 
   private LaporanInventarisListItemResponse toListItem(
-      LaporanInventarisListRow row,
-      LaporanInventarisProgressRow progress,
-      Map<Long, ChartOfAccount> coaById) {
-    Progress p =
-        progress == null
-            ? Progress.empty(row.nominal())
-            : Progress.fromAggregate(row.nominal(), progress);
-
+      LaporanInventarisListRow row, AsOfProgress asOf, Map<Long, ChartOfAccount> coaById) {
     CoaSnapshot p1d = coaSnapshot(row.coaPair1DebetId(), coaById);
     CoaSnapshot p1k = coaSnapshot(row.coaPair1KreditId(), coaById);
     CoaSnapshot p2d = coaSnapshot(row.coaPair2DebetId(), coaById);
@@ -200,8 +209,8 @@ public class LaporanInventarisService {
         AmorFlatTransaksiSupport.MODE_AMOR_FLAT,
         row.amorMulai(),
         amorMulaiLabel(row.amorMulai()),
-        p.jtoAwal(),
-        p.jtoAkhir(),
+        asOf.jtoAwal(),
+        asOf.jtoAkhir(),
         p1d.id(),
         p1d.kode(),
         p1d.nama(),
@@ -214,25 +223,29 @@ public class LaporanInventarisService {
         p2k.id(),
         p2k.kode(),
         p2k.nama(),
-        row.status(),
-        p.bulanKe(),
-        p.sudahDiamor(),
-        p.sisa(),
+        asOf.statusAsOf(),
+        asOf.bulanKe(),
+        asOf.sudahDiamor(),
+        asOf.sisa(),
+        asOf.susut(),
+        asOf.susutAkhir(),
         row.userId(),
         row.userUsername(),
         row.userNama());
   }
 
-  private Map<Long, LaporanInventarisProgressRow> loadProgress(
+  private Map<Long, List<TransaksiInventarisAmorLine>> loadAmorLines(
       List<LaporanInventarisListRow> rows) {
     if (rows.isEmpty()) {
       return Map.of();
     }
     List<Long> ids = rows.stream().map(LaporanInventarisListRow::id).toList();
-    return laporanRepository.findProgressByInventarisIds(ids).stream()
-        .collect(
-            Collectors.toMap(
-                LaporanInventarisProgressRow::transaksiInventarisId, Function.identity()));
+    Map<Long, List<TransaksiInventarisAmorLine>> byId = new HashMap<>();
+    for (TransaksiInventarisAmorLine line :
+        amorLineRepository.findByTransaksiInventarisIdInOrderByNoBulanAsc(ids)) {
+      byId.computeIfAbsent(line.getTransaksiInventarisId(), k -> new ArrayList<>()).add(line);
+    }
+    return byId;
   }
 
   private Map<Long, ChartOfAccount> loadCoaMap(List<LaporanInventarisListRow> rows) {
@@ -277,7 +290,7 @@ public class LaporanInventarisService {
     if (!STATUS_FILTER.contains(status)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "Status tidak valid. Pilih MENUNGGU_OTOR, AKTIF, DITOLAK, atau kosongkan untuk semua.");
+          "Status tidak valid. Pilih MENUNGGU_OTOR, AKTIF, DITOLAK, SELESAI, atau kosongkan untuk semua.");
     }
     return status;
   }
@@ -293,8 +306,127 @@ public class LaporanInventarisService {
   }
 
   /**
-   * Progress dari baris amor tersimpan: bulanKe = count POSTED; sudahDiamor = sum POSTED;
-   * sisa = nominal − sudahDiamor.
+   * Status header as-of posisi: penyelesaian yang sudah terjadi pada/ sebelum posisi → SELESAI;
+   * header SELESAI dengan penyelesaian setelah posisi → masih AKTIF.
+   */
+  static String statusAsOf(String headerStatus, LocalDate tanggalPenyelesaian, LocalDate posisi) {
+    if (tanggalPenyelesaian != null) {
+      if (!tanggalPenyelesaian.isAfter(posisi)) {
+        return TransaksiAmorStatuses.SELESAI;
+      }
+      if (TransaksiAmorStatuses.SELESAI.equals(headerStatus)
+          || TransaksiAmorStatuses.AKTIF.equals(headerStatus)) {
+        return TransaksiAmorStatuses.AKTIF;
+      }
+    }
+    return headerStatus;
+  }
+
+  /**
+   * Progress list as-of posisi: susut/susutAkhir dari baris pertama/terakhir; akumulasi & sisa
+   * mengikuti aturan past/today vs future projection + penyelesaian as-of.
+   */
+  record AsOfProgress(
+      LocalDate jtoAwal,
+      LocalDate jtoAkhir,
+      int bulanKe,
+      BigDecimal sudahDiamor,
+      BigDecimal sisa,
+      BigDecimal susut,
+      BigDecimal susutAkhir,
+      String statusAsOf) {
+
+    static AsOfProgress empty(BigDecimal nominal, String statusAsOf) {
+      BigDecimal n = nominal != null ? nominal : BigDecimal.ZERO;
+      return new AsOfProgress(null, null, 0, BigDecimal.ZERO, n, null, null, statusAsOf);
+    }
+
+    static AsOfProgress compute(
+        String headerStatus,
+        LocalDate tanggalPenyelesaian,
+        BigDecimal nominal,
+        List<TransaksiInventarisAmorLine> lines,
+        LocalDate posisi,
+        LocalDate tanggalSistem) {
+      String asOfStatus =
+          LaporanInventarisService.statusAsOf(headerStatus, tanggalPenyelesaian, posisi);
+      BigDecimal n = nominal != null ? nominal : BigDecimal.ZERO;
+
+      if (lines == null || lines.isEmpty()) {
+        if (TransaksiAmorStatuses.SELESAI.equals(asOfStatus)) {
+          return new AsOfProgress(
+              null, null, 0, n, BigDecimal.ZERO, null, null, asOfStatus);
+        }
+        return empty(n, asOfStatus);
+      }
+
+      LocalDate jtoAwal = null;
+      LocalDate jtoAkhir = null;
+      BigDecimal susut = null;
+      BigDecimal susutAkhir = null;
+      int minNo = Integer.MAX_VALUE;
+      int maxNo = Integer.MIN_VALUE;
+
+      boolean futureProjection = posisi.isAfter(tanggalSistem);
+      int bulanKe = 0;
+      BigDecimal sudah = BigDecimal.ZERO;
+
+      for (TransaksiInventarisAmorLine line : lines) {
+        LocalDate jt = line.getTglJatuhTempo();
+        if (jt != null) {
+          if (jtoAwal == null || jt.isBefore(jtoAwal)) {
+            jtoAwal = jt;
+          }
+          if (jtoAkhir == null || jt.isAfter(jtoAkhir)) {
+            jtoAkhir = jt;
+          }
+        }
+
+        int no = line.getNoBulan();
+        if (no < minNo) {
+          minNo = no;
+          susut = line.getNominal();
+        }
+        if (no > maxNo) {
+          maxNo = no;
+          susutAkhir = line.getNominal();
+        }
+
+        if (AmorLineStatuses.CANCELLED.equals(line.getStatus())) {
+          continue;
+        }
+        if (jt == null || jt.isAfter(posisi)) {
+          continue;
+        }
+        boolean count;
+        if (futureProjection) {
+          count =
+              AmorLineStatuses.POSTED.equals(line.getStatus())
+                  || AmorLineStatuses.PENDING.equals(line.getStatus());
+        } else {
+          count = AmorLineStatuses.POSTED.equals(line.getStatus());
+        }
+        if (count) {
+          bulanKe++;
+          if (line.getNominal() != null) {
+            sudah = sudah.add(line.getNominal());
+          }
+        }
+      }
+
+      if (TransaksiAmorStatuses.SELESAI.equals(asOfStatus)) {
+        return new AsOfProgress(
+            jtoAwal, jtoAkhir, bulanKe, n, BigDecimal.ZERO, susut, susutAkhir, asOfStatus);
+      }
+
+      return new AsOfProgress(
+          jtoAwal, jtoAkhir, bulanKe, sudah, n.subtract(sudah), susut, susutAkhir, asOfStatus);
+    }
+  }
+
+  /**
+   * Progress dari baris amor tersimpan (jadwal modal): bulanKe = count POSTED; sudahDiamor = sum
+   * POSTED; sisa = nominal − sudahDiamor.
    */
   record Progress(
       LocalDate jtoAwal, LocalDate jtoAkhir, int bulanKe, BigDecimal sudahDiamor, BigDecimal sisa) {
@@ -302,18 +434,6 @@ public class LaporanInventarisService {
     static Progress empty(BigDecimal nominal) {
       BigDecimal n = nominal != null ? nominal : BigDecimal.ZERO;
       return new Progress(null, null, 0, BigDecimal.ZERO, n);
-    }
-
-    static Progress fromAggregate(BigDecimal nominal, LaporanInventarisProgressRow row) {
-      BigDecimal n = nominal != null ? nominal : BigDecimal.ZERO;
-      BigDecimal sudah =
-          row.sudahDiamor() != null ? row.sudahDiamor() : BigDecimal.ZERO;
-      return new Progress(
-          row.jtoAwal(),
-          row.jtoAkhir(),
-          (int) row.bulanKe(),
-          sudah,
-          n.subtract(sudah));
     }
 
     /** Digunakan juga oleh unit test — baca status/nominal tersimpan, tidak recompute jadwal. */

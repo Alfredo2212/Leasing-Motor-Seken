@@ -3,16 +3,21 @@ package com.motokredit.laporan.inventaris.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.motokredit.laporan.inventaris.service.LaporanInventarisService.AsOfProgress;
 import com.motokredit.laporan.inventaris.service.LaporanInventarisService.Progress;
 import com.motokredit.pembukuan.amor.AmorLineStatuses;
+import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
 import com.motokredit.pembukuan.inventaris.domain.TransaksiInventarisAmorLine;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Progress list/jadwal: bulanKe & sudahDiamor dari baris POSTED tersimpan (bukan recompute). */
+/** Progress list as-of + jadwal: POSTED / proyeksi future / penyelesaian point-in-time. */
 class LaporanInventarisProgressTest {
+
+  private static final LocalDate SISTEM = LocalDate.of(2026, 10, 8);
+  private static final BigDecimal NOMINAL = new BigDecimal("1200001.00");
 
   @Test
   void fromStoredLines_countsOnlyPostedAndComputesSisa() {
@@ -49,11 +54,166 @@ class LaporanInventarisProgressTest {
   }
 
   @Test
+  void asOf_pastOrToday_countsOnlyPostedWithJtoLePosisi() {
+    List<TransaksiInventarisAmorLine> lines = sampleSchedule();
+
+    AsOfProgress p =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.AKTIF,
+            null,
+            NOMINAL,
+            lines,
+            LocalDate.of(2026, 2, 28),
+            SISTEM);
+
+    assertEquals(TransaksiAmorStatuses.AKTIF, p.statusAsOf());
+    assertEquals(2, p.bulanKe());
+    assertEquals(0, new BigDecimal("800000.00").compareTo(p.sudahDiamor()));
+    assertEquals(0, new BigDecimal("400001.00").compareTo(p.sisa()));
+    assertEquals(0, new BigDecimal("400000.00").compareTo(p.susut()));
+    assertEquals(0, new BigDecimal("400001.00").compareTo(p.susutAkhir()));
+    // PENDING bulan-3 belum dihitung meski JTO <= posisi jika posisi <= sistem? JTO Mar > Feb
+    // — hanya 2 POSTED.
+  }
+
+  @Test
+  void asOf_past_ignoresPendingEvenIfJtoLePosisi() {
+    List<TransaksiInventarisAmorLine> lines =
+        List.of(
+            line(1, LocalDate.of(2026, 1, 31), "400000.00", AmorLineStatuses.POSTED),
+            line(2, LocalDate.of(2026, 2, 28), "400000.00", AmorLineStatuses.PENDING),
+            line(3, LocalDate.of(2026, 3, 31), "400001.00", AmorLineStatuses.PENDING));
+
+    AsOfProgress p =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.AKTIF,
+            null,
+            NOMINAL,
+            lines,
+            LocalDate.of(2026, 10, 8),
+            SISTEM);
+
+    assertEquals(1, p.bulanKe());
+    assertEquals(0, new BigDecimal("400000.00").compareTo(p.sudahDiamor()));
+  }
+
+  @Test
+  void asOf_futureProjection_treatsPendingAsPosted() {
+    // posisi > tanggal sistem → PENDING dengan JTO <= posisi dihitung seperti POSTED
+    List<TransaksiInventarisAmorLine> lines = sampleSchedule();
+
+    AsOfProgress p =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.AKTIF,
+            null,
+            NOMINAL,
+            lines,
+            LocalDate.of(2026, 12, 31),
+            SISTEM);
+
+    assertEquals(3, p.bulanKe());
+    assertEquals(0, NOMINAL.compareTo(p.sudahDiamor()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(p.sisa()));
+  }
+
+  @Test
+  void asOf_cancelledNeverCounts() {
+    List<TransaksiInventarisAmorLine> lines =
+        List.of(
+            line(1, LocalDate.of(2026, 1, 31), "400000.00", AmorLineStatuses.POSTED),
+            line(2, LocalDate.of(2026, 2, 28), "400000.00", AmorLineStatuses.CANCELLED),
+            line(3, LocalDate.of(2026, 3, 31), "400001.00", AmorLineStatuses.CANCELLED));
+
+    AsOfProgress future =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.SELESAI,
+            LocalDate.of(2026, 2, 15),
+            NOMINAL,
+            lines,
+            LocalDate.of(2026, 12, 31),
+            SISTEM);
+
+    // SELESAI as-of → akumulasi = nominal, sisa 0; CANCELLED tidak menambah bulanKe
+    assertEquals(TransaksiAmorStatuses.SELESAI, future.statusAsOf());
+    assertEquals(1, future.bulanKe());
+    assertEquals(0, NOMINAL.compareTo(future.sudahDiamor()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(future.sisa()));
+  }
+
+  @Test
+  void asOf_selesaiWhenPenyelesaianLePosisi_forcesFullAkumulasi() {
+    List<TransaksiInventarisAmorLine> lines =
+        List.of(
+            line(1, LocalDate.of(2026, 1, 31), "400000.00", AmorLineStatuses.POSTED),
+            line(2, LocalDate.of(2026, 2, 28), "400000.00", AmorLineStatuses.CANCELLED),
+            line(3, LocalDate.of(2026, 3, 31), "400001.00", AmorLineStatuses.CANCELLED));
+
+    AsOfProgress p =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.SELESAI,
+            LocalDate.of(2026, 2, 10),
+            NOMINAL,
+            lines,
+            LocalDate.of(2026, 10, 8),
+            SISTEM);
+
+    assertEquals(TransaksiAmorStatuses.SELESAI, p.statusAsOf());
+    assertEquals(0, NOMINAL.compareTo(p.sudahDiamor()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(p.sisa()));
+  }
+
+  @Test
+  void asOf_backdateBeforePenyelesaian_treatsAsAktifFromAmorLines() {
+    List<TransaksiInventarisAmorLine> lines =
+        List.of(
+            line(1, LocalDate.of(2026, 1, 31), "400000.00", AmorLineStatuses.POSTED),
+            line(2, LocalDate.of(2026, 2, 28), "400000.00", AmorLineStatuses.CANCELLED),
+            line(3, LocalDate.of(2026, 3, 31), "400001.00", AmorLineStatuses.CANCELLED));
+
+    AsOfProgress p =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.SELESAI,
+            LocalDate.of(2026, 2, 15),
+            NOMINAL,
+            lines,
+            LocalDate.of(2026, 2, 10),
+            SISTEM);
+
+    assertEquals(TransaksiAmorStatuses.AKTIF, p.statusAsOf());
+    assertEquals(1, p.bulanKe());
+    assertEquals(0, new BigDecimal("400000.00").compareTo(p.sudahDiamor()));
+    assertEquals(0, new BigDecimal("800001.00").compareTo(p.sisa()));
+  }
+
+  @Test
+  void statusAsOf_helpers() {
+    assertEquals(
+        TransaksiAmorStatuses.SELESAI,
+        LaporanInventarisService.statusAsOf(
+            TransaksiAmorStatuses.SELESAI, LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 1)));
+    assertEquals(
+        TransaksiAmorStatuses.AKTIF,
+        LaporanInventarisService.statusAsOf(
+            TransaksiAmorStatuses.SELESAI, LocalDate.of(2026, 5, 2), LocalDate.of(2026, 5, 1)));
+    assertEquals(
+        TransaksiAmorStatuses.MENUNGGU_OTOR,
+        LaporanInventarisService.statusAsOf(
+            TransaksiAmorStatuses.MENUNGGU_OTOR, null, LocalDate.of(2026, 5, 1)));
+  }
+
+  @Test
   void amorMulaiLabel_indonesian() {
     assertEquals("Akhir bulan ini", LaporanInventarisService.amorMulaiLabel("AKHIR_BULAN_INI"));
     assertEquals(
         "Akhir bulan berikutnya",
         LaporanInventarisService.amorMulaiLabel("AKHIR_BULAN_BERIKUTNYA"));
+  }
+
+  private static List<TransaksiInventarisAmorLine> sampleSchedule() {
+    return List.of(
+        line(1, LocalDate.of(2026, 1, 31), "400000.00", AmorLineStatuses.POSTED),
+        line(2, LocalDate.of(2026, 2, 28), "400000.00", AmorLineStatuses.POSTED),
+        line(3, LocalDate.of(2026, 3, 31), "400001.00", AmorLineStatuses.PENDING));
   }
 
   private static TransaksiInventarisAmorLine line(

@@ -6,8 +6,9 @@ import java.time.LocalDate;
 /**
  * Satu baris Laporan Inventaris = satu dokumen ({@code transaksi_inventaris}).
  *
- * <p>Progress: {@code bulanKe} = jumlah baris amor POSTED; {@code sudahDiamor} = sum nominal
- * POSTED; {@code sisa} = nominal − sudahDiamor. Mode amor selalu Flat.
+ * <p>{@code nominal} = Nilai Pengadaan (label UI). {@code susut}/{@code susutAkhir} = nominal
+ * baris amor pertama/terakhir. Progress ({@code bulanKe}, {@code sudahDiamor}, {@code sisa},
+ * {@code status}) dihitung as-of posisi tanggal.
  */
 public record LaporanInventarisListItemResponse(
     Long id,
@@ -38,6 +39,8 @@ public record LaporanInventarisListItemResponse(
     int bulanKe,
     BigDecimal sudahDiamor,
     BigDecimal sisa,
+    BigDecimal susut,
+    BigDecimal susutAkhir,
     Long userId,
     String userUsername,
     String userNama) {}

@@ -30,23 +30,29 @@ public class LaporanInventarisController {
   }
 
   /**
-   * Layer 1: 1 baris = 1 dokumen Inventaris. Default {@code from}/{@code to} = tanggal sistem.
+   * Layer 1: 1 baris = 1 dokumen Inventaris. Filter tanggal = {@code posisi} (tanggal_set &le;
+   * posisi). Default posisi = tanggal sistem.
    *
-   * <p>Query: {@code from}, {@code to} (tanggal_set), {@code jenis} (BERWUJUD|TIDAK_BERWUJUD,
-   * wajib), {@code status} (opsional; blank = semua), {@code userId}, {@code q} (keterangan /
-   * nomor inventaris).
+   * <p>Query: {@code posisi} (opsional), {@code jenis} (BERWUJUD|TIDAK_BERWUJUD, wajib), {@code
+   * status} (opsional; blank = semua; filter as-of), {@code userId}, {@code q}.
+   *
+   * <p>Deprecated bridge (hingga FE Phase 3): jika {@code posisi} kosong dan {@code to} diisi,
+   * {@code posisi = to}. Query param {@code from} (jika masih dikirim) diabaikan.
    */
   @GetMapping
   public ResponseEntity<LaporanInventarisListResponse> list(
       @AuthenticationPrincipal AppUserDetails principal,
-      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+          LocalDate posisi,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
       @RequestParam String jenis,
       @RequestParam(required = false) String status,
       @RequestParam(required = false) Long userId,
       @RequestParam(required = false) String q) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_INVENTARIS);
-    return ResponseEntity.ok(laporanInventarisService.list(from, to, jenis, status, userId, q));
+    // Query param "from" (jika masih dikirim FE lama) diabaikan Spring secara default.
+    return ResponseEntity.ok(
+        laporanInventarisService.list(posisi, to, jenis, status, userId, q));
   }
 
   /**
