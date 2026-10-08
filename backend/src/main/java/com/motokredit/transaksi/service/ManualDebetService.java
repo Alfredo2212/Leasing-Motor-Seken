@@ -12,6 +12,7 @@ import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.AutoDebetService;
 import com.motokredit.eod.service.AutoDebetService.DebitOutcome;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.eod.service.TunggakDendaKolService;
 import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.InstallmentSchedule;
 import com.motokredit.loan.domain.InstallmentStatus;
@@ -61,6 +62,7 @@ public class ManualDebetService {
   private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
   private final JurnalService jurnalService;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
+  private final TunggakDendaKolService tunggakDendaKolService;
 
   public ManualDebetService(
       SystemDateService systemDateService,
@@ -73,7 +75,8 @@ public class ManualDebetService {
       AmortisasiBiayaService amortisasiBiayaService,
       KolektibilitasPpkaCoaRepository ppkaCoaRepository,
       JurnalService jurnalService,
-      JurnalKeteranganHelper jurnalKeteranganHelper) {
+      JurnalKeteranganHelper jurnalKeteranganHelper,
+      TunggakDendaKolService tunggakDendaKolService) {
     this.systemDateService = systemDateService;
     this.autoDebetService = autoDebetService;
     this.loanContractRepository = loanContractRepository;
@@ -85,6 +88,7 @@ public class ManualDebetService {
     this.ppkaCoaRepository = ppkaCoaRepository;
     this.jurnalService = jurnalService;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
+    this.tunggakDendaKolService = tunggakDendaKolService;
   }
 
   @Transactional
@@ -426,6 +430,7 @@ public class ManualDebetService {
         loan.getId(), businessDate, actingUserId);
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
+    tunggakDendaKolService.refreshKolCifAfterLeftActive(loan);
   }
 
   private static boolean allSchedulesPaid(List<InstallmentSchedule> rows) {

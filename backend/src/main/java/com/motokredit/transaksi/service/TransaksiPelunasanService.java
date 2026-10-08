@@ -16,6 +16,7 @@ import com.motokredit.eod.domain.AutoDebetAllocation;
 import com.motokredit.eod.repo.AutoDebetAllocationRepository;
 import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.eod.service.TunggakDendaKolService;
 import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.InstallmentSchedule;
 import com.motokredit.loan.domain.InstallmentStatus;
@@ -109,6 +110,7 @@ public class TransaksiPelunasanService {
   private final KolektibilitasRepository kolektibilitasRepository;
   private final AutoDebetAllocationRepository autoDebetAllocationRepository;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final TunggakDendaKolService tunggakDendaKolService;
 
   public TransaksiPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -133,7 +135,8 @@ public class TransaksiPelunasanService {
       KolektibilitasPpkaCoaRepository ppkaCoaRepository,
       KolektibilitasRepository kolektibilitasRepository,
       AutoDebetAllocationRepository autoDebetAllocationRepository,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      TunggakDendaKolService tunggakDendaKolService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -157,6 +160,7 @@ public class TransaksiPelunasanService {
     this.kolektibilitasRepository = kolektibilitasRepository;
     this.autoDebetAllocationRepository = autoDebetAllocationRepository;
     this.authorizedByResolver = authorizedByResolver;
+    this.tunggakDendaKolService = tunggakDendaKolService;
   }
 
   @Transactional(readOnly = true)
@@ -546,6 +550,8 @@ public class TransaksiPelunasanService {
         loan.getId(), pending.getTanggalSistem(), createdByUserId);
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
+    // KOL CIF: null-kan rekening lunas + sync sibling ACTIVE
+    tunggakDendaKolService.refreshKolCifAfterLeftActive(loan);
 
     // Pokok: reverse arah drop; bunga/denda/penalty: arah bayar/pelunasan apa adanya
     ProductCoaPair pokok = coaBundle.pokokBayar();

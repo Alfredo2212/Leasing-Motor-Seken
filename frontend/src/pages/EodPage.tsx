@@ -125,7 +125,7 @@ export function EodPage() {
             <Text strong>ditutup</Text> (wajib Start of Day di hari kerja). Hari libur beruntun
             ditutup otomatis sampai tanggal kerja berikutnya. Langkah tiap hari:{' '}
             <Text strong>auto debet</Text> → <Text strong>amortisasi</Text> →{' '}
-            <Text strong>tunggak / denda / KOL</Text> → <Text strong>PPKA</Text> →{' '}
+            <Text strong>tunggak / denda / KOL + KOL CIF</Text> → <Text strong>PPKA</Text> →{' '}
             <Text strong>snapshot</Text> → <Text strong>cek neraca</Text>.
           </>
         )}

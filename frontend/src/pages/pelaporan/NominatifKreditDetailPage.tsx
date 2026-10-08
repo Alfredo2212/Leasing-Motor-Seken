@@ -433,7 +433,7 @@ export function NominatifKreditDetailPage() {
                     <div className={styles.fieldValue}>{data.debtorNik ?? '—'}</div>
                   </div>
                   <div>
-                    <span className={styles.fieldLabel}>Status / KOL</span>
+                    <span className={styles.fieldLabel}>Status / KOL / KOL CIF</span>
                     <div className={styles.fieldValue}>
                       {labelStatus(data.status).text}
                       {data.kolSaatIni != null ? ` · KOL ${data.kolSaatIni}` : ''}

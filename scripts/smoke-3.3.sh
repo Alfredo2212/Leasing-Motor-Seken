@@ -98,7 +98,7 @@ else
   ko "Format nomor kontrak salah: $NOMOR"
 fi
 
-echo "[4] Detail kredit — KOL=1 + saldo PPKA"
+echo "[4] Detail kredit — KOL=1 + KOL CIF=1 + saldo PPKA"
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk33_detail.json -w "%{http_code}" \
   "$API_BASE/api/kredit/${LOAN_ID:-0}" >/dev/null || true
 # PPKA awal = round(12000000 * 1% / 100) = 120000 (JSON boleh 120000.00)
@@ -106,18 +106,19 @@ PPKA_OK="$(python3 - <<'PY'
 import json
 d=json.load(open('/tmp/mk33_detail.json'))
 kol=d.get('kolSaatIni')
+kol_cif=d.get('kolCif')
 ppka=d.get('saldoPpkaTercatat')
-ok = kol==1 and ppka is not None and abs(float(ppka)-120000)<0.001
+ok = kol==1 and kol_cif==1 and ppka is not None and abs(float(ppka)-120000)<0.001
 print('1' if ok else '0')
-print(f"kol={kol} ppka={ppka}")
+print(f"kol={kol} kolCif={kol_cif} ppka={ppka}")
 PY
 )"
 PPKA_FLAG="$(echo "$PPKA_OK" | head -1)"
 PPKA_INFO="$(echo "$PPKA_OK" | tail -1)"
 if [[ "$PPKA_FLAG" == "1" ]]; then
-  ok "KOL=1 + PPKA awal=120000"
+  ok "KOL=1 + KOL CIF=1 + PPKA awal=120000"
 else
-  ko "KOL/PPKA ($PPKA_INFO)"
+  ko "KOL/KOL CIF/PPKA ($PPKA_INFO)"
 fi
 
 echo "[5] Jadwal flat — 12 baris + JT clamp (31 Jan → 28 Feb)"

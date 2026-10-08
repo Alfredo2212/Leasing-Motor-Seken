@@ -27,11 +27,11 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk512_health.json;
   echo "Checklist manual (runtime skip):"
   echo "  [ ] GET /api/collection/kolek → 200 + tanggalSistem + items[]"
   echo "  [ ] Default: kontrak ACTIVE (satu baris per kontrak)"
-  echo "  [ ] Kolom: norek, kontrak, nama, KOL, max hari tunggak, sisa P/B, denda, saldo berjalan"
-  echo "  [ ] Filter opsional: kol (1–5), minHariTunggak (atas MAX hari tunggak)"
-  echo "  [ ] kol di luar 1–5 → 400; minHariTunggak < 0 → 400"
+  echo "  [ ] Kolom: norek, kontrak, nama, KOL, KOL CIF, max hari tunggak, sisa P/B, denda, saldo berjalan"
+  echo "  [ ] Filter opsional: kol (rekening 1–5), kolCif (1–5), minHariTunggak (atas MAX hari tunggak)"
+  echo "  [ ] kol/kolCif di luar 1–5 → 400; minHariTunggak < 0 → 400"
   echo "  [ ] FE /collection/kolek (menu Collection → Kolek); /stub/kolek redirect"
-  echo "  [ ] Sumber KOL = loan_contracts.kol_saat_ini; hari tunggak = MAX live jadwal"
+  echo "  [ ] Sumber KOL = kol_saat_ini; KOL CIF = kol_cif; NPL group by KOL CIF; hari tunggak = MAX live jadwal"
   echo
   echo "Hasil: $pass PASS / $fail FAIL (runtime skip)"
   exit 0

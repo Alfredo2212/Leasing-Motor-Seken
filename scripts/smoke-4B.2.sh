@@ -30,7 +30,7 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk4b2_health.json;
   echo "  [ ] EOD: promote BEFOREDUE→DUE bila tgl_jto ≤ D"
   echo "  [ ] Auto debet: hanya ACTIVE; skip jika saldo_titipan ≤ 0"
   echo "  [ ] Prioritas baris: OVERDUE dulu (JTO paling awal, lalu hari_tunggak terbanyak) → DUE/PARTIAL"
-  echo "  [ ] Urutan P/B/D dari master kolek (kol_saat_ini); partial → status PARTIAL; lunas → PAID"
+  echo "  [ ] Urutan P/B/D dari master kolek (KOL CIF / kol_cif); partial → status PARTIAL; lunas → PAID"
   echo "  [ ] Potong titipan + turun saldo_berjalan = potong pokok; audit di auto_debet_allocations"
   echo "  [ ] steps_summary mengandung AUTO_DEBET=OK; jurnal AUTO_DEBET_POKOK/BUNGA/DENDA live (COA Master Produk; tanpa backfill)"
   echo "  [ ] FE /pembukuan/eod: copy menyebut auto debet aktif"

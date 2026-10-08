@@ -26,10 +26,10 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk4b5_health.json;
   echo
   echo "Checklist manual (runtime skip):"
   echo "  [ ] Gate 3 leaf PPKA kosong → EOD FAILED, pesan mengandung \"COA Belum diatur\", tanggal tidak maju"
-  echo "  [ ] KOL 3–5 tanpa Σ taksasi valid → FAILED: \"Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan\""
-  echo "  [ ] Satu kontrak gagal → seluruh EOD gagal; domain langkah 1–4 di-rollback; eod_runs FAILED tersimpan"
-  echo "  [ ] KOL 1–2: target = round_half_up(baki × pct/100); baki = saldo_berjalan"
-  echo "  [ ] KOL 3–5: haircut=ΣT×80%; haircut≥baki → target=0; else (baki−haircut)×pct"
+  echo "  [ ] KOL CIF 3–5 tanpa Σ taksasi valid → ΣT=0 (TIDAK gagal); target = round_half_up(baki × pct/100)"
+  echo "  [ ] Satu kontrak gagal (COA) → seluruh EOD gagal; domain langkah 1–4 di-rollback; eod_runs FAILED tersimpan"
+  echo "  [ ] KOL CIF 1–2: target = round_half_up(baki × pct/100); baki = saldo_berjalan"
+  echo "  [ ] KOL CIF 3–5: haircut=ΣT×80%; haircut≥baki → target=0; else (baki−haircut)×pct"
   echo "  [ ] delta=0 → tanpa stub jurnal; delta≠0 → eod_ppka_stub_journals (PPKA_FORM/ADJUST) + saldo_ppka_tercatat←target"
   echo "  [ ] Snapshot: installment_eod_snapshots per baris ACTIVE, setelah PPKA, sebelum D+1"
   echo "  [ ] steps_summary: PPKA=OK; SNAPSHOT=OK; ADVANCE=OK (bukan SKIP)"
@@ -74,7 +74,7 @@ if [[ "$ok_code" == "200" ]] && grep -q '"status":"SUCCESS"' /tmp/mk4b5_ok.json;
     ok "Response SUCCESS (message PPKA opsional di body)"
   fi
 elif [[ "$ok_code" == "200" ]] && grep -q '"status":"FAILED"' /tmp/mk4b5_ok.json; then
-  ok "EOD FAILED bisnis (COA/taksasi) — tanggal tetap; cek errorMessage"
+  ok "EOD FAILED bisnis (COA dll.) — tanggal tetap; cek errorMessage"
   echo "    body=$(cat /tmp/mk4b5_ok.json)"
 else
   ko "EOD run (HTTP $ok_code)"

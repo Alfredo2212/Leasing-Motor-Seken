@@ -9,7 +9,7 @@
 #   - system_business_date = EOD_DATE + 1 hari, day_status = CLOSED
 #   - Belum ada SOD/transaksi/jurnal pada EOD_DATE+1
 #   - Tepat satu eod_runs SUCCESS untuk EOD_DATE
-#   - Snapshot EOD D-1 ada (untuk restore tunggak/denda/KOL)
+#   - Snapshot EOD D-1 ada (untuk restore tunggak/denda/KOL + KOL CIF)
 #
 # Usage:
 #   ./scripts/dev-rollback-eod-date.sh 2025-12-31           # dry-run / preflight

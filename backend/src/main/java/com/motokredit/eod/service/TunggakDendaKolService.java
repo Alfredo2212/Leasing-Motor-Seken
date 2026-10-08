@@ -195,6 +195,68 @@ public class TunggakDendaKolService {
     return dirty.size();
   }
 
+  /**
+   * Setelah kontrak keluar ACTIVE (mis. PAID_OFF): null-kan {@code kol_cif} kontrak itu, lalu
+   * sync sibling ACTIVE ke MAX({@code kol_saat_ini}) per debtor_id — agar keputusan operasional
+   * tidak memakai KOL CIF lama yang ikut rekening yang sudah lunas.
+   */
+  public void refreshKolCifAfterLeftActive(LoanContract left) {
+    if (left == null) {
+      return;
+    }
+    List<LoanContract> dirty = new ArrayList<>();
+    if (left.getKolCif() != null) {
+      left.setKolCif(null);
+      left.touchUpdatedAt();
+      dirty.add(left);
+    }
+
+    Long debtorId = left.getDebtorId();
+    if (debtorId == null) {
+      if (!dirty.isEmpty()) {
+        loanContractRepository.saveAll(dirty);
+      }
+      return;
+    }
+
+    List<LoanContract> siblings = loanContractRepository.findByDebtorIdOrderByIdAsc(debtorId);
+    List<LoanContract> activeSiblings = new ArrayList<>();
+    short maxKol = TunggakDendaKolEngine.KOL_DEFAULT;
+    boolean anyActive = false;
+    for (LoanContract sibling : siblings) {
+      if (sibling.getId() != null && sibling.getId().equals(left.getId())) {
+        continue;
+      }
+      if (!LoanContractStatus.ACTIVE.equals(sibling.getStatus())) {
+        if (sibling.getKolCif() != null) {
+          sibling.setKolCif(null);
+          sibling.touchUpdatedAt();
+          dirty.add(sibling);
+        }
+        continue;
+      }
+      activeSiblings.add(sibling);
+      short siblingKol =
+          sibling.getKolSaatIni() != null
+              ? sibling.getKolSaatIni()
+              : TunggakDendaKolEngine.KOL_DEFAULT;
+      if (!anyActive || siblingKol > maxKol) {
+        maxKol = siblingKol;
+        anyActive = true;
+      }
+    }
+    for (LoanContract sibling : activeSiblings) {
+      if (sibling.getKolCif() == null || sibling.getKolCif().shortValue() != maxKol) {
+        sibling.setKolCif(maxKol);
+        sibling.touchUpdatedAt();
+        dirty.add(sibling);
+      }
+    }
+    if (!dirty.isEmpty()) {
+      loanContractRepository.saveAll(dirty);
+    }
+  }
+
   /** Mode JTO global (untuk proyeksi as-of). */
   public String requireModeJto() {
     JtoSettings s =

@@ -28,8 +28,8 @@ if [[ "$health" != "200" ]] || ! grep -q '"status":"UP"' /tmp/mk511_health.json;
   echo "  [ ] GET /api/collection/jto → 200 + tanggalSistem + items[]"
   echo "  [ ] Default: hanya kontrak ACTIVE, tgl_jto ≤ tanggal sistem, status ≠ PAID"
   echo "  [ ] Tidak menampilkan BEFOREDUE jauh (masa depan)"
-  echo "  [ ] Filter opsional: tglFrom/tglTo, minHariTunggak, kol"
-  echo "  [ ] Kolom: norek, kontrak, nama, no angs, tgl JTO, hari tunggak, sisa P/B, denda, KOL"
+  echo "  [ ] Filter opsional: tglFrom/tglTo, minHariTunggak, kol (rekening), kolCif"
+  echo "  [ ] Kolom: norek, kontrak, nama, no angs, tgl JTO, hari tunggak, sisa P/B, denda, KOL, KOL CIF"
   echo "  [ ] FE /collection/jto (menu Collection → JTO); /stub/jto redirect"
   echo "  [ ] Sumber = live installment_schedules (bukan installment_eod_snapshots)"
   echo

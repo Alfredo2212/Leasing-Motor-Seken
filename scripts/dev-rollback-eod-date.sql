@@ -144,7 +144,7 @@ BEGIN
   IF v_d1_snap_i = 0 AND v_active_loans > 0 THEN
     RAISE EXCEPTION
       'Preflight gagal: tidak ada installment_eod_snapshots untuk D-1 (%). '
-      'Tanpa snapshot D-1, restore tunggak/denda/status/KOL tidak aman. Abort.',
+      'Tanpa snapshot D-1, restore tunggak/denda/status/KOL+KOL CIF tidak aman. Abort.',
       v_prev_date;
   END IF;
 
@@ -158,7 +158,8 @@ BEGIN
   IF v_missing_d1_c > 0 THEN
     RAISE WARNING
       'Peringatan: % kontrak ACTIVE tanpa contract_eod_snapshots D-1 (%) — '
-      'KOL kontrak akan di-restore best-effort dari installment snap D-1 (kol_saat_itu) bila ada.',
+      'KOL + KOL CIF kontrak akan di-restore best-effort dari installment snap D-1 '
+      '(kol_saat_itu / kol_cif_saat_itu) bila ada.',
       v_missing_d1_c, v_prev_date;
   END IF;
 
@@ -270,7 +271,7 @@ BEGIN
   RAISE NOTICE 'Amortisasi di-restore (% steps).', v_amort_cnt;
 
   -- ---------------------------------------------------------------------------
-  -- 3) TUNGGAK / DENDA / KOL — restore dari snapshot D-1
+  -- 3) TUNGGAK / DENDA / KOL + KOL CIF — restore dari snapshot D-1
   --    (state post-EOD D-1 ≈ pre-EOD D; termasuk undo promoteDue tanpa alokasi)
   -- ---------------------------------------------------------------------------
   UPDATE installment_schedules s
@@ -284,14 +285,16 @@ BEGIN
   WHERE sn.business_date = v_prev_date
     AND sn.installment_schedule_id = s.id;
 
-  -- KOL + baki dari contract snapshot D-1
+  -- KOL rekening + KOL CIF + baki dari contract snapshot D-1
+  -- COALESCE: snap legacy tanpa kol_cif_saat_itu tidak menimpa denormalisasi yang ada.
   UPDATE loan_contracts lc
-  SET kol_saat_ini = sn.kol_saat_itu,
+  SET kol_saat_ini = COALESCE(sn.kol_saat_itu, lc.kol_saat_ini),
+      kol_cif      = COALESCE(sn.kol_cif_saat_itu, lc.kol_cif),
       updated_at   = NOW()
   FROM contract_eod_snapshots sn
   WHERE sn.business_date = v_prev_date
     AND sn.loan_contract_id = lc.id
-    AND sn.kol_saat_itu IS NOT NULL;
+    AND (sn.kol_saat_itu IS NOT NULL OR sn.kol_cif_saat_itu IS NOT NULL);
 
   UPDATE contract_balances cb
   SET saldo_berjalan = sn.baki_debet,
@@ -300,16 +303,17 @@ BEGIN
   WHERE sn.business_date = v_prev_date
     AND sn.loan_contract_id = cb.loan_contract_id;
 
-  -- Best-effort KOL bila contract snap D-1 hilang tapi installment snap ada
+  -- Best-effort KOL + KOL CIF bila contract snap D-1 hilang tapi installment snap ada
   UPDATE loan_contracts lc
-  SET kol_saat_ini = sub.kol_saat_itu,
+  SET kol_saat_ini = COALESCE(sub.kol_saat_itu, lc.kol_saat_ini),
+      kol_cif      = COALESCE(sub.kol_cif_saat_itu, lc.kol_cif),
       updated_at   = NOW()
   FROM (
     SELECT DISTINCT ON (loan_contract_id)
-      loan_contract_id, kol_saat_itu
+      loan_contract_id, kol_saat_itu, kol_cif_saat_itu
     FROM installment_eod_snapshots
     WHERE business_date = v_prev_date
-      AND kol_saat_itu IS NOT NULL
+      AND (kol_saat_itu IS NOT NULL OR kol_cif_saat_itu IS NOT NULL)
     ORDER BY loan_contract_id, id
   ) sub
   WHERE lc.id = sub.loan_contract_id
@@ -320,7 +324,7 @@ BEGIN
         AND c.loan_contract_id = lc.id
     );
 
-  RAISE NOTICE 'Tunggak/denda/KOL di-restore dari snapshot %.', v_prev_date;
+  RAISE NOTICE 'Tunggak/denda/KOL + KOL CIF di-restore dari snapshot %.', v_prev_date;
 
   -- ---------------------------------------------------------------------------
   -- 4) PPKA — restore saldo_ppka_tercatat, hapus stub + jurnal EOD_PPKA
