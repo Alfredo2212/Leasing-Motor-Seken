@@ -61,6 +61,10 @@ public class TransaksiBdd {
   @Column(name = "pair1_journal_entry_id")
   private Long pair1JournalEntryId;
 
+  /** Tanggal bisnis saat amortisasi terakhir POSTED (EOD Pair 2); null jika belum selesai. */
+  @Column(name = "tanggal_selesai")
+  private LocalDate tanggalSelesai;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -181,6 +185,14 @@ public class TransaksiBdd {
 
   public void setPair1JournalEntryId(Long pair1JournalEntryId) {
     this.pair1JournalEntryId = pair1JournalEntryId;
+  }
+
+  public LocalDate getTanggalSelesai() {
+    return tanggalSelesai;
+  }
+
+  public void setTanggalSelesai(LocalDate tanggalSelesai) {
+    this.tanggalSelesai = tanggalSelesai;
   }
 
   public Instant getCreatedAt() {
