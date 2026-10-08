@@ -18,8 +18,10 @@ import com.motokredit.master.parameter.service.ParameterService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -29,7 +31,8 @@ import org.springframework.stereotype.Service;
  * <p>§5.8 B5 / §13.2: +1 / wadah / pour + accrue n×delta (akumulasi, bukan timpa). Snapshot
  * thresh/mode denda dari {@code contract_balances}. Mode JTO + hari libur = global live.
  * Tanpa tabel audit baru — sumber kebenaran = {@code installment_schedules} +
- * {@code loan_contracts.kol_saat_ini}. PPKA + snapshot = langkah (5)+(6) di service terpisah.
+ * {@code loan_contracts.kol_saat_ini}. Setelah KOL rekening: denormalisasi {@code kol_cif} =
+ * MAX(kol_saat_ini) per debtor_id (ACTIVE). PPKA + snapshot = langkah (5)+(6) di service terpisah.
  */
 @Service
 public class TunggakDendaKolService {
@@ -61,6 +64,7 @@ public class TunggakDendaKolService {
       int rowsTouched,
       int rowsAccrued,
       int kolUpdated,
+      int kolCifUpdated,
       BigDecimal totalDendaAccrued) {
 
     public String stepsToken() {
@@ -73,7 +77,9 @@ public class TunggakDendaKolService {
           + ";UPDATE_KOL=OK contracts="
           + contractsProcessed
           + " kolChanged="
-          + kolUpdated;
+          + kolUpdated
+          + " kolCifChanged="
+          + kolCifUpdated;
     }
   }
 
@@ -145,7 +151,48 @@ public class TunggakDendaKolService {
       }
     }
 
-    return new Result(contractsProcessed, rowsTouched, rowsAccrued, kolUpdated, totalDenda);
+    int kolCifUpdated = refreshKolCif(active);
+    return new Result(
+        contractsProcessed, rowsTouched, rowsAccrued, kolUpdated, kolCifUpdated, totalDenda);
+  }
+
+  /**
+   * Setelah KOL rekening ter-update: set {@code kol_cif} = MAX({@code kol_saat_ini}) per
+   * debtor_id pada semua kontrak ACTIVE (null KOL rekening → {@link TunggakDendaKolEngine#KOL_DEFAULT}).
+   */
+  private int refreshKolCif(List<LoanContract> active) {
+    Map<Long, Short> maxKolByDebtor = new HashMap<>();
+    for (LoanContract loan : active) {
+      if (loan.getDebtorId() == null) {
+        continue;
+      }
+      short kol =
+          loan.getKolSaatIni() != null
+              ? loan.getKolSaatIni()
+              : TunggakDendaKolEngine.KOL_DEFAULT;
+      maxKolByDebtor.merge(
+          loan.getDebtorId(), kol, (a, b) -> a >= b ? a : b);
+    }
+
+    List<LoanContract> dirty = new ArrayList<>();
+    for (LoanContract loan : active) {
+      if (loan.getDebtorId() == null) {
+        continue;
+      }
+      Short maxKol = maxKolByDebtor.get(loan.getDebtorId());
+      if (maxKol == null) {
+        continue;
+      }
+      if (loan.getKolCif() == null || loan.getKolCif().shortValue() != maxKol) {
+        loan.setKolCif(maxKol);
+        loan.touchUpdatedAt();
+        dirty.add(loan);
+      }
+    }
+    if (!dirty.isEmpty()) {
+      loanContractRepository.saveAll(dirty);
+    }
+    return dirty.size();
   }
 
   /** Mode JTO global (untuk proyeksi as-of). */

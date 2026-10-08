@@ -23,7 +23,8 @@ import org.springframework.stereotype.Service;
  * Section 4B.5 — Langkah (6) snapshot angsuran + baki kontrak post-EOD (§13.2 E).
  *
  * <p>Salinan state setelah (1)–(5), sebelum maju tanggal. Tidak mengganti
- * {@code installment_schedules} / {@code contract_balances}.
+ * {@code installment_schedules} / {@code contract_balances}. Snapshot menyimpan KOL rekening
+ * ({@code kol_saat_itu}) dan KOL CIF ({@code kol_cif_saat_itu}).
  */
 @Service
 public class SnapshotAngsuranService {
@@ -80,6 +81,7 @@ public class SnapshotAngsuranService {
       contractSnap.setLoanContractId(loan.getId());
       contractSnap.setBakiDebet(resolveBaki(balancesByLoanId.get(loan.getId())));
       contractSnap.setKolSaatItu(loan.getKolSaatIni());
+      contractSnap.setKolCifSaatItu(loan.getKolCif());
       pendingContracts.add(contractSnap);
 
       List<InstallmentSchedule> rows =
@@ -105,6 +107,7 @@ public class SnapshotAngsuranService {
         snap.setHariTunggakLibur(row.getHariTunggakLibur());
         snap.setStatus(row.getStatus());
         snap.setKolSaatItu(loan.getKolSaatIni());
+        snap.setKolCifSaatItu(loan.getKolCif());
         pending.add(snap);
       }
     }

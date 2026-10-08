@@ -29,13 +29,10 @@ import org.springframework.stereotype.Service;
  * Section 4B.5 — Langkah (5) PPKA di dalam EOD (§5.11 / §13.6).
  *
  * <p>Update {@code saldo_ppka_tercatat}; stub audit + jurnal GL jika delta ≠ 0. Satu kontrak
- * gagal → seluruh EOD gagal.
+ * gagal → seluruh EOD gagal. KOL keputusan = KOL CIF; tanpa taksasi valid → ΣT = 0 (tidak throw).
  */
 @Service
 public class PpkaEodService {
-
-  public static final String MSG_TAKSASI =
-      "Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan";
 
   private static final BigDecimal HAIRCUT_FACTOR = new BigDecimal("0.80");
   private static final short KOL_DEFAULT = 1;
@@ -102,17 +99,19 @@ public class PpkaEodService {
         loanContractRepository.findByStatusOrderByIdAsc(LoanContractStatus.ACTIVE);
 
     for (LoanContract loan : active) {
-      short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
+      short kolCif = loan.getKolCif() != null ? loan.getKolCif() : KOL_DEFAULT;
       BigDecimal baki = resolveBaki(loan.getId());
-      BigDecimal pct = resolvePpkaPct(kol);
+      BigDecimal pct = resolvePpkaPct(kolCif);
 
       BigDecimal sigmaT = null;
       BigDecimal target;
-      if (kol >= 3) {
-        if (agunanRepository.countWithValidTaksasi(loan.getId()) <= 0) {
-          throw new ApiException(HttpStatus.BAD_REQUEST, MSG_TAKSASI);
+      if (kolCif >= 3) {
+        // Tanpa taksasi valid / sum null → ΣT = 0; lanjut rumus KOL 3–5 (tidak hard-fail).
+        if (agunanRepository.countWithValidTaksasi(loan.getId()) > 0) {
+          sigmaT = nz(agunanRepository.sumNilaiTaksasiByLoan(loan.getId()));
+        } else {
+          sigmaT = BigDecimal.ZERO;
         }
-        sigmaT = nz(agunanRepository.sumNilaiTaksasiByLoan(loan.getId()));
         BigDecimal haircut = sigmaT.multiply(HAIRCUT_FACTOR);
         if (haircut.compareTo(baki) >= 0) {
           target = BigDecimal.ZERO;
@@ -123,7 +122,7 @@ public class PpkaEodService {
                   .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
         }
       } else {
-        // KOL 1–2
+        // KOL CIF 1–2
         target = baki.multiply(pct).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
       }
 
@@ -138,7 +137,7 @@ public class PpkaEodService {
       EodPpkaStubJournal stub = new EodPpkaStubJournal();
       stub.setBusinessDate(businessDate);
       stub.setLoanContractId(loan.getId());
-      stub.setKolSaatItu(kol);
+      stub.setKolSaatItu(kolCif);
       stub.setBakiDebet(baki);
       stub.setPpkaPct(pct);
       stub.setSigmaTaksasi(sigmaT);

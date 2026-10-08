@@ -275,6 +275,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     balanceRepository.save(balance);
 
     loan.setKolSaatIni(KOL1);
+    applyKolCifOnActivation(loan);
 
     Long createdByUserId = resolveDroppingCreatedByUserId(otorisasiRequestId);
     Long authorizedByUserId =
@@ -353,6 +354,41 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     if (loan.getNomorKontrak() != null || loan.getNomorRekeningKredit() != null) {
       throw new ApiException(
           HttpStatus.CONFLICT, "Nomor kontrak / rekening sudah terisi — aktivasi tidak diulang.");
+    }
+  }
+
+  /**
+   * KOL CIF saat aktivasi: max(KOL rekening kontrak baru, MAX kol_saat_ini sibling ACTIVE).
+   * Set {@code kol_cif} pada kontrak baru + sync semua sibling ACTIVE ke max yang sama.
+   */
+  private void applyKolCifOnActivation(LoanContract loan) {
+    short maxKol = KOL1;
+    List<LoanContract> siblings =
+        loanContractRepository.findByDebtorIdOrderByIdAsc(loan.getDebtorId());
+    List<LoanContract> activeSiblings = new ArrayList<>();
+    for (LoanContract sibling : siblings) {
+      if (Objects.equals(sibling.getId(), loan.getId())) {
+        continue;
+      }
+      if (!LoanContractStatus.ACTIVE.equals(sibling.getStatus())) {
+        continue;
+      }
+      activeSiblings.add(sibling);
+      short siblingKol =
+          sibling.getKolSaatIni() != null ? sibling.getKolSaatIni() : KOL1;
+      if (siblingKol > maxKol) {
+        maxKol = siblingKol;
+      }
+    }
+    loan.setKolCif(maxKol);
+    for (LoanContract sibling : activeSiblings) {
+      if (sibling.getKolCif() == null || sibling.getKolCif().shortValue() != maxKol) {
+        sibling.setKolCif(maxKol);
+        sibling.touchUpdatedAt();
+      }
+    }
+    if (!activeSiblings.isEmpty()) {
+      loanContractRepository.saveAll(activeSiblings);
     }
   }
 

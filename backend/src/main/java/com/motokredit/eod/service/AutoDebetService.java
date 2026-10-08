@@ -33,8 +33,8 @@ import org.springframework.stereotype.Service;
  * Section 4B.2 — Langkah AUTO DEBET di dalam EOD (+ engine bersama Manual Debet).
  *
  * <p>Promote BEFOREDUE→DUE bila tgl_jto ≤ D; potong saldo titipan OVERDUE→DUE/PARTIAL; urutan
- * P/B/D dari master kolek (KOL kontrak saat ini). Jurnal GL AUTO_DEBET_POKOK/BUNGA/DENDA dipost
- * per komponen per baris alokasi (COA Master Produk).
+ * P/B/D dari master kolek (KOL CIF — nilai denormalisasi sebelum update EOD hari ini). Jurnal GL
+ * AUTO_DEBET_POKOK/BUNGA/DENDA dipost per komponen per baris alokasi (COA Master Produk).
  */
 @Service
 public class AutoDebetService {
@@ -212,7 +212,7 @@ public class AutoDebetService {
       String journalKetPrefix,
       String allocKeterangan,
       Long createdByUserId) {
-    short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
+    short kol = loan.getKolCif() != null ? loan.getKolCif() : KOL_DEFAULT;
     String urutan = requireUrutan(kol);
     BigDecimal saldo = nz(balance.getSaldoTitipan());
     List<AutoDebetAllocation> loanAllocs = new ArrayList<>();

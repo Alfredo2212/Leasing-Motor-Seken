@@ -76,7 +76,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Nominatif jadwal berjalan: saat Setuju, tulis satu {@link AutoDebetAllocation} per angsuran
  * belum PAID ({@code sumber=PELUNASAN_DIPERCEPAT}, {@code eod_run_id=null}) sebelum sisa di-nolkan.
- * {@code urutan_pemotongan} = master kolek KOL kontrak (sama seperti auto debet).
+ * {@code urutan_pemotongan} / audit {@code kol_saat_itu} = master kolek KOL CIF (sama auto debet).
  */
 @Service
 public class TransaksiPelunasanService {
@@ -668,7 +668,7 @@ public class TransaksiPelunasanService {
       capacityByScheduleId.put(line.scheduleId(), line);
     }
 
-    short kol = loan.getKolSaatIni() != null ? loan.getKolSaatIni() : KOL_DEFAULT;
+    short kol = loan.getKolCif() != null ? loan.getKolCif() : KOL_DEFAULT;
     String urutan = requireUrutanPemotongan(kol);
     BigDecimal running = nz(titipanSebelumDebit);
     BigDecimal remainingBunga = nz(pending.getBungaComponent());
