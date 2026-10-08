@@ -12,6 +12,7 @@ import {
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useAuth } from '../auth/AuthContext'
+import type { KreditListItem } from '../api/kredit'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createPemindahbukuan,
@@ -21,6 +22,7 @@ import {
   type TransaksiTransfer,
 } from '../api/transaksi'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
+import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -94,8 +96,9 @@ export function TransaksiPemindahbukuanPage() {
     setHistori(await listPemindahbukuanByLoan(loanContractId))
   }
 
-  const doLookupSumber = async () => {
-    const norek = (form.getFieldValue('nomorRekeningSumber') as string | undefined)?.trim()
+  const doLookupSumber = async (norekOverride?: string) => {
+    const norek =
+      (norekOverride ?? (form.getFieldValue('nomorRekeningSumber') as string | undefined))?.trim()
     if (!norek) {
       message.warning('Nomor rekening sumber wajib diisi')
       return
@@ -115,8 +118,9 @@ export function TransaksiPemindahbukuanPage() {
     }
   }
 
-  const doLookupTujuan = async () => {
-    const norek = (form.getFieldValue('nomorRekeningTujuan') as string | undefined)?.trim()
+  const doLookupTujuan = async (norekOverride?: string) => {
+    const norek =
+      (norekOverride ?? (form.getFieldValue('nomorRekeningTujuan') as string | undefined))?.trim()
     if (!norek) {
       message.warning('Nomor rekening tujuan wajib diisi')
       return
@@ -132,6 +136,26 @@ export function TransaksiPemindahbukuanPage() {
     } finally {
       setLookingTujuan(false)
     }
+  }
+
+  const onSumberPicked = async (item: KreditListItem) => {
+    const norek = item.nomorRekeningKredit?.trim()
+    if (!norek) {
+      message.warning('Rekening tidak memiliki nomor rekening kredit')
+      return
+    }
+    form.setFieldsValue({ nomorRekeningSumber: norek })
+    await doLookupSumber(norek)
+  }
+
+  const onTujuanPicked = async (item: KreditListItem) => {
+    const norek = item.nomorRekeningKredit?.trim()
+    if (!norek) {
+      message.warning('Rekening tidak memiliki nomor rekening kredit')
+      return
+    }
+    form.setFieldsValue({ nomorRekeningTujuan: norek })
+    await doLookupTujuan(norek)
   }
 
   const refreshAfterPost = async () => {
@@ -262,19 +286,10 @@ export function TransaksiPemindahbukuanPage() {
           label="Nomor rekening sumber"
           rules={[{ required: true, message: 'Nomor rekening sumber wajib diisi' }]}
         >
-          <Input
-            placeholder="Contoh: 0100001"
-            onPressEnter={() => void doLookupSumber()}
-            addonAfter={
-              <Button
-                type="link"
-                loading={lookingSumber}
-                onClick={() => void doLookupSumber()}
-                style={{ padding: 0 }}
-              >
-                Cari
-              </Button>
-            }
+          <RekeningKreditSearchInput
+            loading={lookingSumber}
+            activeOnly
+            onPicked={(item) => void onSumberPicked(item)}
           />
         </Form.Item>
         {lookupSumber && rekeningAlert(lookupSumber, 'Rekening sumber')}
@@ -284,19 +299,10 @@ export function TransaksiPemindahbukuanPage() {
           label="Nomor rekening tujuan"
           rules={[{ required: true, message: 'Nomor rekening tujuan wajib diisi' }]}
         >
-          <Input
-            placeholder="Contoh: 0100002"
-            onPressEnter={() => void doLookupTujuan()}
-            addonAfter={
-              <Button
-                type="link"
-                loading={lookingTujuan}
-                onClick={() => void doLookupTujuan()}
-                style={{ padding: 0 }}
-              >
-                Cari
-              </Button>
-            }
+          <RekeningKreditSearchInput
+            loading={lookingTujuan}
+            activeOnly
+            onPicked={(item) => void onTujuanPicked(item)}
           />
         </Form.Item>
         {lookupTujuan && rekeningAlert(lookupTujuan, 'Rekening tujuan')}
