@@ -49,6 +49,7 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
           0),
         COALESCE(b.saldoTitipan, 0),
         l.kolSaatIni,
+        l.kolCif,
         COALESCE(
           (SELECT MAX(s.hariTunggak) FROM InstallmentSchedule s WHERE s.loanContractId = l.id),
           0),
@@ -70,6 +71,7 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
         )
         AND (:productId IS NULL OR l.productId = :productId)
         AND (:kolBlank = true OR l.kolSaatIni IN :kols)
+        AND (:kolCifBlank = true OR l.kolCif IN :kolCifs)
         AND (:tglFrom IS NULL OR l.tanggalMulai >= :tglFrom)
         AND (:tglTo IS NULL OR l.tanggalMulai <= :tglTo)
         AND (
@@ -90,6 +92,8 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
       @Param("productId") Long productId,
       @Param("kolBlank") boolean kolBlank,
       @Param("kols") Collection<Short> kols,
+      @Param("kolCifBlank") boolean kolCifBlank,
+      @Param("kolCifs") Collection<Short> kolCifs,
       @Param("tglFrom") LocalDate tglFrom,
       @Param("tglTo") LocalDate tglTo,
       @Param("outstandingOnly") boolean outstandingOnly);

@@ -33,8 +33,9 @@ public class CollectionKolekController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate asOf,
       @RequestParam(required = false) Short kol,
+      @RequestParam(required = false) Short kolCif,
       @RequestParam(required = false) Integer minHariTunggak) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_ANGSURAN);
-    return ResponseEntity.ok(collectionKolekService.list(asOf, kol, minHariTunggak));
+    return ResponseEntity.ok(collectionKolekService.list(asOf, kol, kolCif, minHariTunggak));
   }
 }

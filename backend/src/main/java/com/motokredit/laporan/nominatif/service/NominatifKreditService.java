@@ -98,6 +98,7 @@ public class NominatifKreditService {
       List<String> statuses,
       Long productId,
       List<Short> kols,
+      List<Short> kolCifs,
       LocalDate tglFrom,
       LocalDate tglTo,
       boolean outstandingOnly) {
@@ -108,6 +109,13 @@ public class NominatifKreditService {
       for (Short kol : kols) {
         if (kol != null && (kol < 1 || kol > 5)) {
           throw new ApiException(HttpStatus.BAD_REQUEST, "KOL harus antara 1–5.");
+        }
+      }
+    }
+    if (kolCifs != null) {
+      for (Short kolCif : kolCifs) {
+        if (kolCif != null && (kolCif < 1 || kolCif > 5)) {
+          throw new ApiException(HttpStatus.BAD_REQUEST, "KOL CIF harus antara 1–5.");
         }
       }
     }
@@ -125,6 +133,13 @@ public class NominatifKreditService {
     // Hibernate IN (:kols) butuh minimal 1 elemen meski kolBlank=true
     Collection<Short> kolParam = kolBlank ? List.of((short) -1) : kolFilter;
 
+    List<Short> kolCifFilter =
+        kolCifs == null
+            ? List.of()
+            : kolCifs.stream().filter(k -> k != null).distinct().toList();
+    boolean kolCifBlank = kolCifFilter.isEmpty();
+    Collection<Short> kolCifParam = kolCifBlank ? List.of((short) -1) : kolCifFilter;
+
     var asOf = systemDateService.current();
     var items =
         nominatifKreditRepository.findNominatifList(
@@ -136,6 +151,8 @@ public class NominatifKreditService {
             productId,
             kolBlank,
             kolParam,
+            kolCifBlank,
+            kolCifParam,
             tglFrom,
             tglTo,
             outstandingOnly);
@@ -252,6 +269,7 @@ public class NominatifKreditService {
         loan.getTargetPencairan(),
         loan.getTanggalMulai(),
         loan.getKolSaatIni(),
+        loan.getKolCif(),
         maxHari,
         sisaPokokEff,
         bal == null ? BigDecimal.ZERO : nz(bal.getSaldoTitipan()),

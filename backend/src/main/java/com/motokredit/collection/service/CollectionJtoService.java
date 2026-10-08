@@ -77,19 +77,20 @@ public class CollectionJtoService {
       LocalDate tglFrom,
       LocalDate tglTo,
       Integer minHariTunggak,
-      Short kol) {
-    validateFilters(tglFrom, tglTo, minHariTunggak, kol);
+      Short kol,
+      Short kolCif) {
+    validateFilters(tglFrom, tglTo, minHariTunggak, kol, kolCif);
 
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate asOf = asOfParam != null ? asOfParam : tanggalSistem;
 
     if (asOf.equals(tanggalSistem)) {
-      return listLive(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol);
+      return listLive(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif);
     }
     if (asOf.isBefore(tanggalSistem)) {
-      return listSnapshot(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol);
+      return listSnapshot(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif);
     }
-    return listProjection(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol);
+    return listProjection(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif);
   }
 
   private JtoListResponse listLive(
@@ -98,7 +99,8 @@ public class CollectionJtoService {
       LocalDate tglFrom,
       LocalDate tglTo,
       Integer minHariTunggak,
-      Short kol) {
+      Short kol,
+      Short kolCif) {
     var items =
         collectionJtoRepository.findJtoList(
             LoanContractStatus.ACTIVE,
@@ -107,7 +109,8 @@ public class CollectionJtoService {
             tglFrom,
             tglTo,
             minHariTunggak,
-            kol);
+            kol,
+            kolCif);
     return new JtoListResponse(tanggalSistem, asOf, JtoAsOfMode.LIVE, items);
   }
 
@@ -117,7 +120,8 @@ public class CollectionJtoService {
       LocalDate tglFrom,
       LocalDate tglTo,
       Integer minHariTunggak,
-      Short kol) {
+      Short kol,
+      Short kolCif) {
     if (!snapshotRepository.existsByBusinessDate(asOf)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_SNAPSHOT_MISSING);
     }
@@ -129,13 +133,15 @@ public class CollectionJtoService {
             tglFrom,
             tglTo,
             minHariTunggak,
-            kol);
+            kol,
+            kolCif);
     return new JtoListResponse(tanggalSistem, asOf, JtoAsOfMode.SNAPSHOT, items);
   }
 
   /**
    * Proyeksi read-only: state live (pasca EOD S-1) + simulasi aturan EOD untuk hari S..T, asumsi
-   * tidak ada pembayaran.
+   * tidak ada pembayaran. KOL rekening diproyeksi dulu, lalu KOL CIF = MAX per debtor di memori
+   * sebelum filter.
    */
   private JtoListResponse listProjection(
       LocalDate tanggalSistem,
@@ -143,7 +149,8 @@ public class CollectionJtoService {
       LocalDate tglFrom,
       LocalDate tglTo,
       Integer minHariTunggak,
-      Short kol) {
+      Short kol,
+      Short kolCif) {
     String modeJto = tunggakDendaKolService.requireModeJto();
     List<Kolektibilitas> bands = tunggakDendaKolService.requireKolekBands();
 
@@ -152,13 +159,14 @@ public class CollectionJtoService {
     Map<Long, ContractBalance> balances = loadBalances(active);
     Map<Long, Debitur> debiturs = loadDebiturs(active);
 
-    // Precompute libur flags for S..T
     Map<LocalDate, Boolean> liburByDay = new HashMap<>();
     for (LocalDate d = tanggalSistem; !d.isAfter(asOf); d = d.plusDays(1)) {
       liburByDay.put(d, parameterService.isLibur(d));
     }
 
-    List<JtoListItemResponse> items = new ArrayList<>();
+    // Pass 1: project KOL rekening per kontrak + rows.
+    List<ProjectedLoan> projectedLoans = new ArrayList<>();
+    Map<Long, Short> maxKolByDebtor = new HashMap<>();
 
     for (LoanContract loan : active) {
       ContractBalance balance = balances.get(loan.getId());
@@ -177,31 +185,50 @@ public class CollectionJtoService {
               ? balance.getModeDenda()
               : TunggakDendaKolEngine.DENDA_SISA_PB;
 
-      List<ProjectedRow> projected = new ArrayList<>(schedules.size());
+      List<ProjectedRow> rows = new ArrayList<>(schedules.size());
       for (InstallmentSchedule s : schedules) {
-        projected.add(new ProjectedRow(s.getId(), s.getNoAngsuran(), TunggakDendaKolService.toState(s)));
+        rows.add(new ProjectedRow(s.getId(), s.getNoAngsuran(), TunggakDendaKolService.toState(s)));
       }
 
       for (LocalDate day = tanggalSistem; !day.isAfter(asOf); day = day.plusDays(1)) {
         boolean dIsLibur = Boolean.TRUE.equals(liburByDay.get(day));
-        for (ProjectedRow pr : projected) {
+        for (ProjectedRow pr : rows) {
           TunggakDendaKolEngine.processRow(
               pr.state, day, modeJto, dIsLibur, thresh, modeDenda);
           TunggakDendaKolEngine.refreshStatusWaktu(pr.state, day);
         }
       }
 
-      List<RowState> states = projected.stream().map(pr -> pr.state).toList();
+      List<RowState> states = rows.stream().map(pr -> pr.state).toList();
       short projectedKol = TunggakDendaKolEngine.resolveKol(states, bands);
+      projectedLoans.add(new ProjectedLoan(loan, projectedKol, rows));
 
-      if (kol != null && projectedKol != kol.shortValue()) {
+      Long debtorId = loan.getDebtorId();
+      if (debtorId != null) {
+        maxKolByDebtor.merge(debtorId, projectedKol, (a, b) -> (short) Math.max(a, b));
+      }
+    }
+
+    // Pass 2: assign KOL CIF + filter.
+    List<JtoListItemResponse> items = new ArrayList<>();
+
+    for (ProjectedLoan pl : projectedLoans) {
+      short projectedKolCif =
+          pl.loan.getDebtorId() != null
+              ? maxKolByDebtor.getOrDefault(pl.loan.getDebtorId(), pl.projectedKol)
+              : pl.projectedKol;
+
+      if (kol != null && pl.projectedKol != kol.shortValue()) {
+        continue;
+      }
+      if (kolCif != null && projectedKolCif != kolCif.shortValue()) {
         continue;
       }
 
-      Debitur debtor = debiturs.get(loan.getDebtorId());
+      Debitur debtor = debiturs.get(pl.loan.getDebtorId());
       String debtorNama = debtor != null ? debtor.getNamaLengkap() : "";
 
-      for (ProjectedRow pr : projected) {
+      for (ProjectedRow pr : pl.rows) {
         if (!TunggakDendaKolEngine.hasOpenObligation(pr.state)) {
           continue;
         }
@@ -217,9 +244,9 @@ public class CollectionJtoService {
         items.add(
             new JtoListItemResponse(
                 pr.scheduleId,
-                loan.getId(),
-                loan.getNomorRekeningKredit(),
-                loan.getNomorKontrak(),
+                pl.loan.getId(),
+                pl.loan.getNomorRekeningKredit(),
+                pl.loan.getNomorKontrak(),
                 debtorNama,
                 pr.noAngsuran,
                 pr.state.getTglJatuhTempo(),
@@ -227,7 +254,8 @@ public class CollectionJtoService {
                 pr.state.getSisaPokok(),
                 pr.state.getSisaBunga(),
                 pr.state.getDenda(),
-                projectedKol,
+                pl.projectedKol,
+                projectedKolCif,
                 pr.state.getStatus()));
       }
     }
@@ -267,7 +295,7 @@ public class CollectionJtoService {
   }
 
   private static void validateFilters(
-      LocalDate tglFrom, LocalDate tglTo, Integer minHariTunggak, Short kol) {
+      LocalDate tglFrom, LocalDate tglTo, Integer minHariTunggak, Short kol, Short kolCif) {
     if (tglFrom != null && tglTo != null && tglFrom.isAfter(tglTo)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Rentang tanggal JTO tidak valid (dari > sampai).");
@@ -278,7 +306,12 @@ public class CollectionJtoService {
     if (kol != null && (kol < 1 || kol > 5)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "KOL harus antara 1–5.");
     }
+    if (kolCif != null && (kolCif < 1 || kolCif > 5)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "KOL CIF harus antara 1–5.");
+    }
   }
 
   private record ProjectedRow(Long scheduleId, int noAngsuran, RowState state) {}
+
+  private record ProjectedLoan(LoanContract loan, short projectedKol, List<ProjectedRow> rows) {}
 }

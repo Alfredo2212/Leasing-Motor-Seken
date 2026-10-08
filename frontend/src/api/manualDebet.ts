@@ -14,6 +14,7 @@ export type ManualDebetListItem = {
   status: string
   saldoTitipan: number
   kolSaatIni: number | null
+  kolCif: number | null
 }
 
 export type ManualDebetListResponse = {
@@ -27,6 +28,7 @@ export type ManualDebetListParams = {
   tglTo?: string
   minHariTunggak?: number
   kol?: number
+  kolCif?: number
 }
 
 export type ManualDebetLoanResult = {
@@ -66,6 +68,9 @@ export async function listManualDebet(
   }
   if (params.kol != null && !Number.isNaN(params.kol)) {
     qs.set('kol', String(params.kol))
+  }
+  if (params.kolCif != null && !Number.isNaN(params.kolCif)) {
+    qs.set('kolCif', String(params.kolCif))
   }
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/proses/manual-debet${suffix}`, undefined, 'Gagal memuat daftar Manual Debet')

@@ -56,6 +56,7 @@ export type Kredit = {
   nomorKontrak: string | null
   nomorRekeningKredit: string | null
   kolSaatIni: number | null
+  kolCif: number | null
   saldoPpkaTercatat: number | null
   biaya: LoanBiayaStub[]
   agunan: LoanAgunanRingkas[]

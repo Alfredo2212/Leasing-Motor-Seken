@@ -81,33 +81,42 @@ public class CollectionKolekService {
   }
 
   @Transactional(readOnly = true)
-  public KolekListResponse list(LocalDate asOfParam, Short kol, Integer minHariTunggak) {
-    validateFilters(minHariTunggak, kol);
+  public KolekListResponse list(
+      LocalDate asOfParam, Short kol, Short kolCif, Integer minHariTunggak) {
+    validateFilters(minHariTunggak, kol, kolCif);
 
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate asOf = asOfParam != null ? asOfParam : tanggalSistem;
 
     if (asOf.equals(tanggalSistem)) {
-      return listLive(tanggalSistem, asOf, kol, minHariTunggak);
+      return listLive(tanggalSistem, asOf, kol, kolCif, minHariTunggak);
     }
     if (asOf.isBefore(tanggalSistem)) {
-      return listSnapshot(tanggalSistem, asOf, kol, minHariTunggak);
+      return listSnapshot(tanggalSistem, asOf, kol, kolCif, minHariTunggak);
     }
-    return listProjection(tanggalSistem, asOf, kol, minHariTunggak);
+    return listProjection(tanggalSistem, asOf, kol, kolCif, minHariTunggak);
   }
 
   private KolekListResponse listLive(
-      LocalDate tanggalSistem, LocalDate asOf, Short kol, Integer minHariTunggak) {
+      LocalDate tanggalSistem,
+      LocalDate asOf,
+      Short kol,
+      Short kolCif,
+      Integer minHariTunggak) {
     var items =
         collectionKolekRepository.findKolekList(
-            LoanContractStatus.ACTIVE, InstallmentStatus.PAID, kol, minHariTunggak);
+            LoanContractStatus.ACTIVE, InstallmentStatus.PAID, kol, kolCif, minHariTunggak);
     KolekNplSummaryResponse npl =
         toNplSummary(collectionKolekRepository.aggregateNplLive(LoanContractStatus.ACTIVE));
     return new KolekListResponse(tanggalSistem, asOf, JtoAsOfMode.LIVE, items, npl);
   }
 
   private KolekListResponse listSnapshot(
-      LocalDate tanggalSistem, LocalDate asOf, Short kol, Integer minHariTunggak) {
+      LocalDate tanggalSistem,
+      LocalDate asOf,
+      Short kol,
+      Short kolCif,
+      Integer minHariTunggak) {
     // Kolek/NPL backdate butuh keduanya; legacy tanpa contract snapshot → block.
     if (!installmentSnapshotRepository.existsByBusinessDate(asOf)
         || !contractSnapshotRepository.existsByBusinessDate(asOf)) {
@@ -115,7 +124,7 @@ public class CollectionKolekService {
     }
     var items =
         collectionKolekRepository.findKolekSnapshotList(
-            asOf, InstallmentStatus.PAID, kol, minHariTunggak);
+            asOf, InstallmentStatus.PAID, kol, kolCif, minHariTunggak);
     KolekNplSummaryResponse npl =
         toNplSummary(collectionKolekRepository.aggregateNplSnapshot(asOf));
     return new KolekListResponse(tanggalSistem, asOf, JtoAsOfMode.SNAPSHOT, items, npl);
@@ -124,10 +133,15 @@ public class CollectionKolekService {
   /**
    * Proyeksi read-only: state live + simulasi aturan EOD untuk hari S..T, asumsi tidak ada
    * pembayaran. Baki tetap {@code saldo_berjalan} saat ini (tanpa amortisasi — asumsi no-payment
-   * tidak mengubah pokok OS).
+   * tidak mengubah pokok OS). KOL rekening diproyeksi dulu, lalu KOL CIF = MAX per debtor di
+   * memori sebelum filter/NPL.
    */
   private KolekListResponse listProjection(
-      LocalDate tanggalSistem, LocalDate asOf, Short kol, Integer minHariTunggak) {
+      LocalDate tanggalSistem,
+      LocalDate asOf,
+      Short kol,
+      Short kolCif,
+      Integer minHariTunggak) {
     String modeJto = tunggakDendaKolService.requireModeJto();
     List<Kolektibilitas> bands = tunggakDendaKolService.requireKolekBands();
 
@@ -141,9 +155,9 @@ public class CollectionKolekService {
       liburByDay.put(d, parameterService.isLibur(d));
     }
 
-    List<KolekListItemResponse> items = new ArrayList<>();
-    Map<Short, BigDecimal> nplBaki = new HashMap<>();
-    Map<Short, Integer> nplCount = new HashMap<>();
+    // Pass 1: project KOL rekening per kontrak.
+    List<ProjectedContract> projected = new ArrayList<>();
+    Map<Long, Short> maxKolByDebtor = new HashMap<>();
 
     for (LoanContract loan : active) {
       ContractBalance balance = balances.get(loan.getId());
@@ -151,7 +165,6 @@ public class CollectionKolekService {
         continue;
       }
 
-      // Proyeksi: baki = saldo_berjalan current (no-payment ⇒ tidak invent amortisasi).
       BigDecimal baki = TunggakDendaKolEngine.nz(balance.getSaldoBerjalan());
 
       List<InstallmentSchedule> schedules =
@@ -163,27 +176,26 @@ public class CollectionKolekService {
               ? balance.getModeDenda()
               : TunggakDendaKolEngine.DENDA_SISA_PB;
 
-      List<RowState> projected = new ArrayList<>(schedules.size());
+      List<RowState> states = new ArrayList<>(schedules.size());
       for (InstallmentSchedule s : schedules) {
-        projected.add(TunggakDendaKolService.toState(s));
+        states.add(TunggakDendaKolService.toState(s));
       }
 
       for (LocalDate day = tanggalSistem; !day.isAfter(asOf); day = day.plusDays(1)) {
         boolean dIsLibur = Boolean.TRUE.equals(liburByDay.get(day));
-        for (RowState state : projected) {
+        for (RowState state : states) {
           TunggakDendaKolEngine.processRow(state, day, modeJto, dIsLibur, thresh, modeDenda);
           TunggakDendaKolEngine.refreshStatusWaktu(state, day);
         }
       }
 
-      short projectedKol = TunggakDendaKolEngine.resolveKol(projected, bands);
-      accumulateNpl(nplBaki, nplCount, projectedKol, baki);
+      short projectedKol = TunggakDendaKolEngine.resolveKol(states, bands);
 
       int maxHari = 0;
       BigDecimal sisaPokok = BigDecimal.ZERO;
       BigDecimal sisaBunga = BigDecimal.ZERO;
       BigDecimal denda = BigDecimal.ZERO;
-      for (RowState state : projected) {
+      for (RowState state : states) {
         if (state.getHariTunggak() > maxHari) {
           maxHari = state.getHariTunggak();
         }
@@ -195,34 +207,66 @@ public class CollectionKolekService {
         denda = denda.add(TunggakDendaKolEngine.nz(state.getDenda()));
       }
 
-      if (kol != null && projectedKol != kol.shortValue()) {
+      projected.add(
+          new ProjectedContract(
+              loan, projectedKol, maxHari, sisaPokok, sisaBunga, denda, baki));
+
+      Long debtorId = loan.getDebtorId();
+      if (debtorId != null) {
+        maxKolByDebtor.merge(debtorId, projectedKol, (a, b) -> (short) Math.max(a, b));
+      }
+    }
+
+    // Pass 2: assign KOL CIF, filter, accumulate NPL by KOL CIF.
+    List<KolekListItemResponse> items = new ArrayList<>();
+    Map<Short, BigDecimal> nplBaki = new HashMap<>();
+    Map<Short, Integer> nplCount = new HashMap<>();
+
+    for (ProjectedContract pc : projected) {
+      short projectedKolCif =
+          pc.loan.getDebtorId() != null
+              ? maxKolByDebtor.getOrDefault(pc.loan.getDebtorId(), pc.projectedKol)
+              : pc.projectedKol;
+
+      accumulateNpl(nplBaki, nplCount, projectedKolCif, pc.baki);
+
+      if (kol != null && pc.projectedKol != kol.shortValue()) {
         continue;
       }
-      if (minHariTunggak != null && maxHari < minHariTunggak) {
+      if (kolCif != null && projectedKolCif != kolCif.shortValue()) {
+        continue;
+      }
+      if (minHariTunggak != null && pc.maxHari < minHariTunggak) {
         continue;
       }
 
-      Debitur debtor = debiturs.get(loan.getDebtorId());
+      Debitur debtor = debiturs.get(pc.loan.getDebtorId());
       String debtorNama = debtor != null ? debtor.getNamaLengkap() : "";
 
       items.add(
           new KolekListItemResponse(
-              loan.getId(),
-              loan.getNomorRekeningKredit(),
-              loan.getNomorKontrak(),
+              pc.loan.getId(),
+              pc.loan.getNomorRekeningKredit(),
+              pc.loan.getNomorKontrak(),
               debtorNama,
-              projectedKol,
-              maxHari,
-              sisaPokok,
-              sisaBunga,
-              denda,
-              baki));
+              pc.projectedKol,
+              projectedKolCif,
+              pc.maxHari,
+              pc.sisaPokok,
+              pc.sisaBunga,
+              pc.denda,
+              pc.baki));
     }
 
     items.sort(
         Comparator.comparing(
-                (KolekListItemResponse i) -> Objects.requireNonNullElse(i.kolSaatIni(), (short) 0))
+                (KolekListItemResponse i) -> Objects.requireNonNullElse(i.kolCif(), (short) 0))
             .reversed()
+            .thenComparing(
+                Comparator.comparing(
+                        (KolekListItemResponse i) ->
+                            Objects.requireNonNullElse(i.kolSaatIni(), (short) 0))
+                    .reversed())
             .thenComparing(
                 Comparator.comparingInt(
                         (KolekListItemResponse i) ->
@@ -259,12 +303,15 @@ public class CollectionKolekService {
     return map;
   }
 
-  private static void validateFilters(Integer minHariTunggak, Short kol) {
+  private static void validateFilters(Integer minHariTunggak, Short kol, Short kolCif) {
     if (minHariTunggak != null && minHariTunggak < 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Minimal hari tunggak tidak boleh negatif.");
     }
     if (kol != null && (kol < 1 || kol > 5)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "KOL harus antara 1–5.");
+    }
+    if (kolCif != null && (kolCif < 1 || kolCif > 5)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "KOL CIF harus antara 1–5.");
     }
   }
 
@@ -273,11 +320,11 @@ public class CollectionKolekService {
     Map<Short, Integer> count = new HashMap<>();
     if (rows != null) {
       for (Object[] row : rows) {
-        Short kol = row[0] != null ? ((Number) row[0]).shortValue() : null;
+        Short kolBucket = row[0] != null ? ((Number) row[0]).shortValue() : null;
         int cnt = row[1] != null ? ((Number) row[1]).intValue() : 0;
         BigDecimal sum =
             row[2] != null ? new BigDecimal(row[2].toString()) : BigDecimal.ZERO;
-        accumulateNpl(baki, count, kol, sum, cnt);
+        accumulateNpl(baki, count, kolBucket, sum, cnt);
       }
     }
     return buildNpl(baki, count);
@@ -334,4 +381,13 @@ public class CollectionKolekService {
 
     return new KolekNplSummaryResponse(bakiPerKol, totalBaki, bakiNpl, nplRatio, countPerKol);
   }
+
+  private record ProjectedContract(
+      LoanContract loan,
+      short projectedKol,
+      int maxHari,
+      BigDecimal sisaPokok,
+      BigDecimal sisaBunga,
+      BigDecimal denda,
+      BigDecimal baki) {}
 }

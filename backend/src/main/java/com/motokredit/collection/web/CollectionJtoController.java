@@ -37,9 +37,10 @@ public class CollectionJtoController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate tglTo,
       @RequestParam(required = false) Integer minHariTunggak,
-      @RequestParam(required = false) Short kol) {
+      @RequestParam(required = false) Short kol,
+      @RequestParam(required = false) Short kolCif) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_ANGSURAN);
     return ResponseEntity.ok(
-        collectionJtoService.list(asOf, tglFrom, tglTo, minHariTunggak, kol));
+        collectionJtoService.list(asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif));
   }
 }

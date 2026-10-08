@@ -17,4 +17,5 @@ public record JtoListItemResponse(
     BigDecimal sisaBunga,
     BigDecimal denda,
     Short kolSaatIni,
+    Short kolCif,
     String status) {}

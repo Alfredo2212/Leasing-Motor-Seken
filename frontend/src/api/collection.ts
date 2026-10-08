@@ -11,6 +11,7 @@ export type JtoListItem = {
   sisaBunga: number
   denda: number
   kolSaatIni: number | null
+  kolCif: number | null
   status: string
 }
 
@@ -29,6 +30,7 @@ export type JtoListParams = {
   tglTo?: string
   minHariTunggak?: number
   kol?: number
+  kolCif?: number
 }
 
 type MessageBody = { message?: string }
@@ -65,6 +67,9 @@ export async function listJto(params: JtoListParams = {}): Promise<JtoListRespon
   if (params.kol != null && !Number.isNaN(params.kol)) {
     qs.set('kol', String(params.kol))
   }
+  if (params.kolCif != null && !Number.isNaN(params.kolCif)) {
+    qs.set('kolCif', String(params.kolCif))
+  }
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/collection/jto${suffix}`)
 }
@@ -77,6 +82,7 @@ export type KolekListItem = {
   nomorKontrak: string | null
   debtorNama: string
   kolSaatIni: number | null
+  kolCif: number | null
   maxHariTunggak: number
   sisaPokok: number
   sisaBunga: number
@@ -84,7 +90,7 @@ export type KolekListItem = {
   saldoBerjalan: number
 }
 
-/** Ringkasan NPL (baki ACTIVE > 0). Rasio = (KOL 3+4+5) / total, skala 0..1. */
+/** Ringkasan NPL (baki ACTIVE > 0). Group by KOL CIF. Rasio = (KOL CIF 3+4+5) / total, skala 0..1. */
 export type KolekNplSummary = {
   bakiPerKol: Record<string, number> | Record<number, number>
   totalBaki: number
@@ -104,6 +110,7 @@ export type KolekListResponse = {
 export type KolekListParams = {
   asOf?: string
   kol?: number
+  kolCif?: number
   minHariTunggak?: number
 }
 
@@ -112,6 +119,9 @@ export async function listKolek(params: KolekListParams = {}): Promise<KolekList
   if (params.asOf) qs.set('asOf', params.asOf)
   if (params.kol != null && !Number.isNaN(params.kol)) {
     qs.set('kol', String(params.kol))
+  }
+  if (params.kolCif != null && !Number.isNaN(params.kolCif)) {
+    qs.set('kolCif', String(params.kolCif))
   }
   if (params.minHariTunggak != null && !Number.isNaN(params.minHariTunggak)) {
     qs.set('minHariTunggak', String(params.minHariTunggak))

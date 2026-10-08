@@ -31,6 +31,7 @@ public record LoanContractResponse(
     String nomorKontrak,
     String nomorRekeningKredit,
     Short kolSaatIni,
+    Short kolCif,
     BigDecimal saldoPpkaTercatat,
     List<LoanBiayaStubDto> biaya,
     List<LoanAgunanRingkasDto> agunan,

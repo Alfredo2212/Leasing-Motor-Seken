@@ -93,8 +93,9 @@ public class ManualDebetService {
       LocalDate tglFrom,
       LocalDate tglTo,
       Integer minHariTunggak,
-      Short kol) {
-    validateFilters(tglFrom, tglTo, minHariTunggak, kol);
+      Short kol,
+      Short kolCif) {
+    validateFilters(tglFrom, tglTo, minHariTunggak, kol, kolCif);
     LocalDate businessDate = systemDateService.current();
     String q = normalizeSearch(search);
 
@@ -117,6 +118,10 @@ public class ManualDebetService {
           && (loan.getKolSaatIni() == null || !kol.equals(loan.getKolSaatIni()))) {
         continue;
       }
+      if (kolCif != null
+          && (loan.getKolCif() == null || !kolCif.equals(loan.getKolCif()))) {
+        continue;
+      }
 
       Debitur d = debiturs.get(loan.getDebtorId());
       String nama = d != null ? nullToEmpty(d.getNamaLengkap()) : "";
@@ -128,6 +133,7 @@ public class ManualDebetService {
       ContractBalance bal = balances.get(loan.getId());
       BigDecimal titipan = bal != null ? nz(bal.getSaldoTitipan()) : BigDecimal.ZERO;
       Short kolLoan = loan.getKolSaatIni();
+      Short kolCifLoan = loan.getKolCif();
 
       for (InstallmentSchedule row : autoDebetService.eligibleSorted(rows)) {
         if (tglFrom != null && row.getTglJatuhTempo().isBefore(tglFrom)) {
@@ -153,7 +159,8 @@ public class ManualDebetService {
                 nz(row.getDenda()),
                 row.getStatus(),
                 titipan,
-                kolLoan));
+                kolLoan,
+                kolCifLoan));
       }
     }
 
@@ -456,7 +463,7 @@ public class ManualDebetService {
   }
 
   private static void validateFilters(
-      LocalDate tglFrom, LocalDate tglTo, Integer minHariTunggak, Short kol) {
+      LocalDate tglFrom, LocalDate tglTo, Integer minHariTunggak, Short kol, Short kolCif) {
     if (tglFrom != null && tglTo != null && tglFrom.isAfter(tglTo)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Rentang tanggal JTO tidak valid (dari > sampai).");
@@ -466,6 +473,9 @@ public class ManualDebetService {
     }
     if (kol != null && (kol < 1 || kol > 5)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "KOL harus antara 1–5.");
+    }
+    if (kolCif != null && (kolCif < 1 || kolCif > 5)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "KOL CIF harus antara 1–5.");
     }
   }
 

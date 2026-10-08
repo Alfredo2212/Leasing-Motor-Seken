@@ -41,10 +41,11 @@ public class ManualDebetController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
           LocalDate tglTo,
       @RequestParam(required = false) Integer minHariTunggak,
-      @RequestParam(required = false) Short kol) {
+      @RequestParam(required = false) Short kol,
+      @RequestParam(required = false) Short kolCif) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.MANUAL_DEBET_ANGSURAN);
     return ResponseEntity.ok(
-        manualDebetService.listEligible(search, tglFrom, tglTo, minHariTunggak, kol));
+        manualDebetService.listEligible(search, tglFrom, tglTo, minHariTunggak, kol, kolCif));
   }
 
   @PostMapping("/execute")

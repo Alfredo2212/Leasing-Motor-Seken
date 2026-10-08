@@ -28,6 +28,7 @@ public record NominatifDetailResponse(
     LocalDate targetPencairan,
     LocalDate tanggalMulai,
     Short kolSaatIni,
+    Short kolCif,
     Integer maxHariTunggak,
     BigDecimal sisaPokokEff,
     BigDecimal saldoTitipan,

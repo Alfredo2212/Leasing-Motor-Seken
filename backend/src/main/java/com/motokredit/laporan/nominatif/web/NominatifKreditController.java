@@ -37,13 +37,14 @@ public class NominatifKreditController {
       @RequestParam(required = false) List<String> status,
       @RequestParam(required = false) Long productId,
       @RequestParam(required = false) List<Short> kol,
+      @RequestParam(required = false) List<Short> kolCif,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tglMulaiFrom,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tglMulaiTo,
       @RequestParam(required = false, defaultValue = "false") boolean outstandingOnly) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_NOMINATIF_KREDIT);
     return ResponseEntity.ok(
         nominatifKreditService.list(
-            q, status, productId, kol, tglMulaiFrom, tglMulaiTo, outstandingOnly));
+            q, status, productId, kol, kolCif, tglMulaiFrom, tglMulaiTo, outstandingOnly));
   }
 
   @GetMapping("/{loanContractId}")

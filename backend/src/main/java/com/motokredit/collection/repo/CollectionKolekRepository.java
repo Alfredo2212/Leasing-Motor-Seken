@@ -11,8 +11,8 @@ import org.springframework.data.repository.query.Param;
 public interface CollectionKolekRepository extends JpaRepository<LoanContract, Long> {
 
   /**
-   * Default: kontrak ACTIVE. Filter opsional: KOL kontrak, min MAX(hari_tunggak). Agregat sisa
-   * P/B/denda dari baris jadwal ≠ PAID; saldo_berjalan dari contract_balances.
+   * Default: kontrak ACTIVE. Filter opsional: KOL rekening, KOL CIF, min MAX(hari_tunggak).
+   * Agregat sisa P/B/denda dari baris jadwal ≠ PAID; saldo_berjalan dari contract_balances.
    */
   @Query(
       """
@@ -22,6 +22,7 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
         l.nomorKontrak,
         d.namaLengkap,
         l.kolSaatIni,
+        l.kolCif,
         COALESCE(
           (SELECT MAX(s.hariTunggak) FROM InstallmentSchedule s WHERE s.loanContractId = l.id),
           0),
@@ -44,6 +45,7 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
         AND b.loanContractId = l.id
         AND l.status = :contractStatus
         AND (:kol IS NULL OR l.kolSaatIni = :kol)
+        AND (:kolCif IS NULL OR l.kolCif = :kolCif)
         AND (
           :minHariTunggak IS NULL
           OR COALESCE(
@@ -51,7 +53,8 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
                 WHERE s2.loanContractId = l.id),
                0) >= :minHariTunggak
         )
-      ORDER BY COALESCE(l.kolSaatIni, 0) DESC,
+      ORDER BY COALESCE(l.kolCif, 0) DESC,
+               COALESCE(l.kolSaatIni, 0) DESC,
                COALESCE(
                  (SELECT MAX(s3.hariTunggak) FROM InstallmentSchedule s3
                   WHERE s3.loanContractId = l.id),
@@ -62,6 +65,7 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
       @Param("contractStatus") String contractStatus,
       @Param("paidStatus") String paidStatus,
       @Param("kol") Short kol,
+      @Param("kolCif") Short kolCif,
       @Param("minHariTunggak") Integer minHariTunggak);
 
   /**
@@ -77,6 +81,7 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
         l.nomorKontrak,
         d.namaLengkap,
         c.kolSaatItu,
+        c.kolCifSaatItu,
         COALESCE(
           (SELECT MAX(s.hariTunggak) FROM InstallmentEodSnapshot s
            WHERE s.loanContractId = c.loanContractId AND s.businessDate = :asOf),
@@ -103,6 +108,7 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
         AND l.debtorId = d.id
         AND c.businessDate = :asOf
         AND (:kol IS NULL OR c.kolSaatItu = :kol)
+        AND (:kolCif IS NULL OR c.kolCifSaatItu = :kolCif)
         AND (
           :minHariTunggak IS NULL
           OR COALESCE(
@@ -110,7 +116,8 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
                 WHERE s2.loanContractId = c.loanContractId AND s2.businessDate = :asOf),
                0) >= :minHariTunggak
         )
-      ORDER BY COALESCE(c.kolSaatItu, 0) DESC,
+      ORDER BY COALESCE(c.kolCifSaatItu, 0) DESC,
+               COALESCE(c.kolSaatItu, 0) DESC,
                COALESCE(
                  (SELECT MAX(s3.hariTunggak) FROM InstallmentEodSnapshot s3
                   WHERE s3.loanContractId = c.loanContractId AND s3.businessDate = :asOf),
@@ -121,36 +128,38 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
       @Param("asOf") LocalDate asOf,
       @Param("paidStatus") String paidStatus,
       @Param("kol") Short kol,
+      @Param("kolCif") Short kolCif,
       @Param("minHariTunggak") Integer minHariTunggak);
 
   /**
-   * Agregat NPL LIVE: ACTIVE dengan saldo_berjalan &gt; 0, group by kol_saat_ini.
+   * Agregat NPL LIVE: ACTIVE dengan saldo_berjalan &gt; 0, group by kol_cif.
    *
-   * <p>Kolom: [0]=kol (Short/null), [1]=count (Long), [2]=sumBaki (BigDecimal).
+   * <p>Kolom: [0]=kolCif (Short/null), [1]=count (Long), [2]=sumBaki (BigDecimal).
    */
   @Query(
       """
-      SELECT l.kolSaatIni, COUNT(l), SUM(b.saldoBerjalan)
+      SELECT l.kolCif, COUNT(l), SUM(b.saldoBerjalan)
       FROM LoanContract l, ContractBalance b
       WHERE b.loanContractId = l.id
         AND l.status = :contractStatus
         AND b.saldoBerjalan > 0
-      GROUP BY l.kolSaatIni
+      GROUP BY l.kolCif
       """)
   List<Object[]> aggregateNplLive(@Param("contractStatus") String contractStatus);
 
   /**
-   * Agregat NPL SNAPSHOT: kontrak di contract_eod_snapshots (ACTIVE saat EOD) dengan baki &gt; 0.
+   * Agregat NPL SNAPSHOT: kontrak di contract_eod_snapshots (ACTIVE saat EOD) dengan baki &gt; 0,
+   * group by kol_cif_saat_itu.
    *
-   * <p>Kolom: [0]=kol (Short/null), [1]=count (Long), [2]=sumBaki (BigDecimal).
+   * <p>Kolom: [0]=kolCif (Short/null), [1]=count (Long), [2]=sumBaki (BigDecimal).
    */
   @Query(
       """
-      SELECT c.kolSaatItu, COUNT(c), SUM(c.bakiDebet)
+      SELECT c.kolCifSaatItu, COUNT(c), SUM(c.bakiDebet)
       FROM ContractEodSnapshot c
       WHERE c.businessDate = :asOf
         AND c.bakiDebet > 0
-      GROUP BY c.kolSaatItu
+      GROUP BY c.kolCifSaatItu
       """)
   List<Object[]> aggregateNplSnapshot(@Param("asOf") LocalDate asOf);
 }

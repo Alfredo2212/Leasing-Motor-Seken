@@ -523,6 +523,7 @@ public class LoanContractService {
         loan.getNomorKontrak(),
         loan.getNomorRekeningKredit(),
         loan.getKolSaatIni(),
+        loan.getKolCif(),
         loan.getSaldoPpkaTercatat(),
         biaya,
         agunan,

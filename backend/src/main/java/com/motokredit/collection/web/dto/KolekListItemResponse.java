@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * Baris list Collection Kolek — satu baris per kontrak (blueprint §5.9). KOL = {@code
- * kol_saat_ini}; hari tunggak = MAX antar baris jadwal.
+ * kol_saat_ini}; KOL CIF = {@code kol_cif}; hari tunggak = MAX antar baris jadwal.
  */
 public record KolekListItemResponse(
     Long loanContractId,
@@ -12,6 +12,7 @@ public record KolekListItemResponse(
     String nomorKontrak,
     String debtorNama,
     Short kolSaatIni,
+    Short kolCif,
     Integer maxHariTunggak,
     BigDecimal sisaPokok,
     BigDecimal sisaBunga,

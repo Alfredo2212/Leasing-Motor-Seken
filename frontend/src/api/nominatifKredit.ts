@@ -39,6 +39,7 @@ export type NominatifListItem = {
   denda: number
   saldoTitipan: number
   kolSaatIni: number | null
+  kolCif: number | null
   maxHariTunggak: number
   tenorBulan: number | null
   tanggalMulai: string | null
@@ -54,6 +55,7 @@ export type NominatifListParams = {
   status?: string[]
   productId?: number
   kol?: number[]
+  kolCif?: number[]
   tglMulaiFrom?: string
   tglMulaiTo?: string
   outstandingOnly?: boolean
@@ -154,6 +156,7 @@ export type NominatifDetail = {
   targetPencairan: string | null
   tanggalMulai: string | null
   kolSaatIni: number | null
+  kolCif: number | null
   maxHariTunggak: number
   sisaPokokEff: number
   saldoTitipan: number
@@ -180,6 +183,9 @@ export async function listNominatifKredit(
   }
   if (params.kol?.length) {
     for (const k of params.kol) qs.append('kol', String(k))
+  }
+  if (params.kolCif?.length) {
+    for (const k of params.kolCif) qs.append('kolCif', String(k))
   }
   if (params.tglMulaiFrom) qs.set('tglMulaiFrom', params.tglMulaiFrom)
   if (params.tglMulaiTo) qs.set('tglMulaiTo', params.tglMulaiTo)

@@ -22,6 +22,7 @@ public record NominatifListItemResponse(
     BigDecimal denda,
     BigDecimal saldoTitipan,
     Short kolSaatIni,
+    Short kolCif,
     Integer maxHariTunggak,
     Integer tenorBulan,
     LocalDate tanggalMulai) {}
