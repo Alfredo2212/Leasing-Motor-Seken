@@ -81,6 +81,9 @@ class AmortisasiInventarisBddServiceTest {
               if ("findByTglJatuhTempoAndStatusOrderByIdAsc".equals(name)) {
                 return bddAmorStore.findPending((LocalDate) args[0], (String) args[1]);
               }
+              if ("existsByTransaksiBddIdAndStatus".equals(name)) {
+                return bddAmorStore.existsByHeaderAndStatus((Long) args[0], (String) args[1]);
+              }
               if ("save".equals(name)) {
                 return bddAmorStore.save((TransaksiBddAmorLine) args[0]);
               }
@@ -106,10 +109,16 @@ class AmortisasiInventarisBddServiceTest {
         proxy(
             TransaksiBddRepository.class,
             (method, args) -> {
-              if ("findById".equals(method.getName())) {
+              String name = method.getName();
+              if ("findById".equals(name)) {
                 return Optional.ofNullable(bddById.get((Long) args[0]));
               }
-              throw unsupported(method.getName());
+              if ("save".equals(name)) {
+                TransaksiBdd h = (TransaksiBdd) args[0];
+                bddById.put(h.getId(), h);
+                return h;
+              }
+              throw unsupported(name);
             });
 
     service =
@@ -226,6 +235,61 @@ class AmortisasiInventarisBddServiceTest {
     assertEquals(13L, jurnal.posts.get(0).sourceId());
   }
 
+  @Test
+  void bddMidSchedulePost_staysAktif_tanggalSelesaiNull() {
+    LocalDate nextJt = LocalDate.of(2026, 2, 28);
+    TransaksiBddAmorLine first = bddLine(21L, 201L, 1, MONTH_END, "50000");
+    TransaksiBddAmorLine second = bddLine(22L, 201L, 2, nextJt, "50000");
+    bddAmorStore.add(first);
+    bddAmorStore.add(second);
+    TransaksiBdd header = bddHeader(201L, 20L, 21L);
+    bddById.put(201L, header);
+
+    AmortisasiInventarisBddService.Result result = service.run(MONTH_END);
+
+    assertEquals(1, result.bddPosted());
+    assertEquals(AmorLineStatuses.POSTED, first.getStatus());
+    assertEquals(AmorLineStatuses.PENDING, second.getStatus());
+    assertEquals(TransaksiAmorStatuses.AKTIF, header.getStatus());
+    assertNull(header.getTanggalSelesai());
+  }
+
+  @Test
+  void bddLastLinePost_setsSelesaiAndTanggalSelesai() {
+    TransaksiBddAmorLine earlier = bddLine(21L, 201L, 1, LocalDate.of(2025, 12, 31), "50000");
+    earlier.setStatus(AmorLineStatuses.POSTED);
+    TransaksiBddAmorLine last = bddLine(22L, 201L, 2, MONTH_END, "50000");
+    bddAmorStore.add(earlier);
+    bddAmorStore.add(last);
+    TransaksiBdd header = bddHeader(201L, 20L, 21L);
+    bddById.put(201L, header);
+
+    AmortisasiInventarisBddService.Result result = service.run(MONTH_END);
+
+    assertEquals(1, result.bddPosted());
+    assertEquals(AmorLineStatuses.POSTED, last.getStatus());
+    assertEquals(TransaksiAmorStatuses.SELESAI, header.getStatus());
+    assertEquals(MONTH_END, header.getTanggalSelesai());
+  }
+
+  @Test
+  void inventarisLastLinePost_doesNotFlipHeaderToSelesai() {
+    TransaksiInventarisAmorLine earlier =
+        inventarisLine(11L, 101L, 1, LocalDate.of(2025, 12, 31), "33333");
+    earlier.setStatus(AmorLineStatuses.POSTED);
+    TransaksiInventarisAmorLine last = inventarisLine(12L, 101L, 2, MONTH_END, "33334");
+    invAmorStore.add(earlier);
+    invAmorStore.add(last);
+    TransaksiInventaris header = inventarisHeader(101L, "INV00010", 10L, 11L);
+    inventarisById.put(101L, header);
+
+    AmortisasiInventarisBddService.Result result = service.run(MONTH_END);
+
+    assertEquals(1, result.inventarisPosted());
+    assertEquals(AmorLineStatuses.POSTED, last.getStatus());
+    assertEquals(TransaksiAmorStatuses.AKTIF, header.getStatus());
+  }
+
   private static TransaksiInventarisAmorLine inventarisLine(
       Long id, Long headerId, int noBulan, LocalDate jt, String nominal) {
     TransaksiInventarisAmorLine line = new TransaksiInventarisAmorLine();
@@ -335,6 +399,11 @@ class AmortisasiInventarisBddServiceTest {
           .filter(l -> jt.equals(l.getTglJatuhTempo()) && status.equals(l.getStatus()))
           .sorted((a, b) -> Long.compare(a.getId(), b.getId()))
           .toList();
+    }
+
+    boolean existsByHeaderAndStatus(Long headerId, String status) {
+      return lines.stream()
+          .anyMatch(l -> headerId.equals(l.getTransaksiBddId()) && status.equals(l.getStatus()));
     }
 
     TransaksiBddAmorLine save(TransaksiBddAmorLine line) {

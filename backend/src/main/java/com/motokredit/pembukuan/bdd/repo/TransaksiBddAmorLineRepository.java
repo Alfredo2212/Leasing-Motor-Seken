@@ -11,4 +11,7 @@ public interface TransaksiBddAmorLineRepository extends JpaRepository<TransaksiB
 
   List<TransaksiBddAmorLine> findByTglJatuhTempoAndStatusOrderByIdAsc(
       LocalDate tglJatuhTempo, String status);
+
+  /** Sisa baris jadwal belum ter-post (untuk flip header → SELESAI setelah amor terakhir). */
+  boolean existsByTransaksiBddIdAndStatus(Long transaksiBddId, String status);
 }

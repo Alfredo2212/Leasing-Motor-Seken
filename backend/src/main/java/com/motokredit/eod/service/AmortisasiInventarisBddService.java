@@ -27,8 +27,10 @@ import org.springframework.stereotype.Service;
  *
  * <p>Urutan di {@link EodService}: setelah amortisasi biaya kredit (langkah 2), sebelum
  * tunggak/denda. Query baris jadwal {@code PENDING} dengan JT = tanggal bisnis D; post Pair 2 dari
- * snapshot header; tandai {@code POSTED}. Idempotent via status PENDING → POSTED (+ EOD SUCCESS
- * lock per tanggal).
+ * snapshot header; tandai {@code POSTED}. Setelah baris BDD terakhir POSTED (tidak ada sisa
+ * PENDING), header BDD → {@code SELESAI} + {@code tanggal_selesai} = tanggal bisnis. Inventaris
+ * tidak di-flip di sini (penyelesaian manual). Idempotent via status PENDING → POSTED (+ EOD
+ * SUCCESS lock per tanggal).
  */
 @Service
 public class AmortisasiInventarisBddService {
@@ -175,6 +177,15 @@ public class AmortisasiInventarisBddService {
       bddAmorLineRepository.save(line);
       bddPosted.add(line);
       total = total.add(nom);
+
+      // Setelah amor terakhir POSTED: header BDD → SELESAI (tanpa tombol penyelesaian).
+      if (!bddAmorLineRepository.existsByTransaksiBddIdAndStatus(
+          header.getId(), AmorLineStatuses.PENDING)) {
+        header.setStatus(TransaksiAmorStatuses.SELESAI);
+        header.setTanggalSelesai(businessDate);
+        header.touchUpdatedAt();
+        bddRepository.save(header);
+      }
     }
 
     return new Result(invPosted.size(), bddPosted.size(), total, invPosted, bddPosted);
