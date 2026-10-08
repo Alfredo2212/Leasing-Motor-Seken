@@ -314,28 +314,30 @@ export function JadwalNotebookPreview({
 
   const onCetakPdf = () => {
     if (!data || !isLive) return
-    try {
-      exportJadwalAngsuranPdf({
-        nomorKontrak: data.nomorKontrakDisplay,
-        nomorRekeningKredit: data.nomorRekeningKredit,
-        noReferensiInternal: data.noReferensiInternal,
-        debtorNama: data.debtorNama,
-        debtorCif: data.debtorCif,
-        productNama: data.productNama,
-        plafon: data.plafon,
-        tenorBulan: data.tenorBulan,
-        sukuBungaFlat: data.sukuBungaFlat,
-        metodeBunga: data.metodeBunga,
-        totalAngsuran: data.totalAngsuran,
-        angsuranPokokBulan: data.angsuranPokokBulan,
-        angsuranBungaBulan: data.angsuranBungaBulan,
-        totalAngsuranBulan: data.totalAngsuranBulan,
-        jadwal: data.jadwal,
-      })
-      message.success('PDF jadwal angsuran berhasil diunduh')
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal mencetak PDF')
-    }
+    void (async () => {
+      try {
+        await exportJadwalAngsuranPdf({
+          nomorKontrak: data.nomorKontrakDisplay,
+          nomorRekeningKredit: data.nomorRekeningKredit,
+          noReferensiInternal: data.noReferensiInternal,
+          debtorNama: data.debtorNama,
+          debtorCif: data.debtorCif,
+          productNama: data.productNama,
+          plafon: data.plafon,
+          tenorBulan: data.tenorBulan,
+          sukuBungaFlat: data.sukuBungaFlat,
+          metodeBunga: data.metodeBunga,
+          totalAngsuran: data.totalAngsuran,
+          angsuranPokokBulan: data.angsuranPokokBulan,
+          angsuranBungaBulan: data.angsuranBungaBulan,
+          totalAngsuranBulan: data.totalAngsuranBulan,
+          jadwal: data.jadwal,
+        })
+        message.success('PDF jadwal angsuran berhasil diunduh')
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : 'Gagal mencetak PDF')
+      }
+    })()
   }
 
   const emptyMessage = isLive ? 'Jadwal tidak tersedia' : 'Preview tidak tersedia'

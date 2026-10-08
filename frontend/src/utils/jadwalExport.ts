@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { drawPdfLetterhead, loadLetterheadAssets } from './companyLetterhead'
 
 export type JadwalPdfRow = {
   noAngsuran: number
@@ -44,22 +45,29 @@ function formatDate(iso: string | null | undefined): string {
 }
 
 /** Cetak tabel angsuran resmi (hanya untuk mode live). */
-export function exportJadwalAngsuranPdf(
+export async function exportJadwalAngsuranPdf(
   data: JadwalPdfPayload,
   filename?: string,
-): void {
+): Promise<void> {
+  const letterhead = await loadLetterheadAssets()
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   const kontrak = data.nomorKontrak || '—'
   const safeName = (data.nomorKontrak || data.noReferensiInternal || 'jadwal')
     .replace(/[^\w.-]+/g, '_')
     .slice(0, 48)
 
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Jadwal Angsuran Kredit', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Jadwal Angsuran Kredit', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  doc.text(`MotoKredit · Diekspor: ${new Date().toLocaleString('id-ID')}`, 40, 52)
+  doc.text(`Diekspor: ${new Date().toLocaleString('id-ID')}`, 40, y)
   doc.setTextColor(0)
+  y += 16
 
   const meta: string[] = [
     `Nomor Kontrak: ${kontrak}`,
@@ -71,7 +79,6 @@ export function exportJadwalAngsuranPdf(
     `Total angsuran: ${formatRp(data.totalAngsuran)} · Pokok/bln: ${formatRp(data.angsuranPokokBulan)} · Bunga/bln: ${formatRp(data.angsuranBungaBulan)} · Total/bln: ${formatRp(data.totalAngsuranBulan)}`,
   ]
 
-  let y = 68
   doc.setFontSize(8)
   for (const line of meta) {
     doc.text(line, 40, y)

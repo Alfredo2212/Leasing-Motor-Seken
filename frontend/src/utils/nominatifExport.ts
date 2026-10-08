@@ -6,6 +6,11 @@ import type {
   NominatifJadwalRingkas,
   NominatifListItem,
 } from '../api/nominatifKredit'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 const EMPTY_JADWAL: NominatifJadwalRingkas = {
   totalAngsuran: 0,
@@ -159,13 +164,15 @@ function consoleMatrix(rows: NominatifListItem[]): (string | number)[][] {
   return [[...CONSOLE_HEADERS], ...rows.map((r, i) => consoleBodyRow(r, i))]
 }
 
-export function exportNominatifConsoleExcel(
+export async function exportNominatifConsoleExcel(
   rows: NominatifListItem[],
   tanggalSistem: string,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Nominatif Kredit'],
     [`Posisi per: ${formatDate(tanggalSistem)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -178,26 +185,32 @@ export function exportNominatifConsoleExcel(
   XLSX.writeFile(book, filename ?? consoleFilename(tanggalSistem, 'xlsx'))
 }
 
-export function exportNominatifConsolePdf(
+export async function exportNominatifConsolePdf(
   rows: NominatifListItem[],
   tanggalSistem: string,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Nominatif Kredit', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Nominatif Kredit', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
     `Posisi per ${formatDate(tanggalSistem)} · ${list.length} rekening · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    52,
+    y,
   )
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 64,
+    startY: y + 12,
     head: [[...CONSOLE_HEADERS]],
     body: list.map((r, i) => consolePdfRow(r, i)),
     styles: { fontSize: 6.5, cellPadding: 2.5, overflow: 'linebreak' },
@@ -230,11 +243,13 @@ export function exportNominatifConsolePdf(
   doc.save(filename ?? consoleFilename(tanggalSistem, 'pdf'))
 }
 
-export function exportNominatifDetailExcel(detail: NominatifDetail, filename?: string) {
+export async function exportNominatifDetailExcel(detail: NominatifDetail, filename?: string) {
+  const letterhead = await loadLetterheadAssets()
   const jr = detail.jadwalRingkas ?? EMPTY_JADWAL
   const agunan = detail.agunan ?? []
 
   const meta: (string | number)[][] = [
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Nominatif Kredit — Detail Rekening'],
     [`Posisi per: ${formatDate(detail.tanggalSistem)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -326,7 +341,8 @@ export function exportNominatifDetailExcel(detail: NominatifDetail, filename?: s
   XLSX.writeFile(book, filename ?? detailFilename(detail, 'xlsx'))
 }
 
-export function exportNominatifDetailPdf(detail: NominatifDetail, filename?: string) {
+export async function exportNominatifDetailPdf(detail: NominatifDetail, filename?: string) {
+  const letterhead = await loadLetterheadAssets()
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   const jr = detail.jadwalRingkas ?? EMPTY_JADWAL
   const agunan = detail.agunan ?? []
@@ -336,16 +352,22 @@ export function exportNominatifDetailPdf(detail: NominatifDetail, filename?: str
       ? `${detail.productNama} (${detail.productKode})`
       : detail.productNama || detail.productKode || '—'
 
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Nominatif Kredit — Detail Rekening', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Nominatif Kredit — Detail Rekening', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
     `Posisi per ${formatDate(detail.tanggalSistem)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    52,
+    y,
   )
   doc.setTextColor(0)
+  y += 16
 
   const metaLines = [
     `No. Rekening: ${detail.nomorRekeningKredit ?? '—'} · No. Kontrak: ${detail.nomorKontrak ?? '—'} · No. Ref: ${detail.noReferensiInternal?.trim() ? detail.noReferensiInternal : '—'}`,
@@ -358,7 +380,6 @@ export function exportNominatifDetailPdf(detail: NominatifDetail, filename?: str
     `Tenor: ${detail.tenorBulan != null ? `${detail.tenorBulan} bln` : '—'} · Bunga: ${detail.sukuBungaFlat != null ? `${detail.sukuBungaFlat}% (${detail.metodeBunga || 'FLAT'})` : '—'} · Tgl mulai: ${formatDate(detail.tanggalMulai)}`,
   ]
 
-  let y = 68
   doc.setFontSize(8)
   const maxWidth = 760
   for (const line of metaLines) {

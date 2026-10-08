@@ -6,6 +6,11 @@ import type {
   LaporanNasabahListItem,
   LaporanNasabahMutasiItem,
 } from '../api/laporanNasabah'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -136,13 +141,15 @@ function consolePdfRow(r: LaporanNasabahListItem, index: number): string[] {
   ]
 }
 
-export function exportLaporanNasabahConsoleExcel(
+export async function exportLaporanNasabahConsoleExcel(
   rows: LaporanNasabahListItem[],
   tanggalSistem: string,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Nasabah'],
     [`Posisi per: ${formatDate(tanggalSistem)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -156,26 +163,32 @@ export function exportLaporanNasabahConsoleExcel(
   XLSX.writeFile(book, filename ?? consoleFilename(tanggalSistem, 'xlsx'))
 }
 
-export function exportLaporanNasabahConsolePdf(
+export async function exportLaporanNasabahConsolePdf(
   rows: LaporanNasabahListItem[],
   tanggalSistem: string,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Nasabah', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Nasabah', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
     `Posisi per ${formatDate(tanggalSistem)} · ${list.length} nasabah · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    52,
+    y,
   )
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 64,
+    startY: y + 12,
     head: [[...CONSOLE_HEADERS]],
     body: list.map((r, i) => consolePdfRow(r, i)),
     styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
@@ -202,14 +215,16 @@ export function exportLaporanNasabahConsolePdf(
 
 /* ─── Detail: Data Nasabah (identitas + norek) ─── */
 
-export function exportLaporanNasabahDetailExcel(
+export async function exportLaporanNasabahDetailExcel(
   detail: LaporanNasabahDetail,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const id = detail.identitas
   const rekening = detail.rekeningKredit ?? []
 
   const meta: (string | number)[][] = [
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Nasabah — Data Nasabah'],
     [`Posisi per: ${formatDate(detail.tanggalSistem)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -248,24 +263,31 @@ export function exportLaporanNasabahDetailExcel(
   XLSX.writeFile(book, filename ?? detailFilename(detail, 'xlsx'))
 }
 
-export function exportLaporanNasabahDetailPdf(
+export async function exportLaporanNasabahDetailPdf(
   detail: LaporanNasabahDetail,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   const id = detail.identitas
   const rekening = detail.rekeningKredit ?? []
 
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Nasabah — Data Nasabah', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Nasabah — Data Nasabah', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
     `Posisi per ${formatDate(detail.tanggalSistem)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    52,
+    y,
   )
   doc.setTextColor(0)
+  y += 16
 
   const metaLines = [
     `CIF: ${id.cif ?? '—'} · Nama: ${id.nama ?? '—'} · NIK: ${id.nik ?? '—'}`,
@@ -274,7 +296,6 @@ export function exportLaporanNasabahDetailPdf(
     `Jumlah rekening kredit: ${rekening.length}`,
   ]
 
-  let y = 68
   doc.setFontSize(8)
   const maxWidth = 760
   for (const line of metaLines) {
@@ -367,18 +388,20 @@ function mutasiPdfRow(r: LaporanNasabahMutasiItem, index: number): string[] {
   ]
 }
 
-export function exportLaporanNasabahMutasiExcel(
+export async function exportLaporanNasabahMutasiExcel(
   detail: LaporanNasabahDetail,
   rows: LaporanNasabahMutasiItem[],
   meta: MutasiExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const id = detail.identitas
   const norekLabel =
     meta.norekFilter && meta.norekFilter.trim() ? meta.norekFilter.trim() : 'Semua rekening'
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Nasabah — Mutasi'],
     [`CIF: ${id.cif ?? ''} · Nama: ${id.nama ?? ''}`],
     [`Periode: ${formatDate(meta.from)} – ${formatDate(meta.to)}`],
@@ -394,36 +417,43 @@ export function exportLaporanNasabahMutasiExcel(
   XLSX.writeFile(book, filename ?? mutasiFilename(detail, meta.from, meta.to, 'xlsx'))
 }
 
-export function exportLaporanNasabahMutasiPdf(
+export async function exportLaporanNasabahMutasiPdf(
   detail: LaporanNasabahDetail,
   rows: LaporanNasabahMutasiItem[],
   meta: MutasiExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const id = detail.identitas
   const norekLabel =
     meta.norekFilter && meta.norekFilter.trim() ? meta.norekFilter.trim() : 'Semua rekening'
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Nasabah — Mutasi', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Nasabah — Mutasi', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
     `CIF ${id.cif ?? '—'} · ${id.nama ?? '—'} · Periode ${formatDate(meta.from)} – ${formatDate(meta.to)} · Norek: ${norekLabel}`,
     40,
-    52,
+    y,
   )
+  y += 12
   doc.text(
     `${list.length} baris · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    64,
+    y,
   )
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 76,
+    startY: y + 12,
     head: [[...MUTASI_HEADERS]],
     body: list.map((r, i) => mutasiPdfRow(r, i)),
     styles: { fontSize: 6.5, cellPadding: 2.5, overflow: 'linebreak' },

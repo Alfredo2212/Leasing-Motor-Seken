@@ -371,10 +371,10 @@ export function LaporanNeracaPage() {
       const layer2 = { aset, kewajiban, modal }
 
       if (format === 'excel') {
-        exportLaporanNeracaConsoleExcel(data, layer2, filters)
+        await exportLaporanNeracaConsoleExcel(data, layer2, filters)
         message.success('Excel laporan neraca berhasil diunduh')
       } else {
-        exportLaporanNeracaConsolePdf(data, layer2, filters)
+        await exportLaporanNeracaConsolePdf(data, layer2, filters)
         message.success('PDF laporan neraca berhasil diunduh')
       }
     } catch (err) {

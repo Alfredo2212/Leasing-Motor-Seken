@@ -360,17 +360,19 @@ export function LaporanNeracaDetailPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanNeracaLayer2Excel(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('Excel rincian neraca berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNeracaLayer2Excel(data, {
+              periode: display.periode,
+              pembanding: display.pembanding,
+              periodeLabel: periodLabel(display.periode),
+              pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
+            })
+            message.success('Excel rincian neraca berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -381,17 +383,19 @@ export function LaporanNeracaDetailPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanNeracaLayer2Pdf(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('PDF rincian neraca berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNeracaLayer2Pdf(data, {
+              periode: display.periode,
+              pembanding: display.pembanding,
+              periodeLabel: periodLabel(display.periode),
+              pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
+            })
+            message.success('PDF rincian neraca berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

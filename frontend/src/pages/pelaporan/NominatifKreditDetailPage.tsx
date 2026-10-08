@@ -143,12 +143,14 @@ export function NominatifKreditDetailPage() {
       disabled: !data,
       onClick: () => {
         if (!data) return
-        try {
-          exportNominatifDetailExcel(data)
-          message.success('Excel detail nominatif berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportNominatifDetailExcel(data)
+            message.success('Excel detail nominatif berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -157,12 +159,14 @@ export function NominatifKreditDetailPage() {
       disabled: !data,
       onClick: () => {
         if (!data) return
-        try {
-          exportNominatifDetailPdf(data)
-          message.success('PDF detail nominatif berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportNominatifDetailPdf(data)
+            message.success('PDF detail nominatif berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

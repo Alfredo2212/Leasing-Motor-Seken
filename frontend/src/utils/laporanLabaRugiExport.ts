@@ -7,6 +7,12 @@ import type {
   LaporanLabaRugiRow,
   LaporanLabaRugiTreeNode,
 } from '../api/laporanLabaRugi'
+import type { LetterheadAssets } from './companyLetterhead'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 export type LabaRugiExportFilters = {
   periode: string
@@ -149,11 +155,12 @@ function headers(filters: LabaRugiExportFilters): string[] {
   return [...base, filters.pembandingLabel, 'Selisih', '%']
 }
 
-export function exportLaporanLabaRugiLayer1Excel(
+export async function exportLaporanLabaRugiLayer1Excel(
   data: LaporanLabaRugiLayer1,
   filters: LabaRugiExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = headers(filters)
   const flat = buildFlatRows(data)
   const body = flat.map((r) => {
@@ -164,6 +171,7 @@ export function exportLaporanLabaRugiLayer1Excel(
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Laba Rugi'],
     [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
@@ -180,11 +188,12 @@ export function exportLaporanLabaRugiLayer1Excel(
   XLSX.writeFile(book, filename ?? layer1Filename(data.tanggalSistem, filters.periode, 'xlsx'))
 }
 
-export function exportLaporanLabaRugiLayer1Pdf(
+export async function exportLaporanLabaRugiLayer1Pdf(
   data: LaporanLabaRugiLayer1,
   filters: LabaRugiExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = headers(filters)
   const flat = buildFlatRows(data)
   const body = flat.map((r) => {
@@ -199,8 +208,13 @@ export function exportLaporanLabaRugiLayer1Pdf(
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Laba Rugi', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Laba Rugi', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
@@ -208,7 +222,6 @@ export function exportLaporanLabaRugiLayer1Pdf(
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, 40, y)
     y += 12
@@ -320,11 +333,12 @@ function layer2Headers(filters: LabaRugiExportFilters): string[] {
   return [...base, filters.pembandingLabel, 'Selisih', '%']
 }
 
-export function exportLaporanLabaRugiLayer2Excel(
+export async function exportLaporanLabaRugiLayer2Excel(
   data: LaporanLabaRugiLayer2,
   filters: LabaRugiExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = layer2Headers(filters)
   const flat = buildLayer2FlatRows(data)
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
@@ -339,6 +353,7 @@ export function exportLaporanLabaRugiLayer2Excel(
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     [`Laporan Laba Rugi — ${sectionTitle}`],
     [`Root: ${data.rootKode} ${data.rootNama}`],
     [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
@@ -357,11 +372,12 @@ export function exportLaporanLabaRugiLayer2Excel(
   )
 }
 
-export function exportLaporanLabaRugiLayer2Pdf(
+export async function exportLaporanLabaRugiLayer2Pdf(
   data: LaporanLabaRugiLayer2,
   filters: LabaRugiExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = layer2Headers(filters)
   const flat = buildLayer2FlatRows(data)
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
@@ -376,8 +392,13 @@ export function exportLaporanLabaRugiLayer2Pdf(
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text(`Laporan Laba Rugi — ${sectionTitle}`, 40, 36)
+  doc.setTextColor(0)
+  doc.text(`Laporan Laba Rugi — ${sectionTitle}`, 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const metaLines = [
@@ -385,7 +406,6 @@ export function exportLaporanLabaRugiLayer2Pdf(
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of metaLines) {
     doc.text(line, 40, y)
     y += 12
@@ -597,6 +617,7 @@ function exportConsoleExcelSideBySide(
   layer1: LaporanLabaRugiLayer1,
   layer2: LabaRugiConsoleLayer2Payloads,
   filters: LabaRugiExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const left = buildConsoleLeftRows(layer1, layer2)
@@ -617,6 +638,7 @@ function exportConsoleExcelSideBySide(
   const summarySpacer = Array(colCount + 1).fill('')
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Laba Rugi'],
     ...consoleMetaLines(layer1, filters).map((line) => [line]),
     [],
@@ -634,6 +656,7 @@ function exportConsoleExcelVertical(
   layer1: LaporanLabaRugiLayer1,
   layer2: LabaRugiConsoleLayer2Payloads,
   filters: LabaRugiExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const head = headers(filters)
@@ -641,6 +664,7 @@ function exportConsoleExcelVertical(
   const body = flat.map((r) => consoleRowCells(r, filters, true, head.length))
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Laba Rugi'],
     ...consoleMetaLines(layer1, filters).map((line) => [line]),
     [],
@@ -652,16 +676,17 @@ function exportConsoleExcelVertical(
   XLSX.writeFile(book, filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'xlsx'))
 }
 
-export function exportLaporanLabaRugiConsoleExcel(
+export async function exportLaporanLabaRugiConsoleExcel(
   layer1: LaporanLabaRugiLayer1,
   layer2: LabaRugiConsoleLayer2Payloads,
   filters: LabaRugiExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   if (filters.pembanding) {
-    exportConsoleExcelVertical(layer1, layer2, filters, filename)
+    exportConsoleExcelVertical(layer1, layer2, filters, letterhead, filename)
   } else {
-    exportConsoleExcelSideBySide(layer1, layer2, filters, filename)
+    exportConsoleExcelSideBySide(layer1, layer2, filters, letterhead, filename)
   }
 }
 
@@ -669,6 +694,7 @@ function exportConsolePdfSideBySide(
   layer1: LaporanLabaRugiLayer1,
   layer2: LabaRugiConsoleLayer2Payloads,
   filters: LabaRugiExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const left = buildConsoleLeftRows(layer1, layer2)
@@ -693,15 +719,19 @@ function exportConsolePdfSideBySide(
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   const sideMargin = 36
 
+  let y = drawPdfLetterhead(doc, letterhead, { marginX: sideMargin })
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Laba Rugi', sideMargin, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Laba Rugi', sideMargin, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
     `Tanggal sistem ${formatDate(layer1.tanggalSistem)} · Periode ${filters.periodeLabel}`,
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, sideMargin, y)
     y += 12
@@ -777,6 +807,7 @@ function exportConsolePdfVertical(
   layer1: LaporanLabaRugiLayer1,
   layer2: LabaRugiConsoleLayer2Payloads,
   filters: LabaRugiExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const head = headers(filters)
@@ -786,8 +817,13 @@ function exportConsolePdfVertical(
   )
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Laba Rugi', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Laba Rugi', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
@@ -795,7 +831,6 @@ function exportConsolePdfVertical(
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, 40, y)
     y += 12
@@ -827,16 +862,17 @@ function exportConsolePdfVertical(
   doc.save(filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'pdf'))
 }
 
-export function exportLaporanLabaRugiConsolePdf(
+export async function exportLaporanLabaRugiConsolePdf(
   layer1: LaporanLabaRugiLayer1,
   layer2: LabaRugiConsoleLayer2Payloads,
   filters: LabaRugiExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   if (filters.pembanding) {
-    exportConsolePdfVertical(layer1, layer2, filters, filename)
+    exportConsolePdfVertical(layer1, layer2, filters, letterhead, filename)
   } else {
-    exportConsolePdfSideBySide(layer1, layer2, filters, filename)
+    exportConsolePdfSideBySide(layer1, layer2, filters, letterhead, filename)
   }
 }
 

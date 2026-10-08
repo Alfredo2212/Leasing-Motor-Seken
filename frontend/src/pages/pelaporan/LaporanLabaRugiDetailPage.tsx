@@ -351,17 +351,19 @@ export function LaporanLabaRugiDetailPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanLabaRugiLayer2Excel(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('Excel rincian laba rugi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportLaporanLabaRugiLayer2Excel(data, {
+              periode: display.periode,
+              pembanding: display.pembanding,
+              periodeLabel: periodLabel(display.periode),
+              pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
+            })
+            message.success('Excel rincian laba rugi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -372,17 +374,19 @@ export function LaporanLabaRugiDetailPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanLabaRugiLayer2Pdf(data, {
-            periode: display.periode,
-            pembanding: display.pembanding,
-            periodeLabel: periodLabel(display.periode),
-            pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
-          })
-          message.success('PDF rincian laba rugi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportLaporanLabaRugiLayer2Pdf(data, {
+              periode: display.periode,
+              pembanding: display.pembanding,
+              periodeLabel: periodLabel(display.periode),
+              pembandingLabel: display.pembanding ? periodLabel(display.pembanding) : null,
+            })
+            message.success('PDF rincian laba rugi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

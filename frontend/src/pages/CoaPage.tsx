@@ -397,24 +397,28 @@ export function CoaPage() {
       key: 'xlsx',
       label: 'Export Excel (.xlsx)',
       onClick: () => {
-        try {
-          exportCoaExcel(nodes)
-          message.success('Export Excel berhasil.')
-        } catch {
-          message.error('Gagal export Excel.')
-        }
+        void (async () => {
+          try {
+            await exportCoaExcel(nodes)
+            message.success('Export Excel berhasil.')
+          } catch {
+            message.error('Gagal export Excel.')
+          }
+        })()
       },
     },
     {
       key: 'pdf',
       label: 'Export PDF (.pdf)',
       onClick: () => {
-        try {
-          exportCoaPdf(nodes)
-          message.success('Export PDF berhasil.')
-        } catch {
-          message.error('Gagal export PDF.')
-        }
+        void (async () => {
+          try {
+            await exportCoaPdf(nodes)
+            message.success('Export PDF berhasil.')
+          } catch {
+            message.error('Gagal export PDF.')
+          }
+        })()
       },
     },
   ]

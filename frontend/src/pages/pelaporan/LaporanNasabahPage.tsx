@@ -92,12 +92,14 @@ export function LaporanNasabahPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanNasabahConsoleExcel(rows, tanggalSistem ?? '')
-          message.success('Excel laporan nasabah berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNasabahConsoleExcel(rows, tanggalSistem ?? '')
+            message.success('Excel laporan nasabah berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -108,12 +110,14 @@ export function LaporanNasabahPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanNasabahConsolePdf(rows, tanggalSistem ?? '')
-          message.success('PDF laporan nasabah berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNasabahConsolePdf(rows, tanggalSistem ?? '')
+            message.success('PDF laporan nasabah berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

@@ -7,6 +7,12 @@ import type {
   LaporanNeracaRow,
   LaporanNeracaTreeNode,
 } from '../api/laporanNeraca'
+import type { LetterheadAssets } from './companyLetterhead'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 export type NeracaExportFilters = {
   periode: string
@@ -167,11 +173,12 @@ function headers(filters: NeracaExportFilters): string[] {
   return [...base, filters.pembandingLabel, 'Selisih', '%']
 }
 
-export function exportLaporanNeracaLayer1Excel(
+export async function exportLaporanNeracaLayer1Excel(
   data: LaporanNeracaLayer1,
   filters: NeracaExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = headers(filters)
   const flat = buildFlatRows(data)
   const body = flat.map((r) => {
@@ -182,6 +189,7 @@ export function exportLaporanNeracaLayer1Excel(
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Neraca'],
     [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
@@ -203,11 +211,12 @@ export function exportLaporanNeracaLayer1Excel(
   XLSX.writeFile(book, filename ?? consoleFilename(data.tanggalSistem, filters.periode, 'xlsx'))
 }
 
-export function exportLaporanNeracaLayer1Pdf(
+export async function exportLaporanNeracaLayer1Pdf(
   data: LaporanNeracaLayer1,
   filters: NeracaExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = headers(filters)
   const flat = buildFlatRows(data)
   const body = flat.map((r) => {
@@ -218,8 +227,13 @@ export function exportLaporanNeracaLayer1Pdf(
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Neraca', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Neraca', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
@@ -230,7 +244,6 @@ export function exportLaporanNeracaLayer1Pdf(
       : `Neraca belum seimbang · Selisih ${formatRpParen(data.selisihNeraca)}`,
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, 40, y)
     y += 12
@@ -362,11 +375,12 @@ function layer2Headers(filters: NeracaExportFilters): string[] {
   return [...base, filters.pembandingLabel, 'Selisih', '%']
 }
 
-export function exportLaporanNeracaLayer2Excel(
+export async function exportLaporanNeracaLayer2Excel(
   data: LaporanNeracaLayer2,
   filters: NeracaExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = layer2Headers(filters)
   const flat = buildLayer2FlatRows(data)
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
@@ -376,6 +390,7 @@ export function exportLaporanNeracaLayer2Excel(
   })
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     [`Laporan Neraca — ${sectionTitle}`],
     [`Root: ${data.rootKode} ${data.rootNama}`],
     [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
@@ -394,11 +409,12 @@ export function exportLaporanNeracaLayer2Excel(
   )
 }
 
-export function exportLaporanNeracaLayer2Pdf(
+export async function exportLaporanNeracaLayer2Pdf(
   data: LaporanNeracaLayer2,
   filters: NeracaExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const head = layer2Headers(filters)
   const flat = buildLayer2FlatRows(data)
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
@@ -413,8 +429,13 @@ export function exportLaporanNeracaLayer2Pdf(
   })
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text(`Laporan Neraca — ${sectionTitle}`, 40, 36)
+  doc.setTextColor(0)
+  doc.text(`Laporan Neraca — ${sectionTitle}`, 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
@@ -422,7 +443,6 @@ export function exportLaporanNeracaLayer2Pdf(
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, 40, y)
     y += 12
@@ -717,6 +737,7 @@ function exportConsoleExcelSideBySide(
   layer1: LaporanNeracaLayer1,
   layer2: NeracaConsoleLayer2Payloads,
   filters: NeracaExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const left = buildConsoleLeftRows(layer1, layer2)
@@ -733,6 +754,7 @@ function exportConsoleExcelSideBySide(
   }
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Neraca'],
     ...consoleMetaLines(layer1, filters).map((line) => [line]),
     [],
@@ -748,6 +770,7 @@ function exportConsoleExcelVertical(
   layer1: LaporanNeracaLayer1,
   layer2: NeracaConsoleLayer2Payloads,
   filters: NeracaExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const head = headers(filters)
@@ -755,6 +778,7 @@ function exportConsoleExcelVertical(
   const body = flat.map((r) => consoleRowCells(r, filters, true, head.length))
 
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Neraca'],
     ...consoleMetaLines(layer1, filters).map((line) => [line]),
     [],
@@ -766,16 +790,17 @@ function exportConsoleExcelVertical(
   XLSX.writeFile(book, filename ?? consoleFilename(layer1.tanggalSistem, filters.periode, 'xlsx'))
 }
 
-export function exportLaporanNeracaConsoleExcel(
+export async function exportLaporanNeracaConsoleExcel(
   layer1: LaporanNeracaLayer1,
   layer2: NeracaConsoleLayer2Payloads,
   filters: NeracaExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   if (filters.pembanding) {
-    exportConsoleExcelVertical(layer1, layer2, filters, filename)
+    exportConsoleExcelVertical(layer1, layer2, filters, letterhead, filename)
   } else {
-    exportConsoleExcelSideBySide(layer1, layer2, filters, filename)
+    exportConsoleExcelSideBySide(layer1, layer2, filters, letterhead, filename)
   }
 }
 
@@ -783,6 +808,7 @@ function exportConsolePdfSideBySide(
   layer1: LaporanNeracaLayer1,
   layer2: NeracaConsoleLayer2Payloads,
   filters: NeracaExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const left = buildConsoleLeftRows(layer1, layer2)
@@ -807,8 +833,13 @@ function exportConsolePdfSideBySide(
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   const sideMargin = 36
 
+  let y = drawPdfLetterhead(doc, letterhead, { marginX: sideMargin })
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Neraca', sideMargin, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Neraca', sideMargin, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
@@ -818,7 +849,6 @@ function exportConsolePdfSideBySide(
       : `Neraca belum seimbang · Selisih ${formatRpParen(layer1.selisihNeraca)}`,
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, sideMargin, y)
     y += 12
@@ -869,6 +899,7 @@ function exportConsolePdfVertical(
   layer1: LaporanNeracaLayer1,
   layer2: NeracaConsoleLayer2Payloads,
   filters: NeracaExportFilters,
+  letterhead: LetterheadAssets,
   filename?: string,
 ) {
   const head = headers(filters)
@@ -878,8 +909,13 @@ function exportConsolePdfVertical(
   )
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Neraca', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Neraca', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
@@ -890,7 +926,6 @@ function exportConsolePdfVertical(
       : `Neraca belum seimbang · Selisih ${formatRpParen(layer1.selisihNeraca)}`,
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   for (const line of meta) {
     doc.text(line, 40, y)
     y += 12
@@ -922,15 +957,16 @@ function exportConsolePdfVertical(
   doc.save(filename ?? consoleFilename(layer1.tanggalSistem, filters.periode, 'pdf'))
 }
 
-export function exportLaporanNeracaConsolePdf(
+export async function exportLaporanNeracaConsolePdf(
   layer1: LaporanNeracaLayer1,
   layer2: NeracaConsoleLayer2Payloads,
   filters: NeracaExportFilters,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   if (filters.pembanding) {
-    exportConsolePdfVertical(layer1, layer2, filters, filename)
+    exportConsolePdfVertical(layer1, layer2, filters, letterhead, filename)
   } else {
-    exportConsolePdfSideBySide(layer1, layer2, filters, filename)
+    exportConsolePdfSideBySide(layer1, layer2, filters, letterhead, filename)
   }
 }

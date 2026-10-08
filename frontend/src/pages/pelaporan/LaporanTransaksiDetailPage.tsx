@@ -262,12 +262,14 @@ export function LaporanTransaksiDetailPage() {
           message.warning('Data detail belum tersedia untuk diekspor')
           return
         }
-        try {
-          exportLaporanTransaksiDetailExcel(data)
-          message.success('Excel detail transaksi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportLaporanTransaksiDetailExcel(data)
+            message.success('Excel detail transaksi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -279,12 +281,14 @@ export function LaporanTransaksiDetailPage() {
           message.warning('Data detail belum tersedia untuk diekspor')
           return
         }
-        try {
-          exportLaporanTransaksiDetailPdf(data)
-          message.success('PDF detail transaksi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportLaporanTransaksiDetailPdf(data)
+            message.success('PDF detail transaksi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

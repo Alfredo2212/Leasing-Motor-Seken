@@ -369,10 +369,10 @@ export function LaporanLabaRugiPage() {
       const layer2 = { pendapatan, beban }
 
       if (format === 'excel') {
-        exportLaporanLabaRugiConsoleExcel(data, layer2, filters)
+        await exportLaporanLabaRugiConsoleExcel(data, layer2, filters)
         message.success('Excel laporan laba rugi berhasil diunduh')
       } else {
-        exportLaporanLabaRugiConsolePdf(data, layer2, filters)
+        await exportLaporanLabaRugiConsolePdf(data, layer2, filters)
         message.success('PDF laporan laba rugi berhasil diunduh')
       }
     } catch (err) {

@@ -379,12 +379,14 @@ export function LaporanNasabahDetailPage() {
       disabled: !data,
       onClick: () => {
         if (!data) return
-        try {
-          exportLaporanNasabahDetailExcel(data)
-          message.success('Excel data nasabah berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNasabahDetailExcel(data)
+            message.success('Excel data nasabah berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -393,12 +395,14 @@ export function LaporanNasabahDetailPage() {
       disabled: !data,
       onClick: () => {
         if (!data) return
-        try {
-          exportLaporanNasabahDetailPdf(data)
-          message.success('PDF data nasabah berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNasabahDetailPdf(data)
+            message.success('PDF data nasabah berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]
@@ -414,16 +418,18 @@ export function LaporanNasabahDetailPage() {
           message.warning('Tidak ada mutasi untuk diekspor')
           return
         }
-        try {
-          exportLaporanNasabahMutasiExcel(data, mutasiRows, {
-            from: mutasiMeta.from,
-            to: mutasiMeta.to,
-            norekFilter: currentNorekFilter(),
-          })
-          message.success('Excel mutasi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNasabahMutasiExcel(data, mutasiRows, {
+              from: mutasiMeta.from,
+              to: mutasiMeta.to,
+              norekFilter: currentNorekFilter(),
+            })
+            message.success('Excel mutasi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -436,16 +442,18 @@ export function LaporanNasabahDetailPage() {
           message.warning('Tidak ada mutasi untuk diekspor')
           return
         }
-        try {
-          exportLaporanNasabahMutasiPdf(data, mutasiRows, {
-            from: mutasiMeta.from,
-            to: mutasiMeta.to,
-            norekFilter: currentNorekFilter(),
-          })
-          message.success('PDF mutasi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportLaporanNasabahMutasiPdf(data, mutasiRows, {
+              from: mutasiMeta.from,
+              to: mutasiMeta.to,
+              norekFilter: currentNorekFilter(),
+            })
+            message.success('PDF mutasi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

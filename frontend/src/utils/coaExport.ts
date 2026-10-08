@@ -2,6 +2,11 @@ import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { CoaNode } from '../api/coa'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 export type CoaExportRow = {
   kode: string
@@ -63,26 +68,39 @@ function toMatrix(rows: CoaExportRow[]): (string | number)[][] {
   ]
 }
 
-export function exportCoaExcel(nodes: CoaNode[], filename = 'coa-motokredit.xlsx') {
+export async function exportCoaExcel(nodes: CoaNode[], filename = 'coa-motokredit.xlsx') {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildCoaExportRows(nodes)
-  const sheet = XLSX.utils.aoa_to_sheet(toMatrix(rows))
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
+    ['Chart of Accounts (COA)'],
+    [`Diekspor: ${new Date().toLocaleString('id-ID')} · ${rows.length} akun`],
+    [],
+    ...toMatrix(rows),
+  ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'COA')
   XLSX.writeFile(book, filename)
 }
 
-export function exportCoaPdf(nodes: CoaNode[], filename = 'coa-motokredit.pdf') {
+export async function exportCoaPdf(nodes: CoaNode[], filename = 'coa-motokredit.pdf') {
+  const letterhead = await loadLetterheadAssets()
   const rows = buildCoaExportRows(nodes)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Chart of Accounts (COA) — MotoKredit', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Chart of Accounts (COA)', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  doc.text(`Diekspor: ${new Date().toLocaleString('id-ID')} · ${rows.length} akun`, 40, 52)
+  doc.text(`Diekspor: ${new Date().toLocaleString('id-ID')} · ${rows.length} akun`, 40, y)
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 64,
+    startY: y + 12,
     head: [[...HEADERS]],
     body: rows.map((r) => [
       r.kode,

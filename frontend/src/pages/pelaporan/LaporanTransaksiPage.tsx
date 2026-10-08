@@ -239,12 +239,14 @@ export function LaporanTransaksiPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanTransaksiConsoleExcel(rows, buildExportMeta())
-          message.success('Excel laporan transaksi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportLaporanTransaksiConsoleExcel(rows, buildExportMeta())
+            message.success('Excel laporan transaksi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -255,12 +257,14 @@ export function LaporanTransaksiPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportLaporanTransaksiConsolePdf(rows, buildExportMeta())
-          message.success('PDF laporan transaksi berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportLaporanTransaksiConsolePdf(rows, buildExportMeta())
+            message.success('PDF laporan transaksi berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

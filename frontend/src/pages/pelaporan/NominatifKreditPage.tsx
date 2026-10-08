@@ -136,12 +136,14 @@ export function NominatifKreditPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportNominatifConsoleExcel(rows, tanggalSistem ?? '')
-          message.success('Excel nominatif berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-        }
+        void (async () => {
+          try {
+            await exportNominatifConsoleExcel(rows, tanggalSistem ?? '')
+            message.success('Excel nominatif berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+          }
+        })()
       },
     },
     {
@@ -152,12 +154,14 @@ export function NominatifKreditPage() {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        try {
-          exportNominatifConsolePdf(rows, tanggalSistem ?? '')
-          message.success('PDF nominatif berhasil diunduh')
-        } catch (err) {
-          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-        }
+        void (async () => {
+          try {
+            await exportNominatifConsolePdf(rows, tanggalSistem ?? '')
+            message.success('PDF nominatif berhasil diunduh')
+          } catch (err) {
+            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+          }
+        })()
       },
     },
   ]

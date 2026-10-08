@@ -6,6 +6,11 @@ import type {
   LaporanTransaksiJournalLine,
   LaporanTransaksiListItem,
 } from '../api/laporanTransaksi'
+import {
+  drawPdfLetterhead,
+  excelLetterheadPreamble,
+  loadLetterheadAssets,
+} from './companyLetterhead'
 
 function formatRp(n: number | null | undefined): string {
   if (n == null || Number.isNaN(Number(n))) return '—'
@@ -169,13 +174,15 @@ function consolePdfRow(r: LaporanTransaksiListItem, index: number): string[] {
   ]
 }
 
-export function exportLaporanTransaksiConsoleExcel(
+export async function exportLaporanTransaksiConsoleExcel(
   rows: LaporanTransaksiListItem[],
   meta: TransaksiConsoleExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Transaksi'],
     ...filterLines(meta).map((line) => [line]),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -189,15 +196,21 @@ export function exportLaporanTransaksiConsoleExcel(
   XLSX.writeFile(book, filename ?? consoleFilename(meta.from, meta.to, 'xlsx'))
 }
 
-export function exportLaporanTransaksiConsolePdf(
+export async function exportLaporanTransaksiConsolePdf(
   rows: LaporanTransaksiListItem[],
   meta: TransaksiConsoleExportMeta,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Transaksi', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Transaksi', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
 
@@ -205,7 +218,6 @@ export function exportLaporanTransaksiConsolePdf(
     ...filterLines(meta),
     `${list.length} transaksi · Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  let y = 52
   const maxWidth = 760
   for (const line of metaLines) {
     const wrapped = doc.splitTextToSize(line, maxWidth)
@@ -406,14 +418,16 @@ function detailPdfMetaLines(detail: LaporanTransaksiDetail): string[] {
   return lines
 }
 
-export function exportLaporanTransaksiDetailExcel(
+export async function exportLaporanTransaksiDetailExcel(
   detail: LaporanTransaksiDetail,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const lines = detail.lines ?? []
   const { debit, kredit } = lineTotals(lines)
 
   const meta: (string | number)[][] = [
+    ...excelLetterheadPreamble(letterhead),
     ['Laporan Transaksi — Detail'],
     [`Tanggal sistem: ${formatDate(detail.tanggalSistem)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -446,26 +460,32 @@ export function exportLaporanTransaksiDetailExcel(
   XLSX.writeFile(book, filename ?? detailFilename(detail, 'xlsx'))
 }
 
-export function exportLaporanTransaksiDetailPdf(
+export async function exportLaporanTransaksiDetailPdf(
   detail: LaporanTransaksiDetail,
   filename?: string,
 ) {
+  const letterhead = await loadLetterheadAssets()
   const lines = detail.lines ?? []
   const { debit, kredit } = lineTotals(lines)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
 
+  let y = drawPdfLetterhead(doc, letterhead)
+  doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.text('Laporan Transaksi — Detail', 40, 36)
+  doc.setTextColor(0)
+  doc.text('Laporan Transaksi — Detail', 40, y)
+  y += 16
+  doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
     `Tanggal sistem ${formatDate(detail.tanggalSistem)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
-    52,
+    y,
   )
   doc.setTextColor(0)
+  y += 16
 
-  let y = 68
   doc.setFontSize(8)
   const maxWidth = 760
   for (const line of detailPdfMetaLines(detail)) {
