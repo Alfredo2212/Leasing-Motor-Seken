@@ -11,6 +11,7 @@ public record BrandingResponse(
     String telepon,
     String emailPerusahaan,
     String emailIt,
+    boolean kopSuratAktif,
     boolean hasLogo,
     boolean hasLoginBackground,
     String logoUrl,

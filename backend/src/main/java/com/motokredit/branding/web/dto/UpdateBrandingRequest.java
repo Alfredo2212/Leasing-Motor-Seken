@@ -29,6 +29,8 @@ public record UpdateBrandingRequest(
     String emailPerusahaan,
 
     @Size(max = 100, message = "Email IT maksimal 100 karakter")
-    String emailIt
+    String emailIt,
+
+    Boolean kopSuratAktif
 ) {
 }

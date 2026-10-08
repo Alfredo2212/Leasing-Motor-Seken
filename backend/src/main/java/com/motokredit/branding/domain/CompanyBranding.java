@@ -45,6 +45,9 @@ public class CompanyBranding {
   @Column(name = "email_it", length = 100)
   private String emailIt;
 
+  @Column(name = "kop_surat_aktif", nullable = false)
+  private boolean kopSuratAktif = true;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -133,6 +136,14 @@ public class CompanyBranding {
 
   public void setEmailIt(String emailIt) {
     this.emailIt = emailIt;
+  }
+
+  public boolean isKopSuratAktif() {
+    return kopSuratAktif;
+  }
+
+  public void setKopSuratAktif(boolean kopSuratAktif) {
+    this.kopSuratAktif = kopSuratAktif;
   }
 
   public Instant getCreatedAt() {

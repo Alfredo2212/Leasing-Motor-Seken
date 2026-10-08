@@ -46,6 +46,9 @@ public class CompanyBrandingService {
     row.setTelepon(blankToNull(request.telepon()));
     row.setEmailPerusahaan(blankToNull(request.emailPerusahaan()));
     row.setEmailIt(blankToNull(request.emailIt()));
+    if (request.kopSuratAktif() != null) {
+      row.setKopSuratAktif(request.kopSuratAktif());
+    }
     row.touchUpdatedAt();
     return toResponse(repository.save(row));
   }
@@ -144,6 +147,7 @@ public class CompanyBrandingService {
         row.getTelepon(),
         row.getEmailPerusahaan(),
         row.getEmailIt(),
+        row.isKopSuratAktif(),
         hasLogo,
         hasLoginBg,
         hasLogo ? PUBLIC_LOGO_URL : null,
