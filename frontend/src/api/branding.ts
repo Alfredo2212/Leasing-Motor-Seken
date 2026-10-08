@@ -9,6 +9,8 @@ export type CompanyBranding = {
   telepon: string | null
   emailPerusahaan: string | null
   emailIt: string | null
+  /** When false, PDF/Excel exports omit company letterhead. Default ON. */
+  kopSuratAktif: boolean
   hasLogo: boolean
   hasLoginBackground: boolean
   logoUrl: string | null
@@ -25,6 +27,7 @@ export type UpdateBrandingPayload = {
   telepon: string
   emailPerusahaan: string
   emailIt: string
+  kopSuratAktif: boolean
 }
 
 export type BrandingMutationResult = {

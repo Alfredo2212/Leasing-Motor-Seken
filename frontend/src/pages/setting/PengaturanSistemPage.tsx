@@ -6,6 +6,7 @@ import {
   Form,
   Input,
   Space,
+  Switch,
   Upload,
 } from 'antd'
 import type { Color } from 'antd/es/color-picker'
@@ -47,6 +48,7 @@ type FormValues = {
   telepon: string
   emailPerusahaan: string
   emailIt: string
+  kopSuratAktif: boolean
 }
 
 function normalizeHex(value: string | Color | null | undefined): string {
@@ -122,6 +124,8 @@ export function PengaturanSistemPage() {
   const watchAlamat = Form.useWatch('alamat', form)
   const watchTelepon = Form.useWatch('telepon', form)
   const watchEmail = Form.useWatch('emailPerusahaan', form)
+  const watchKopSuratAktif = Form.useWatch('kopSuratAktif', form)
+  const previewKopAktif = watchKopSuratAktif !== false
 
   const previewNamaSistem =
     (watchNamaSistem ?? branding?.namaSistem ?? '').trim() || DEFAULT_SYSTEM_NAME
@@ -152,6 +156,7 @@ export function PengaturanSistemPage() {
       telepon: next.telepon ?? '',
       emailPerusahaan: next.emailPerusahaan ?? '',
       emailIt: next.emailIt ?? '',
+      kopSuratAktif: next.kopSuratAktif !== false,
     })
   }
 
@@ -192,6 +197,7 @@ export function PengaturanSistemPage() {
         telepon: values.telepon?.trim() ?? '',
         emailPerusahaan: values.emailPerusahaan?.trim() ?? '',
         emailIt: values.emailIt?.trim() ?? '',
+        kopSuratAktif: values.kopSuratAktif !== false,
       })
       applyBranding(result.branding)
       message.success(result.message)
@@ -294,7 +300,7 @@ export function PengaturanSistemPage() {
         layout="vertical"
         onFinish={onFinish}
         disabled={loading}
-        initialValues={{ colorPrimary: brand.colorPrimary }}
+        initialValues={{ colorPrimary: brand.colorPrimary, kopSuratAktif: true }}
       >
         <div className={styles.layout}>
           <p className={styles.sectionHint} style={{ marginTop: 0, marginBottom: 0 }}>
@@ -327,27 +333,36 @@ export function PengaturanSistemPage() {
             </div>
             <div>
               <p className={styles.previewLabel}>Preview kop surat</p>
-              <div className={styles.letterheadPreview}>
-                <div className={styles.letterheadRow}>
-                  <span className={styles.letterheadLogo}>
-                    {logoSrc ? (
-                      <img className={styles.letterheadLogoImg} src={logoSrc} alt="" />
-                    ) : (
-                      <BrandMark size={28} />
-                    )}
-                  </span>
-                  <div>
-                    <p className={styles.letterheadName}>{previewNamaPdf}</p>
-                    {previewAlamat ? (
-                      <p className={styles.letterheadMeta}>{previewAlamat}</p>
-                    ) : null}
-                    {contactLine ? (
-                      <p className={styles.letterheadMeta}>{contactLine}</p>
-                    ) : null}
+              {previewKopAktif ? (
+                <div className={styles.letterheadPreview}>
+                  <div className={styles.letterheadRow}>
+                    <span className={styles.letterheadLogo}>
+                      {logoSrc ? (
+                        <img className={styles.letterheadLogoImg} src={logoSrc} alt="" />
+                      ) : (
+                        <BrandMark size={28} />
+                      )}
+                    </span>
+                    <div>
+                      <p className={styles.letterheadName}>{previewNamaPdf}</p>
+                      {previewAlamat ? (
+                        <p className={styles.letterheadMeta}>{previewAlamat}</p>
+                      ) : null}
+                      {contactLine ? (
+                        <p className={styles.letterheadMeta}>{contactLine}</p>
+                      ) : null}
+                    </div>
                   </div>
+                  <p className={styles.letterheadTitle}>Judul Laporan (contoh)</p>
                 </div>
-                <p className={styles.letterheadTitle}>Judul Laporan (contoh)</p>
-              </div>
+              ) : (
+                <div className={`${styles.letterheadPreview} ${styles.letterheadPreviewOff}`}>
+                  <p className={styles.letterheadOffTitle}>Kop surat nonaktif</p>
+                  <p className={styles.letterheadOffHint}>
+                    Ekspor PDF dan Excel tidak menampilkan kop surat.
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -536,6 +551,14 @@ export function PengaturanSistemPage() {
               Data di bawah tampil pada letterhead PDF/Excel. Email IT terpisah untuk kontak
               dukungan teknis.
             </p>
+            <Form.Item
+              label="Kop surat PDF &amp; Excel"
+              name="kopSuratAktif"
+              valuePropName="checked"
+              extra="Jika nonaktif, semua ekspor PDF dan Excel tidak menampilkan kop surat."
+            >
+              <Switch checkedChildren="Aktif" unCheckedChildren="Nonaktif" />
+            </Form.Item>
             <Form.Item
               label="Alamat"
               name="alamat"

@@ -189,6 +189,30 @@
   min-height: 88px;
 }
 
+.letterheadPreviewOff {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  background: #f3f4f6;
+  border-style: dashed;
+  color: var(--mk-text-secondary, #6b7280);
+}
+
+.letterheadOffTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.letterheadOffHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #9ca3af;
+}
+
 .letterheadRow {
   display: flex;
   align-items: flex-start;
