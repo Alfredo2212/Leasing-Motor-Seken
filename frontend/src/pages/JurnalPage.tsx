@@ -11,14 +11,10 @@ import {
 import { renderClampedText } from '../components/table/ClampedText'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { useCoaWarna } from '../hooks/useCoaWarna'
+import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return '—'
-  return new Intl.NumberFormat('id-ID').format(n)
-}
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
@@ -173,7 +169,7 @@ export function JurnalPage() {
       {
         title: 'Debet',
         dataIndex: 'debet',
-        width: 120,
+        width: 150,
         align: 'right',
         className: journalDenseStyles.headerDebet,
         onHeaderCell: () => ({ className: journalDenseStyles.headerDebet }),
@@ -190,7 +186,7 @@ export function JurnalPage() {
       {
         title: 'Kredit',
         dataIndex: 'kredit',
-        width: 120,
+        width: 150,
         align: 'right',
         className: journalDenseStyles.headerKredit,
         onHeaderCell: () => ({ className: journalDenseStyles.headerKredit }),

@@ -26,6 +26,7 @@ import {
   exportLaporanLabaRugiLayer2Pdf,
 } from '../../utils/laporanLabaRugiExport'
 import { useCoaWarna } from '../../hooks/useCoaWarna'
+import { formatRpParen as formatRpParenValue } from '../../utils/formatMoney'
 import shared from './NominatifKredit.module.css'
 import styles from './LaporanLabaRugi.module.css'
 
@@ -83,13 +84,12 @@ function periodLabel(yyyyMmDd: string): string {
 }
 
 function formatRpParen(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return '—'
-  const v = Number(n)
-  const abs = Math.abs(v).toLocaleString('id-ID')
-  if (v < 0) {
-    return <span className={`${styles.amountCell} ${styles.amountNeg}`}>({abs})</span>
+  const text = formatRpParenValue(n)
+  if (n == null || Number.isNaN(Number(n))) return text
+  if (Number(n) < 0) {
+    return <span className={`${styles.amountCell} ${styles.amountNeg}`}>{text}</span>
   }
-  return <span className={styles.amountCell}>{abs}</span>
+  return <span className={styles.amountCell}>{text}</span>
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -187,8 +187,9 @@ function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<
     {
       title: periodeLabel,
       dataIndex: 'saldo',
-      width: 150,
+      width: 160,
       align: 'right',
+      onCell: () => ({ className: styles.amountCell }),
       render: (v: number) => formatRpParen(v),
     },
   ]
@@ -199,15 +200,17 @@ function buildColumns(display: DisplayFilters, colorFor: ColorFor): ColumnsType<
       {
         title: pembandingLabel,
         key: 'pembanding',
-        width: 150,
+        width: 160,
         align: 'right',
+        onCell: () => ({ className: styles.amountCell }),
         render: (_v, row) => formatRpParen(row.saldoPembanding),
       },
       {
         title: 'Selisih',
         key: 'selisih',
-        width: 120,
+        width: 160,
         align: 'right',
+        onCell: () => ({ className: styles.amountCell }),
         render: (_v, row) => {
           if (row.saldoPembanding == null) return formatRpParen(null)
           return formatRpParen(row.saldo - row.saldoPembanding)

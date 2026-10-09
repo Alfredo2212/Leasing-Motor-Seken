@@ -27,16 +27,12 @@ import {
   exportLaporanBukuBesarExcel,
   exportLaporanBukuBesarPdf,
 } from '../utils/laporanBukuBesarExport'
+import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
 
 type TableRow = BukuBesarItem & { key: string }
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return '—'
-  return new Intl.NumberFormat('id-ID').format(n)
-}
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
@@ -247,7 +243,7 @@ export function GlPage() {
       {
         title: 'Debet',
         dataIndex: 'debet',
-        width: 120,
+        width: 150,
         align: 'right',
         className: journalDenseStyles.headerDebet,
         onHeaderCell: () => ({ className: journalDenseStyles.headerDebet }),
@@ -264,7 +260,7 @@ export function GlPage() {
       {
         title: 'Kredit',
         dataIndex: 'kredit',
-        width: 120,
+        width: 150,
         align: 'right',
         className: journalDenseStyles.headerKredit,
         onHeaderCell: () => ({ className: journalDenseStyles.headerKredit }),
@@ -283,7 +279,7 @@ export function GlPage() {
       {
         title: 'Saldo',
         dataIndex: 'saldoRunning',
-        width: 130,
+        width: 160,
         align: 'right',
         onCell: () => ({ className: journalDenseStyles.amountCell }),
         render: (v: number) => (
