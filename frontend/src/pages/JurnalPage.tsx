@@ -203,12 +203,14 @@ export function JurnalPage() {
       {
         title: 'Keterangan Sistem',
         dataIndex: 'keteranganSistem',
+        width: 260,
         ellipsis: { showTitle: false },
         render: (v: string | null) => renderClampedText(v),
       },
       {
         title: 'Keterangan User',
         dataIndex: 'keteranganUser',
+        width: 240,
         ellipsis: { showTitle: false },
         render: (v: string | null) => renderClampedText(v),
       },
@@ -254,6 +256,7 @@ export function JurnalPage() {
           dataSource={rows}
           size="small"
           pagination={{ pageSize: 50, showSizeChanger: true }}
+          scroll={{ x: 1620 }}
           columns={columns}
           onRow={(r) => {
             const accent = r.coaKode ? colorFor(r.coaKode, 5) : undefined
