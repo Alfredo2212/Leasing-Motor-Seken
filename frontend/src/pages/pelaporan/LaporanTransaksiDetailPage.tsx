@@ -64,6 +64,15 @@ function dash(v: string | number | null | undefined) {
   return String(v)
 }
 
+/** Prefer trx.keterangan; fallback journal user note (API: keteranganTeller). */
+function keteranganUserOf(data: LaporanTransaksiDetail): string | null {
+  const fromTrx = data.keterangan?.trim()
+  if (fromTrx) return fromTrx
+  const fromJournal = data.keteranganTeller?.trim()
+  if (fromJournal) return fromJournal
+  return null
+}
+
 function userDisplay(data: LaporanTransaksiDetail) {
   const nama = data.userNama?.trim()
   const username = data.userUsername?.trim()
@@ -188,6 +197,7 @@ export function LaporanTransaksiDetailPage() {
   }, [load])
 
   const lines = data?.lines ?? []
+  const keteranganUser = data ? keteranganUserOf(data) : null
 
   const { totalDebit, totalKredit } = useMemo(() => {
     let debit = 0
@@ -242,7 +252,7 @@ export function LaporanTransaksiDetailPage() {
       render: (v: string | null) => renderClampedText(v),
     },
     {
-      title: 'Keterangan transaksi',
+      title: 'Keterangan User',
       dataIndex: 'keteranganUser',
       ellipsis: { showTitle: false },
       render: (v: string | null) => renderClampedText(v),
@@ -401,12 +411,11 @@ export function LaporanTransaksiDetailPage() {
                 {data.jenis?.trim() ? (
                   <Field label="Varian Jenis">{dash(data.jenis)}</Field>
                 ) : null}
-                <Field label="Keterangan">{dash(data.keterangan)}</Field>
                 {data.keteranganSistem?.trim() ? (
                   <Field label="Keterangan Sistem">{dash(data.keteranganSistem)}</Field>
                 ) : null}
-                {data.keteranganTeller?.trim() ? (
-                  <Field label="Keterangan Teller">{dash(data.keteranganTeller)}</Field>
+                {keteranganUser ? (
+                  <Field label="Keterangan User">{keteranganUser}</Field>
                 ) : null}
                 {(data.coaDebitKode || data.coaDebitNama) && (
                   <Field label="COA Debit (header)">
@@ -428,9 +437,6 @@ export function LaporanTransaksiDetailPage() {
                 ) : null}
                 {data.journalEventType?.trim() ? (
                   <Field label="Event Jurnal">{dash(data.journalEventType)}</Field>
-                ) : null}
-                {data.journalKeterangan?.trim() ? (
-                  <Field label="Keterangan Jurnal">{dash(data.journalKeterangan)}</Field>
                 ) : null}
               </div>
             </div>

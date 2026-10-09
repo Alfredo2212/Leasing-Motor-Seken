@@ -54,6 +54,15 @@ function dash(v: string | number | null | undefined): string {
   return String(v)
 }
 
+/** Prefer trx.keterangan; fallback journal user note (API: keteranganTeller). */
+function keteranganUserOf(detail: LaporanTransaksiDetail): string | null {
+  const fromTrx = detail.keterangan?.trim()
+  if (fromTrx) return fromTrx
+  const fromJournal = detail.keteranganTeller?.trim()
+  if (fromJournal) return fromJournal
+  return null
+}
+
 function userDisplay(row: {
   userNama?: string | null
   userUsername?: string | null
@@ -126,7 +135,7 @@ const CONSOLE_HEADERS = [
   'No. Transaksi',
   'User',
   'Menu/Jenis',
-  'Keterangan',
+  'Keterangan User',
   'Nominal',
   'Status',
 ] as const
@@ -261,7 +270,7 @@ const LINE_HEADERS = [
   'Debit',
   'Kredit',
   'Keterangan sistem',
-  'Keterangan transaksi',
+  'Keterangan User',
 ] as const
 
 function lineTotals(lines: LaporanTransaksiJournalLine[]) {
@@ -316,9 +325,9 @@ function detailFieldRows(detail: LaporanTransaksiDetail): (string | number)[][] 
   if (detail.metode?.trim()) rows.push(['Metode', detail.metode])
   if (detail.channel?.trim()) rows.push(['Channel', detail.channel])
   if (detail.jenis?.trim()) rows.push(['Varian Jenis', detail.jenis])
-  rows.push(['Keterangan', detail.keterangan ?? ''])
   if (detail.keteranganSistem?.trim()) rows.push(['Keterangan Sistem', detail.keteranganSistem])
-  if (detail.keteranganTeller?.trim()) rows.push(['Keterangan Teller', detail.keteranganTeller])
+  const ketUser = keteranganUserOf(detail)
+  if (ketUser) rows.push(['Keterangan User', ketUser])
   if (detail.coaDebitKode || detail.coaDebitNama) {
     rows.push(['COA Debit (header)', coaLabel(detail.coaDebitKode, detail.coaDebitNama)])
   }
@@ -333,7 +342,6 @@ function detailFieldRows(detail: LaporanTransaksiDetail): (string | number)[][] 
     ])
   }
   if (detail.journalEventType?.trim()) rows.push(['Event Jurnal', detail.journalEventType])
-  if (detail.journalKeterangan?.trim()) rows.push(['Keterangan Jurnal', detail.journalKeterangan])
 
   if (
     detail.cif?.trim() ||
@@ -385,11 +393,18 @@ function detailFieldRows(detail: LaporanTransaksiDetail): (string | number)[][] 
 }
 
 function detailPdfMetaLines(detail: LaporanTransaksiDetail): string[] {
+  const ketUser = keteranganUserOf(detail)
   const lines = [
     `No. Transaksi: ${dash(detail.kodeTransaksi)} · Status: ${dash(detail.status)} · ${jenisLabel(detail.txnCode, detail.jenisLabel)}`,
     `User: ${userDisplay(detail)} · Tanggal: ${formatDate(detail.tanggal)} · Waktu: ${formatDateTime(detail.waktu)}`,
-    `Nominal: ${formatRp(detail.nominal)} · Keterangan: ${dash(detail.keterangan)}`,
+    `Nominal: ${formatRp(detail.nominal)}`,
   ]
+  if (detail.keteranganSistem?.trim()) {
+    lines.push(`Keterangan Sistem: ${detail.keteranganSistem.trim()}`)
+  }
+  if (ketUser) {
+    lines.push(`Keterangan User: ${ketUser}`)
+  }
   if (detail.metode?.trim() || detail.channel?.trim()) {
     lines.push(
       `Metode: ${dash(detail.metode)} · Channel: ${dash(detail.channel)}${detail.jenis?.trim() ? ` · Varian: ${detail.jenis}` : ''}`,
