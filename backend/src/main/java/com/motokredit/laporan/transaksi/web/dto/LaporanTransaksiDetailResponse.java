@@ -42,8 +42,8 @@ public record LaporanTransaksiDetailResponse(
     String keterangan,
     /** Keterangan sistem dari journal entry (nullable). */
     String keteranganSistem,
-    /** Keterangan teller dari journal entry (nullable). */
-    String keteranganTeller,
+    /** Keterangan user dari journal entry (nullable); DB column still keterangan_teller. */
+    String keteranganUser,
     Long coaDebitId,
     String coaDebitKode,
     String coaDebitNama,
@@ -61,7 +61,6 @@ public record LaporanTransaksiDetailResponse(
     Long journalEntryId,
     LocalDate journalBusinessDate,
     String journalEventType,
-    String journalKeterangan,
     /** User pengolah jurnal; null jika jurnal hilang. */
     Long journalCreatedByUserId,
     /** Username login pengolah, atau {@code SISTEM}; null jika jurnal hilang. */

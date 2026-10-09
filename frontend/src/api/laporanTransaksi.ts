@@ -122,7 +122,8 @@ export type LaporanTransaksiDetail = {
   nominal: number
   keterangan: string | null
   keteranganSistem: string | null
-  keteranganTeller: string | null
+  /** Journal user note; prefer `keterangan` for display, fallback to this. */
+  keteranganUser: string | null
   coaDebitId: number | null
   coaDebitKode: string | null
   coaDebitNama: string | null
@@ -137,7 +138,6 @@ export type LaporanTransaksiDetail = {
   journalEntryId: number | null
   journalBusinessDate: string | null
   journalEventType: string | null
-  journalKeterangan: string | null
   /** User pengolah jurnal; null jika jurnal hilang. */
   journalCreatedByUserId: number | null
   /** Username login pengolah, atau `SISTEM`; null jika jurnal hilang. */

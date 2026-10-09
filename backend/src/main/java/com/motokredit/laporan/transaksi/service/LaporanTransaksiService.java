@@ -253,22 +253,20 @@ public class LaporanTransaksiService {
     Long journalEntryId = null;
     LocalDate journalBusinessDate = null;
     String journalEventType = null;
-    String journalKeterangan = null;
     Long journalCreatedByUserId = null;
     String journalCreatedByUsername = null;
     Long journalAuthorizedByUserId = null;
     String journalAuthorizedByUsername = null;
     String keteranganSistem = null;
-    String keteranganTeller = null;
+    String keteranganUser = null;
     String peringatan = null;
 
     if (journal != null) {
       journalEntryId = journal.getId();
       journalBusinessDate = journal.getBusinessDate();
       journalEventType = journal.getEventType();
-      journalKeterangan = journal.getKeterangan();
       keteranganSistem = journal.getKeterangan();
-      keteranganTeller = journal.getKeteranganTeller();
+      keteranganUser = journal.getKeteranganTeller();
       lines = toJournalLines(journal.getId());
       journalCreatedByUserId = journal.getCreatedByUserId();
       journalAuthorizedByUserId = journal.getAuthorizedByUserId();
@@ -312,7 +310,7 @@ public class LaporanTransaksiService {
         trx.nominal(),
         trx.keterangan(),
         keteranganSistem,
-        keteranganTeller,
+        keteranganUser,
         debit.id(),
         debit.kode(),
         debit.nama(),
@@ -327,7 +325,6 @@ public class LaporanTransaksiService {
         journalEntryId,
         journalBusinessDate,
         journalEventType,
-        journalKeterangan,
         journalCreatedByUserId,
         journalCreatedByUsername,
         journalAuthorizedByUserId,

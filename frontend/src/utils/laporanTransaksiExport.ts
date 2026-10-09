@@ -54,11 +54,11 @@ function dash(v: string | number | null | undefined): string {
   return String(v)
 }
 
-/** Prefer trx.keterangan; fallback journal user note (API: keteranganTeller). */
+/** Prefer trx.keterangan; fallback journal user note. */
 function keteranganUserOf(detail: LaporanTransaksiDetail): string | null {
   const fromTrx = detail.keterangan?.trim()
   if (fromTrx) return fromTrx
-  const fromJournal = detail.keteranganTeller?.trim()
+  const fromJournal = detail.keteranganUser?.trim()
   if (fromJournal) return fromJournal
   return null
 }
