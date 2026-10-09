@@ -365,7 +365,7 @@ export function NominatifKreditPage() {
           form={form}
           layout="vertical"
           initialValues={{
-            status: ['ACTIVE', 'PAID_OFF', 'MENUNGGU_OTORISASI_DROPPING', 'DITOLAK'],
+            status: ['ACTIVE'],
             outstandingOnly: false,
           }}
           onFinish={(v) => void load(v)}
@@ -382,7 +382,7 @@ export function NominatifKreditPage() {
               <Select
                 mode="multiple"
                 allowClear
-                placeholder="Semua non-draft"
+                placeholder="Aktif"
                 options={STATUS_OPTIONS}
                 maxTagCount="responsive"
               />
@@ -437,7 +437,7 @@ export function NominatifKreditPage() {
                   onClick={() => {
                     form.resetFields()
                     void load({
-                      status: ['ACTIVE', 'PAID_OFF', 'MENUNGGU_OTORISASI_DROPPING', 'DITOLAK'],
+                      status: ['ACTIVE'],
                       outstandingOnly: false,
                     })
                   }}
