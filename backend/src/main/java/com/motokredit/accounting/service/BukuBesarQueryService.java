@@ -161,7 +161,7 @@ public class BukuBesarQueryService {
               entry.getCreatedAt(),
               noBukti,
               firstNonBlank(line.getKeteranganSistem(), entry.getKeterangan()),
-              firstNonBlank(line.getKeteranganUser(), entry.getKeteranganTeller()),
+              firstNonBlank(line.getKeteranganUser(), entry.getKeteranganUser()),
               debet,
               kredit,
               running,

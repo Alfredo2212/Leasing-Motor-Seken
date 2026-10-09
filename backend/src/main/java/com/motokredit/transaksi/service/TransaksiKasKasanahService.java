@@ -275,7 +275,7 @@ public class TransaksiKasKasanahService {
       String jenis,
       String txnCode,
       BigDecimal nominal,
-      String keteranganTeller,
+      String keteranganUser,
       Long coaDebitId,
       Long coaCreditId,
       Long otorisasiRequestId) {
@@ -284,7 +284,7 @@ public class TransaksiKasKasanahService {
     row.setJenis(jenis);
     row.setTxnCode(txnCode);
     row.setNominal(nominal);
-    row.setKeterangan(keteranganTeller);
+    row.setKeterangan(keteranganUser);
     row.setTanggalTransaksi(systemDate());
     row.setStatus(TransaksiKasKasanah.STATUS_POSTED);
     row.setCoaDebitId(coaDebitId);
@@ -302,7 +302,7 @@ public class TransaksiKasKasanahService {
         systemDate(),
         JournalEventTypes.TRANSAKSI_KAS_KASANAH,
         ketSistem,
-        keteranganTeller,
+        keteranganUser,
         coaDebitId,
         coaCreditId,
         nominal,

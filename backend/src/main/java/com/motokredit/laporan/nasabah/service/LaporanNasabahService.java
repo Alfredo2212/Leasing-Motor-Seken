@@ -542,7 +542,7 @@ public class LaporanNasabahService {
       String keteranganUser =
           notBlank(ln.getKeteranganUser())
               ? ln.getKeteranganUser().trim()
-              : blankToNull(e.getKeteranganTeller());
+              : blankToNull(e.getKeteranganUser());
       drafts.add(
           new DraftMutasi(
               ln.getId(),

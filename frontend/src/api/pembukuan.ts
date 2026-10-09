@@ -16,7 +16,7 @@ export type JournalEntry = {
   /** No. Transaksi tampilan (kodeTransaksi bila ada; else fallback slug + stempel). Selaras mutasi nasabah / buku besar. */
   kodeTransaksi: string | null
   keterangan: string | null
-  keteranganTeller: string | null
+  keteranganUser: string | null
   sourceType: string | null
   sourceId: number | null
   loanContractId: number | null

@@ -152,7 +152,7 @@ public class JurnalQueryService {
               e.getEventType(),
               kodeTransaksi,
               e.getKeterangan(),
-              e.getKeteranganTeller(),
+              e.getKeteranganUser(),
               e.getSourceType(),
               e.getSourceId(),
               e.getLoanContractId(),

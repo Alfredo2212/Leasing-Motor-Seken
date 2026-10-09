@@ -54,7 +54,7 @@ public class JurnalService {
 
   /**
    * Post satu pasangan Dr/Cr seimbang. Skip jika {@code nominal} null atau ≤ 0. Mark COA
-   * used_flag. {@code keterangan} = keterangan sistem; {@code keteranganTeller} opsional.
+   * used_flag. {@code keterangan} = keterangan sistem; {@code keteranganUser} opsional.
    */
   @Transactional
   public JournalEntry postPair(
@@ -89,7 +89,7 @@ public class JurnalService {
       LocalDate businessDate,
       String eventType,
       String keteranganSistem,
-      String keteranganTeller,
+      String keteranganUser,
       Long coaDebetId,
       Long coaKreditId,
       BigDecimal nominal,
@@ -101,7 +101,7 @@ public class JurnalService {
         businessDate,
         eventType,
         keteranganSistem,
-        keteranganTeller,
+        keteranganUser,
         coaDebetId,
         coaKreditId,
         nominal,
@@ -122,7 +122,7 @@ public class JurnalService {
       LocalDate businessDate,
       String eventType,
       String keteranganSistem,
-      String keteranganTeller,
+      String keteranganUser,
       Long coaDebetId,
       Long coaKreditId,
       BigDecimal nominal,
@@ -136,7 +136,7 @@ public class JurnalService {
         businessDate,
         eventType,
         keteranganSistem,
-        keteranganTeller,
+        keteranganUser,
         coaDebetId,
         coaKreditId,
         nominal,
@@ -158,7 +158,7 @@ public class JurnalService {
       LocalDate businessDate,
       String eventType,
       String keteranganSistem,
-      String keteranganTeller,
+      String keteranganUser,
       Long coaDebetId,
       Long coaKreditId,
       BigDecimal nominal,
@@ -199,7 +199,7 @@ public class JurnalService {
     entry.setBusinessDate(businessDate);
     entry.setEventType(eventType.trim());
     entry.setKeterangan(keteranganSistem);
-    entry.setKeteranganTeller(keteranganTeller);
+    entry.setKeteranganUser(keteranganUser);
     entry.setSourceType(sourceType);
     entry.setSourceId(sourceId);
     entry.setLoanContractId(loanContractId);
@@ -215,7 +215,7 @@ public class JurnalService {
     lineD.setSide(JournalLine.SIDE_DEBET);
     lineD.setNominal(amt);
     lineD.setKeteranganSistem(keteranganSistem);
-    lineD.setKeteranganUser(keteranganTeller);
+    lineD.setKeteranganUser(keteranganUser);
     lineRepository.save(lineD);
 
     JournalLine lineC = new JournalLine();
@@ -225,7 +225,7 @@ public class JurnalService {
     lineC.setSide(JournalLine.SIDE_KREDIT);
     lineC.setNominal(amt);
     lineC.setKeteranganSistem(keteranganSistem);
-    lineC.setKeteranganUser(keteranganTeller);
+    lineC.setKeteranganUser(keteranganUser);
     lineRepository.save(lineC);
 
     applyGl(debet.getId(), JournalLine.SIDE_DEBET, amt);
@@ -245,7 +245,7 @@ public class JurnalService {
 
   /**
    * Post N baris jurnal seimbang (Σ Debet = Σ Kredit &gt; 0). COA boleh berulang / sama di Debet
-   * dan Kredit. {@code keteranganTeller} biasanya null untuk Ledger Lokal (keterangan user per
+   * dan Kredit. {@code keteranganUser} biasanya null untuk Ledger Lokal (keterangan user per
    * baris).
    */
   @Transactional
@@ -253,7 +253,7 @@ public class JurnalService {
       LocalDate businessDate,
       String eventType,
       String keteranganSistem,
-      String keteranganTeller,
+      String keteranganUser,
       List<MultiLineSpec> lines,
       String sourceType,
       Long sourceId,
@@ -264,7 +264,7 @@ public class JurnalService {
         businessDate,
         eventType,
         keteranganSistem,
-        keteranganTeller,
+        keteranganUser,
         lines,
         sourceType,
         sourceId,
@@ -286,7 +286,7 @@ public class JurnalService {
       LocalDate businessDate,
       String eventType,
       String keteranganSistem,
-      String keteranganTeller,
+      String keteranganUser,
       List<MultiLineSpec> lines,
       String sourceType,
       Long sourceId,
@@ -298,7 +298,7 @@ public class JurnalService {
         businessDate,
         eventType,
         keteranganSistem,
-        keteranganTeller,
+        keteranganUser,
         lines,
         sourceType,
         sourceId,
@@ -320,7 +320,7 @@ public class JurnalService {
       LocalDate businessDate,
       String eventType,
       String keteranganSistem,
-      String keteranganTeller,
+      String keteranganUser,
       List<MultiLineSpec> lines,
       String sourceType,
       Long sourceId,
@@ -370,7 +370,7 @@ public class JurnalService {
     entry.setBusinessDate(businessDate);
     entry.setEventType(eventType.trim());
     entry.setKeterangan(keteranganSistem);
-    entry.setKeteranganTeller(keteranganTeller);
+    entry.setKeteranganUser(keteranganUser);
     entry.setSourceType(sourceType);
     entry.setSourceId(sourceId);
     entry.setLoanContractId(loanContractId);

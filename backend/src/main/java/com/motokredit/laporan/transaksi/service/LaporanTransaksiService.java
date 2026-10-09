@@ -266,7 +266,7 @@ public class LaporanTransaksiService {
       journalBusinessDate = journal.getBusinessDate();
       journalEventType = journal.getEventType();
       keteranganSistem = journal.getKeterangan();
-      keteranganUser = journal.getKeteranganTeller();
+      keteranganUser = journal.getKeteranganUser();
       lines = toJournalLines(journal.getId());
       journalCreatedByUserId = journal.getCreatedByUserId();
       journalAuthorizedByUserId = journal.getAuthorizedByUserId();

@@ -11,7 +11,7 @@ public record JournalEntryResponse(
     /** No. Transaksi tampilan (selaras mutasi nasabah / buku besar); kodeTransaksi bila ada, else fallback slug jenis + stempel waktu. */
     String kodeTransaksi,
     String keterangan,
-    String keteranganTeller,
+    String keteranganUser,
     String sourceType,
     Long sourceId,
     Long loanContractId,

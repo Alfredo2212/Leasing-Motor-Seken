@@ -26,9 +26,9 @@ public class JournalEntry {
   @Column(length = 255)
   private String keterangan;
 
-  /** Keterangan dari teller (input user); boleh null untuk jurnal lama. */
+  /** Keterangan input user (header jurnal); boleh null untuk jurnal lama. DB column remains keterangan_teller. */
   @Column(name = "keterangan_teller", length = 1000)
-  private String keteranganTeller;
+  private String keteranganUser;
 
   @Column(name = "source_type", length = 48)
   private String sourceType;
@@ -84,12 +84,12 @@ public class JournalEntry {
     this.keterangan = keterangan;
   }
 
-  public String getKeteranganTeller() {
-    return keteranganTeller;
+  public String getKeteranganUser() {
+    return keteranganUser;
   }
 
-  public void setKeteranganTeller(String keteranganTeller) {
-    this.keteranganTeller = keteranganTeller;
+  public void setKeteranganUser(String keteranganUser) {
+    this.keteranganUser = keteranganUser;
   }
 
   public String getSourceType() {

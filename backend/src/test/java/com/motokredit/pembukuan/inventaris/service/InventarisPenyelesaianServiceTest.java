@@ -141,7 +141,7 @@ class InventarisPenyelesaianServiceTest {
     assertEquals(2, jurnal.posts.size());
     assertEquals(JournalEventTypes.INVENTARIS_SETTLE_PAIR2, jurnal.posts.get(0).eventType());
     assertEquals(0, new BigDecimal("66667.00").compareTo(jurnal.posts.get(0).nominal()));
-    assertEquals("Dijual ke pihak ketiga", jurnal.posts.get(0).keteranganTeller());
+    assertEquals("Dijual ke pihak ketiga", jurnal.posts.get(0).keteranganUser());
     assertEquals(JournalEventTypes.INVENTARIS_SETTLE, jurnal.posts.get(1).eventType());
     assertEquals(0, new BigDecimal("100000.00").compareTo(jurnal.posts.get(1).nominal()));
     assertEquals(header.getCoaPair2KreditId(), jurnal.posts.get(1).coaDebetId());
@@ -167,8 +167,8 @@ class InventarisPenyelesaianServiceTest {
     assertEquals(2, jurnal.posts.size());
     assertEquals(0, BigDecimal.ONE.compareTo(jurnal.posts.get(0).nominal()));
     assertEquals(0, new BigDecimal("100000.00").compareTo(jurnal.posts.get(1).nominal()));
-    assertEquals("Rusak total", jurnal.posts.get(0).keteranganTeller());
-    assertEquals("Rusak total", jurnal.posts.get(1).keteranganTeller());
+    assertEquals("Rusak total", jurnal.posts.get(0).keteranganUser());
+    assertEquals("Rusak total", jurnal.posts.get(1).keteranganUser());
     assertEquals("Create asal", header.getKeterangan());
   }
 
@@ -316,7 +316,7 @@ class InventarisPenyelesaianServiceTest {
         LocalDate businessDate,
         String eventType,
         String keteranganSistem,
-        String keteranganTeller,
+        String keteranganUser,
         Long coaDebetId,
         Long coaKreditId,
         BigDecimal nominal,
@@ -329,7 +329,7 @@ class InventarisPenyelesaianServiceTest {
         boolean allowSameCoa) {
       posts.add(
           new PostCall(
-              eventType, keteranganSistem, keteranganTeller, coaDebetId, coaKreditId, nominal));
+              eventType, keteranganSistem, keteranganUser, coaDebetId, coaKreditId, nominal));
       JournalEntry e = new JournalEntry();
       ReflectionTestUtils.setField(e, "id", seq.incrementAndGet());
       return e;
@@ -338,7 +338,7 @@ class InventarisPenyelesaianServiceTest {
     record PostCall(
         String eventType,
         String keteranganSistem,
-        String keteranganTeller,
+        String keteranganUser,
         Long coaDebetId,
         Long coaKreditId,
         BigDecimal nominal) {}
