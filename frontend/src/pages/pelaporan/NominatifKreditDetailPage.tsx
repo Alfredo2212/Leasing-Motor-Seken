@@ -31,6 +31,8 @@ import {
   exportNominatifJadwalBerjalanExcel,
   exportNominatifJadwalBerjalanPdf,
 } from '../../utils/nominatifExport'
+import { formatRp } from '../../utils/formatMoney'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -46,11 +48,6 @@ const EMPTY_JADWAL: NominatifJadwalRingkas = {
   angsuranBungaBulan: 0,
   totalAngsuranBulan: 0,
   totalKewajibanAngsuran: 0,
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return '—'
-  return `Rp ${Number(n).toLocaleString('id-ID')}`
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -245,7 +242,10 @@ export function NominatifKreditDetailPage() {
     {
       title: 'Nilai Taksasi',
       dataIndex: 'nilaiTaksasi',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number | null) => formatRp(v),
     },
   ]
@@ -266,37 +266,55 @@ export function NominatifKreditDetailPage() {
     {
       title: 'Pokok',
       dataIndex: 'pokok',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Bunga',
       dataIndex: 'bunga',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Total',
       dataIndex: 'total',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Sisa Pokok',
       dataIndex: 'sisaPokok',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Sisa Bunga',
       dataIndex: 'sisaBunga',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Denda',
       dataIndex: 'denda',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
@@ -332,31 +350,45 @@ export function NominatifKreditDetailPage() {
     {
       title: 'Potong Pokok',
       dataIndex: 'potongPokok',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Bunga',
       dataIndex: 'potongBunga',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Denda',
       dataIndex: 'potongDenda',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Total',
       dataIndex: 'totalPotong',
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Titipan sblm/sdh',
       key: 'titipan',
-      width: 160,
+      width: 280,
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (_, r) =>
         `${formatRp(r.saldoTitipanSebelum)} → ${formatRp(r.saldoTitipanSesudah)}`,
     },
@@ -487,27 +519,39 @@ export function NominatifKreditDetailPage() {
               <div className={styles.kpiGrid}>
                 <div className={`${styles.kpi} ${styles.kpiPrimary}`}>
                   <span className={styles.kpiLabel}>Sisa Pokok Ef.</span>
-                  <div className={styles.kpiValue}>{formatRp(data.sisaPokokEff)}</div>
+                  <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.sisaPokokEff)}
+                  </div>
                 </div>
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>Sisa Pokok</span>
-                  <div className={styles.kpiValue}>{formatRp(data.sisaPokok)}</div>
+                  <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.sisaPokok)}
+                  </div>
                 </div>
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>Sisa Bunga</span>
-                  <div className={styles.kpiValue}>{formatRp(data.sisaBunga)}</div>
+                  <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.sisaBunga)}
+                  </div>
                 </div>
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>Denda</span>
-                  <div className={styles.kpiValue}>{formatRp(data.denda)}</div>
+                  <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.denda)}
+                  </div>
                 </div>
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>Saldo Titipan</span>
-                  <div className={styles.kpiValue}>{formatRp(data.saldoTitipan)}</div>
+                  <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.saldoTitipan)}
+                  </div>
                 </div>
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>PPKA Tercatat</span>
-                  <div className={styles.kpiValue}>{formatRp(data.saldoPpkaTercatat)}</div>
+                  <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.saldoPpkaTercatat)}
+                  </div>
                 </div>
               </div>
             </div>
@@ -526,15 +570,21 @@ export function NominatifKreditDetailPage() {
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Harga Kendaraan</span>
-                  <div className={styles.fieldValue}>{formatRp(data.hargaKendaraan)}</div>
+                  <div className={`${styles.fieldValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.hargaKendaraan)}
+                  </div>
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Uang Muka</span>
-                  <div className={styles.fieldValue}>{formatRp(data.uangMuka)}</div>
+                  <div className={`${styles.fieldValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.uangMuka)}
+                  </div>
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Plafon Kredit</span>
-                  <div className={styles.fieldValue}>{formatRp(data.plafon)}</div>
+                  <div className={`${styles.fieldValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(data.plafon)}
+                  </div>
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Jangka Waktu</span>
@@ -608,19 +658,27 @@ export function NominatifKreditDetailPage() {
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Angsuran Pokok / Bulan</span>
-                  <div className={styles.fieldValue}>{formatRp(jadwal.angsuranPokokBulan)}</div>
+                  <div className={`${styles.fieldValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(jadwal.angsuranPokokBulan)}
+                  </div>
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Angsuran Bunga / Bulan</span>
-                  <div className={styles.fieldValue}>{formatRp(jadwal.angsuranBungaBulan)}</div>
+                  <div className={`${styles.fieldValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(jadwal.angsuranBungaBulan)}
+                  </div>
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Total Angsuran / Bulan</span>
-                  <div className={styles.fieldValue}>{formatRp(jadwal.totalAngsuranBulan)}</div>
+                  <div className={`${styles.fieldValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(jadwal.totalAngsuranBulan)}
+                  </div>
                 </div>
                 <div>
                   <span className={styles.fieldLabel}>Total Kewajiban Angsuran</span>
-                  <div className={styles.fieldValue}>{formatRp(jadwal.totalKewajibanAngsuran)}</div>
+                  <div className={`${styles.fieldValue} ${journalDenseStyles.amountCell}`}>
+                    {formatRp(jadwal.totalKewajibanAngsuran)}
+                  </div>
                 </div>
               </div>
               <p className={styles.hintText}>
@@ -680,7 +738,7 @@ export function NominatifKreditDetailPage() {
                   pagination={false}
                   columns={jadwalBerjalanColumns}
                   dataSource={barisJadwal}
-                  scroll={{ x: 1100 }}
+                  scroll={{ x: 1400 }}
                   rowClassName={(row) => (row.aktif ? styles.jadwalAktifRow : '')}
                   expandable={{
                     expandedRowRender: (row) => {
@@ -702,7 +760,7 @@ export function NominatifKreditDetailPage() {
                             pagination={false}
                             columns={riwayatColumns}
                             dataSource={riwayat}
-                            scroll={{ x: 900 }}
+                            scroll={{ x: 1280 }}
                           />
                         </div>
                       )
@@ -729,7 +787,7 @@ export function NominatifKreditDetailPage() {
                   pagination={false}
                   columns={agunanColumns}
                   dataSource={agunan}
-                  scroll={{ x: 900 }}
+                  scroll={{ x: 960 }}
                 />
               )}
             </div>

@@ -27,6 +27,8 @@ import {
   exportNominatifConsoleExcel,
   exportNominatifConsolePdf,
 } from '../../utils/nominatifExport'
+import { formatRp } from '../../utils/formatMoney'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -50,11 +52,6 @@ type FilterValues = {
   kolCif?: number[]
   tglMulai?: [Dayjs, Dayjs] | null
   outstandingOnly?: boolean
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(n)) return '—'
-  return n.toLocaleString('id-ID')
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -215,43 +212,55 @@ export function NominatifKreditPage() {
     {
       title: 'Plafon',
       dataIndex: 'plafon',
-      width: 112,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number | null) => formatRp(v),
     },
     {
       title: 'Sisa Pokok Ef.',
       dataIndex: 'sisaPokokEff',
-      width: 120,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Sisa Pokok',
       dataIndex: 'sisaPokok',
-      width: 104,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Sisa Bunga',
       dataIndex: 'sisaBunga',
-      width: 104,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Denda',
       dataIndex: 'denda',
-      width: 96,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Titipan',
       dataIndex: 'saldoTitipan',
-      width: 104,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
@@ -456,7 +465,7 @@ export function NominatifKreditPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1860 }}
+          scroll={{ x: 2140 }}
           size="middle"
           locale={{
             emptyText: loadError
