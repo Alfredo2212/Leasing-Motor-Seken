@@ -6,6 +6,7 @@ import type {
   LaporanTransaksiJournalLine,
   LaporanTransaksiListItem,
 } from '../api/laporanTransaksi'
+import { resolveExportColumns, type ResolvedReportColumn } from '../reportColumns'
 import {
   drawPdfLetterhead,
   excelLetterheadPreamble,
@@ -129,18 +130,6 @@ export type TransaksiConsoleExportMeta = {
   q?: string | null
 }
 
-const CONSOLE_HEADERS = [
-  'No',
-  'Waktu',
-  'No. Transaksi',
-  'User',
-  'Otor',
-  'Menu/Jenis',
-  'Keterangan User',
-  'Nominal',
-  'Status',
-] as const
-
 function otorDisplay(row: LaporanTransaksiListItem): string {
   return row.otorUsername?.trim() || '-'
 }
@@ -159,42 +148,75 @@ function filterLines(meta: TransaksiConsoleExportMeta): string[] {
   return lines
 }
 
-function consoleBodyRow(r: LaporanTransaksiListItem, index: number): (string | number)[] {
-  const waktu = formatDateTime(r.waktu)
-  const jenis = jenisLabel(r.txnCode, r.jenisLabel)
-  const user = userDisplay(r)
-  return [
-    index + 1,
-    waktu === '—' ? '' : waktu,
-    r.kodeTransaksi ?? '',
-    user === '—' ? '' : user,
-    otorDisplay(r),
-    jenis === '—' ? '' : jenis,
-    r.keterangan ?? '',
-    formatRpPlain(r.nominal),
-    r.status ?? '',
-  ]
+function effectiveExportColumns(
+  exportColumns: ResolvedReportColumn[],
+): ResolvedReportColumn[] {
+  return exportColumns.length > 0
+    ? exportColumns
+    : resolveExportColumns('TRANSAKSI', null)
 }
 
-function consolePdfRow(r: LaporanTransaksiListItem, index: number): string[] {
-  return [
-    String(index + 1),
-    formatDateTime(r.waktu),
-    r.kodeTransaksi ?? '—',
-    userDisplay(r),
-    otorDisplay(r),
-    jenisLabel(r.txnCode, r.jenisLabel),
-    r.keterangan?.trim() || '—',
-    formatRp(r.nominal),
-    r.status ?? '—',
-  ]
+function consoleCellValue(
+  r: LaporanTransaksiListItem,
+  key: string,
+  mode: 'excel' | 'pdf',
+  index: number,
+): string | number {
+  const empty = mode === 'excel' ? '' : '—'
+  switch (key) {
+    case 'no':
+      return mode === 'excel' ? index + 1 : String(index + 1)
+    case 'waktu': {
+      const waktu = formatDateTime(r.waktu)
+      if (mode === 'excel') return waktu === '—' ? '' : waktu
+      return waktu
+    }
+    case 'noTransaksi':
+      return r.kodeTransaksi ?? empty
+    case 'user': {
+      const user = userDisplay(r)
+      if (mode === 'excel') return user === '—' ? '' : user
+      return user
+    }
+    case 'otor':
+      return otorDisplay(r)
+    case 'menuJenis': {
+      const jenis = jenisLabel(r.txnCode, r.jenisLabel)
+      if (mode === 'excel') return jenis === '—' ? '' : jenis
+      return jenis
+    }
+    case 'keterangan':
+      return mode === 'excel' ? (r.keterangan ?? '') : r.keterangan?.trim() || '—'
+    case 'nominal':
+      return mode === 'excel' ? formatRpPlain(r.nominal) : formatRp(r.nominal)
+    case 'status':
+      return r.status ?? empty
+    default:
+      return empty
+  }
+}
+
+function headersFrom(cols: ResolvedReportColumn[]): string[] {
+  return cols.map((c) => c.label)
+}
+
+function consolePdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, object> {
+  const styles: Record<number, object> = {}
+  cols.forEach((c, i) => {
+    if (c.key === 'no') styles[i] = { halign: 'center', cellWidth: 32 }
+    else if (c.key === 'nominal') styles[i] = { halign: 'right' }
+    else if (c.key === 'status') styles[i] = { halign: 'center', cellWidth: 70 }
+  })
+  return styles
 }
 
 export async function exportLaporanTransaksiConsoleExcel(
   rows: LaporanTransaksiListItem[],
   meta: TransaksiConsoleExportMeta,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
@@ -204,8 +226,8 @@ export async function exportLaporanTransaksiConsoleExcel(
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah transaksi: ${list.length}`],
     [],
-    [...CONSOLE_HEADERS],
-    ...list.map((r, i) => consoleBodyRow(r, i)),
+    headersFrom(cols),
+    ...list.map((r, i) => cols.map((c) => consoleCellValue(r, c.key, 'excel', i))),
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Transaksi')
@@ -215,8 +237,10 @@ export async function exportLaporanTransaksiConsoleExcel(
 export async function exportLaporanTransaksiConsolePdf(
   rows: LaporanTransaksiListItem[],
   meta: TransaksiConsoleExportMeta,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -244,16 +268,14 @@ export async function exportLaporanTransaksiConsolePdf(
 
   autoTable(doc, {
     startY: y + 8,
-    head: [[...CONSOLE_HEADERS]],
-    body: list.map((r, i) => consolePdfRow(r, i)),
+    head: [headersFrom(cols)],
+    body: list.map((r, i) =>
+      cols.map((c) => String(consoleCellValue(r, c.key, 'pdf', i))),
+    ),
     styles: { fontSize: 7.5, cellPadding: 3, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 32 },
-      6: { halign: 'right' },
-      7: { halign: 'center', cellWidth: 70 },
-    },
+    columnStyles: consolePdfColumnStyles(cols),
   })
 
   if (list.length === 0) {

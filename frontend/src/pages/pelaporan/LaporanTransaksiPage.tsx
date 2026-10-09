@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -24,6 +24,8 @@ import {
   listLaporanTransaksi,
   type LaporanTransaksiListItem,
 } from '../../api/laporanTransaksi'
+import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../../reportColumns'
 import {
   exportLaporanTransaksiConsoleExcel,
   exportLaporanTransaksiConsolePdf,
@@ -31,6 +33,19 @@ import {
 import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  no: 52,
+  waktu: 160,
+  noTransaksi: 170,
+  user: 180,
+  otor: 110,
+  menuJenis: 200,
+  keterangan: 200,
+  nominal: 150,
+  status: 110,
+  aksi: 80,
+}
 
 const { Title } = Typography
 const { RangePicker } = DatePicker
@@ -96,6 +111,130 @@ function mergeUserOptions(
   return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, 'id'))
 }
 
+function buildTransaksiColumnMap(
+  goDetail: (kodeTransaksi: string) => void,
+): Record<string, ColumnsType<LaporanTransaksiListItem>[number]> {
+  return {
+    no: {
+      title: 'No',
+      key: 'no',
+      width: 52,
+      align: 'center',
+      fixed: 'left',
+      render: (_v, _r, index) => index + 1,
+    },
+    waktu: {
+      title: 'Waktu',
+      key: 'waktu',
+      dataIndex: 'waktu',
+      width: 160,
+      render: (v: string) => formatDateTimeId(v),
+    },
+    noTransaksi: {
+      title: 'No. Transaksi',
+      key: 'noTransaksi',
+      dataIndex: 'kodeTransaksi',
+      width: 170,
+      fixed: 'left',
+      render: (v: string) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={(e) => {
+            e.stopPropagation()
+            goDetail(v)
+          }}
+        >
+          <span className={styles.cif}>{v}</span>
+        </Button>
+      ),
+    },
+    user: {
+      title: 'User',
+      key: 'user',
+      width: 180,
+      ellipsis: true,
+      render: (_, row) => userDisplay(row),
+    },
+    otor: {
+      title: 'Otor',
+      key: 'otor',
+      width: 110,
+      ellipsis: true,
+      render: (_, row) => row.otorUsername?.trim() || '-',
+    },
+    menuJenis: {
+      title: 'Menu/Jenis',
+      key: 'menuJenis',
+      width: 200,
+      render: (_, row) => (
+        <Tag color="blue">
+          {row.txnCode} — {row.jenisLabel || row.txnCode}
+        </Tag>
+      ),
+    },
+    keterangan: {
+      title: 'Keterangan',
+      key: 'keterangan',
+      dataIndex: 'keterangan',
+      ellipsis: true,
+      render: (v: string | null) => v?.trim() || '—',
+    },
+    nominal: {
+      title: 'Nominal',
+      key: 'nominal',
+      dataIndex: 'nominal',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    status: {
+      title: 'Status',
+      key: 'status',
+      dataIndex: 'status',
+      width: 110,
+      align: 'center',
+      render: (v: string) => statusTag(v),
+    },
+    aksi: {
+      title: 'Aksi',
+      key: 'aksi',
+      fixed: 'right',
+      width: 80,
+      render: (_, row) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={(e) => {
+            e.stopPropagation()
+            goDetail(row.kodeTransaksi)
+          }}
+        >
+          Detail
+        </Button>
+      ),
+    },
+  }
+}
+
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  goDetail: (kodeTransaksi: string) => void,
+): ColumnsType<LaporanTransaksiListItem> {
+  const map = buildTransaksiColumnMap(goDetail)
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<LaporanTransaksiListItem>
+}
+
 /**
  * Filter User: prioritas GET /api/users (butuh hak admin pengguna).
  * Jika tidak tersedia, opsi diisi dari distinct user pada hasil list laporan.
@@ -103,6 +242,11 @@ function mergeUserOptions(
 export function LaporanTransaksiPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('TRANSAKSI')
   const [form] = Form.useForm<FilterValues>()
   const [rows, setRows] = useState<LaporanTransaksiListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
@@ -231,136 +375,60 @@ export function LaporanTransaksiPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        void (async () => {
-          try {
-            await exportLaporanTransaksiConsoleExcel(rows, buildExportMeta())
-            message.success('Excel laporan transaksi berhasil diunduh')
-          } catch (err) {
-            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-          }
-        })()
+        try {
+          const latest = await reloadPrefs()
+          await exportLaporanTransaksiConsoleExcel(
+            rows,
+            buildExportMeta(),
+            resolveExport(latest),
+          )
+          message.success('Excel laporan transaksi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
       },
     },
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        void (async () => {
-          try {
-            await exportLaporanTransaksiConsolePdf(rows, buildExportMeta())
-            message.success('PDF laporan transaksi berhasil diunduh')
-          } catch (err) {
-            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-          }
-        })()
+        try {
+          const latest = await reloadPrefs()
+          await exportLaporanTransaksiConsolePdf(
+            rows,
+            buildExportMeta(),
+            resolveExport(latest),
+          )
+          message.success('PDF laporan transaksi berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
       },
     },
   ]
 
-  const columns: ColumnsType<LaporanTransaksiListItem> = [
-    {
-      title: 'No',
-      width: 52,
-      align: 'center',
-      fixed: 'left',
-      render: (_v, _r, index) => index + 1,
-    },
-    {
-      title: 'Waktu',
-      dataIndex: 'waktu',
-      width: 160,
-      render: (v: string) => formatDateTimeId(v),
-    },
-    {
-      title: 'No. Transaksi',
-      dataIndex: 'kodeTransaksi',
-      width: 170,
-      fixed: 'left',
-      render: (v: string) => (
-        <Button
-          type="link"
-          size="small"
-          className={styles.detailLink}
-          onClick={(e) => {
-            e.stopPropagation()
-            goDetail(v)
-          }}
-        >
-          <span className={styles.cif}>{v}</span>
-        </Button>
+  const columns: ColumnsType<LaporanTransaksiListItem> = useMemo(
+    () => columnsFromPrefs(prefCols, goDetail),
+    [prefCols],
+  )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
       ),
-    },
-    {
-      title: 'User',
-      width: 180,
-      ellipsis: true,
-      render: (_, row) => userDisplay(row),
-    },
-    {
-      title: 'Otor',
-      width: 110,
-      ellipsis: true,
-      render: (_, row) => row.otorUsername?.trim() || '-',
-    },
-    {
-      title: 'Menu/Jenis',
-      width: 200,
-      render: (_, row) => (
-        <Tag color="blue">
-          {row.txnCode} — {row.jenisLabel || row.txnCode}
-        </Tag>
-      ),
-    },
-    {
-      title: 'Keterangan',
-      dataIndex: 'keterangan',
-      ellipsis: true,
-      render: (v: string | null) => v?.trim() || '—',
-    },
-    {
-      title: 'Nominal',
-      dataIndex: 'nominal',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      width: 110,
-      align: 'center',
-      render: (v: string) => statusTag(v),
-    },
-    {
-      title: 'Aksi',
-      fixed: 'right',
-      width: 80,
-      render: (_, row) => (
-        <Button
-          type="link"
-          size="small"
-          className={styles.detailLink}
-          onClick={(e) => {
-            e.stopPropagation()
-            goDetail(row.kodeTransaksi)
-          }}
-        >
-          Detail
-        </Button>
-      ),
-    },
-  ]
+    [prefCols],
+  )
 
   const busy = loading || bootstrapping
 
@@ -464,7 +532,7 @@ export function LaporanTransaksiPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1400 }}
+          scroll={{ x: scrollX }}
           size="middle"
           onRow={(row) => ({
             onClick: () => goDetail(row.kodeTransaksi),

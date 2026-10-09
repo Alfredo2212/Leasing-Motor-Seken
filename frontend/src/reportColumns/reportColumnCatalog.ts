@@ -2,7 +2,7 @@ import type { LaporanReportKey, ReportColumnDef } from './types'
 
 /**
  * Catalog of columns per report — source of truth for available columns.
- * Phase 3: INVENTARIS + BDD. Earlier: JURNAL + BUKU_BESAR.
+ * Phase 4: TRANSAKSI. Phase 3: INVENTARIS + BDD. Earlier: JURNAL + BUKU_BESAR.
  */
 
 const INVENTARIS_BDD_SHARED: Omit<ReportColumnDef, 'defaultOrder'>[] = [
@@ -360,7 +360,88 @@ export const REPORT_COLUMN_CATALOG: Record<LaporanReportKey, ReportColumnDef[]> 
   NOMINATIF_KREDIT: [],
   NASABAH: [],
   AGUNAN: [],
-  TRANSAKSI: [],
+  TRANSAKSI: withOrders([
+    {
+      key: 'no',
+      label: 'No',
+      defaultVisible: true,
+      locked: true,
+      exportable: true,
+      positionHint: 'alwaysFirst',
+    },
+    {
+      key: 'waktu',
+      label: 'Waktu',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'noTransaksi',
+      label: 'No. Transaksi',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'user',
+      label: 'User',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'otor',
+      label: 'Otor',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'menuJenis',
+      label: 'Menu/Jenis',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'keterangan',
+      label: 'Keterangan',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'nominal',
+      label: 'Nominal',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'aksi',
+      label: 'Aksi',
+      defaultVisible: true,
+      locked: true,
+      exportable: false,
+      positionHint: 'alwaysLast',
+    },
+  ]),
   INVENTARIS: withOrders([
     {
       key: 'no',
