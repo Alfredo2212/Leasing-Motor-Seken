@@ -22,6 +22,7 @@ import {
   exportLaporanAgunanDetailExcel,
   exportLaporanAgunanDetailPdf,
 } from '../../utils/laporanAgunanExport'
+import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -49,11 +50,6 @@ function formatDateTimeId(iso: string | null | undefined) {
   } catch {
     return iso
   }
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return '—'
-  return `Rp ${Number(n).toLocaleString('id-ID')}`
 }
 
 function dash(v: string | number | null | undefined) {

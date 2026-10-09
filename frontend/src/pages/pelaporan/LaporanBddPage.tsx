@@ -32,6 +32,8 @@ import {
   exportLaporanBddExcel,
   exportLaporanBddPdf,
 } from '../../utils/laporanBddExport'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
+import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -54,11 +56,6 @@ type FilterValues = {
 }
 
 type UserOption = { value: number; label: string }
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(n)) return '—'
-  return `Rp ${Number(n).toLocaleString('id-ID')}`
-}
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
@@ -392,22 +389,28 @@ export function LaporanBddPage() {
     {
       title: 'Nilai Pengadaan',
       dataIndex: 'nominal',
-      width: 140,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Susut',
       dataIndex: 'susut',
-      width: 120,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number | null) => formatRp(v),
     },
     {
       title: 'Susut Akhir',
       dataIndex: 'susutAkhir',
-      width: 120,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number | null) => formatRp(v),
     },
     {
@@ -486,15 +489,19 @@ export function LaporanBddPage() {
     {
       title: 'Akumulasi',
       dataIndex: 'sudahDiamor',
-      width: 130,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Sisa Nilai',
       dataIndex: 'sisa',
-      width: 130,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
@@ -628,7 +635,7 @@ export function LaporanBddPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 2860 }}
+          scroll={{ x: 2970 }}
           size="middle"
           locale={{
             emptyText: loadError

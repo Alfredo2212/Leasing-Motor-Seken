@@ -23,6 +23,8 @@ import {
   exportLaporanNasabahConsoleExcel,
   exportLaporanNasabahConsolePdf,
 } from '../../utils/laporanNasabahExport'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
+import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -30,11 +32,6 @@ const { Title } = Typography
 type FilterValues = {
   q?: string
   aktif?: boolean | null
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(n)) return '—'
-  return n.toLocaleString('id-ID')
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -166,8 +163,10 @@ export function LaporanNasabahPage() {
     {
       title: 'Outstanding',
       dataIndex: 'outstandingTotal',
-      width: 130,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
@@ -288,7 +287,7 @@ export function LaporanNasabahPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1100 }}
+          scroll={{ x: 1120 }}
           size="middle"
           onRow={(row) => ({
             onClick: () => goDetail(row.debiturId),

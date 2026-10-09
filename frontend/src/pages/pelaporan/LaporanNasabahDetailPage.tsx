@@ -32,6 +32,7 @@ import {
 } from '../../utils/laporanNasabahExport'
 import { renderClampedText } from '../../components/table/ClampedText'
 import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
+import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
@@ -57,11 +58,6 @@ function formatDateId(iso: string | null | undefined) {
   const [y, m, d] = iso.split('-')
   if (!y || !m || !d) return iso
   return `${d}/${m}/${y}`
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return '—'
-  return `Rp ${Number(n).toLocaleString('id-ID')}`
 }
 
 /** HH:MM:SS:cs (centisecond 2 digit), Asia/Jakarta. */
@@ -322,7 +318,7 @@ export function LaporanNasabahDetailPage() {
     {
       title: 'Debet',
       dataIndex: 'debet',
-      width: 120,
+      width: 150,
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
@@ -332,7 +328,7 @@ export function LaporanNasabahDetailPage() {
     {
       title: 'Kredit',
       dataIndex: 'kredit',
-      width: 120,
+      width: 150,
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
@@ -342,7 +338,7 @@ export function LaporanNasabahDetailPage() {
     {
       title: 'Nominal',
       dataIndex: 'nominal',
-      width: 120,
+      width: 150,
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
@@ -352,7 +348,7 @@ export function LaporanNasabahDetailPage() {
     {
       title: 'Saldo',
       dataIndex: 'saldo',
-      width: 130,
+      width: 150,
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
@@ -700,7 +696,7 @@ export function LaporanNasabahDetailPage() {
                     pagination={{ pageSize: 20, showSizeChanger: true }}
                     columns={mutasiColumns}
                     dataSource={mutasiRows}
-                    scroll={{ x: 1200 }}
+                    scroll={{ x: 1320 }}
                     locale={{
                       emptyText: mutasiLoading
                         ? 'Memuat mutasi…'

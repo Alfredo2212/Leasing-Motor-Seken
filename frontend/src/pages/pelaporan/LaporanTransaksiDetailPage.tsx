@@ -24,14 +24,10 @@ import {
   exportLaporanTransaksiDetailExcel,
   exportLaporanTransaksiDetailPdf,
 } from '../../utils/laporanTransaksiExport'
+import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title, Text } = Typography
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(Number(n))) return '—'
-  return `Rp ${Number(n).toLocaleString('id-ID')}`
-}
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
@@ -231,7 +227,7 @@ export function LaporanTransaksiDetailPage() {
     },
     {
       title: 'Debit',
-      width: 140,
+      width: 150,
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
@@ -239,7 +235,7 @@ export function LaporanTransaksiDetailPage() {
     },
     {
       title: 'Kredit',
-      width: 140,
+      width: 150,
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
@@ -534,7 +530,7 @@ export function LaporanTransaksiDetailPage() {
                     dataSource={lines}
                     pagination={false}
                     size="small"
-                    scroll={{ x: 640 }}
+                    scroll={{ x: 660 }}
                     summary={() => (
                       <Table.Summary.Row>
                         <Table.Summary.Cell index={0} colSpan={3}>

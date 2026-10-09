@@ -21,17 +21,14 @@ import {
   exportLaporanAgunanConsoleExcel,
   exportLaporanAgunanConsolePdf,
 } from '../../utils/laporanAgunanExport'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
+import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
 
 type FilterValues = {
   q?: string
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(n)) return '—'
-  return n.toLocaleString('id-ID')
 }
 
 function formatDateId(iso: string | null | undefined) {
@@ -166,8 +163,10 @@ export function LaporanAgunanPage() {
     {
       title: 'Nilai Taksasi',
       dataIndex: 'nilaiTaksasi',
-      width: 130,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number | null) => formatRp(v),
     },
     {
@@ -278,7 +277,7 @@ export function LaporanAgunanPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1300 }}
+          scroll={{ x: 1320 }}
           size="middle"
           onRow={(row) => ({
             onClick: () => goDetail(row.id),

@@ -28,6 +28,8 @@ import {
   exportLaporanTransaksiConsoleExcel,
   exportLaporanTransaksiConsolePdf,
 } from '../../utils/laporanTransaksiExport'
+import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
+import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
@@ -41,11 +43,6 @@ type FilterValues = {
 }
 
 type UserOption = { value: number; label: string }
-
-function formatRp(n: number | null | undefined) {
-  if (n == null || Number.isNaN(n)) return '—'
-  return `Rp ${Number(n).toLocaleString('id-ID')}`
-}
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
@@ -326,8 +323,10 @@ export function LaporanTransaksiPage() {
     {
       title: 'Nominal',
       dataIndex: 'nominal',
-      width: 140,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
@@ -459,7 +458,7 @@ export function LaporanTransaksiPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1280 }}
+          scroll={{ x: 1290 }}
           size="middle"
           onRow={(row) => ({
             onClick: () => goDetail(row.kodeTransaksi),
