@@ -537,10 +537,14 @@ export function LaporanTransaksiDetailPage() {
                           <Text strong>Total</Text>
                         </Table.Summary.Cell>
                         <Table.Summary.Cell index={3} align="right">
-                          <Text strong>{formatRp(totalDebit)}</Text>
+                          <Text strong className={journalDenseStyles.amountCell}>
+                            {formatRp(totalDebit)}
+                          </Text>
                         </Table.Summary.Cell>
                         <Table.Summary.Cell index={4} align="right">
-                          <Text strong>{formatRp(totalKredit)}</Text>
+                          <Text strong className={journalDenseStyles.amountCell}>
+                            {formatRp(totalKredit)}
+                          </Text>
                         </Table.Summary.Cell>
                       </Table.Summary.Row>
                     )}

@@ -29,6 +29,8 @@ import {
   exportLaporanAngsuranKolekExcel,
   exportLaporanAngsuranKolekPdf,
 } from '../utils/laporanAngsuranExport'
+import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -44,11 +46,6 @@ function formatDateId(iso: string | null | undefined) {
   const [y, m, d] = iso.split('-')
   if (!y || !m || !d) return iso
   return `${d}/${m}/${y}`
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return n.toLocaleString('id-ID')
 }
 
 function mapNum(
@@ -236,37 +233,47 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
     {
       title: 'Tgk Pokok',
       dataIndex: 'sisaPokok',
-      width: 120,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Tgk Bunga',
       dataIndex: 'sisaBunga',
-      width: 120,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Denda',
       dataIndex: 'denda',
-      width: 110,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Total Tgk',
       key: 'totalTgk',
-      width: 120,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (_: unknown, r: KolekListItem) =>
         formatRp(r.sisaPokok + r.sisaBunga + r.denda),
     },
     {
       title: 'Saldo Berjalan',
       dataIndex: 'saldoBerjalan',
-      width: 130,
+      width: 150,
       align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
   ]
@@ -355,7 +362,7 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
           columns={columns}
           dataSource={rows}
           size="small"
-          scroll={{ x: 1200 }}
+          scroll={{ x: 1320 }}
           pagination={{ pageSize: 20, showSizeChanger: true }}
         />
       ) : null}
