@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, App, Button, DatePicker, Space, Table, Typography } from 'antd'
+import { Alert, App, Button, DatePicker, Dropdown, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
   getTanggalSistem,
@@ -11,10 +12,29 @@ import {
 import { renderClampedText } from '../components/table/ClampedText'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { useCoaWarna } from '../hooks/useCoaWarna'
+import { useLaporanColumnPrefs } from '../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../reportColumns'
+import {
+  exportLaporanJurnalExcel,
+  exportLaporanJurnalPdf,
+} from '../utils/laporanJurnalExport'
 import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  noTransaksi: 170,
+  tanggal: 96,
+  waktu: 118,
+  user: 110,
+  otor: 110,
+  coa: 220,
+  debet: 150,
+  kredit: 150,
+  keteranganSistem: 260,
+  keteranganUser: 240,
+}
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
@@ -72,9 +92,148 @@ function flattenJurnal(entries: JournalEntry[]): JournalLineRow[] {
   return rows
 }
 
+function buildJurnalColumnMap(
+  colorFor: (kode: string, level: number) => string | undefined,
+): Record<string, ColumnsType<JournalLineRow>[number]> {
+  return {
+    noTransaksi: {
+      title: 'No. Transaksi',
+      key: 'noTransaksi',
+      dataIndex: 'kodeTransaksi',
+      width: 170,
+      ellipsis: { showTitle: false },
+      render: (v: string) => renderClampedText(v),
+    },
+    tanggal: {
+      title: 'Tanggal',
+      key: 'tanggal',
+      dataIndex: 'businessDate',
+      width: 96,
+      render: (v: string) => formatDateId(v),
+    },
+    waktu: {
+      title: 'Waktu',
+      key: 'waktu',
+      dataIndex: 'createdAt',
+      width: 118,
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: string | null) => formatWaktuMutasi(v),
+    },
+    user: {
+      title: 'User',
+      key: 'user',
+      dataIndex: 'user',
+      width: 110,
+      ellipsis: { showTitle: false },
+      render: (v: string) => renderClampedText(v),
+    },
+    otor: {
+      title: 'Otor',
+      key: 'otor',
+      dataIndex: 'otor',
+      width: 110,
+      ellipsis: { showTitle: false },
+      render: (v: string) => renderClampedText(v),
+    },
+    coa: {
+      title: 'COA',
+      key: 'coa',
+      width: 220,
+      ellipsis: { showTitle: false },
+      render: (_: unknown, r: JournalLineRow) => {
+        const label =
+          r.coaKode || r.coaNama
+            ? `${r.coaKode ?? '—'} — ${r.coaNama ?? ''}`.trim()
+            : '—'
+        const accent = r.coaKode ? colorFor(r.coaKode, 5) : undefined
+        return (
+          <span
+            className={journalDenseStyles.coaCell}
+            style={accent ? { color: accent } : undefined}
+          >
+            {renderClampedText(label)}
+          </span>
+        )
+      },
+    },
+    debet: {
+      title: 'Debet',
+      key: 'debet',
+      dataIndex: 'debet',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.headerDebet,
+      onHeaderCell: () => ({ className: journalDenseStyles.headerDebet }),
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) =>
+        v == null ? (
+          '—'
+        ) : (
+          <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}>
+            {formatRp(v)}
+          </span>
+        ),
+    },
+    kredit: {
+      title: 'Kredit',
+      key: 'kredit',
+      dataIndex: 'kredit',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.headerKredit,
+      onHeaderCell: () => ({ className: journalDenseStyles.headerKredit }),
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) =>
+        v == null ? (
+          '—'
+        ) : (
+          <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}>
+            {formatRp(v)}
+          </span>
+        ),
+    },
+    keteranganSistem: {
+      title: 'Keterangan Sistem',
+      key: 'keteranganSistem',
+      dataIndex: 'keteranganSistem',
+      width: 260,
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
+    },
+    keteranganUser: {
+      title: 'Keterangan User',
+      key: 'keteranganUser',
+      dataIndex: 'keteranganUser',
+      width: 240,
+      ellipsis: { showTitle: false },
+      render: (v: string | null) => renderClampedText(v),
+    },
+  }
+}
+
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  colorFor: (kode: string, level: number) => string | undefined,
+): ColumnsType<JournalLineRow> {
+  const map = buildJurnalColumnMap(colorFor)
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<JournalLineRow>
+}
+
 export function JurnalPage() {
   const { message } = App.useApp()
   const { colorFor } = useCoaWarna()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('JURNAL')
   const [rows, setRows] = useState<JournalLineRow[]>([])
   const [loading, setLoading] = useState(false)
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
@@ -109,124 +268,79 @@ export function JurnalPage() {
   }, [])
 
   const columns: ColumnsType<JournalLineRow> = useMemo(
-    () => [
-      {
-        title: 'No. Transaksi',
-        dataIndex: 'kodeTransaksi',
-        width: 170,
-        ellipsis: { showTitle: false },
-        render: (v: string) => renderClampedText(v),
-      },
-      {
-        title: 'Tanggal',
-        dataIndex: 'businessDate',
-        width: 96,
-        render: (v: string) => formatDateId(v),
-      },
-      {
-        title: 'Waktu',
-        dataIndex: 'createdAt',
-        width: 118,
-        className: journalDenseStyles.amountCell,
-        onCell: () => ({ className: journalDenseStyles.amountCell }),
-        render: (v: string | null) => formatWaktuMutasi(v),
-      },
-      {
-        title: 'User',
-        dataIndex: 'user',
-        width: 110,
-        ellipsis: { showTitle: false },
-        render: (v: string) => renderClampedText(v),
-      },
-      {
-        title: 'Otor',
-        dataIndex: 'otor',
-        width: 110,
-        ellipsis: { showTitle: false },
-        render: (v: string) => renderClampedText(v),
-      },
-      {
-        title: 'COA',
-        key: 'coa',
-        width: 220,
-        ellipsis: { showTitle: false },
-        render: (_, r) => {
-          const label =
-            r.coaKode || r.coaNama
-              ? `${r.coaKode ?? '—'} — ${r.coaNama ?? ''}`.trim()
-              : '—'
-          const accent = r.coaKode ? colorFor(r.coaKode, 5) : undefined
-          return (
-            <span
-              className={journalDenseStyles.coaCell}
-              style={accent ? { color: accent } : undefined}
-            >
-              {renderClampedText(label)}
-            </span>
-          )
-        },
-      },
-      {
-        title: 'Debet',
-        dataIndex: 'debet',
-        width: 150,
-        align: 'right',
-        className: journalDenseStyles.headerDebet,
-        onHeaderCell: () => ({ className: journalDenseStyles.headerDebet }),
-        onCell: () => ({ className: journalDenseStyles.amountCell }),
-        render: (v: number | null) =>
-          v == null ? (
-            '—'
-          ) : (
-            <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}>
-              {formatRp(v)}
-            </span>
-          ),
-      },
-      {
-        title: 'Kredit',
-        dataIndex: 'kredit',
-        width: 150,
-        align: 'right',
-        className: journalDenseStyles.headerKredit,
-        onHeaderCell: () => ({ className: journalDenseStyles.headerKredit }),
-        onCell: () => ({ className: journalDenseStyles.amountCell }),
-        render: (v: number | null) =>
-          v == null ? (
-            '—'
-          ) : (
-            <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}>
-              {formatRp(v)}
-            </span>
-          ),
-      },
-      {
-        title: 'Keterangan Sistem',
-        dataIndex: 'keteranganSistem',
-        width: 260,
-        ellipsis: { showTitle: false },
-        render: (v: string | null) => renderClampedText(v),
-      },
-      {
-        title: 'Keterangan User',
-        dataIndex: 'keteranganUser',
-        width: 240,
-        ellipsis: { showTitle: false },
-        render: (v: string | null) => renderClampedText(v),
-      },
-    ],
-    [colorFor],
+    () => columnsFromPrefs(prefCols, colorFor),
+    [prefCols, colorFor],
   )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+      ),
+    [prefCols],
+  )
+
+  const exportMeta = () => {
+    const from = range?.[0]?.format('YYYY-MM-DD') ?? dayjs().format('YYYY-MM-DD')
+    const to = range?.[1]?.format('YYYY-MM-DD') ?? from
+    return { from, to }
+  }
+
+  const exportMenu: MenuProps['items'] = [
+    {
+      key: 'excel',
+      label: 'Export Excel',
+      onClick: async () => {
+        try {
+          const latest = await reloadPrefs()
+          await exportLaporanJurnalExcel(rows, exportMeta(), resolveExport(latest))
+          message.success('Excel Jurnal berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
+      },
+    },
+    {
+      key: 'pdf',
+      label: 'Export PDF',
+      onClick: async () => {
+        try {
+          const latest = await reloadPrefs()
+          await exportLaporanJurnalPdf(rows, exportMeta(), resolveExport(latest))
+          message.success('PDF Jurnal berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
+      },
+    },
+  ]
 
   return (
     <div>
-      <Title level={3} style={{ marginTop: 0 }}>
-        Laporan Jurnal
-      </Title>
-      <Paragraph type="secondary">
-        Daftar jurnal <Text strong>AUTO</Text> (tidak ada input manual). Filter default = tanggal
-        sistem (dari–sampai hari yang sama). Urut terbaru di atas.
-      </Paragraph>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: 16,
+          flexWrap: 'wrap',
+          marginBottom: 8,
+        }}
+      >
+        <div>
+          <Title level={3} style={{ marginTop: 0, marginBottom: 8 }}>
+            Laporan Jurnal
+          </Title>
+          <Paragraph type="secondary" style={{ marginBottom: 0, maxWidth: 640 }}>
+            Daftar jurnal <Text strong>AUTO</Text> (tidak ada input manual). Filter default = tanggal
+            sistem (dari–sampai hari yang sama). Urut terbaru di atas.
+          </Paragraph>
+        </div>
+        <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
+          <Button type="primary">Export</Button>
+        </Dropdown>
+      </div>
 
       <Alert
         type="info"
@@ -256,7 +370,7 @@ export function JurnalPage() {
           dataSource={rows}
           size="small"
           pagination={{ pageSize: 50, showSizeChanger: true }}
-          scroll={{ x: 1620 }}
+          scroll={{ x: scrollX }}
           columns={columns}
           onRow={(r) => {
             const accent = r.coaKode ? colorFor(r.coaKode, 5) : undefined

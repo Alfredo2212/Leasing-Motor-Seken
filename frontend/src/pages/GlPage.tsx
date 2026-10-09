@@ -23,6 +23,8 @@ import {
 } from '../api/pembukuan'
 import { renderClampedText } from '../components/table/ClampedText'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { useLaporanColumnPrefs } from '../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../reportColumns'
 import {
   exportLaporanBukuBesarExcel,
   exportLaporanBukuBesarPdf,
@@ -33,6 +35,21 @@ const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
 
 type TableRow = BukuBesarItem & { key: string }
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  tanggal: 96,
+  waktu: 118,
+  noTransaksi: 170,
+  user: 110,
+  otor: 110,
+  keteranganSistem: 240,
+  keteranganUser: 220,
+  debet: 150,
+  kredit: 150,
+  saldo: 160,
+}
+
+const AMOUNT_KEYS = new Set(['debet', 'kredit', 'saldo'])
 
 function formatDateId(iso: string | null | undefined) {
   if (!iso) return '—'
@@ -78,8 +95,143 @@ function toTableRows(data: BukuBesarResponse | null): TableRow[] {
   }))
 }
 
+function buildBukuBesarColumnMap(): Record<string, ColumnsType<TableRow>[number]> {
+  return {
+    tanggal: {
+      title: 'Tanggal',
+      key: 'tanggal',
+      dataIndex: 'tanggal',
+      width: COLUMN_WIDTHS.tanggal,
+      render: (v: string | null, r) =>
+        r.jenisBaris === 'SALDO_AWAL' ? '—' : formatDateId(v),
+    },
+    waktu: {
+      title: 'Waktu',
+      key: 'waktu',
+      dataIndex: 'createdAt',
+      width: COLUMN_WIDTHS.waktu,
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: string | null, r) =>
+        r.jenisBaris === 'SALDO_AWAL' ? '—' : formatWaktuMutasi(v),
+    },
+    noTransaksi: {
+      title: 'No. Transaksi',
+      key: 'noTransaksi',
+      dataIndex: 'noBukti',
+      width: COLUMN_WIDTHS.noTransaksi,
+      ellipsis: { showTitle: false },
+      render: (v: string | null, r) =>
+        r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || '—'),
+    },
+    user: {
+      title: 'User',
+      key: 'user',
+      dataIndex: 'createdByUsername',
+      width: COLUMN_WIDTHS.user,
+      ellipsis: { showTitle: false },
+      render: (v: string | null, r) =>
+        r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || 'SISTEM'),
+    },
+    otor: {
+      title: 'Otor',
+      key: 'otor',
+      dataIndex: 'authorizedByUsername',
+      width: COLUMN_WIDTHS.otor,
+      ellipsis: { showTitle: false },
+      render: (v: string | null, r) =>
+        r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || '-'),
+    },
+    keteranganSistem: {
+      title: 'Keterangan Sistem',
+      key: 'keteranganSistem',
+      dataIndex: 'keteranganSistem',
+      width: COLUMN_WIDTHS.keteranganSistem,
+      ellipsis: { showTitle: false },
+      render: (v: string | null, r) =>
+        renderClampedText(
+          r.jenisBaris === 'SALDO_AWAL' ? 'Saldo Awal' : v?.trim() || '—',
+        ),
+    },
+    keteranganUser: {
+      title: 'Keterangan User',
+      key: 'keteranganUser',
+      dataIndex: 'keteranganUser',
+      width: COLUMN_WIDTHS.keteranganUser,
+      ellipsis: { showTitle: false },
+      render: (v: string | null, r) =>
+        r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v),
+    },
+    debet: {
+      title: 'Debet',
+      key: 'debet',
+      dataIndex: 'debet',
+      width: COLUMN_WIDTHS.debet,
+      align: 'right',
+      className: journalDenseStyles.headerDebet,
+      onHeaderCell: () => ({ className: journalDenseStyles.headerDebet }),
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null, r) => {
+        if (r.jenisBaris === 'SALDO_AWAL' || v == null) return '—'
+        return (
+          <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}>
+            {formatRp(v)}
+          </span>
+        )
+      },
+    },
+    kredit: {
+      title: 'Kredit',
+      key: 'kredit',
+      dataIndex: 'kredit',
+      width: COLUMN_WIDTHS.kredit,
+      align: 'right',
+      className: journalDenseStyles.headerKredit,
+      onHeaderCell: () => ({ className: journalDenseStyles.headerKredit }),
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null, r) => {
+        if (r.jenisBaris === 'SALDO_AWAL' || v == null) return '—'
+        return (
+          <span
+            className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}
+          >
+            {formatRp(v)}
+          </span>
+        )
+      },
+    },
+    saldo: {
+      title: 'Saldo',
+      key: 'saldo',
+      dataIndex: 'saldoRunning',
+      width: COLUMN_WIDTHS.saldo,
+      align: 'right',
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => (
+        <span className={journalDenseStyles.amountCell}>{formatRp(v)}</span>
+      ),
+    },
+  }
+}
+
+function columnsFromPrefs(defs: ResolvedReportColumn[]): ColumnsType<TableRow> {
+  const map = buildBukuBesarColumnMap()
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<TableRow>
+}
+
 export function GlPage() {
   const { message } = App.useApp()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('BUKU_BESAR')
   const [leafOptions, setLeafOptions] = useState<GlRow[]>([])
   const [coaId, setCoaId] = useState<number | null>(null)
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
@@ -161,6 +313,20 @@ export function GlPage() {
     [leafOptions],
   )
 
+  const columns: ColumnsType<TableRow> = useMemo(
+    () => columnsFromPrefs(prefCols),
+    [prefCols],
+  )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+      ),
+    [prefCols],
+  )
+
   const exportMenu: MenuProps['items'] = [
     {
       key: 'excel',
@@ -172,7 +338,8 @@ export function GlPage() {
           return
         }
         try {
-          await exportLaporanBukuBesarExcel(data)
+          const latest = await reloadPrefs()
+          await exportLaporanBukuBesarExcel(data, resolveExport(latest))
           message.success('Excel Buku Besar berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -189,7 +356,8 @@ export function GlPage() {
           return
         }
         try {
-          await exportLaporanBukuBesarPdf(data)
+          const latest = await reloadPrefs()
+          await exportLaporanBukuBesarPdf(data, resolveExport(latest))
           message.success('PDF Buku Besar berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
@@ -197,116 +365,6 @@ export function GlPage() {
       },
     },
   ]
-
-  const columns: ColumnsType<TableRow> = useMemo(
-    () => [
-      {
-        title: 'Tanggal',
-        dataIndex: 'tanggal',
-        width: 96,
-        render: (v: string | null, r) =>
-          r.jenisBaris === 'SALDO_AWAL' ? '—' : formatDateId(v),
-      },
-      {
-        title: 'Waktu',
-        dataIndex: 'createdAt',
-        width: 118,
-        className: journalDenseStyles.amountCell,
-        onCell: () => ({ className: journalDenseStyles.amountCell }),
-        render: (v: string | null, r) =>
-          r.jenisBaris === 'SALDO_AWAL' ? '—' : formatWaktuMutasi(v),
-      },
-      {
-        title: 'No. Transaksi',
-        dataIndex: 'noBukti',
-        width: 170,
-        ellipsis: { showTitle: false },
-        render: (v: string | null, r) =>
-          r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || '—'),
-      },
-      {
-        title: 'User',
-        dataIndex: 'createdByUsername',
-        width: 110,
-        ellipsis: { showTitle: false },
-        render: (v: string | null, r) =>
-          r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || 'SISTEM'),
-      },
-      {
-        title: 'Otor',
-        dataIndex: 'authorizedByUsername',
-        width: 110,
-        ellipsis: { showTitle: false },
-        render: (v: string | null, r) =>
-          r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || '-'),
-      },
-      {
-        title: 'Keterangan Sistem',
-        dataIndex: 'keteranganSistem',
-        width: 240,
-        ellipsis: { showTitle: false },
-        render: (v: string | null, r) =>
-          renderClampedText(
-            r.jenisBaris === 'SALDO_AWAL' ? 'Saldo Awal' : v?.trim() || '—',
-          ),
-      },
-      {
-        title: 'Keterangan User',
-        dataIndex: 'keteranganUser',
-        width: 220,
-        ellipsis: { showTitle: false },
-        render: (v: string | null, r) =>
-          r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v),
-      },
-      {
-        title: 'Debet',
-        dataIndex: 'debet',
-        width: 150,
-        align: 'right',
-        className: journalDenseStyles.headerDebet,
-        onHeaderCell: () => ({ className: journalDenseStyles.headerDebet }),
-        onCell: () => ({ className: journalDenseStyles.amountCell }),
-        render: (v: number | null, r) => {
-          if (r.jenisBaris === 'SALDO_AWAL' || v == null) return '—'
-          return (
-            <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}>
-              {formatRp(v)}
-            </span>
-          )
-        },
-      },
-      {
-        title: 'Kredit',
-        dataIndex: 'kredit',
-        width: 150,
-        align: 'right',
-        className: journalDenseStyles.headerKredit,
-        onHeaderCell: () => ({ className: journalDenseStyles.headerKredit }),
-        onCell: () => ({ className: journalDenseStyles.amountCell }),
-        render: (v: number | null, r) => {
-          if (r.jenisBaris === 'SALDO_AWAL' || v == null) return '—'
-          return (
-            <span
-              className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}
-            >
-              {formatRp(v)}
-            </span>
-          )
-        },
-      },
-      {
-        title: 'Saldo',
-        dataIndex: 'saldoRunning',
-        width: 160,
-        align: 'right',
-        onCell: () => ({ className: journalDenseStyles.amountCell }),
-        render: (v: number) => (
-          <span className={journalDenseStyles.amountCell}>{formatRp(v)}</span>
-        ),
-      },
-    ],
-    [],
-  )
 
   return (
     <div>
@@ -388,7 +446,7 @@ export function GlPage() {
           dataSource={rows}
           size="small"
           pagination={false}
-          scroll={{ x: 1520 }}
+          scroll={{ x: scrollX }}
           columns={columns}
           locale={{
             emptyText: data
@@ -396,33 +454,53 @@ export function GlPage() {
               : 'Pilih COA leaf dan periode, lalu klik Muat.',
           }}
           summary={() => {
-            if (!data) return null
+            if (!data || prefCols.length === 0) return null
+            let labelPlaced = false
             return (
               <Table.Summary fixed>
                 <Table.Summary.Row>
-                  <Table.Summary.Cell index={0} colSpan={3}>
-                    <Text strong>Saldo Akhir</Text>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={3} colSpan={4} />
-                  <Table.Summary.Cell index={7} align="right">
-                    <span
-                      className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}
-                    >
-                      <Text strong>{formatRp(data.totalDebet)}</Text>
-                    </span>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={8} align="right">
-                    <span
-                      className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}
-                    >
-                      <Text strong>{formatRp(data.totalKredit)}</Text>
-                    </span>
-                  </Table.Summary.Cell>
-                  <Table.Summary.Cell index={9} align="right">
-                    <span className={journalDenseStyles.amountCell}>
-                      <Text strong>{formatRp(data.saldoAkhir)}</Text>
-                    </span>
-                  </Table.Summary.Cell>
+                  {prefCols.map((col, index) => {
+                    if (col.key === 'debet') {
+                      return (
+                        <Table.Summary.Cell key={col.key} index={index} align="right">
+                          <span
+                            className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}
+                          >
+                            <Text strong>{formatRp(data.totalDebet)}</Text>
+                          </span>
+                        </Table.Summary.Cell>
+                      )
+                    }
+                    if (col.key === 'kredit') {
+                      return (
+                        <Table.Summary.Cell key={col.key} index={index} align="right">
+                          <span
+                            className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}
+                          >
+                            <Text strong>{formatRp(data.totalKredit)}</Text>
+                          </span>
+                        </Table.Summary.Cell>
+                      )
+                    }
+                    if (col.key === 'saldo') {
+                      return (
+                        <Table.Summary.Cell key={col.key} index={index} align="right">
+                          <span className={journalDenseStyles.amountCell}>
+                            <Text strong>{formatRp(data.saldoAkhir)}</Text>
+                          </span>
+                        </Table.Summary.Cell>
+                      )
+                    }
+                    if (!labelPlaced && !AMOUNT_KEYS.has(col.key)) {
+                      labelPlaced = true
+                      return (
+                        <Table.Summary.Cell key={col.key} index={index}>
+                          <Text strong>Saldo Akhir</Text>
+                        </Table.Summary.Cell>
+                      )
+                    }
+                    return <Table.Summary.Cell key={col.key} index={index} />
+                  })}
                 </Table.Summary.Row>
               </Table.Summary>
             )

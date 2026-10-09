@@ -2,24 +2,20 @@ import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import type { BukuBesarItem, BukuBesarResponse } from '../api/pembukuan'
+import { resolveExportColumns, type ResolvedReportColumn } from '../reportColumns'
 import {
   drawPdfLetterhead,
   excelLetterheadPreamble,
   loadLetterheadAssets,
 } from './companyLetterhead'
 
-const HEADERS = [
-  'Tanggal',
-  'Waktu',
-  'No. Transaksi',
-  'User',
-  'Otor',
-  'Keterangan Sistem',
-  'Keterangan User',
-  'Debet',
-  'Kredit',
-  'Saldo',
-] as const
+function effectiveExportColumns(
+  exportColumns: ResolvedReportColumn[],
+): ResolvedReportColumn[] {
+  return exportColumns.length > 0
+    ? exportColumns
+    : resolveExportColumns('BUKU_BESAR', null)
+}
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -86,7 +82,7 @@ type ExportRow = {
   kind: 'item' | 'saldo_akhir'
   tanggal: string
   waktu: string
-  noBukti: string
+  noTransaksi: string
   user: string
   otor: string
   keteranganSistem: string
@@ -104,7 +100,7 @@ function buildRows(data: BukuBesarResponse): ExportRow[] {
       kind: 'item',
       tanggal: isAwal ? '—' : formatDate(r.tanggal),
       waktu: isAwal ? '—' : formatWaktu(r.createdAt),
-      noBukti: isAwal ? '—' : (r.noBukti?.trim() || '—'),
+      noTransaksi: isAwal ? '—' : (r.noBukti?.trim() || '—'),
       user: isAwal ? '—' : (r.createdByUsername?.trim() || 'SISTEM'),
       otor: isAwal ? '—' : (r.authorizedByUsername?.trim() || '-'),
       keteranganSistem: isAwal
@@ -120,7 +116,7 @@ function buildRows(data: BukuBesarResponse): ExportRow[] {
     kind: 'saldo_akhir',
     tanggal: '—',
     waktu: '—',
-    noBukti: '—',
+    noTransaksi: '—',
     user: '—',
     otor: '—',
     keteranganSistem: 'Saldo Akhir',
@@ -132,40 +128,71 @@ function buildRows(data: BukuBesarResponse): ExportRow[] {
   return out
 }
 
-function excelBodyRow(r: ExportRow): (string | number)[] {
-  return [
-    r.tanggal,
-    r.waktu,
-    r.noBukti,
-    r.user,
-    r.otor,
-    r.keteranganSistem,
-    r.keteranganUser,
-    r.debet == null ? '' : formatRpPlain(r.debet),
-    r.kredit == null ? '' : formatRpPlain(r.kredit),
-    formatRpPlain(r.saldo),
-  ]
+const AMOUNT_KEYS = new Set(['debet', 'kredit', 'saldo'])
+
+function cellValue(
+  r: ExportRow,
+  key: string,
+  mode: 'excel' | 'pdf',
+): string | number {
+  switch (key) {
+    case 'tanggal':
+      return r.tanggal
+    case 'waktu':
+      return r.waktu
+    case 'noTransaksi':
+      return r.noTransaksi
+    case 'user':
+      return r.user
+    case 'otor':
+      return r.otor
+    case 'keteranganSistem':
+      return r.keteranganSistem
+    case 'keteranganUser':
+      return r.keteranganUser
+    case 'debet':
+      if (r.debet == null) return mode === 'excel' ? '' : '—'
+      return mode === 'excel' ? formatRpPlain(r.debet) : formatRpParen(r.debet)
+    case 'kredit':
+      if (r.kredit == null) return mode === 'excel' ? '' : '—'
+      return mode === 'excel' ? formatRpPlain(r.kredit) : formatRpParen(r.kredit)
+    case 'saldo':
+      return mode === 'excel' ? formatRpPlain(r.saldo) : formatRpParen(r.saldo)
+    default:
+      return '—'
+  }
 }
 
-function pdfBodyRow(r: ExportRow): string[] {
-  return [
-    r.tanggal,
-    r.waktu,
-    r.noBukti,
-    r.user,
-    r.otor,
-    r.keteranganSistem,
-    r.keteranganUser,
-    r.debet == null ? '—' : formatRpParen(r.debet),
-    r.kredit == null ? '—' : formatRpParen(r.kredit),
-    formatRpParen(r.saldo),
-  ]
+function headersFrom(cols: ResolvedReportColumn[]): string[] {
+  return cols.map((c) => c.label)
+}
+
+function excelBodyRow(r: ExportRow, cols: ResolvedReportColumn[]): (string | number)[] {
+  return cols.map((c) => cellValue(r, c.key, 'excel'))
+}
+
+function pdfBodyRow(r: ExportRow, cols: ResolvedReportColumn[]): string[] {
+  return cols.map((c) => String(cellValue(r, c.key, 'pdf')))
+}
+
+function pdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, object> {
+  const styles: Record<number, object> = {}
+  cols.forEach((c, i) => {
+    if (c.key === 'tanggal') styles[i] = { cellWidth: 58 }
+    else if (c.key === 'waktu') styles[i] = { cellWidth: 72 }
+    else if (c.key === 'noTransaksi') styles[i] = { cellWidth: 110 }
+    else if (AMOUNT_KEYS.has(c.key)) styles[i] = { halign: 'right' }
+  })
+  return styles
 }
 
 export async function exportLaporanBukuBesarExcel(
   data: BukuBesarResponse,
+  exportColumns: ResolvedReportColumn[],
   filenameOverride?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
+
   const letterhead = await loadLetterheadAssets()
   const rows = buildRows(data)
   const sheet = XLSX.utils.aoa_to_sheet([
@@ -178,8 +205,8 @@ export async function exportLaporanBukuBesarExcel(
     [`Saldo awal: ${formatRpParen(data.saldoAwal)} · Saldo akhir: ${formatRpParen(data.saldoAkhir)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [],
-    [...HEADERS],
-    ...rows.map(excelBodyRow),
+    headersFrom(cols),
+    ...rows.map((r) => excelBodyRow(r, cols)),
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Buku Besar')
@@ -188,8 +215,11 @@ export async function exportLaporanBukuBesarExcel(
 
 export async function exportLaporanBukuBesarPdf(
   data: BukuBesarResponse,
+  exportColumns: ResolvedReportColumn[],
   filenameOverride?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
+
   const letterhead = await loadLetterheadAssets()
   const rows = buildRows(data)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -215,19 +245,12 @@ export async function exportLaporanBukuBesarPdf(
 
   autoTable(doc, {
     startY: y + 6,
-    head: [[...HEADERS]],
-    body: rows.map(pdfBodyRow),
+    head: [headersFrom(cols)],
+    body: rows.map((r) => pdfBodyRow(r, cols)),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
-    columnStyles: {
-      0: { cellWidth: 58 },
-      1: { cellWidth: 72 },
-      2: { cellWidth: 110 },
-      5: { halign: 'right' },
-      6: { halign: 'right' },
-      7: { halign: 'right' },
-    },
+    columnStyles: pdfColumnStyles(cols),
     didParseCell: (hook) => {
       if (hook.section !== 'body') return
       const row = rows[hook.row.index]
