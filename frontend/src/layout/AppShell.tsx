@@ -95,6 +95,9 @@ function buildPrimaryMenu(
   if (can('SETTING_PENOMORAN')) {
     settingChildren.push({ key: '/setting/penomoran', label: 'Penomoran' })
   }
+  if (can('SETTING_KOLOM_LAPORAN')) {
+    settingChildren.push({ key: '/setting/kolom-laporan', label: 'Kolom Laporan' })
+  }
 
   const masterChildren: MenuItem[] = []
   if (can('MASTER_OPERASIONAL')) {
@@ -450,6 +453,9 @@ function AppShellInner() {
     }
     if (path.startsWith('/setting/penomoran')) {
       return '/setting/penomoran'
+    }
+    if (path.startsWith('/setting/kolom-laporan')) {
+      return '/setting/kolom-laporan'
     }
     if (path.startsWith('/setting/keamanan')) {
       return '/setting/keamanan'

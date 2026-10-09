@@ -41,6 +41,7 @@ import {
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
 import { PengaturanSistemPage } from './pages/setting/PengaturanSistemPage'
+import { KolomLaporanPage } from './pages/setting/KolomLaporanPage'
 import { SessionIdlePage } from './pages/setting/SessionIdlePage'
 import { UserHakPage } from './pages/setting/UserHakPage'
 import { UserLimitPage } from './pages/setting/UserLimitPage'
@@ -202,6 +203,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <PengaturanSistemPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/kolom-laporan"
+                element={
+                  <RequireMenu>
+                    <KolomLaporanPage />
                   </RequireMenu>
                 }
               />

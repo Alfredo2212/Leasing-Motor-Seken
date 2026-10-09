@@ -5,6 +5,7 @@ export type MenuCode =
   | 'SETTING_LIMIT_USER'
   | 'SETTING_PENOMORAN'
   | 'SETTING_SISTEM'
+  | 'SETTING_KOLOM_LAPORAN'
   | 'MASTER_OPERASIONAL'
   | 'MASTER_PEMBUKUAN'
   | 'MASTER_TRANSAKSI'
@@ -63,6 +64,11 @@ export const MENU_CATALOG: MenuDef[] = [
   { code: 'SETTING_HAK', path: '/setting/hak', label: 'Setting / Hak Otorisasi' },
   { code: 'SETTING_LIMIT_USER', path: '/setting/limit', label: 'Setting / Limit Transaksi' },
   { code: 'SETTING_PENOMORAN', path: '/setting/penomoran', label: 'Setting / Penomoran' },
+  {
+    code: 'SETTING_KOLOM_LAPORAN',
+    path: '/setting/kolom-laporan',
+    label: 'Setting / Kolom Laporan',
+  },
   {
     code: 'MASTER_OPERASIONAL',
     path: '/master/operasional',
@@ -205,6 +211,7 @@ const SETTING_MENU_CODES: MenuCode[] = [
   'SETTING_HAK',
   'SETTING_LIMIT_USER',
   'SETTING_PENOMORAN',
+  'SETTING_KOLOM_LAPORAN',
 ]
 
 const MASTER_MENU_CODES: MenuCode[] = [
@@ -389,6 +396,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/setting/sistem' || pathname.startsWith('/setting/sistem/')) {
     return 'SETTING_SISTEM'
+  }
+  if (pathname === '/setting/kolom-laporan' || pathname.startsWith('/setting/kolom-laporan/')) {
+    return 'SETTING_KOLOM_LAPORAN'
   }
   if (pathname === '/master/operasional' || pathname.startsWith('/master/operasional/')) {
     return 'MASTER_OPERASIONAL'

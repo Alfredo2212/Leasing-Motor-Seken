@@ -1,6 +1,7 @@
 import {
   ArrowRightOutlined,
   BgColorsOutlined,
+  ColumnHeightOutlined,
   InfoCircleOutlined,
   NumberOutlined,
   SafetyCertificateOutlined,
@@ -43,6 +44,7 @@ export function SettingHubPage() {
   const canUser = hasMenu(user?.menus, 'SETTING_USER', user?.sa)
   const canPenomoran = hasMenu(user?.menus, 'SETTING_PENOMORAN', user?.sa)
   const canSistem = hasMenu(user?.menus, 'SETTING_SISTEM', user?.sa)
+  const canKolomLaporan = hasMenu(user?.menus, 'SETTING_KOLOM_LAPORAN', user?.sa)
 
   const cards = useMemo<SettingCard[]>(
     () =>
@@ -103,6 +105,16 @@ export function SettingHubPage() {
           visible: canPenomoran,
         },
         {
+          key: 'kolom-laporan',
+          path: '/setting/kolom-laporan',
+          title: 'Kolom Laporan',
+          description:
+            'Atur kolom yang tampil dan urutannya pada daftar laporan (berlaku untuk seluruh perusahaan).',
+          icon: <ColumnHeightOutlined />,
+          tone: 'teal' as const,
+          visible: canKolomLaporan,
+        },
+        {
           key: 'keamanan',
           path: '/setting/keamanan/sesi',
           title: 'Keamanan',
@@ -112,7 +124,7 @@ export function SettingHubPage() {
           visible: canUser,
         },
       ].filter((c) => c.visible),
-    [canUser, canPenomoran, canSistem],
+    [canUser, canPenomoran, canSistem, canKolomLaporan],
   )
 
   return (
