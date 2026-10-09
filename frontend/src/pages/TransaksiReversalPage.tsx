@@ -19,17 +19,14 @@ import {
   lookupReversal,
   type TransaksiReversalLookup,
 } from '../api/transaksi'
+import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph } = Typography
 
 type OtorForm = {
   assigneeUserId?: number
   password?: string
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return `Rp ${n.toLocaleString('id-ID')}`
 }
 
 function needsOtor(limitReversal: number | null | undefined, nominal: number): boolean {
@@ -255,7 +252,10 @@ export function TransaksiReversalPage() {
                 {
                   title: 'Nominal',
                   dataIndex: 'nominal',
+                  width: 150,
                   align: 'right',
+                  className: journalDenseStyles.amountCell,
+                  onCell: () => ({ className: journalDenseStyles.amountCell }),
                   render: (n: number) => formatRp(n),
                 },
                 { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },

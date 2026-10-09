@@ -39,6 +39,8 @@ import {
 } from '../api/transaksi'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 import { wouldGoNegative } from '../utils/coaSaldoNature'
+import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -101,11 +103,6 @@ function sumNominal(rows: LineForm[] | undefined): number {
 
 function countSide(lines: TransaksiLedgerLokalLine[] | undefined, side: 'D' | 'C'): number {
   return lines?.filter((l) => l.side === side).length ?? 0
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return `Rp ${n.toLocaleString('id-ID')}`
 }
 
 function formatDateId(v: string | Dayjs | null | undefined) {
@@ -1090,7 +1087,10 @@ export function TransaksiLedgerLokalPage() {
     {
       title: 'Total',
       dataIndex: 'nominal',
-      width: 130,
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     { title: 'Status', dataIndex: 'status', width: 110 },
@@ -1220,7 +1220,7 @@ export function TransaksiLedgerLokalPage() {
         pagination={{ pageSize: 8 }}
         columns={columns}
         dataSource={histori}
-        scroll={{ x: 760 }}
+        scroll={{ x: 800 }}
         expandable={{
           expandedRowRender: (row) => (
             <Table
@@ -1245,7 +1245,10 @@ export function TransaksiLedgerLokalPage() {
                 {
                   title: 'Nominal',
                   dataIndex: 'nominal',
-                  width: 130,
+                  width: 150,
+                  align: 'right',
+                  className: journalDenseStyles.amountCell,
+                  onCell: () => ({ className: journalDenseStyles.amountCell }),
                   render: (v: number) => formatRp(v),
                 },
                 {
@@ -1296,7 +1299,10 @@ export function TransaksiLedgerLokalPage() {
               {
                 title: 'Nominal',
                 dataIndex: 'nominal',
-                width: 120,
+                width: 150,
+                align: 'right',
+                className: journalDenseStyles.amountCell,
+                onCell: () => ({ className: journalDenseStyles.amountCell }),
                 render: (v: number) => formatRp(v),
               },
               {

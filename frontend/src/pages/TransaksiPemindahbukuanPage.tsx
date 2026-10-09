@@ -23,6 +23,8 @@ import {
 } from '../api/transaksi'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
+import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -36,11 +38,6 @@ type FormValues = {
 type OtorForm = {
   assigneeUserId?: number
   password?: string
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return `Rp ${n.toLocaleString('id-ID')}`
 }
 
 function needsOtor(limit: number | null | undefined, nominal: number): boolean {
@@ -271,7 +268,10 @@ export function TransaksiPemindahbukuanPage() {
     {
       title: 'Nominal',
       dataIndex: 'nominal',
-      width: 140,
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     { title: 'Status', dataIndex: 'status', width: 100 },
@@ -352,6 +352,7 @@ export function TransaksiPemindahbukuanPage() {
             pagination={{ pageSize: 8 }}
             columns={columns}
             dataSource={histori}
+            scroll={{ x: 760 }}
           />
         </>
       )}

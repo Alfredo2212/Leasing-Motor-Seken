@@ -24,17 +24,14 @@ import {
   type TransaksiPelunasanPreview,
 } from '../api/transaksi'
 import { SettingPageLayout } from './setting/SettingPageLayout'
+import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { formatRp } from '../utils/formatMoney'
 
 const { Paragraph, Text } = Typography
 
 type OtorForm = {
   assigneeUserId?: number
   password?: string
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return `Rp ${n.toLocaleString('id-ID')}`
 }
 
 /** Samakan dengan EarlyPayoffCalculator.roundRp (HALF_UP ke rupiah). */
@@ -265,19 +262,28 @@ export function TransaksiPelunasanPage() {
     {
       title: 'Pokok',
       dataIndex: 'pokokHitung',
-      width: 110,
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Bunga hitung',
       dataIndex: 'bungaHitung',
-      width: 120,
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     {
       title: 'Denda',
       dataIndex: 'dendaHitung',
-      width: 100,
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
       render: (v: number) => formatRp(v),
     },
     { title: 'Catatan bunga', dataIndex: 'catatanBunga', ellipsis: true },
@@ -428,7 +434,7 @@ export function TransaksiPelunasanPage() {
             columns={columns}
             dataSource={preview.jadwal}
             style={{ marginBottom: 16 }}
-            scroll={{ x: 800 }}
+            scroll={{ x: 880 }}
           />
 
           <Button

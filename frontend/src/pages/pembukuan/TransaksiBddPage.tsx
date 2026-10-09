@@ -17,17 +17,13 @@ import {
 } from '../../components/pembukuan/AmorFlatTransaksiForm'
 import { AmorFlatPreviewModal } from '../../components/pembukuan/AmorFlatPreviewModal'
 import { LongLabelSelect } from '../../components/form/LongLabelSelect'
+import { formatRp } from '../../utils/formatMoney'
 
 const { Title, Paragraph } = Typography
 
 type OtorForm = {
   assigneeUserId?: number
   password?: string
-}
-
-function formatRp(n: number | null | undefined) {
-  if (n == null) return '-'
-  return `Rp ${n.toLocaleString('id-ID')}`
 }
 
 function needsOtor(limit: number | null | undefined, nominal: number): boolean {
