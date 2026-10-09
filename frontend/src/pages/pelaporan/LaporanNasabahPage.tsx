@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -19,6 +19,8 @@ import {
   listLaporanNasabah,
   type LaporanNasabahListItem,
 } from '../../api/laporanNasabah'
+import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../../reportColumns'
 import {
   exportLaporanNasabahConsoleExcel,
   exportLaporanNasabahConsolePdf,
@@ -28,6 +30,18 @@ import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  no: 52,
+  cif: 120,
+  namaLengkap: 220,
+  nik: 140,
+  nomorHandphone: 130,
+  jumlahRekening: 110,
+  outstandingTotal: 150,
+  aktif: 120,
+  aksi: 80,
+}
 
 type FilterValues = {
   q?: string
@@ -41,9 +55,118 @@ function formatDateId(iso: string | null | undefined) {
   return `${d}/${m}/${y}`
 }
 
+function buildNasabahColumnMap(
+  goDetail: (debiturId: number) => void,
+): Record<string, ColumnsType<LaporanNasabahListItem>[number]> {
+  return {
+    no: {
+      title: 'No.',
+      key: 'no',
+      width: 52,
+      align: 'center',
+      fixed: 'left',
+      render: (_v, _r, index) => index + 1,
+    },
+    cif: {
+      title: 'CIF',
+      key: 'cif',
+      dataIndex: 'cif',
+      width: 120,
+      fixed: 'left',
+      render: (v: string | null) => <span className={styles.cif}>{v || '—'}</span>,
+    },
+    namaLengkap: {
+      title: 'Nama',
+      key: 'namaLengkap',
+      dataIndex: 'namaLengkap',
+      width: 220,
+      ellipsis: true,
+      render: (v: string | null) => <span className={styles.nasabahNama}>{v || '—'}</span>,
+    },
+    nik: {
+      title: 'NIK',
+      key: 'nik',
+      dataIndex: 'nik',
+      width: 140,
+      render: (v: string | null) => v || '—',
+    },
+    nomorHandphone: {
+      title: 'HP',
+      key: 'nomorHandphone',
+      dataIndex: 'nomorHandphone',
+      width: 130,
+      render: (v: string | null) => v || '—',
+    },
+    jumlahRekening: {
+      title: 'Jml rekening',
+      key: 'jumlahRekening',
+      dataIndex: 'jumlahRekening',
+      width: 110,
+      align: 'right',
+      render: (v: number) => v.toLocaleString('id-ID'),
+    },
+    outstandingTotal: {
+      title: 'Outstanding',
+      key: 'outstandingTotal',
+      dataIndex: 'outstandingTotal',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    aktif: {
+      title: 'Status aktif',
+      key: 'aktif',
+      dataIndex: 'aktif',
+      width: 120,
+      render: (v: boolean) =>
+        v ? <Tag color="green">Aktif</Tag> : <Tag color="default">Tidak aktif</Tag>,
+    },
+    aksi: {
+      title: 'Aksi',
+      key: 'aksi',
+      fixed: 'right',
+      width: 80,
+      render: (_, row) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={(e) => {
+            e.stopPropagation()
+            goDetail(row.debiturId)
+          }}
+        >
+          Detail
+        </Button>
+      ),
+    },
+  }
+}
+
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  goDetail: (debiturId: number) => void,
+): ColumnsType<LaporanNasabahListItem> {
+  const map = buildNasabahColumnMap(goDetail)
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<LaporanNasabahListItem>
+}
+
 export function LaporanNasabahPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('NASABAH')
   const [form] = Form.useForm<FilterValues>()
   const [rows, setRows] = useState<LaporanNasabahListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
@@ -84,117 +207,60 @@ export function LaporanNasabahPage() {
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        void (async () => {
-          try {
-            await exportLaporanNasabahConsoleExcel(rows, tanggalSistem ?? '')
-            message.success('Excel laporan nasabah berhasil diunduh')
-          } catch (err) {
-            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-          }
-        })()
+        try {
+          const latest = await reloadPrefs()
+          await exportLaporanNasabahConsoleExcel(
+            rows,
+            tanggalSistem ?? '',
+            resolveExport(latest),
+          )
+          message.success('Excel laporan nasabah berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
       },
     },
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        void (async () => {
-          try {
-            await exportLaporanNasabahConsolePdf(rows, tanggalSistem ?? '')
-            message.success('PDF laporan nasabah berhasil diunduh')
-          } catch (err) {
-            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-          }
-        })()
+        try {
+          const latest = await reloadPrefs()
+          await exportLaporanNasabahConsolePdf(
+            rows,
+            tanggalSistem ?? '',
+            resolveExport(latest),
+          )
+          message.success('PDF laporan nasabah berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
       },
     },
   ]
 
-  const columns: ColumnsType<LaporanNasabahListItem> = [
-    {
-      title: 'No.',
-      width: 52,
-      align: 'center',
-      fixed: 'left',
-      render: (_v, _r, index) => index + 1,
-    },
-    {
-      title: 'CIF',
-      dataIndex: 'cif',
-      width: 120,
-      fixed: 'left',
-      render: (v: string | null) => <span className={styles.cif}>{v || '—'}</span>,
-    },
-    {
-      title: 'Nama',
-      dataIndex: 'namaLengkap',
-      width: 220,
-      ellipsis: true,
-      render: (v: string | null) => <span className={styles.nasabahNama}>{v || '—'}</span>,
-    },
-    {
-      title: 'NIK',
-      dataIndex: 'nik',
-      width: 140,
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'HP',
-      dataIndex: 'nomorHandphone',
-      width: 130,
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'Jml rekening',
-      dataIndex: 'jumlahRekening',
-      width: 110,
-      align: 'right',
-      render: (v: number) => v.toLocaleString('id-ID'),
-    },
-    {
-      title: 'Outstanding',
-      dataIndex: 'outstandingTotal',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Status aktif',
-      dataIndex: 'aktif',
-      width: 120,
-      render: (v: boolean) =>
-        v ? <Tag color="green">Aktif</Tag> : <Tag color="default">Tidak aktif</Tag>,
-    },
-    {
-      title: 'Aksi',
-      fixed: 'right',
-      width: 80,
-      render: (_, row) => (
-        <Button
-          type="link"
-          size="small"
-          className={styles.detailLink}
-          onClick={(e) => {
-            e.stopPropagation()
-            goDetail(row.debiturId)
-          }}
-        >
-          Detail
-        </Button>
+  const columns: ColumnsType<LaporanNasabahListItem> = useMemo(
+    () => columnsFromPrefs(prefCols, goDetail),
+    [prefCols],
+  )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
       ),
-    },
-  ]
+    [prefCols],
+  )
 
   return (
     <div className={styles.page}>
@@ -287,7 +353,7 @@ export function LaporanNasabahPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1120 }}
+          scroll={{ x: scrollX }}
           size="middle"
           onRow={(row) => ({
             onClick: () => goDetail(row.debiturId),

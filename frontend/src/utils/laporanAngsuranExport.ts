@@ -7,6 +7,7 @@ import type {
   KolekListItem,
   KolekNplSummary,
 } from '../api/collection'
+import { resolveExportColumns, type ResolvedReportColumn } from '../reportColumns'
 import {
   drawPdfLetterhead,
   excelLetterheadPreamble,
@@ -80,58 +81,76 @@ export type LaporanAngsuranExportMeta = {
   mode: JtoAsOfMode
 }
 
-/* ─── JTO ─── */
+/* ─── JTO (prefs-aware; reportKey ANGSURAN) ─── */
 
-const JTO_HEADERS = [
-  'No.',
-  'No. Rekening',
-  'No. Kontrak',
-  'Nama Debitur',
-  'No. Angs.',
-  'Tgl JTO',
-  'Hari Tunggak',
-  'Tgk Pokok',
-  'Tgk Bunga',
-  'Denda',
-  'Total Tgk',
-  'KOL',
-  'KOL CIF',
-] as const
+const JTO_AMOUNT_KEYS = new Set(['sisaPokok', 'sisaBunga', 'denda', 'totalTgk'])
+const JTO_RIGHT_KEYS = new Set(['noAngsuran', 'hariTunggak', ...JTO_AMOUNT_KEYS])
+const JTO_CENTER_KEYS = new Set(['no', 'kolSaatIni', 'kolCif'])
 
-function jtoBodyRow(r: JtoListItem, index: number): (string | number)[] {
-  return [
-    index + 1,
-    r.nomorRekeningKredit ?? '',
-    r.nomorKontrak ?? '',
-    r.debtorNama ?? '',
-    r.noAngsuran ?? '',
-    excelDate(r.tglJatuhTempo),
-    r.hariTunggak ?? 0,
-    formatRpPlain(r.sisaPokok),
-    formatRpPlain(r.sisaBunga),
-    formatRpPlain(r.denda),
-    formatRpPlain(r.sisaPokok + r.sisaBunga + r.denda),
-    r.kolSaatIni ?? '',
-    r.kolCif ?? '',
-  ]
+function effectiveJtoExportColumns(
+  exportColumns: ResolvedReportColumn[],
+): ResolvedReportColumn[] {
+  return exportColumns.length > 0
+    ? exportColumns
+    : resolveExportColumns('ANGSURAN', null)
 }
 
-function jtoPdfRow(r: JtoListItem, index: number): string[] {
-  return [
-    String(index + 1),
-    r.nomorRekeningKredit ?? '—',
-    r.nomorKontrak ?? '—',
-    r.debtorNama ?? '—',
-    String(r.noAngsuran ?? '—'),
-    formatDate(r.tglJatuhTempo),
-    String(r.hariTunggak ?? 0),
-    formatRp(r.sisaPokok),
-    formatRp(r.sisaBunga),
-    formatRp(r.denda),
-    formatRp(r.sisaPokok + r.sisaBunga + r.denda),
-    r.kolSaatIni == null ? '—' : String(r.kolSaatIni),
-    r.kolCif == null ? '—' : String(r.kolCif),
-  ]
+function jtoCellValue(
+  r: JtoListItem,
+  key: string,
+  mode: 'excel' | 'pdf',
+  index: number,
+): string | number {
+  const empty = mode === 'excel' ? '' : '—'
+  switch (key) {
+    case 'no':
+      return mode === 'excel' ? index + 1 : String(index + 1)
+    case 'nomorRekeningKredit':
+      return r.nomorRekeningKredit ?? empty
+    case 'nomorKontrak':
+      return r.nomorKontrak ?? empty
+    case 'debtorNama':
+      return r.debtorNama ?? empty
+    case 'noAngsuran':
+      if (r.noAngsuran == null) return empty
+      return mode === 'excel' ? r.noAngsuran : String(r.noAngsuran)
+    case 'tglJatuhTempo':
+      return mode === 'excel' ? excelDate(r.tglJatuhTempo) : formatDate(r.tglJatuhTempo)
+    case 'hariTunggak':
+      return r.hariTunggak ?? 0
+    case 'sisaPokok':
+      return mode === 'excel' ? formatRpPlain(r.sisaPokok) : formatRp(r.sisaPokok)
+    case 'sisaBunga':
+      return mode === 'excel' ? formatRpPlain(r.sisaBunga) : formatRp(r.sisaBunga)
+    case 'denda':
+      return mode === 'excel' ? formatRpPlain(r.denda) : formatRp(r.denda)
+    case 'totalTgk': {
+      const total = r.sisaPokok + r.sisaBunga + r.denda
+      return mode === 'excel' ? formatRpPlain(total) : formatRp(total)
+    }
+    case 'kolSaatIni':
+      if (r.kolSaatIni == null) return empty
+      return mode === 'excel' ? r.kolSaatIni : String(r.kolSaatIni)
+    case 'kolCif':
+      if (r.kolCif == null) return empty
+      return mode === 'excel' ? r.kolCif : String(r.kolCif)
+    default:
+      return empty
+  }
+}
+
+function jtoHeadersFrom(cols: ResolvedReportColumn[]): string[] {
+  return cols.map((c) => c.label)
+}
+
+function jtoPdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, object> {
+  const styles: Record<number, object> = {}
+  cols.forEach((c, i) => {
+    if (c.key === 'no') styles[i] = { halign: 'center', cellWidth: 28 }
+    else if (JTO_CENTER_KEYS.has(c.key)) styles[i] = { halign: 'center' }
+    else if (JTO_RIGHT_KEYS.has(c.key)) styles[i] = { halign: 'right' }
+  })
+  return styles
 }
 
 function jtoFilename(meta: LaporanAngsuranExportMeta, ext: 'xlsx' | 'pdf'): string {
@@ -141,8 +160,10 @@ function jtoFilename(meta: LaporanAngsuranExportMeta, ext: 'xlsx' | 'pdf'): stri
 export async function exportLaporanAngsuranJtoExcel(
   rows: JtoListItem[],
   meta: LaporanAngsuranExportMeta,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveJtoExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
@@ -152,8 +173,8 @@ export async function exportLaporanAngsuranJtoExcel(
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah baris: ${list.length}`],
     [],
-    [...JTO_HEADERS],
-    ...list.map((r, i) => jtoBodyRow(r, i)),
+    jtoHeadersFrom(cols),
+    ...list.map((r, i) => cols.map((c) => jtoCellValue(r, c.key, 'excel', i))),
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'JTO')
@@ -163,8 +184,10 @@ export async function exportLaporanAngsuranJtoExcel(
 export async function exportLaporanAngsuranJtoPdf(
   rows: JtoListItem[],
   meta: LaporanAngsuranExportMeta,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveJtoExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -189,22 +212,14 @@ export async function exportLaporanAngsuranJtoPdf(
 
   autoTable(doc, {
     startY: y + 6,
-    head: [[...JTO_HEADERS]],
-    body: list.map((r, i) => jtoPdfRow(r, i)),
+    head: [jtoHeadersFrom(cols)],
+    body: list.map((r, i) =>
+      cols.map((c) => String(jtoCellValue(r, c.key, 'pdf', i))),
+    ),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 28 },
-      4: { halign: 'right' },
-      6: { halign: 'right' },
-      7: { halign: 'right' },
-      8: { halign: 'right' },
-      9: { halign: 'right' },
-      10: { halign: 'right' },
-      11: { halign: 'center' },
-      12: { halign: 'center' },
-    },
+    columnStyles: jtoPdfColumnStyles(cols),
   })
 
   if (list.length === 0) {

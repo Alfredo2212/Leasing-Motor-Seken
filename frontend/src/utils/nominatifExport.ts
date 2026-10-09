@@ -7,6 +7,7 @@ import type {
   NominatifJadwalRingkas,
   NominatifListItem,
 } from '../api/nominatifKredit'
+import { resolveExportColumns, type ResolvedReportColumn } from '../reportColumns'
 import {
   drawPdfLetterhead,
   excelLetterheadPreamble,
@@ -89,87 +90,117 @@ function detailFilename(detail: NominatifDetail, ext: 'xlsx' | 'pdf'): string {
   return tgl ? `nominatif-detail-${idPart}-${tgl}.${ext}` : `nominatif-detail-${idPart}.${ext}`
 }
 
-const CONSOLE_HEADERS = [
-  'No.',
-  'No. Rekening',
-  'No. Kontrak',
-  'No. Ref',
-  'CIF',
-  'Nama Nasabah',
-  'Produk',
-  'Plafon',
-  'Sisa Pokok Ef.',
-  'Sisa Pokok',
-  'Sisa Bunga',
-  'Denda',
-  'Saldo Titipan',
-  'KOL',
-  'KOL CIF',
-  'Max Hari Tunggak',
-  'Tenor (bln)',
-  'Tgl Mulai',
-  'Status',
-] as const
-
-function consoleBodyRow(r: NominatifListItem, index: number): (string | number)[] {
-  const produk = labelProduk(r.productKode, r.productNama)
-  const tglMulai = formatDate(r.tanggalMulai)
-  return [
-    index + 1,
-    r.nomorRekeningKredit ?? '',
-    r.nomorKontrak ?? '',
-    r.noReferensiInternal ?? '',
-    r.debtorCif ?? '',
-    r.debtorNama ?? '',
-    produk === '—' ? '' : produk,
-    formatRpPlain(r.plafon),
-    formatRpPlain(r.sisaPokokEff),
-    formatRpPlain(r.sisaPokok),
-    formatRpPlain(r.sisaBunga),
-    formatRpPlain(r.denda),
-    formatRpPlain(r.saldoTitipan),
-    r.kolSaatIni ?? '',
-    r.kolCif ?? '',
-    r.maxHariTunggak ?? 0,
-    r.tenorBulan ?? '',
-    tglMulai === '—' ? '' : tglMulai,
-    labelStatus(r.status),
-  ]
+function effectiveExportColumns(
+  exportColumns: ResolvedReportColumn[],
+): ResolvedReportColumn[] {
+  return exportColumns.length > 0
+    ? exportColumns
+    : resolveExportColumns('NOMINATIF_KREDIT', null)
 }
 
-function consolePdfRow(r: NominatifListItem, index: number): string[] {
-  return [
-    String(index + 1),
-    r.nomorRekeningKredit ?? '—',
-    r.nomorKontrak ?? '—',
-    r.noReferensiInternal?.trim() ? r.noReferensiInternal : '—',
-    r.debtorCif ?? '—',
-    r.debtorNama ?? '—',
-    labelProduk(r.productKode, r.productNama),
-    formatRp(r.plafon),
-    formatRp(r.sisaPokokEff),
-    formatRp(r.sisaPokok),
-    formatRp(r.sisaBunga),
-    formatRp(r.denda),
-    formatRp(r.saldoTitipan),
-    r.kolSaatIni == null ? '—' : String(r.kolSaatIni),
-    r.kolCif == null ? '—' : String(r.kolCif),
-    String(r.maxHariTunggak ?? 0),
-    r.tenorBulan == null ? '—' : String(r.tenorBulan),
-    formatDate(r.tanggalMulai),
-    labelStatus(r.status),
-  ]
+function formatNasabahCell(
+  r: NominatifListItem,
+  mode: 'excel' | 'pdf',
+): string {
+  const cif = (r.debtorCif ?? '').trim()
+  const nama = (r.debtorNama ?? '').trim()
+  if (!cif && !nama) return mode === 'excel' ? '' : '—'
+  if (cif && nama) return `${cif} ${nama}`
+  return cif || nama
 }
 
-function consoleMatrix(rows: NominatifListItem[]): (string | number)[][] {
-  return [[...CONSOLE_HEADERS], ...rows.map((r, i) => consoleBodyRow(r, i))]
+function consoleCellValue(
+  r: NominatifListItem,
+  key: string,
+  mode: 'excel' | 'pdf',
+  index: number,
+): string | number {
+  const empty = mode === 'excel' ? '' : '—'
+  switch (key) {
+    case 'no':
+      return mode === 'excel' ? index + 1 : String(index + 1)
+    case 'nomorRekeningKredit':
+      return r.nomorRekeningKredit ?? empty
+    case 'nomorKontrak':
+      return r.nomorKontrak ?? empty
+    case 'noReferensiInternal':
+      if (mode === 'excel') return r.noReferensiInternal ?? ''
+      return r.noReferensiInternal?.trim() ? r.noReferensiInternal : '—'
+    case 'nasabah':
+      return formatNasabahCell(r, mode)
+    case 'produk': {
+      const produk = labelProduk(r.productKode, r.productNama)
+      if (mode === 'excel') return produk === '—' ? '' : produk
+      return produk
+    }
+    case 'plafon':
+      return mode === 'excel' ? formatRpPlain(r.plafon) : formatRp(r.plafon)
+    case 'sisaPokokEff':
+      return mode === 'excel' ? formatRpPlain(r.sisaPokokEff) : formatRp(r.sisaPokokEff)
+    case 'sisaPokok':
+      return mode === 'excel' ? formatRpPlain(r.sisaPokok) : formatRp(r.sisaPokok)
+    case 'sisaBunga':
+      return mode === 'excel' ? formatRpPlain(r.sisaBunga) : formatRp(r.sisaBunga)
+    case 'denda':
+      return mode === 'excel' ? formatRpPlain(r.denda) : formatRp(r.denda)
+    case 'saldoTitipan':
+      return mode === 'excel' ? formatRpPlain(r.saldoTitipan) : formatRp(r.saldoTitipan)
+    case 'kolSaatIni':
+      if (mode === 'excel') return r.kolSaatIni ?? ''
+      return r.kolSaatIni == null ? '—' : String(r.kolSaatIni)
+    case 'kolCif':
+      if (mode === 'excel') return r.kolCif ?? ''
+      return r.kolCif == null ? '—' : String(r.kolCif)
+    case 'maxHariTunggak':
+      return mode === 'excel' ? (r.maxHariTunggak ?? 0) : String(r.maxHariTunggak ?? 0)
+    case 'tenorBulan':
+      if (mode === 'excel') return r.tenorBulan ?? ''
+      return r.tenorBulan == null ? '—' : String(r.tenorBulan)
+    case 'tanggalMulai': {
+      const tgl = formatDate(r.tanggalMulai)
+      if (mode === 'excel') return tgl === '—' ? '' : tgl
+      return tgl
+    }
+    case 'status':
+      return labelStatus(r.status)
+    default:
+      return empty
+  }
+}
+
+function headersFrom(cols: ResolvedReportColumn[]): string[] {
+  return cols.map((c) => c.label)
+}
+
+function consolePdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, object> {
+  const styles: Record<number, object> = {}
+  cols.forEach((c, i) => {
+    if (c.key === 'no') styles[i] = { halign: 'center', cellWidth: 28 }
+    else if (
+      c.key === 'plafon' ||
+      c.key === 'sisaPokokEff' ||
+      c.key === 'sisaPokok' ||
+      c.key === 'sisaBunga' ||
+      c.key === 'denda' ||
+      c.key === 'saldoTitipan' ||
+      c.key === 'maxHariTunggak' ||
+      c.key === 'tenorBulan'
+    ) {
+      styles[i] = { halign: 'right' }
+    } else if (c.key === 'kolSaatIni' || c.key === 'kolCif') {
+      styles[i] = { halign: 'center' }
+    }
+  })
+  return styles
 }
 
 export async function exportNominatifConsoleExcel(
   rows: NominatifListItem[],
   tanggalSistem: string,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
@@ -179,7 +210,8 @@ export async function exportNominatifConsoleExcel(
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah rekening: ${list.length}`],
     [],
-    ...consoleMatrix(list),
+    headersFrom(cols),
+    ...list.map((r, i) => cols.map((c) => consoleCellValue(r, c.key, 'excel', i))),
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Nominatif')
@@ -189,8 +221,10 @@ export async function exportNominatifConsoleExcel(
 export async function exportNominatifConsolePdf(
   rows: NominatifListItem[],
   tanggalSistem: string,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -212,24 +246,14 @@ export async function exportNominatifConsolePdf(
 
   autoTable(doc, {
     startY: y + 12,
-    head: [[...CONSOLE_HEADERS]],
-    body: list.map((r, i) => consolePdfRow(r, i)),
+    head: [headersFrom(cols)],
+    body: list.map((r, i) =>
+      cols.map((c) => String(consoleCellValue(r, c.key, 'pdf', i))),
+    ),
     styles: { fontSize: 6.5, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 28 },
-      7: { halign: 'right' },
-      8: { halign: 'right' },
-      9: { halign: 'right' },
-      10: { halign: 'right' },
-      11: { halign: 'right' },
-      12: { halign: 'right' },
-      13: { halign: 'center' },
-      14: { halign: 'center' },
-      15: { halign: 'right' },
-      16: { halign: 'right' },
-    },
+    columnStyles: consolePdfColumnStyles(cols),
   })
 
   if (list.length === 0) {

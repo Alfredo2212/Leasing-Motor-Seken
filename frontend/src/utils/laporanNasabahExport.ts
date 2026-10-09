@@ -6,6 +6,7 @@ import type {
   LaporanNasabahListItem,
   LaporanNasabahMutasiItem,
 } from '../api/laporanNasabah'
+import { resolveExportColumns, type ResolvedReportColumn } from '../reportColumns'
 import {
   drawPdfLetterhead,
   excelLetterheadPreamble,
@@ -104,48 +105,67 @@ function mutasiFilename(
 
 /* ─── Console (Layer 1) ─── */
 
-const CONSOLE_HEADERS = [
-  'No.',
-  'CIF',
-  'Nama',
-  'NIK',
-  'HP',
-  'Jml rekening',
-  'Outstanding',
-  'Status aktif',
-] as const
-
-function consoleBodyRow(r: LaporanNasabahListItem, index: number): (string | number)[] {
-  return [
-    index + 1,
-    r.cif ?? '',
-    r.namaLengkap ?? '',
-    r.nik ?? '',
-    r.nomorHandphone ?? '',
-    r.jumlahRekening ?? 0,
-    formatRpPlain(r.outstandingTotal),
-    labelAktif(r.aktif),
-  ]
+function effectiveExportColumns(
+  exportColumns: ResolvedReportColumn[],
+): ResolvedReportColumn[] {
+  return exportColumns.length > 0
+    ? exportColumns
+    : resolveExportColumns('NASABAH', null)
 }
 
-function consolePdfRow(r: LaporanNasabahListItem, index: number): string[] {
-  return [
-    String(index + 1),
-    r.cif ?? '—',
-    r.namaLengkap ?? '—',
-    r.nik ?? '—',
-    r.nomorHandphone ?? '—',
-    String(r.jumlahRekening ?? 0),
-    formatRp(r.outstandingTotal),
-    labelAktif(r.aktif),
-  ]
+function consoleCellValue(
+  r: LaporanNasabahListItem,
+  key: string,
+  mode: 'excel' | 'pdf',
+  index: number,
+): string | number {
+  const empty = mode === 'excel' ? '' : '—'
+  switch (key) {
+    case 'no':
+      return mode === 'excel' ? index + 1 : String(index + 1)
+    case 'cif':
+      return r.cif ?? empty
+    case 'namaLengkap':
+      return r.namaLengkap ?? empty
+    case 'nik':
+      return r.nik ?? empty
+    case 'nomorHandphone':
+      return r.nomorHandphone ?? empty
+    case 'jumlahRekening':
+      return mode === 'excel' ? (r.jumlahRekening ?? 0) : String(r.jumlahRekening ?? 0)
+    case 'outstandingTotal':
+      return mode === 'excel'
+        ? formatRpPlain(r.outstandingTotal)
+        : formatRp(r.outstandingTotal)
+    case 'aktif':
+      return labelAktif(r.aktif)
+    default:
+      return empty
+  }
+}
+
+function headersFrom(cols: ResolvedReportColumn[]): string[] {
+  return cols.map((c) => c.label)
+}
+
+function consolePdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, object> {
+  const styles: Record<number, object> = {}
+  cols.forEach((c, i) => {
+    if (c.key === 'no') styles[i] = { halign: 'center', cellWidth: 32 }
+    else if (c.key === 'jumlahRekening' || c.key === 'outstandingTotal') {
+      styles[i] = { halign: 'right' }
+    }
+  })
+  return styles
 }
 
 export async function exportLaporanNasabahConsoleExcel(
   rows: LaporanNasabahListItem[],
   tanggalSistem: string,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
@@ -155,8 +175,8 @@ export async function exportLaporanNasabahConsoleExcel(
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah nasabah: ${list.length}`],
     [],
-    [...CONSOLE_HEADERS],
-    ...list.map((r, i) => consoleBodyRow(r, i)),
+    headersFrom(cols),
+    ...list.map((r, i) => cols.map((c) => consoleCellValue(r, c.key, 'excel', i))),
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Nasabah')
@@ -166,8 +186,10 @@ export async function exportLaporanNasabahConsoleExcel(
 export async function exportLaporanNasabahConsolePdf(
   rows: LaporanNasabahListItem[],
   tanggalSistem: string,
+  exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
+  const cols = effectiveExportColumns(exportColumns)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -189,16 +211,14 @@ export async function exportLaporanNasabahConsolePdf(
 
   autoTable(doc, {
     startY: y + 12,
-    head: [[...CONSOLE_HEADERS]],
-    body: list.map((r, i) => consolePdfRow(r, i)),
+    head: [headersFrom(cols)],
+    body: list.map((r, i) =>
+      cols.map((c) => String(consoleCellValue(r, c.key, 'pdf', i))),
+    ),
     styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 32 },
-      5: { halign: 'right' },
-      6: { halign: 'right' },
-    },
+    columnStyles: consolePdfColumnStyles(cols),
   })
 
   if (list.length === 0) {

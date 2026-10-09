@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -23,6 +23,8 @@ import {
   listNominatifKredit,
   type NominatifListItem,
 } from '../../api/nominatifKredit'
+import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../../reportColumns'
 import {
   exportNominatifConsoleExcel,
   exportNominatifConsolePdf,
@@ -33,6 +35,28 @@ import styles from './NominatifKredit.module.css'
 
 const { Title } = Typography
 const { RangePicker } = DatePicker
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  no: 52,
+  nomorRekeningKredit: 132,
+  nomorKontrak: 120,
+  noReferensiInternal: 120,
+  nasabah: 200,
+  produk: 88,
+  plafon: 150,
+  sisaPokokEff: 150,
+  sisaPokok: 150,
+  sisaBunga: 150,
+  denda: 150,
+  saldoTitipan: 150,
+  kolSaatIni: 56,
+  kolCif: 72,
+  maxHariTunggak: 72,
+  tenorBulan: 64,
+  tanggalMulai: 100,
+  status: 128,
+  aksi: 80,
+}
 
 const STATUS_OPTIONS = [
   { value: 'ACTIVE', label: 'Aktif' },
@@ -76,9 +100,211 @@ function labelStatus(status: string) {
   }
 }
 
+function buildNominatifColumnMap(
+  goDetail: (loanContractId: number) => void,
+): Record<string, ColumnsType<NominatifListItem>[number]> {
+  return {
+    no: {
+      title: 'No.',
+      key: 'no',
+      width: 52,
+      align: 'center',
+      fixed: 'left',
+      render: (_v, _r, index) => index + 1,
+    },
+    nomorRekeningKredit: {
+      title: 'No. Rekening',
+      key: 'nomorRekeningKredit',
+      dataIndex: 'nomorRekeningKredit',
+      width: 132,
+      fixed: 'left',
+      render: (v: string | null) => v || '—',
+    },
+    nomorKontrak: {
+      title: 'No. Kontrak',
+      key: 'nomorKontrak',
+      dataIndex: 'nomorKontrak',
+      width: 120,
+      render: (v: string | null) => v || '—',
+    },
+    noReferensiInternal: {
+      title: 'No. Ref',
+      key: 'noReferensiInternal',
+      dataIndex: 'noReferensiInternal',
+      width: 120,
+      ellipsis: true,
+    },
+    nasabah: {
+      title: 'Nasabah',
+      key: 'nasabah',
+      width: 200,
+      ellipsis: true,
+      render: (_, r) => (
+        <span title={`${r.debtorCif ?? ''} ${r.debtorNama ?? ''}`.trim()}>
+          <span className={styles.cif}>{r.debtorCif ?? '—'}</span>
+          <span className={styles.nasabahNama}>{r.debtorNama ?? '—'}</span>
+        </span>
+      ),
+    },
+    produk: {
+      title: 'Produk',
+      key: 'produk',
+      width: 88,
+      ellipsis: true,
+      render: (_, r) => (
+        <span title={r.productNama ?? r.productKode ?? undefined}>{r.productKode ?? '—'}</span>
+      ),
+    },
+    plafon: {
+      title: 'Plafon',
+      key: 'plafon',
+      dataIndex: 'plafon',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => formatRp(v),
+    },
+    sisaPokokEff: {
+      title: 'Sisa Pokok Ef.',
+      key: 'sisaPokokEff',
+      dataIndex: 'sisaPokokEff',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    sisaPokok: {
+      title: 'Sisa Pokok',
+      key: 'sisaPokok',
+      dataIndex: 'sisaPokok',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    sisaBunga: {
+      title: 'Sisa Bunga',
+      key: 'sisaBunga',
+      dataIndex: 'sisaBunga',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    denda: {
+      title: 'Denda',
+      key: 'denda',
+      dataIndex: 'denda',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    saldoTitipan: {
+      title: 'Titipan',
+      key: 'saldoTitipan',
+      dataIndex: 'saldoTitipan',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    kolSaatIni: {
+      title: 'KOL',
+      key: 'kolSaatIni',
+      dataIndex: 'kolSaatIni',
+      width: 56,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '—' : v),
+    },
+    kolCif: {
+      title: 'KOL CIF',
+      key: 'kolCif',
+      dataIndex: 'kolCif',
+      width: 72,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '—' : v),
+    },
+    maxHariTunggak: {
+      title: 'Tunggak',
+      key: 'maxHariTunggak',
+      dataIndex: 'maxHariTunggak',
+      width: 72,
+      align: 'right',
+      render: (v: number) => `${v} hr`,
+    },
+    tenorBulan: {
+      title: 'Tenor',
+      key: 'tenorBulan',
+      dataIndex: 'tenorBulan',
+      width: 64,
+      align: 'right',
+      render: (v: number | null) => (v == null ? '—' : `${v} bln`),
+    },
+    tanggalMulai: {
+      title: 'Tgl Mulai',
+      key: 'tanggalMulai',
+      dataIndex: 'tanggalMulai',
+      width: 100,
+      render: (v: string | null) => formatDateId(v),
+    },
+    status: {
+      title: 'Status',
+      key: 'status',
+      dataIndex: 'status',
+      width: 128,
+      render: (v: string) => {
+        const s = labelStatus(v)
+        return <Tag color={s.color}>{s.text}</Tag>
+      },
+    },
+    aksi: {
+      title: 'Aksi',
+      key: 'aksi',
+      fixed: 'right',
+      width: 80,
+      render: (_, row) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={() => goDetail(row.loanContractId)}
+        >
+          Detail
+        </Button>
+      ),
+    },
+  }
+}
+
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  goDetail: (loanContractId: number) => void,
+): ColumnsType<NominatifListItem> {
+  const map = buildNominatifColumnMap(goDetail)
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<NominatifListItem>
+}
+
 export function NominatifKreditPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('NOMINATIF_KREDIT')
   const [form] = Form.useForm<FilterValues>()
   const [rows, setRows] = useState<NominatifListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
@@ -124,204 +350,68 @@ export function NominatifKreditPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const goDetail = (loanContractId: number) => {
+    navigate(`/pelaporan/nominatif-kredit/${loanContractId}`)
+  }
+
   const exportMenu: MenuProps['items'] = [
     {
       key: 'excel',
       label: 'Export Excel',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        void (async () => {
-          try {
-            await exportNominatifConsoleExcel(rows, tanggalSistem ?? '')
-            message.success('Excel nominatif berhasil diunduh')
-          } catch (err) {
-            message.error(err instanceof Error ? err.message : 'Gagal export Excel')
-          }
-        })()
+        try {
+          const latest = await reloadPrefs()
+          await exportNominatifConsoleExcel(
+            rows,
+            tanggalSistem ?? '',
+            resolveExport(latest),
+          )
+          message.success('Excel nominatif berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export Excel')
+        }
       },
     },
     {
       key: 'pdf',
       label: 'Export PDF',
-      onClick: () => {
+      onClick: async () => {
         if (!rows.length) {
           message.warning('Tidak ada data untuk diekspor')
           return
         }
-        void (async () => {
-          try {
-            await exportNominatifConsolePdf(rows, tanggalSistem ?? '')
-            message.success('PDF nominatif berhasil diunduh')
-          } catch (err) {
-            message.error(err instanceof Error ? err.message : 'Gagal export PDF')
-          }
-        })()
+        try {
+          const latest = await reloadPrefs()
+          await exportNominatifConsolePdf(
+            rows,
+            tanggalSistem ?? '',
+            resolveExport(latest),
+          )
+          message.success('PDF nominatif berhasil diunduh')
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal export PDF')
+        }
       },
     },
   ]
 
-  const columns: ColumnsType<NominatifListItem> = [
-    {
-      title: 'No.',
-      width: 52,
-      align: 'center',
-      fixed: 'left',
-      render: (_v, _r, index) => index + 1,
-    },
-    {
-      title: 'No. Rekening',
-      dataIndex: 'nomorRekeningKredit',
-      width: 132,
-      fixed: 'left',
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'No. Kontrak',
-      dataIndex: 'nomorKontrak',
-      width: 120,
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'No. Ref',
-      dataIndex: 'noReferensiInternal',
-      width: 120,
-      ellipsis: true,
-    },
-    {
-      title: 'Nasabah',
-      width: 200,
-      ellipsis: true,
-      render: (_, r) => (
-        <span title={`${r.debtorCif ?? ''} ${r.debtorNama ?? ''}`.trim()}>
-          <span className={styles.cif}>{r.debtorCif ?? '—'}</span>
-          <span className={styles.nasabahNama}>{r.debtorNama ?? '—'}</span>
-        </span>
+  const columns: ColumnsType<NominatifListItem> = useMemo(
+    () => columnsFromPrefs(prefCols, goDetail),
+    [prefCols],
+  )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
       ),
-    },
-    {
-      title: 'Produk',
-      width: 88,
-      ellipsis: true,
-      render: (_, r) => (
-        <span title={r.productNama ?? r.productKode ?? undefined}>{r.productKode ?? '—'}</span>
-      ),
-    },
-    {
-      title: 'Plafon',
-      dataIndex: 'plafon',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) => formatRp(v),
-    },
-    {
-      title: 'Sisa Pokok Ef.',
-      dataIndex: 'sisaPokokEff',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Sisa Pokok',
-      dataIndex: 'sisaPokok',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Sisa Bunga',
-      dataIndex: 'sisaBunga',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Denda',
-      dataIndex: 'denda',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Titipan',
-      dataIndex: 'saldoTitipan',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'KOL',
-      dataIndex: 'kolSaatIni',
-      width: 56,
-      align: 'center',
-      render: (v: number | null) => (v == null ? '—' : v),
-    },
-    {
-      title: 'KOL CIF',
-      dataIndex: 'kolCif',
-      width: 72,
-      align: 'center',
-      render: (v: number | null) => (v == null ? '—' : v),
-    },
-    {
-      title: 'Tunggak',
-      dataIndex: 'maxHariTunggak',
-      width: 72,
-      align: 'right',
-      render: (v: number) => `${v} hr`,
-    },
-    {
-      title: 'Tenor',
-      dataIndex: 'tenorBulan',
-      width: 64,
-      align: 'right',
-      render: (v: number | null) => (v == null ? '—' : `${v} bln`),
-    },
-    {
-      title: 'Tgl Mulai',
-      dataIndex: 'tanggalMulai',
-      width: 100,
-      render: (v: string | null) => formatDateId(v),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      width: 128,
-      render: (v: string) => {
-        const s = labelStatus(v)
-        return <Tag color={s.color}>{s.text}</Tag>
-      },
-    },
-    {
-      title: 'Aksi',
-      fixed: 'right',
-      width: 80,
-      render: (_, row) => (
-        <Button
-          type="link"
-          size="small"
-          className={styles.detailLink}
-          onClick={() => navigate(`/pelaporan/nominatif-kredit/${row.loanContractId}`)}
-        >
-          Detail
-        </Button>
-      ),
-    },
-  ]
+    [prefCols],
+  )
 
   return (
     <div className={styles.page}>
@@ -465,7 +555,7 @@ export function NominatifKreditPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 2140 }}
+          scroll={{ x: scrollX }}
           size="middle"
           locale={{
             emptyText: loadError

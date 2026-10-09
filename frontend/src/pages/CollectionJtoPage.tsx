@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   App,
@@ -16,6 +16,8 @@ import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { listJto, type JtoAsOfMode, type JtoListItem } from '../api/collection'
+import { useLaporanColumnPrefs } from '../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../reportColumns'
 import {
   exportLaporanAngsuranJtoExcel,
   exportLaporanAngsuranJtoPdf,
@@ -25,6 +27,22 @@ import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  no: 52,
+  nomorRekeningKredit: 140,
+  nomorKontrak: 140,
+  debtorNama: 200,
+  noAngsuran: 90,
+  tglJatuhTempo: 110,
+  hariTunggak: 110,
+  sisaPokok: 150,
+  sisaBunga: 150,
+  denda: 150,
+  totalTgk: 150,
+  kolSaatIni: 70,
+  kolCif: 80,
+}
 
 type FilterValues = {
   asOf?: Dayjs | null
@@ -75,8 +93,134 @@ function modeAlert(
   }
 }
 
+function buildJtoColumnMap(): Record<string, ColumnsType<JtoListItem>[number]> {
+  return {
+    no: {
+      title: 'No',
+      key: 'no',
+      width: COLUMN_WIDTHS.no,
+      align: 'center',
+      render: (_v, _r, index) => index + 1,
+    },
+    nomorRekeningKredit: {
+      title: 'No. Rekening',
+      dataIndex: 'nomorRekeningKredit',
+      key: 'nomorRekeningKredit',
+      width: COLUMN_WIDTHS.nomorRekeningKredit,
+      render: (v: string | null) => v || '-',
+    },
+    nomorKontrak: {
+      title: 'No. Kontrak',
+      dataIndex: 'nomorKontrak',
+      key: 'nomorKontrak',
+      width: COLUMN_WIDTHS.nomorKontrak,
+      render: (v: string | null) => v || '-',
+    },
+    debtorNama: {
+      title: 'Nama Debitur',
+      dataIndex: 'debtorNama',
+      key: 'debtorNama',
+      ellipsis: true,
+      width: COLUMN_WIDTHS.debtorNama,
+    },
+    noAngsuran: {
+      title: 'No. Angs.',
+      dataIndex: 'noAngsuran',
+      key: 'noAngsuran',
+      width: COLUMN_WIDTHS.noAngsuran,
+      align: 'right',
+    },
+    tglJatuhTempo: {
+      title: 'Tgl JTO',
+      dataIndex: 'tglJatuhTempo',
+      key: 'tglJatuhTempo',
+      width: COLUMN_WIDTHS.tglJatuhTempo,
+      render: (v: string) => formatDateId(v),
+    },
+    hariTunggak: {
+      title: 'Hari Tunggak',
+      dataIndex: 'hariTunggak',
+      key: 'hariTunggak',
+      width: COLUMN_WIDTHS.hariTunggak,
+      align: 'right',
+    },
+    sisaPokok: {
+      title: 'Tgk Pokok',
+      dataIndex: 'sisaPokok',
+      key: 'sisaPokok',
+      width: COLUMN_WIDTHS.sisaPokok,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    sisaBunga: {
+      title: 'Tgk Bunga',
+      dataIndex: 'sisaBunga',
+      key: 'sisaBunga',
+      width: COLUMN_WIDTHS.sisaBunga,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    denda: {
+      title: 'Denda',
+      dataIndex: 'denda',
+      key: 'denda',
+      width: COLUMN_WIDTHS.denda,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    totalTgk: {
+      title: 'Total Tgk',
+      key: 'totalTgk',
+      width: COLUMN_WIDTHS.totalTgk,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (_: unknown, r: JtoListItem) =>
+        formatRp(r.sisaPokok + r.sisaBunga + r.denda),
+    },
+    kolSaatIni: {
+      title: 'KOL',
+      dataIndex: 'kolSaatIni',
+      key: 'kolSaatIni',
+      width: COLUMN_WIDTHS.kolSaatIni,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '-' : v),
+    },
+    kolCif: {
+      title: 'KOL CIF',
+      dataIndex: 'kolCif',
+      key: 'kolCif',
+      width: COLUMN_WIDTHS.kolCif,
+      align: 'center',
+      render: (v: number | null) => (v == null ? '-' : v),
+    },
+  }
+}
+
+function columnsFromPrefs(defs: ResolvedReportColumn[]): ColumnsType<JtoListItem> {
+  const map = buildJtoColumnMap()
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<JtoListItem>
+}
+
 export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) {
   const { message } = App.useApp()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('ANGSURAN')
   const [rows, setRows] = useState<JtoListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
   const [asOfLoaded, setAsOfLoaded] = useState<string | null>(null)
@@ -145,7 +289,12 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           return
         }
         try {
-          await exportLaporanAngsuranJtoExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode })
+          const latest = await reloadPrefs()
+          await exportLaporanAngsuranJtoExcel(
+            rows,
+            { tanggalSistem, asOf: asOfLoaded, mode },
+            resolveExport(latest),
+          )
           message.success('Excel JTO berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor Excel')
@@ -165,7 +314,12 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           return
         }
         try {
-          await exportLaporanAngsuranJtoPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode })
+          const latest = await reloadPrefs()
+          await exportLaporanAngsuranJtoPdf(
+            rows,
+            { tanggalSistem, asOf: asOfLoaded, mode },
+            resolveExport(latest),
+          )
           message.success('PDF JTO berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor PDF')
@@ -174,94 +328,19 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
     },
   ]
 
-  const columns: ColumnsType<JtoListItem> = [
-    {
-      title: 'No. Rekening',
-      dataIndex: 'nomorRekeningKredit',
-      width: 140,
-      render: (v: string | null) => v || '-',
-    },
-    {
-      title: 'No. Kontrak',
-      dataIndex: 'nomorKontrak',
-      width: 140,
-      render: (v: string | null) => v || '-',
-    },
-    {
-      title: 'Nama Debitur',
-      dataIndex: 'debtorNama',
-      ellipsis: true,
-    },
-    {
-      title: 'No. Angs.',
-      dataIndex: 'noAngsuran',
-      width: 90,
-      align: 'right',
-    },
-    {
-      title: 'Tgl JTO',
-      dataIndex: 'tglJatuhTempo',
-      width: 110,
-      render: (v: string) => formatDateId(v),
-    },
-    {
-      title: 'Hari Tunggak',
-      dataIndex: 'hariTunggak',
-      width: 110,
-      align: 'right',
-    },
-    {
-      title: 'Tgk Pokok',
-      dataIndex: 'sisaPokok',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Tgk Bunga',
-      dataIndex: 'sisaBunga',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Denda',
-      dataIndex: 'denda',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Total Tgk',
-      key: 'totalTgk',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (_: unknown, r: JtoListItem) =>
-        formatRp(r.sisaPokok + r.sisaBunga + r.denda),
-    },
-    {
-      title: 'KOL',
-      dataIndex: 'kolSaatIni',
-      width: 70,
-      align: 'center',
-      render: (v: number | null) => (v == null ? '-' : v),
-    },
-    {
-      title: 'KOL CIF',
-      dataIndex: 'kolCif',
-      width: 80,
-      align: 'center',
-      render: (v: number | null) => (v == null ? '-' : v),
-    },
-  ]
+  const columns: ColumnsType<JtoListItem> = useMemo(
+    () => columnsFromPrefs(prefCols),
+    [prefCols],
+  )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+      ),
+    [prefCols],
+  )
 
   return (
     <div>
@@ -350,7 +429,7 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           columns={columns}
           dataSource={rows}
           size="small"
-          scroll={{ x: 1280 }}
+          scroll={{ x: scrollX }}
           pagination={{ pageSize: 20, showSizeChanger: true }}
         />
       ) : null}
