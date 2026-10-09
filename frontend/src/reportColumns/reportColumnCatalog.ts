@@ -2,7 +2,7 @@ import type { LaporanReportKey, ReportColumnDef } from './types'
 
 /**
  * Catalog of columns per report — source of truth for available columns.
- * Phase 4: TRANSAKSI. Phase 3: INVENTARIS + BDD. Earlier: JURNAL + BUKU_BESAR.
+ * Phase 5: AGUNAN. Phase 4: TRANSAKSI. Phase 3: INVENTARIS + BDD. Earlier: JURNAL + BUKU_BESAR.
  */
 
 const INVENTARIS_BDD_SHARED: Omit<ReportColumnDef, 'defaultOrder'>[] = [
@@ -359,7 +359,88 @@ export const REPORT_COLUMN_CATALOG: Record<LaporanReportKey, ReportColumnDef[]> 
   ANGSURAN: [],
   NOMINATIF_KREDIT: [],
   NASABAH: [],
-  AGUNAN: [],
+  AGUNAN: withOrders([
+    {
+      key: 'no',
+      label: 'No',
+      defaultVisible: true,
+      locked: true,
+      exportable: true,
+      positionHint: 'alwaysFirst',
+    },
+    {
+      key: 'nomorPolisi',
+      label: 'No. Polisi',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'merkTipe',
+      label: 'Merk/Tipe',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'nomorRekeningKredit',
+      label: 'No. Rekening Kredit',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'nomorKontrak',
+      label: 'No. Kontrak',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'debtorCif',
+      label: 'CIF',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'debtorNama',
+      label: 'Nama',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'nilaiTaksasi',
+      label: 'Nilai Taksasi',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'jumlahFoto',
+      label: 'Jml Foto',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'aksi',
+      label: 'Aksi',
+      defaultVisible: true,
+      locked: true,
+      exportable: false,
+      positionHint: 'alwaysLast',
+    },
+  ]),
   TRANSAKSI: withOrders([
     {
       key: 'no',

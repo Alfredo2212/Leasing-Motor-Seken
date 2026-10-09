@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -17,6 +17,8 @@ import {
   listLaporanAgunan,
   type LaporanAgunanListItem,
 } from '../../api/laporanAgunan'
+import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../../reportColumns'
 import {
   exportLaporanAgunanConsoleExcel,
   exportLaporanAgunanConsolePdf,
@@ -24,6 +26,19 @@ import {
 import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  no: 52,
+  nomorPolisi: 120,
+  merkTipe: 180,
+  nomorRekeningKredit: 160,
+  nomorKontrak: 140,
+  debtorCif: 120,
+  debtorNama: 200,
+  nilaiTaksasi: 150,
+  jumlahFoto: 90,
+  aksi: 80,
+}
 
 const { Title } = Typography
 
@@ -43,9 +58,124 @@ function formatMerkTipe(merk: string | null, tipe: string | null) {
   return parts.length ? parts.join(' / ') : '—'
 }
 
+function buildAgunanColumnMap(
+  goDetail: (agunanId: number) => void,
+): Record<string, ColumnsType<LaporanAgunanListItem>[number]> {
+  return {
+    no: {
+      title: 'No',
+      key: 'no',
+      width: 52,
+      align: 'center',
+      fixed: 'left',
+      render: (_v, _r, index) => index + 1,
+    },
+    nomorPolisi: {
+      title: 'No. Polisi',
+      key: 'nomorPolisi',
+      dataIndex: 'nomorPolisi',
+      width: 120,
+      fixed: 'left',
+      render: (v: string | null) => <span className={styles.cif}>{v || '—'}</span>,
+    },
+    merkTipe: {
+      title: 'Merk/Tipe',
+      key: 'merkTipe',
+      width: 180,
+      ellipsis: true,
+      render: (_, row) => formatMerkTipe(row.merk, row.tipe),
+    },
+    nomorRekeningKredit: {
+      title: 'No. Rekening Kredit',
+      key: 'nomorRekeningKredit',
+      dataIndex: 'nomorRekeningKredit',
+      width: 160,
+      render: (v: string | null) => v || '—',
+    },
+    nomorKontrak: {
+      title: 'No. Kontrak',
+      key: 'nomorKontrak',
+      dataIndex: 'nomorKontrak',
+      width: 140,
+      render: (v: string | null) => v || '—',
+    },
+    debtorCif: {
+      title: 'CIF',
+      key: 'debtorCif',
+      dataIndex: 'debtorCif',
+      width: 120,
+      render: (v: string | null) => v || '—',
+    },
+    debtorNama: {
+      title: 'Nama',
+      key: 'debtorNama',
+      dataIndex: 'debtorNama',
+      width: 200,
+      ellipsis: true,
+      render: (v: string | null) => <span className={styles.nasabahNama}>{v || '—'}</span>,
+    },
+    nilaiTaksasi: {
+      title: 'Nilai Taksasi',
+      key: 'nilaiTaksasi',
+      dataIndex: 'nilaiTaksasi',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => formatRp(v),
+    },
+    jumlahFoto: {
+      title: 'Jml Foto',
+      key: 'jumlahFoto',
+      dataIndex: 'jumlahFoto',
+      width: 90,
+      align: 'right',
+      render: (v: number) => (v ?? 0).toLocaleString('id-ID'),
+    },
+    aksi: {
+      title: 'Aksi',
+      key: 'aksi',
+      fixed: 'right',
+      width: 80,
+      render: (_, row) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={(e) => {
+            e.stopPropagation()
+            goDetail(row.id)
+          }}
+        >
+          Detail
+        </Button>
+      ),
+    },
+  }
+}
+
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  goDetail: (agunanId: number) => void,
+): ColumnsType<LaporanAgunanListItem> {
+  const map = buildAgunanColumnMap(goDetail)
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<LaporanAgunanListItem>
+}
+
 export function LaporanAgunanPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('AGUNAN')
   const [form] = Form.useForm<FilterValues>()
   const [rows, setRows] = useState<LaporanAgunanListItem[]>([])
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
@@ -89,7 +219,12 @@ export function LaporanAgunanPage() {
           return
         }
         try {
-          await exportLaporanAgunanConsoleExcel(rows, tanggalSistem ?? '')
+          const latest = await reloadPrefs()
+          await exportLaporanAgunanConsoleExcel(
+            rows,
+            tanggalSistem ?? '',
+            resolveExport(latest),
+          )
           message.success('Excel laporan agunan berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -105,7 +240,12 @@ export function LaporanAgunanPage() {
           return
         }
         try {
-          await exportLaporanAgunanConsolePdf(rows, tanggalSistem ?? '')
+          const latest = await reloadPrefs()
+          await exportLaporanAgunanConsolePdf(
+            rows,
+            tanggalSistem ?? '',
+            resolveExport(latest),
+          )
           message.success('PDF laporan agunan berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
@@ -114,87 +254,19 @@ export function LaporanAgunanPage() {
     },
   ]
 
-  const columns: ColumnsType<LaporanAgunanListItem> = [
-    {
-      title: 'No',
-      width: 52,
-      align: 'center',
-      fixed: 'left',
-      render: (_v, _r, index) => index + 1,
-    },
-    {
-      title: 'No. Polisi',
-      dataIndex: 'nomorPolisi',
-      width: 120,
-      fixed: 'left',
-      render: (v: string | null) => <span className={styles.cif}>{v || '—'}</span>,
-    },
-    {
-      title: 'Merk/Tipe',
-      width: 180,
-      ellipsis: true,
-      render: (_, row) => formatMerkTipe(row.merk, row.tipe),
-    },
-    {
-      title: 'No. Rekening Kredit',
-      dataIndex: 'nomorRekeningKredit',
-      width: 160,
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'No. Kontrak',
-      dataIndex: 'nomorKontrak',
-      width: 140,
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'CIF',
-      dataIndex: 'debtorCif',
-      width: 120,
-      render: (v: string | null) => v || '—',
-    },
-    {
-      title: 'Nama',
-      dataIndex: 'debtorNama',
-      width: 200,
-      ellipsis: true,
-      render: (v: string | null) => <span className={styles.nasabahNama}>{v || '—'}</span>,
-    },
-    {
-      title: 'Nilai Taksasi',
-      dataIndex: 'nilaiTaksasi',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) => formatRp(v),
-    },
-    {
-      title: 'Jml Foto',
-      dataIndex: 'jumlahFoto',
-      width: 90,
-      align: 'right',
-      render: (v: number) => (v ?? 0).toLocaleString('id-ID'),
-    },
-    {
-      title: 'Aksi',
-      fixed: 'right',
-      width: 80,
-      render: (_, row) => (
-        <Button
-          type="link"
-          size="small"
-          className={styles.detailLink}
-          onClick={(e) => {
-            e.stopPropagation()
-            goDetail(row.id)
-          }}
-        >
-          Detail
-        </Button>
+  const columns: ColumnsType<LaporanAgunanListItem> = useMemo(
+    () => columnsFromPrefs(prefCols, goDetail),
+    [prefCols],
+  )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
       ),
-    },
-  ]
+    [prefCols],
+  )
 
   return (
     <div className={styles.page}>
@@ -277,7 +349,7 @@ export function LaporanAgunanPage() {
           loading={loading}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1320 }}
+          scroll={{ x: scrollX }}
           size="middle"
           onRow={(row) => ({
             onClick: () => goDetail(row.id),
