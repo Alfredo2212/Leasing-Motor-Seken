@@ -2,8 +2,175 @@ import type { LaporanReportKey, ReportColumnDef } from './types'
 
 /**
  * Catalog of columns per report — source of truth for available columns.
- * Phase 2: JURNAL + BUKU_BESAR. Other reports filled in later phases.
+ * Phase 3: INVENTARIS + BDD. Earlier: JURNAL + BUKU_BESAR.
  */
+
+const INVENTARIS_BDD_SHARED: Omit<ReportColumnDef, 'defaultOrder'>[] = [
+  {
+    key: 'tanggalSet',
+    label: 'Tanggal Set',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'keterangan',
+    label: 'Keterangan',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'nilaiPengadaan',
+    label: 'Nilai Pengadaan',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'susut',
+    label: 'Susut',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'susutAkhir',
+    label: 'Susut Akhir',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'tenor',
+    label: 'Tenor',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'modeAmor',
+    label: 'Mode Amor',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'amorMulai',
+    label: 'Amor Mulai',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'jtoAwal',
+    label: 'JTO Awal',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'jtoAkhir',
+    label: 'JTO Akhir',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'pair1Debet',
+    label: 'Pair 1 Debet',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'pair1Kredit',
+    label: 'Pair 1 Kredit',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'pair2Debet',
+    label: 'Pair 2 Debet',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'pair2Kredit',
+    label: 'Pair 2 Kredit',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'progress',
+    label: 'Progress',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'akumulasi',
+    label: 'Akumulasi',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'sisaNilai',
+    label: 'Sisa Nilai',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'user',
+    label: 'User',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+  {
+    key: 'otor',
+    label: 'Otor',
+    defaultVisible: true,
+    locked: false,
+    exportable: true,
+    positionHint: 'normal',
+  },
+]
+
+function withOrders(defs: Omit<ReportColumnDef, 'defaultOrder'>[]): ReportColumnDef[] {
+  return defs.map((d, i) => ({ ...d, defaultOrder: i }))
+}
 export const REPORT_COLUMN_CATALOG: Record<LaporanReportKey, ReportColumnDef[]> = {
   JURNAL: [
     {
@@ -194,8 +361,52 @@ export const REPORT_COLUMN_CATALOG: Record<LaporanReportKey, ReportColumnDef[]> 
   NASABAH: [],
   AGUNAN: [],
   TRANSAKSI: [],
-  INVENTARIS: [],
-  BDD: [],
+  INVENTARIS: withOrders([
+    {
+      key: 'no',
+      label: 'No',
+      defaultVisible: true,
+      locked: true,
+      exportable: true,
+      positionHint: 'alwaysFirst',
+    },
+    {
+      key: 'nomorInventaris',
+      label: 'No Inventaris',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    ...INVENTARIS_BDD_SHARED,
+    {
+      key: 'aksi',
+      label: 'Aksi',
+      defaultVisible: true,
+      locked: true,
+      exportable: false,
+      positionHint: 'alwaysLast',
+    },
+  ]),
+  BDD: withOrders([
+    {
+      key: 'no',
+      label: 'No',
+      defaultVisible: true,
+      locked: true,
+      exportable: true,
+      positionHint: 'alwaysFirst',
+    },
+    ...INVENTARIS_BDD_SHARED,
+    {
+      key: 'aksi',
+      label: 'Aksi',
+      defaultVisible: true,
+      locked: true,
+      exportable: false,
+      positionHint: 'alwaysLast',
+    },
+  ]),
 }
 
 export const LAPORAN_REPORT_KEYS: LaporanReportKey[] = [

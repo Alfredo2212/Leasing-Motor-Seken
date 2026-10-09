@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   App,
@@ -30,6 +30,8 @@ import {
   AmorFlatPreviewModal,
   type AmorScheduleData,
 } from '../../components/pembukuan/AmorFlatPreviewModal'
+import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
+import type { ResolvedReportColumn } from '../../reportColumns'
 import {
   exportLaporanInventarisExcel,
   exportLaporanInventarisPdf,
@@ -37,6 +39,32 @@ import {
 import journalDenseStyles from '../../components/table/journalDenseTable.module.css'
 import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
+
+const COLUMN_WIDTHS: Record<string, number> = {
+  no: 48,
+  nomorInventaris: 120,
+  tanggalSet: 110,
+  keterangan: 200,
+  nilaiPengadaan: 150,
+  susut: 150,
+  susutAkhir: 150,
+  tenor: 72,
+  modeAmor: 88,
+  amorMulai: 140,
+  jtoAwal: 110,
+  jtoAkhir: 110,
+  pair1Debet: 160,
+  pair1Kredit: 160,
+  pair2Debet: 160,
+  pair2Kredit: 160,
+  status: 90,
+  progress: 150,
+  akumulasi: 150,
+  sisaNilai: 150,
+  user: 160,
+  otor: 110,
+  aksi: 140,
+}
 
 const { Title } = Typography
 
@@ -127,6 +155,225 @@ function jenisLabel(jenis: InventarisJenis) {
   return jenis === 'BERWUJUD' ? 'Berwujud' : 'Tidak Berwujud'
 }
 
+function buildInventarisColumnMap(
+  onOpenJadwal: (row: LaporanInventarisListItem) => void,
+): Record<string, ColumnsType<LaporanInventarisListItem>[number]> {
+  return {
+    no: {
+      title: 'No',
+      key: 'no',
+      width: 48,
+      align: 'center',
+      fixed: 'left',
+      render: (_v, _r, index) => index + 1,
+    },
+    nomorInventaris: {
+      title: 'No Inventaris',
+      key: 'nomorInventaris',
+      dataIndex: 'nomorInventaris',
+      width: 120,
+      fixed: 'left',
+      render: (v: string | null) => v?.trim() || '—',
+    },
+    tanggalSet: {
+      title: 'Tanggal Set',
+      key: 'tanggalSet',
+      dataIndex: 'tanggalSet',
+      width: 110,
+      render: (v: string) => formatDateId(v),
+    },
+    keterangan: {
+      title: 'Keterangan',
+      key: 'keterangan',
+      dataIndex: 'keterangan',
+      width: 200,
+      ellipsis: true,
+      render: (v: string | null) => v?.trim() || '—',
+    },
+    nilaiPengadaan: {
+      title: 'Nilai Pengadaan',
+      key: 'nilaiPengadaan',
+      dataIndex: 'nominal',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    susut: {
+      title: 'Susut',
+      key: 'susut',
+      dataIndex: 'susut',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => formatRp(v),
+    },
+    susutAkhir: {
+      title: 'Susut Akhir',
+      key: 'susutAkhir',
+      dataIndex: 'susutAkhir',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number | null) => formatRp(v),
+    },
+    tenor: {
+      title: 'Tenor',
+      key: 'tenor',
+      dataIndex: 'jangkaWaktuBulan',
+      width: 72,
+      align: 'center',
+      render: (v: number) => `${v} bln`,
+    },
+    modeAmor: {
+      title: 'Mode Amor',
+      key: 'modeAmor',
+      width: 88,
+      align: 'center',
+      render: () => <Tag color="blue">Flat</Tag>,
+    },
+    amorMulai: {
+      title: 'Amor Mulai',
+      key: 'amorMulai',
+      dataIndex: 'amorMulaiLabel',
+      width: 140,
+      ellipsis: true,
+      render: (v: string, row) => v?.trim() || row.amorMulai || '—',
+    },
+    jtoAwal: {
+      title: 'JTO Awal',
+      key: 'jtoAwal',
+      dataIndex: 'jtoAwal',
+      width: 110,
+      render: (v: string | null) => formatDateId(v),
+    },
+    jtoAkhir: {
+      title: 'JTO Akhir',
+      key: 'jtoAkhir',
+      dataIndex: 'jtoAkhir',
+      width: 110,
+      render: (v: string | null) => formatDateId(v),
+    },
+    pair1Debet: {
+      title: 'Pair 1 Debet',
+      key: 'pair1Debet',
+      width: 160,
+      ellipsis: true,
+      render: (_, row) =>
+        coaDisplay(row.coaPair1DebetKode, row.coaPair1DebetNama, row.coaPair1DebetId),
+    },
+    pair1Kredit: {
+      title: 'Pair 1 Kredit',
+      key: 'pair1Kredit',
+      width: 160,
+      ellipsis: true,
+      render: (_, row) =>
+        coaDisplay(row.coaPair1KreditKode, row.coaPair1KreditNama, row.coaPair1KreditId),
+    },
+    pair2Debet: {
+      title: 'Pair 2 Debet',
+      key: 'pair2Debet',
+      width: 160,
+      ellipsis: true,
+      render: (_, row) =>
+        coaDisplay(row.coaPair2DebetKode, row.coaPair2DebetNama, row.coaPair2DebetId),
+    },
+    pair2Kredit: {
+      title: 'Pair 2 Kredit',
+      key: 'pair2Kredit',
+      width: 160,
+      ellipsis: true,
+      render: (_, row) =>
+        coaDisplay(row.coaPair2KreditKode, row.coaPair2KreditNama, row.coaPair2KreditId),
+    },
+    status: {
+      title: 'Status',
+      key: 'status',
+      dataIndex: 'status',
+      width: 90,
+      align: 'center',
+      render: (v: string) => statusDokumenTag(v),
+    },
+    progress: {
+      title: 'Progress',
+      key: 'progress',
+      width: 150,
+      align: 'center',
+      render: (_, row) => `bulan ke-${row.bulanKe} / ${row.jangkaWaktuBulan}`,
+    },
+    akumulasi: {
+      title: 'Akumulasi',
+      key: 'akumulasi',
+      dataIndex: 'sudahDiamor',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    sisaNilai: {
+      title: 'Sisa Nilai',
+      key: 'sisaNilai',
+      dataIndex: 'sisa',
+      width: 150,
+      align: 'right',
+      className: journalDenseStyles.amountCell,
+      onCell: () => ({ className: journalDenseStyles.amountCell }),
+      render: (v: number) => formatRp(v),
+    },
+    user: {
+      title: 'User',
+      key: 'user',
+      width: 160,
+      ellipsis: true,
+      render: (_, row) => userDisplay(row),
+    },
+    otor: {
+      title: 'Otor',
+      key: 'otor',
+      width: 110,
+      ellipsis: true,
+      render: (_, row) => row.otorUsername?.trim() || '-',
+    },
+    aksi: {
+      title: 'Aksi',
+      key: 'aksi',
+      fixed: 'right',
+      width: 140,
+      render: (_, row) => (
+        <Button
+          type="link"
+          size="small"
+          className={styles.detailLink}
+          onClick={(e) => {
+            e.stopPropagation()
+            void onOpenJadwal(row)
+          }}
+        >
+          Jadwal
+        </Button>
+      ),
+    },
+  }
+}
+
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  onOpenJadwal: (row: LaporanInventarisListItem) => void,
+): ColumnsType<LaporanInventarisListItem> {
+  const map = buildInventarisColumnMap(onOpenJadwal)
+  return defs
+    .map((d) => {
+      const col = map[d.key]
+      if (!col) return null
+      return { ...col, title: d.label }
+    })
+    .filter(Boolean) as ColumnsType<LaporanInventarisListItem>
+}
+
 function buildCoaLabels(j: LaporanInventarisJadwalResponse): Map<number, string> {
   const map = new Map<number, string>()
   const add = (
@@ -181,6 +428,11 @@ function toScheduleData(j: LaporanInventarisJadwalResponse): AmorScheduleData {
  */
 export function LaporanInventarisPage() {
   const { message } = App.useApp()
+  const {
+    tableColumns: prefCols,
+    reload: reloadPrefs,
+    resolveExport,
+  } = useLaporanColumnPrefs('INVENTARIS')
   const [form] = Form.useForm<FilterValues>()
   const [jenis, setJenis] = useState<InventarisJenis>('BERWUJUD')
   const [rows, setRows] = useState<LaporanInventarisListItem[]>([])
@@ -350,7 +602,12 @@ export function LaporanInventarisPage() {
           return
         }
         try {
-          await exportLaporanInventarisExcel(rows, buildExportMeta())
+          const latest = await reloadPrefs()
+          await exportLaporanInventarisExcel(
+            rows,
+            buildExportMeta(),
+            resolveExport(latest),
+          )
           message.success('Excel laporan inventaris berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -366,7 +623,12 @@ export function LaporanInventarisPage() {
           return
         }
         try {
-          await exportLaporanInventarisPdf(rows, buildExportMeta())
+          const latest = await reloadPrefs()
+          await exportLaporanInventarisPdf(
+            rows,
+            buildExportMeta(),
+            resolveExport(latest),
+          )
           message.success('PDF laporan inventaris berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
@@ -375,183 +637,19 @@ export function LaporanInventarisPage() {
     },
   ]
 
-  const columns: ColumnsType<LaporanInventarisListItem> = [
-    {
-      title: 'No',
-      width: 48,
-      align: 'center',
-      fixed: 'left',
-      render: (_v, _r, index) => index + 1,
-    },
-    {
-      title: 'No Inventaris',
-      dataIndex: 'nomorInventaris',
-      width: 120,
-      fixed: 'left',
-      render: (v: string | null) => v?.trim() || '—',
-    },
-    {
-      title: 'Tanggal Set',
-      dataIndex: 'tanggalSet',
-      width: 110,
-      render: (v: string) => formatDateId(v),
-    },
-    {
-      title: 'Keterangan',
-      dataIndex: 'keterangan',
-      width: 200,
-      ellipsis: true,
-      render: (v: string | null) => v?.trim() || '—',
-    },
-    {
-      title: 'Nilai Pengadaan',
-      dataIndex: 'nominal',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Susut',
-      dataIndex: 'susut',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) => formatRp(v),
-    },
-    {
-      title: 'Susut Akhir',
-      dataIndex: 'susutAkhir',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) => formatRp(v),
-    },
-    {
-      title: 'Tenor',
-      dataIndex: 'jangkaWaktuBulan',
-      width: 72,
-      align: 'center',
-      render: (v: number) => `${v} bln`,
-    },
-    {
-      title: 'Mode Amor',
-      width: 88,
-      align: 'center',
-      render: () => <Tag color="blue">Flat</Tag>,
-    },
-    {
-      title: 'Amor Mulai',
-      dataIndex: 'amorMulaiLabel',
-      width: 140,
-      ellipsis: true,
-      render: (v: string, row) => v?.trim() || row.amorMulai || '—',
-    },
-    {
-      title: 'JTO Awal',
-      dataIndex: 'jtoAwal',
-      width: 110,
-      render: (v: string | null) => formatDateId(v),
-    },
-    {
-      title: 'JTO Akhir',
-      dataIndex: 'jtoAkhir',
-      width: 110,
-      render: (v: string | null) => formatDateId(v),
-    },
-    {
-      title: 'Pair 1 Debet',
-      width: 160,
-      ellipsis: true,
-      render: (_, row) =>
-        coaDisplay(row.coaPair1DebetKode, row.coaPair1DebetNama, row.coaPair1DebetId),
-    },
-    {
-      title: 'Pair 1 Kredit',
-      width: 160,
-      ellipsis: true,
-      render: (_, row) =>
-        coaDisplay(row.coaPair1KreditKode, row.coaPair1KreditNama, row.coaPair1KreditId),
-    },
-    {
-      title: 'Pair 2 Debet',
-      width: 160,
-      ellipsis: true,
-      render: (_, row) =>
-        coaDisplay(row.coaPair2DebetKode, row.coaPair2DebetNama, row.coaPair2DebetId),
-    },
-    {
-      title: 'Pair 2 Kredit',
-      width: 160,
-      ellipsis: true,
-      render: (_, row) =>
-        coaDisplay(row.coaPair2KreditKode, row.coaPair2KreditNama, row.coaPair2KreditId),
-    },
-    {
-      title: 'Status',
-      dataIndex: 'status',
-      width: 90,
-      align: 'center',
-      render: (v: string) => statusDokumenTag(v),
-    },
-    {
-      title: 'Progress',
-      width: 150,
-      align: 'center',
-      render: (_, row) => `bulan ke-${row.bulanKe} / ${row.jangkaWaktuBulan}`,
-    },
-    {
-      title: 'Akumulasi',
-      dataIndex: 'sudahDiamor',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'Sisa Nilai',
-      dataIndex: 'sisa',
-      width: 150,
-      align: 'right',
-      className: journalDenseStyles.amountCell,
-      onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
-    },
-    {
-      title: 'User',
-      width: 160,
-      ellipsis: true,
-      render: (_, row) => userDisplay(row),
-    },
-    {
-      title: 'Otor',
-      width: 110,
-      ellipsis: true,
-      render: (_, row) => row.otorUsername?.trim() || '-',
-    },
-    {
-      title: 'Aksi',
-      fixed: 'right',
-      width: 140,
-      render: (_, row) => (
-        <Button
-          type="link"
-          size="small"
-          className={styles.detailLink}
-          onClick={(e) => {
-            e.stopPropagation()
-            void openJadwal(row)
-          }}
-        >
-          Jadwal
-        </Button>
+  const columns: ColumnsType<LaporanInventarisListItem> = useMemo(
+    () => columnsFromPrefs(prefCols, openJadwal),
+    [prefCols],
+  )
+
+  const scrollX = useMemo(
+    () =>
+      Math.max(
+        800,
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
       ),
-    },
-  ]
+    [prefCols],
+  )
 
   const busy = loading || bootstrapping
 
@@ -671,7 +769,7 @@ export function LaporanInventarisPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 3080 }}
+          scroll={{ x: scrollX }}
           size="middle"
           locale={{
             emptyText: loadError
