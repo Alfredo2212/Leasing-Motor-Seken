@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Xy22Y8xHrqUxLT5621hA0iV7XB6Ed2tag9SdJGanw3IXN3gG7ZUMIacPbKNyMDA
+\restrict WDmv291i0sHvVejPUD7qlfhtIvHOxae9ob2dEP4gFfcE6SGozOSOD1vDKrlKK6C
 
 -- Dumped from database version 16.15 (Debian 16.15-1.pgdg13+2)
 -- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg13+2)
@@ -398,6 +398,7 @@ ALTER TABLE IF EXISTS ONLY public.debitur_cif_seq DROP CONSTRAINT IF EXISTS debi
 ALTER TABLE IF EXISTS ONLY public.dashboard_chat_messages DROP CONSTRAINT IF EXISTS dashboard_chat_messages_pkey;
 ALTER TABLE IF EXISTS ONLY public.contract_eod_snapshots DROP CONSTRAINT IF EXISTS contract_eod_snapshots_pkey;
 ALTER TABLE IF EXISTS ONLY public.contract_balances DROP CONSTRAINT IF EXISTS contract_balances_pkey;
+ALTER TABLE IF EXISTS ONLY public.company_laporan_column_prefs DROP CONSTRAINT IF EXISTS company_laporan_column_prefs_pkey;
 ALTER TABLE IF EXISTS ONLY public.company_branding DROP CONSTRAINT IF EXISTS company_branding_pkey;
 ALTER TABLE IF EXISTS ONLY public.chart_of_accounts DROP CONSTRAINT IF EXISTS chart_of_accounts_pkey;
 ALTER TABLE IF EXISTS ONLY public.auto_debet_settings DROP CONSTRAINT IF EXISTS auto_debet_settings_pkey;
@@ -561,6 +562,7 @@ DROP TABLE IF EXISTS public.dashboard_chat_messages;
 DROP SEQUENCE IF EXISTS public.contract_eod_snapshots_id_seq;
 DROP TABLE IF EXISTS public.contract_eod_snapshots;
 DROP TABLE IF EXISTS public.contract_balances;
+DROP TABLE IF EXISTS public.company_laporan_column_prefs;
 DROP TABLE IF EXISTS public.company_branding;
 DROP TABLE IF EXISTS public.coa_warna_settings;
 DROP SEQUENCE IF EXISTS public.chart_of_accounts_id_seq;
@@ -858,8 +860,24 @@ CREATE TABLE public.company_branding (
     email_it character varying(100),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    kop_surat_aktif boolean DEFAULT true NOT NULL,
+    color_sidebar character varying(7),
     CONSTRAINT ck_company_branding_color CHECK (((color_primary IS NULL) OR ((color_primary)::text ~ '^#[0-9A-Fa-f]{6}$'::text))),
+    CONSTRAINT ck_company_branding_color_sidebar CHECK (((color_sidebar IS NULL) OR ((color_sidebar)::text ~ '^#[0-9A-Fa-f]{6}$'::text))),
     CONSTRAINT ck_company_branding_singleton CHECK ((id = 1))
+);
+
+
+--
+-- Name: company_laporan_column_prefs; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.company_laporan_column_prefs (
+    report_key character varying(64) NOT NULL,
+    columns_json jsonb DEFAULT '[]'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ck_company_laporan_column_prefs_report_key CHECK (((report_key)::text = ANY ((ARRAY['JURNAL'::character varying, 'BUKU_BESAR'::character varying, 'ANGSURAN'::character varying, 'NOMINATIF_KREDIT'::character varying, 'NASABAH'::character varying, 'AGUNAN'::character varying, 'TRANSAKSI'::character varying, 'INVENTARIS'::character varying, 'BDD'::character varying])::text[])))
 );
 
 
@@ -2133,7 +2151,7 @@ CREATE TABLE public.transaksi_bdd (
     CONSTRAINT ck_transaksi_bdd_amor_mulai CHECK (((amor_mulai)::text = ANY (ARRAY[('AKHIR_BULAN_INI'::character varying)::text, ('AKHIR_BULAN_BERIKUTNYA'::character varying)::text]))),
     CONSTRAINT ck_transaksi_bdd_jangka CHECK (((jangka_waktu_bulan >= 1) AND (jangka_waktu_bulan <= 600))),
     CONSTRAINT ck_transaksi_bdd_nominal CHECK ((nominal > (0)::numeric)),
-    CONSTRAINT ck_transaksi_bdd_status CHECK (((status)::text = ANY ((ARRAY['MENUNGGU_OTOR'::character varying, 'AKTIF'::character varying, 'DITOLAK'::character varying, 'SELESAI'::character varying])::text[])))
+    CONSTRAINT ck_transaksi_bdd_status CHECK (((status)::text = ANY (ARRAY[('MENUNGGU_OTOR'::character varying)::text, ('AKTIF'::character varying)::text, ('DITOLAK'::character varying)::text, ('SELESAI'::character varying)::text])))
 );
 
 
@@ -3445,6 +3463,9 @@ schema_inventaris_bdd_free_pair2_coa	1	2026-10-07 13:46:33.469402+00
 schema_inventaris_penyelesaian	1	2026-10-07 13:46:33.479508+00
 schema_company_branding	V92	2026-10-08 09:36:57.746283+00
 schema_bdd_tanggal_selesai	1	2026-10-08 09:36:57.788565+00
+schema_company_branding_kop_surat	V94	2026-10-08 16:09:05.6885+00
+schema_company_branding_color_sidebar	V95	2026-10-08 16:09:05.713748+00
+schema_company_laporan_column_prefs	V96	2026-10-09 09:21:55.041038+00
 \.
 
 
@@ -3720,8 +3741,16 @@ COPY public.coa_warna_settings (root_kode, level, color_hex, updated_at) FROM st
 -- Data for Name: company_branding; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-COPY public.company_branding (id, nama_sistem, nama_pdf, tagline, logo_path, login_bg_path, color_primary, alamat, telepon, email_perusahaan, email_it, created_at, updated_at) FROM stdin;
-1	\N	\N	\N	logo_3562c80c.png	login-bg_5c90c4b7.png	#FF00F7	\N	\N	\N	\N	2026-10-08 09:36:57.746283+00	2026-10-08 10:23:26.325718+00
+COPY public.company_branding (id, nama_sistem, nama_pdf, tagline, logo_path, login_bg_path, color_primary, alamat, telepon, email_perusahaan, email_it, created_at, updated_at, kop_surat_aktif, color_sidebar) FROM stdin;
+1	\N	\N	\N	logo_9b93712f.jpeg	login-bg_fbe2c9d5.jpeg	#FFBB5C	\N	\N	\N	\N	2026-10-08 09:36:57.746283+00	2026-10-09 02:33:37.022446+00	t	#000000
+\.
+
+
+--
+-- Data for Name: company_laporan_column_prefs; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.company_laporan_column_prefs (report_key, columns_json, created_at, updated_at) FROM stdin;
 \.
 
 
@@ -4537,6 +4566,9 @@ COPY public.flyway_schema_history (installed_rank, version, description, type, s
 91	91	kol cif	SQL	V91__kol_cif.sql	1400898362	motokredit	2026-10-08 16:36:57.677972	31	t
 92	92	company branding	SQL	V92__company_branding.sql	-63462963	motokredit	2026-10-08 16:36:57.738175	23	t
 93	93	bdd tanggal selesai	SQL	V93__bdd_tanggal_selesai.sql	-1087301295	motokredit	2026-10-08 16:36:57.78183	12	t
+94	94	company branding kop surat aktif	SQL	V94__company_branding_kop_surat_aktif.sql	885160470	motokredit	2026-10-08 23:09:05.679608	11	t
+95	95	company branding color sidebar	SQL	V95__company_branding_color_sidebar.sql	294303424	motokredit	2026-10-08 23:09:05.709669	7	t
+96	96	company laporan column prefs	SQL	V96__company_laporan_column_prefs.sql	577880969	motokredit	2026-10-09 16:21:55.026641	31	t
 \.
 
 
@@ -19353,6 +19385,18 @@ COPY public.security_audit_events (id, event_type, user_id, username, actor_user
 138	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 10:22:34.861765+00
 139	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 10:23:01.033013+00
 140	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 10:23:30.34605+00
+141	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 15:51:39.330519+00
+142	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 16:05:17.497087+00
+143	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 16:09:16.680004+00
+144	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 16:10:00.574715+00
+145	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 16:12:05.26018+00
+146	LOGIN_SUCCESS	5	dermanto	5	dermanto	0:0:0:0:0:0:0:1	Login berhasil	2026-10-08 16:46:40.037646+00
+147	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-09 02:31:11.13329+00
+148	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-09 02:33:29.182557+00
+149	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-09 03:33:01.658588+00
+150	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-09 04:54:02.532795+00
+151	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-09 06:05:46.476609+00
+152	LOGIN_SUCCESS	1	admin	1	admin	0:0:0:0:0:0:0:1	Login berhasil	2026-10-09 09:21:12.39654+00
 \.
 
 
@@ -19839,6 +19883,9 @@ COPY public.user_menus (id, user_id, menu_code) FROM stdin;
 329	1	BANTUAN
 330	1	SETTING_SISTEM
 331	1	OTORISASI_PENDING
+332	1	SETTING_KOLOM_LAPORAN
+333	6	SETTING_KOLOM_LAPORAN
+335	5	SETTING_KOLOM_LAPORAN
 \.
 
 
@@ -19851,8 +19898,8 @@ COPY public.users (id, username, password_hash, full_name, is_active, is_sa, cre
 3	Adminkredit	$2a$10$.npTGNp9crKbZDa.oY/FGeAksFJXuZl1BEz4McN2TpQUPh9g6W7jy	Admin Kredit	t	f	2026-09-30 12:35:06.049169+00	2026-09-30 12:35:06.049169+00	1234	1234	1234	qwdf	qwfewqf	wfqw	ACTIVE	2026-09-30	2026-10-11	2026-09-30 14:03:07.033787+00	asdfasfsd	\N	0	f	2026-09-30 12:35:06.049169+00
 4	Pembukuan	$2a$10$lFfYgnmQ/HM5KzY1X80ZwenxvD6WBj597BX8t7UGzq16jTaOaTep.	Pembukuan	t	f	2026-09-30 12:35:29.376706+00	2026-09-30 12:35:29.376706+00	1234314	3123441234	1234123	adf	qfwqwf	wqqwe	ACTIVE	2026-09-30	2026-10-11	2026-09-30 14:04:19.149829+00	asfasfsadf	\N	0	f	2026-09-30 12:35:29.376706+00
 6	alfredo	$2a$10$r1m21/KfHVfClXQNTP3WLugOTATknxTLYryTLFzB.zogdeDjbHecm	alfredo	t	f	2026-10-07 13:49:23.643502+00	2026-10-07 13:49:23.817342+00	\N	\N	\N	\N	\N	\N	ACTIVE	2026-10-07	2027-10-06	\N	alfredo	6/avatar_d0ddecc0.jpeg	0	t	2026-10-07 13:49:23.737242+00
-5	dermanto	$2a$10$/MvEJid0Vm6w89Z93qiuLuS5uBcLaLQdCgHn0NBbqknlwwGLbd42i	dermanto	t	f	2026-10-02 05:15:17.801466+00	2026-10-05 14:56:24.466138+00	220917	dermanto_mx@yahoo.com	081276023995	pembukuan	operasional	pembukuan	ACTIVE	2026-10-02	2027-10-02	2026-10-07 15:46:38.91819+00	pembukuan	\N	0	f	2026-10-02 16:07:19.860281+00
-1	admin	$2a$10$ePKwY.VRHurcxezvdmgHb.xYOtkxSoFFiKdbHgZNYQxNRDjLUhoK2	Security Administrator	t	t	2026-09-30 11:38:43.277543+00	2026-10-06 16:06:14.777+00	\N	\N	\N	\N	\N	\N	ACTIVE	\N	\N	2026-10-08 10:23:30.336268+00	\N	\N	0	f	2026-09-30 11:38:43.277543+00
+5	dermanto	$2a$10$/MvEJid0Vm6w89Z93qiuLuS5uBcLaLQdCgHn0NBbqknlwwGLbd42i	dermanto	t	f	2026-10-02 05:15:17.801466+00	2026-10-05 14:56:24.466138+00	220917	dermanto_mx@yahoo.com	081276023995	pembukuan	operasional	pembukuan	ACTIVE	2026-10-02	2027-10-02	2026-10-08 16:46:40.0223+00	pembukuan	\N	0	f	2026-10-02 16:07:19.860281+00
+1	admin	$2a$10$ePKwY.VRHurcxezvdmgHb.xYOtkxSoFFiKdbHgZNYQxNRDjLUhoK2	Security Administrator	t	t	2026-09-30 11:38:43.277543+00	2026-10-06 16:06:14.777+00	\N	\N	\N	\N	\N	\N	ACTIVE	\N	\N	2026-10-09 09:21:12.373648+00	\N	\N	0	f	2026-09-30 11:38:43.277543+00
 \.
 
 
@@ -111656,7 +111703,7 @@ SELECT pg_catalog.setval('public.rincian_aba_id_seq', 6, true);
 -- Name: security_audit_events_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.security_audit_events_id_seq', 140, true);
+SELECT pg_catalog.setval('public.security_audit_events_id_seq', 152, true);
 
 
 --
@@ -111782,7 +111829,7 @@ SELECT pg_catalog.setval('public.user_hak_otorisasi_id_seq', 15, true);
 -- Name: user_menus_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.user_menus_id_seq', 331, true);
+SELECT pg_catalog.setval('public.user_menus_id_seq', 335, true);
 
 
 --
@@ -111861,6 +111908,14 @@ ALTER TABLE ONLY public.chart_of_accounts
 
 ALTER TABLE ONLY public.company_branding
     ADD CONSTRAINT company_branding_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: company_laporan_column_prefs company_laporan_column_prefs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.company_laporan_column_prefs
+    ADD CONSTRAINT company_laporan_column_prefs_pkey PRIMARY KEY (report_key);
 
 
 --
@@ -114762,5 +114817,5 @@ ALTER TABLE ONLY public.wilayah
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Xy22Y8xHrqUxLT5621hA0iV7XB6Ed2tag9SdJGanw3IXN3gG7ZUMIacPbKNyMDA
+\unrestrict WDmv291i0sHvVejPUD7qlfhtIvHOxae9ob2dEP4gFfcE6SGozOSOD1vDKrlKK6C
 
