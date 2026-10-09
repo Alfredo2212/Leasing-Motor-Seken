@@ -20,7 +20,7 @@ import {
   type TransaksiReversalLookup,
 } from '../api/transaksi'
 
-const { Title, Paragraph, Text } = Typography
+const { Title, Paragraph } = Typography
 
 type OtorForm = {
   assigneeUserId?: number
@@ -288,9 +288,7 @@ export function TransaksiReversalPage() {
             </Button>
           </Form>
         </>
-      ) : (
-        <Text type="secondary">Hasil pencarian akan muncul di sini.</Text>
-      )}
+      ) : null}
 
       <Modal
         title="Window otor — Reversal overlimit"
