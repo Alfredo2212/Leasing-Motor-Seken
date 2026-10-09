@@ -19,4 +19,5 @@ public record LaporanBddListRow(
     Long coaPair2KreditId,
     Long userId,
     String userUsername,
-    String userNama) {}
+    String userNama,
+    Long otorisasiRequestId) {}

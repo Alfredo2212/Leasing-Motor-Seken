@@ -1,5 +1,8 @@
 package com.motokredit.laporan.inventaris.service;
 
+import com.motokredit.accounting.service.JurnalAttributionHelper;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.laporan.inventaris.repo.LaporanInventarisRepository;
@@ -19,6 +22,7 @@ import com.motokredit.pembukuan.inventaris.domain.TransaksiInventaris;
 import com.motokredit.pembukuan.inventaris.domain.TransaksiInventarisAmorLine;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisAmorLineRepository;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -48,18 +52,24 @@ public class LaporanInventarisService {
   private final TransaksiInventarisAmorLineRepository amorLineRepository;
   private final ChartOfAccountRepository coaRepository;
   private final SystemDateService systemDateService;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final UserAccountRepository userAccountRepository;
 
   public LaporanInventarisService(
       LaporanInventarisRepository laporanRepository,
       TransaksiInventarisRepository inventarisRepository,
       TransaksiInventarisAmorLineRepository amorLineRepository,
       ChartOfAccountRepository coaRepository,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      UserAccountRepository userAccountRepository) {
     this.laporanRepository = laporanRepository;
     this.inventarisRepository = inventarisRepository;
     this.amorLineRepository = amorLineRepository;
     this.coaRepository = coaRepository;
     this.systemDateService = systemDateService;
+    this.authorizedByResolver = authorizedByResolver;
+    this.userAccountRepository = userAccountRepository;
   }
 
   /**
@@ -91,6 +101,7 @@ public class LaporanInventarisService {
 
     Map<Long, List<TransaksiInventarisAmorLine>> linesById = loadAmorLines(rows);
     Map<Long, ChartOfAccount> coaById = loadCoaMap(rows);
+    Map<Long, String> otorUsernameByRequestId = loadOtorUsernames(rows);
 
     List<LaporanInventarisListItemResponse> items = new ArrayList<>();
     for (LaporanInventarisListRow row : rows) {
@@ -105,7 +116,7 @@ public class LaporanInventarisService {
       if (statusFilter != null && !statusFilter.equals(asOf.statusAsOf())) {
         continue;
       }
-      items.add(toListItem(row, asOf, coaById));
+      items.add(toListItem(row, asOf, coaById, otorUsernameByRequestId));
     }
 
     return new LaporanInventarisListResponse(
@@ -191,12 +202,57 @@ public class LaporanInventarisService {
         jadwal);
   }
 
+  private Map<Long, String> loadOtorUsernames(List<LaporanInventarisListRow> rows) {
+    Set<Long> requestIds = new HashSet<>();
+    for (LaporanInventarisListRow row : rows) {
+      if (row.otorisasiRequestId() != null) {
+        requestIds.add(row.otorisasiRequestId());
+      }
+    }
+    if (requestIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, Long> otorUserIdByRequest =
+        authorizedByResolver.resolveAuthorizedByUserIds(requestIds);
+    if (otorUserIdByRequest.isEmpty()) {
+      return Map.of();
+    }
+    Set<Long> userIds = new HashSet<>(otorUserIdByRequest.values());
+    Map<Long, String> usernameById = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(userIds)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        usernameById.put(u.getId(), u.getUsername().trim());
+      }
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (Map.Entry<Long, Long> e : otorUserIdByRequest.entrySet()) {
+      String username = usernameById.get(e.getValue());
+      out.put(
+          e.getKey(),
+          username == null || username.isBlank()
+              ? JurnalAttributionHelper.OTOR_NONE
+              : username);
+    }
+    return out;
+  }
+
   private LaporanInventarisListItemResponse toListItem(
-      LaporanInventarisListRow row, AsOfProgress asOf, Map<Long, ChartOfAccount> coaById) {
+      LaporanInventarisListRow row,
+      AsOfProgress asOf,
+      Map<Long, ChartOfAccount> coaById,
+      Map<Long, String> otorUsernameByRequestId) {
     CoaSnapshot p1d = coaSnapshot(row.coaPair1DebetId(), coaById);
     CoaSnapshot p1k = coaSnapshot(row.coaPair1KreditId(), coaById);
     CoaSnapshot p2d = coaSnapshot(row.coaPair2DebetId(), coaById);
     CoaSnapshot p2k = coaSnapshot(row.coaPair2KreditId(), coaById);
+
+    String otorUsername = JurnalAttributionHelper.OTOR_NONE;
+    if (row.userId() != null && row.otorisasiRequestId() != null) {
+      String resolved = otorUsernameByRequestId.get(row.otorisasiRequestId());
+      if (resolved != null && !resolved.isBlank()) {
+        otorUsername = resolved;
+      }
+    }
 
     return new LaporanInventarisListItemResponse(
         row.id(),
@@ -231,7 +287,8 @@ public class LaporanInventarisService {
         asOf.susutAkhir(),
         row.userId(),
         row.userUsername(),
-        row.userNama());
+        row.userNama(),
+        otorUsername);
   }
 
   private Map<Long, List<TransaksiInventarisAmorLine>> loadAmorLines(

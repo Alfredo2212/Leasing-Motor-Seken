@@ -116,7 +116,12 @@ const HEADERS = [
   'Akumulasi',
   'Sisa Nilai',
   'User',
+  'Otor',
 ] as const
+
+function otorDisplay(row: LaporanInventarisListItem): string {
+  return row.otorUsername?.trim() || '-'
+}
 
 function filterLines(meta: InventarisExportMeta): string[] {
   const lines = [
@@ -166,6 +171,7 @@ function excelBodyRow(r: LaporanInventarisListItem, index: number): (string | nu
     formatRpPlain(r.sudahDiamor),
     formatRpPlain(r.sisa),
     user === '—' ? '' : user,
+    otorDisplay(r),
   ]
 }
 
@@ -192,6 +198,7 @@ function pdfBodyRow(r: LaporanInventarisListItem, index: number): string[] {
     formatRp(r.sudahDiamor),
     formatRp(r.sisa),
     userDisplay(r),
+    otorDisplay(r),
   ]
 }
 

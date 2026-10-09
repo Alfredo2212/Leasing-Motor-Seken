@@ -29,7 +29,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         t.status,
         d.cif,
         d.namaLengkap,
-        t.nomorRekeningKredit
+        t.nomorRekeningKredit,
+        t.otorisasiRequestId
       )
       FROM TransaksiDeposit t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
@@ -72,7 +73,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         t.status,
         d.cif,
         d.namaLengkap,
-        t.nomorRekeningKredit
+        t.nomorRekeningKredit,
+        t.otorisasiRequestId
       )
       FROM TransaksiWithdrawal t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
@@ -115,7 +117,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         t.status,
         d.cif,
         d.namaLengkap,
-        t.nomorRekeningSumber
+        t.nomorRekeningSumber,
+        t.otorisasiRequestId
       )
       FROM TransaksiTransfer t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
@@ -159,7 +162,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         t.status,
         d.cif,
         d.namaLengkap,
-        t.nomorRekeningKredit
+        t.nomorRekeningKredit,
+        t.otorisasiRequestId
       )
       FROM TransaksiIncome t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
@@ -202,7 +206,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         t.status,
         d.cif,
         d.namaLengkap,
-        t.nomorRekeningKredit
+        t.nomorRekeningKredit,
+        t.otorisasiRequestId
       )
       FROM TransaksiExpense t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
@@ -245,7 +250,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         t.status,
         null,
         null,
-        null
+        null,
+        t.otorisasiRequestId
       )
       FROM TransaksiKasKasanah t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
@@ -283,7 +289,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         t.status,
         null,
         null,
-        null
+        null,
+        t.otorisasiRequestId
       )
       FROM TransaksiLedgerLokal t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
@@ -328,7 +335,8 @@ public interface LaporanTransaksiRepository extends JpaRepository<TransaksiDepos
         r.status,
         d.cif,
         d.namaLengkap,
-        l.nomorRekeningKredit
+        l.nomorRekeningKredit,
+        r.otorisasiRequestId
       )
       FROM TransaksiReversal r
       JOIN JournalEntry je ON je.sourceType = 'TRANSAKSI_REVERSAL' AND je.sourceId = r.id

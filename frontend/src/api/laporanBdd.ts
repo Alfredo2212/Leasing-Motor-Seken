@@ -38,6 +38,8 @@ export type LaporanBddListItem = {
   userId: number | null
   userUsername: string | null
   userNama: string | null
+  /** Username otor, atau `-`. */
+  otorUsername: string | null
 }
 
 export type LaporanBddListResponse = {

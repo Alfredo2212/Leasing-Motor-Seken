@@ -12,6 +12,8 @@ const HEADERS = [
   'Tanggal',
   'Waktu',
   'No. Transaksi',
+  'User',
+  'Otor',
   'Keterangan Sistem',
   'Keterangan User',
   'Debet',
@@ -85,6 +87,8 @@ type ExportRow = {
   tanggal: string
   waktu: string
   noBukti: string
+  user: string
+  otor: string
   keteranganSistem: string
   keteranganUser: string
   debet: number | null
@@ -101,6 +105,8 @@ function buildRows(data: BukuBesarResponse): ExportRow[] {
       tanggal: isAwal ? '—' : formatDate(r.tanggal),
       waktu: isAwal ? '—' : formatWaktu(r.createdAt),
       noBukti: isAwal ? '—' : (r.noBukti?.trim() || '—'),
+      user: isAwal ? '—' : (r.createdByUsername?.trim() || 'SISTEM'),
+      otor: isAwal ? '—' : (r.authorizedByUsername?.trim() || '-'),
       keteranganSistem: isAwal
         ? 'Saldo Awal'
         : (r.keteranganSistem?.trim() || '—'),
@@ -115,6 +121,8 @@ function buildRows(data: BukuBesarResponse): ExportRow[] {
     tanggal: '—',
     waktu: '—',
     noBukti: '—',
+    user: '—',
+    otor: '—',
     keteranganSistem: 'Saldo Akhir',
     keteranganUser: '—',
     debet: data.totalDebet,
@@ -129,6 +137,8 @@ function excelBodyRow(r: ExportRow): (string | number)[] {
     r.tanggal,
     r.waktu,
     r.noBukti,
+    r.user,
+    r.otor,
     r.keteranganSistem,
     r.keteranganUser,
     r.debet == null ? '' : formatRpPlain(r.debet),
@@ -142,6 +152,8 @@ function pdfBodyRow(r: ExportRow): string[] {
     r.tanggal,
     r.waktu,
     r.noBukti,
+    r.user,
+    r.otor,
     r.keteranganSistem,
     r.keteranganUser,
     r.debet == null ? '—' : formatRpParen(r.debet),

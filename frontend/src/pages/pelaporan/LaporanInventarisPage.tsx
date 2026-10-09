@@ -528,6 +528,12 @@ export function LaporanInventarisPage() {
       render: (_, row) => userDisplay(row),
     },
     {
+      title: 'Otor',
+      width: 110,
+      ellipsis: true,
+      render: (_, row) => row.otorUsername?.trim() || '-',
+    },
+    {
       title: 'Aksi',
       fixed: 'right',
       width: 140,
@@ -665,7 +671,7 @@ export function LaporanInventarisPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 2970 }}
+          scroll={{ x: 3080 }}
           size="middle"
           locale={{
             emptyText: loadError

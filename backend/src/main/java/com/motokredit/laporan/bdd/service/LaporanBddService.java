@@ -1,5 +1,8 @@
 package com.motokredit.laporan.bdd.service;
 
+import com.motokredit.accounting.service.JurnalAttributionHelper;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.laporan.bdd.repo.LaporanBddRepository;
@@ -18,6 +21,7 @@ import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
 import com.motokredit.pembukuan.bdd.domain.TransaksiBddAmorLine;
 import com.motokredit.pembukuan.bdd.repo.TransaksiBddAmorLineRepository;
 import com.motokredit.pembukuan.bdd.repo.TransaksiBddRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -47,18 +51,24 @@ public class LaporanBddService {
   private final TransaksiBddAmorLineRepository amorLineRepository;
   private final ChartOfAccountRepository coaRepository;
   private final SystemDateService systemDateService;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final UserAccountRepository userAccountRepository;
 
   public LaporanBddService(
       LaporanBddRepository laporanRepository,
       TransaksiBddRepository bddRepository,
       TransaksiBddAmorLineRepository amorLineRepository,
       ChartOfAccountRepository coaRepository,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      UserAccountRepository userAccountRepository) {
     this.laporanRepository = laporanRepository;
     this.bddRepository = bddRepository;
     this.amorLineRepository = amorLineRepository;
     this.coaRepository = coaRepository;
     this.systemDateService = systemDateService;
+    this.authorizedByResolver = authorizedByResolver;
+    this.userAccountRepository = userAccountRepository;
   }
 
   /**
@@ -84,6 +94,7 @@ public class LaporanBddService {
 
     Map<Long, List<TransaksiBddAmorLine>> linesById = loadAmorLines(rows);
     Map<Long, ChartOfAccount> coaById = loadCoaMap(rows);
+    Map<Long, String> otorUsernameByRequestId = loadOtorUsernames(rows);
 
     List<LaporanBddListItemResponse> items = new ArrayList<>();
     for (LaporanBddListRow row : rows) {
@@ -98,7 +109,7 @@ public class LaporanBddService {
       if (statusFilter != null && !statusFilter.equals(asOf.statusAsOf())) {
         continue;
       }
-      items.add(toListItem(row, asOf, coaById));
+      items.add(toListItem(row, asOf, coaById, otorUsernameByRequestId));
     }
 
     return new LaporanBddListResponse(tanggalSistem, posisiEfektif, items);
@@ -180,12 +191,57 @@ public class LaporanBddService {
         jadwal);
   }
 
+  private Map<Long, String> loadOtorUsernames(List<LaporanBddListRow> rows) {
+    Set<Long> requestIds = new HashSet<>();
+    for (LaporanBddListRow row : rows) {
+      if (row.otorisasiRequestId() != null) {
+        requestIds.add(row.otorisasiRequestId());
+      }
+    }
+    if (requestIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, Long> otorUserIdByRequest =
+        authorizedByResolver.resolveAuthorizedByUserIds(requestIds);
+    if (otorUserIdByRequest.isEmpty()) {
+      return Map.of();
+    }
+    Set<Long> userIds = new HashSet<>(otorUserIdByRequest.values());
+    Map<Long, String> usernameById = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(userIds)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        usernameById.put(u.getId(), u.getUsername().trim());
+      }
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (Map.Entry<Long, Long> e : otorUserIdByRequest.entrySet()) {
+      String username = usernameById.get(e.getValue());
+      out.put(
+          e.getKey(),
+          username == null || username.isBlank()
+              ? JurnalAttributionHelper.OTOR_NONE
+              : username);
+    }
+    return out;
+  }
+
   private LaporanBddListItemResponse toListItem(
-      LaporanBddListRow row, AsOfProgress asOf, Map<Long, ChartOfAccount> coaById) {
+      LaporanBddListRow row,
+      AsOfProgress asOf,
+      Map<Long, ChartOfAccount> coaById,
+      Map<Long, String> otorUsernameByRequestId) {
     CoaSnapshot p1d = coaSnapshot(row.coaPair1DebetId(), coaById);
     CoaSnapshot p1k = coaSnapshot(row.coaPair1KreditId(), coaById);
     CoaSnapshot p2d = coaSnapshot(row.coaPair2DebetId(), coaById);
     CoaSnapshot p2k = coaSnapshot(row.coaPair2KreditId(), coaById);
+
+    String otorUsername = JurnalAttributionHelper.OTOR_NONE;
+    if (row.userId() != null && row.otorisasiRequestId() != null) {
+      String resolved = otorUsernameByRequestId.get(row.otorisasiRequestId());
+      if (resolved != null && !resolved.isBlank()) {
+        otorUsername = resolved;
+      }
+    }
 
     return new LaporanBddListItemResponse(
         row.id(),
@@ -218,7 +274,8 @@ public class LaporanBddService {
         asOf.susutAkhir(),
         row.userId(),
         row.userUsername(),
-        row.userNama());
+        row.userNama(),
+        otorUsername);
   }
 
   private Map<Long, List<TransaksiBddAmorLine>> loadAmorLines(List<LaporanBddListRow> rows) {

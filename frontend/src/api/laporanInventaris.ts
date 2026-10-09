@@ -43,6 +43,8 @@ export type LaporanInventarisListItem = {
   userId: number | null
   userUsername: string | null
   userNama: string | null
+  /** Username otor, atau `-`. */
+  otorUsername: string | null
 }
 
 export type LaporanInventarisListResponse = {

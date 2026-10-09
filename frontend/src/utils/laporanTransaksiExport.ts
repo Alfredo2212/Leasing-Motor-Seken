@@ -134,11 +134,16 @@ const CONSOLE_HEADERS = [
   'Waktu',
   'No. Transaksi',
   'User',
+  'Otor',
   'Menu/Jenis',
   'Keterangan User',
   'Nominal',
   'Status',
 ] as const
+
+function otorDisplay(row: LaporanTransaksiListItem): string {
+  return row.otorUsername?.trim() || '-'
+}
 
 function filterLines(meta: TransaksiConsoleExportMeta): string[] {
   const lines = [
@@ -163,6 +168,7 @@ function consoleBodyRow(r: LaporanTransaksiListItem, index: number): (string | n
     waktu === '—' ? '' : waktu,
     r.kodeTransaksi ?? '',
     user === '—' ? '' : user,
+    otorDisplay(r),
     jenis === '—' ? '' : jenis,
     r.keterangan ?? '',
     formatRpPlain(r.nominal),
@@ -176,6 +182,7 @@ function consolePdfRow(r: LaporanTransaksiListItem, index: number): string[] {
     formatDateTime(r.waktu),
     r.kodeTransaksi ?? '—',
     userDisplay(r),
+    otorDisplay(r),
     jenisLabel(r.txnCode, r.jenisLabel),
     r.keterangan?.trim() || '—',
     formatRp(r.nominal),

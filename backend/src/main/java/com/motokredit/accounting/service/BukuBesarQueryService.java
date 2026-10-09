@@ -6,6 +6,8 @@ import com.motokredit.accounting.domain.JournalLine;
 import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.web.dto.BukuBesarItemDto;
 import com.motokredit.accounting.web.dto.BukuBesarResponse;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.master.coa.domain.ChartOfAccount;
@@ -51,6 +53,7 @@ public class BukuBesarQueryService {
   private final JournalLineRepository lineRepository;
   private final ChartOfAccountRepository coaRepository;
   private final SystemDateService systemDateService;
+  private final UserAccountRepository userAccountRepository;
   private final TransaksiDepositRepository transaksiDepositRepository;
   private final TransaksiWithdrawalRepository transaksiWithdrawalRepository;
   private final TransaksiTransferRepository transaksiTransferRepository;
@@ -64,6 +67,7 @@ public class BukuBesarQueryService {
       JournalLineRepository lineRepository,
       ChartOfAccountRepository coaRepository,
       SystemDateService systemDateService,
+      UserAccountRepository userAccountRepository,
       TransaksiDepositRepository transaksiDepositRepository,
       TransaksiWithdrawalRepository transaksiWithdrawalRepository,
       TransaksiTransferRepository transaksiTransferRepository,
@@ -75,6 +79,7 @@ public class BukuBesarQueryService {
     this.lineRepository = lineRepository;
     this.coaRepository = coaRepository;
     this.systemDateService = systemDateService;
+    this.userAccountRepository = userAccountRepository;
     this.transaksiDepositRepository = transaksiDepositRepository;
     this.transaksiWithdrawalRepository = transaksiWithdrawalRepository;
     this.transaksiTransferRepository = transaksiTransferRepository;
@@ -113,11 +118,16 @@ public class BukuBesarQueryService {
       entries.add((JournalEntry) row[1]);
     }
     Map<SourceKey, String> kodeBySource = loadKodeBySource(entries);
+    Map<Long, String> usernameById = loadUsernames(entries);
 
     List<BukuBesarItemDto> items = new ArrayList<>(rows.size() + 1);
     items.add(
         new BukuBesarItemDto(
             BukuBesarItemDto.JENIS_SALDO_AWAL,
+            null,
+            null,
+            null,
+            null,
             null,
             null,
             null,
@@ -152,6 +162,8 @@ public class BukuBesarQueryService {
       String noBukti =
           TransaksiNoBuktiHelper.resolveNoBukti(
               resolvedKode, entry.getEventType(), entry.getCreatedAt());
+      Long createdByUserId = entry.getCreatedByUserId();
+      Long authorizedByUserId = entry.getAuthorizedByUserId();
 
       items.add(
           new BukuBesarItemDto(
@@ -160,6 +172,11 @@ public class BukuBesarQueryService {
               entry.getBusinessDate(),
               entry.getCreatedAt(),
               noBukti,
+              createdByUserId,
+              JurnalAttributionHelper.createdByUsername(createdByUserId, usernameById),
+              authorizedByUserId,
+              JurnalAttributionHelper.authorizedByUsername(
+                  createdByUserId, authorizedByUserId, usernameById),
               firstNonBlank(line.getKeteranganSistem(), entry.getKeterangan()),
               firstNonBlank(line.getKeteranganUser(), entry.getKeteranganUser()),
               debet,
@@ -313,6 +330,28 @@ public class BukuBesarQueryService {
       return;
     }
     out.put(new SourceKey(sourceType, id), kode.trim());
+  }
+
+  private Map<Long, String> loadUsernames(List<JournalEntry> entries) {
+    Set<Long> userIds = new HashSet<>();
+    for (JournalEntry e : entries) {
+      if (e.getCreatedByUserId() != null) {
+        userIds.add(e.getCreatedByUserId());
+      }
+      if (e.getAuthorizedByUserId() != null) {
+        userIds.add(e.getAuthorizedByUserId());
+      }
+    }
+    if (userIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(userIds)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        out.put(u.getId(), u.getUsername().trim());
+      }
+    }
+    return out;
   }
 
   private static String firstNonBlank(String primary, String fallback) {

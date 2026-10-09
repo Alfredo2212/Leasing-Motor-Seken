@@ -127,6 +127,12 @@ export type BukuBesarItem = {
   createdAt: string | null
   /** No. Transaksi tampilan (kodeTransaksi atau fallback slug). Label UI: No. Transaksi. */
   noBukti: string | null
+  createdByUserId: number | null
+  /** Username pengolah, atau `SISTEM`. */
+  createdByUsername: string | null
+  authorizedByUserId: number | null
+  /** Username otor, atau `-`. */
+  authorizedByUsername: string | null
   keteranganSistem: string | null
   keteranganUser: string | null
   debet: number | null

@@ -225,8 +225,25 @@ export function GlPage() {
           r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || '—'),
       },
       {
+        title: 'User',
+        dataIndex: 'createdByUsername',
+        width: 110,
+        ellipsis: { showTitle: false },
+        render: (v: string | null, r) =>
+          r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || 'SISTEM'),
+      },
+      {
+        title: 'Otor',
+        dataIndex: 'authorizedByUsername',
+        width: 110,
+        ellipsis: { showTitle: false },
+        render: (v: string | null, r) =>
+          r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v?.trim() || '-'),
+      },
+      {
         title: 'Keterangan Sistem',
         dataIndex: 'keteranganSistem',
+        width: 240,
         ellipsis: { showTitle: false },
         render: (v: string | null, r) =>
           renderClampedText(
@@ -236,6 +253,7 @@ export function GlPage() {
       {
         title: 'Keterangan User',
         dataIndex: 'keteranganUser',
+        width: 220,
         ellipsis: { showTitle: false },
         render: (v: string | null, r) =>
           r.jenisBaris === 'SALDO_AWAL' ? '—' : renderClampedText(v),
@@ -370,6 +388,7 @@ export function GlPage() {
           dataSource={rows}
           size="small"
           pagination={false}
+          scroll={{ x: 1520 }}
           columns={columns}
           locale={{
             emptyText: data
@@ -384,22 +403,22 @@ export function GlPage() {
                   <Table.Summary.Cell index={0} colSpan={3}>
                     <Text strong>Saldo Akhir</Text>
                   </Table.Summary.Cell>
-                  <Table.Summary.Cell index={3} colSpan={2} />
-                  <Table.Summary.Cell index={5} align="right">
+                  <Table.Summary.Cell index={3} colSpan={4} />
+                  <Table.Summary.Cell index={7} align="right">
                     <span
                       className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}
                     >
                       <Text strong>{formatRp(data.totalDebet)}</Text>
                     </span>
                   </Table.Summary.Cell>
-                  <Table.Summary.Cell index={6} align="right">
+                  <Table.Summary.Cell index={8} align="right">
                     <span
                       className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}
                     >
                       <Text strong>{formatRp(data.totalKredit)}</Text>
                     </span>
                   </Table.Summary.Cell>
-                  <Table.Summary.Cell index={7} align="right">
+                  <Table.Summary.Cell index={9} align="right">
                     <span className={journalDenseStyles.amountCell}>
                       <Text strong>{formatRp(data.saldoAkhir)}</Text>
                     </span>

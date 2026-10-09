@@ -96,7 +96,12 @@ const HEADERS = [
   'Akumulasi',
   'Sisa Nilai',
   'User',
+  'Otor',
 ] as const
+
+function otorDisplay(row: LaporanBddListItem): string {
+  return row.otorUsername?.trim() || '-'
+}
 
 function filterLines(meta: BddExportMeta): string[] {
   const lines = [
@@ -144,6 +149,7 @@ function excelBodyRow(r: LaporanBddListItem, index: number): (string | number)[]
     formatRpPlain(r.sudahDiamor),
     formatRpPlain(r.sisa),
     user === '—' ? '' : user,
+    otorDisplay(r),
   ]
 }
 
@@ -169,6 +175,7 @@ function pdfBodyRow(r: LaporanBddListItem, index: number): string[] {
     formatRp(r.sudahDiamor),
     formatRp(r.sisa),
     userDisplay(r),
+    otorDisplay(r),
   ]
 }
 

@@ -306,6 +306,12 @@ export function LaporanTransaksiPage() {
       render: (_, row) => userDisplay(row),
     },
     {
+      title: 'Otor',
+      width: 110,
+      ellipsis: true,
+      render: (_, row) => row.otorUsername?.trim() || '-',
+    },
+    {
       title: 'Menu/Jenis',
       width: 200,
       render: (_, row) => (
@@ -458,7 +464,7 @@ export function LaporanTransaksiPage() {
           loading={busy}
           columns={columns}
           dataSource={rows}
-          scroll={{ x: 1290 }}
+          scroll={{ x: 1400 }}
           size="middle"
           onRow={(row) => ({
             onClick: () => goDetail(row.kodeTransaksi),

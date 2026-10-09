@@ -34,7 +34,8 @@ public interface LaporanBddRepository extends JpaRepository<TransaksiBdd, Long> 
         t.coaPair2KreditId,
         t.userTransaksiId,
         u.username,
-        u.fullName
+        u.fullName,
+        t.otorisasiRequestId
       )
       FROM TransaksiBdd t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId

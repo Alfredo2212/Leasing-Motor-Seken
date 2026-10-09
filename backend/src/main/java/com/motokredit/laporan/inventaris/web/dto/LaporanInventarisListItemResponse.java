@@ -43,4 +43,6 @@ public record LaporanInventarisListItemResponse(
     BigDecimal susutAkhir,
     Long userId,
     String userUsername,
-    String userNama) {}
+    String userNama,
+    /** Username otor (snapshot SETUJU), atau {@code -}. */
+    String otorUsername) {}

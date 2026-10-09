@@ -22,6 +22,7 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
+import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
@@ -101,6 +102,7 @@ public class LaporanTransaksiService {
   private final UserAccountRepository userAccountRepository;
   private final LoanContractRepository loanContractRepository;
   private final DebiturRepository debiturRepository;
+  private final OtorisasiAuthorizedByResolver authorizedByResolver;
 
   public LaporanTransaksiService(
       LaporanTransaksiRepository repository,
@@ -119,7 +121,8 @@ public class LaporanTransaksiService {
       ChartOfAccountRepository coaRepository,
       UserAccountRepository userAccountRepository,
       LoanContractRepository loanContractRepository,
-      DebiturRepository debiturRepository) {
+      DebiturRepository debiturRepository,
+      OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.repository = repository;
     this.systemDateService = systemDateService;
     this.depositRepository = depositRepository;
@@ -137,6 +140,7 @@ public class LaporanTransaksiService {
     this.userAccountRepository = userAccountRepository;
     this.loanContractRepository = loanContractRepository;
     this.debiturRepository = debiturRepository;
+    this.authorizedByResolver = authorizedByResolver;
   }
 
   /**
@@ -185,9 +189,11 @@ public class LaporanTransaksiService {
       rows.addAll(repository.findReversals(rangeFrom, rangeTo, userId, txn, qBlank, like));
     }
 
+    Map<Long, String> otorUsernameByRequestId = loadOtorUsernames(rows);
+
     List<LaporanTransaksiListItemResponse> items =
         rows.stream()
-            .map(this::toItem)
+            .map(row -> toItem(row, otorUsernameByRequestId))
             .sorted(
                 Comparator.comparing(
                         LaporanTransaksiListItemResponse::waktu,
@@ -691,7 +697,49 @@ public class LaporanTransaksiService {
     return new CoaSnapshot(coaId, c.getKode(), c.getNama());
   }
 
-  private LaporanTransaksiListItemResponse toItem(LaporanTransaksiListRow row) {
+  private Map<Long, String> loadOtorUsernames(List<LaporanTransaksiListRow> rows) {
+    Set<Long> requestIds = new HashSet<>();
+    for (LaporanTransaksiListRow row : rows) {
+      if (row.otorisasiRequestId() != null) {
+        requestIds.add(row.otorisasiRequestId());
+      }
+    }
+    if (requestIds.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, Long> otorUserIdByRequest =
+        authorizedByResolver.resolveAuthorizedByUserIds(requestIds);
+    if (otorUserIdByRequest.isEmpty()) {
+      return Map.of();
+    }
+    Set<Long> userIds = new HashSet<>(otorUserIdByRequest.values());
+    Map<Long, String> usernameById = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(userIds)) {
+      if (u.getId() != null && u.getUsername() != null && !u.getUsername().isBlank()) {
+        usernameById.put(u.getId(), u.getUsername().trim());
+      }
+    }
+    Map<Long, String> out = new HashMap<>();
+    for (Map.Entry<Long, Long> e : otorUserIdByRequest.entrySet()) {
+      String username = usernameById.get(e.getValue());
+      out.put(
+          e.getKey(),
+          username == null || username.isBlank()
+              ? JurnalAttributionHelper.OTOR_NONE
+              : username);
+    }
+    return out;
+  }
+
+  private LaporanTransaksiListItemResponse toItem(
+      LaporanTransaksiListRow row, Map<Long, String> otorUsernameByRequestId) {
+    String otorUsername = JurnalAttributionHelper.OTOR_NONE;
+    if (row.userId() != null && row.otorisasiRequestId() != null) {
+      String resolved = otorUsernameByRequestId.get(row.otorisasiRequestId());
+      if (resolved != null && !resolved.isBlank()) {
+        otorUsername = resolved;
+      }
+    }
     return new LaporanTransaksiListItemResponse(
         row.kodeTransaksi(),
         row.waktu(),
@@ -699,6 +747,7 @@ public class LaporanTransaksiService {
         row.userId(),
         row.userUsername(),
         row.userNama(),
+        otorUsername,
         row.txnCode(),
         TransaksiTxnCodes.labelOf(row.txnCode()),
         row.keterangan(),

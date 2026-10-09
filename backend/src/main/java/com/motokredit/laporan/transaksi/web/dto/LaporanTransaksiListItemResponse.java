@@ -9,6 +9,8 @@ import java.time.LocalDate;
  *
  * <p>Status hanya {@code POSTED} atau {@code REVERSED}. {@code cif}/{@code namaNasabah}/{@code
  * norek} opsional (untuk pencarian q; null bila transaksi tanpa rekening).
+ *
+ * <p>{@code otorUsername} = username otor (snapshot SETUJU), atau {@code -} jika tanpa otor.
  */
 public record LaporanTransaksiListItemResponse(
     String kodeTransaksi,
@@ -17,6 +19,7 @@ public record LaporanTransaksiListItemResponse(
     Long userId,
     String userUsername,
     String userNama,
+    String otorUsername,
     String txnCode,
     String jenisLabel,
     String keterangan,

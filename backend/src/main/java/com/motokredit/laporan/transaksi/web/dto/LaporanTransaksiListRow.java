@@ -6,7 +6,7 @@ import java.time.LocalDate;
 
 /**
  * Proyeksi JPQL internal (tanpa {@code jenisLabel}); service mengisi label dari {@code
- * TransaksiTxnCodes}.
+ * TransaksiTxnCodes} dan username otor dari snapshot SETUJU.
  */
 public record LaporanTransaksiListRow(
     String kodeTransaksi,
@@ -21,4 +21,5 @@ public record LaporanTransaksiListRow(
     String status,
     String cif,
     String namaNasabah,
-    String norek) {}
+    String norek,
+    Long otorisasiRequestId) {}

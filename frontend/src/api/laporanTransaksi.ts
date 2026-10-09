@@ -47,6 +47,8 @@ export type LaporanTransaksiListItem = {
   userId: number | null
   userUsername: string | null
   userNama: string | null
+  /** Username otor, atau `-`. */
+  otorUsername: string | null
   txnCode: string
   jenisLabel: string
   keterangan: string | null
