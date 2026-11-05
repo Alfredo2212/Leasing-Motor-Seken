@@ -11,7 +11,6 @@ import {
 import {
   Alert,
   Button,
-  Checkbox,
   Col,
   DatePicker,
   Form,
@@ -69,9 +68,6 @@ type FormValues = {
   tanggalMulai?: dayjs.Dayjs | null
   keterangan?: string
   biaya?: BiayaFormRow[]
-  checkNasabah?: boolean
-  checkPlafon?: boolean
-  checkDokumen?: boolean
 }
 
 const TUJUAN_OPTIONS = [
@@ -140,9 +136,6 @@ export function KreditPage() {
   const watchedDp = Form.useWatch('uangMuka', form)
   const watchedDebtor = Form.useWatch('debtorId', form)
   const watchedTanggalMulai = Form.useWatch('tanggalMulai', form)
-  const checkNasabah = Form.useWatch('checkNasabah', form)
-  const checkPlafon = Form.useWatch('checkPlafon', form)
-  const checkDokumen = Form.useWatch('checkDokumen', form)
 
   const selectedProduk = useMemo(
     () => produk.find((p) => p.id === watchedProductId) ?? null,
@@ -165,9 +158,7 @@ export function KreditPage() {
     return Math.max(0, watchedHarga - dp)
   }, [watchedHarga, watchedDp])
 
-  const checklistOk = Boolean(checkNasabah && checkPlafon && checkDokumen)
-  const canDrop =
-    watchedDebtor != null && watchedTanggalMulai != null && checklistOk
+  const canDrop = watchedDebtor != null && watchedTanggalMulai != null
 
   const filteredRows = useMemo(() => {
     const q = listQ.trim().toLowerCase()
@@ -241,9 +232,6 @@ export function KreditPage() {
     form.setFieldsValue({
       biaya: [{ jenisBiayaId: null, nominal: null }],
       tanggalPengajuan: dayjs(),
-      checkNasabah: false,
-      checkPlafon: false,
-      checkDokumen: false,
     })
     setDebtorOptions([])
     setMode('create')
@@ -320,9 +308,6 @@ export function KreditPage() {
               nominal: b.nominal,
             }))
           : [{ jenisBiayaId: null, nominal: null }],
-      checkNasabah: false,
-      checkPlafon: false,
-      checkDokumen: false,
     })
   }
 
@@ -447,7 +432,7 @@ export function KreditPage() {
   const onSimpanKeDropping = () => {
     if (!canDrop) {
       message.warning(
-        'Lengkapi nasabah, tanggal mulai/JT pertama, dan checklist sebelum ke Dropping.',
+        'Lengkapi nasabah dan tanggal mulai/JT pertama sebelum ke Dropping.',
       )
       return
     }
@@ -880,7 +865,7 @@ export function KreditPage() {
             </div>
 
             <div className={styles.panel}>
-              <h3 className={styles.cardTitle}>Catatan & Checklist</h3>
+              <h3 className={styles.cardTitle}>Catatan</h3>
               <Row gutter={16}>
                 <Col xs={24} lg={14}>
                   <Form.Item name="keterangan" label="Keterangan / Catatan">
@@ -888,18 +873,10 @@ export function KreditPage() {
                   </Form.Item>
                 </Col>
                 <Col xs={24} lg={10}>
-                  <p className={styles.muted}>
-                    Checklist operasional (UX gate menuju Dropping; tidak disimpan ke server).
-                  </p>
-                  <Form.Item name="checkNasabah" valuePropName="checked" style={{ marginBottom: 8 }}>
-                    <Checkbox>Data nasabah sudah lengkap</Checkbox>
-                  </Form.Item>
-                  <Form.Item name="checkPlafon" valuePropName="checked" style={{ marginBottom: 8 }}>
-                    <Checkbox>Plafon dan jangka waktu sesuai putusan</Checkbox>
-                  </Form.Item>
-                  <Form.Item name="checkDokumen" valuePropName="checked" style={{ marginBottom: 0 }}>
-                    <Checkbox>Dokumen pendukung tersedia</Checkbox>
-                  </Form.Item>
+                  <div className={styles.readonlyBox}>
+                    <div>Data nasabah sudah lengkap</div>
+                    <div style={{ marginTop: 8 }}>Plafon dan jangka waktu sesuai putusan</div>
+                  </div>
                 </Col>
               </Row>
             </div>
@@ -926,7 +903,7 @@ export function KreditPage() {
                   title={
                     canDrop
                       ? 'Simpan lalu buka menu Dropping'
-                      : 'Lengkapi nasabah, tanggal mulai/JT pertama, dan checklist'
+                      : 'Lengkapi nasabah dan tanggal mulai/JT pertama'
                   }
                 >
                   Simpan & ke Dropping
