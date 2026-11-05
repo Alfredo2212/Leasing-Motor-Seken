@@ -64,15 +64,20 @@ public class LicenseService {
   }
 
   /**
-   * Terima token, lalu buka kunci permanen. Sudah UNLOCKED tetap sukses tanpa mengubah baris.
-   * Nonce yang sama saat masih terkunci ditolak.
+   * Terima token versi 2 untuk kode mesin PC ini, lalu buka kunci. Sudah terbuka untuk kode yang
+   * sama tetap sukses tanpa mengubah baris. Buka kunci PC lain tidak dihitung. Nonce yang sama
+   * saat PC ini masih terkunci ditolak.
    */
   @Transactional
   public LicenseStatusResponse unlock(String token) {
     String raw = token == null ? "" : token.trim();
     LicenseTokenClaims claims = verify(raw);
+    String localCode = requestCode.canonical();
+    if (!localCode.equals(claims.mid())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi tidak untuk komputer ini.");
+    }
     LicenseState state = requireRow();
-    if (state.getUnlockedAt() != null) {
+    if (state.getUnlockedAt() != null && localCode.equals(state.getBoundMachineCode())) {
       return toStatus(state);
     }
     if (claims.nonce().equals(state.getRedeemedNonce())) {
@@ -80,6 +85,7 @@ public class LicenseService {
     }
     state.setUnlockedAt(Instant.now());
     state.setRedeemedNonce(claims.nonce());
+    state.setBoundMachineCode(localCode);
     repository.save(state);
     return toStatus(state);
   }
@@ -97,6 +103,10 @@ public class LicenseService {
   }
 
   private LicensePhase phase(LicenseState state) {
+    String bound = state.getBoundMachineCode();
+    if (bound != null && !bound.equals(requestCode.canonical())) {
+      return LicensePhase.LOCKED;
+    }
     if (state.getUnlockedAt() != null) {
       return LicensePhase.UNLOCKED;
     }

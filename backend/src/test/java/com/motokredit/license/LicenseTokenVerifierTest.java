@@ -23,6 +23,8 @@ class LicenseTokenVerifierTest {
   private static final String NONCE = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg";
   private static final Instant NOT_BEFORE = Instant.parse("2026-11-05T01:00:00Z");
   private static final Instant EXPIRES = NOT_BEFORE.plus(Duration.ofHours(1));
+  private static final LicenseRequestCode MACHINE = new LicenseRequestCode("verifier-machine");
+  private static final String MID = MACHINE.canonical();
 
   private static KeyPair keys;
 
@@ -35,13 +37,14 @@ class LicenseTokenVerifierTest {
 
   @Test
   void acceptsValidTokenIncludingWindowEdges() throws Exception {
-    String token = sign(NOT_BEFORE, EXPIRES, 1, NONCE);
+    String token = sign(NOT_BEFORE, EXPIRES, 2, NONCE);
 
     LicenseTokenClaims atStart = verifyAt(token, NOT_BEFORE);
-    assertEquals(1, atStart.version());
+    assertEquals(2, atStart.version());
     assertEquals(NOT_BEFORE, atStart.notBefore());
     assertEquals(EXPIRES, atStart.expiresAt());
     assertEquals(NONCE, atStart.nonce());
+    assertEquals(MID, atStart.mid());
 
     assertEquals(NONCE, verifyAt(token, NOT_BEFORE.plus(Duration.ofMinutes(30))).nonce());
     assertEquals(NONCE, verifyAt(token, EXPIRES).nonce());
@@ -49,19 +52,19 @@ class LicenseTokenVerifierTest {
 
   @Test
   void rejectsExpiredToken() throws Exception {
-    String token = sign(NOT_BEFORE, EXPIRES, 1, NONCE);
+    String token = sign(NOT_BEFORE, EXPIRES, 2, NONCE);
     assertThrows(LicenseTokenException.class, () -> verifyAt(token, EXPIRES.plusSeconds(1)));
   }
 
   @Test
   void rejectsNotYetValidToken() throws Exception {
-    String token = sign(NOT_BEFORE, EXPIRES, 1, NONCE);
+    String token = sign(NOT_BEFORE, EXPIRES, 2, NONCE);
     assertThrows(LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.minusSeconds(1)));
   }
 
   @Test
   void rejectsFlippedSignatureBit() throws Exception {
-    String token = sign(NOT_BEFORE, EXPIRES, 1, NONCE);
+    String token = sign(NOT_BEFORE, EXPIRES, 2, NONCE);
     int dot = token.indexOf('.');
     byte[] signature = Base64.getUrlDecoder().decode(token.substring(dot + 1));
     signature[0] ^= 0x01;
@@ -73,27 +76,77 @@ class LicenseTokenVerifierTest {
 
   @Test
   void rejectsWindowThatIsNotExactlyOneHour() throws Exception {
-    String token = sign(NOT_BEFORE, EXPIRES.plusSeconds(1), 1, NONCE);
+    String token = sign(NOT_BEFORE, EXPIRES.plusSeconds(1), 2, NONCE);
     assertThrows(LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
   }
 
   @Test
   void rejectsBadNonceCharset() throws Exception {
-    String token = sign(NOT_BEFORE, EXPIRES, 1, "0123456789ABCDEFGHIJKLMNOPQRSTU!");
+    String token = sign(NOT_BEFORE, EXPIRES, 2, "0123456789ABCDEFGHIJKLMNOPQRSTU!");
     assertThrows(LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
   }
 
   @Test
   void rejectsWrongVersion() throws Exception {
-    String token = sign(NOT_BEFORE, EXPIRES, 2, NONCE);
+    String token = sign(NOT_BEFORE, EXPIRES, 1, NONCE);
+    LicenseTokenException ex =
+        assertThrows(
+            LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
+    assertEquals("Versi token lisensi tidak didukung.", ex.getMessage());
+  }
+
+  @Test
+  void rejectsMissingMachineCode() throws Exception {
+    String json =
+        "{\"v\":2,\"nbf\":\""
+            + formatJakarta(NOT_BEFORE)
+            + "\",\"exp\":\""
+            + formatJakarta(EXPIRES)
+            + "\",\"nonce\":\""
+            + NONCE
+            + "\"}";
+    String token = signPayload(json);
+    assertThrows(LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
+  }
+
+  @Test
+  void rejectsDashedMachineCode() throws Exception {
+    String token = sign(NOT_BEFORE, EXPIRES, 2, NONCE, MACHINE.display());
+    LicenseTokenException ex =
+        assertThrows(
+            LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
+    assertEquals("Kode mesin token lisensi tidak valid.", ex.getMessage());
+  }
+
+  @Test
+  void rejectsMachineCodeOutsideAlphabet() throws Exception {
+    String token = sign(NOT_BEFORE, EXPIRES, 2, NONCE, "0" + MID.substring(1));
+    assertThrows(LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
+  }
+
+  @Test
+  void rejectsExtraField() throws Exception {
+    String json =
+        "{\"v\":2,\"nbf\":\""
+            + formatJakarta(NOT_BEFORE)
+            + "\",\"exp\":\""
+            + formatJakarta(EXPIRES)
+            + "\",\"nonce\":\""
+            + NONCE
+            + "\",\"mid\":\""
+            + MID
+            + "\",\"kid\":\"no\"}";
+    String token = signPayload(json);
     assertThrows(LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
   }
 
   @Test
   void rejectsOffsetOutsideJakarta() throws Exception {
     String json =
-        "{\"v\":1,\"nbf\":\"2026-11-05T01:00:00Z\",\"exp\":\"2026-11-05T02:00:00Z\",\"nonce\":\""
+        "{\"v\":2,\"nbf\":\"2026-11-05T01:00:00Z\",\"exp\":\"2026-11-05T02:00:00Z\",\"nonce\":\""
             + NONCE
+            + "\",\"mid\":\""
+            + MID
             + "\"}";
     String token = signPayload(json);
     assertThrows(LicenseTokenException.class, () -> verifyAt(token, NOT_BEFORE.plusSeconds(1)));
@@ -110,7 +163,13 @@ class LicenseTokenVerifierTest {
     return new LicenseTokenVerifier(keys.getPublic(), clock).verify(token);
   }
 
-  private static String sign(Instant notBefore, Instant expiresAt, int version, String nonce) throws Exception {
+  private static String sign(Instant notBefore, Instant expiresAt, int version, String nonce)
+      throws Exception {
+    return sign(notBefore, expiresAt, version, nonce, MID);
+  }
+
+  private static String sign(
+      Instant notBefore, Instant expiresAt, int version, String nonce, String mid) throws Exception {
     String json =
         "{\"v\":"
             + version
@@ -120,6 +179,8 @@ class LicenseTokenVerifierTest {
             + formatJakarta(expiresAt)
             + "\",\"nonce\":\""
             + nonce
+            + "\",\"mid\":\""
+            + mid
             + "\"}";
     return signPayload(json);
   }

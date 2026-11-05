@@ -60,6 +60,19 @@ public final class LicenseRequestCode {
     return display;
   }
 
+  /** True when {@code value} is the 25-character canonical code, with no dashes. */
+  public static boolean isCanonical(String value) {
+    if (value == null || value.length() != CANONICAL_LENGTH) {
+      return false;
+    }
+    for (int i = 0; i < CANONICAL_LENGTH; i++) {
+      if (ALPHABET.indexOf(value.charAt(i)) < 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   /**
    * Rahasia yang sudah di-trim. Nilai lingkungan yang berisi teks menang atas berkas. Nilai kosong
    * membuat berkas bila belum ada, lalu memakai isinya pada pemanggilan berikutnya.

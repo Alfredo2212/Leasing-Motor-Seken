@@ -28,6 +28,9 @@ public class LicenseState {
   @Column(name = "redeemed_nonce", length = 256)
   private String redeemedNonce;
 
+  @Column(name = "bound_machine_code", length = 25)
+  private String boundMachineCode;
+
   public Short getId() {
     return id;
   }
@@ -62,5 +65,13 @@ public class LicenseState {
 
   public void setRedeemedNonce(String redeemedNonce) {
     this.redeemedNonce = redeemedNonce;
+  }
+
+  public String getBoundMachineCode() {
+    return boundMachineCode;
+  }
+
+  public void setBoundMachineCode(String boundMachineCode) {
+    this.boundMachineCode = boundMachineCode;
   }
 }

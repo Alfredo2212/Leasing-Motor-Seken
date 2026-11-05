@@ -26,7 +26,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Verifikasi token lisensi offline (RSA-2048, SHA256withRSA).
+ * Verifikasi token lisensi offline (RSA-2048, SHA256withRSA), payload versi 2.
+ * Field persis: {@code v}, {@code nbf}, {@code exp}, {@code nonce}, {@code mid}.
  * Jendela {@code nbf}/{@code exp} memakai jam dinding server (Asia/Jakarta), bukan tanggal bisnis.
  */
 @Component
@@ -35,10 +36,10 @@ public final class LicenseTokenVerifier {
   static final ZoneId JAKARTA = ZoneId.of("Asia/Jakarta");
   static final ZoneOffset JAKARTA_OFFSET = ZoneOffset.ofHours(7);
   static final Duration WINDOW = Duration.ofHours(1);
-  private static final int VERSION = 1;
+  private static final int VERSION = 2;
   private static final int MAX_TOKEN_LENGTH = 8192;
   private static final Pattern NONCE = Pattern.compile("^[A-Za-z0-9_-]{32,256}$");
-  private static final Set<String> FIELDS = Set.of("v", "nbf", "exp", "nonce");
+  private static final Set<String> FIELDS = Set.of("v", "nbf", "exp", "nonce", "mid");
   private static final String BEGIN = "-----BEGIN PUBLIC KEY-----";
   private static final String END = "-----END PUBLIC KEY-----";
   private static final ObjectMapper JSON =
@@ -83,6 +84,7 @@ public final class LicenseTokenVerifier {
     JsonNode node = readPayload(payload);
     int version = requireVersion(node);
     String nonce = requireNonce(node);
+    String mid = requireMachineCode(node);
     OffsetDateTime notBefore = requireJakartaTime(node.get("nbf"));
     OffsetDateTime expiresAt = requireJakartaTime(node.get("exp"));
     if (!expiresAt.toInstant().equals(notBefore.toInstant().plus(WINDOW))) {
@@ -96,7 +98,7 @@ public final class LicenseTokenVerifier {
     if (now.isAfter(expiresAt.toInstant())) {
       throw new LicenseTokenException("Token lisensi sudah kedaluwarsa.");
     }
-    return new LicenseTokenClaims(version, notBefore.toInstant(), expiresAt.toInstant(), nonce);
+    return new LicenseTokenClaims(version, notBefore.toInstant(), expiresAt.toInstant(), nonce, mid);
   }
 
   PublicKey rsaPublicKey() {
@@ -156,6 +158,14 @@ public final class LicenseTokenVerifier {
       throw new LicenseTokenException("Nonce token lisensi tidak valid.");
     }
     return nonce.textValue();
+  }
+
+  private static String requireMachineCode(JsonNode node) {
+    JsonNode mid = node.get("mid");
+    if (mid == null || !mid.isTextual() || !LicenseRequestCode.isCanonical(mid.textValue())) {
+      throw new LicenseTokenException("Kode mesin token lisensi tidak valid.");
+    }
+    return mid.textValue();
   }
 
   private static OffsetDateTime requireJakartaTime(JsonNode node) {
