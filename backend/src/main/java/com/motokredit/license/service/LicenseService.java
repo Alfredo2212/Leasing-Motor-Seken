@@ -3,6 +3,7 @@ package com.motokredit.license.service;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.license.LicensePhase;
+import com.motokredit.license.LicenseRequestCode;
 import com.motokredit.license.LicenseTokenClaims;
 import com.motokredit.license.LicenseTokenException;
 import com.motokredit.license.LicenseTokenVerifier;
@@ -25,14 +26,17 @@ public class LicenseService {
   private final LicenseStateRepository repository;
   private final SystemDateService systemDateService;
   private final LicenseTokenVerifier verifier;
+  private final LicenseRequestCode requestCode;
 
   public LicenseService(
       LicenseStateRepository repository,
       SystemDateService systemDateService,
-      LicenseTokenVerifier verifier) {
+      LicenseTokenVerifier verifier,
+      LicenseRequestCode requestCode) {
     this.repository = repository;
     this.systemDateService = systemDateService;
     this.verifier = verifier;
+    this.requestCode = requestCode;
   }
 
   @Transactional(readOnly = true)
@@ -89,7 +93,7 @@ public class LicenseService {
   }
 
   private LicenseStatusResponse toStatus(LicenseState state) {
-    return LicenseStatusResponse.of(phase(state));
+    return LicenseStatusResponse.of(phase(state), requestCode.display());
   }
 
   private LicensePhase phase(LicenseState state) {

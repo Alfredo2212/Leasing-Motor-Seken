@@ -61,6 +61,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class LicenseLockMvcTest {
 
   private static final String LOCKED_MESSAGE = LicenseLockedResponse.MESSAGE;
+  private static final String REQUEST_CODE = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE";
 
   @Mock private AuthenticationManager authenticationManager;
   @Mock private SecurityContextRepository securityContextRepository;
@@ -96,13 +97,13 @@ class LicenseLockMvcTest {
 
     lenient()
         .when(licenseService.status())
-        .thenAnswer(invocation -> LicenseStatusResponse.of(phase.get()));
+        .thenAnswer(invocation -> LicenseStatusResponse.of(phase.get(), REQUEST_CODE));
     lenient()
         .when(licenseService.unlock(anyString()))
         .thenAnswer(
             invocation -> {
               phase.set(LicensePhase.UNLOCKED);
-              return LicenseStatusResponse.of(LicensePhase.UNLOCKED);
+              return LicenseStatusResponse.of(LicensePhase.UNLOCKED, REQUEST_CODE);
             });
     lenient().when(userAccountRepository.findById(1L)).thenReturn(Optional.of(user));
     lenient().when(authenticationManager.authenticate(any())).thenReturn(authentication);
@@ -217,7 +218,8 @@ class LicenseLockMvcTest {
         .perform(get("/api/public/license/status").session(session).with(signedIn()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.state").value("LOCKED"))
-        .andExpect(jsonPath("$.loginBlocked").value(true));
+        .andExpect(jsonPath("$.loginBlocked").value(true))
+        .andExpect(jsonPath("$.requestCode").value(REQUEST_CODE));
     assertFalse(session.isInvalid());
 
     mockMvc

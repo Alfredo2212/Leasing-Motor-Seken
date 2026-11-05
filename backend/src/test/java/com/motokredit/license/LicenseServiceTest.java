@@ -41,6 +41,7 @@ class LicenseServiceTest {
   private static final String OTHER_NONCE = "SECONDNONCESECONDNONCESECONDNONCE12";
   private static final Instant NOT_BEFORE = Instant.parse("2026-11-05T01:00:00Z");
   private static final Instant EXPIRES = NOT_BEFORE.plus(Duration.ofHours(1));
+  private static final LicenseRequestCode REQUEST_CODE = new LicenseRequestCode("unit-test-machine");
 
   private static KeyPair keys;
 
@@ -74,7 +75,10 @@ class LicenseServiceTest {
     Clock clock = Clock.fixed(NOT_BEFORE.plus(Duration.ofMinutes(30)), LicenseTokenVerifier.JAKARTA);
     service =
         new LicenseService(
-            repository, new StubSystemDate(), new LicenseTokenVerifier(keys.getPublic(), clock));
+            repository,
+            new StubSystemDate(),
+            new LicenseTokenVerifier(keys.getPublic(), clock),
+            REQUEST_CODE);
   }
 
   @Test
@@ -83,6 +87,7 @@ class LicenseServiceTest {
     assertEquals(LicensePhase.PRE_TRIAL, before.state());
     assertEquals(false, before.trialDisplay());
     assertEquals(false, before.loginBlocked());
+    assertRequestCode(before);
 
     service.stampFirstLogin();
     Instant stampedAt = row.getFirstLoginAt();
@@ -104,6 +109,7 @@ class LicenseServiceTest {
     assertEquals(LicensePhase.LOCKED, locked.state());
     assertTrue(locked.trialDisplay());
     assertTrue(locked.loginBlocked());
+    assertRequestCode(locked);
   }
 
   @Test
@@ -135,6 +141,7 @@ class LicenseServiceTest {
     assertEquals(LicensePhase.UNLOCKED, unlocked.state());
     assertEquals(false, unlocked.trialDisplay());
     assertEquals(false, unlocked.loginBlocked());
+    assertRequestCode(unlocked);
     Instant unlockedAt = row.getUnlockedAt();
     assertNotNull(unlockedAt);
     assertEquals(NONCE, row.getRedeemedNonce());
@@ -183,6 +190,11 @@ class LicenseServiceTest {
     assertEquals(LicensePhase.TRIAL, status.state());
     assertTrue(status.trialDisplay());
     assertEquals(false, status.loginBlocked());
+    assertRequestCode(status);
+  }
+
+  private static void assertRequestCode(LicenseStatusResponse status) {
+    assertEquals(REQUEST_CODE.display(), status.requestCode());
   }
 
   private static String sign(String nonce) throws Exception {
