@@ -15,6 +15,7 @@ import { requiresPasswordChange } from '../auth/passwordGate'
 import { VENDOR_LEGAL_NAME } from '../branding/brandingDefaults'
 import { useBranding } from '../branding/BrandingContext'
 import { BrandLogo } from '../components/BrandLogo'
+import { LicenseRequestCode } from '../license/LicenseRequestCode'
 import { LICENSE_LOCKED_MESSAGE, LicenseLockedError } from '../license/licenseDisplay'
 import styles from './LoginPage.module.css'
 
@@ -71,6 +72,7 @@ export function LoginPage() {
     loginBackgroundUrl,
     emailIt,
     loginBlocked,
+    requestCode,
     refreshLicense,
     applyLicense,
   } = useBranding()
@@ -241,16 +243,13 @@ export function LoginPage() {
               ) : null}
 
               <Form<LicenseFormValues> layout="vertical" onFinish={onUnlock} requiredMark={false}>
+                <LicenseRequestCode code={requestCode} />
                 <Form.Item
                   label="Kode lisensi"
                   name="token"
                   rules={[{ required: true, message: 'Kode lisensi wajib diisi' }]}
                 >
-                  <Input.TextArea
-                    rows={4}
-                    placeholder="Tempel kode lisensi"
-                    autoComplete="off"
-                  />
+                  <Input placeholder="Tempel kode lisensi" autoComplete="off" />
                 </Form.Item>
                 <Form.Item style={{ marginBottom: 0 }}>
                   <Button

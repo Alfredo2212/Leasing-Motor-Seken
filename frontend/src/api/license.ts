@@ -6,6 +6,8 @@ export type LicenseStatus = {
   state: LicensePhase
   trialDisplay: boolean
   loginBlocked: boolean
+  /** Kode permintaan bertanda pisah, untuk disalin ke PC pemilik. */
+  requestCode: string
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {

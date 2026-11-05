@@ -33,6 +33,8 @@ type BrandingContextValue = {
   licenseState: LicensePhase | null
   /** True hanya saat server menolak login (LOCKED). */
   loginBlocked: boolean
+  /** Kode permintaan bertanda pisah, null bila status belum termuat. */
+  requestCode: string | null
   /** Muat ulang status lisensi tanpa mengubah branding. */
   refreshLicense: () => Promise<void>
   /** Terapkan status yang baru dikembalikan server (misalnya setelah unlock). */
@@ -130,6 +132,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   const displayName = resolveLicenseDisplayName(namaSistem, trialDisplay)
   const licenseState = license?.state ?? null
   const loginBlocked = license?.loginBlocked === true
+  const requestCode = license?.requestCode ?? null
   const tagline = resolveTagline(branding?.tagline)
   const colorPrimary = resolveColorPrimary(branding?.colorPrimary)
   const colorSidebar = resolveColorSidebar(branding?.colorSidebar)
@@ -153,6 +156,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       displayName,
       licenseState,
       loginBlocked,
+      requestCode,
       refreshLicense,
       applyLicense,
       tagline,
@@ -171,6 +175,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       displayName,
       licenseState,
       loginBlocked,
+      requestCode,
       refreshLicense,
       applyLicense,
       tagline,

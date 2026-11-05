@@ -1,0 +1,37 @@
+.field {
+  margin-bottom: 16px;
+}
+
+.label {
+  margin-bottom: 8px;
+  color: rgba(0, 0, 0, 0.88);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.code {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 4px 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  background: #fafafa;
+  color: rgba(0, 0, 0, 0.88);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  line-height: 22px;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.code:hover:not(:disabled) {
+  border-color: var(--mk-primary, #1677ff);
+  color: var(--mk-primary, #1677ff);
+}
+
+.code:disabled {
+  cursor: default;
+  color: rgba(0, 0, 0, 0.25);
+}

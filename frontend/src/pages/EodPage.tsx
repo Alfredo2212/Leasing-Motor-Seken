@@ -10,6 +10,7 @@ import {
 import { unlockLicense } from '../api/license'
 import { useBranding } from '../branding/BrandingContext'
 import { useBusinessDay } from '../businessDay/BusinessDayContext'
+import { LicenseRequestCode } from '../license/LicenseRequestCode'
 import { shouldPromptTrialLicense } from '../license/licenseDisplay'
 
 const { Title, Paragraph, Text } = Typography
@@ -49,7 +50,7 @@ function NeracaBlock({ neraca }: { neraca: NeracaCheck | null | undefined }) {
 export function EodPage() {
   const { message } = App.useApp()
   const { refresh: refreshDay } = useBusinessDay()
-  const { licenseState, refreshLicense, applyLicense } = useBranding()
+  const { licenseState, requestCode, refreshLicense, applyLicense } = useBranding()
   const [status, setStatus] = useState<EodStatus | null>(null)
   const [loading, setLoading] = useState(false)
   const [running, setRunning] = useState(false)
@@ -205,6 +206,12 @@ export function EodPage() {
 
       {!closed ? <NeracaBlock neraca={status?.neraca} /> : null}
 
+      {licenseState === 'TRIAL' ? (
+        <div style={{ maxWidth: 640 }}>
+          <LicenseRequestCode code={requestCode} />
+        </div>
+      ) : null}
+
       <Space wrap>
         {closed ? (
           <Button type="primary" loading={running} onClick={() => void handleRunSod()}>
@@ -255,6 +262,7 @@ export function EodPage() {
         <Paragraph style={{ marginBottom: 12 }}>
           Aplikasi sedang dalam mode trial. Masukkan kunci lisensi untuk membuka kunci.
         </Paragraph>
+        <LicenseRequestCode code={requestCode} />
         <Input
           value={licenseToken}
           onChange={(event) => setLicenseToken(event.target.value)}
