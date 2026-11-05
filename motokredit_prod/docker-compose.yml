@@ -37,6 +37,8 @@ services:
       FILE_STORAGE_PATH_AVATAR: /data/uploads/avatar
       FILE_STORAGE_PATH_COMPANY: /data/uploads/company
       FILE_STORAGE_PATH_AUDIT: /data/audit
+      # MachineGuid Windows dari .env. Bukan kode permintaan lisensi.
+      MOTOKREDIT_MACHINE_ID: ${MOTOKREDIT_MACHINE_ID:?set MOTOKREDIT_MACHINE_ID in .env}
     volumes:
       - motokredit_uploads:/data/uploads
       - motokredit_audit:/data/audit

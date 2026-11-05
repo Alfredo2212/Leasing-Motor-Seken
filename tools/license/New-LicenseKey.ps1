@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-  Buat token lisensi offline MotoKredit (berlaku tepat 1 jam) dan salin ke clipboard.
+  Buat token lisensi offline MotoKredit versi 2, terikat ke permintaan kode lisensi,
+  berlaku tepat 1 jam, lalu salin ke clipboard.
 
 .PARAMETER NotBefore
   Awal berlaku, ISO-8601. Default: waktu sekarang, ditulis di offset +07:00.
@@ -18,7 +19,46 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+$LicenseAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+function ConvertTo-CanonicalRequestCode([string]$raw) {
+  if ([string]::IsNullOrWhiteSpace($raw)) { return $null }
+  $compact = $raw.ToUpperInvariant() -replace '[ \t-]', ''
+  if ($compact -cnotmatch "^[$LicenseAlphabet]{25}$") { return $null }
+  return $compact
+}
+
+function Test-RequestCodeIssued([string]$ledgerPath, [string]$canonical) {
+  if (-not (Test-Path -LiteralPath $ledgerPath)) { return $false }
+  foreach ($line in [System.IO.File]::ReadAllLines($ledgerPath)) {
+    $existing = ConvertTo-CanonicalRequestCode $line
+    if ($existing -eq $canonical) { return $true }
+  }
+  return $false
+}
+
+function Add-IssuedRequestCode([string]$ledgerPath, [string]$canonical) {
+  $utf8 = New-Object System.Text.UTF8Encoding $false
+  $prefix = ''
+  if ([System.IO.File]::Exists($ledgerPath)) {
+    $existing = [System.IO.File]::ReadAllText($ledgerPath, $utf8)
+    if ($existing.Length -gt 0 -and -not $existing.EndsWith("`n")) {
+      $prefix = "`n"
+    }
+  }
+  $writer = New-Object System.IO.StreamWriter($ledgerPath, $true, $utf8)
+  try {
+    $writer.Write($prefix + $canonical + "`n")
+  } finally {
+    $writer.Dispose()
+  }
+}
+
+# Berhenti di sini bila skrip di-dot-source, supaya pemeriksaan tidak menerbitkan token.
+if ($MyInvocation.InvocationName -eq '.') { return }
+
 $keyPath = Join-Path $PSScriptRoot 'private.pem'
+$ledgerPath = Join-Path $PSScriptRoot 'issued-requests.txt'
 if (-not (Test-Path -LiteralPath $keyPath)) {
   [Console]::Error.WriteLine("Kunci privat tidak ditemukan: $keyPath")
   exit 1
@@ -34,7 +74,8 @@ using System.Text;
 public sealed class MotoKreditLicenseKey {
   private MotoKreditLicenseKey() {}
 
-  public static string CreateToken(string privatePemPath, DateTimeOffset notBefore) {
+  public static string CreateToken(string privatePemPath, DateTimeOffset notBefore, string machineCode) {
+    RequireMachineCode(machineCode);
     string pem = File.ReadAllText(privatePemPath);
     string label;
     byte[] der = DecodePem(pem, out label);
@@ -51,13 +92,25 @@ public sealed class MotoKreditLicenseKey {
     DateTimeOffset nbf = TruncateJakarta(notBefore);
     DateTimeOffset exp = nbf.AddHours(1);
     string nonce = NewNonce();
-    string payload = "{\"v\":1,\"nbf\":\"" + FormatJakarta(nbf) + "\",\"exp\":\"" + FormatJakarta(exp) + "\",\"nonce\":\"" + nonce + "\"}";
+    string payload = "{\"v\":2,\"nbf\":\"" + FormatJakarta(nbf) + "\",\"exp\":\"" + FormatJakarta(exp) + "\",\"nonce\":\"" + nonce + "\",\"mid\":\"" + machineCode + "\"}";
     byte[] data = new UTF8Encoding(false).GetBytes(payload);
 
     using (RSA rsa = RSA.Create()) {
       rsa.ImportParameters(parameters);
       byte[] signature = rsa.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
       return Base64Url(data) + "." + Base64Url(signature);
+    }
+  }
+
+  private static void RequireMachineCode(string machineCode) {
+    const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    if (machineCode == null || machineCode.Length != 25) {
+      throw new InvalidDataException("Permintaan kode lisensi tidak valid.");
+    }
+    for (int i = 0; i < machineCode.Length; i++) {
+      if (alphabet.IndexOf(machineCode[i]) < 0) {
+        throw new InvalidDataException("Permintaan kode lisensi tidak valid.");
+      }
     }
   }
 
@@ -265,10 +318,34 @@ if ([string]::IsNullOrWhiteSpace($NotBefore)) {
   $notBeforeValue = $parsed
 }
 
+$entered = Read-Host "Permintaan kode lisensi"
+$canonical = ConvertTo-CanonicalRequestCode $entered
+if (-not $canonical) {
+  [Console]::Error.WriteLine("Permintaan kode lisensi tidak valid. Gunakan 25 karakter, dengan atau tanpa tanda minus.")
+  exit 1
+}
+
+if (Test-RequestCodeIssued $ledgerPath $canonical) {
+  [Console]::Error.WriteLine("Permintaan kode lisensi ini sudah pernah diterbitkan. Token tidak dibuat.")
+  exit 1
+}
+
 try {
-  $token = [MotoKreditLicenseKey]::CreateToken($keyPath, $notBeforeValue)
+  $token = [MotoKreditLicenseKey]::CreateToken($keyPath, $notBeforeValue, $canonical)
 } catch {
   [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}
+
+if (Test-RequestCodeIssued $ledgerPath $canonical) {
+  [Console]::Error.WriteLine("Permintaan kode lisensi ini sudah pernah diterbitkan. Token tidak dibuat.")
+  exit 1
+}
+
+try {
+  Add-IssuedRequestCode $ledgerPath $canonical
+} catch {
+  [Console]::Error.WriteLine("Daftar penerbitan tidak dapat disimpan. Token tidak ditampilkan.")
   exit 1
 }
 

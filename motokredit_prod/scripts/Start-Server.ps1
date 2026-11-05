@@ -277,6 +277,24 @@ function Wait-DockerReady {
   throw "Docker Desktop belum Running setelah 5 menit. Buka Docker Desktop sampai status Running, lalu klik Mulai-MotoKredit.bat lagi."
 }
 
+function Get-WindowsMachineGuid {
+  # Rahasia mesin untuk lisensi. Jangan tulis nilainya ke log.
+  $regPath = "HKLM:\SOFTWARE\Microsoft\Cryptography"
+  $machineGuid = ""
+  try {
+    $property = Get-ItemProperty -Path $regPath -Name "MachineGuid" -ErrorAction Stop
+    if ($null -ne $property.MachineGuid) {
+      $machineGuid = ([string]$property.MachineGuid).Trim()
+    }
+  } catch {
+    throw "MachineGuid Windows tidak ditemukan. Server tidak dinyalakan."
+  }
+  if ([string]::IsNullOrWhiteSpace($machineGuid)) {
+    throw "MachineGuid Windows tidak ditemukan. Server tidak dinyalakan."
+  }
+  return $machineGuid
+}
+
 function Set-DotEnvValue($file, $key, $value) {
   $lines = @()
   if (Test-Path $file) { $lines = Get-Content -Path $file -ErrorAction SilentlyContinue }
@@ -377,6 +395,8 @@ try {
     throw "Virtualisasi BIOS belum nyala (Intel VT-x / AMD-V). Nyalakan di BIOS, simpan, lalu klik Mulai-MotoKredit.bat lagi."
   }
 
+  $machineId = Get-WindowsMachineGuid
+
   New-Item -ItemType Directory -Force -Path $InstallerDir | Out-Null
   Enable-WslWindowsFeatures
   Install-WslEngine
@@ -388,7 +408,10 @@ try {
   $dockerCli = Wait-DockerReady
   Initialize-EnvFile
   $port = Get-HttpPort
-  Set-DotEnvValue (Join-Path $Root ".env") "MOTOKREDIT_HTTP_PORT" "$port"
+  $envFile = Join-Path $Root ".env"
+  Set-DotEnvValue $envFile "MOTOKREDIT_HTTP_PORT" "$port"
+  Set-DotEnvValue $envFile "MOTOKREDIT_MACHINE_ID" $machineId
+  Write-Info "Identitas mesin lisensi disimpan di .env."
   Open-Firewall $port
   $url = Start-App $dockerCli $port
 

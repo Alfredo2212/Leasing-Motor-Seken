@@ -54,8 +54,9 @@ backend/data/
 # Derived uncompressed CSV regenerable from .gz (commit .gz only)
 backend/src/main/resources/wilayah/wilayah_master.csv
 
-# Offline trial license private key. Never ship or commit.
+# Offline trial license private key and one-time issuance ledger. Never ship or commit.
 tools/license/private.pem
+tools/license/issued-requests.txt
 
 # OS
 Thumbs.db
