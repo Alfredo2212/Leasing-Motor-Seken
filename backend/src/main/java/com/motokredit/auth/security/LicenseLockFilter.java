@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.Locale;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -65,7 +66,7 @@ public class LicenseLockFilter extends OncePerRequestFilter {
   }
 
   static boolean isAllowedWhileLocked(String path) {
-    if (path == null || path.isEmpty()) {
+    if (path == null || path.isEmpty() || hasParentSegment(path)) {
       return false;
     }
     return "/actuator/health".equals(path)
@@ -74,6 +75,15 @@ public class LicenseLockFilter extends OncePerRequestFilter {
         || path.startsWith("/api/public/branding/")
         || "/api/public/license".equals(path)
         || path.startsWith("/api/public/license/");
+  }
+
+  /** Tolak segmen {@code ..} mentah maupun tersandi, supaya allow-list tidak dipakai meloncat path. */
+  static boolean hasParentSegment(String path) {
+    String lower = path.toLowerCase(Locale.ROOT);
+    return lower.contains("..")
+        || lower.contains("%2e%2e")
+        || lower.contains("%2e.")
+        || lower.contains(".%2e");
   }
 
   static String requestPath(HttpServletRequest request) {

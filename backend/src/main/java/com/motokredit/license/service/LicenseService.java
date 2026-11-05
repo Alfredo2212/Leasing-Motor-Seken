@@ -40,16 +40,22 @@ public class LicenseService {
     return toStatus(requireRow());
   }
 
-  /** Anchor trial sekali, hanya saat kedua kolom masih kosong. */
+  /**
+   * Anchor trial sekali. Kolom yang sudah terisi tidak digeser. Baris yang hanya terisi
+   * separuh dilengkapi, supaya tidak tertahan di PRE_TRIAL.
+   */
   @Transactional
   public void stampFirstLogin() {
     LicenseState state = requireRow();
-    if (state.getFirstLoginAt() != null || state.getFirstLoginBusinessDate() != null) {
+    if (state.getFirstLoginAt() != null && state.getFirstLoginBusinessDate() != null) {
       return;
     }
-    LocalDate businessDate = systemDateService.current();
-    state.setFirstLoginAt(Instant.now());
-    state.setFirstLoginBusinessDate(businessDate);
+    if (state.getFirstLoginAt() == null) {
+      state.setFirstLoginAt(Instant.now());
+    }
+    if (state.getFirstLoginBusinessDate() == null) {
+      state.setFirstLoginBusinessDate(systemDateService.current());
+    }
     repository.save(state);
   }
 

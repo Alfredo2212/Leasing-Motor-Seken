@@ -107,6 +107,24 @@ class LicenseServiceTest {
   }
 
   @Test
+  void partialAnchorKeepsExistingBusinessDate() {
+    row.setFirstLoginBusinessDate(ANCHOR);
+    businessDate = LOCK_DAY;
+
+    service.stampFirstLogin();
+
+    assertNotNull(row.getFirstLoginAt());
+    assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
+    assertEquals(LicensePhase.LOCKED, service.status().state());
+
+    Instant stampedAt = row.getFirstLoginAt();
+    businessDate = LOCK_DAY.plusDays(3);
+    service.stampFirstLogin();
+    assertEquals(stampedAt, row.getFirstLoginAt());
+    assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
+  }
+
+  @Test
   void unlockStaysUnlockedAfterTheTrialMonth() throws Exception {
     row.setFirstLoginAt(Instant.parse("2026-11-05T01:00:00Z"));
     row.setFirstLoginBusinessDate(ANCHOR);

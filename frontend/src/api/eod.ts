@@ -1,3 +1,6 @@
+import { notifySessionExpired } from '../auth/sessionExpiry'
+import { licenseLockNotice } from '../license/licenseDisplay'
+
 export type EodRunSummary = {
   id: number
   businessDate: string
@@ -60,6 +63,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
+    const locked = licenseLockNotice(response.status, body)
+    if (locked) {
+      notifySessionExpired(locked)
+      throw new Error(locked)
+    }
     throw new Error((body.message as string) ?? 'Permintaan gagal')
   }
   return body as T

@@ -145,6 +145,7 @@ class LicenseLockMvcTest {
 
     verifyNoInteractions(
         authenticationManager, passwordAuthGuard, securityAuditService, loginIpThrottle);
+    verify(licenseService, never()).stampFirstLogin();
   }
 
   @Test
@@ -157,6 +158,7 @@ class LicenseLockMvcTest {
         .andExpect(jsonPath("$.message").value("Login berhasil"));
 
     verify(authenticationManager).authenticate(any());
+    verify(licenseService).stampFirstLogin();
   }
 
   @Test
@@ -169,6 +171,7 @@ class LicenseLockMvcTest {
         .andExpect(jsonPath("$.message").value("Login berhasil"));
 
     verify(authenticationManager).authenticate(any());
+    verify(licenseService).stampFirstLogin();
   }
 
   @Test
@@ -188,6 +191,7 @@ class LicenseLockMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.message").value("Login berhasil"));
     verify(authenticationManager).authenticate(any());
+    verify(licenseService).stampFirstLogin();
   }
 
   @Test

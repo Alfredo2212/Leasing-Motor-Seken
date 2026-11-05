@@ -112,6 +112,11 @@ export function LoginPage() {
     try {
       const result = await login(values.username.trim(), values.password)
       message.success(result.message)
+      try {
+        await refreshLicense()
+      } catch {
+        // Login tetap berhasil. Status lisensi dimuat lagi saat aplikasi dibuka ulang.
+      }
       navigate(requiresPasswordChange(result.user) ? '/ganti-password' : '/', { replace: true })
     } catch (err) {
       const text = err instanceof Error ? err.message : 'Login gagal'
