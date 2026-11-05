@@ -7,14 +7,12 @@ import com.motokredit.eod.service.EodService;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.eod.web.dto.EodMutationResponse;
 import com.motokredit.eod.web.dto.EodStatusResponse;
-import com.motokredit.eod.web.dto.RunEodRequest;
 import com.motokredit.eod.web.dto.SystemDayStatusResponse;
 import java.time.Instant;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -59,11 +57,9 @@ public class EodController {
 
   @PostMapping("/run")
   public ResponseEntity<EodMutationResponse> run(
-      @AuthenticationPrincipal AppUserDetails principal,
-      @RequestBody(required = false) RunEodRequest request) {
+      @AuthenticationPrincipal AppUserDetails principal) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.EOD);
-    boolean simulateFailure = request != null && Boolean.TRUE.equals(request.simulateFailure());
-    return ResponseEntity.ok(eodService.run(principal.getUser(), simulateFailure));
+    return ResponseEntity.ok(eodService.run(principal.getUser()));
   }
 
   @PostMapping("/sod")

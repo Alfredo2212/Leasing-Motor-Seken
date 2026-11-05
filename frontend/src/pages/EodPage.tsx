@@ -120,10 +120,10 @@ export function EodPage() {
     }
   }
 
-  const handleRunEod = async (simulateFailure: boolean) => {
+  const handleRunEod = async () => {
     setRunning(true)
     try {
-      const result = await runEod(simulateFailure)
+      const result = await runEod()
       if (result.status === 'SUCCESS') {
         message.success(result.message)
       } else {
@@ -211,23 +211,15 @@ export function EodPage() {
             Jalankan Start of Day
           </Button>
         ) : (
-          <>
-            <Button
-              type="primary"
-              loading={running}
-              disabled={!open}
-              onClick={() => void handleRunEod(false)}
-            >
-              Jalankan End of Day
-            </Button>
-            <Button loading={running} disabled={!open} onClick={() => void handleRunEod(true)}>
-              Simulasi gagal (uji)
-            </Button>
-          </>
+          <Button
+            type="primary"
+            loading={running}
+            disabled={!open}
+            onClick={() => void handleRunEod()}
+          >
+            Jalankan End of Day
+          </Button>
         )}
-        <Button onClick={() => void load()} disabled={loading || running}>
-          Muat ulang
-        </Button>
       </Space>
 
       <Modal

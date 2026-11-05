@@ -122,18 +122,18 @@ public class EodService {
    * End of Day + cascade libur. Satu request: EOD hari OPEN saat ini, lalu otomatis SOD+EOD untuk
    * setiap tanggal libur berikutnya, berhenti pada hari kerja CLOSED.
    */
-  public EodMutationResponse run(UserAccount user, boolean simulateFailure) {
+  public EodMutationResponse run(UserAccount user) {
     if (!systemDateService.tryBeginEodBusy()) {
       throw new ApiException(HttpStatus.CONFLICT, SystemDateService.MSG_EOD_BUSY);
     }
     try {
-      return runCascade(user, simulateFailure);
+      return runCascade(user);
     } finally {
       systemDateService.endEodBusy();
     }
   }
 
-  private EodMutationResponse runCascade(UserAccount user, boolean simulateFailure) {
+  private EodMutationResponse runCascade(UserAccount user) {
     LocalDate d = systemDateService.current();
     Long userId = user != null ? user.getId() : null;
 
@@ -147,27 +147,6 @@ public class EodService {
       throw new ApiException(
           HttpStatus.CONFLICT,
           "Tanggal sistem " + d + " sudah ditutup EOD. Tidak dapat dijalankan ulang.");
-    }
-
-    // Smoke-test: gagal hari pertama saja; tidak memicu cascade libur.
-    if (simulateFailure) {
-      EodRun run = new EodRun();
-      run.setBusinessDate(d);
-      run.setStartedAt(Instant.now());
-      run.setTriggeredByUserId(userId);
-      run.setStatus(EodRun.STATUS_FAILED);
-      run.setErrorMessage("Simulasi gagal EOD (uji smoke). Tanggal sistem tidak maju.");
-      run.setFinishedAt(Instant.now());
-      run.setStepsSummary("SIMULATE_FAILURE");
-      eodRunRepository.save(run);
-      return new EodMutationResponse(
-          "EOD gagal. Tanggal sistem tetap " + d + ".",
-          EodRun.STATUS_FAILED,
-          d,
-          d,
-          run.getId(),
-          run.getErrorMessage(),
-          neracaService.check());
     }
 
     DayOutcome last = runOneDayInNewTx(d, userId);

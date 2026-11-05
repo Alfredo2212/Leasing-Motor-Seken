@@ -82,10 +82,10 @@ export async function getEodStatus(): Promise<EodStatus> {
   return api('/api/eod/status')
 }
 
-export async function runEod(simulateFailure = false): Promise<EodMutation> {
+export async function runEod(): Promise<EodMutation> {
   return api('/api/eod/run', {
     method: 'POST',
-    body: JSON.stringify({ simulateFailure }),
+    body: JSON.stringify({}),
   })
 }
 
