@@ -1,6 +1,7 @@
 package com.motokredit.agunan.repo;
 
 import com.motokredit.agunan.domain.Agunan;
+import com.motokredit.agunan.web.dto.AgunanGandaMatchResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -34,4 +35,39 @@ public interface AgunanRepository extends JpaRepository<Agunan, Long> {
   long countWithValidTaksasi(@Param("loanId") Long loanId);
 
   long countByLoanContractId(Long loanContractId);
+
+  /**
+   * Agunan lain dengan nomor rangka, mesin, dan BPKB sama (trim, tanpa membedakan huruf besar)
+   * pada kredit ACTIVE. {@code excludeId} null tidak mengecualikan baris mana pun.
+   */
+  @Query("""
+      SELECT new com.motokredit.agunan.web.dto.AgunanGandaMatchResponse(
+        a.nomorRangka,
+        a.nomorMesin,
+        a.bpkbNomor,
+        l.noReferensiInternal,
+        l.nomorKontrak,
+        d.namaLengkap)
+      FROM Agunan a
+      JOIN LoanContract l ON l.id = a.loanContractId
+      LEFT JOIN Debitur d ON d.id = l.debtorId
+      WHERE l.status = :activeStatus
+        AND a.nomorRangka IS NOT NULL
+        AND a.nomorMesin IS NOT NULL
+        AND a.bpkbNomor IS NOT NULL
+        AND TRIM(a.nomorRangka) <> ''
+        AND TRIM(a.nomorMesin) <> ''
+        AND TRIM(a.bpkbNomor) <> ''
+        AND LOWER(TRIM(a.nomorRangka)) = LOWER(:nomorRangka)
+        AND LOWER(TRIM(a.nomorMesin)) = LOWER(:nomorMesin)
+        AND LOWER(TRIM(a.bpkbNomor)) = LOWER(:bpkbNomor)
+        AND (:excludeId IS NULL OR a.id <> :excludeId)
+      ORDER BY a.id ASC
+      """)
+  List<AgunanGandaMatchResponse> findGandaPadaKreditAktif(
+      @Param("nomorRangka") String nomorRangka,
+      @Param("nomorMesin") String nomorMesin,
+      @Param("bpkbNomor") String bpkbNomor,
+      @Param("excludeId") Long excludeId,
+      @Param("activeStatus") String activeStatus);
 }

@@ -27,6 +27,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { UploadFile } from 'antd/es/upload/interface'
 import dayjs from 'dayjs'
 import {
+  checkAgunanGanda,
   createAgunanWithFoto,
   fetchAgunanFotoBlob,
   getAgunan,
@@ -34,9 +35,11 @@ import {
   updateAgunanWithFoto,
   type Agunan,
   type AgunanFotoItem,
+  type AgunanGandaCheck,
   type AgunanListItem,
   type AgunanPayload,
 } from '../api/agunan'
+import { PeringatanModal } from '../components/peringatan/PeringatanModal'
 import { type KreditListItem } from '../api/kredit'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
@@ -81,6 +84,78 @@ function isFormValidateError(err: unknown): boolean {
   )
 }
 
+type PersistOpts = {
+  asDraft: boolean
+  otor?: { assigneeUserId: number; jalur: 'REMOTE' | 'MEJA'; password?: string }
+}
+
+type PendingPersist = {
+  asDraft: boolean
+  payload: AgunanPayload
+  files: File[]
+  hapusFotoIds: number[]
+  editingId: number | null
+  isEdit: boolean
+}
+
+type GandaDialog = {
+  open: boolean
+  message: string
+  facts: { label: string; value: string }[]
+  pending: PendingPersist | null
+}
+
+const GANDA_TUTUP: GandaDialog = {
+  open: false,
+  message: '',
+  facts: [],
+  pending: null,
+}
+
+function nilaiFakta(value: string | null | undefined): string {
+  const text = value?.trim()
+  return text ? text : '—'
+}
+
+function pesanAgunanGanda(jumlah: number): string {
+  const dasar =
+    'Nomor rangka, nomor mesin, dan nomor BPKB ini sudah tercatat pada kredit yang masih aktif.'
+  const temuan = jumlah > 1 ? ` Ditemukan ${jumlah} agunan.` : ''
+  return `${dasar}${temuan} Apakah Anda yakin untuk melanjutkan?`
+}
+
+function faktaAgunanGanda(check: AgunanGandaCheck): { label: string; value: string }[] {
+  const shown = check.matches ?? []
+  if (shown.length === 0) return []
+  const first = shown[0]
+  const banyak = check.jumlah > 1
+  const facts: { label: string; value: string }[] = [
+    { label: 'Nomor rangka', value: nilaiFakta(first.nomorRangka) },
+    { label: 'Nomor mesin', value: nilaiFakta(first.nomorMesin) },
+    { label: 'Nomor BPKB', value: nilaiFakta(first.bpkbNomor) },
+  ]
+  shown.forEach((row, index) => {
+    const nomor = banyak ? ` ${index + 1}` : ''
+    facts.push({
+      label: `No. referensi${nomor}`,
+      value: nilaiFakta(row.noReferensiInternal),
+    })
+    const kontrak = row.nomorKontrak?.trim()
+    if (kontrak) {
+      facts.push({ label: `No. kontrak${nomor}`, value: kontrak })
+    }
+    facts.push({ label: `Nasabah${nomor}`, value: nilaiFakta(row.namaNasabah) })
+  })
+  const sisa = check.jumlah - shown.length
+  if (sisa > 0) {
+    facts.push({
+      label: 'Lainnya',
+      value: `Masih ada ${sisa} agunan lain pada kredit aktif.`,
+    })
+  }
+  return facts
+}
+
 export function AgunanPage() {
   const { message, modal } = App.useApp()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -100,6 +175,8 @@ export function AgunanPage() {
   const [hapusFotoIds, setHapusFotoIds] = useState<number[]>([])
   const [fotoList, setFotoList] = useState<UploadFile[]>([])
   const [pengkinianMenunggu, setPengkinianMenunggu] = useState(false)
+  const [ganda, setGanda] = useState<GandaDialog>(GANDA_TUTUP)
+  const [gandaConfirming, setGandaConfirming] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [form] = Form.useForm<FormValues>()
@@ -161,6 +238,8 @@ export function AgunanPage() {
     setEditingStatus(null)
     setPengkinianMenunggu(false)
     setOtorOpen(false)
+    setGanda(GANDA_TUTUP)
+    setGandaConfirming(false)
   }
 
   useEffect(() => {
@@ -330,14 +409,42 @@ export function AgunanPage() {
     keterangan: values.keterangan?.trim() || null,
   })
 
-  const persist = async (opts: {
-    asDraft: boolean
-    otor?: { assigneeUserId: number; jalur: 'REMOTE' | 'MEJA'; password?: string }
-  }) => {
+  const commitAgunan = async (pending: PendingPersist) => {
+    const result =
+      pending.isEdit && pending.editingId != null
+        ? await updateAgunanWithFoto(
+            pending.editingId,
+            pending.payload,
+            pending.files,
+            pending.hapusFotoIds,
+            pending.asDraft,
+          )
+        : await createAgunanWithFoto(pending.payload, pending.files, pending.asDraft)
+
+    setOtorOpen(false)
+    if (result.message === 'Tidak ada perubahan data.') {
+      setGanda(GANDA_TUTUP)
+      message.info(result.message)
+      return
+    }
+    if (result.data.pengkinianMenunggu) {
+      setGanda(GANDA_TUTUP)
+      hydrate(result.data)
+      message.success(result.message)
+      return
+    }
+
+    backToList()
+    await load()
+    message.success(result.message)
+  }
+
+  const persist = async (opts: PersistOpts) => {
     if (pengkinianMenunggu) {
       message.warning('Perubahan agunan ini masih menunggu otorisasi.')
       return
     }
+    if (ganda.open || gandaConfirming) return
     try {
       // Draft longgar: tidak pakai validateFields. Complete: cek kredit terkait.
       const values = form.getFieldsValue(true) as FormValues
@@ -345,7 +452,6 @@ export function AgunanPage() {
         message.error('Kredit terkait wajib dipilih untuk Simpan (Complete).')
         return
       }
-      setSaving(true)
       const payload: AgunanPayload = {
         ...buildPayload(values),
         ...(opts.otor
@@ -360,29 +466,56 @@ export function AgunanPage() {
         const file = item.originFileObj
         return file instanceof File ? [file] : []
       })
-
-      const result =
-        mode === 'edit' && editingId != null
-          ? await updateAgunanWithFoto(editingId, payload, files, hapusFotoIds, opts.asDraft)
-          : await createAgunanWithFoto(payload, files, opts.asDraft)
-
-      setOtorOpen(false)
-      if (result.message === 'Tidak ada perubahan data.') {
-        message.info(result.message)
-        return
-      }
-      if (result.data.pengkinianMenunggu) {
-        hydrate(result.data)
-        message.success(result.message)
-        return
+      const pending: PendingPersist = {
+        asDraft: opts.asDraft,
+        payload,
+        files,
+        hapusFotoIds: [...hapusFotoIds],
+        editingId,
+        isEdit: mode === 'edit',
       }
 
-      backToList()
-      await load()
-      message.success(result.message)
+      setSaving(true)
+      const check = await checkAgunanGanda({
+        nomorRangka: payload.nomorRangka,
+        nomorMesin: payload.nomorMesin,
+        bpkbNomor: payload.bpkbNomor,
+        excludeId: pending.isEdit ? pending.editingId : null,
+      })
+      if (check.conflict) {
+        setGanda({
+          open: true,
+          message: pesanAgunanGanda(check.jumlah),
+          facts: faktaAgunanGanda(check),
+          pending,
+        })
+        return
+      }
+      await commitAgunan(pending)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal menyimpan agunan')
     } finally {
+      setSaving(false)
+    }
+  }
+
+  const batalGanda = () => {
+    if (gandaConfirming) return
+    setGanda(GANDA_TUTUP)
+  }
+
+  const lanjutkanGanda = async () => {
+    const pending = ganda.pending
+    if (!pending || gandaConfirming) return
+    setGandaConfirming(true)
+    setSaving(true)
+    try {
+      await commitAgunan(pending)
+      setGanda(GANDA_TUTUP)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan agunan')
+    } finally {
+      setGandaConfirming(false)
       setSaving(false)
     }
   }
@@ -779,6 +912,7 @@ export function AgunanPage() {
                     htmlType="button"
                     icon={<SaveOutlined />}
                     loading={saving}
+                    disabled={ganda.open}
                     onClick={() => void persist({ asDraft: true })}
                   >
                     Simpan Draft
@@ -790,6 +924,7 @@ export function AgunanPage() {
                     type="primary"
                     icon={<SaveOutlined />}
                     loading={saving}
+                    disabled={ganda.open}
                     onClick={() =>
                       mode === 'edit' && editingStatus === 'COMPLETE'
                         ? void openOtorPengkinian()
@@ -802,6 +937,16 @@ export function AgunanPage() {
               </Space>
             </div>
           </Form>
+
+          <PeringatanModal
+            open={ganda.open}
+            title="Agunan yang sama masih aktif"
+            message={ganda.message}
+            facts={ganda.facts}
+            confirmLoading={gandaConfirming}
+            onConfirm={() => void lanjutkanGanda()}
+            onCancel={batalGanda}
+          />
 
           <Modal
             title="Otorisasi pengkinian data"
@@ -832,6 +977,7 @@ export function AgunanPage() {
               <Button
                 htmlType="button"
                 loading={saving}
+                disabled={ganda.open}
                 onClick={() => void submitPengkinian('REMOTE')}
                 block
               >
@@ -851,6 +997,7 @@ export function AgunanPage() {
                 htmlType="button"
                 type="primary"
                 loading={saving}
+                disabled={ganda.open}
                 onClick={() => void submitPengkinian('MEJA')}
                 block
               >

@@ -104,6 +104,45 @@ export async function listAgunan(loanContractId?: number): Promise<AgunanListIte
   return (await response.json()) as AgunanListItem[]
 }
 
+export type AgunanGandaMatch = {
+  nomorRangka: string | null
+  nomorMesin: string | null
+  bpkbNomor: string | null
+  noReferensiInternal: string | null
+  nomorKontrak: string | null
+  namaNasabah: string | null
+}
+
+export type AgunanGandaCheck = {
+  conflict: boolean
+  jumlah: number
+  matches: AgunanGandaMatch[]
+}
+
+/** Baca saja. Sakelar mati atau tidak cocok: conflict false, simpan tetap jalan. */
+export async function checkAgunanGanda(params: {
+  nomorRangka?: string | null
+  nomorMesin?: string | null
+  bpkbNomor?: string | null
+  excludeId?: number | null
+}): Promise<AgunanGandaCheck> {
+  const qs = new URLSearchParams()
+  qs.set('nomorRangka', params.nomorRangka ?? '')
+  qs.set('nomorMesin', params.nomorMesin ?? '')
+  qs.set('bpkbNomor', params.bpkbNomor ?? '')
+  if (params.excludeId != null) {
+    qs.set('excludeId', String(params.excludeId))
+  }
+  const response = await fetch(`/api/agunan/cek-ganda?${qs.toString()}`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal memeriksa agunan ganda')
+  }
+  return body as AgunanGandaCheck
+}
+
 export async function getAgunan(id: number): Promise<Agunan> {
   const response = await fetch(`/api/agunan/${id}`, { credentials: 'include' })
   if (!response.ok) {

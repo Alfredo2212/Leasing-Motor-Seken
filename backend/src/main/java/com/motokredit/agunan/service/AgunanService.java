@@ -6,6 +6,8 @@ import com.motokredit.agunan.domain.AgunanStatus;
 import com.motokredit.agunan.repo.AgunanFotoRepository;
 import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.agunan.web.dto.AgunanFotoItemResponse;
+import com.motokredit.agunan.web.dto.AgunanGandaCheckResponse;
+import com.motokredit.agunan.web.dto.AgunanGandaMatchResponse;
 import com.motokredit.agunan.web.dto.AgunanListItemResponse;
 import com.motokredit.agunan.web.dto.AgunanMutationResponse;
 import com.motokredit.agunan.web.dto.AgunanResponse;
@@ -16,7 +18,10 @@ import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.otorisasi.service.OtorisasiPengkinianService;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.master.parameter.domain.PeringatanKreditSettings;
+import com.motokredit.master.parameter.repo.PeringatanKreditSettingsRepository;
 import com.motokredit.loan.web.dto.LoanAgunanRingkasDto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -30,12 +35,16 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class AgunanService {
 
+  private static final short PERINGATAN_KREDIT_ID = 1;
+  private static final int GANDA_TAMPIL_MAKS = 3;
+
   private final AgunanRepository agunanRepository;
   private final AgunanFotoRepository fotoRepository;
   private final AgunanFileStorageService fileStorageService;
   private final LoanContractRepository loanContractRepository;
   private final DebiturRepository debiturRepository;
   private final OtorisasiPengkinianService pengkinianService;
+  private final PeringatanKreditSettingsRepository peringatanKreditRepo;
 
   public AgunanService(
       AgunanRepository agunanRepository,
@@ -43,13 +52,15 @@ public class AgunanService {
       AgunanFileStorageService fileStorageService,
       LoanContractRepository loanContractRepository,
       DebiturRepository debiturRepository,
-      OtorisasiPengkinianService pengkinianService) {
+      OtorisasiPengkinianService pengkinianService,
+      PeringatanKreditSettingsRepository peringatanKreditRepo) {
     this.agunanRepository = agunanRepository;
     this.fotoRepository = fotoRepository;
     this.fileStorageService = fileStorageService;
     this.loanContractRepository = loanContractRepository;
     this.debiturRepository = debiturRepository;
     this.pengkinianService = pengkinianService;
+    this.peringatanKreditRepo = peringatanKreditRepo;
   }
 
   @Transactional(readOnly = true)
@@ -64,6 +75,33 @@ public class AgunanService {
   @Transactional(readOnly = true)
   public AgunanResponse get(Long id) {
     return toResponse(requireAgunan(id));
+  }
+
+  /**
+   * Baca saja sebelum simpan. Sakelar mati atau nomor belum lengkap: tidak ada konflik dan
+   * tidak mencari duplikat. Tidak menolak simpan.
+   */
+  @Transactional(readOnly = true)
+  public AgunanGandaCheckResponse cekGanda(
+      String nomorRangka, String nomorMesin, String bpkbNomor, Long excludeId) {
+    if (!peringatanAgunanGandaAktif()) {
+      return AgunanGandaCheckResponse.tidakAda();
+    }
+    String rangka = blankToNull(nomorRangka);
+    String mesin = blankToNull(nomorMesin);
+    String bpkb = blankToNull(bpkbNomor);
+    if (rangka == null || mesin == null || bpkb == null) {
+      return AgunanGandaCheckResponse.tidakAda();
+    }
+    List<AgunanGandaMatchResponse> rows =
+        agunanRepository.findGandaPadaKreditAktif(
+            rangka, mesin, bpkb, excludeId, LoanContractStatus.ACTIVE);
+    if (rows.isEmpty()) {
+      return AgunanGandaCheckResponse.tidakAda();
+    }
+    List<AgunanGandaMatchResponse> shown =
+        rows.stream().limit(GANDA_TAMPIL_MAKS).map(AgunanService::tampilGanda).toList();
+    return new AgunanGandaCheckResponse(true, rows.size(), shown);
   }
 
   @Transactional(readOnly = true)
@@ -359,6 +397,23 @@ public class AgunanService {
         a.getCreatedAt(),
         a.getUpdatedAt(),
         pengkinianService.isMenungguAgunan(a.getId()));
+  }
+
+  private boolean peringatanAgunanGandaAktif() {
+    return peringatanKreditRepo
+        .findById(PERINGATAN_KREDIT_ID)
+        .map(PeringatanKreditSettings::isPeringatanAgunanGanda)
+        .orElse(true);
+  }
+
+  private static AgunanGandaMatchResponse tampilGanda(AgunanGandaMatchResponse row) {
+    return new AgunanGandaMatchResponse(
+        blankToNull(row.nomorRangka()),
+        blankToNull(row.nomorMesin()),
+        blankToNull(row.bpkbNomor()),
+        blankToNull(row.noReferensiInternal()),
+        blankToNull(row.nomorKontrak()),
+        blankToNull(row.namaNasabah()));
   }
 
   private static String blankToNull(String s) {

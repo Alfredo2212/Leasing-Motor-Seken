@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.agunan.service.AgunanService;
+import com.motokredit.agunan.web.dto.AgunanGandaCheckResponse;
 import com.motokredit.agunan.web.dto.AgunanListItemResponse;
 import com.motokredit.agunan.web.dto.AgunanMutationResponse;
 import com.motokredit.agunan.web.dto.AgunanResponse;
@@ -57,6 +58,22 @@ public class AgunanController {
     menuAccessService.requireAnyMenu(
         principal.getUser(), MenuCodes.AGUNAN, MenuCodes.KREDIT);
     return ResponseEntity.ok(agunanService.list(loanContractId));
+  }
+
+  /**
+   * Cek agunan ganda sebelum simpan. Tidak mengubah data dan tidak menolak simpan.
+   * {@code excludeId} mengabaikan agunan yang sedang diedit.
+   */
+  @GetMapping("/cek-ganda")
+  public ResponseEntity<AgunanGandaCheckResponse> cekGanda(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) String nomorRangka,
+      @RequestParam(required = false) String nomorMesin,
+      @RequestParam(required = false) String bpkbNomor,
+      @RequestParam(required = false) Long excludeId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
+    return ResponseEntity.ok(
+        agunanService.cekGanda(nomorRangka, nomorMesin, bpkbNomor, excludeId));
   }
 
   @GetMapping("/{id}")
