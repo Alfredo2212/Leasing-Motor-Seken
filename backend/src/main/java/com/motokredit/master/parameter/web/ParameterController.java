@@ -13,12 +13,14 @@ import com.motokredit.master.parameter.web.dto.KolektibilitasPpkaResponse;
 import com.motokredit.master.parameter.web.dto.KolektibilitasResponse;
 import com.motokredit.master.parameter.web.dto.ParameterMutationResponse;
 import com.motokredit.master.parameter.web.dto.PelunasanResponse;
+import com.motokredit.master.parameter.web.dto.PeringatanKreditResponse;
 import com.motokredit.master.parameter.web.dto.UpdateAutoDebetRequest;
 import com.motokredit.master.parameter.web.dto.UpdateHariLiburRequest;
 import com.motokredit.master.parameter.web.dto.UpdateJtoRequest;
 import com.motokredit.master.parameter.web.dto.UpdateKolektibilitasPpkaRequest;
 import com.motokredit.master.parameter.web.dto.UpdateKolektibilitasRequest;
 import com.motokredit.master.parameter.web.dto.UpdatePelunasanRequest;
+import com.motokredit.master.parameter.web.dto.UpdatePeringatanKreditRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -147,5 +149,22 @@ public class ParameterController {
     PelunasanResponse data = parameterService.updatePelunasan(request);
     return ResponseEntity.ok(new ParameterMutationResponse(
         "Pengaturan pelunasan dipercepat disimpan.", data));
+  }
+
+  @GetMapping("/peringatan-kredit")
+  public ResponseEntity<PeringatanKreditResponse> getPeringatanKredit(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KREDIT);
+    return ResponseEntity.ok(parameterService.getPeringatanKredit());
+  }
+
+  @PutMapping("/peringatan-kredit")
+  public ResponseEntity<ParameterMutationResponse> putPeringatanKredit(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @Valid @RequestBody UpdatePeringatanKreditRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.MASTER_KREDIT);
+    PeringatanKreditResponse data = parameterService.updatePeringatanKredit(request);
+    return ResponseEntity.ok(new ParameterMutationResponse(
+        "Pengaturan peringatan kredit disimpan.", data));
   }
 }

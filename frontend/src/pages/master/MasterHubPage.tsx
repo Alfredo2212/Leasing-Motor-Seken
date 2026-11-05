@@ -73,7 +73,7 @@ export function MasterHubPage() {
           key: 'kredit',
           path: '/master/kredit',
           title: 'Master Kredit',
-          description: 'Produk, auto debet, jadwal, kolektibilitas, pelunasan, dan biaya kredit.',
+          description: 'Produk, auto debet, jadwal, kolektibilitas, pelunasan, peringatan, dan biaya kredit.',
           icon: <ApartmentOutlined />,
           tone: 'blue' as const,
           visible: can('MASTER_KREDIT'),

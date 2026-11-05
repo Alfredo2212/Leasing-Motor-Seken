@@ -102,6 +102,11 @@ export function MasterKreditLayout() {
           label: 'Pelunasan Dipercepat',
         },
         { key: 'biaya', path: '/master/kredit/biaya', label: 'Biaya Kredit' },
+        {
+          key: 'peringatan-kredit',
+          path: '/master/kredit/peringatan-kredit',
+          label: 'Peringatan Kredit',
+        },
       ]}
     />
   )

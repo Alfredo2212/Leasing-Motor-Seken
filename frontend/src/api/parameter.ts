@@ -41,6 +41,11 @@ export type PelunasanSettings = {
   penaltyPctDefault: number
 }
 
+export type PeringatanKredit = {
+  peringatanAgunanGanda: boolean
+  peringatanKolGrup: boolean
+}
+
 type MessageBody = { message?: string }
 
 async function parseJsonSafe(response: Response): Promise<MessageBody & Record<string, unknown>> {
@@ -124,6 +129,19 @@ export async function updatePelunasan(
   payload: PelunasanSettings,
 ): Promise<{ message: string; data: PelunasanSettings }> {
   return api('/api/master/parameter/pelunasan-dipercepat', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function getPeringatanKredit(): Promise<PeringatanKredit> {
+  return api('/api/master/parameter/peringatan-kredit')
+}
+
+export async function updatePeringatanKredit(
+  payload: PeringatanKredit,
+): Promise<{ message: string; data: PeringatanKredit }> {
+  return api('/api/master/parameter/peringatan-kredit', {
     method: 'PUT',
     body: JSON.stringify(payload),
   })

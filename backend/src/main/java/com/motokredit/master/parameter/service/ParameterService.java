@@ -9,6 +9,7 @@ import com.motokredit.master.parameter.domain.Kolektibilitas;
 import com.motokredit.master.parameter.domain.LiburFix;
 import com.motokredit.master.parameter.domain.LiburTambahan;
 import com.motokredit.master.parameter.domain.PelunasanDipercepatSettings;
+import com.motokredit.master.parameter.domain.PeringatanKreditSettings;
 import com.motokredit.master.parameter.repo.AutoDebetSettingsRepository;
 import com.motokredit.master.parameter.repo.HariMasukOverrideRepository;
 import com.motokredit.master.parameter.repo.JtoSettingsRepository;
@@ -16,17 +17,20 @@ import com.motokredit.master.parameter.repo.KolektibilitasRepository;
 import com.motokredit.master.parameter.repo.LiburFixRepository;
 import com.motokredit.master.parameter.repo.LiburTambahanRepository;
 import com.motokredit.master.parameter.repo.PelunasanDipercepatSettingsRepository;
+import com.motokredit.master.parameter.repo.PeringatanKreditSettingsRepository;
 import com.motokredit.master.parameter.web.dto.AutoDebetResponse;
 import com.motokredit.master.parameter.web.dto.HariLiburResponse;
 import com.motokredit.master.parameter.web.dto.JtoResponse;
 import com.motokredit.master.parameter.web.dto.KolekRowDto;
 import com.motokredit.master.parameter.web.dto.KolektibilitasResponse;
 import com.motokredit.master.parameter.web.dto.PelunasanResponse;
+import com.motokredit.master.parameter.web.dto.PeringatanKreditResponse;
 import com.motokredit.master.parameter.web.dto.UpdateAutoDebetRequest;
 import com.motokredit.master.parameter.web.dto.UpdateHariLiburRequest;
 import com.motokredit.master.parameter.web.dto.UpdateJtoRequest;
 import com.motokredit.master.parameter.web.dto.UpdateKolektibilitasRequest;
 import com.motokredit.master.parameter.web.dto.UpdatePelunasanRequest;
+import com.motokredit.master.parameter.web.dto.UpdatePeringatanKreditRequest;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -59,6 +63,7 @@ public class ParameterService {
   private final HariMasukOverrideRepository hariMasukRepo;
   private final KolektibilitasRepository kolekRepo;
   private final PelunasanDipercepatSettingsRepository pelunasanRepo;
+  private final PeringatanKreditSettingsRepository peringatanKreditRepo;
   private final HariTunggakLiburChecker hariTunggakLiburChecker;
 
   public ParameterService(
@@ -69,6 +74,7 @@ public class ParameterService {
       HariMasukOverrideRepository hariMasukRepo,
       KolektibilitasRepository kolekRepo,
       PelunasanDipercepatSettingsRepository pelunasanRepo,
+      PeringatanKreditSettingsRepository peringatanKreditRepo,
       HariTunggakLiburChecker hariTunggakLiburChecker) {
     this.autoDebetRepo = autoDebetRepo;
     this.jtoRepo = jtoRepo;
@@ -77,6 +83,7 @@ public class ParameterService {
     this.hariMasukRepo = hariMasukRepo;
     this.kolekRepo = kolekRepo;
     this.pelunasanRepo = pelunasanRepo;
+    this.peringatanKreditRepo = peringatanKreditRepo;
     this.hariTunggakLiburChecker = hariTunggakLiburChecker;
   }
 
@@ -253,6 +260,24 @@ public class ParameterService {
     return getPelunasan();
   }
 
+  // --- Peringatan Kredit ---
+
+  @Transactional(readOnly = true)
+  public PeringatanKreditResponse getPeringatanKredit() {
+    PeringatanKreditSettings s = requirePeringatanKredit();
+    return new PeringatanKreditResponse(s.isPeringatanAgunanGanda(), s.isPeringatanKolGrup());
+  }
+
+  @Transactional
+  public PeringatanKreditResponse updatePeringatanKredit(UpdatePeringatanKreditRequest req) {
+    PeringatanKreditSettings s = requirePeringatanKredit();
+    s.setPeringatanAgunanGanda(req.peringatanAgunanGanda());
+    s.setPeringatanKolGrup(req.peringatanKolGrup());
+    s.touchUpdatedAt();
+    peringatanKreditRepo.save(s);
+    return getPeringatanKredit();
+  }
+
   private void validateMece(List<KolekRowDto> rows) {
     if (rows.size() != 5) {
       throw new ApiException(HttpStatus.BAD_REQUEST,
@@ -322,5 +347,11 @@ public class ParameterService {
     return pelunasanRepo.findById(SINGLETON)
         .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
             "Pengaturan pelunasan dipercepat belum di-seed."));
+  }
+
+  private PeringatanKreditSettings requirePeringatanKredit() {
+    return peringatanKreditRepo.findById(SINGLETON)
+        .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+            "Pengaturan peringatan kredit belum di-seed."));
   }
 }

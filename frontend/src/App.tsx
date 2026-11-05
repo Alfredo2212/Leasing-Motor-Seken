@@ -32,6 +32,7 @@ import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
 import { HariLiburPage } from './pages/master/HariLiburPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
 import { PelunasanPage } from './pages/master/PelunasanPage'
+import { PeringatanKreditPage } from './pages/master/PeringatanKreditPage'
 import {
   MasterKreditLayout,
   MasterOperasionalLayout,
@@ -294,6 +295,7 @@ function App() {
                 <Route path="kolektibilitas" element={<KolektibilitasPage />} />
                 <Route path="pelunasan" element={<PelunasanPage />} />
                 <Route path="biaya" element={<MasterKreditPage />} />
+                <Route path="peringatan-kredit" element={<PeringatanKreditPage />} />
               </Route>
               <Route path="/master/hari-libur" element={<Navigate to="/master/operasional/hari-libur" replace />} />
               <Route path="/master/coa" element={<Navigate to="/master/pembukuan/coa" replace />} />
