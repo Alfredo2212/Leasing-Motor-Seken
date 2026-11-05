@@ -28,6 +28,12 @@ public class OtorisasiRequest {
   @Column(name = "loan_contract_id")
   private Long loanContractId;
 
+  @Column(name = "debitur_id")
+  private Long debiturId;
+
+  @Column(name = "agunan_id")
+  private Long agunanId;
+
   @Column(name = "user_pengaju_id", nullable = false)
   private Long userPengajuId;
 
@@ -83,6 +89,22 @@ public class OtorisasiRequest {
 
   public void setLoanContractId(Long loanContractId) {
     this.loanContractId = loanContractId;
+  }
+
+  public Long getDebiturId() {
+    return debiturId;
+  }
+
+  public void setDebiturId(Long debiturId) {
+    this.debiturId = debiturId;
+  }
+
+  public Long getAgunanId() {
+    return agunanId;
+  }
+
+  public void setAgunanId(Long agunanId) {
+    this.agunanId = agunanId;
   }
 
   public Long getUserPengajuId() {

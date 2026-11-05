@@ -13,6 +13,7 @@ const JENIS_OPTIONS = [
   'OTOR_TRANSAKSI',
   'OTOR_REVERSAL',
   'OTOR_PELUNASAN_DIPERCEPAT',
+  'PENGKINIAN_DATA',
 ].map((v) => ({ value: v, label: jenisOtorisasiLabel(v) }))
 
 const JALUR_OPTIONS = [

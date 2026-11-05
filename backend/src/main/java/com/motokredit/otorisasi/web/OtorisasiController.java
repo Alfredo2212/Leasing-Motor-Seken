@@ -190,6 +190,11 @@ public class OtorisasiController {
       menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_REVERSAL);
       return;
     }
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(normalized)) {
+      menuAccessService.requireAnyMenu(
+          principal.getUser(), MenuCodes.NASABAH, MenuCodes.AGUNAN);
+      return;
+    }
     menuAccessService.requireAnyMenu(
         principal.getUser(),
         MenuCodes.KREDIT,

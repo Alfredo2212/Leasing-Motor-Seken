@@ -52,7 +52,8 @@ public class OtorisasiKandidatService {
     String normalized = normalizeJenis(jenis);
 
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(normalized)
-        || HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(normalized)) {
+        || HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(normalized)
+        || HakOtorisasiCodes.PENGKINIAN_DATA.equals(normalized)) {
       return mapOnline(userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized));
     }
 
