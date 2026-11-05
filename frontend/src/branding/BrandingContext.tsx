@@ -13,6 +13,8 @@ import {
   getPublicBranding,
   type CompanyBranding,
 } from '../api/branding'
+import { getLicenseStatus, type LicensePhase, type LicenseStatus } from '../api/license'
+import { resolveLicenseDisplayName } from '../license/licenseDisplay'
 import {
   applyBrandCssVars,
   resolveColorPrimary,
@@ -23,8 +25,16 @@ import { resolveSystemName, resolveTagline } from './brandingDefaults'
 type BrandingContextValue = {
   branding: CompanyBranding | null
   loading: boolean
-  /** Nama sistem untuk UI (fallback MotoKredit). */
+  /** Nama sistem untuk UI (fallback MotoKredit). Tidak diganti saat trial. */
   namaSistem: string
+  /** MODE TRIAL saat trialDisplay; selain itu sama dengan namaSistem. */
+  displayName: string
+  /** Fase lisensi publik, null bila status belum termuat. */
+  licenseState: LicensePhase | null
+  /** Muat ulang status lisensi tanpa mengubah branding. */
+  refreshLicense: () => Promise<void>
+  /** Terapkan status yang baru dikembalikan server (misalnya setelah unlock). */
+  applyLicense: (next: LicenseStatus) => void
   /** Tagline tampilan (custom atau default). */
   tagline: string
   colorPrimary: string
@@ -63,34 +73,50 @@ function resolveLoginBgUrl(branding: CompanyBranding | null): string | null {
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
   const [branding, setBranding] = useState<CompanyBranding | null>(null)
+  const [license, setLicense] = useState<LicenseStatus | null>(null)
   const [loading, setLoading] = useState(true)
 
   const apply = useCallback((next: CompanyBranding) => {
     setBranding(next)
   }, [])
 
+  const applyLicense = useCallback((next: LicenseStatus) => {
+    setLicense(next)
+  }, [])
+
+  const refreshLicense = useCallback(async () => {
+    setLicense(await getLicenseStatus())
+  }, [])
+
   const refresh = useCallback(async () => {
-    const data = await getPublicBranding()
-    setBranding(data)
+    const [brandingResult, licenseResult] = await Promise.allSettled([
+      getPublicBranding(),
+      getLicenseStatus(),
+    ])
+    if (licenseResult.status === 'fulfilled') {
+      setLicense(licenseResult.value)
+    }
+    if (brandingResult.status === 'fulfilled') {
+      setBranding(brandingResult.value)
+      return
+    }
+    setBranding(null)
+    throw brandingResult.reason
   }, [])
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      try {
-        const data = await getPublicBranding()
-        if (!cancelled) {
-          setBranding(data)
-        }
-      } catch {
-        if (!cancelled) {
-          setBranding(null)
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
+      const [brandingResult, licenseResult] = await Promise.allSettled([
+        getPublicBranding(),
+        getLicenseStatus(),
+      ])
+      if (cancelled) {
+        return
       }
+      setLicense(licenseResult.status === 'fulfilled' ? licenseResult.value : null)
+      setBranding(brandingResult.status === 'fulfilled' ? brandingResult.value : null)
+      setLoading(false)
     })()
     return () => {
       cancelled = true
@@ -98,6 +124,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const namaSistem = resolveSystemName(branding?.namaSistem)
+  const trialDisplay = license?.trialDisplay === true
+  const displayName = resolveLicenseDisplayName(namaSistem, trialDisplay)
+  const licenseState = license?.state ?? null
   const tagline = resolveTagline(branding?.tagline)
   const colorPrimary = resolveColorPrimary(branding?.colorPrimary)
   const colorSidebar = resolveColorSidebar(branding?.colorSidebar)
@@ -110,14 +139,18 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, [colorPrimary, colorSidebar])
 
   useEffect(() => {
-    document.title = namaSistem
-  }, [namaSistem])
+    document.title = displayName
+  }, [displayName])
 
   const value = useMemo(
     () => ({
       branding,
       loading,
       namaSistem,
+      displayName,
+      licenseState,
+      refreshLicense,
+      applyLicense,
       tagline,
       colorPrimary,
       colorSidebar,
@@ -131,6 +164,10 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       branding,
       loading,
       namaSistem,
+      displayName,
+      licenseState,
+      refreshLicense,
+      applyLicense,
       tagline,
       colorPrimary,
       colorSidebar,

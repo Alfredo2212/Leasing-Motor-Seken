@@ -57,7 +57,7 @@ function BarChartIcon() {
 export function LoginPage() {
   const { message } = App.useApp()
   const { user, loading, login } = useAuth()
-  const { namaSistem, tagline, loginBackgroundUrl, emailIt } = useBranding()
+  const { namaSistem, displayName, tagline, loginBackgroundUrl, emailIt } = useBranding()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -116,7 +116,7 @@ export function LoginPage() {
         <div className={styles.brand}>
           <div className={styles.brandRow}>
             <BrandLogo className={styles.brandIcon} size={36} />
-            <div className={styles.brandName}>{namaSistem}</div>
+            <div className={styles.brandName}>{displayName}</div>
           </div>
           <p className={styles.brandTagline}>{tagline}</p>
         </div>
@@ -149,7 +149,7 @@ export function LoginPage() {
 
         <section className={styles.card} aria-label="Form login">
           <h2 className={styles.cardTitle}>Selamat Datang</h2>
-          <p className={styles.cardSubtitle}>Masuk ke Sistem {namaSistem}</p>
+          <p className={styles.cardSubtitle}>Masuk ke Sistem {displayName}</p>
 
           {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
 

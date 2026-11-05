@@ -351,7 +351,7 @@ export function AppShell() {
 function AppShellInner() {
   const { message } = App.useApp()
   const { user, logout, avatarRevision, applyUser } = useAuth()
-  const { namaSistem, tagline } = useBranding()
+  const { namaSistem, displayName: systemDisplayName, tagline } = useBranding()
   const { dayStatus } = useBusinessDay()
   const navigate = useNavigate()
   const location = useLocation()
@@ -622,7 +622,7 @@ function AppShellInner() {
         <div className={styles.brandBlock}>
           <BrandLogo className={styles.brandLogo} size={collapsed ? 32 : 36} />
           <div className={styles.brandText}>
-            <p className={styles.brandName}>{namaSistem}</p>
+            <p className={styles.brandName}>{systemDisplayName}</p>
             <p className={styles.brandTagline}>{tagline}</p>
           </div>
         </div>

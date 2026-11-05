@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, App, Button, Space, Typography } from 'antd'
+import { Alert, App, Button, Input, Modal, Space, Typography } from 'antd'
 import {
   getEodStatus,
   runEod,
@@ -7,7 +7,10 @@ import {
   type EodStatus,
   type NeracaCheck,
 } from '../api/eod'
+import { unlockLicense } from '../api/license'
+import { useBranding } from '../branding/BrandingContext'
 import { useBusinessDay } from '../businessDay/BusinessDayContext'
+import { shouldPromptTrialLicense } from '../license/licenseDisplay'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -46,9 +49,14 @@ function NeracaBlock({ neraca }: { neraca: NeracaCheck | null | undefined }) {
 export function EodPage() {
   const { message } = App.useApp()
   const { refresh: refreshDay } = useBusinessDay()
+  const { licenseState, refreshLicense, applyLicense } = useBranding()
   const [status, setStatus] = useState<EodStatus | null>(null)
   const [loading, setLoading] = useState(false)
   const [running, setRunning] = useState(false)
+  const [licenseModalOpen, setLicenseModalOpen] = useState(false)
+  const [licensePromptDismissed, setLicensePromptDismissed] = useState(false)
+  const [licenseToken, setLicenseToken] = useState('')
+  const [savingLicense, setSavingLicense] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -67,6 +75,50 @@ export function EodPage() {
 
   const closed = status?.dayStatus === 'CLOSED'
   const open = status?.dayStatus === 'OPEN'
+  const showTrialPrompt = shouldPromptTrialLicense(status?.dayStatus, licenseState)
+
+  useEffect(() => {
+    if (!showTrialPrompt) {
+      setLicenseModalOpen(false)
+      if (status?.dayStatus !== 'CLOSED') {
+        setLicensePromptDismissed(false)
+      }
+      return
+    }
+    if (!licensePromptDismissed) {
+      setLicenseModalOpen(true)
+    }
+  }, [showTrialPrompt, licensePromptDismissed, status?.dayStatus])
+
+  const closeLicenseModal = () => {
+    setLicenseModalOpen(false)
+    setLicensePromptDismissed(true)
+  }
+
+  const handleSaveLicense = async () => {
+    const token = licenseToken.trim()
+    if (!token) {
+      message.error('Token lisensi wajib diisi')
+      return
+    }
+    setSavingLicense(true)
+    try {
+      const next = await unlockLicense(token)
+      applyLicense(next)
+      try {
+        await refreshLicense()
+      } catch {
+        // Respons unlock sudah memuat status terbaru.
+      }
+      setLicenseToken('')
+      setLicenseModalOpen(false)
+      message.success('Lisensi berhasil dibuka.')
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal membuka lisensi')
+    } finally {
+      setSavingLicense(false)
+    }
+  }
 
   const handleRunEod = async (simulateFailure: boolean) => {
     setRunning(true)
@@ -177,6 +229,38 @@ export function EodPage() {
           Muat ulang
         </Button>
       </Space>
+
+      <Modal
+        title="Mode Trial"
+        open={licenseModalOpen}
+        onCancel={closeLicenseModal}
+        mask={false}
+        maskClosable={false}
+        destroyOnHidden
+        styles={{
+          wrapper: { pointerEvents: 'none' },
+          content: { pointerEvents: 'auto' },
+        }}
+        footer={
+          <Space>
+            <Button onClick={closeLicenseModal}>Tutup</Button>
+            <Button type="primary" loading={savingLicense} onClick={() => void handleSaveLicense()}>
+              Simpan
+            </Button>
+          </Space>
+        }
+      >
+        <Paragraph>
+          Aplikasi sedang dalam mode trial. Masukkan kunci lisensi untuk membuka kunci.
+        </Paragraph>
+        <Input.TextArea
+          value={licenseToken}
+          onChange={(event) => setLicenseToken(event.target.value)}
+          rows={4}
+          placeholder="Tempel kunci lisensi"
+          autoSize={{ minRows: 4, maxRows: 8 }}
+        />
+      </Modal>
     </div>
   )
 }
