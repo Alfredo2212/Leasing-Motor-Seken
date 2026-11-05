@@ -22,11 +22,14 @@ import java.util.Base64;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
 /**
  * Verifikasi token lisensi offline (RSA-2048, SHA256withRSA).
  * Jendela {@code nbf}/{@code exp} memakai jam dinding server (Asia/Jakarta), bukan tanggal bisnis.
  */
+@Component
 public final class LicenseTokenVerifier {
 
   static final ZoneId JAKARTA = ZoneId.of("Asia/Jakarta");
@@ -45,6 +48,7 @@ public final class LicenseTokenVerifier {
   private final Clock clock;
 
   /** Kunci publik classpath {@code license/public.pem}, jam dinding Asia/Jakarta. */
+  @Autowired
   public LicenseTokenVerifier() {
     this(readClasspathPublicKey(), Clock.system(JAKARTA));
   }

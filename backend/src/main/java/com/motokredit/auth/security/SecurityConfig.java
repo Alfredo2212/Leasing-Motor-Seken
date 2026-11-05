@@ -49,7 +49,9 @@ public class SecurityConfig {
                 "/api/auth/login",
                 "/api/auth/logout",
                 "/api/public/branding",
-                "/api/public/branding/**")
+                "/api/public/branding/**",
+                "/api/public/license",
+                "/api/public/license/**")
             .permitAll()
             .anyRequest().authenticated())
         .exceptionHandling(ex -> ex

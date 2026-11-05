@@ -23,6 +23,7 @@ import com.motokredit.auth.web.dto.UpdateOwnProfileRequest;
 import com.motokredit.auth.web.dto.UserResponse;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.common.web.ImageMediaTypes;
+import com.motokredit.license.service.LicenseService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -68,6 +69,7 @@ public class AuthController {
   private final LoginIpThrottle loginIpThrottle;
   private final UserSessionTracker userSessionTracker;
   private final SecuritySettingService securitySettingService;
+  private final LicenseService licenseService;
 
   public AuthController(
       AuthenticationManager authenticationManager,
@@ -82,7 +84,8 @@ public class AuthController {
       SecurityAuditService securityAuditService,
       LoginIpThrottle loginIpThrottle,
       UserSessionTracker userSessionTracker,
-      SecuritySettingService securitySettingService) {
+      SecuritySettingService securitySettingService,
+      LicenseService licenseService) {
     this.authenticationManager = authenticationManager;
     this.securityContextRepository = securityContextRepository;
     this.menuAccessService = menuAccessService;
@@ -96,6 +99,7 @@ public class AuthController {
     this.loginIpThrottle = loginIpThrottle;
     this.userSessionTracker = userSessionTracker;
     this.securitySettingService = securitySettingService;
+    this.licenseService = licenseService;
   }
 
   @PostMapping("/auth/login")
@@ -128,6 +132,7 @@ public class AuthController {
       }
       securityAuditService.record(
           SecurityAuditEventTypes.LOGIN_SUCCESS, user, user, "Login berhasil");
+      licenseService.stampFirstLogin();
       return ResponseEntity.ok(new AuthResponse("Login berhasil", toUserResponse(user)));
     } catch (BadCredentialsException ex) {
       userAccountRepository

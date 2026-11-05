@@ -71,11 +71,12 @@ public class MustChangePasswordFilter extends OncePerRequestFilter {
     filterChain.doFilter(request, response);
   }
 
-  /** Public branding must stay readable on login / ganti-password screens. */
+  /** Public branding and license stay readable on login / ganti-password screens. */
   private static boolean isAllowedWhileMustChange(String path) {
     if (ALLOWED_PATHS.contains(path)) {
       return true;
     }
-    return path != null && path.startsWith("/api/public/branding");
+    return path != null
+        && (path.startsWith("/api/public/branding") || path.startsWith("/api/public/license"));
   }
 }
