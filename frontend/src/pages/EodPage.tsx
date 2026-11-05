@@ -234,12 +234,22 @@ export function EodPage() {
         title="Mode Trial"
         open={licenseModalOpen}
         onCancel={closeLicenseModal}
-        mask={false}
+        centered
+        width={520}
         maskClosable={false}
         destroyOnHidden
         styles={{
+          mask: {
+            background: 'rgba(255, 255, 255, 0.58)',
+            backdropFilter: 'blur(1.5px)',
+            pointerEvents: 'none',
+          },
           wrapper: { pointerEvents: 'none' },
-          content: { pointerEvents: 'auto' },
+          content: {
+            pointerEvents: 'auto',
+            background: '#fff',
+          },
+          body: { paddingTop: 4 },
         }}
         footer={
           <Space>
@@ -250,15 +260,13 @@ export function EodPage() {
           </Space>
         }
       >
-        <Paragraph>
+        <Paragraph style={{ marginBottom: 12 }}>
           Aplikasi sedang dalam mode trial. Masukkan kunci lisensi untuk membuka kunci.
         </Paragraph>
-        <Input.TextArea
+        <Input
           value={licenseToken}
           onChange={(event) => setLicenseToken(event.target.value)}
-          rows={4}
           placeholder="Tempel kunci lisensi"
-          autoSize={{ minRows: 4, maxRows: 8 }}
         />
       </Modal>
     </div>
