@@ -125,6 +125,25 @@ export async function lookupKreditActive(q: string): Promise<KreditListItem[]> {
   return lookupKredit(q, { activeOnly: true })
 }
 
+export type PeringatanKolGrup = {
+  perluPeringatan: boolean
+  kol: number | null
+  cif: string | null
+  nama: string | null
+}
+
+/** Baca saja. Sakelar mati, tanpa kredit aktif, atau KOL 1: perluPeringatan false. */
+export async function cekPeringatanKolGrup(loanId: number): Promise<PeringatanKolGrup> {
+  const response = await fetch(`/api/kredit/${loanId}/peringatan-kol`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error(body.message ?? 'Gagal memeriksa peringatan KOL grup')
+  }
+  return body as PeringatanKolGrup
+}
+
 export async function getKredit(id: number): Promise<Kredit> {
   const response = await fetch(`/api/kredit/${id}`, { credentials: 'include' })
   if (!response.ok) {

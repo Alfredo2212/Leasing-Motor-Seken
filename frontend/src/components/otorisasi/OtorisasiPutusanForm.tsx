@@ -4,6 +4,7 @@ import {
   putusanOtorisasi,
   type OtorisasiMutation,
 } from '../../api/otorisasi'
+import { usePeringatanKolGrup } from '../peringatan/usePeringatanKolGrup'
 
 export type PutusanAksi = 'SETUJU' | 'TOLAK' | 'REVISI'
 
@@ -11,6 +12,9 @@ export type OtorisasiPutusanFormProps = {
   requestId: number
   /** Larger primary button (Detail page side panel). Default compact for popup. */
   size?: 'middle' | 'large'
+  /** Hanya DROPPING_KREDIT yang menampilkan peringatan KOL grup sebelum Setuju. */
+  jenis?: string | null
+  loanContractId?: number | null
   onSuccess: (res: OtorisasiMutation, aksi: PutusanAksi) => void
   /** Called after API error (e.g. race / password salah) so host can refresh list. */
   onError?: (err: Error) => void
@@ -30,15 +34,38 @@ type FormValues = {
 export function OtorisasiPutusanForm({
   requestId,
   size = 'middle',
+  jenis,
+  loanContractId,
   onSuccess,
   onError,
   showError,
 }: OtorisasiPutusanFormProps) {
   const [form] = Form.useForm<FormValues>()
   const [acting, setActing] = useState(false)
+  const { denganPeringatan, modal: peringatanKolModal, terbuka: peringatanKolTerbuka } =
+    usePeringatanKolGrup()
+
+  const kirim = async (aksi: PutusanAksi, values: FormValues) => {
+    setActing(true)
+    try {
+      const res = await putusanOtorisasi(requestId, {
+        aksi,
+        password: values.password,
+        keterangan: values.keterangan?.trim() || undefined,
+      })
+      form.resetFields()
+      onSuccess(res, aksi)
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error('Gagal memutus otorisasi')
+      showError(error.message)
+      onError?.(error)
+    } finally {
+      setActing(false)
+    }
+  }
 
   const doPutusan = async (aksi: PutusanAksi) => {
-    if (acting) return
+    if (acting || peringatanKolTerbuka) return
     try {
       const values = await form.validateFields(
         aksi === 'SETUJU' ? ['password'] : ['password', 'keterangan'],
@@ -52,22 +79,21 @@ export function OtorisasiPutusanForm({
         ])
         return
       }
-      setActing(true)
-      const res = await putusanOtorisasi(requestId, {
-        aksi,
-        password: values.password,
-        keterangan: values.keterangan?.trim() || undefined,
-      })
-      form.resetFields()
-      onSuccess(res, aksi)
+      if (
+        aksi === 'SETUJU' &&
+        jenis?.trim() === 'DROPPING_KREDIT' &&
+        loanContractId != null
+      ) {
+        await denganPeringatan(loanContractId, () => kirim(aksi, values))
+        return
+      }
+      await kirim(aksi, values)
     } catch (err) {
       // Ant Design validateFields rejects with errorFields — ignore those.
       if (err && typeof err === 'object' && 'errorFields' in err) return
       const error = err instanceof Error ? err : new Error('Gagal memutus otorisasi')
       showError(error.message)
       onError?.(error)
-    } finally {
-      setActing(false)
     }
   }
 
@@ -93,17 +119,30 @@ export function OtorisasiPutusanForm({
           block
           size={size}
           loading={acting}
+          disabled={peringatanKolTerbuka}
           onClick={() => void doPutusan('SETUJU')}
         >
           Setuju
         </Button>
-        <Button danger block loading={acting} onClick={() => void doPutusan('TOLAK')}>
+        <Button
+          danger
+          block
+          loading={acting}
+          disabled={peringatanKolTerbuka}
+          onClick={() => void doPutusan('TOLAK')}
+        >
           Tolak
         </Button>
-        <Button block loading={acting} onClick={() => void doPutusan('REVISI')}>
+        <Button
+          block
+          loading={acting}
+          disabled={peringatanKolTerbuka}
+          onClick={() => void doPutusan('REVISI')}
+        >
           Revisi
         </Button>
       </Space>
+      {peringatanKolModal}
     </Form>
   )
 }

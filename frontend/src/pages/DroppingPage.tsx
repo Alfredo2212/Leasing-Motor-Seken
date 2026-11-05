@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, Button, Drawer, Form, Input, Select, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKredit, type KreditListItem } from '../api/kredit'
@@ -11,6 +11,7 @@ import {
   type OtorisasiKandidat,
 } from '../api/otorisasi'
 import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
+import { usePeringatanKolGrup } from '../components/peringatan/usePeringatanKolGrup'
 
 const { Title, Text } = Typography
 
@@ -42,6 +43,9 @@ export function DroppingPage() {
   const [form] = Form.useForm<OtorForm>()
   const [previewLoanId, setPreviewLoanId] = useState<number | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const { denganPeringatan, modal: peringatanKolModal, terbuka: peringatanKolTerbuka } =
+    usePeringatanKolGrup()
+  const setujuLock = useRef(false)
 
   const load = async () => {
     setLoading(true)
@@ -64,7 +68,7 @@ export function DroppingPage() {
     setPreviewOpen(true)
   }
 
-  const openOtor = async (row: KreditListItem) => {
+  const bukaPanelOtor = async (row: KreditListItem) => {
     setOpeningOtorId(row.id)
     try {
       if (row.status === 'DRAFT_INPUT') {
@@ -104,6 +108,20 @@ export function DroppingPage() {
     }
   }
 
+  const openOtor = async (row: KreditListItem) => {
+    if (peringatanKolTerbuka || openingOtorId != null) return
+    if (row.status !== 'DRAFT_INPUT') {
+      await bukaPanelOtor(row)
+      return
+    }
+    setOpeningOtorId(row.id)
+    try {
+      await denganPeringatan(row.id, () => bukaPanelOtor(row))
+    } finally {
+      setOpeningOtorId(null)
+    }
+  }
+
   const onMinta = async () => {
     if (loanId == null) return
     try {
@@ -126,8 +144,9 @@ export function DroppingPage() {
     }
   }
 
-  const onSetujuLangsung = async () => {
-    if (loanId == null || busy) return
+  const jalankanSetuju = async () => {
+    if (loanId == null || setujuLock.current) return
+    setujuLock.current = true
     try {
       const v = await form.validateFields(['assigneeUserId', 'password'])
       setBusy(true)
@@ -147,8 +166,24 @@ export function DroppingPage() {
       }
       message.error(err instanceof Error ? err.message : 'Gagal otorisasi langsung')
     } finally {
+      setujuLock.current = false
       setBusy(false)
     }
+  }
+
+  const onSetujuLangsung = async () => {
+    if (loanId == null || busy || peringatanKolTerbuka || setujuLock.current) return
+    try {
+      await form.validateFields(['assigneeUserId', 'password'])
+    } catch (err) {
+      if (isFormValidateError(err)) {
+        message.warning('Lengkapi tukang otor dan password login assignee.')
+        return
+      }
+      message.error(err instanceof Error ? err.message : 'Gagal otorisasi langsung')
+      return
+    }
+    await denganPeringatan(loanId, jalankanSetuju)
   }
 
   const onCabut = async (row: KreditListItem) => {
@@ -185,6 +220,7 @@ export function DroppingPage() {
               size="small"
               type="primary"
               loading={openingOtorId === row.id}
+              disabled={peringatanKolTerbuka}
               onClick={() => void openOtor(row)}
             >
               Ajukan Dropping
@@ -280,6 +316,7 @@ export function DroppingPage() {
             htmlType="button"
             type="primary"
             loading={busy}
+            disabled={peringatanKolTerbuka}
             onClick={() => void onSetujuLangsung()}
             block
           >
@@ -293,6 +330,7 @@ export function DroppingPage() {
         loanId={previewLoanId}
         onClose={() => setPreviewOpen(false)}
       />
+      {peringatanKolModal}
     </div>
   )
 }

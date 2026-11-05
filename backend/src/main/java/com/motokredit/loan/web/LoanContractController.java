@@ -5,6 +5,7 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.loan.service.LoanContractService;
 import com.motokredit.loan.service.LoanDroppingService;
+import com.motokredit.loan.service.PeringatanKolGrupService;
 import com.motokredit.loan.web.dto.ActivationStubJournalItemResponse;
 import com.motokredit.loan.web.dto.CreateLoanContractRequest;
 import com.motokredit.loan.web.dto.DroppingPreflightResponse;
@@ -13,6 +14,7 @@ import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractMutationResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
 import com.motokredit.loan.web.dto.LoanJadwalPreviewResponse;
+import com.motokredit.loan.web.dto.PeringatanKolGrupResponse;
 import com.motokredit.loan.web.dto.UpdateLoanContractRequest;
 import com.motokredit.otorisasi.service.OtorisasiDroppingService;
 import com.motokredit.otorisasi.web.dto.MintaOtorisasiRequest;
@@ -40,16 +42,19 @@ public class LoanContractController {
   private final LoanContractService loanContractService;
   private final LoanDroppingService loanDroppingService;
   private final OtorisasiDroppingService otorisasiDroppingService;
+  private final PeringatanKolGrupService peringatanKolGrupService;
   private final MenuAccessService menuAccessService;
 
   public LoanContractController(
       LoanContractService loanContractService,
       LoanDroppingService loanDroppingService,
       OtorisasiDroppingService otorisasiDroppingService,
+      PeringatanKolGrupService peringatanKolGrupService,
       MenuAccessService menuAccessService) {
     this.loanContractService = loanContractService;
     this.loanDroppingService = loanDroppingService;
     this.otorisasiDroppingService = otorisasiDroppingService;
+    this.peringatanKolGrupService = peringatanKolGrupService;
     this.menuAccessService = menuAccessService;
   }
 
@@ -115,6 +120,22 @@ public class LoanContractController {
     menuAccessService.requireAnyMenu(
         principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
     return ResponseEntity.ok(loanContractService.listActivationJournals(id));
+  }
+
+  /**
+   * Baca saja sebelum Ajukan / Setuju dropping. Tidak mengubah data dan tidak menolak dropping
+   * bila pengguna belum menekan Lanjutkan.
+   */
+  @GetMapping("/{id}/peringatan-kol")
+  public ResponseEntity<PeringatanKolGrupResponse> peringatanKol(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireAnyMenu(
+        principal.getUser(),
+        MenuCodes.KREDIT,
+        MenuCodes.DROPPING,
+        MenuCodes.OTORISASI_PENDING,
+        MenuCodes.OTORISASI_INBOX);
+    return ResponseEntity.ok(peringatanKolGrupService.cek(id));
   }
 
   /** Phase 3.2.1 — gate COA PPKA + daftar kandidat sebelum window otor. */

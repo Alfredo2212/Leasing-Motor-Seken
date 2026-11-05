@@ -182,6 +182,8 @@ function DetailView({
           <Text strong>Panel putusan</Text>
           <OtorisasiPutusanForm
             requestId={detail.id}
+            jenis={detail.jenis}
+            loanContractId={detail.loanContractId}
             showError={(text) => message.error(text)}
             onSuccess={(res, aksi) => onPutusanSuccess(res, aksi, detail.id)}
             onError={(err) => onPutusanError(detail.id, err)}

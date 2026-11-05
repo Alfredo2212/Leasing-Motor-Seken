@@ -189,6 +189,8 @@ export function OtorisasiPendingDetailPage() {
               <OtorisasiPutusanForm
                 requestId={detail.id}
                 size="large"
+                jenis={detail.jenis}
+                loanContractId={detail.loanContractId}
                 showError={(text) => message.error(text)}
                 onSuccess={(res, aksi) => {
                   if (aksi === 'SETUJU') {
