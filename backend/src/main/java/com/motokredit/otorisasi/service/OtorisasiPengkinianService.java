@@ -4,6 +4,13 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.agunan.domain.Agunan;
+import com.motokredit.agunan.domain.AgunanFoto;
+import com.motokredit.agunan.domain.AgunanStatus;
+import com.motokredit.agunan.repo.AgunanFotoRepository;
+import com.motokredit.agunan.repo.AgunanRepository;
+import com.motokredit.agunan.service.AgunanFileStorageService;
+import com.motokredit.agunan.web.dto.CreateAgunanRequest;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -16,6 +23,7 @@ import com.motokredit.debitur.repo.WilayahRepository;
 import com.motokredit.debitur.service.FileStorageService;
 import com.motokredit.debitur.web.dto.KontakDaruratDto;
 import com.motokredit.debitur.web.dto.UpdateDebiturRequest;
+import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
@@ -31,8 +39,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -40,13 +50,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Pengkinian data nasabah COMPLETE. Bukan transaksi: tidak menyentuh status kredit,
- * jurnal, atau limit. Agunan (subjek selain NASABAH) dibiarkan untuk fase berikutnya.
+ * Pengkinian data COMPLETE (nasabah dan agunan). Bukan transaksi: tidak menyentuh status
+ * kredit, jurnal, atau limit.
  */
 @Service
 public class OtorisasiPengkinianService {
 
   public static final String SUBJEK_NASABAH = "NASABAH";
+  public static final String SUBJEK_AGUNAN = "AGUNAN";
 
   private static final String MSG_DROPPING =
       "Nasabah ini memiliki kredit yang menunggu otorisasi dropping. Pengkinian data tidak dapat diproses.";
@@ -54,6 +65,10 @@ public class OtorisasiPengkinianService {
       "Nasabah ini sudah memiliki pengkinian data yang menunggu otorisasi.";
   private static final String MSG_BUKAN_NASABAH =
       "Pengkinian selain nasabah belum dapat diproses.";
+  private static final String MSG_DROPPING_AGUNAN =
+      "Agunan ini terikat kredit yang menunggu otorisasi dropping. Pengkinian data tidak dapat diproses.";
+  private static final String MSG_SUDAH_MENUNGGU_AGUNAN =
+      "Agunan ini sudah memiliki pengkinian data yang menunggu otorisasi.";
 
   private final DebiturRepository debiturRepository;
   private final WilayahRepository wilayahRepository;
@@ -64,6 +79,9 @@ public class OtorisasiPengkinianService {
   private final OtorisasiKandidatService kandidatService;
   private final PasswordAuthGuard passwordAuthGuard;
   private final FileStorageService fileStorageService;
+  private final AgunanRepository agunanRepository;
+  private final AgunanFotoRepository agunanFotoRepository;
+  private final AgunanFileStorageService agunanFileStorageService;
   private final ObjectMapper objectMapper;
 
   public OtorisasiPengkinianService(
@@ -76,6 +94,9 @@ public class OtorisasiPengkinianService {
       OtorisasiKandidatService kandidatService,
       PasswordAuthGuard passwordAuthGuard,
       FileStorageService fileStorageService,
+      AgunanRepository agunanRepository,
+      AgunanFotoRepository agunanFotoRepository,
+      AgunanFileStorageService agunanFileStorageService,
       ObjectMapper objectMapper) {
     this.debiturRepository = debiturRepository;
     this.wilayahRepository = wilayahRepository;
@@ -86,6 +107,9 @@ public class OtorisasiPengkinianService {
     this.kandidatService = kandidatService;
     this.passwordAuthGuard = passwordAuthGuard;
     this.fileStorageService = fileStorageService;
+    this.agunanRepository = agunanRepository;
+    this.agunanFotoRepository = agunanFotoRepository;
+    this.agunanFileStorageService = agunanFileStorageService;
     this.objectMapper = objectMapper;
   }
 
@@ -102,9 +126,30 @@ public class OtorisasiPengkinianService {
         debiturId, HakOtorisasiCodes.PENGKINIAN_DATA, OtorisasiRequestStatus.MENUNGGU);
   }
 
-  /** Caption list saat tidak ada kontrak: {@code CIF 00001 — Nama}. */
+  @Transactional(readOnly = true)
+  public boolean isMenungguAgunan(Long agunanId) {
+    if (agunanId == null) {
+      return false;
+    }
+    return requestRepository.existsByAgunanIdAndJenisAndStatus(
+        agunanId, HakOtorisasiCodes.PENGKINIAN_DATA, OtorisasiRequestStatus.MENUNGGU);
+  }
+
+  /** Caption list saat tidak ada kontrak: nasabah {@code CIF 00001 — Nama}, agunan pakai label. */
   @Transactional(readOnly = true)
   public String listCaption(OtorisasiRequest req) {
+    if (req == null || req.getSnapshotRingkas() == null || req.getSnapshotRingkas().isBlank()) {
+      return null;
+    }
+    try {
+      JsonNode n = objectMapper.readTree(req.getSnapshotRingkas());
+      if (SUBJEK_AGUNAN.equals(text(n, "subjek"))) {
+        String label = textOrNull(n, "label");
+        return label == null ? "Agunan" : label;
+      }
+    } catch (Exception ignored) {
+      return null;
+    }
     ListIdentity idn = readIdentity(req);
     if (idn == null) {
       return null;
@@ -131,6 +176,11 @@ public class OtorisasiPengkinianService {
   @Transactional(readOnly = true)
   public boolean isSubjekNasabah(OtorisasiRequest req) {
     return SUBJEK_NASABAH.equals(text(readRequired(req), "subjek"));
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isSubjekAgunan(OtorisasiRequest req) {
+    return SUBJEK_AGUNAN.equals(text(readRequired(req), "subjek"));
   }
 
   /**
@@ -315,6 +365,10 @@ public class OtorisasiPengkinianService {
   /** Tolak, Revisi, cabut: hapus berkas staged saja. Baris live tidak disentuh. */
   @Transactional
   public void discardStagedFiles(OtorisasiRequest req) {
+    if (isSubjekAgunan(req)) {
+      discardAgunanStagedFiles(req);
+      return;
+    }
     if (!isSubjekNasabah(req)) {
       throw new ApiException(HttpStatus.CONFLICT, MSG_BUKAN_NASABAH);
     }
@@ -331,6 +385,500 @@ public class OtorisasiPengkinianService {
       fileStorageService.deletePengkinianDirectory(req.getId());
     }
   }
+
+  /**
+   * COMPLETE + simpan final agunan. Tidak menulis baris agunan atau menghapus foto live
+   * kecuali jalur MEJA (setuju langsung).
+   */
+  @Transactional
+  public AjukanResult ajukanAgunan(
+      Agunan live,
+      CreateAgunanRequest request,
+      MultipartFile[] fotos,
+      List<Long> hapusFotoIds,
+      UserAccount pengaju) {
+    if (pengaju == null || pengaju.getId() == null) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "Sesi login tidak valid.");
+    }
+    if (live == null || live.getId() == null) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Agunan tidak ditemukan.");
+    }
+    if (!AgunanStatus.COMPLETE.equals(live.getStatus())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Agunan bukan COMPLETE. Pengkinian tidak dibuat.");
+    }
+    if (request.loanContractId() == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Kredit terkait wajib dipilih untuk status Complete.");
+    }
+    if (!loanContractRepository.existsById(request.loanContractId())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kredit tidak ditemukan.");
+    }
+    if (fotos != null) {
+      for (MultipartFile file : fotos) {
+        agunanFileStorageService.assertUploadableImage(file);
+      }
+    }
+
+    List<AgunanFoto> hapusRows = resolveHapusFotos(live.getId(), hapusFotoIds);
+    List<MultipartFile> baru = nonEmptyFotos(fotos);
+    List<Map<String, Object>> perubahan = new ArrayList<>();
+    collectAgunanPerubahan(perubahan, live, request);
+    List<Map<String, Object>> foto = new ArrayList<>();
+    for (AgunanFoto row : hapusRows) {
+      Map<String, Object> item = new LinkedHashMap<>();
+      item.put("slot", "hapus" + row.getId());
+      item.put("aksi", "HAPUS");
+      item.put("livePath", row.getFilePath());
+      item.put("stagedPath", null);
+      item.put("namaFile", row.getOriginalFilename());
+      foto.add(item);
+    }
+    int urutBaru = 1;
+    for (MultipartFile file : baru) {
+      Map<String, Object> item = new LinkedHashMap<>();
+      item.put("slot", "baru" + urutBaru);
+      item.put("aksi", "GANTI");
+      item.put("livePath", null);
+      item.put("stagedPath", null);
+      item.put("namaFile", file.getOriginalFilename());
+      foto.add(item);
+      urutBaru++;
+    }
+    if (perubahan.isEmpty() && foto.isEmpty()) {
+      return new AjukanResult("Tidak ada perubahan data.", null);
+    }
+
+    if (isMenungguAgunan(live.getId())) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_SUDAH_MENUNGGU_AGUNAN);
+    }
+    assertAgunanLoanTidakDropping(live.getLoanContractId());
+
+    String jalur = normalizeJalur(request.pengkinianJalur());
+    UserAccount assignee = requireAssignee(request.pengkinianAssigneeUserId(), pengaju);
+    boolean meja = OtorisasiJalur.MEJA.equals(jalur);
+    if (meja) {
+      passwordAuthGuard.requirePassword(
+          assignee,
+          request.pengkinianPassword(),
+          "Password tukang otor wajib diisi.",
+          "Password tukang otor salah.");
+    }
+
+    String cif = cifOfLoan(request.loanContractId());
+    String label = agunanLabel(live, request);
+    Instant now = Instant.now();
+    OtorisasiRequest req = new OtorisasiRequest();
+    req.setJenis(HakOtorisasiCodes.PENGKINIAN_DATA);
+    req.setStatus(meja ? OtorisasiRequestStatus.DISETUJUI : OtorisasiRequestStatus.MENUNGGU);
+    req.setJalur(jalur);
+    req.setLoanContractId(live.getLoanContractId());
+    req.setDebiturId(null);
+    req.setAgunanId(live.getId());
+    req.setUserPengajuId(pengaju.getId());
+    req.setAssigneeUserId(assignee.getId());
+    req.setSnapshotRingkas(writeAgunanSnapshot(live, cif, label, perubahan, foto));
+    if (meja) {
+      req.setDecidedAt(now);
+    }
+
+    OtorisasiRequest saved;
+    try {
+      saved = requestRepository.saveAndFlush(req);
+    } catch (DataIntegrityViolationException ex) {
+      if (isMenungguAgunan(live.getId())) {
+        throw new ApiException(HttpStatus.CONFLICT, MSG_SUDAH_MENUNGGU_AGUNAN);
+      }
+      throw ex;
+    }
+
+    if (!baru.isEmpty()) {
+      storeStagedAgunanFoto(saved.getId(), foto, baru);
+      saved.setSnapshotRingkas(writeAgunanSnapshot(live, cif, label, perubahan, foto));
+      saved.touchUpdatedAt();
+      requestRepository.save(saved);
+    }
+
+    if (meja) {
+      writeKeputusanSnapshot(saved, pengaju.getId(), assignee.getId(), null);
+      applyAgunan(saved);
+      return new AjukanResult("Perubahan agunan disetujui dan diterapkan.", saved.getId());
+    }
+    return new AjukanResult("Perubahan agunan menunggu otorisasi.", saved.getId());
+  }
+
+  /** Setuju agunan: tulis field, tambah foto staged, baru hapus berkas live yang ditandai HAPUS. */
+  @Transactional
+  public void applyAgunan(OtorisasiRequest req) {
+    JsonNode root = readRequired(req);
+    if (!SUBJEK_AGUNAN.equals(text(root, "subjek"))) {
+      throw new ApiException(HttpStatus.CONFLICT, "Pengkinian ini bukan agunan.");
+    }
+    Long agunanId = root.path("agunanId").isNumber() ? root.get("agunanId").longValue() : req.getAgunanId();
+    if (agunanId == null) {
+      throw new ApiException(HttpStatus.CONFLICT, "Snapshot pengkinian tidak memuat agunan.");
+    }
+    Agunan a =
+        agunanRepository
+            .findById(agunanId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Agunan tidak ditemukan."));
+    if (!AgunanStatus.COMPLETE.equals(a.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Agunan bukan COMPLETE. Pengkinian tidak diterapkan.");
+    }
+    assertAgunanLoanTidakDropping(a.getLoanContractId());
+
+    JsonNode perubahan = root.get("perubahan");
+    if (perubahan != null && perubahan.isArray()) {
+      for (JsonNode row : perubahan) {
+        applyAgunanScalar(a, text(row, "field"), text(row, "sesudah"));
+      }
+    }
+
+    List<AgunanFoto> hapus = new ArrayList<>();
+    List<AgunanFotoAdd> tambah = new ArrayList<>();
+    JsonNode fotos = root.get("foto");
+    if (fotos != null && fotos.isArray()) {
+      Set<Long> seenHapus = new LinkedHashSet<>();
+      for (JsonNode row : fotos) {
+        String aksi = text(row, "aksi");
+        if ("TETAP".equals(aksi) || aksi.isEmpty()) {
+          continue;
+        }
+        if ("HAPUS".equals(aksi)) {
+          Long fotoId = parseHapusSlot(text(row, "slot"));
+          if (!seenHapus.add(fotoId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Foto agunan duplikat pada snapshot.");
+          }
+          AgunanFoto liveFoto =
+              agunanFotoRepository
+                  .findByIdAndAgunanId(fotoId, a.getId())
+                  .orElseThrow(
+                      () ->
+                          new ApiException(
+                              HttpStatus.CONFLICT, "Foto agunan pada snapshot tidak ditemukan."));
+          String livePath = text(row, "livePath");
+          if (livePath.isBlank() || !livePath.equals(liveFoto.getFilePath())) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "Berkas foto agunan sudah berubah. Pengkinian tidak diterapkan.");
+          }
+          hapus.add(liveFoto);
+          continue;
+        }
+        if (!"GANTI".equals(aksi)) {
+          throw new ApiException(HttpStatus.CONFLICT, "Aksi foto pengkinian tidak dikenal.");
+        }
+        String staged = text(row, "stagedPath");
+        if (!isStagedPath(req.getId(), staged)) {
+          throw new ApiException(HttpStatus.CONFLICT, "Berkas foto pengkinian tidak valid.");
+        }
+        tambah.add(new AgunanFotoAdd(staged, namaFileOrDefault(textOrNull(row, "namaFile"))));
+      }
+    }
+
+    a.touchUpdatedAt();
+    agunanRepository.saveAndFlush(a);
+
+    int urutan = (int) agunanFotoRepository.countByAgunanId(a.getId());
+    for (AgunanFotoAdd add : tambah) {
+      String livePath = agunanFileStorageService.copyStagedToAgunanFoto(a.getId(), add.stagedPath());
+      AgunanFoto foto = new AgunanFoto();
+      foto.setAgunanId(a.getId());
+      foto.setFilePath(livePath);
+      foto.setOriginalFilename(add.namaFile());
+      foto.setUrutan(urutan++);
+      agunanFotoRepository.save(foto);
+    }
+    agunanFotoRepository.flush();
+
+    List<String> liveLama = new ArrayList<>();
+    for (AgunanFoto foto : hapus) {
+      String path = foto.getFilePath();
+      agunanFotoRepository.delete(foto);
+      if (path != null && !path.startsWith("pengkinian/")) {
+        liveLama.add(path);
+      }
+    }
+    agunanFotoRepository.flush();
+    for (String old : liveLama) {
+      agunanFileStorageService.deleteFotoFile(old);
+    }
+    if (req.getId() != null) {
+      agunanFileStorageService.deletePengkinianDirectory(req.getId());
+    }
+  }
+
+  private void discardAgunanStagedFiles(OtorisasiRequest req) {
+    JsonNode fotos = readRequired(req).get("foto");
+    if (fotos != null && fotos.isArray()) {
+      for (JsonNode row : fotos) {
+        String staged = text(row, "stagedPath");
+        if (isStagedPath(req.getId(), staged)) {
+          agunanFileStorageService.deleteStagedFile(staged);
+        }
+      }
+    }
+    if (req.getId() != null) {
+      agunanFileStorageService.deletePengkinianDirectory(req.getId());
+    }
+  }
+
+  private void assertAgunanLoanTidakDropping(Long loanId) {
+    if (loanId == null) {
+      return;
+    }
+    LoanContract loan = loanContractRepository.findById(loanId).orElse(null);
+    if (loan != null && LoanContractStatus.MENUNGGU_OTORISASI_DROPPING.equals(loan.getStatus())) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_DROPPING_AGUNAN);
+    }
+  }
+
+  private List<AgunanFoto> resolveHapusFotos(Long agunanId, List<Long> hapusFotoIds) {
+    List<AgunanFoto> out = new ArrayList<>();
+    if (hapusFotoIds == null || hapusFotoIds.isEmpty()) {
+      return out;
+    }
+    Set<Long> seen = new LinkedHashSet<>();
+    for (Long fotoId : hapusFotoIds) {
+      if (fotoId == null || !seen.add(fotoId)) {
+        continue;
+      }
+      AgunanFoto foto =
+          agunanFotoRepository
+              .findByIdAndAgunanId(fotoId, agunanId)
+              .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan."));
+      out.add(foto);
+    }
+    return out;
+  }
+
+  private static List<MultipartFile> nonEmptyFotos(MultipartFile[] fotos) {
+    List<MultipartFile> out = new ArrayList<>();
+    if (fotos == null) {
+      return out;
+    }
+    for (MultipartFile file : fotos) {
+      if (file != null && !file.isEmpty()) {
+        out.add(file);
+      }
+    }
+    return out;
+  }
+
+  private void storeStagedAgunanFoto(
+      Long requestId, List<Map<String, Object>> foto, List<MultipartFile> baru) {
+    int idx = 0;
+    for (Map<String, Object> row : foto) {
+      if (!"GANTI".equals(String.valueOf(row.get("aksi")))) {
+        continue;
+      }
+      if (idx >= baru.size()) {
+        throw new ApiException(HttpStatus.CONFLICT, "Berkas foto pengkinian tidak lengkap.");
+      }
+      String slot = String.valueOf(row.get("slot"));
+      String staged = agunanFileStorageService.storePengkinianFoto(requestId, slot, baru.get(idx));
+      idx++;
+      if (staged == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Berkas foto pengkinian kosong.");
+      }
+      row.put("stagedPath", staged);
+    }
+    if (idx != baru.size()) {
+      throw new ApiException(HttpStatus.CONFLICT, "Berkas foto pengkinian tidak lengkap.");
+    }
+  }
+
+  private String writeAgunanSnapshot(
+      Agunan live,
+      String cif,
+      String label,
+      List<Map<String, Object>> perubahan,
+      List<Map<String, Object>> foto) {
+    Map<String, Object> map = new LinkedHashMap<>();
+    map.put("jenis", HakOtorisasiCodes.PENGKINIAN_DATA);
+    map.put("subjek", SUBJEK_AGUNAN);
+    map.put("debiturId", null);
+    map.put("agunanId", live.getId());
+    map.put("cif", cif);
+    map.put("label", label);
+    map.put("perubahan", perubahan);
+    map.put("foto", foto);
+    try {
+      return objectMapper.writeValueAsString(map);
+    } catch (JsonProcessingException e) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal menyusun snapshot pengkinian data.");
+    }
+  }
+
+  private void collectAgunanPerubahan(
+      List<Map<String, Object>> out, Agunan live, CreateAgunanRequest r) {
+    addLoan(out, live.getLoanContractId(), r.loanContractId());
+    addText(out, "jenisKendaraan", "Jenis kendaraan", live.getJenisKendaraan(), blankToNull(r.jenisKendaraan()));
+    addText(out, "merk", "Merk", live.getMerk(), blankToNull(r.merk()));
+    addText(out, "tipe", "Tipe", live.getTipe(), blankToNull(r.tipe()));
+    addText(out, "tahunPembuatan", "Tahun pembuatan", intStr(live.getTahunPembuatan()), intStr(r.tahunPembuatan()));
+    addText(out, "nomorPolisi", "Nomor polisi", live.getNomorPolisi(), blankToNull(r.nomorPolisi()));
+    addText(out, "nomorMesin", "Nomor mesin", live.getNomorMesin(), blankToNull(r.nomorMesin()));
+    addText(out, "nomorRangka", "Nomor rangka", live.getNomorRangka(), blankToNull(r.nomorRangka()));
+    addText(out, "warna", "Warna", live.getWarna(), blankToNull(r.warna()));
+    addText(out, "stnkNomor", "Nomor STNK", live.getStnkNomor(), blankToNull(r.stnkNomor()));
+    addText(out, "stnkBerlakuMulai", "STNK berlaku mulai", dateStr(live.getStnkBerlakuMulai()), dateStr(r.stnkBerlakuMulai()));
+    addText(out, "stnkBerlakuSampai", "STNK berlaku sampai", dateStr(live.getStnkBerlakuSampai()), dateStr(r.stnkBerlakuSampai()));
+    addText(out, "bpkbAtasNama", "BPKB atas nama", live.getBpkbAtasNama(), blankToNull(r.bpkbAtasNama()));
+    addText(out, "bpkbNomor", "Nomor BPKB", live.getBpkbNomor(), blankToNull(r.bpkbNomor()));
+    addText(out, "bpkbTanggalDikeluarkan", "Tanggal BPKB", dateStr(live.getBpkbTanggalDikeluarkan()), dateStr(r.bpkbTanggalDikeluarkan()));
+    addText(out, "bpkbPemilik", "Pemilik BPKB", live.getBpkbPemilik(), blankToNull(r.bpkbPemilik()));
+    addMoney(out, "nilaiTaksasi", "Nilai taksasi", live.getNilaiTaksasi(), r.nilaiTaksasi());
+    addText(out, "keterangan", "Keterangan", live.getKeterangan(), blankToNull(r.keterangan()));
+  }
+
+  private void applyAgunanScalar(Agunan a, String field, String sesudah) {
+    String v = blankToNull(sesudah);
+    switch (field) {
+      case "loanContractId" -> {
+        Long id = parseRefId(sesudah);
+        if (id == null) {
+          throw new ApiException(HttpStatus.CONFLICT, "Kredit terkait pada snapshot pengkinian kosong.");
+        }
+        if (!loanContractRepository.existsById(id)) {
+          throw new ApiException(HttpStatus.CONFLICT, "Kredit pada snapshot pengkinian tidak ditemukan.");
+        }
+        a.setLoanContractId(id);
+      }
+      case "jenisKendaraan" -> a.setJenisKendaraan(v);
+      case "merk" -> a.setMerk(v);
+      case "tipe" -> a.setTipe(v);
+      case "tahunPembuatan" -> a.setTahunPembuatan(parseInt(v));
+      case "nomorPolisi" -> a.setNomorPolisi(v);
+      case "nomorMesin" -> a.setNomorMesin(v);
+      case "nomorRangka" -> a.setNomorRangka(v);
+      case "warna" -> a.setWarna(v);
+      case "stnkNomor" -> a.setStnkNomor(v);
+      case "stnkBerlakuMulai" -> a.setStnkBerlakuMulai(parseDate(v));
+      case "stnkBerlakuSampai" -> a.setStnkBerlakuSampai(parseDate(v));
+      case "bpkbAtasNama" -> a.setBpkbAtasNama(v);
+      case "bpkbNomor" -> a.setBpkbNomor(v);
+      case "bpkbTanggalDikeluarkan" -> a.setBpkbTanggalDikeluarkan(parseDate(v));
+      case "bpkbPemilik" -> a.setBpkbPemilik(v);
+      case "nilaiTaksasi" -> a.setNilaiTaksasi(parseMoney(v));
+      case "keterangan" -> a.setKeterangan(v);
+      default -> throw new ApiException(
+          HttpStatus.CONFLICT, "Field pengkinian tidak dikenal: " + field + ".");
+    }
+  }
+
+  private void addLoan(List<Map<String, Object>> out, Long liveId, Long proposedId) {
+    String sebelum = loanToken(liveId);
+    String sesudah = loanToken(proposedId);
+    if (wilayahId(sebelum).equals(wilayahId(sesudah))) {
+      return;
+    }
+    addText(out, "loanContractId", "Kredit terkait", sebelum, sesudah);
+  }
+
+  private String loanToken(Long id) {
+    if (id == null) {
+      return "";
+    }
+    return loanContractRepository
+        .findById(id)
+        .map(
+            loan -> {
+              String ref = loan.getNoReferensiInternal();
+              if (ref == null || ref.isBlank()) {
+                return id.toString();
+              }
+              return id + "|" + ref.trim();
+            })
+        .orElse(id.toString());
+  }
+
+  private String cifOfLoan(Long loanId) {
+    if (loanId == null) {
+      return null;
+    }
+    return loanContractRepository
+        .findById(loanId)
+        .flatMap(loan -> debiturRepository.findById(loan.getDebtorId()))
+        .map(Debitur::getCif)
+        .orElse(null);
+  }
+
+  private static String agunanLabel(Agunan live, CreateAgunanRequest request) {
+    String nopol = firstNonBlank(blankToNull(request.nomorPolisi()), live.getNomorPolisi());
+    String merk = firstNonBlank(blankToNull(request.merk()), live.getMerk());
+    String tipe = firstNonBlank(blankToNull(request.tipe()), live.getTipe());
+    String kendaraan = joinNonBlank(" ", merk, tipe);
+    String label = joinNonBlank(" — ", nopol, kendaraan);
+    if (label != null) {
+      return label;
+    }
+    return "Agunan #" + live.getId();
+  }
+
+  private static String firstNonBlank(String a, String b) {
+    if (a != null && !a.isBlank()) {
+      return a.trim();
+    }
+    if (b != null && !b.isBlank()) {
+      return b.trim();
+    }
+    return null;
+  }
+
+  private static String joinNonBlank(String sep, String... parts) {
+    StringBuilder sb = new StringBuilder();
+    for (String part : parts) {
+      if (part == null || part.isBlank()) {
+        continue;
+      }
+      if (!sb.isEmpty()) {
+        sb.append(sep);
+      }
+      sb.append(part.trim());
+    }
+    return sb.isEmpty() ? null : sb.toString();
+  }
+
+  private static Long parseHapusSlot(String slot) {
+    if (slot == null || !slot.startsWith("hapus")) {
+      throw new ApiException(HttpStatus.CONFLICT, "Slot foto pengkinian tidak valid.");
+    }
+    try {
+      return Long.valueOf(slot.substring("hapus".length()));
+    } catch (NumberFormatException e) {
+      throw new ApiException(HttpStatus.CONFLICT, "Slot foto pengkinian tidak valid.");
+    }
+  }
+
+  private static Long parseRefId(String raw) {
+    String id = wilayahId(raw);
+    if (id.isEmpty()) {
+      return null;
+    }
+    try {
+      return Long.valueOf(id);
+    } catch (NumberFormatException e) {
+      throw new ApiException(HttpStatus.CONFLICT, "Nilai kredit pada snapshot pengkinian tidak valid.");
+    }
+  }
+
+  private static String namaFileOrDefault(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return "foto.jpg";
+    }
+    String t = raw.trim().replace('\\', '/');
+    int slash = t.lastIndexOf('/');
+    if (slash >= 0) {
+      t = t.substring(slash + 1);
+    }
+    if (t.isBlank()) {
+      return "foto.jpg";
+    }
+    return t.length() > 255 ? t.substring(0, 255) : t;
+  }
+
+  private record AgunanFotoAdd(String stagedPath, String namaFile) {}
 
   private void assertTidakAdaDroppingMenunggu(Long debiturId) {
     boolean blocked =

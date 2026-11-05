@@ -6,16 +6,20 @@ import {
   SaveOutlined,
 } from '@ant-design/icons'
 import {
+  Alert,
   Button,
   Col,
   DatePicker,
   Form,
   Input,
   InputNumber,
+  Modal,
   Row,
+  Select,
   Space,
   Table,
   Tag,
+  Typography,
   Upload,
   App,
 } from 'antd'
@@ -28,11 +32,13 @@ import {
   getAgunan,
   listAgunan,
   updateAgunanWithFoto,
+  type Agunan,
   type AgunanFotoItem,
   type AgunanListItem,
   type AgunanPayload,
 } from '../api/agunan'
 import { type KreditListItem } from '../api/kredit'
+import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './AgunanPage.module.css'
@@ -66,8 +72,17 @@ function toIsoDate(value: unknown): string | null {
   return null
 }
 
+function isFormValidateError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err != null &&
+    'errorFields' in err &&
+    Array.isArray((err as { errorFields?: unknown }).errorFields)
+  )
+}
+
 export function AgunanPage() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<AgunanListItem[]>([])
@@ -84,7 +99,11 @@ export function AgunanPage() {
   >({})
   const [hapusFotoIds, setHapusFotoIds] = useState<number[]>([])
   const [fotoList, setFotoList] = useState<UploadFile[]>([])
+  const [pengkinianMenunggu, setPengkinianMenunggu] = useState(false)
+  const [otorOpen, setOtorOpen] = useState(false)
+  const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [form] = Form.useForm<FormValues>()
+  const [otorForm] = Form.useForm<{ assigneeUserId?: number; password?: string }>()
   const deepLinkTambahHandled = useRef(false)
 
   const load = async () => {
@@ -140,6 +159,8 @@ export function AgunanPage() {
     setSelectedKredit(null)
     setEditingId(null)
     setEditingStatus(null)
+    setPengkinianMenunggu(false)
+    setOtorOpen(false)
   }
 
   useEffect(() => {
@@ -228,58 +249,60 @@ export function AgunanPage() {
     setMode('list')
   }
 
+  const hydrate = (d: Agunan) => {
+    setEditingId(d.id)
+    setEditingStatus(d.status)
+    setPengkinianMenunggu(Boolean(d.pengkinianMenunggu))
+    setExistingFoto(d.foto ?? [])
+    setHapusFotoIds([])
+    setFotoList([])
+
+    const kreditHint: KreditListItem | null =
+      d.loanContractId != null
+        ? {
+            id: d.loanContractId,
+            noReferensiInternal: d.noReferensiInternal ?? '',
+            debtorId: 0,
+            debtorCif: d.debtorCif,
+            debtorNama: d.debtorNama,
+            productId: null,
+            productKode: null,
+            status: d.loanStatus ?? '',
+            plafon: null,
+            tenorBulan: null,
+            nomorKontrak: d.nomorKontrak,
+            nomorRekeningKredit: d.nomorRekeningKredit,
+            createdAt: '',
+          }
+        : null
+    setSelectedKredit(kreditHint)
+    setKreditSearchQ(kreditHint?.nomorRekeningKredit?.trim() ?? '')
+
+    form.setFieldsValue({
+      loanContractId: d.loanContractId ?? undefined,
+      jenisKendaraan: d.jenisKendaraan ?? undefined,
+      merk: d.merk ?? undefined,
+      tipe: d.tipe ?? undefined,
+      tahunPembuatan: d.tahunPembuatan,
+      nomorPolisi: d.nomorPolisi ?? undefined,
+      nomorMesin: d.nomorMesin ?? undefined,
+      nomorRangka: d.nomorRangka ?? undefined,
+      warna: d.warna ?? undefined,
+      stnkNomor: d.stnkNomor ?? undefined,
+      stnkBerlakuMulai: d.stnkBerlakuMulai ? dayjs(d.stnkBerlakuMulai) : null,
+      stnkBerlakuSampai: d.stnkBerlakuSampai ? dayjs(d.stnkBerlakuSampai) : null,
+      bpkbAtasNama: d.bpkbAtasNama ?? undefined,
+      bpkbNomor: d.bpkbNomor ?? undefined,
+      bpkbTanggalDikeluarkan: d.bpkbTanggalDikeluarkan ? dayjs(d.bpkbTanggalDikeluarkan) : null,
+      bpkbPemilik: d.bpkbPemilik ?? undefined,
+      nilaiTaksasi: d.nilaiTaksasi,
+      keterangan: d.keterangan ?? undefined,
+    })
+  }
+
   const openEdit = async (row: AgunanListItem) => {
     try {
-      const d = await getAgunan(row.id)
-      setEditingId(d.id)
-      setEditingStatus(d.status)
-      setExistingFoto(d.foto ?? [])
-      setHapusFotoIds([])
-      setFotoList([])
-
-      const kreditHint: KreditListItem | null =
-        d.loanContractId != null
-          ? {
-              id: d.loanContractId,
-              noReferensiInternal: d.noReferensiInternal ?? '',
-              debtorId: 0,
-              debtorCif: d.debtorCif,
-              debtorNama: d.debtorNama,
-              productId: null,
-              productKode: null,
-              status: d.loanStatus ?? '',
-              plafon: null,
-              tenorBulan: null,
-              nomorKontrak: d.nomorKontrak,
-              nomorRekeningKredit: d.nomorRekeningKredit,
-              createdAt: '',
-            }
-          : null
-      setSelectedKredit(kreditHint)
-      setKreditSearchQ(kreditHint?.nomorRekeningKredit?.trim() ?? '')
-
-      form.setFieldsValue({
-        loanContractId: d.loanContractId ?? undefined,
-        jenisKendaraan: d.jenisKendaraan ?? undefined,
-        merk: d.merk ?? undefined,
-        tipe: d.tipe ?? undefined,
-        tahunPembuatan: d.tahunPembuatan,
-        nomorPolisi: d.nomorPolisi ?? undefined,
-        nomorMesin: d.nomorMesin ?? undefined,
-        nomorRangka: d.nomorRangka ?? undefined,
-        warna: d.warna ?? undefined,
-        stnkNomor: d.stnkNomor ?? undefined,
-        stnkBerlakuMulai: d.stnkBerlakuMulai ? dayjs(d.stnkBerlakuMulai) : null,
-        stnkBerlakuSampai: d.stnkBerlakuSampai ? dayjs(d.stnkBerlakuSampai) : null,
-        bpkbAtasNama: d.bpkbAtasNama ?? undefined,
-        bpkbNomor: d.bpkbNomor ?? undefined,
-        bpkbTanggalDikeluarkan: d.bpkbTanggalDikeluarkan
-          ? dayjs(d.bpkbTanggalDikeluarkan)
-          : null,
-        bpkbPemilik: d.bpkbPemilik ?? undefined,
-        nilaiTaksasi: d.nilaiTaksasi,
-        keterangan: d.keterangan ?? undefined,
-      })
+      hydrate(await getAgunan(row.id))
       setMode('edit')
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat detail')
@@ -307,24 +330,52 @@ export function AgunanPage() {
     keterangan: values.keterangan?.trim() || null,
   })
 
-  const persist = async (asDraft: boolean) => {
+  const persist = async (opts: {
+    asDraft: boolean
+    otor?: { assigneeUserId: number; jalur: 'REMOTE' | 'MEJA'; password?: string }
+  }) => {
+    if (pengkinianMenunggu) {
+      message.warning('Perubahan agunan ini masih menunggu otorisasi.')
+      return
+    }
     try {
       // Draft longgar: tidak pakai validateFields. Complete: cek kredit terkait.
       const values = form.getFieldsValue(true) as FormValues
-      if (!asDraft && (values.loanContractId == null || values.loanContractId === undefined)) {
+      if (!opts.asDraft && (values.loanContractId == null || values.loanContractId === undefined)) {
         message.error('Kredit terkait wajib dipilih untuk Simpan (Complete).')
         return
       }
       setSaving(true)
-      const payload = buildPayload(values)
-      const files = fotoList
-        .map((f) => f.originFileObj)
-        .filter((f): f is File => f instanceof File)
+      const payload: AgunanPayload = {
+        ...buildPayload(values),
+        ...(opts.otor
+          ? {
+              pengkinianAssigneeUserId: opts.otor.assigneeUserId,
+              pengkinianJalur: opts.otor.jalur,
+              pengkinianPassword: opts.otor.password ?? null,
+            }
+          : {}),
+      }
+      const files = fotoList.flatMap((item) => {
+        const file = item.originFileObj
+        return file instanceof File ? [file] : []
+      })
 
       const result =
         mode === 'edit' && editingId != null
-          ? await updateAgunanWithFoto(editingId, payload, files, hapusFotoIds, asDraft)
-          : await createAgunanWithFoto(payload, files, asDraft)
+          ? await updateAgunanWithFoto(editingId, payload, files, hapusFotoIds, opts.asDraft)
+          : await createAgunanWithFoto(payload, files, opts.asDraft)
+
+      setOtorOpen(false)
+      if (result.message === 'Tidak ada perubahan data.') {
+        message.info(result.message)
+        return
+      }
+      if (result.data.pengkinianMenunggu) {
+        hydrate(result.data)
+        message.success(result.message)
+        return
+      }
 
       backToList()
       await load()
@@ -333,6 +384,62 @@ export function AgunanPage() {
       message.error(err instanceof Error ? err.message : 'Gagal menyimpan agunan')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const openOtorPengkinian = async () => {
+    if (pengkinianMenunggu) {
+      message.warning('Perubahan agunan ini masih menunggu otorisasi.')
+      return
+    }
+    const loanId = form.getFieldValue('loanContractId') as number | undefined
+    if (loanId == null) {
+      message.error('Kredit terkait wajib dipilih untuk Simpan (Complete).')
+      return
+    }
+    try {
+      setSaving(true)
+      const list = await listKandidat('PENGKINIAN_DATA')
+      setKandidat(list)
+      if (!list.length) {
+        modal.warning({
+          title: 'Belum ada petugas otorisasi',
+          content:
+            'Tidak ada user ber-HAK Pengkinian Data selain Anda. Atur di Setting → Hak Otorisasi, lalu coba lagi.',
+          okText: 'Mengerti',
+        })
+        return
+      }
+      otorForm.resetFields()
+      setOtorOpen(true)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat petugas otorisasi')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitPengkinian = async (jalur: 'REMOTE' | 'MEJA') => {
+    try {
+      const fields =
+        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
+      const v = await otorForm.validateFields([...fields])
+      await persist({
+        asDraft: false,
+        otor: {
+          assigneeUserId: v.assigneeUserId!,
+          jalur,
+          password: v.password,
+        },
+      })
+    } catch (err) {
+      if (isFormValidateError(err)) {
+        message.warning(
+          jalur === 'MEJA'
+            ? 'Lengkapi petugas otorisasi dan password login.'
+            : 'Pilih petugas otorisasi terlebih dahulu.',
+        )
+      }
     }
   }
 
@@ -438,7 +545,16 @@ export function AgunanPage() {
         }
       >
         <div className={styles.formBody}>
-          <Form form={form} layout="vertical" requiredMark="optional">
+          {pengkinianMenunggu ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message="Perubahan agunan menunggu otorisasi."
+              description="Data yang tampil adalah data tersimpan. Form dikunci sampai permintaan disetujui, ditolak, direvisi, atau dicabut."
+            />
+          ) : null}
+          <Form form={form} layout="vertical" requiredMark="optional" disabled={pengkinianMenunggu}>
             <section className={styles.card}>
               <h3 className={styles.cardTitle}>Informasi Kontrak</h3>
               <p className={styles.hint}>
@@ -488,7 +604,7 @@ export function AgunanPage() {
                   placeholder="Cari no. rekening / nama / CIF"
                 />
               </Form.Item>
-              {selectedKredit && (
+              {selectedKredit && !pengkinianMenunggu && (
                 <Button
                   type="link"
                   onClick={clearKredit}
@@ -618,60 +734,130 @@ export function AgunanPage() {
                         <div className={styles.fotoName}>
                           {f.originalFilename ?? `Foto ${f.urutan + 1}`}
                         </div>
-                        <Button
-                          className={styles.fotoRemove}
-                          size="small"
-                          danger
-                          onClick={() => removeExistingFoto(f.id)}
-                        >
-                          Hapus
-                        </Button>
+                        {!pengkinianMenunggu && (
+                          <Button
+                            className={styles.fotoRemove}
+                            size="small"
+                            danger
+                            onClick={() => removeExistingFoto(f.id)}
+                          >
+                            Hapus
+                          </Button>
+                        )}
                       </div>
                     )
                   })}
                 </div>
               )}
-              <Upload
-                listType="picture-card"
-                multiple
-                accept=".jpg,.jpeg,.png"
-                fileList={fotoList}
-                beforeUpload={() => false}
-                onChange={({ fileList }) => setFotoList(fileList)}
-              >
-                {fotoList.length >= 12 ? null : (
-                  <div>
-                    <PlusOutlined />
-                    <div style={{ marginTop: 8 }}>Upload</div>
-                  </div>
-                )}
-              </Upload>
+              {!pengkinianMenunggu && (
+                <Upload
+                  listType="picture-card"
+                  multiple
+                  accept=".jpg,.jpeg,.png"
+                  fileList={fotoList}
+                  beforeUpload={() => false}
+                  onChange={({ fileList }) => setFotoList(fileList)}
+                >
+                  {fotoList.length >= 12 ? null : (
+                    <div>
+                      <PlusOutlined />
+                      <div style={{ marginTop: 8 }}>Upload</div>
+                    </div>
+                  )}
+                </Upload>
+              )}
               <p className={styles.uploadHint}>Format: JPG/PNG. Maks. 2 MB per file.</p>
             </section>
 
             <div className={styles.stickyBar}>
-              <Button onClick={backToList}>Batal</Button>
+              <Button onClick={backToList} disabled={false}>
+                Batal
+              </Button>
               <Space>
-                <Button
-                  htmlType="button"
-                  icon={<SaveOutlined />}
-                  loading={saving}
-                  onClick={() => void persist(true)}
-                >
-                  Simpan Draft
-                </Button>
-                <Button
-                  htmlType="button"
-                  type="primary"
-                  icon={<SaveOutlined />}
-                  loading={saving}
-                  onClick={() => void persist(false)}
-                >
-                  Simpan
-                </Button>
+                {!pengkinianMenunggu && editingStatus !== 'COMPLETE' && (
+                  <Button
+                    htmlType="button"
+                    icon={<SaveOutlined />}
+                    loading={saving}
+                    onClick={() => void persist({ asDraft: true })}
+                  >
+                    Simpan Draft
+                  </Button>
+                )}
+                {!pengkinianMenunggu && (
+                  <Button
+                    htmlType="button"
+                    type="primary"
+                    icon={<SaveOutlined />}
+                    loading={saving}
+                    onClick={() =>
+                      mode === 'edit' && editingStatus === 'COMPLETE'
+                        ? void openOtorPengkinian()
+                        : void persist({ asDraft: false })
+                    }
+                  >
+                    Simpan
+                  </Button>
+                )}
               </Space>
             </div>
           </Form>
+
+          <Modal
+            title="Otorisasi pengkinian data"
+            open={otorOpen}
+            onCancel={() => setOtorOpen(false)}
+            footer={null}
+            destroyOnClose
+            maskClosable={false}
+          >
+            <Typography.Paragraph type="secondary">
+              Perubahan agunan COMPLETE tidak langsung disimpan. Pilih petugas otorisasi, lalu minta
+              otorisasi atau setujui langsung di meja.
+            </Typography.Paragraph>
+            <Form form={otorForm} layout="vertical">
+              <Form.Item
+                name="assigneeUserId"
+                label="Petugas otorisasi"
+                rules={[{ required: true, message: 'Pilih petugas otorisasi' }]}
+              >
+                <Select
+                  options={kandidat.map((k) => ({
+                    value: k.userId,
+                    label: `${k.fullName} (${k.username})`,
+                  }))}
+                  placeholder="User ber-HAK Pengkinian Data"
+                />
+              </Form.Item>
+              <Button
+                htmlType="button"
+                loading={saving}
+                onClick={() => void submitPengkinian('REMOTE')}
+                block
+              >
+                Minta Otorisasi
+              </Button>
+              <Typography.Title level={5} style={{ marginTop: 16 }}>
+                Otorisasi langsung
+              </Typography.Title>
+              <Form.Item
+                name="password"
+                label="Password login petugas"
+                rules={[{ required: true, message: 'Password petugas wajib diisi' }]}
+              >
+                <Input.Password />
+              </Form.Item>
+              <Button
+                htmlType="button"
+                type="primary"
+                loading={saving}
+                onClick={() => void submitPengkinian('MEJA')}
+                block
+              >
+                Setuju Langsung
+              </Button>
+            </Form>
+          </Modal>
         </div>
       </SettingPageLayout>
     )

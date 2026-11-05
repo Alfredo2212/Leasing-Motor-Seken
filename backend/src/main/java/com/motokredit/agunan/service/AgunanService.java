@@ -7,10 +7,13 @@ import com.motokredit.agunan.repo.AgunanFotoRepository;
 import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.agunan.web.dto.AgunanFotoItemResponse;
 import com.motokredit.agunan.web.dto.AgunanListItemResponse;
+import com.motokredit.agunan.web.dto.AgunanMutationResponse;
 import com.motokredit.agunan.web.dto.AgunanResponse;
 import com.motokredit.agunan.web.dto.CreateAgunanRequest;
+import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
+import com.motokredit.otorisasi.service.OtorisasiPengkinianService;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.repo.LoanContractRepository;
@@ -32,18 +35,21 @@ public class AgunanService {
   private final AgunanFileStorageService fileStorageService;
   private final LoanContractRepository loanContractRepository;
   private final DebiturRepository debiturRepository;
+  private final OtorisasiPengkinianService pengkinianService;
 
   public AgunanService(
       AgunanRepository agunanRepository,
       AgunanFotoRepository fotoRepository,
       AgunanFileStorageService fileStorageService,
       LoanContractRepository loanContractRepository,
-      DebiturRepository debiturRepository) {
+      DebiturRepository debiturRepository,
+      OtorisasiPengkinianService pengkinianService) {
     this.agunanRepository = agunanRepository;
     this.fotoRepository = fotoRepository;
     this.fileStorageService = fileStorageService;
     this.loanContractRepository = loanContractRepository;
     this.debiturRepository = debiturRepository;
+    this.pengkinianService = pengkinianService;
   }
 
   @Transactional(readOnly = true)
@@ -105,16 +111,28 @@ public class AgunanService {
   }
 
   @Transactional
-  public AgunanResponse update(
+  public AgunanMutationResponse update(
       Long id,
       CreateAgunanRequest request,
       MultipartFile[] fotos,
       List<Long> hapusFotoIds,
-      boolean asDraft) {
+      boolean asDraft,
+      UserAccount actor) {
     if (request == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Payload tidak valid.");
     }
     Agunan a = requireAgunan(id);
+    if (AgunanStatus.COMPLETE.equals(a.getStatus())) {
+      if (asDraft) {
+        throw new ApiException(
+            HttpStatus.CONFLICT, "Data COMPLETE tidak dapat disimpan sebagai draft.");
+      }
+      OtorisasiPengkinianService.AjukanResult pengkinian =
+          pengkinianService.ajukanAgunan(a, request, fotos, hapusFotoIds, actor);
+      return new AgunanMutationResponse(
+          pengkinian.message(), toResponse(a), pengkinian.otorisasiRequestId());
+    }
+
     String status = asDraft ? AgunanStatus.DRAFT : AgunanStatus.COMPLETE;
     Long loanId = resolveLoanContractId(request.loanContractId(), status);
 
@@ -125,12 +143,18 @@ public class AgunanService {
 
     deleteFotos(a.getId(), hapusFotoIds);
     saveFotos(a.getId(), fotos);
-    return toResponse(a);
+    String msg = asDraft ? "Draft agunan diperbarui." : "Agunan berhasil diubah.";
+    return new AgunanMutationResponse(msg, toResponse(a));
   }
 
   @Transactional
   public void deleteFoto(Long agunanId, Long fotoId) {
-    requireAgunan(agunanId);
+    Agunan agunan = requireAgunan(agunanId);
+    if (AgunanStatus.COMPLETE.equals(agunan.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Hapus foto agunan COMPLETE dilakukan dari form edit agar masuk pengajuan pengkinian.");
+    }
     AgunanFoto foto =
         fotoRepository
             .findByIdAndAgunanId(fotoId, agunanId)
@@ -333,7 +357,8 @@ public class AgunanService {
         a.getKeterangan(),
         foto,
         a.getCreatedAt(),
-        a.getUpdatedAt());
+        a.getUpdatedAt(),
+        pengkinianService.isMenungguAgunan(a.getId()));
   }
 
   private static String blankToNull(String s) {

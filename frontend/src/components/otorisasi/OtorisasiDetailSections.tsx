@@ -50,7 +50,7 @@ function displayPengkinianValue(v: string | null | undefined) {
 }
 
 type PengkinianPerubahan = { field: string; label: string; sebelum: string; sesudah: string }
-type PengkinianFoto = { slot: string; aksi: string }
+type PengkinianFoto = { slot: string; aksi: string; namaFile: string }
 
 const FOTO_SLOT_LABEL: Record<string, string> = {
   nasabah: 'Foto nasabah',
@@ -88,14 +88,28 @@ function readPengkinianRows(snap: Record<string, unknown> | null): {
       const item = row as Record<string, unknown>
       const aksi = String(item.aksi ?? '')
       if (aksi !== 'GANTI' && aksi !== 'HAPUS') continue
-      foto.push({ slot: String(item.slot ?? ''), aksi })
+      foto.push({
+        slot: String(item.slot ?? ''),
+        aksi,
+        namaFile: item.namaFile == null ? '' : String(item.namaFile),
+      })
     }
   }
   return { perubahan, foto }
 }
 
+function fotoBerkasLabel(slot: string, namaFile: string) {
+  const nama = namaFile.trim()
+  if (nama) return nama
+  if (FOTO_SLOT_LABEL[slot]) return FOTO_SLOT_LABEL[slot]
+  if (/^baru\d+$/.test(slot)) return `Foto baru ${slot.slice(4)}`
+  if (/^hapus\d+$/.test(slot)) return `Foto #${slot.slice(5)}`
+  return slot || 'Foto'
+}
+
 function PengkinianNasabahPanel({ snap }: { snap: Record<string, unknown> | null }) {
   const { perubahan, foto } = readPengkinianRows(snap)
+  const agunan = snap?.subjek === 'AGUNAN'
   const cif = snap?.cif == null || String(snap.cif).trim() === '' ? '—' : String(snap.cif)
   const label = snap?.label == null || String(snap.label).trim() === '' ? '—' : String(snap.label)
   const columns: ColumnsType<PengkinianPerubahan> = [
@@ -115,7 +129,7 @@ function PengkinianNasabahPanel({ snap }: { snap: Record<string, unknown> | null
     {
       title: 'Berkas',
       dataIndex: 'slot',
-      render: (v: string) => FOTO_SLOT_LABEL[v] ?? v,
+      render: (v: string, row) => fotoBerkasLabel(v, row.namaFile),
     },
     {
       title: 'Aksi',
@@ -135,7 +149,7 @@ function PengkinianNasabahPanel({ snap }: { snap: Record<string, unknown> | null
           <div className={styles.kvValue}>{cif}</div>
         </div>
         <div>
-          <span className={styles.kvLabel}>Nama</span>
+          <span className={styles.kvLabel}>{agunan ? 'Agunan' : 'Nama'}</span>
           <div className={styles.kvValue}>{label}</div>
         </div>
       </div>
@@ -371,7 +385,7 @@ export function OtorisasiDetailSections({
   const jurnalTitle = journalSectionTitle(jurnal)
   const isPengkinian = detail.jenis === 'PENGKINIAN_DATA'
   const subjek = typeof snap?.subjek === 'string' ? snap.subjek : ''
-  const isPengkinianNasabah = isPengkinian && subjek === 'NASABAH'
+  const isPengkinianPanel = isPengkinian && (subjek === 'NASABAH' || subjek === 'AGUNAN')
 
   const transaksiItem = {
     key: OTORISASI_DETAIL_SECTION_KEYS.transaksi,
@@ -429,7 +443,7 @@ export function OtorisasiDetailSections({
     ),
   }
 
-  const items = isPengkinianNasabah
+  const items = isPengkinianPanel
     ? [
         {
           key: 'perubahan',
@@ -446,7 +460,7 @@ export function OtorisasiDetailSections({
       <Collapse
         size="small"
         bordered={false}
-        defaultActiveKey={isPengkinianNasabah ? ['perubahan'] : defaultActiveKeys}
+        defaultActiveKey={isPengkinianPanel ? ['perubahan'] : defaultActiveKeys}
         items={items}
       />
     </div>

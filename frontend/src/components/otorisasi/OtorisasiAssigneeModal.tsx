@@ -114,7 +114,8 @@ function StackList({
                 </span>
                 {row.jenis === 'PENGKINIAN_DATA' ? (
                   <span>
-                    Nasabah: <strong>{row.noReferensiInternal ?? '-'}</strong>
+                    {(row.noReferensiInternal ?? '').startsWith('CIF ') ? 'Nasabah' : 'Referensi'}:{' '}
+                    <strong>{row.noReferensiInternal ?? '-'}</strong>
                   </span>
                 ) : (
                   <>

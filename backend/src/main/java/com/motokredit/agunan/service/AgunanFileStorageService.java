@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -70,18 +72,149 @@ public class AgunanFileStorageService {
     }
   }
 
-  public void deleteFotoFile(String relativePath) {
-    if (relativePath == null || relativePath.isBlank()) {
+  /** Tolak berkas tidak valid sebelum request pengkinian dibuat. */
+  public void assertUploadableImage(MultipartFile file) {
+    if (file == null || file.isEmpty()) {
+      return;
+    }
+    validateImage(file);
+  }
+
+  /**
+   * Simpan foto usulan di {@code pengkinian/{requestId}/}. Tidak menyentuh folder agunan live.
+   */
+  public String storePengkinianFoto(long requestId, String slot, MultipartFile file) {
+    if (file == null || file.isEmpty()) {
+      return null;
+    }
+    if (requestId <= 0) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Folder pengkinian belum siap.");
+    }
+    String safeSlot = requireStagingSlot(slot);
+    validateImage(file);
+    String ext = extensionOf(file.getOriginalFilename());
+    Path dir = root.resolve("pengkinian").resolve(Long.toString(requestId));
+    try {
+      Files.createDirectories(dir);
+      String filename = safeSlot + "_" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
+      Path target = dir.resolve(filename).normalize();
+      if (!target.startsWith(root)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Path berkas pengkinian tidak valid.");
+      }
+      file.transferTo(target);
+      return root.relativize(target).toString().replace('\\', '/');
+    } catch (IOException e) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal menyimpan foto pengkinian agunan.");
+    }
+  }
+
+  /** Salin berkas staged ke folder agunan live. Berkas staged tidak dihapus di sini. */
+  public String copyStagedToAgunanFoto(Long agunanId, String stagedRelativePath) {
+    if (agunanId == null || agunanId <= 0) {
+      throw new ApiException(HttpStatus.CONFLICT, "Agunan pengkinian tidak valid.");
+    }
+    Path source = resolveInsideRoot(stagedRelativePath);
+    String relative = root.relativize(source).toString().replace('\\', '/');
+    if (!relative.startsWith("pengkinian/")) {
+      throw new ApiException(HttpStatus.CONFLICT, "Berkas foto pengkinian tidak valid.");
+    }
+    if (!Files.isRegularFile(source)) {
+      throw new ApiException(HttpStatus.CONFLICT, "Berkas foto pengkinian tidak ditemukan.");
+    }
+    String ext = extensionOf(source.getFileName().toString());
+    Path dir = root.resolve(String.valueOf(agunanId));
+    try {
+      Files.createDirectories(dir);
+      String filename = "foto_" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
+      Path target = dir.resolve(filename).normalize();
+      if (!target.startsWith(root)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Path berkas tidak valid.");
+      }
+      Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+      return root.relativize(target).toString().replace('\\', '/');
+    } catch (IOException e) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal menyalin foto pengkinian agunan.");
+    }
+  }
+
+  /** Hapus satu berkas staged. Path di luar folder pengkinian diabaikan. */
+  public void deleteStagedFile(String relativePath) {
+    if (relativePath == null || relativePath.isBlank() || relativePath.contains("..")) {
+      return;
+    }
+    String norm = relativePath.replace('\\', '/');
+    if (!norm.startsWith("pengkinian/")) {
       return;
     }
     try {
-      Path file = root.resolve(relativePath).normalize();
-      if (file.startsWith(root) && Files.exists(file)) {
+      Path file = root.resolve(norm).normalize();
+      if (file.startsWith(root) && Files.isRegularFile(file)) {
+        Files.deleteIfExists(file);
+      }
+    } catch (IOException ignored) {
+      // Berkas yatim lebih aman daripada menggagalkan putusan.
+    }
+  }
+
+  /** Hapus folder {@code pengkinian/{requestId}} saja. Tidak menyentuh folder agunan live. */
+  public void deletePengkinianDirectory(long requestId) {
+    if (requestId <= 0) {
+      return;
+    }
+    Path dir = root.resolve("pengkinian").resolve(Long.toString(requestId)).normalize();
+    if (!dir.startsWith(root) || !Files.exists(dir)) {
+      return;
+    }
+    try (var stream = Files.walk(dir)) {
+      stream.sorted(Comparator.reverseOrder()).forEach(this::deleteQuietPath);
+    } catch (IOException ignored) {
+      // Berkas yatim lebih aman daripada menggagalkan putusan.
+    }
+  }
+
+  public void deleteFotoFile(String relativePath) {
+    if (relativePath == null || relativePath.isBlank() || relativePath.contains("..")) {
+      return;
+    }
+    String norm = relativePath.replace('\\', '/');
+    if (norm.startsWith("pengkinian/") || norm.contains("/pengkinian/")) {
+      return;
+    }
+    try {
+      Path file = root.resolve(norm).normalize();
+      if (file.startsWith(root) && Files.isRegularFile(file)) {
         Files.deleteIfExists(file);
       }
     } catch (IOException ignored) {
       // best-effort
     }
+  }
+
+  private Path resolveInsideRoot(String relativePath) {
+    if (relativePath == null || relativePath.isBlank() || relativePath.contains("..")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Path berkas tidak valid.");
+    }
+    Path file = root.resolve(relativePath).normalize();
+    if (!file.startsWith(root)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Path berkas tidak valid.");
+    }
+    return file;
+  }
+
+  private void deleteQuietPath(Path path) {
+    try {
+      Files.deleteIfExists(path);
+    } catch (IOException ignored) {
+      // Berkas yatim lebih aman daripada menggagalkan putusan.
+    }
+  }
+
+  private static String requireStagingSlot(String slot) {
+    String key = slot == null ? "" : slot.trim().toLowerCase(Locale.ROOT);
+    if (!key.matches("[a-z0-9]{1,32}")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Slot foto pengkinian tidak valid.");
+    }
+    return key;
   }
 
   private void validateImage(MultipartFile file) {

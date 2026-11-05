@@ -22,4 +22,7 @@ public record CreateAgunanRequest(
     LocalDate bpkbTanggalDikeluarkan,
     String bpkbPemilik,
     BigDecimal nilaiTaksasi,
-    String keterangan) {}
+    String keterangan,
+    Long pengkinianAssigneeUserId,
+    String pengkinianJalur,
+    String pengkinianPassword) {}

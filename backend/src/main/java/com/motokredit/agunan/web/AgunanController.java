@@ -9,6 +9,7 @@ import com.motokredit.agunan.web.dto.AgunanListItemResponse;
 import com.motokredit.agunan.web.dto.AgunanMutationResponse;
 import com.motokredit.agunan.web.dto.AgunanResponse;
 import com.motokredit.agunan.web.dto.CreateAgunanRequest;
+import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.common.web.ImageMediaTypes;
@@ -102,9 +103,8 @@ public class AgunanController {
       @RequestBody CreateAgunanRequest request,
       @RequestParam(defaultValue = "false") boolean asDraft) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
-    AgunanResponse updated = agunanService.update(id, request, null, null, asDraft);
-    String msg = asDraft ? "Draft agunan diperbarui." : "Agunan berhasil diubah.";
-    return ResponseEntity.ok(new AgunanMutationResponse(msg, updated));
+    return ResponseEntity.ok(
+        agunanService.update(id, request, null, null, asDraft, actor(principal)));
   }
 
   /** Update + foto foto baru + hapus foto (opsional). */
@@ -119,9 +119,15 @@ public class AgunanController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
     CreateAgunanRequest request = parseCreate(dataJson);
     List<Long> hapusIds = parseHapusFotoIds(hapusFotoIdsJson);
-    AgunanResponse updated = agunanService.update(id, request, foto, hapusIds, asDraft);
-    String msg = asDraft ? "Draft agunan diperbarui." : "Agunan berhasil diubah.";
-    return ResponseEntity.ok(new AgunanMutationResponse(msg, updated));
+    return ResponseEntity.ok(
+        agunanService.update(id, request, foto, hapusIds, asDraft, actor(principal)));
+  }
+
+  private static UserAccount actor(AppUserDetails principal) {
+    if (principal == null || principal.getUser() == null) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "Sesi login tidak valid.");
+    }
+    return principal.getUser();
   }
 
   @DeleteMapping("/{id}/foto/{fotoId}")

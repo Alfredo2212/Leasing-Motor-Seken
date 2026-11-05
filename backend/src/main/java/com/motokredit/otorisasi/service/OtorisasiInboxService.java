@@ -322,9 +322,12 @@ public class OtorisasiInboxService {
     requestRepository.save(req);
 
     if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
+      boolean agunan = pengkinianService.isSubjekAgunan(req);
       pengkinianService.discardStagedFiles(req);
       return new OtorisasiMutationResponse(
-          "Permintaan pengkinian data dicabut. Data nasabah tidak berubah.",
+          agunan
+              ? "Permintaan pengkinian data dicabut. Data agunan tidak berubah."
+              : "Permintaan pengkinian data dicabut. Data nasabah tidak berubah.",
           toRequestResponse(req),
           null);
     }
@@ -665,62 +668,107 @@ public class OtorisasiInboxService {
 
   private OtorisasiMutationResponse putusanSetujuPengkinian(
       OtorisasiRequest req, UserAccount actor, String keterangan) {
-    if (!pengkinianService.isSubjekNasabah(req)) {
-      throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah belum dapat diproses.");
+    if (pengkinianService.isSubjekNasabah(req)) {
+      Instant now = Instant.now();
+      req.setStatus(OtorisasiRequestStatus.DISETUJUI);
+      req.setKeterangan(blankToNull(keterangan));
+      req.setDecidedAt(now);
+      req.touchUpdatedAt();
+      requestRepository.save(req);
+      writeSnapshot(
+          req, OtorisasiKeputusan.SETUJU, req.getUserPengajuId(), actor.getId(), blankToNull(keterangan));
+      pengkinianService.applyNasabah(req);
+      return new OtorisasiMutationResponse(
+          "Pengkinian data nasabah disetujui. Data nasabah diperbarui.",
+          toRequestResponse(req),
+          null);
     }
-    Instant now = Instant.now();
-    req.setStatus(OtorisasiRequestStatus.DISETUJUI);
-    req.setKeterangan(blankToNull(keterangan));
-    req.setDecidedAt(now);
-    req.touchUpdatedAt();
-    requestRepository.save(req);
-    writeSnapshot(
-        req, OtorisasiKeputusan.SETUJU, req.getUserPengajuId(), actor.getId(), blankToNull(keterangan));
-    pengkinianService.applyNasabah(req);
-    return new OtorisasiMutationResponse(
-        "Pengkinian data nasabah disetujui. Data nasabah diperbarui.",
-        toRequestResponse(req),
-        null);
+    if (pengkinianService.isSubjekAgunan(req)) {
+      Instant now = Instant.now();
+      req.setStatus(OtorisasiRequestStatus.DISETUJUI);
+      req.setKeterangan(blankToNull(keterangan));
+      req.setDecidedAt(now);
+      req.touchUpdatedAt();
+      requestRepository.save(req);
+      writeSnapshot(
+          req, OtorisasiKeputusan.SETUJU, req.getUserPengajuId(), actor.getId(), blankToNull(keterangan));
+      pengkinianService.applyAgunan(req);
+      return new OtorisasiMutationResponse(
+          "Pengkinian data agunan disetujui. Data agunan diperbarui.",
+          toRequestResponse(req),
+          null);
+    }
+    throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah dan agunan belum dapat diproses.");
   }
 
   private OtorisasiMutationResponse putusanTolakPengkinian(
       OtorisasiRequest req, UserAccount actor, String keterangan) {
-    if (!pengkinianService.isSubjekNasabah(req)) {
-      throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah belum dapat diproses.");
+    if (pengkinianService.isSubjekNasabah(req)) {
+      String ket = requireKeterangan(keterangan, "Tolak");
+      Instant now = Instant.now();
+      req.setStatus(OtorisasiRequestStatus.DITOLAK);
+      req.setKeterangan(ket);
+      req.setDecidedAt(now);
+      req.touchUpdatedAt();
+      requestRepository.save(req);
+      writeSnapshot(req, OtorisasiKeputusan.TOLAK, req.getUserPengajuId(), actor.getId(), ket);
+      pengkinianService.discardStagedFiles(req);
+      return new OtorisasiMutationResponse(
+          "Pengkinian data ditolak. Data nasabah tidak berubah.",
+          toRequestResponse(req),
+          null);
     }
-    String ket = requireKeterangan(keterangan, "Tolak");
-    Instant now = Instant.now();
-    req.setStatus(OtorisasiRequestStatus.DITOLAK);
-    req.setKeterangan(ket);
-    req.setDecidedAt(now);
-    req.touchUpdatedAt();
-    requestRepository.save(req);
-    writeSnapshot(req, OtorisasiKeputusan.TOLAK, req.getUserPengajuId(), actor.getId(), ket);
-    pengkinianService.discardStagedFiles(req);
-    return new OtorisasiMutationResponse(
-        "Pengkinian data ditolak. Data nasabah tidak berubah.",
-        toRequestResponse(req),
-        null);
+    if (pengkinianService.isSubjekAgunan(req)) {
+      String ket = requireKeterangan(keterangan, "Tolak");
+      Instant now = Instant.now();
+      req.setStatus(OtorisasiRequestStatus.DITOLAK);
+      req.setKeterangan(ket);
+      req.setDecidedAt(now);
+      req.touchUpdatedAt();
+      requestRepository.save(req);
+      writeSnapshot(req, OtorisasiKeputusan.TOLAK, req.getUserPengajuId(), actor.getId(), ket);
+      pengkinianService.discardStagedFiles(req);
+      return new OtorisasiMutationResponse(
+          "Pengkinian data ditolak. Data agunan tidak berubah.",
+          toRequestResponse(req),
+          null);
+    }
+    throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah dan agunan belum dapat diproses.");
   }
 
   private OtorisasiMutationResponse putusanRevisiPengkinian(
       OtorisasiRequest req, UserAccount actor, String keterangan) {
-    if (!pengkinianService.isSubjekNasabah(req)) {
-      throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah belum dapat diproses.");
+    if (pengkinianService.isSubjekNasabah(req)) {
+      String ket = requireKeterangan(keterangan, "Revisi");
+      Instant now = Instant.now();
+      req.setStatus(OtorisasiRequestStatus.REVISI);
+      req.setKeterangan(ket);
+      req.setDecidedAt(now);
+      req.touchUpdatedAt();
+      requestRepository.save(req);
+      writeSnapshot(req, OtorisasiKeputusan.REVISI, req.getUserPengajuId(), actor.getId(), ket);
+      pengkinianService.discardStagedFiles(req);
+      return new OtorisasiMutationResponse(
+          "Pengkinian data diminta revisi. Data nasabah tidak berubah.",
+          toRequestResponse(req),
+          null);
     }
-    String ket = requireKeterangan(keterangan, "Revisi");
-    Instant now = Instant.now();
-    req.setStatus(OtorisasiRequestStatus.REVISI);
-    req.setKeterangan(ket);
-    req.setDecidedAt(now);
-    req.touchUpdatedAt();
-    requestRepository.save(req);
-    writeSnapshot(req, OtorisasiKeputusan.REVISI, req.getUserPengajuId(), actor.getId(), ket);
-    pengkinianService.discardStagedFiles(req);
-    return new OtorisasiMutationResponse(
-        "Pengkinian data diminta revisi. Data nasabah tidak berubah.",
-        toRequestResponse(req),
-        null);
+    if (pengkinianService.isSubjekAgunan(req)) {
+      String ket = requireKeterangan(keterangan, "Revisi");
+      Instant now = Instant.now();
+      req.setStatus(OtorisasiRequestStatus.REVISI);
+      req.setKeterangan(ket);
+      req.setDecidedAt(now);
+      req.touchUpdatedAt();
+      requestRepository.save(req);
+      writeSnapshot(req, OtorisasiKeputusan.REVISI, req.getUserPengajuId(), actor.getId(), ket);
+      pengkinianService.discardStagedFiles(req);
+      return new OtorisasiMutationResponse(
+          "Pengkinian data diminta revisi. Data agunan tidak berubah.",
+          toRequestResponse(req),
+          null);
+    }
+    throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah dan agunan belum dapat diproses.");
   }
 
   private void writeSnapshot(

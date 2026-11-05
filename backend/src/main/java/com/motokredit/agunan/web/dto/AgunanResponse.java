@@ -34,4 +34,5 @@ public record AgunanResponse(
     String keterangan,
     List<AgunanFotoItemResponse> foto,
     Instant createdAt,
-    Instant updatedAt) {}
+    Instant updatedAt,
+    boolean pengkinianMenunggu) {}

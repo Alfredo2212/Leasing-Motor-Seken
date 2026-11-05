@@ -54,6 +54,7 @@ export type Agunan = {
   foto: AgunanFotoItem[]
   createdAt: string
   updatedAt: string
+  pengkinianMenunggu?: boolean
 }
 
 export type AgunanPayload = {
@@ -75,6 +76,9 @@ export type AgunanPayload = {
   bpkbPemilik?: string | null
   nilaiTaksasi?: number | null
   keterangan?: string | null
+  pengkinianAssigneeUserId?: number | null
+  pengkinianJalur?: 'REMOTE' | 'MEJA' | string | null
+  pengkinianPassword?: string | null
 }
 
 type MessageBody = {
@@ -159,7 +163,7 @@ export async function updateAgunanWithFoto(
   fotoFiles: File[],
   hapusFotoIds: number[],
   asDraft = false,
-): Promise<{ message: string; data: Agunan }> {
+): Promise<{ message: string; data: Agunan; otorisasiRequestId?: number | null }> {
   const form = new FormData()
   form.append('data', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
   for (const f of fotoFiles) {
@@ -181,7 +185,7 @@ export async function updateAgunanWithFoto(
   if (!response.ok) {
     throw new Error(body.message ?? 'Gagal mengubah agunan')
   }
-  return body as { message: string; data: Agunan }
+  return body as { message: string; data: Agunan; otorisasiRequestId?: number | null }
 }
 
 export async function deleteAgunanFoto(agunanId: number, fotoId: number): Promise<void> {
