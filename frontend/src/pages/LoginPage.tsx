@@ -12,6 +12,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { unlockLicense } from '../api/license'
 import { useAuth } from '../auth/AuthContext'
 import { requiresPasswordChange } from '../auth/passwordGate'
+import { VENDOR_LEGAL_NAME } from '../branding/brandingDefaults'
 import { useBranding } from '../branding/BrandingContext'
 import { BrandLogo } from '../components/BrandLogo'
 import { LICENSE_LOCKED_MESSAGE, LicenseLockedError } from '../license/licenseDisplay'
@@ -330,8 +331,9 @@ export function LoginPage() {
       </main>
 
       <footer className={styles.footer}>
-        <span>
-          © {year} {namaSistem}. All rights reserved. · Copyright (C) {year} XentriX Inc.
+        <span className={styles.footerCopy}>
+          <span>© {year} {namaSistem}. All rights reserved.</span>
+          <span>{VENDOR_LEGAL_NAME}</span>
         </span>
         <div className={styles.footerLinks}>
           <span>Kebijakan Privasi</span>

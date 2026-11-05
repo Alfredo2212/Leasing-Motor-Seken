@@ -1,0 +1,13 @@
+.git
+**/.DS_Store
+**/node_modules
+**/dist
+**/target
+backend
+scripts
+installers
+.env
+.env.*
+*.md
+*.txt
+*.bat

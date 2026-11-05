@@ -417,6 +417,13 @@
   background: #fff;
 }
 
+.footerCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.4;
+}
+
 .footerLinks {
   display: flex;
   align-items: center;

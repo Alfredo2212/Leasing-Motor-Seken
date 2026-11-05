@@ -27,6 +27,7 @@ import { fetchMeAvatarBlob, uploadOwnAvatar } from '../api/auth'
 import { InterfaceAuditTracker } from '../audit/InterfaceAuditTracker'
 import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub, canAccessAuditHub } from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
+import { VENDOR_LEGAL_NAME } from '../branding/brandingDefaults'
 import { useBranding } from '../branding/BrandingContext'
 import { BusinessDayBanner } from '../businessDay/BusinessDayBanner'
 import { BusinessDayProvider, useBusinessDay } from '../businessDay/BusinessDayContext'
@@ -671,7 +672,7 @@ function AppShellInner() {
         <div className={styles.siderFoot}>
           <MotifMotor />
           <p className={styles.siderFootMotto}>Bersama mewujudkan mobilitas yang lebih baik.</p>
-          <p className={styles.siderFootCopy}>Copyright (C) {YEAR} XentriX Inc.</p>
+          <p className={styles.siderFootCopy}>{VENDOR_LEGAL_NAME}</p>
         </div>
       </Sider>
 
@@ -761,8 +762,9 @@ function AppShellInner() {
         <OtorisasiAssigneePopup />
 
         <Footer className={styles.footer}>
-          <span>
-            © {YEAR} {namaSistem}. All rights reserved.
+          <span className={styles.footerCopy}>
+            <span>© {YEAR} {namaSistem}. All rights reserved.</span>
+            <span>{VENDOR_LEGAL_NAME}</span>
           </span>
           <div className={styles.footerLinks}>
             <button type="button" className={styles.footerLink} onClick={() => onStub('Kebijakan Privasi')}>

@@ -1,0 +1,65 @@
+# PC server. Jangan jalankan bersamaan dengan compose laptop:
+# keduanya memakai container motokredit-db.
+
+services:
+  db:
+    image: postgres:16
+    container_name: motokredit-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-motokredit}
+      POSTGRES_USER: ${POSTGRES_USER:-motokredit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Jakarta
+    volumes:
+      - motokredit_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-motokredit} -d ${POSTGRES_DB:-motokredit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: motokredit-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Jakarta
+      DATABASE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-motokredit}
+      POSTGRES_USER: ${POSTGRES_USER:-motokredit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      FILE_STORAGE_PATH_NASABAH: /data/uploads/nasabah
+      FILE_STORAGE_PATH_AGUNAN: /data/uploads/agunan
+      FILE_STORAGE_PATH_AVATAR: /data/uploads/avatar
+      FILE_STORAGE_PATH_COMPANY: /data/uploads/company
+      FILE_STORAGE_PATH_AUDIT: /data/audit
+    volumes:
+      - motokredit_uploads:/data/uploads
+      - motokredit_audit:/data/audit
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 300s
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+    container_name: motokredit-web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${MOTOKREDIT_HTTP_PORT:-80}:80"
+
+volumes:
+  motokredit_pgdata:
+  motokredit_uploads:
+  motokredit_audit:

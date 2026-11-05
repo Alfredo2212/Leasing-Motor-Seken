@@ -1,0 +1,9 @@
+motokredit_prod/.dockerignore text eol=lf
+motokredit_prod/backend/.dockerignore text eol=lf
+motokredit_prod/backend/Dockerfile text eol=lf
+motokredit_prod/deploy/** text eol=lf
+motokredit_prod/docker-compose.yml text eol=lf
+motokredit_prod/.env.example text eol=lf
+motokredit_prod/*.bat text eol=crlf
+motokredit_prod/*.txt text eol=crlf
+motokredit_prod/scripts/*.ps1 text eol=crlf

@@ -59,3 +59,14 @@ tools/license/private.pem
 
 # OS
 Thumbs.db
+
+# Paket produksi: sumber disalin oleh scripts/package-prod.sh
+motokredit_prod/.env
+motokredit_prod/backend/src/
+motokredit_prod/backend/pom.xml
+motokredit_prod/frontend/
+motokredit_prod/installers/*.msi
+motokredit_prod/installers/*.exe
+motokredit_prod/installers/*.msixbundle
+motokredit_prod/installers/*.nupkg
+motokredit_prod.zip

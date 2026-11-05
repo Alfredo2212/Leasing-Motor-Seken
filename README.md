@@ -107,5 +107,28 @@ Pengaturan Sistem (`Setting → Pengaturan Sistem`) menyimpan identitas merek (n
 - `backend/` — API Spring Boot 3 (Java 21)
 - `frontend/` — UI React + Vite + TypeScript + Ant Design
 - `scripts/` — smoke test bash (Mac)
-- `docker-compose.yml` — PostgreSQL 16 lokal
+- `docker-compose.yml` — PostgreSQL 16 lokal (laptop)
+- `motokredit_prod/` — paket siap salin ke PC server Windows
 - `data/uploads/company/` — file branding lokal (logo, latar login)
+
+## PC server (Windows)
+
+Yang disalin hanya folder `motokredit_prod`, bukan seluruh repo. `.env` laptop tidak ikut. PC staf lain hanya membuka browser.
+
+Sebelum menyalin, pastikan isi paket terbaru:
+
+```bash
+./scripts/package-prod.sh
+```
+
+atau klik `Siapkan-Paket-Produksi.command`. Lalu salin folder `motokredit_prod` ke `C:\motokredit`. Hindari OneDrive dan Desktop.
+
+Di PC server, klik dua kali `Mulai-MotoKredit.bat`. Berkas itu meminta izin Administrator, memasang WSL dan Docker Desktop bila belum ada, menyalakan database/API/tampilan, lalu membuka http://localhost/. Pemasang ada di `motokredit_prod/installers/`. Kalau file itu belum ada dan PC online, berkas yang sama mengunduhnya.
+
+Windows mungkin restart sekali. Setelah login lagi, klik `Mulai-MotoKredit.bat` lagi. Kunci layar dengan Win+L, jangan sign out.
+
+Login awal `admin` / `Admin@123`, lalu ganti password dari dalam aplikasi.
+
+Kalau port 80 sudah terpakai, alamatnya menjadi `http://localhost:8080/`.
+
+Pembaruan: jalankan `./scripts/package-prod.sh`, salin folder `motokredit_prod` lagi (folder `installers` boleh tetap), lalu klik `Mulai-MotoKredit.bat`. Foto nasabah, agunan, logo, dan audit ada di volume Docker, bukan di folder yang disalin.
