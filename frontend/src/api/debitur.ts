@@ -85,6 +85,7 @@ export type Debitur = CreateDebiturPayload & {
   fotoKtpPath?: string | null
   fotoNpwpPath?: string | null
   createdAt: string
+  pengkinianMenunggu?: boolean
 }
 
 export type Wilayah = {
@@ -188,6 +189,9 @@ export async function getDebitur(id: number): Promise<Debitur> {
 
 export type UpdateDebiturPayload = CreateDebiturPayload & {
   aktif?: boolean
+  pengkinianAssigneeUserId?: number | null
+  pengkinianJalur?: 'REMOTE' | 'MEJA' | string | null
+  pengkinianPassword?: string | null
 }
 
 export async function updateDebitur(
@@ -199,7 +203,7 @@ export async function updateDebitur(
     fotoNpwp?: File | null
     asDraft?: boolean
   },
-): Promise<{ message: string; debitur: Debitur }> {
+): Promise<{ message: string; debitur: Debitur; otorisasiRequestId?: number | null }> {
   const qs = payload.asDraft ? '?asDraft=true' : ''
   const hasFile = Boolean(payload.fotoNasabah || payload.fotoKtp || payload.fotoNpwp)
   if (hasFile) {
@@ -217,7 +221,7 @@ export async function updateDebitur(
     if (!response.ok) {
       throw new Error((body.message as string) ?? 'Gagal mengubah debitur')
     }
-    return body as { message: string; debitur: Debitur }
+    return body as { message: string; debitur: Debitur; otorisasiRequestId?: number | null }
   }
 
   const response = await fetch(`/api/debitur/${id}${qs}`, {
@@ -230,7 +234,7 @@ export async function updateDebitur(
   if (!response.ok) {
     throw new Error((body.message as string) ?? 'Gagal mengubah debitur')
   }
-  return body as { message: string; debitur: Debitur }
+  return body as { message: string; debitur: Debitur; otorisasiRequestId?: number | null }
 }
 
 export async function setDebiturAktif(

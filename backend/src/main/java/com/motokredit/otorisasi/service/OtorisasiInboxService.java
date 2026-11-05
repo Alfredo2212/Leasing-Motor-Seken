@@ -95,6 +95,7 @@ public class OtorisasiInboxService {
   private final TransaksiReversalService tellerReversalService;
   private final TransaksiPelunasanService tellerPelunasanService;
   private final OtorisasiJurnalPreviewService jurnalPreviewService;
+  private final OtorisasiPengkinianService pengkinianService;
   private final ObjectMapper objectMapper;
 
   public OtorisasiInboxService(
@@ -120,6 +121,7 @@ public class OtorisasiInboxService {
       TransaksiReversalService tellerReversalService,
       TransaksiPelunasanService tellerPelunasanService,
       OtorisasiJurnalPreviewService jurnalPreviewService,
+      OtorisasiPengkinianService pengkinianService,
       ObjectMapper objectMapper) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
@@ -143,6 +145,7 @@ public class OtorisasiInboxService {
     this.tellerReversalService = tellerReversalService;
     this.tellerPelunasanService = tellerPelunasanService;
     this.jurnalPreviewService = jurnalPreviewService;
+    this.pengkinianService = pengkinianService;
     this.objectMapper = objectMapper;
   }
 
@@ -318,6 +321,14 @@ public class OtorisasiInboxService {
     req.touchUpdatedAt();
     requestRepository.save(req);
 
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
+      pengkinianService.discardStagedFiles(req);
+      return new OtorisasiMutationResponse(
+          "Permintaan pengkinian data dicabut. Data nasabah tidak berubah.",
+          toRequestResponse(req),
+          null);
+    }
+
     LoanContract loan =
         req.getLoanContractId() == null
             ? null
@@ -377,6 +388,9 @@ public class OtorisasiInboxService {
 
   private OtorisasiMutationResponse putusanSetuju(
       OtorisasiRequest req, LoanContract loan, UserAccount actor, String keterangan) {
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
+      return putusanSetujuPengkinian(req, actor, keterangan);
+    }
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis())) {
       ppkaService.requireCompleteForDropping();
       jenisBiayaService.requireCompleteForLoanBiaya(loan.getId());
@@ -534,6 +548,9 @@ public class OtorisasiInboxService {
 
   private OtorisasiMutationResponse putusanTolak(
       OtorisasiRequest req, LoanContract loan, UserAccount actor, String keterangan) {
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
+      return putusanTolakPengkinian(req, actor, keterangan);
+    }
     String ket = requireKeterangan(keterangan, "Tolak");
 
     Instant now = Instant.now();
@@ -592,6 +609,9 @@ public class OtorisasiInboxService {
 
   private OtorisasiMutationResponse putusanRevisi(
       OtorisasiRequest req, LoanContract loan, UserAccount actor, String keterangan) {
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
+      return putusanRevisiPengkinian(req, actor, keterangan);
+    }
     String ket = requireKeterangan(keterangan, "Revisi");
 
     Instant now = Instant.now();
@@ -641,6 +661,66 @@ public class OtorisasiInboxService {
         "Otorisasi minta revisi.",
         toRequestResponse(req),
         loan != null ? loan.getStatus() : null);
+  }
+
+  private OtorisasiMutationResponse putusanSetujuPengkinian(
+      OtorisasiRequest req, UserAccount actor, String keterangan) {
+    if (!pengkinianService.isSubjekNasabah(req)) {
+      throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah belum dapat diproses.");
+    }
+    Instant now = Instant.now();
+    req.setStatus(OtorisasiRequestStatus.DISETUJUI);
+    req.setKeterangan(blankToNull(keterangan));
+    req.setDecidedAt(now);
+    req.touchUpdatedAt();
+    requestRepository.save(req);
+    writeSnapshot(
+        req, OtorisasiKeputusan.SETUJU, req.getUserPengajuId(), actor.getId(), blankToNull(keterangan));
+    pengkinianService.applyNasabah(req);
+    return new OtorisasiMutationResponse(
+        "Pengkinian data nasabah disetujui. Data nasabah diperbarui.",
+        toRequestResponse(req),
+        null);
+  }
+
+  private OtorisasiMutationResponse putusanTolakPengkinian(
+      OtorisasiRequest req, UserAccount actor, String keterangan) {
+    if (!pengkinianService.isSubjekNasabah(req)) {
+      throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah belum dapat diproses.");
+    }
+    String ket = requireKeterangan(keterangan, "Tolak");
+    Instant now = Instant.now();
+    req.setStatus(OtorisasiRequestStatus.DITOLAK);
+    req.setKeterangan(ket);
+    req.setDecidedAt(now);
+    req.touchUpdatedAt();
+    requestRepository.save(req);
+    writeSnapshot(req, OtorisasiKeputusan.TOLAK, req.getUserPengajuId(), actor.getId(), ket);
+    pengkinianService.discardStagedFiles(req);
+    return new OtorisasiMutationResponse(
+        "Pengkinian data ditolak. Data nasabah tidak berubah.",
+        toRequestResponse(req),
+        null);
+  }
+
+  private OtorisasiMutationResponse putusanRevisiPengkinian(
+      OtorisasiRequest req, UserAccount actor, String keterangan) {
+    if (!pengkinianService.isSubjekNasabah(req)) {
+      throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah belum dapat diproses.");
+    }
+    String ket = requireKeterangan(keterangan, "Revisi");
+    Instant now = Instant.now();
+    req.setStatus(OtorisasiRequestStatus.REVISI);
+    req.setKeterangan(ket);
+    req.setDecidedAt(now);
+    req.touchUpdatedAt();
+    requestRepository.save(req);
+    writeSnapshot(req, OtorisasiKeputusan.REVISI, req.getUserPengajuId(), actor.getId(), ket);
+    pengkinianService.discardStagedFiles(req);
+    return new OtorisasiMutationResponse(
+        "Pengkinian data diminta revisi. Data nasabah tidak berubah.",
+        toRequestResponse(req),
+        null);
   }
 
   private void writeSnapshot(
@@ -736,13 +816,17 @@ public class OtorisasiInboxService {
             : loanContractRepository.findById(r.getLoanContractId()).orElse(null);
     UserAccount pengaju = userAccountRepository.findById(r.getUserPengajuId()).orElse(null);
     UserAccount assignee = userAccountRepository.findById(r.getAssigneeUserId()).orElse(null);
+    String ref = loan != null ? loan.getNoReferensiInternal() : null;
+    if (ref == null && HakOtorisasiCodes.PENGKINIAN_DATA.equals(r.getJenis())) {
+      ref = pengkinianService.listCaption(r);
+    }
     return new OtorisasiListItemResponse(
         r.getId(),
         r.getJenis(),
         r.getStatus(),
         r.getJalur(),
         r.getLoanContractId(),
-        loan != null ? loan.getNoReferensiInternal() : null,
+        ref,
         loan != null ? loan.getPlafon() : null,
         r.getUserPengajuId(),
         pengaju != null ? pengaju.getFullName() : null,
@@ -783,15 +867,33 @@ public class OtorisasiInboxService {
     boolean canCabut = menunggu && (viewerIsPengaju || (me != null && me.isSa()));
     OtorisasiJurnalBlockResponse jurnal = jurnalPreviewService.buildForDetail(r);
 
+    String ref = loan != null ? loan.getNoReferensiInternal() : null;
+    Long debtorId = loan != null ? loan.getDebtorId() : null;
+    String debtorNama = debitur != null ? debitur.getNamaLengkap() : null;
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(r.getJenis()) && loan == null) {
+      OtorisasiPengkinianService.ListIdentity idn = pengkinianService.readIdentity(r);
+      if (idn != null) {
+        if (debtorId == null) {
+          debtorId = idn.debiturId();
+        }
+        if (debtorNama == null || debtorNama.isBlank()) {
+          debtorNama = idn.label();
+        }
+      }
+      if (ref == null) {
+        ref = pengkinianService.listCaption(r);
+      }
+    }
+
     return new OtorisasiDetailResponse(
         r.getId(),
         r.getJenis(),
         r.getStatus(),
         r.getJalur(),
         r.getLoanContractId(),
-        loan != null ? loan.getNoReferensiInternal() : null,
-        loan != null ? loan.getDebtorId() : null,
-        debitur != null ? debitur.getNamaLengkap() : null,
+        ref,
+        debtorId,
+        debtorNama,
         loan != null ? loan.getPlafon() : null,
         loan != null ? loan.getTenorBulan() : null,
         loan != null ? loan.getSukuBungaFlat() : null,

@@ -62,5 +62,8 @@ public record UpdateDebiturRequest(
     BigDecimal biayaPendidikan,
     BigDecimal biayaLainnya,
     Boolean aktif,
-    List<KontakDaruratDto> kontakDarurat) {
+    List<KontakDaruratDto> kontakDarurat,
+    Long pengkinianAssigneeUserId,
+    String pengkinianJalur,
+    String pengkinianPassword) {
 }

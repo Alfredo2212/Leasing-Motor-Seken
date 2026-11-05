@@ -8,6 +8,7 @@ import {
   UserAddOutlined,
 } from '@ant-design/icons'
 import {
+  Alert,
   Button,
   Checkbox,
   Col,
@@ -47,6 +48,7 @@ import {
   type DebiturListItem,
   type Wilayah,
 } from '../api/debitur'
+import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './NasabahPage.module.css'
 
@@ -61,6 +63,15 @@ function toIsoDate(value: unknown): string | null {
     return value.isValid() ? value.format('YYYY-MM-DD') : null
   }
   return null
+}
+
+function isFormValidateError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err != null &&
+    'errorFields' in err &&
+    Array.isArray((err as { errorFields?: unknown }).errorFields)
+  )
 }
 
 const JENIS_KELAMIN = [
@@ -228,7 +239,7 @@ function PhotoDragger(props: {
 }
 
 export function NasabahPage() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const [rows, setRows] = useState<DebiturListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
@@ -244,7 +255,11 @@ export function NasabahPage() {
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
   const [listQ, setListQ] = useState('')
+  const [pengkinianMenunggu, setPengkinianMenunggu] = useState(false)
+  const [otorOpen, setOtorOpen] = useState(false)
+  const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [form] = Form.useForm<FormValues>()
+  const [otorForm] = Form.useForm<{ assigneeUserId?: number; password?: string }>()
 
   const [provinsi, setProvinsi] = useState<Wilayah[]>([])
   const [provinsiLoading, setProvinsiLoading] = useState(true)
@@ -379,6 +394,8 @@ export function NasabahPage() {
     setExistingFotoPreview({})
     setNikStatus('idle')
     setNikMessage('')
+    setPengkinianMenunggu(false)
+    setOtorOpen(false)
   }
 
   const openCreate = () => {
@@ -403,6 +420,8 @@ export function NasabahPage() {
     setStep(0)
     setNikStatus('idle')
     setNikMessage('')
+    setPengkinianMenunggu(false)
+    setOtorOpen(false)
     setMode('create')
   }
 
@@ -566,6 +585,7 @@ export function NasabahPage() {
       setEditingId(detail.id)
       setEditingCif(detail.cif)
       setEditingStatus(detail.status)
+      setPengkinianMenunggu(Boolean(detail.pengkinianMenunggu))
       await fillFormFromDetail(detail)
       setStep(0)
       setMode('edit')
@@ -578,7 +598,7 @@ export function NasabahPage() {
 
   const confirmSetAktif = (row: DebiturListItem, aktif: boolean) => {
     const label = aktif ? 'aktifkan kembali' : 'nonaktifkan'
-    Modal.confirm({
+    modal.confirm({
       title: `${aktif ? 'Aktifkan' : 'Nonaktifkan'} debitur?`,
       content: `CIF ${row.cif} — ${row.namaLengkap} akan di${label}. Data tetap tersimpan.`,
       okText: aktif ? 'Aktifkan' : 'Nonaktifkan',
@@ -699,7 +719,16 @@ export function NasabahPage() {
     }
   }
 
-  const persist = async (opts: { asDraft: boolean; goNext?: boolean; leaveToList?: boolean }) => {
+  const persist = async (opts: {
+    asDraft: boolean
+    goNext?: boolean
+    leaveToList?: boolean
+    otor?: { assigneeUserId: number; jalur: 'REMOTE' | 'MEJA'; password?: string }
+  }) => {
+    if (pengkinianMenunggu) {
+      message.warning('Perubahan nasabah ini masih menunggu otorisasi.')
+      return
+    }
     const nik = String(form.getFieldValue('nik') ?? '').trim()
     if (!nik) {
       message.warning('NIK wajib diisi untuk menyimpan.')
@@ -733,7 +762,17 @@ export function NasabahPage() {
         const id = editingId
         if (id == null) throw new Error('ID debitur tidak ditemukan')
         result = await updateDebitur(id, {
-          data: { ...base, aktif: values.aktif !== false },
+          data: {
+            ...base,
+            aktif: values.aktif !== false,
+            ...(opts.otor
+              ? {
+                  pengkinianAssigneeUserId: opts.otor.assigneeUserId,
+                  pengkinianJalur: opts.otor.jalur,
+                  pengkinianPassword: opts.otor.password ?? null,
+                }
+              : {}),
+          },
           fotoNasabah,
           fotoKtp,
           fotoNpwp,
@@ -752,6 +791,18 @@ export function NasabahPage() {
         setMode('edit')
       }
       setEditingStatus(result.debitur.status)
+      setOtorOpen(false)
+
+      if (result.message === 'Tidak ada perubahan data.') {
+        message.info(result.message)
+        return
+      }
+      if (result.debitur.pengkinianMenunggu) {
+        await fillFormFromDetail(result.debitur)
+        setPengkinianMenunggu(true)
+        message.success(result.message)
+        return
+      }
 
       if (opts.leaveToList) {
         backToList()
@@ -779,8 +830,83 @@ export function NasabahPage() {
     }
   }
 
+  const openOtorPengkinian = async () => {
+    if (pengkinianMenunggu) {
+      message.warning('Perubahan nasabah ini masih menunggu otorisasi.')
+      return
+    }
+    const nik = String(form.getFieldValue('nik') ?? '').trim()
+    if (!nik) {
+      message.warning('NIK wajib diisi untuk menyimpan.')
+      setStep(0)
+      return
+    }
+    if (nikStatus === 'error') {
+      message.error(nikMessage || 'NIK tidak valid / sudah terdaftar.')
+      setStep(0)
+      return
+    }
+    const nama = String(form.getFieldValue('namaLengkap') ?? '').trim()
+    if (!nama) {
+      message.warning('Nama lengkap wajib diisi untuk menyimpan final.')
+      setStep(0)
+      return
+    }
+    try {
+      setSaving(true)
+      const list = await listKandidat('PENGKINIAN_DATA')
+      setKandidat(list)
+      if (!list.length) {
+        modal.warning({
+          title: 'Belum ada petugas otorisasi',
+          content:
+            'Tidak ada user ber-HAK Pengkinian Data selain Anda. Atur di Setting → Hak Otorisasi, lalu coba lagi.',
+          okText: 'Mengerti',
+        })
+        return
+      }
+      otorForm.resetFields()
+      setOtorOpen(true)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat petugas otorisasi')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitPengkinian = async (jalur: 'REMOTE' | 'MEJA') => {
+    try {
+      const fields = jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
+      const v = await otorForm.validateFields([...fields])
+      await persist({
+        asDraft: false,
+        otor: {
+          assigneeUserId: v.assigneeUserId!,
+          jalur,
+          password: v.password,
+        },
+      })
+    } catch (err) {
+      if (isFormValidateError(err)) {
+        message.warning(
+          jalur === 'MEJA'
+            ? 'Lengkapi petugas otorisasi dan password login.'
+            : 'Pilih petugas otorisasi terlebih dahulu.',
+        )
+      }
+    }
+  }
+
   const onSimpanDraft = () => void persist({ asDraft: true, leaveToList: true })
   const onSimpanLanjutkan = () => {
+    if (editingStatus === 'COMPLETE') {
+      if (step < 3) {
+        setStep((s) => s + 1)
+        return
+      }
+      void openOtorPengkinian()
+      return
+    }
     if (step < 3) {
       void persist({ asDraft: true, goNext: true })
     } else {
@@ -857,7 +983,17 @@ export function NasabahPage() {
             <Steps current={step} onChange={setStep} items={STEP_ITEMS} />
           </div>
 
-          <Form form={form} layout="vertical" requiredMark="optional">
+          {pengkinianMenunggu ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message="Perubahan nasabah menunggu otorisasi."
+              description="Data yang tampil adalah data tersimpan. Form dikunci sampai permintaan disetujui, ditolak, direvisi, atau dicabut."
+            />
+          ) : null}
+
+          <Form form={form} layout="vertical" requiredMark="optional" disabled={pengkinianMenunggu}>
             <div style={{ display: step === 0 ? 'block' : 'none' }}>
               <div className={styles.grid3}>
                 <section className={styles.card}>
@@ -1514,36 +1650,102 @@ export function NasabahPage() {
             </div>
 
             <div className={styles.stickyBar}>
-              <Button icon={<CloseCircleOutlined />} onClick={backToList}>
+              <Button icon={<CloseCircleOutlined />} onClick={backToList} disabled={false}>
                 Batal
               </Button>
               <Space>
-                <Button
-                  htmlType="button"
-                  icon={<SaveOutlined />}
-                  loading={saving}
-                  onClick={onSimpanDraft}
-                  disabled={nikStatus === 'error' || nikStatus === 'checking'}
-                >
-                  Simpan Draft
-                </Button>
+                {!pengkinianMenunggu && editingStatus !== 'COMPLETE' && (
+                  <Button
+                    htmlType="button"
+                    icon={<SaveOutlined />}
+                    loading={saving}
+                    onClick={onSimpanDraft}
+                    disabled={nikStatus === 'error' || nikStatus === 'checking'}
+                  >
+                    Simpan Draft
+                  </Button>
+                )}
                 {step > 0 && (
-                  <Button htmlType="button" onClick={() => setStep((s) => s - 1)}>
+                  <Button htmlType="button" onClick={() => setStep((s) => s - 1)} disabled={false}>
                     Sebelumnya
                   </Button>
                 )}
-                <Button
-                  htmlType="button"
-                  type="primary"
-                  loading={saving}
-                  onClick={onSimpanLanjutkan}
-                  disabled={nikStatus === 'error' || nikStatus === 'checking'}
-                >
-                  {step < 3 ? 'Simpan & Lanjutkan' : 'Simpan Final'}
-                </Button>
+                {!pengkinianMenunggu && (
+                  <Button
+                    htmlType="button"
+                    type="primary"
+                    loading={saving}
+                    onClick={onSimpanLanjutkan}
+                    disabled={nikStatus === 'error' || nikStatus === 'checking'}
+                  >
+                    {editingStatus === 'COMPLETE'
+                      ? step < 3
+                        ? 'Lanjutkan'
+                        : 'Simpan'
+                      : step < 3
+                        ? 'Simpan & Lanjutkan'
+                        : 'Simpan Final'}
+                  </Button>
+                )}
               </Space>
             </div>
           </Form>
+
+          <Modal
+            title="Otorisasi pengkinian data"
+            open={otorOpen}
+            onCancel={() => setOtorOpen(false)}
+            footer={null}
+            destroyOnClose
+            maskClosable={false}
+          >
+            <Typography.Paragraph type="secondary">
+              Perubahan nasabah COMPLETE tidak langsung disimpan. Pilih petugas otorisasi, lalu minta
+              otorisasi atau setujui langsung di meja.
+            </Typography.Paragraph>
+            <Form form={otorForm} layout="vertical">
+              <Form.Item
+                name="assigneeUserId"
+                label="Petugas otorisasi"
+                rules={[{ required: true, message: 'Pilih petugas otorisasi' }]}
+              >
+                <Select
+                  options={kandidat.map((k) => ({
+                    value: k.userId,
+                    label: `${k.fullName} (${k.username})`,
+                  }))}
+                  placeholder="User ber-HAK Pengkinian Data"
+                />
+              </Form.Item>
+              <Button
+                htmlType="button"
+                loading={saving}
+                onClick={() => void submitPengkinian('REMOTE')}
+                block
+              >
+                Minta Otorisasi
+              </Button>
+              <Typography.Title level={5} style={{ marginTop: 16 }}>
+                Otorisasi langsung
+              </Typography.Title>
+              <Form.Item
+                name="password"
+                label="Password login petugas"
+                rules={[{ required: true, message: 'Password petugas wajib diisi' }]}
+              >
+                <Input.Password />
+              </Form.Item>
+              <Button
+                htmlType="button"
+                type="primary"
+                loading={saving}
+                onClick={() => void submitPengkinian('MEJA')}
+                block
+              >
+                Setuju Langsung
+              </Button>
+            </Form>
+          </Modal>
         </div>
       </SettingPageLayout>
     )

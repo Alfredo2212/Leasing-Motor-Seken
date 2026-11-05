@@ -1,5 +1,6 @@
 package com.motokredit.debitur.service;
 
+import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.domain.DebiturKontakDarurat;
@@ -9,9 +10,11 @@ import com.motokredit.debitur.repo.WilayahRepository;
 import com.motokredit.debitur.web.dto.CheckNikResponse;
 import com.motokredit.debitur.web.dto.CreateDebiturRequest;
 import com.motokredit.debitur.web.dto.DebiturListItemResponse;
+import com.motokredit.debitur.web.dto.DebiturMutationResponse;
 import com.motokredit.debitur.web.dto.DebiturResponse;
 import com.motokredit.debitur.web.dto.KontakDaruratDto;
 import com.motokredit.debitur.web.dto.UpdateDebiturRequest;
+import com.motokredit.otorisasi.service.OtorisasiPengkinianService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
@@ -30,6 +33,7 @@ public class DebiturService {
   private final DebiturRepository debiturRepository;
   private final WilayahRepository wilayahRepository;
   private final FileStorageService fileStorageService;
+  private final OtorisasiPengkinianService pengkinianService;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -37,10 +41,12 @@ public class DebiturService {
   public DebiturService(
       DebiturRepository debiturRepository,
       WilayahRepository wilayahRepository,
-      FileStorageService fileStorageService) {
+      FileStorageService fileStorageService,
+      OtorisasiPengkinianService pengkinianService) {
     this.debiturRepository = debiturRepository;
     this.wilayahRepository = wilayahRepository;
     this.fileStorageService = fileStorageService;
+    this.pengkinianService = pengkinianService;
   }
 
   @Transactional(readOnly = true)
@@ -189,15 +195,27 @@ public class DebiturService {
   }
 
   @Transactional
-  public DebiturResponse update(
+  public DebiturMutationResponse update(
       Long id,
       UpdateDebiturRequest request,
       MultipartFile fotoNasabah,
       MultipartFile fotoKtp,
       MultipartFile fotoNpwp,
-      boolean asDraft) {
+      boolean asDraft,
+      UserAccount actor) {
     Debitur d = debiturRepository.findById(id)
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Debitur tidak ditemukan."));
+
+    if ("COMPLETE".equals(d.getStatus())) {
+      if (asDraft) {
+        throw new ApiException(
+            HttpStatus.CONFLICT, "Data COMPLETE tidak dapat disimpan sebagai draft.");
+      }
+      OtorisasiPengkinianService.AjukanResult pengkinian =
+          pengkinianService.ajukan(d, request, fotoNasabah, fotoKtp, fotoNpwp, actor);
+      return new DebiturMutationResponse(
+          pengkinian.message(), toResponse(d), pengkinian.otorisasiRequestId());
+    }
 
     String nik = blankToNull(request.nik());
     String nama = blankToNull(request.namaLengkap());
@@ -250,7 +268,9 @@ public class DebiturService {
     }
 
     d.touchUpdatedAt();
-    return toResponse(debiturRepository.save(d));
+    Debitur saved = debiturRepository.save(d);
+    String msg = asDraft ? "Draft nasabah diperbarui." : "Debitur berhasil diubah.";
+    return new DebiturMutationResponse(msg, toResponse(saved));
   }
 
   @Transactional
@@ -522,7 +542,8 @@ public class DebiturService {
         d.isAktif(),
         d.getStatus(),
         d.getCreatedAt(),
-        kontak);
+        kontak,
+        pengkinianService.isMenungguNasabah(d.getId()));
   }
 
   private static Long idOf(Wilayah w) {

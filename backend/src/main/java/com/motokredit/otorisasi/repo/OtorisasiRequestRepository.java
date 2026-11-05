@@ -17,6 +17,10 @@ public interface OtorisasiRequestRepository extends JpaRepository<OtorisasiReque
   Optional<OtorisasiRequest> findFirstByLoanContractIdAndJenisAndStatus(
       Long loanContractId, String jenis, String status);
 
+  boolean existsByDebiturIdAndJenisAndStatus(Long debiturId, String jenis, String status);
+
+  boolean existsByAgunanIdAndJenisAndStatus(Long agunanId, String jenis, String status);
+
   List<OtorisasiRequest> findByAssigneeUserIdAndStatusOrderByCreatedAtDesc(
       Long assigneeUserId, String status);
 
@@ -56,6 +60,7 @@ public interface OtorisasiRequestRepository extends JpaRepository<OtorisasiReque
           OR LOWER(COALESCE(pengaju.fullName, '')) LIKE :q
           OR LOWER(COALESCE(assignee.fullName, '')) LIKE :q
           OR LOWER(COALESCE(r.keterangan, '')) LIKE :q
+          OR LOWER(COALESCE(r.snapshotRingkas, '')) LIKE :q
           OR CAST(r.id AS string) LIKE :qRaw
         )
       ORDER BY r.createdAt DESC
@@ -96,6 +101,7 @@ public interface OtorisasiRequestRepository extends JpaRepository<OtorisasiReque
           OR LOWER(COALESCE(pengaju.fullName, '')) LIKE :q
           OR LOWER(COALESCE(assignee.fullName, '')) LIKE :q
           OR LOWER(COALESCE(r.keterangan, '')) LIKE :q
+          OR LOWER(COALESCE(r.snapshotRingkas, '')) LIKE :q
           OR CAST(r.id AS string) LIKE :qRaw
         )
       ORDER BY r.decidedAt DESC NULLS LAST, r.createdAt DESC
@@ -136,6 +142,7 @@ public interface OtorisasiRequestRepository extends JpaRepository<OtorisasiReque
           OR LOWER(COALESCE(pengaju.fullName, '')) LIKE :q
           OR LOWER(COALESCE(assignee.fullName, '')) LIKE :q
           OR LOWER(COALESCE(r.keterangan, '')) LIKE :q
+          OR LOWER(COALESCE(r.snapshotRingkas, '')) LIKE :q
           OR CAST(r.id AS string) LIKE :qRaw
         )
       ORDER BY r.decidedAt DESC NULLS LAST, r.createdAt DESC

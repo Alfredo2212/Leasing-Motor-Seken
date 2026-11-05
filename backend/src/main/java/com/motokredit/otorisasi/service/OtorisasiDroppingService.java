@@ -3,6 +3,8 @@ package com.motokredit.otorisasi.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.agunan.domain.Agunan;
+import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -48,6 +50,7 @@ public class OtorisasiDroppingService {
   private final OtorisasiKandidatService kandidatService;
   private final PasswordAuthGuard passwordAuthGuard;
   private final DroppingAktivasiHook aktivasiHook;
+  private final AgunanRepository agunanRepository;
   private final ObjectMapper objectMapper;
 
   public OtorisasiDroppingService(
@@ -61,6 +64,7 @@ public class OtorisasiDroppingService {
       OtorisasiKandidatService kandidatService,
       PasswordAuthGuard passwordAuthGuard,
       DroppingAktivasiHook aktivasiHook,
+      AgunanRepository agunanRepository,
       ObjectMapper objectMapper) {
     this.loanContractRepository = loanContractRepository;
     this.requestRepository = requestRepository;
@@ -72,6 +76,7 @@ public class OtorisasiDroppingService {
     this.kandidatService = kandidatService;
     this.passwordAuthGuard = passwordAuthGuard;
     this.aktivasiHook = aktivasiHook;
+    this.agunanRepository = agunanRepository;
     this.objectMapper = objectMapper;
   }
 
@@ -131,6 +136,7 @@ public class OtorisasiDroppingService {
   public OtorisasiMutationResponse setujuLangsung(
       Long loanId, Long assigneeUserId, String password, UserAccount pengaju) {
     LoanContract loan = requireLoan(loanId);
+    refuseIfPengkinianMenunggu(loan);
     if (!LoanContractStatus.DRAFT_INPUT.equals(loan.getStatus())
         && !LoanContractStatus.MENUNGGU_OTORISASI_DROPPING.equals(loan.getStatus())) {
       throw new ApiException(
@@ -221,8 +227,29 @@ public class OtorisasiDroppingService {
         loan.getStatus());
   }
 
+  private void refuseIfPengkinianMenunggu(LoanContract loan) {
+    if (loan.getDebtorId() != null
+        && requestRepository.existsByDebiturIdAndJenisAndStatus(
+            loan.getDebtorId(),
+            HakOtorisasiCodes.PENGKINIAN_DATA,
+            OtorisasiRequestStatus.MENUNGGU)) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Pengkinian data nasabah ini masih menunggu otorisasi. Dropping tidak dapat diajukan.");
+    }
+    for (Agunan agunan : agunanRepository.findByLoanContractIdOrderByCreatedAtDesc(loan.getId())) {
+      if (requestRepository.existsByAgunanIdAndJenisAndStatus(
+          agunan.getId(), HakOtorisasiCodes.PENGKINIAN_DATA, OtorisasiRequestStatus.MENUNGGU)) {
+        throw new ApiException(
+            HttpStatus.CONFLICT,
+            "Pengkinian data agunan pada kredit ini masih menunggu otorisasi. Dropping tidak dapat diajukan.");
+      }
+    }
+  }
+
   private LoanContract requireDraftForAjukan(Long loanId) {
     LoanContract loan = requireLoan(loanId);
+    refuseIfPengkinianMenunggu(loan);
     if (!LoanContractStatus.DRAFT_INPUT.equals(loan.getStatus())) {
       throw new ApiException(
           HttpStatus.CONFLICT,

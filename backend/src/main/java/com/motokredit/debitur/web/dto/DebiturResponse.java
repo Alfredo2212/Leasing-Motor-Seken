@@ -71,5 +71,6 @@ public record DebiturResponse(
     boolean aktif,
     String status,
     Instant createdAt,
-    List<KontakDaruratDto> kontakDarurat) {
+    List<KontakDaruratDto> kontakDarurat,
+    boolean pengkinianMenunggu) {
 }

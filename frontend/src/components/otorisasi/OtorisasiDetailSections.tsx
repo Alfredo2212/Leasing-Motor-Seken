@@ -38,6 +38,135 @@ function dash(v: string | null | undefined) {
   return t ? t : '—'
 }
 
+function displayPengkinianValue(v: string | null | undefined) {
+  const t = (v ?? '').trim()
+  if (!t) return '—'
+  const bar = t.indexOf('|')
+  if (bar > 0 && /^\d+$/.test(t.slice(0, bar))) {
+    const name = t.slice(bar + 1).trim()
+    return name || t.slice(0, bar)
+  }
+  return t
+}
+
+type PengkinianPerubahan = { field: string; label: string; sebelum: string; sesudah: string }
+type PengkinianFoto = { slot: string; aksi: string }
+
+const FOTO_SLOT_LABEL: Record<string, string> = {
+  nasabah: 'Foto nasabah',
+  ktp: 'Foto KTP',
+  npwp: 'Foto NPWP',
+}
+
+const FOTO_AKSI_LABEL: Record<string, string> = {
+  GANTI: 'Diganti',
+  HAPUS: 'Dihapus',
+}
+
+function readPengkinianRows(snap: Record<string, unknown> | null): {
+  perubahan: PengkinianPerubahan[]
+  foto: PengkinianFoto[]
+} {
+  const perubahan: PengkinianPerubahan[] = []
+  const foto: PengkinianFoto[] = []
+  if (!snap) return { perubahan, foto }
+  if (Array.isArray(snap.perubahan)) {
+    for (const row of snap.perubahan) {
+      if (!row || typeof row !== 'object') continue
+      const item = row as Record<string, unknown>
+      perubahan.push({
+        field: String(item.field ?? ''),
+        label: String(item.label ?? item.field ?? 'Field'),
+        sebelum: item.sebelum == null ? '' : String(item.sebelum),
+        sesudah: item.sesudah == null ? '' : String(item.sesudah),
+      })
+    }
+  }
+  if (Array.isArray(snap.foto)) {
+    for (const row of snap.foto) {
+      if (!row || typeof row !== 'object') continue
+      const item = row as Record<string, unknown>
+      const aksi = String(item.aksi ?? '')
+      if (aksi !== 'GANTI' && aksi !== 'HAPUS') continue
+      foto.push({ slot: String(item.slot ?? ''), aksi })
+    }
+  }
+  return { perubahan, foto }
+}
+
+function PengkinianNasabahPanel({ snap }: { snap: Record<string, unknown> | null }) {
+  const { perubahan, foto } = readPengkinianRows(snap)
+  const cif = snap?.cif == null || String(snap.cif).trim() === '' ? '—' : String(snap.cif)
+  const label = snap?.label == null || String(snap.label).trim() === '' ? '—' : String(snap.label)
+  const columns: ColumnsType<PengkinianPerubahan> = [
+    { title: 'Field', dataIndex: 'label', width: 220 },
+    {
+      title: 'Sebelum',
+      dataIndex: 'sebelum',
+      render: (v: string) => displayPengkinianValue(v),
+    },
+    {
+      title: 'Sesudah',
+      dataIndex: 'sesudah',
+      render: (v: string) => displayPengkinianValue(v),
+    },
+  ]
+  const fotoColumns: ColumnsType<PengkinianFoto> = [
+    {
+      title: 'Berkas',
+      dataIndex: 'slot',
+      render: (v: string) => FOTO_SLOT_LABEL[v] ?? v,
+    },
+    {
+      title: 'Aksi',
+      dataIndex: 'aksi',
+      width: 140,
+      render: (v: string) => FOTO_AKSI_LABEL[v] ?? v,
+    },
+  ]
+  return (
+    <>
+      <p className={styles.hint}>
+        Pengkinian data tidak memposting jurnal. Data hidup berubah hanya setelah Setuju.
+      </p>
+      <div className={styles.kvGrid}>
+        <div>
+          <span className={styles.kvLabel}>CIF</span>
+          <div className={styles.kvValue}>{cif}</div>
+        </div>
+        <div>
+          <span className={styles.kvLabel}>Nama</span>
+          <div className={styles.kvValue}>{label}</div>
+        </div>
+      </div>
+      {perubahan.length === 0 ? (
+        <p className={styles.emptyNote}>Tidak ada perubahan field.</p>
+      ) : (
+        <Table<PengkinianPerubahan>
+          size="small"
+          pagination={false}
+          rowKey={(row, i) => `${row.field}-${i}`}
+          columns={columns}
+          dataSource={perubahan}
+          style={{ marginTop: 12 }}
+          scroll={{ x: 640 }}
+        />
+      )}
+      {foto.length > 0 ? (
+        <Table<PengkinianFoto>
+          size="small"
+          pagination={false}
+          rowKey={(row, i) => `${row.slot}-${i}`}
+          columns={fotoColumns}
+          dataSource={foto}
+          style={{ marginTop: 12 }}
+          scroll={{ x: 360 }}
+        />
+      ) : null}
+    </>
+  )
+}
+
 function formatLineAmount(n: number | null | undefined) {
   if (n == null || Number(n) === 0) return '—'
   return formatOtorisasiRp(Number(n))
@@ -240,71 +369,84 @@ export function OtorisasiDetailSections({
   const extras = buildOtorisasiSnapshotExtras(detail, snap)
   const jurnal = detail.jurnal
   const jurnalTitle = journalSectionTitle(jurnal)
+  const isPengkinian = detail.jenis === 'PENGKINIAN_DATA'
+  const subjek = typeof snap?.subjek === 'string' ? snap.subjek : ''
+  const isPengkinianNasabah = isPengkinian && subjek === 'NASABAH'
 
-  const items = [
-    {
-      key: OTORISASI_DETAIL_SECTION_KEYS.transaksi,
-      label: 'Info Transaksi',
-      children: (
-        <>
-          <p className={styles.hint}>
-            Data baca saja. Putusan tidak mengubah input transaksi di sini.
-          </p>
+  const transaksiItem = {
+    key: OTORISASI_DETAIL_SECTION_KEYS.transaksi,
+    label: 'Info Transaksi',
+    children: (
+      <>
+        <p className={styles.hint}>
+          Data baca saja. Putusan tidak mengubah input transaksi di sini.
+        </p>
+        <div className={styles.kvGrid}>
+          {primary.map((row, i) => (
+            <div key={`tx-${row.label}-${i}`}>
+              <span className={styles.kvLabel}>{row.label}</span>
+              <div className={styles.kvValue}>{row.value}</div>
+            </div>
+          ))}
+        </div>
+        {transaksiExtra ? <div className={styles.transaksiExtra}>{transaksiExtra}</div> : null}
+      </>
+    ),
+  }
+  const jurnalItem = {
+    key: OTORISASI_DETAIL_SECTION_KEYS.jurnal,
+    label: jurnalTitle,
+    children: <JournalPanel jurnal={jurnal} />,
+  }
+  const snapshotItem = {
+    key: OTORISASI_DETAIL_SECTION_KEYS.snapshot,
+    label: 'Ringkasan Snapshot',
+    children: (
+      <>
+        {extras.length > 0 ? (
           <div className={styles.kvGrid}>
-            {primary.map((row, i) => (
-              <div key={`tx-${row.label}-${i}`}>
+            {extras.map((row, i) => (
+              <div key={`snap-${row.label}-${i}`}>
                 <span className={styles.kvLabel}>{row.label}</span>
                 <div className={styles.kvValue}>{row.value}</div>
               </div>
             ))}
           </div>
-          {transaksiExtra ? <div className={styles.transaksiExtra}>{transaksiExtra}</div> : null}
-        </>
-      ),
-    },
-    {
-      key: OTORISASI_DETAIL_SECTION_KEYS.jurnal,
-      label: jurnalTitle,
-      children: <JournalPanel jurnal={jurnal} />,
-    },
-    {
-      key: OTORISASI_DETAIL_SECTION_KEYS.snapshot,
-      label: 'Ringkasan Snapshot',
-      children: (
-        <>
-          {extras.length > 0 ? (
-            <div className={styles.kvGrid}>
-              {extras.map((row, i) => (
-                <div key={`snap-${row.label}-${i}`}>
-                  <span className={styles.kvLabel}>{row.label}</span>
-                  <div className={styles.kvValue}>{row.value}</div>
-                </div>
-              ))}
-            </div>
-          ) : null}
+        ) : null}
 
-          {!snap && detail.snapshotRingkas ? (
-            <>
-              {extras.length > 0 ? <div style={{ height: 8 }} /> : null}
-              <p className={styles.hint}>Snapshot tidak dapat diparse — menampilkan teks mentah.</p>
-              <pre className={styles.snapshotRaw}>{detail.snapshotRingkas}</pre>
-            </>
-          ) : null}
+        {!snap && detail.snapshotRingkas ? (
+          <>
+            {extras.length > 0 ? <div style={{ height: 8 }} /> : null}
+            <p className={styles.hint}>Snapshot tidak dapat diparse — menampilkan teks mentah.</p>
+            <pre className={styles.snapshotRaw}>{detail.snapshotRingkas}</pre>
+          </>
+        ) : null}
 
-          {extras.length === 0 && (snap || !detail.snapshotRingkas) ? (
-            <p className={styles.emptyNote}>Tidak ada ringkasan snapshot tambahan.</p>
-          ) : null}
-        </>
-      ),
-    },
-  ]
+        {extras.length === 0 && (snap || !detail.snapshotRingkas) ? (
+          <p className={styles.emptyNote}>Tidak ada ringkasan snapshot tambahan.</p>
+        ) : null}
+      </>
+    ),
+  }
+
+  const items = isPengkinianNasabah
+    ? [
+        {
+          key: 'perubahan',
+          label: 'Perubahan Data',
+          children: <PengkinianNasabahPanel snap={snap} />,
+        },
+      ]
+    : isPengkinian
+      ? [transaksiItem, snapshotItem]
+      : [transaksiItem, jurnalItem, snapshotItem]
 
   return (
     <div className={[styles.root, className].filter(Boolean).join(' ')}>
       <Collapse
         size="small"
         bordered={false}
-        defaultActiveKey={defaultActiveKeys}
+        defaultActiveKey={isPengkinianNasabah ? ['perubahan'] : defaultActiveKeys}
         items={items}
       />
     </div>

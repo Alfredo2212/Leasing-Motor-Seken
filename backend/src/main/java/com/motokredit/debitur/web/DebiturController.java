@@ -3,6 +3,7 @@ package com.motokredit.debitur.web;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.MenuCodes;
 import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.common.web.ImageMediaTypes;
@@ -150,9 +151,8 @@ public class DebiturController {
       @RequestParam(defaultValue = "false") boolean asDraft,
       @RequestBody UpdateDebiturRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
-    DebiturResponse updated = debiturService.update(id, request, null, null, null, asDraft);
-    String msg = asDraft ? "Draft nasabah diperbarui." : "Debitur berhasil diubah.";
-    return ResponseEntity.ok(new DebiturMutationResponse(msg, updated));
+    return ResponseEntity.ok(
+        debiturService.update(id, request, null, null, null, asDraft, actor(principal)));
   }
 
   /** Update + ganti foto (opsional). */
@@ -167,10 +167,9 @@ public class DebiturController {
       @RequestPart(value = "fotoNpwp", required = false) MultipartFile fotoNpwp) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
     UpdateDebiturRequest request = parseUpdate(dataJson);
-    DebiturResponse updated =
-        debiturService.update(id, request, fotoNasabah, fotoKtp, fotoNpwp, asDraft);
-    String msg = asDraft ? "Draft nasabah diperbarui." : "Debitur berhasil diubah.";
-    return ResponseEntity.ok(new DebiturMutationResponse(msg, updated));
+    return ResponseEntity.ok(
+        debiturService.update(
+            id, request, fotoNasabah, fotoKtp, fotoNpwp, asDraft, actor(principal)));
   }
 
   /** Soft nonaktif / aktifkan kembali — data tetap di DB. */
@@ -186,6 +185,13 @@ public class DebiturController {
     DebiturResponse updated = debiturService.setAktif(id, request.aktif());
     String msg = request.aktif() ? "Debitur diaktifkan kembali." : "Debitur dinonaktifkan.";
     return ResponseEntity.ok(new DebiturMutationResponse(msg, updated));
+  }
+
+  private static UserAccount actor(AppUserDetails principal) {
+    if (principal == null || principal.getUser() == null) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "Sesi login tidak valid.");
+    }
+    return principal.getUser();
   }
 
   private CreateDebiturRequest parseCreate(String dataJson) {

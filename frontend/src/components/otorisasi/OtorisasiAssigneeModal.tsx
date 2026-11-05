@@ -112,12 +112,20 @@ function StackList({
                 <span>
                   Pengaju: <strong>{row.pengajuNama ?? '-'}</strong>
                 </span>
-                <span>
-                  Ref: <strong>{row.noReferensiInternal ?? '-'}</strong>
-                </span>
-                <span>
-                  Plafon: <strong>{formatOtorisasiRp(row.plafon)}</strong>
-                </span>
+                {row.jenis === 'PENGKINIAN_DATA' ? (
+                  <span>
+                    Nasabah: <strong>{row.noReferensiInternal ?? '-'}</strong>
+                  </span>
+                ) : (
+                  <>
+                    <span>
+                      Ref: <strong>{row.noReferensiInternal ?? '-'}</strong>
+                    </span>
+                    <span>
+                      Plafon: <strong>{formatOtorisasiRp(row.plafon)}</strong>
+                    </span>
+                  </>
+                )}
                 <span>
                   Diajukan: <strong>{formatOtorisasiDt(row.createdAt)}</strong>
                 </span>

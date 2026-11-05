@@ -106,6 +106,9 @@ public class OtorisasiJurnalPreviewService {
     if (req == null) {
       return OtorisasiJurnalBlockResponse.none("Request otorisasi tidak valid.");
     }
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
+      return OtorisasiJurnalBlockResponse.none("Pengkinian data tidak menghasilkan jurnal.");
+    }
     if (!OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
       return jurnalActualService.buildForDetail(req);
     }
@@ -143,6 +146,9 @@ public class OtorisasiJurnalPreviewService {
 
   private List<JurnalPreviewHelper.PreviewLine> buildPreviewLines(OtorisasiRequest req) {
     String jenis = req.getJenis() == null ? "" : req.getJenis().trim();
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(jenis)) {
+      return List.of();
+    }
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(jenis)) {
       if (req.getLoanContractId() == null) {
         throw new ApiException(
