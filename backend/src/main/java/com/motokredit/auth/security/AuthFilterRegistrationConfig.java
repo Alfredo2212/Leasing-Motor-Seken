@@ -27,6 +27,14 @@ public class AuthFilterRegistrationConfig {
   }
 
   @Bean
+  public FilterRegistrationBean<LicenseLockFilter> licenseLockFilterRegistration(
+      LicenseLockFilter filter) {
+    FilterRegistrationBean<LicenseLockFilter> registration = new FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
+
+  @Bean
   public FilterRegistrationBean<MustChangePasswordFilter> mustChangePasswordFilterRegistration(
       MustChangePasswordFilter filter) {
     FilterRegistrationBean<MustChangePasswordFilter> registration =

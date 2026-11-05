@@ -1,4 +1,5 @@
 import { notifyMustChangePassword, notifySessionExpired } from '../auth/sessionExpiry'
+import { licenseLockNotice } from '../license/licenseDisplay'
 
 type MessageBody = {
   message?: string
@@ -28,12 +29,16 @@ export async function readJsonOrThrow<T>(
     return body as T
   }
 
+  const locked = licenseLockNotice(response.status, body)
   const message =
-    typeof body.message === 'string' && body.message.trim()
+    locked ??
+    (typeof body.message === 'string' && body.message.trim()
       ? body.message
-      : fallbackMessage
+      : fallbackMessage)
 
-  if (response.status === 401) {
+  if (locked) {
+    notifySessionExpired(locked)
+  } else if (response.status === 401) {
     notifySessionExpired(message)
   } else if (response.status === 403 && body.mustChangePassword) {
     notifyMustChangePassword(message)

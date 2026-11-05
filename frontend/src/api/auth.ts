@@ -1,4 +1,5 @@
 import { logInterface } from '../audit/interfaceAudit'
+import { LicenseLockedError, licenseLockNotice } from '../license/licenseDisplay'
 import { parseJsonSafe, readJsonOrThrow } from './http'
 
 export type UserLimits = {
@@ -131,9 +132,12 @@ export async function login(
   })
   const body = await parseJsonSafe(response)
   if (!response.ok) {
-    throw new Error(
-      typeof body.message === 'string' ? body.message : 'Login gagal',
-    )
+    const notice = licenseLockNotice(response.status, body)
+    const text = notice ?? (typeof body.message === 'string' ? body.message : 'Login gagal')
+    if (notice) {
+      throw new LicenseLockedError(text)
+    }
+    throw new Error(text)
   }
   const user = body.user as UserMe | undefined
   if (!user) {

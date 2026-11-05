@@ -7,17 +7,23 @@ import {
   UserOutlined,
 } from '@ant-design/icons'
 import { Alert, App, Button, Form, Input } from 'antd'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { unlockLicense } from '../api/license'
 import { useAuth } from '../auth/AuthContext'
 import { requiresPasswordChange } from '../auth/passwordGate'
 import { useBranding } from '../branding/BrandingContext'
 import { BrandLogo } from '../components/BrandLogo'
+import { LICENSE_LOCKED_MESSAGE, LicenseLockedError } from '../license/licenseDisplay'
 import styles from './LoginPage.module.css'
 
 type LoginFormValues = {
   username: string
   password: string
+}
+
+type LicenseFormValues = {
+  token: string
 }
 
 const FEATURES = [
@@ -57,14 +63,42 @@ function BarChartIcon() {
 export function LoginPage() {
   const { message } = App.useApp()
   const { user, loading, login } = useAuth()
-  const { namaSistem, displayName, tagline, loginBackgroundUrl, emailIt } = useBranding()
+  const {
+    namaSistem,
+    displayName,
+    tagline,
+    loginBackgroundUrl,
+    emailIt,
+    loginBlocked,
+    refreshLicense,
+    applyLicense,
+  } = useBranding()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [licenseChecked, setLicenseChecked] = useState(false)
   const year = new Date().getFullYear()
   const supportMailto = emailIt
     ? `mailto:${emailIt}`
     : 'mailto:it-support@motokredit.local'
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        await refreshLicense()
+      } catch {
+        // Status terakhir tetap dipakai.
+      } finally {
+        if (!cancelled) {
+          setLicenseChecked(true)
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [refreshLicense])
 
   if (!loading && user) {
     return (
@@ -81,6 +115,44 @@ export function LoginPage() {
       navigate(requiresPasswordChange(result.user) ? '/ganti-password' : '/', { replace: true })
     } catch (err) {
       const text = err instanceof Error ? err.message : 'Login gagal'
+      if (err instanceof LicenseLockedError) {
+        try {
+          await refreshLicense()
+        } catch {
+          setError(text)
+        }
+      } else {
+        setError(text)
+      }
+      message.error(text)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const onUnlock = async (values: LicenseFormValues) => {
+    const token = values.token.trim()
+    if (!token) {
+      message.error('Kode lisensi wajib diisi')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      const next = await unlockLicense(token)
+      applyLicense(next)
+      if (next.loginBlocked) {
+        message.error('Lisensi belum terbuka.')
+        return
+      }
+      try {
+        await refreshLicense()
+      } catch {
+        // Respons unlock sudah memuat status terbaru.
+      }
+      message.success('Lisensi berhasil dibuka.')
+    } catch (err) {
+      const text = err instanceof Error ? err.message : 'Gagal membuka lisensi'
       setError(text)
       message.error(text)
     } finally {
@@ -147,59 +219,104 @@ export function LoginPage() {
           <p className={styles.quote}>“Bersama Mewujudkan Mobilitas yang Lebih Baik”</p>
         </section>
 
-        <section className={styles.card} aria-label="Form login">
-          <h2 className={styles.cardTitle}>Selamat Datang</h2>
-          <p className={styles.cardSubtitle}>Masuk ke Sistem {displayName}</p>
+        <section
+          className={styles.card}
+          aria-label={loginBlocked ? 'Form lisensi' : 'Form login'}
+        >
+          {!licenseChecked ? (
+            <p className={styles.cardSubtitle}>Memuat...</p>
+          ) : loginBlocked ? (
+            <>
+              <h2 className={styles.cardTitle}>Lisensi diperlukan</h2>
+              <p className={styles.cardSubtitle}>{LICENSE_LOCKED_MESSAGE}</p>
 
-          {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
+              {error ? (
+                <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+              ) : null}
 
-          <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
-            <Form.Item
-              label="Username"
-              name="username"
-              rules={[{ required: true, message: 'Username wajib diisi' }]}
-            >
-              <Input
-                prefix={<UserOutlined style={{ color: '#9CA3AF' }} />}
-                placeholder="Masukkan username Anda."
-                autoComplete="username"
-                size="large"
-              />
-            </Form.Item>
+              <Form<LicenseFormValues> layout="vertical" onFinish={onUnlock} requiredMark={false}>
+                <Form.Item
+                  label="Kode lisensi"
+                  name="token"
+                  rules={[{ required: true, message: 'Kode lisensi wajib diisi' }]}
+                >
+                  <Input.TextArea
+                    rows={4}
+                    placeholder="Tempel kode lisensi"
+                    autoComplete="off"
+                  />
+                </Form.Item>
+                <Form.Item style={{ marginBottom: 0 }}>
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    block
+                    loading={submitting}
+                    className={styles.submitBtn}
+                  >
+                    Buka lisensi
+                  </Button>
+                </Form.Item>
+              </Form>
+            </>
+          ) : (
+            <>
+              <h2 className={styles.cardTitle}>Selamat Datang</h2>
+              <p className={styles.cardSubtitle}>Masuk ke Sistem {displayName}</p>
 
-            <Form.Item
-              label="Password"
-              name="password"
-              rules={[{ required: true, message: 'Password wajib diisi' }]}
-            >
-              <Input.Password
-                prefix={<LockOutlined style={{ color: '#9CA3AF' }} />}
-                placeholder="Masukkan password Anda."
-                autoComplete="current-password"
-                size="large"
-              />
-            </Form.Item>
+              {error ? (
+                <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />
+              ) : null}
 
-            <div className={styles.formExtras}>
-              <Button type="link" className={styles.forgotLink} onClick={onForgotPassword}>
-                Lupa password?
-              </Button>
-            </div>
+              <Form layout="vertical" onFinish={onFinish} requiredMark={false}>
+                <Form.Item
+                  label="Username"
+                  name="username"
+                  rules={[{ required: true, message: 'Username wajib diisi' }]}
+                >
+                  <Input
+                    prefix={<UserOutlined style={{ color: '#9CA3AF' }} />}
+                    placeholder="Masukkan username Anda."
+                    autoComplete="username"
+                    size="large"
+                  />
+                </Form.Item>
 
-            <Form.Item style={{ marginBottom: 0 }}>
-              <Button
-                type="primary"
-                htmlType="submit"
-                block
-                loading={submitting}
-                className={styles.submitBtn}
-                icon={<ArrowRightOutlined />}
-                iconPlacement="end"
-              >
-                Masuk
-              </Button>
-            </Form.Item>
-          </Form>
+                <Form.Item
+                  label="Password"
+                  name="password"
+                  rules={[{ required: true, message: 'Password wajib diisi' }]}
+                >
+                  <Input.Password
+                    prefix={<LockOutlined style={{ color: '#9CA3AF' }} />}
+                    placeholder="Masukkan password Anda."
+                    autoComplete="current-password"
+                    size="large"
+                  />
+                </Form.Item>
+
+                <div className={styles.formExtras}>
+                  <Button type="link" className={styles.forgotLink} onClick={onForgotPassword}>
+                    Lupa password?
+                  </Button>
+                </div>
+
+                <Form.Item style={{ marginBottom: 0 }}>
+                  <Button
+                    type="primary"
+                    htmlType="submit"
+                    block
+                    loading={submitting}
+                    className={styles.submitBtn}
+                    icon={<ArrowRightOutlined />}
+                    iconPlacement="end"
+                  >
+                    Masuk
+                  </Button>
+                </Form.Item>
+              </Form>
+            </>
+          )}
 
           <p className={styles.help}>
             Butuh bantuan? <a href={supportMailto}>Hubungi IT Support</a>

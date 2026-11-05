@@ -2,6 +2,7 @@ import { App } from 'antd'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchMe } from '../api/auth'
+import { useBranding } from '../branding/BrandingContext'
 import { useAuth } from './AuthContext'
 import { IdleSessionTracker } from './IdleSessionTracker'
 import { requiresPasswordChange } from './passwordGate'
@@ -12,7 +13,7 @@ import {
 } from './sessionExpiry'
 
 /**
- * Inside BrowserRouter: redirect ke /login saat sesi berakhir (401 / idle),
+ * Inside BrowserRouter: redirect ke /login saat sesi berakhir (401 / idle / LICENSE_LOCKED),
  * redirect ke /ganti-password saat must-change/expired terdeteksi,
  * dan pantau /api/me saat tab fokus kembali.
  *
@@ -21,16 +22,24 @@ import {
 export function SessionGuards() {
   const { message } = App.useApp()
   const { user, refresh } = useAuth()
+  const { refreshLicense } = useBranding()
   const navigate = useNavigate()
 
   useEffect(() => {
     return onSessionExpired((msg) => {
-      if (msg) {
-        message.warning(msg)
-      }
-      navigate('/login', { replace: true })
+      void (async () => {
+        try {
+          await refreshLicense()
+        } catch {
+          // Layar login tetap memakai status terakhir.
+        }
+        if (msg) {
+          message.warning(msg)
+        }
+        navigate('/login', { replace: true })
+      })()
     })
-  }, [navigate, message])
+  }, [navigate, message, refreshLicense])
 
   useEffect(() => {
     return onMustChangePassword((msg) => {

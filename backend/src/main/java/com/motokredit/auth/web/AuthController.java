@@ -24,6 +24,7 @@ import com.motokredit.auth.web.dto.UserResponse;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.common.web.ImageMediaTypes;
 import com.motokredit.license.service.LicenseService;
+import com.motokredit.license.web.dto.LicenseLockedResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -107,6 +108,9 @@ public class AuthController {
       @Valid @RequestBody LoginRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
+    if (licenseService.status().loginBlocked()) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).body(LicenseLockedResponse.of());
+    }
     loginIpThrottle.checkOrThrow(httpRequest);
 
     try {
