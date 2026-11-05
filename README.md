@@ -108,27 +108,55 @@ Pengaturan Sistem (`Setting → Pengaturan Sistem`) menyimpan identitas merek (n
 - `frontend/` — UI React + Vite + TypeScript + Ant Design
 - `scripts/` — smoke test bash (Mac)
 - `docker-compose.yml` — PostgreSQL 16 lokal (laptop)
-- `Xentrix/` — paket siap salin ke PC server Windows
+- `Xentrix/` — kerangka paket Windows (skrip dan Docker). Sumber aplikasi diisi ulang oleh `scripts/package-prod.sh`, tidak di-commit
 - `data/uploads/company/` — file branding lokal (logo, latar login)
 
-## PC server (Windows)
+## Paket produksi Xentrix
 
-Yang disalin hanya folder `Xentrix`, bukan seluruh repo. `.env` laptop tidak ikut. PC staf lain hanya membuka browser.
+Folder `Xentrix/` yang ada di git hanya kerangka: `Xentrix.bat`, `scripts/Start-Server.ps1`, `docker-compose.yml`, Dockerfile, nginx, dan `.env.example`. Sumber aplikasi, `.env`, pemasang Windows, dan `Xentrix.zip` sengaja tidak di-commit. Paket yang dijalankan di PC server dibangun ulang dari commit yang sama, jadi hasilnya mengikuti isi repo, bukan salinan folder di laptop lain.
 
-Sebelum menyalin, pastikan isi paket terbaru:
+Yang disalin ke Windows hanya folder `Xentrix`, bukan seluruh repo. `.env` laptop tidak ikut. PC staf lain hanya membuka browser ke IP PC server.
+
+### Bangun paket di komputer lain
+
+Di Mac (atau mesin yang menyiapkan paket), cukup Git dan `rsync` — keduanya sudah ada di macOS. JDK, Maven, dan Node tidak dipakai di langkah ini. Kompilasi Java dan tampilan terjadi nanti di PC Windows, di dalam Docker, dari sumber yang baru disalin.
 
 ```bash
+git clone https://github.com/Alfredo2212/Leasing-Motor-Seken.git
+cd Leasing-Motor-Seken
 ./scripts/package-prod.sh
 ```
 
-atau klik `Siapkan-Paket-Produksi.command`. Lalu salin folder `Xentrix` ke `C:\Xentrix`. Hindari OneDrive dan Desktop.
+Bisa juga klik `Siapkan-Paket-Produksi.command` di Finder. Skrip itu mengisi:
 
-Di PC server, klik dua kali `Xentrix.bat`. Berkas itu meminta izin Administrator, memasang WSL dan Docker Desktop bila belum ada, menyalakan database/API/tampilan, lalu membuka http://localhost/. Pemasang ada di `Xentrix/installers/`. Kalau file itu belum ada dan PC online, berkas yang sama mengunduhnya.
+| Dari repo | Ke paket | Yang tidak disalin |
+|-----------|----------|--------------------|
+| `backend/src/` dan `backend/pom.xml` | `Xentrix/backend/` | `target/`, `data/`, Dockerfile paket (tetap yang di kerangka) |
+| `frontend/` | `Xentrix/frontend/` | `node_modules/`, `dist/` |
 
-Windows mungkin restart sekali. Setelah login lagi, klik `Xentrix.bat` lagi. Kunci layar dengan Win+L, jangan sign out.
+Kerangka Docker dan skrip Windows tidak ditimpa. Ulangi perintah yang sama setiap kali repo berubah; sumber lama di dalam `Xentrix/` diganti.
 
-Login awal `admin` / `Admin@123`, lalu ganti password dari dalam aplikasi.
+Lalu salin **seluruh** folder `Xentrix` ke `C:\Xentrix`. Jangan taruh di Desktop atau OneDrive. Jangan salin `.env` laptop ke folder itu.
 
-Kalau port 80 sudah terpakai, alamatnya menjadi `http://localhost:8080/`.
+Untuk PC server tanpa internet, sebelum menyalin taruh dua berkas ini di `Xentrix/installers/` (nama berkas harus persis):
 
-Pembaruan: jalankan `./scripts/package-prod.sh`, salin folder `Xentrix` lagi (folder `installers` boleh tetap), lalu klik `Xentrix.bat`. Foto nasabah, agunan, logo, dan audit ada di volume Docker, bukan di folder yang disalin.
+1. `wsl.3.0.3.0.x64.msi` — https://github.com/microsoft/WSL/releases/download/3.0.3/wsl.3.0.3.0.x64.msi
+2. `Docker Desktop Installer.exe` — https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe
+
+Kalau kedua berkas belum ada dan PC server online, `Xentrix.bat` mengunduhnya sendiri.
+
+### Jalankan di PC server Windows
+
+1. Klik dua kali `C:\Xentrix\Xentrix.bat` dan izinkan Administrator.
+2. Kalau Windows minta restart, restart, login, lalu klik `Xentrix.bat` lagi.
+3. Tunggu sampai browser membuka Xentrix. Build pertama lama: unduh image, kompilasi Java, bangun tampilan, isi data wilayah.
+4. Login `admin` / `Admin@123`, lalu ganti password dari dalam aplikasi.
+5. Kunci layar dengan Win+L. Jangan sign out.
+
+Run pertama membuat `Xentrix/.env` dari `.env.example`: password database acak dan `MOTOKREDIT_MACHINE_ID` dari MachineGuid Windows PC itu. Berkas `.env` itu milik satu PC. Jangan disalin ke PC server lain.
+
+Kalau port 80 sudah terpakai, alamatnya menjadi `http://localhost:8080/`. Dari PC lain: `http://IP-PC-server/` (tambah `:8080` bila port bergeser).
+
+Pembaruan: di mesin penyiapan jalankan `./scripts/package-prod.sh` lagi, salin folder `Xentrix` ke `C:\Xentrix` (folder `installers` dan berkas `.env` yang sudah ada boleh tetap), lalu klik `Xentrix.bat`. Foto nasabah, agunan, logo, dan audit ada di volume Docker, bukan di folder yang disalin.
+
+Kunci tanda tangan lisensi (`tools/license/private.pem`) dan daftar penerbitan (`tools/license/issued-requests.txt`) tidak ada di git. Membangun paket tidak membutuhkannya. Menerbitkan kode lisensi tetap dilakukan di mesin yang menyimpan kedua berkas itu.
