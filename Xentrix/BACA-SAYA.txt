@@ -1,0 +1,14 @@
+Salin SELURUH folder ini ke C:\Xentrix
+Jangan taruh di Desktop atau OneDrive.
+
+1. Klik dua kali Xentrix.bat
+2. Izinkan Administrator
+3. Kalau Windows minta restart, restart, login, lalu klik Xentrix.bat lagi
+4. Tunggu sampai browser membuka Xentrix
+5. Login admin / Admin@123 lalu ganti password dari dalam aplikasi
+
+Pemasang WSL dan Docker ada di folder installers.
+Kalau file itu belum ada dan PC online, Xentrix.bat mengunduhnya sendiri.
+
+PC lain cukup buka http://IP-PC-server/
+Jangan sign out. Kunci layar dengan Win+L.

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dest="$root/motokredit_prod"
+dest="$root/Xentrix"
 
 if [[ ! -d "$dest" ]]; then
   echo "Folder $dest tidak ada." >&2
@@ -26,5 +26,5 @@ rsync -a --delete \
 echo "Paket produksi siap disalin:"
 echo "  $dest"
 echo
-echo "Salin seluruh folder motokredit_prod ke C:\\motokredit di PC server."
+echo "Salin seluruh folder Xentrix ke C:\\Xentrix di PC server."
 echo "Jangan salin .env laptop."

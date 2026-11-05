@@ -99,7 +99,7 @@ export function EodPage() {
   const handleSaveLicense = async () => {
     const token = licenseToken.trim()
     if (!token) {
-      message.error('Token lisensi wajib diisi')
+      message.error('Kode lisensi wajib diisi')
       return
     }
     setSavingLicense(true)
@@ -207,8 +207,30 @@ export function EodPage() {
       {!closed ? <NeracaBlock neraca={status?.neraca} /> : null}
 
       {licenseState === 'TRIAL' ? (
-        <div style={{ maxWidth: 640 }}>
+        <div style={{ maxWidth: 640, marginBottom: 16 }}>
           <LicenseRequestCode code={requestCode} />
+          <div
+            style={{
+              marginBottom: 8,
+              color: 'rgba(0, 0, 0, 0.88)',
+              fontSize: 14,
+              lineHeight: '22px',
+            }}
+          >
+            Kode lisensi
+          </div>
+          <Space.Compact style={{ width: '100%' }}>
+            <Input
+              value={licenseToken}
+              onChange={(event) => setLicenseToken(event.target.value)}
+              placeholder="Tempel kode lisensi"
+              autoComplete="off"
+              onPressEnter={() => void handleSaveLicense()}
+            />
+            <Button type="primary" loading={savingLicense} onClick={() => void handleSaveLicense()}>
+              Simpan
+            </Button>
+          </Space.Compact>
         </div>
       ) : null}
 
@@ -266,7 +288,7 @@ export function EodPage() {
         <Input
           value={licenseToken}
           onChange={(event) => setLicenseToken(event.target.value)}
-          placeholder="Tempel kunci lisensi"
+          placeholder="Tempel kode lisensi"
         />
       </Modal>
     </div>

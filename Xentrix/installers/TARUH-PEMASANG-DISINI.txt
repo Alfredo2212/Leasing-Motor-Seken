@@ -6,5 +6,5 @@ Taruh dua file ini di folder installers:
 2. Docker Desktop Installer.exe
    https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe
 
-Kalau file belum ada dan PC server online, Mulai-MotoKredit.bat mengunduh keduanya.
-Untuk PC tanpa internet, salin kedua file itu ke folder ini sebelum Mulai-MotoKredit.bat diklik.
+Kalau file belum ada dan PC server online, Xentrix.bat mengunduh keduanya.
+Untuk PC tanpa internet, salin kedua file itu ke folder ini sebelum Xentrix.bat diklik.
