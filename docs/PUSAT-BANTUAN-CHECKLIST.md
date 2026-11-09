@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **17**
-- Todo: **33**
+- Draft / revisi: **21**
+- Todo: **29**
 
 ---
 
@@ -87,10 +87,10 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 15 | `draft` | Transaksi Penarikan | `/transaksi/penarikan` | `TRANSAKSI_PENARIKAN` | |
 | 16 | `draft` | Transaksi Pemindahbukuan | `/transaksi/pemindahbukuan` | `TRANSAKSI_PEMINDAHBUKUAN` | |
 | 17 | `draft` | Transaksi Pendapatan | `/transaksi/pendapatan` | `TRANSAKSI_PENDAPATAN` | |
-| 18 | `todo` | Transaksi Biaya | `/transaksi/biaya` | `TRANSAKSI_BIAYA` | |
-| 19 | `todo` | Transaksi Kas Kasanah | `/transaksi/kas-kasanah` | `TRANSAKSI_KAS_KASANAH` | |
-| 20 | `todo` | Transaksi Ledger Lokal | `/transaksi/ledger-lokal` | `TRANSAKSI_LEDGER_LOKAL` | |
-| 21 | `todo` | Reversal Transaksi | `/transaksi/reversal` | `TRANSAKSI_REVERSAL` | |
+| 18 | `draft` | Transaksi Biaya | `/transaksi/biaya` | `TRANSAKSI_BIAYA` | |
+| 19 | `draft` | Transaksi Kas Kasanah | `/transaksi/kas-kasanah` | `TRANSAKSI_KAS_KASANAH` | |
+| 20 | `draft` | Transaksi Ledger Lokal | `/transaksi/ledger-lokal` | `TRANSAKSI_LEDGER_LOKAL` | |
+| 21 | `draft` | Reversal Transaksi | `/transaksi/reversal` | `TRANSAKSI_REVERSAL` | |
 
 ### Admin Kredit
 
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#14–#17` draft Transaksi (menunggu review); `#1–#13` masih draft
+**Sekarang aktif:** `#18–#21` draft Transaksi lanjutan (menunggu review); `#1–#17` masih draft
 
 ---
 
@@ -181,3 +181,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 6–9 | Phase 2 draft Setting: limit-transaksi, keamanan, penomoran, kolom-laporan |
 | 2026-11-09 | 10–13 | Phase 3 draft Master: master-operasional, master-pembukuan, master-transaksi, master-kredit |
 | 2026-11-09 | 14–17 | Phase 4 draft Transaksi: transaksi-setoran, transaksi-penarikan, transaksi-pemindahbukuan, transaksi-pendapatan |
+| 2026-11-09 | 18–21 | Phase 5 draft Transaksi lanjutan: transaksi-biaya, transaksi-kas-kasanah, transaksi-ledger-lokal, transaksi-reversal |

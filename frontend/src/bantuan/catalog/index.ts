@@ -12,9 +12,13 @@ import { MASTER_TRANSAKSI_GUIDE } from './master-transaksi'
 import { PENGATURAN_SISTEM_GUIDE } from './pengaturan-sistem'
 import { PENGGUNA_AKSES_GUIDE } from './pengguna-akses'
 import { PENOMORAN_GUIDE } from './penomoran'
+import { TRANSAKSI_BIAYA_GUIDE } from './transaksi-biaya'
+import { TRANSAKSI_KAS_KASANAH_GUIDE } from './transaksi-kas-kasanah'
+import { TRANSAKSI_LEDGER_LOKAL_GUIDE } from './transaksi-ledger-lokal'
 import { TRANSAKSI_PEMINDAHBUKUAN_GUIDE } from './transaksi-pemindahbukuan'
 import { TRANSAKSI_PENARIKAN_GUIDE } from './transaksi-penarikan'
 import { TRANSAKSI_PENDAPATAN_GUIDE } from './transaksi-pendapatan'
+import { TRANSAKSI_REVERSAL_GUIDE } from './transaksi-reversal'
 import { TRANSAKSI_SETORAN_GUIDE } from './transaksi-setoran'
 
 /** Full help catalog. Only published guides live here; grow one-by-one with the checklist. */
@@ -36,6 +40,10 @@ export const HELP_CATALOG: HelpGuide[] = [
   TRANSAKSI_PENARIKAN_GUIDE,
   TRANSAKSI_PEMINDAHBUKUAN_GUIDE,
   TRANSAKSI_PENDAPATAN_GUIDE,
+  TRANSAKSI_BIAYA_GUIDE,
+  TRANSAKSI_KAS_KASANAH_GUIDE,
+  TRANSAKSI_LEDGER_LOKAL_GUIDE,
+  TRANSAKSI_REVERSAL_GUIDE,
 ].sort((a, b) => a.order - b.order)
 
 export function getHelpGuide(id: string): HelpGuide | undefined {
