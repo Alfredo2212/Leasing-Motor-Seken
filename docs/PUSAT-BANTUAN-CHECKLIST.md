@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **41**
-- Todo: **9**
+- Draft / revisi: **45**
+- Todo: **5**
 
 ---
 
@@ -131,10 +131,10 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 39 | `draft` | Laporan Nasabah | `/pelaporan/nasabah` | `LAPORAN_NASABAH` | |
 | 40 | `draft` | Laporan Agunan | `/pelaporan/agunan` | `LAPORAN_AGUNAN` | |
 | 41 | `draft` | Laporan Transaksi | `/pelaporan/transaksi` | `LAPORAN_TRANSAKSI` | |
-| 42 | `todo` | Laporan Neraca | `/pelaporan/neraca` | `LAPORAN_NERACA` | |
-| 43 | `todo` | Laporan Laba Rugi | `/pelaporan/laba-rugi` | `LAPORAN_LABA_RUGI` | |
-| 44 | `todo` | Laporan Inventaris | `/pelaporan/inventaris` | `LAPORAN_INVENTARIS` | |
-| 45 | `todo` | Laporan BDD | `/pelaporan/bdd` | `LAPORAN_BDD` | |
+| 42 | `draft` | Laporan Neraca | `/pelaporan/neraca` | `LAPORAN_NERACA` | |
+| 43 | `draft` | Laporan Laba Rugi | `/pelaporan/laba-rugi` | `LAPORAN_LABA_RUGI` | |
+| 44 | `draft` | Laporan Inventaris | `/pelaporan/inventaris` | `LAPORAN_INVENTARIS` | |
+| 45 | `draft` | Laporan BDD | `/pelaporan/bdd` | `LAPORAN_BDD` | |
 
 ### Audit
 
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#38–#41` draft (menunggu review, mulai #38); `#1–#37` masih draft
+**Sekarang aktif:** `#42–#45` draft (menunggu review, mulai #42); `#1–#41` masih draft
 
 ---
 
@@ -187,3 +187,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 30–33 | Phase 8 draft: otorisasi-inbox, otorisasi-outbox, rincian-aba, inventaris |
 | 2026-11-09 | 34–37 | Phase 9 draft: bdd, laporan-jurnal, laporan-buku-besar, laporan-angsuran |
 | 2026-11-09 | 38–41 | Phase 10 draft: laporan-nominatif-kredit, laporan-nasabah, laporan-agunan, laporan-transaksi |
+| 2026-11-09 | 42–45 | Phase 11 draft: laporan-neraca, laporan-laba-rugi, laporan-inventaris, laporan-bdd |

@@ -13,9 +13,13 @@ import { LIMIT_TRANSAKSI_GUIDE } from './limit-transaksi'
 import { JADWAL_GUIDE } from './jadwal'
 import { LAPORAN_AGUNAN_GUIDE } from './laporan-agunan'
 import { LAPORAN_ANGSURAN_GUIDE } from './laporan-angsuran'
+import { LAPORAN_BDD_GUIDE } from './laporan-bdd'
 import { LAPORAN_BUKU_BESAR_GUIDE } from './laporan-buku-besar'
+import { LAPORAN_INVENTARIS_GUIDE } from './laporan-inventaris'
 import { LAPORAN_JURNAL_GUIDE } from './laporan-jurnal'
+import { LAPORAN_LABA_RUGI_GUIDE } from './laporan-laba-rugi'
 import { LAPORAN_NASABAH_GUIDE } from './laporan-nasabah'
+import { LAPORAN_NERACA_GUIDE } from './laporan-neraca'
 import { LAPORAN_NOMINATIF_KREDIT_GUIDE } from './laporan-nominatif-kredit'
 import { LAPORAN_TRANSAKSI_GUIDE } from './laporan-transaksi'
 import { MANUAL_DEBET_GUIDE } from './manual-debet'
@@ -84,6 +88,10 @@ export const HELP_CATALOG: HelpGuide[] = [
   LAPORAN_NASABAH_GUIDE,
   LAPORAN_AGUNAN_GUIDE,
   LAPORAN_TRANSAKSI_GUIDE,
+  LAPORAN_NERACA_GUIDE,
+  LAPORAN_LABA_RUGI_GUIDE,
+  LAPORAN_INVENTARIS_GUIDE,
+  LAPORAN_BDD_GUIDE,
 ].sort((a, b) => a.order - b.order)
 
 export function getHelpGuide(id: string): HelpGuide | undefined {
