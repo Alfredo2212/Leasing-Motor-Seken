@@ -57,7 +57,7 @@ export function RequireMenu({ children }: { children: ReactNode }) {
     if (!user) {
       return false
     }
-    if (!menuCode || menuCode === 'DASHBOARD') {
+    if (!menuCode || menuCode === 'DASHBOARD' || menuCode === 'BANTUAN') {
       return true
     }
     if (isHubMenuCode(menuCode)) {
@@ -71,7 +71,7 @@ export function RequireMenu({ children }: { children: ReactNode }) {
   }, [user, menuCode])
 
   useEffect(() => {
-    if (!user || !menuCode || menuCode === 'DASHBOARD' || allowed) {
+    if (!user || !menuCode || menuCode === 'DASHBOARD' || menuCode === 'BANTUAN' || allowed) {
       return
     }
     if (isHubMenuCode(menuCode)) {

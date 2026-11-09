@@ -193,7 +193,7 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   // Bell header is primary UX; catalog entry kept for legacy menu grants only.
   { code: 'NOTIFIKASI', path: '/stub/notifikasi', label: 'Notifikasi (header)', stubName: 'notifikasi' },
-  { code: 'BANTUAN', path: '/stub/bantuan', label: 'Segera hadir / Bantuan', stubName: 'bantuan' },
+  { code: 'BANTUAN', path: '/bantuan', label: 'Bantuan' },
 ]
 
 const PATH_TO_MENU = new Map<string, MenuCode>(
@@ -353,6 +353,9 @@ export function canAccessAuditHub(menus: string[] | undefined, sa?: boolean): bo
 export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubMenuCode | null {
   if (pathname === '/' || pathname === '') {
     return 'DASHBOARD'
+  }
+  if (pathname === '/bantuan' || pathname.startsWith('/bantuan/')) {
+    return 'BANTUAN'
   }
   if (pathname === '/setting' || pathname === '/setting/') {
     return 'SETTING_HUB'
@@ -585,7 +588,7 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
 }
 
 export function hasMenu(menus: string[] | undefined, code: string, sa?: boolean): boolean {
-  if (code === 'DASHBOARD') {
+  if (code === 'DASHBOARD' || code === 'BANTUAN') {
     return true
   }
   if (sa) {

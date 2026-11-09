@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **0**
-- Todo: **50**
+- Draft / revisi: **1**
+- Todo: **49**
 
 ---
 
@@ -54,7 +54,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 1 | `todo` | Dashboard | `/` | *(semua login)* | Ringkasan beranda, navigasi awal |
+| 1 | `draft` | Dashboard | `/` | *(semua login)* | Ringkasan beranda, navigasi awal |
 | 50 | `todo` | Cara pakai Pusat Bantuan | `/bantuan` | *(selalu ada)* | Meta-guide; kerjakan terakhir |
 
 ### Setting
@@ -176,3 +176,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | Tanggal | # | Keputusan |
 |---------|---|-----------|
 | 2026-11-09 | — | Checklist dibuat; mulai dari #1 Dashboard setelah bahas format guide |
+| 2026-11-09 | 1 | Skeleton Pusat Bantuan + draft guide Dashboard untuk smoke test UI |

@@ -87,6 +87,8 @@ import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
 import { TransaksiInventarisPage } from './pages/pembukuan/TransaksiInventarisPage'
 import { TransaksiBddPage } from './pages/pembukuan/TransaksiBddPage'
+import { BantuanHubPage } from './pages/bantuan/BantuanHubPage'
+import { BantuanGuidePage } from './pages/bantuan/BantuanGuidePage'
 
 /** Redirect lama /teller/* → /transaksi/* (preserve subpath + query). */
 function RedirectTellerToTransaksi() {
@@ -125,6 +127,9 @@ function App() {
             <Route element={<RequirePasswordOk />}>
               <Route element={<AppShell />}>
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/bantuan" element={<BantuanHubPage />} />
+              <Route path="/bantuan/:guideId" element={<BantuanGuidePage />} />
+              <Route path="/stub/bantuan" element={<Navigate to="/bantuan" replace />} />
               <Route
                 path="/setting"
                 element={

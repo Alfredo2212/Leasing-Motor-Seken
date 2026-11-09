@@ -292,20 +292,15 @@ function buildPrimaryMenu(
   return items
 }
 
-function buildSecondaryMenu(menus: string[] | undefined, sa: boolean): MenuItem[] {
-  const can = (code: string) => hasMenu(menus, code, sa)
-  const items: MenuItem[] = []
-
-  // NOTIFIKASI: header bell is the primary UX — no sidebar stub.
-  if (can('BANTUAN')) {
-    items.push({
-      key: '/stub/bantuan',
+function buildSecondaryMenu(_menus: string[] | undefined, _sa: boolean): MenuItem[] {
+  // Bantuan selalu terlihat untuk user login (tidak tergantung grant menu).
+  return [
+    {
+      key: '/bantuan',
       icon: <QuestionCircleOutlined />,
       label: 'Bantuan',
-    })
-  }
-
-  return items
+    },
+  ]
 }
 
 function buildEodMenu(
@@ -502,6 +497,9 @@ function AppShellInner() {
     }
     if (path.startsWith('/audit/backend')) {
       return '/audit/backend'
+    }
+    if (path === '/bantuan' || path.startsWith('/bantuan/')) {
+      return '/bantuan'
     }
     return path
   }, [location.pathname])
