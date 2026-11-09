@@ -4,6 +4,7 @@ import { AKTIFKAN_MENU_GUIDE } from './aktifkan-menu'
 import { DASHBOARD_GUIDE } from './dashboard'
 import { DROPPING_GUIDE } from './dropping'
 import { HAK_OTORISASI_GUIDE } from './hak-otorisasi'
+import { INVENTARIS_GUIDE } from './inventaris'
 import { KEAMANAN_GUIDE } from './keamanan'
 import { KOLOM_LAPORAN_GUIDE } from './kolom-laporan'
 import { KREDIT_GUIDE } from './kredit'
@@ -15,11 +16,14 @@ import { MASTER_OPERASIONAL_GUIDE } from './master-operasional'
 import { MASTER_PEMBUKUAN_GUIDE } from './master-pembukuan'
 import { MASTER_TRANSAKSI_GUIDE } from './master-transaksi'
 import { NASABAH_GUIDE } from './nasabah'
+import { OTORISASI_INBOX_GUIDE } from './otorisasi-inbox'
+import { OTORISASI_OUTBOX_GUIDE } from './otorisasi-outbox'
 import { OTORISASI_PENDING_GUIDE } from './otorisasi-pending'
 import { PELUNASAN_GUIDE } from './pelunasan'
 import { PENGATURAN_SISTEM_GUIDE } from './pengaturan-sistem'
 import { PENGGUNA_AKSES_GUIDE } from './pengguna-akses'
 import { PENOMORAN_GUIDE } from './penomoran'
+import { RINCIAN_ABA_GUIDE } from './rincian-aba'
 import { TRANSAKSI_BIAYA_GUIDE } from './transaksi-biaya'
 import { TRANSAKSI_KAS_KASANAH_GUIDE } from './transaksi-kas-kasanah'
 import { TRANSAKSI_LEDGER_LOKAL_GUIDE } from './transaksi-ledger-lokal'
@@ -60,6 +64,10 @@ export const HELP_CATALOG: HelpGuide[] = [
   PELUNASAN_GUIDE,
   MANUAL_DEBET_GUIDE,
   OTORISASI_PENDING_GUIDE,
+  OTORISASI_INBOX_GUIDE,
+  OTORISASI_OUTBOX_GUIDE,
+  RINCIAN_ABA_GUIDE,
+  INVENTARIS_GUIDE,
 ].sort((a, b) => a.order - b.order)
 
 export function getHelpGuide(id: string): HelpGuide | undefined {

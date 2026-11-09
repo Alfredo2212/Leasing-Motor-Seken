@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **29**
-- Todo: **21**
+- Draft / revisi: **33**
+- Todo: **17**
 
 ---
 
@@ -109,15 +109,15 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
 | 29 | `draft` | Otorisasi Pending | `/otorisasi/pending` | `OTORISASI_PENDING` | |
-| 30 | `todo` | Inbox Otorisasi | `/otorisasi/inbox` | `OTORISASI_INBOX` | |
-| 31 | `todo` | Outbox Otorisasi | `/otorisasi/outbox` | `OTORISASI_OUTBOX` | |
+| 30 | `draft` | Inbox Otorisasi | `/otorisasi/inbox` | `OTORISASI_INBOX` | |
+| 31 | `draft` | Outbox Otorisasi | `/otorisasi/outbox` | `OTORISASI_OUTBOX` | |
 
 ### Pembukuan
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 32 | `todo` | Rincian ABA | `/pembukuan/rincian-aba` | `PEMBUKUAN_RINCIAN_ABA` | |
-| 33 | `todo` | Inventaris | `/pembukuan/inventaris` | `PEMBUKUAN_INVENTARIS` | |
+| 32 | `draft` | Rincian ABA | `/pembukuan/rincian-aba` | `PEMBUKUAN_RINCIAN_ABA` | |
+| 33 | `draft` | Inventaris | `/pembukuan/inventaris` | `PEMBUKUAN_INVENTARIS` | |
 | 34 | `todo` | BDD | `/pembukuan/bdd` | `PEMBUKUAN_BDD` | |
 
 ### Pelaporan
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#26–#29` draft (menunggu review, mulai #26); `#1–#25` masih draft
+**Sekarang aktif:** `#30–#33` draft (menunggu review, mulai #30); `#1–#29` masih draft
 
 ---
 
@@ -184,3 +184,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 18–21 | Phase 5 draft Transaksi lanjutan: transaksi-biaya, transaksi-kas-kasanah, transaksi-ledger-lokal, transaksi-reversal |
 | 2026-11-09 | 22–25 | Phase 6 draft Admin Kredit awal: nasabah, kredit, dropping, agunan |
 | 2026-11-09 | 26–29 | Phase 7 draft: jadwal, pelunasan, manual-debet, otorisasi-pending |
+| 2026-11-09 | 30–33 | Phase 8 draft: otorisasi-inbox, otorisasi-outbox, rincian-aba, inventaris |
