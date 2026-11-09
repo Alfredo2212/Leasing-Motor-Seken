@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **1**
-- Todo: **49**
+- Draft / revisi: **5**
+- Todo: **45**
 
 ---
 
@@ -61,10 +61,10 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 2 | `todo` | Pengaturan Sistem | `/setting/sistem` | `SETTING_SISTEM` | Branding, identitas, kop surat, dll. |
-| 3 | `todo` | Pengguna & Akses | `/setting/users` | `SETTING_USER` | User, role/akses dasar |
-| 4 | `todo` | Aktifkan Menu | `/setting/menu` | `SETTING_MENU` | Di sidebar muncul bersama grant user-setting |
-| 5 | `todo` | Hak Otorisasi | `/setting/hak` | `SETTING_HAK` | |
+| 2 | `draft` | Pengaturan Sistem | `/setting/sistem` | `SETTING_SISTEM` | Branding, identitas, kop surat, dll. |
+| 3 | `draft` | Pengguna & Akses | `/setting/users` | `SETTING_USER` | User, role/akses dasar |
+| 4 | `draft` | Aktifkan Menu | `/setting/menu` | `SETTING_MENU` | Di sidebar muncul bersama grant user-setting |
+| 5 | `draft` | Hak Otorisasi | `/setting/hak` | `SETTING_HAK` | |
 | 6 | `todo` | Limit Transaksi | `/setting/limit` | `SETTING_LIMIT_USER` | |
 | 7 | `todo` | Keamanan | `/setting/keamanan` | *(UI via SETTING_USER)* | Idle session, dll. |
 | 8 | `todo` | Penomoran | `/setting/penomoran` | `SETTING_PENOMORAN` | |
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#1 Dashboard`
+**Sekarang aktif:** `#2–#5` draft Setting (menunggu review)
 
 ---
 
@@ -177,3 +177,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 |---------|---|-----------|
 | 2026-11-09 | — | Checklist dibuat; mulai dari #1 Dashboard setelah bahas format guide |
 | 2026-11-09 | 1 | Skeleton Pusat Bantuan + draft guide Dashboard untuk smoke test UI |
+| 2026-11-09 | 2–5 | Phase 1 draft Setting: pengaturan-sistem, pengguna-akses, aktifkan-menu, hak-otorisasi; tanpa section “tidak mengatur…” |
