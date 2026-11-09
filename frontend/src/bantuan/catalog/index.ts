@@ -5,6 +5,10 @@ import { HAK_OTORISASI_GUIDE } from './hak-otorisasi'
 import { KEAMANAN_GUIDE } from './keamanan'
 import { KOLOM_LAPORAN_GUIDE } from './kolom-laporan'
 import { LIMIT_TRANSAKSI_GUIDE } from './limit-transaksi'
+import { MASTER_KREDIT_GUIDE } from './master-kredit'
+import { MASTER_OPERASIONAL_GUIDE } from './master-operasional'
+import { MASTER_PEMBUKUAN_GUIDE } from './master-pembukuan'
+import { MASTER_TRANSAKSI_GUIDE } from './master-transaksi'
 import { PENGATURAN_SISTEM_GUIDE } from './pengaturan-sistem'
 import { PENGGUNA_AKSES_GUIDE } from './pengguna-akses'
 import { PENOMORAN_GUIDE } from './penomoran'
@@ -20,6 +24,10 @@ export const HELP_CATALOG: HelpGuide[] = [
   KEAMANAN_GUIDE,
   PENOMORAN_GUIDE,
   KOLOM_LAPORAN_GUIDE,
+  MASTER_OPERASIONAL_GUIDE,
+  MASTER_PEMBUKUAN_GUIDE,
+  MASTER_TRANSAKSI_GUIDE,
+  MASTER_KREDIT_GUIDE,
 ].sort((a, b) => a.order - b.order)
 
 export function getHelpGuide(id: string): HelpGuide | undefined {

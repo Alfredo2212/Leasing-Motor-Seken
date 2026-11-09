@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **9**
-- Todo: **41**
+- Draft / revisi: **13**
+- Todo: **37**
 
 ---
 
@@ -74,10 +74,10 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 10 | `todo` | Master Operasional | `/master/operasional` | `MASTER_OPERASIONAL` | Incl. Hari Libur + setiap pengaturan di dalamnya |
-| 11 | `todo` | Master Pembukuan | `/master/pembukuan` | `MASTER_PEMBUKUAN` | COA, warna COA, inventaris master, BDD master, dll. |
-| 12 | `todo` | Master Transaksi | `/master/transaksi` | `MASTER_TRANSAKSI` | Titipan, kas, non-tunai, mapping, dll. |
-| 13 | `todo` | Master Kredit | `/master/kredit` | `MASTER_KREDIT` | Produk, parameter kredit, dll. |
+| 10 | `draft` | Master Operasional | `/master/operasional` | `MASTER_OPERASIONAL` | Incl. Hari Libur + setiap pengaturan di dalamnya |
+| 11 | `draft` | Master Pembukuan | `/master/pembukuan` | `MASTER_PEMBUKUAN` | COA, warna COA, inventaris master, BDD master, dll. |
+| 12 | `draft` | Master Transaksi | `/master/transaksi` | `MASTER_TRANSAKSI` | Titipan, kas, non-tunai, mapping, dll. |
+| 13 | `draft` | Master Kredit | `/master/kredit` | `MASTER_KREDIT` | Produk, parameter kredit, dll. |
 
 ### Transaksi
 
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#6–#9` draft Setting (menunggu review)
+**Sekarang aktif:** `#10–#13` draft Master (menunggu review)
 
 ---
 
@@ -179,3 +179,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 1 | Skeleton Pusat Bantuan + draft guide Dashboard untuk smoke test UI |
 | 2026-11-09 | 2–5 | Phase 1 draft Setting: pengaturan-sistem, pengguna-akses, aktifkan-menu, hak-otorisasi; tanpa section “tidak mengatur…” |
 | 2026-11-09 | 6–9 | Phase 2 draft Setting: limit-transaksi, keamanan, penomoran, kolom-laporan |
+| 2026-11-09 | 10–13 | Phase 3 draft Master: master-operasional, master-pembukuan, master-transaksi, master-kredit |
