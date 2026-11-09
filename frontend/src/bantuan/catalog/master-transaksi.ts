@@ -25,14 +25,18 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
         {
           type: 'ul',
           items: [
-            'Titipan Nasabah — /master/transaksi/titipan-nasabah',
-            'Kas — /master/transaksi/kas',
-            'Non Tunai — /master/transaksi/non-tunai',
+            'Titipan Nasabah — /master/transaksi/titipan-nasabah (global, satu COA leaf)',
+            'Kas — /master/transaksi/kas (per user: Kas Kasanah + Kas Teller)',
+            'Non Tunai — /master/transaksi/non-tunai (global: tiga induk L2–L4)',
           ],
         },
         {
           type: 'note',
-          text: 'Path lama seperti /master/transaksi/setoran, penarikan, pendapatan, biaya, pemindahbukuan dialihkan ke tab di atas; bukan menu terpisah.',
+          text: 'Path lama /master/transaksi/setoran, penarikan, pendapatan, biaya, biaya-tunai, biaya-non-tunai dialihkan ke Non Tunai; pemindahbukuan & coa dialihkan ke Titipan Nasabah. Bukan menu terpisah.',
+        },
+        {
+          type: 'p',
+          text: 'Penting: Simpan hanya mapping tab aktif. Pindah tab tanpa Simpan membuang perubahan yang belum disimpan (teks ini juga tampil di tab Kas).',
         },
       ],
     },
@@ -42,13 +46,13 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'COA Titipan Nasabah bersifat global (satu untuk semua). Dipakai otomatis pada Setoran, Penarikan, Pemindahbukuan, dan mutasi titipan pendapatan/biaya.',
+          text: 'Deskripsi tab: COA Titipan Nasabah bersifat global (satu untuk semua). Dipakai otomatis pada Setoran, Penarikan, Pemindahbukuan, dan mutasi titipan pendapatan/biaya.',
         },
         {
           type: 'ul',
           items: [
-            'Alert hijau jika sudah diatur — gate transaksi terkait boleh lanjut (bersama mapping lain yang wajib).',
-            'Alert kuning jika belum — Setuju dropping & transaksi Setoran/Penarikan/Pemindahbukuan akan ditolak: lengkapi COA Titipan Nasabah di Master Transaksi.',
+            'Alert hijau (lengkap): COA Titipan Nasabah sudah diatur — gate transaksi terkait boleh lanjut (bersama mapping lain yang wajib).',
+            'Alert kuning (belum): COA Titipan Nasabah belum diatur — Setuju dropping & transaksi Setoran/Penarikan/Pemindahbukuan akan ditolak: lengkapi COA Titipan Nasabah di Master Transaksi.',
           ],
         },
         {
@@ -57,13 +61,13 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
           rows: [
             [
               'COA Titipan Nasabah',
-              'Wajib untuk status lengkap. Select leaf COA (searchable), boleh dikosongkan di form lalu disimpan. Placeholder: Pilih leaf COA.',
+              'Label bertanda required. Select leaf COA aktif (searchable), format “kode — nama”. Placeholder: Pilih leaf COA. allowClear: boleh dikosongkan lalu disimpan (status menjadi belum lengkap).',
             ],
           ],
         },
         {
           type: 'p',
-          text: 'Tombol Simpan menyimpan COA global.',
+          text: 'Tombol Simpan menyimpan COA global. Tidak tergantung pilihan User (User hanya ada di tab Kas).',
         },
       ],
     },
@@ -73,7 +77,7 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
+          text: 'Deskripsi tab: Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
         },
         {
           type: 'ul',
@@ -88,40 +92,46 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
           rows: [
             [
               'User',
-              'Select pengguna. Label: Nama (username); nonaktif ditandai [nonaktif]. Pilihan disimpan di query ?userId=…',
+              'Dropdown pengguna. Label: “Nama Lengkap (username)”; user nonaktif ditandai “ [nonaktif]”. Saat pertama load, dipilih user aktif pertama (atau user pertama). Pilihan disimpan di query URL ?userId=… agar tahan refresh/pindah tab.',
             ],
           ],
         },
         {
           type: 'p',
-          text: 'Tabel mapping untuk user terpilih:',
+          text: 'Tabel mapping untuk user terpilih (dua baris tetap):',
         },
         {
           type: 'table',
-          headers: ['Jenis transaksi', 'COA Debet', 'COA Kredit'],
+          headers: ['Jenis transaksi (label)', 'COA Debet', 'COA Kredit', 'Lengkap bila'],
           rows: [
             [
               'Kas Kasanah',
-              'Select leaf (searchable). Status Lengkap / Belum di samping label.',
-              '— (sisi kredit tidak dipakai)',
+              'Select leaf searchable; placeholder Pilih leaf. allowClear.',
+              'Teks “—” (sisi kredit tidak dipakai / tidak required).',
+              'COA Debet terisi',
             ],
             [
               'Kas Teller',
-              'Select leaf (searchable). Status Lengkap / Belum.',
-              '— (sisi kredit tidak dipakai)',
+              'Select leaf searchable; placeholder Pilih leaf. allowClear.',
+              'Teks “—”',
+              'COA Debet terisi',
             ],
           ],
         },
         {
+          type: 'p',
+          text: 'Di samping nama jenis: teks Lengkap (hijau) atau Belum (kuning) sesuai status baris.',
+        },
+        {
           type: 'ul',
           items: [
-            'Simpan — hanya menyimpan mapping tab Kas untuk user yang dipilih.',
+            'Simpan — hanya menyimpan dua mapping Kas untuk user yang dipilih (bukan Titipan/Non Tunai).',
             'Teks bantuan: Simpan hanya mapping tab ini. Pindah tab tanpa simpan akan membuang perubahan yang belum disimpan.',
           ],
         },
         {
           type: 'note',
-          text: 'needs-review: aturan unik/sibling Kas Teller antar user diterapkan saat transaksi (picker), bukan di UI assign Master Transaksi; tidak diuraikan di layar tab Kas.',
+          text: 'Di layar Master Transaksi Anda bebas memilih leaf untuk assign. Saat transaksi Tunai / picker terkait, sistem menyembunyikan leaf Kas Teller milik user lain (atau sibling di bawah induk yang sama setelah user punya assign sendiri). Jika tetap dipakai: “COA Kas Teller milik teller lain tidak dapat dipilih.”',
         },
       ],
     },
@@ -131,27 +141,28 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Tiga induk L2–L4 global (Tabungan, Giro, Deposito) untuk semua user. Leaf bank di transaksi Non Tunai = gabungan turunan L5 dari ketiga induk.',
+          text: 'Deskripsi tab: Tiga induk L2–L4 global (Tabungan, Giro, Deposito) untuk semua user. Leaf bank di transaksi Non Tunai = gabungan turunan L5 dari ketiga induk (tanpa label jenis di picker transaksi).',
         },
         {
           type: 'p',
-          text: 'Alert “Pemakaian sisi jurnal (otomatis)”:',
+          text: 'Alert “Pemakaian sisi jurnal (otomatis)” — menjelaskan pasangan jurnal saat transaksi memakai channel Non Tunai:',
         },
         {
-          type: 'ul',
-          items: [
-            'Setoran — Debet bank, Kredit Titipan Nasabah',
-            'Penarikan — Debet Titipan Nasabah, Kredit bank',
-            'Pendapatan — Debet bank, Kredit penempatan (dipilih di Transaksi)',
-            'Biaya — Debet sumber (dipilih di Transaksi), Kredit bank',
+          type: 'table',
+          headers: ['Jenis transaksi', 'Debet', 'Kredit'],
+          rows: [
+            ['Setoran', 'Bank (leaf di bawah salah satu induk)', 'Titipan Nasabah (global)'],
+            ['Penarikan', 'Titipan Nasabah (global)', 'Bank'],
+            ['Pendapatan', 'Bank', 'Penempatan (dipilih di Transaksi)'],
+            ['Biaya', 'Sumber (dipilih di Transaksi)', 'Bank'],
           ],
         },
         {
           type: 'ul',
           items: [
-            'Alert hijau jika ketiga induk lengkap.',
-            'Alert kuning jika belum — transaksi Non Tunai ditolak: COA Belum diatur.',
-            'Alert info: Tabungan, Giro, dan Deposito tidak boleh overlap (bukan induk/turunan satu sama lain, dan pohon leaf-nya tidak boleh beririsan).',
+            'Alert hijau (lengkap): ketiga induk terisi — Setoran/Penarikan/Pendapatan/Biaya Non Tunai memakai gabungan leaf dari Tabungan, Giro, dan Deposito.',
+            'Alert kuning (belum): ketiga induk wajib diisi. Transaksi Non Tunai ditolak: COA Belum diatur.',
+            'Alert info: COA Tabungan, Giro, dan Deposito tidak boleh overlap (bukan induk/turunan satu sama lain, dan pohon leaf-nya tidak boleh beririsan). Pesan server jika overlap: “COA Tabungan/Giro/Deposito tidak boleh overlap.”',
           ],
         },
         {
@@ -160,18 +171,21 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
           rows: [
             [
               'COA Tabungan (induk L2–L4)',
-              'Select induk searchable. Extra: simpan parsial diizinkan; Non Tunai baru lengkap setelah ketiga induk terisi.',
+              'Select induk searchable, format “kode — nama (Llevel)”. Placeholder: Pilih induk L2–L4. allowClear. Extra: Simpan parsial diizinkan; Non Tunai baru lengkap setelah ketiga induk terisi. Label bertanda required.',
             ],
-            ['COA Giro (induk L2–L4)', 'Select induk searchable.'],
+            [
+              'COA Giro (induk L2–L4)',
+              'Sama seperti Tabungan. Label bertanda required.',
+            ],
             [
               'COA Deposito (induk L2–L4)',
-              'Select induk searchable. Extra: anak leaf (turunan L5) dipilih saat transaksi Non Tunai — tanpa label jenis.',
+              'Sama. Extra: Anak leaf (turunan L5) dipilih saat transaksi Non Tunai — tanpa label jenis. Label bertanda required.',
             ],
           ],
         },
         {
           type: 'p',
-          text: 'Tombol Simpan menyimpan ketiga induk (boleh masih kosong sebagian).',
+          text: 'Tombol Simpan menyimpan ketiga field sekaligus (boleh masih kosong sebagian; status lengkap hanya jika ketiganya terisi dan tidak overlap).',
         },
       ],
     },

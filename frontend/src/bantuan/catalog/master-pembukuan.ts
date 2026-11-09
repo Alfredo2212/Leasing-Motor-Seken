@@ -31,6 +31,10 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
             'BDD — /master/pembukuan/bdd',
           ],
         },
+        {
+          type: 'note',
+          text: 'Path lama /master/coa dialihkan ke /master/pembukuan/coa.',
+        },
       ],
     },
     {
@@ -39,19 +43,27 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Workspace dua panel: daftar pohon di kiri, Detail Akun di kanan. Warna baris mengikuti palet Warna COA (root × level).',
+          text: 'Workspace dua panel: pohon akun di kiri, Detail Akun di kanan. Warna teks/ikon baris mengikuti palet tab Warna COA (digit pertama kode → root × level akun).',
         },
         {
           type: 'p',
           text: 'Tips di bawah daftar: Root (level 1) terkunci. Buat akun berurutan hingga leaf level 5. Nonaktif hanya untuk akun yang belum terpakai; akun nonaktif tidak bisa dipilih di mapping.',
         },
         {
+          type: 'table',
+          headers: ['Aturan struktur', 'Keterangan'],
+          rows: [
+            ['Level 1', 'Root (ASET/KEWAJIBAN/EKUITAS/PENDAPATAN/BEBAN). Terkunci: tidak dihapus, nama tidak diubah, selalu Aktif.'],
+            ['Level 2–4', 'Akun Header. Boleh punya anak. Boleh set flag Amortisasi (mewarisi ke semua anak).'],
+            ['Level 5', 'Akun Detail (leaf). Tidak boleh punya anak. Dipilih di mapping transaksi / produk.'],
+          ],
+        },
+        {
           type: 'ul',
           items: [
-            'Level 1–4 = Akun Header; level 5 = Akun Detail (leaf).',
             'Export COA — dropdown: Export Excel (.xlsx) / Export PDF (.pdf).',
-            'Tambah Akun — aktif jika ada akun terpilih, level di bawah 5, dan status Aktif. Shortcut Enter di area pohon (bukan di dalam kontrol form) membuka alur yang sama.',
-            'Expand Semua / Collapse — bentangkan atau ciutkan node yang punya anak terlihat.',
+            'Tambah Akun — aktif jika ada akun terpilih, level 1–4, dan status Aktif. Shortcut Enter di area pohon (bukan di dalam input/tombol) membuka alur yang sama.',
+            'Expand Semua / Collapse — bentangkan atau ciutkan semua node yang punya anak terlihat filter.',
           ],
         },
       ],
@@ -62,66 +74,89 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'table',
-          headers: ['Kontrol', 'Keterangan'],
+          headers: ['Kontrol', 'Opsi / perilaku'],
           rows: [
             [
               'Cari',
-              'Placeholder: Cari kode akun, nama akun, atau kata kunci… Mencocokkan kode, nama, keterangan (tanpa huruf besar/kecil). Ancestor dari hasil tetap ditampilkan.',
+              'Placeholder: Cari kode akun, nama akun, atau kata kunci… Mencocokkan kode + nama + keterangan (abaikan huruf besar/kecil). Ancestor dari hasil tetap ditampilkan agar pohon utuh.',
             ],
-            ['Level', 'Semua Level, atau Level 1–5.'],
-            ['Tipe', 'Semua Tipe / Akun Header / Akun Detail.'],
-            ['Status', 'Semua Status / Aktif / Nonaktif.'],
+            [
+              'Level',
+              'Dropdown: Semua Level, Level 1, Level 2, Level 3, Level 4, Level 5.',
+            ],
+            [
+              'Tipe',
+              'Dropdown: Semua Tipe, Akun Header (level < 5), Akun Detail (level ≥ 5).',
+            ],
+            [
+              'Status',
+              'Dropdown: Semua Status, Aktif, Nonaktif.',
+            ],
           ],
         },
         {
           type: 'p',
-          text: 'Kolom tabel: Kode / Nama Akun, Tipe, Level, Status (Aktif / Nonaktif). Klik baris untuk memilih.',
+          text: 'Kolom tabel: Kode / Nama Akun (dengan ikon folder/file + expand), Tipe (tag Akun Header / Akun Detail), Level, Status (Aktif / Nonaktif + titik warna). Klik baris memilih akun. Kosong filter: “Tidak ada akun yang cocok dengan filter.” Saat load: “Memuat…”.',
         },
       ],
     },
     {
       id: 'coa-detail',
-      title: 'Detail Akun',
+      title: 'Detail Akun — field',
       blocks: [
         {
           type: 'p',
-          text: 'Judul: Detail Akun. Subteks menampilkan Path (rantai kode). Badge opsional: Terkunci, tipe akun, Terpakai, Amortisasi, Laba / Rugi Tahun Berjalan, Laba / Rugi Tahun Lalu.',
+          text: 'Judul: Detail Akun. Subteks Path: rantai kode induk→anak (atau “Pilih akun di daftar untuk melihat detail”). Kosong: “Belum ada akun dipilih.”',
+        },
+        {
+          type: 'p',
+          text: 'Badge opsional di atas form: Terkunci, Akun Header/Detail, Terpakai, Amortisasi, Laba / Rugi Tahun Berjalan, Laba / Rugi Tahun Lalu.',
         },
         {
           type: 'table',
-          headers: ['Field', 'Keterangan'],
+          headers: ['Field', 'Bisa diubah?', 'Keterangan'],
           rows: [
-            ['Kode Akun', 'Hanya tampilan.'],
-            ['Nama Akun', 'Wajib; maks. 128. Dikunci pada root.'],
-            ['Tipe Akun', 'Hanya tampilan (Akun Header / Akun Detail).'],
-            ['Parent Akun', 'Hanya tampilan; root = — (root).'],
-            ['Mata Uang', 'Hanya tampilan: IDR - Rupiah.'],
-            ['Level', 'Hanya tampilan.'],
+            ['Kode Akun', 'Tidak', 'Di-generate sistem saat tambah anak; tidak diedit.'],
+            ['Nama Akun', 'Ya (kecuali root)', 'Wajib. Maks. 128. Root: disabled.'],
+            ['Tipe Akun', 'Tidak', 'Akun Header atau Akun Detail menurut level.'],
+            ['Parent Akun', 'Tidak', '“kode — nama” induk, atau “— (root)”.'],
+            ['Mata Uang', 'Tidak', 'Selalu “IDR - Rupiah”.'],
+            ['Level', 'Tidak', '1–5.'],
             [
               'Status',
-              'Switch Aktif / Nonaktif. Root selalu aktif. Akun Terpakai tidak dapat dinonaktifkan.',
+              'Ya (syarat)',
+              'Switch Aktif / Nonaktif. Root selalu aktif. Jika Terpakai: switch dikunci + hint “Akun terpakai tidak dapat dinonaktifkan.”',
             ],
-            ['Keterangan', 'Teks bebas, maks. 255.'],
+            ['Keterangan', 'Ya', 'TextArea, maks. 255.'],
             [
               'Amortisasi (mewarisi ke semua anak)',
-              'Checkbox hanya di level 2–4 (bukan root terkunci / bukan leaf). Leaf menampilkan catatan jika mewarisi dari induk.',
+              'Ya di L2–L4',
+              'Checkbox hanya level 2–4. Leaf menampilkan catatan jika mewarisi flag dari induk (tidak diedit di leaf).',
             ],
             [
               'Laba / Rugi Tahun Berjalan',
-              'Checkbox hanya di leaf level 5, dan hanya jika flag ini belum dipegang akun lain (atau akun ini yang memegang). Saling meniadakan dengan Tahun Lalu.',
+              'Ya di leaf (eksklusif)',
+              'Hanya level 5. Muncul jika akun ini yang memegang flag, atau belum ada leaf lain yang memegang. Centang meniadakan Tahun Lalu.',
             ],
             [
               'Laba / Rugi Tahun Lalu',
-              'Sama seperti di atas untuk flag tahun lalu; saling meniadakan dengan Tahun Berjalan.',
+              'Ya di leaf (eksklusif)',
+              'Sama; centang meniadakan Tahun Berjalan. Hanya satu leaf global per flag.',
             ],
           ],
         },
+      ],
+    },
+    {
+      id: 'coa-aksi',
+      title: 'Detail Akun — aksi',
+      blocks: [
         {
           type: 'ul',
           items: [
-            'Simpan — menyimpan nama, keterangan, flag yang diizinkan, dan status.',
+            'Simpan — menyimpan nama, keterangan, amortisasi (jika boleh), flag laba/rugi (jika leaf), status (jika boleh).',
             'Batal — mengembalikan isian ke nilai akun terpilih tanpa reload server.',
-            'Hapus — dikonfirmasi “Hapus COA?”. Diblokir jika Terkunci atau Terpakai. Tidak dapat dibatalkan setelah sukses.',
+            'Hapus — konfirmasi “Hapus COA?” + nama akun; okText Hapus (danger). Diblokir jika Terkunci (“Root COA terkunci dan tidak dapat dihapus.”) atau Terpakai (“COA sudah pernah dipakai, tidak dapat dihapus”). Tidak dapat dibatalkan setelah sukses.',
           ],
         },
       ],
@@ -133,14 +168,18 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
         {
           type: 'ol',
           items: [
-            'Pilih induk Header aktif (bukan leaf level 5).',
-            'Tekan Tambah Akun — sistem mengusulkan kode anak.',
-            'Isi Nama akun (wajib), lalu Tambah.',
+            'Pilih induk Header aktif (bukan leaf, bukan nonaktif).',
+            'Tekan Tambah Akun — sistem meminta kode usulan anak.',
+            'Modal menampilkan Induk, Kode usulan (tidak diedit), Nama akun (wajib, maks. 128, placeholder “Masukkan nama akun anak”).',
+            'Tombol Tambah / Batal. Enter di field nama juga submit.',
           ],
         },
         {
-          type: 'p',
-          text: 'Peringatan jika belum pilih induk, induk leaf, atau induk nonaktif. Setelah sukses, pohon di-expand di induk dan akun baru dipilih.',
+          type: 'ul',
+          items: [
+            'Peringatan: “Pilih akun induk terlebih dahulu.” / “Leaf (level 5) tidak dapat memiliki anak.” / “Tidak dapat menambah anak di bawah COA yang nonaktif.” / “Nama akun wajib diisi.”',
+            'Setelah sukses: pohon di-expand di induk, akun baru dipilih otomatis.',
+          ],
         },
       ],
     },
@@ -150,11 +189,11 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Atur warna tampilan pohon Chart of Accounts per root dan level. Perubahan berlaku untuk semua pengguna setelah disimpan. Warna dipakai di Master COA serta Laporan Neraca dan Laporan Laba Rugi (layar; export PDF/Excel tetap monokrom).',
+          text: 'Teks halaman: Atur warna tampilan pohon Chart of Accounts per root dan level. Perubahan berlaku untuk semua pengguna setelah disimpan. Warna dipakai di Master COA serta Laporan Neraca dan Laporan Laba Rugi (layar; export PDF/Excel tetap monokrom).',
         },
         {
           type: 'table',
-          headers: ['Root', 'Kode'],
+          headers: ['Root (label)', 'Kode root'],
           rows: [
             ['ASET', '100000'],
             ['KEWAJIBAN', '200000'],
@@ -165,13 +204,13 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Kolom level: Level 1–4 dan Level 5 (Leaf). Setiap sel = ColorPicker hex (tanpa alpha).',
+          text: 'Kolom: Root | Level 1 | Level 2 | Level 3 | Level 4 | Level 5 (Leaf). Setiap sel = ColorPicker hex (tanpa alpha), menampilkan teks hex. Matriks 5 root × 5 level = 25 warna.',
         },
         {
           type: 'ul',
           items: [
-            'Simpan — menyimpan seluruh matriks root × level.',
-            'Reset default — konfirmasi “Kembalikan warna default?” lalu menyimpan default sistem untuk semua pengguna.',
+            'Simpan — menyimpan seluruh matriks.',
+            'Reset default — konfirmasi “Kembalikan warna default?” dengan isi: Semua warna root × level akan dikembalikan ke default sistem dan langsung disimpan untuk semua pengguna. okText: Ya, reset.',
           ],
         },
       ],
@@ -182,13 +221,14 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Pilih induk COA L2–L4 untuk Inventaris Berwujud dan Tidak Berwujud. Saat transaksi, pilihan Debet Pair 1 terbatas pada leaf di bawah induk yang sesuai. Mode amortisasi: Amor flat.',
+          text: 'Teks: Pilih induk COA L2–L4 untuk Inventaris Berwujud dan Tidak Berwujud. Saat transaksi, pilihan Debet Pair 1 terbatas pada leaf di bawah induk yang sesuai. Mode amortisasi: Amor flat.',
         },
         {
           type: 'ul',
           items: [
-            'Alert hijau jika keduanya lengkap; kuning jika belum — transaksi jenis yang belum diatur ditolak: COA Belum diatur.',
-            'Alert info: COA Berwujud dan Tidak Berwujud tidak boleh overlap (bukan induk/turunan satu sama lain, dan pohon leaf-nya tidak boleh beririsan).',
+            'Alert hijau: COA Inventaris lengkap — Berwujud dan Tidak Berwujud sudah diatur.',
+            'Alert kuning: COA Inventaris belum lengkap — isi induk per jenis. Transaksi jenis yang belum diatur akan ditolak: COA Belum diatur.',
+            'Alert info: COA Berwujud dan Tidak Berwujud tidak boleh overlap (bukan induk/turunan satu sama lain, dan pohon leaf-nya tidak boleh beririsan). Pesan server jika overlap: “COA Inventaris Berwujud dan Tidak Berwujud tidak boleh overlap.”',
           ],
         },
         {
@@ -197,17 +237,17 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
           rows: [
             [
               'COA Inventaris Berwujud (induk L2–L4)',
-              'Select searchable, boleh dikosongkan. Extra: simpan parsial diizinkan; transaksi Berwujud hanya aktif setelah induk ini terisi.',
+              'Select searchable induk L2–L4, format “kode — nama (Llevel)”. Placeholder: Pilih induk L2–L4. allowClear. Extra: Simpan parsial diizinkan; transaksi Berwujud hanya aktif setelah induk ini terisi.',
             ],
             [
               'COA Inventaris Tidak Berwujud (induk L2–L4)',
-              'Select searchable. Extra: anak leaf (turunan L5) dipilih saat transaksi Inventaris.',
+              'Sama. Extra: Anak leaf (turunan L5) dipilih saat transaksi Inventaris.',
             ],
           ],
         },
         {
           type: 'p',
-          text: 'Tombol Simpan menyimpan kedua field (boleh masih kosong sebagian).',
+          text: 'Tombol Simpan menyimpan kedua field. Status “lengkap” hanya jika keduanya terisi dan tidak overlap.',
         },
       ],
     },
@@ -217,12 +257,13 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Pilih induk COA L2–L4 untuk BDD. Saat transaksi, pilihan Debet Pair 1 terbatas pada leaf di bawah induk ini. Mode amortisasi: Amor flat.',
+          text: 'Teks: Pilih induk COA L2–L4 untuk BDD. Saat transaksi, pilihan Debet Pair 1 terbatas pada leaf di bawah induk ini. Mode amortisasi: Amor flat.',
         },
         {
           type: 'ul',
           items: [
-            'Alert hijau jika lengkap; kuning jika belum — transaksi BDD ditolak: COA Belum diatur.',
+            'Alert hijau: COA BDD lengkap — transaksi BDD memakai leaf di bawah induk yang dipilih.',
+            'Alert kuning: COA BDD belum diatur — transaksi BDD akan ditolak: COA Belum diatur.',
           ],
         },
         {
@@ -231,13 +272,13 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
           rows: [
             [
               'COA BDD (induk L2–L4)',
-              'Select searchable, boleh dikosongkan. Extra: anak leaf (turunan L5) dipilih saat transaksi BDD.',
+              'Select searchable induk L2–L4. Placeholder: Pilih induk L2–L4. allowClear. Extra: Anak leaf (turunan L5) dipilih saat transaksi BDD.',
             ],
           ],
         },
         {
           type: 'p',
-          text: 'Tombol Simpan menyimpan induk BDD.',
+          text: 'Tombol Simpan. Status lengkap = induk terisi.',
         },
       ],
     },
