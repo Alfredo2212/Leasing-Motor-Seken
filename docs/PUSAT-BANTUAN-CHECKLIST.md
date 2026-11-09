@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **25**
-- Todo: **25**
+- Draft / revisi: **29**
+- Todo: **21**
 
 ---
 
@@ -100,15 +100,15 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 23 | `draft` | Kredit | `/proses/kredit` | `KREDIT` | |
 | 24 | `draft` | Dropping | `/proses/dropping` | `DROPPING` | |
 | 25 | `draft` | Agunan | `/proses/agunan` | `AGUNAN` | |
-| 26 | `todo` | Jadwal Angsuran | `/proses/jadwal` | `JADWAL` | |
-| 27 | `todo` | Pelunasan Dipercepat | `/proses/pelunasan` | `TRANSAKSI_PELUNASAN_DIPERCEPAT` | |
-| 28 | `todo` | Manual Debet Angsuran | `/proses/manual-debet` | `MANUAL_DEBET_ANGSURAN` | |
+| 26 | `draft` | Jadwal Angsuran | `/proses/jadwal` | `JADWAL` | |
+| 27 | `draft` | Pelunasan Dipercepat | `/proses/pelunasan` | `TRANSAKSI_PELUNASAN_DIPERCEPAT` | |
+| 28 | `draft` | Manual Debet Angsuran | `/proses/manual-debet` | `MANUAL_DEBET_ANGSURAN` | |
 
 ### Otorisasi
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 29 | `todo` | Otorisasi Pending | `/otorisasi/pending` | `OTORISASI_PENDING` | |
+| 29 | `draft` | Otorisasi Pending | `/otorisasi/pending` | `OTORISASI_PENDING` | |
 | 30 | `todo` | Inbox Otorisasi | `/otorisasi/inbox` | `OTORISASI_INBOX` | |
 | 31 | `todo` | Outbox Otorisasi | `/otorisasi/outbox` | `OTORISASI_OUTBOX` | |
 
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#22–#25` draft Admin Kredit awal (menunggu review); `#1–#21` masih draft
+**Sekarang aktif:** `#26–#29` draft (menunggu review, mulai #26); `#1–#25` masih draft
 
 ---
 
@@ -183,3 +183,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 14–17 | Phase 4 draft Transaksi: transaksi-setoran, transaksi-penarikan, transaksi-pemindahbukuan, transaksi-pendapatan |
 | 2026-11-09 | 18–21 | Phase 5 draft Transaksi lanjutan: transaksi-biaya, transaksi-kas-kasanah, transaksi-ledger-lokal, transaksi-reversal |
 | 2026-11-09 | 22–25 | Phase 6 draft Admin Kredit awal: nasabah, kredit, dropping, agunan |
+| 2026-11-09 | 26–29 | Phase 7 draft: jadwal, pelunasan, manual-debet, otorisasi-pending |
