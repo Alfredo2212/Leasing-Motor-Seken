@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **45**
-- Todo: **5**
+- Draft / revisi: **49**
+- Todo: **1**
 
 ---
 
@@ -140,15 +140,15 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 46 | `todo` | Log Interface | `/audit/interface` | `AUDIT_LOG_INTERFACE` | |
-| 47 | `todo` | Log Database | `/audit/database` | `AUDIT_LOG_DATABASE` | |
-| 48 | `todo` | Log Backend | `/audit/backend` | `AUDIT_LOG_BACKEND` | |
+| 46 | `draft` | Log Interface | `/audit/interface` | `AUDIT_LOG_INTERFACE` | |
+| 47 | `draft` | Log Database | `/audit/database` | `AUDIT_LOG_DATABASE` | |
+| 48 | `draft` | Log Backend | `/audit/backend` | `AUDIT_LOG_BACKEND` | |
 
 ### Operasional harian
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 49 | `todo` | End of Day / Start of Day | `/eod` | `EOD` | Label UI berubah sesuai status hari |
+| 49 | `draft` | End of Day / Start of Day | `/eod` | `EOD` | Label UI berubah sesuai status hari |
 
 ---
 
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#42–#45` draft (menunggu review, mulai #42); `#1–#41` masih draft
+**Sekarang aktif:** `#46–#49` draft (menunggu review, mulai #46); `#1–#45` masih draft; `#50` todo (terakhir)
 
 ---
 
@@ -188,3 +188,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 34–37 | Phase 9 draft: bdd, laporan-jurnal, laporan-buku-besar, laporan-angsuran |
 | 2026-11-09 | 38–41 | Phase 10 draft: laporan-nominatif-kredit, laporan-nasabah, laporan-agunan, laporan-transaksi |
 | 2026-11-09 | 42–45 | Phase 11 draft: laporan-neraca, laporan-laba-rugi, laporan-inventaris, laporan-bdd |
+| 2026-11-09 | 46–49 | Phase 12 draft: log-interface, log-database, log-backend, eod; #50 ditunda |
