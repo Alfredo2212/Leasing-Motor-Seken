@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **13**
-- Todo: **37**
+- Draft / revisi: **17**
+- Todo: **33**
 
 ---
 
@@ -83,10 +83,10 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 14 | `todo` | Transaksi Setoran | `/transaksi/setoran` | `TRANSAKSI_SETORAN` | |
-| 15 | `todo` | Transaksi Penarikan | `/transaksi/penarikan` | `TRANSAKSI_PENARIKAN` | |
-| 16 | `todo` | Transaksi Pemindahbukuan | `/transaksi/pemindahbukuan` | `TRANSAKSI_PEMINDAHBUKUAN` | |
-| 17 | `todo` | Transaksi Pendapatan | `/transaksi/pendapatan` | `TRANSAKSI_PENDAPATAN` | |
+| 14 | `draft` | Transaksi Setoran | `/transaksi/setoran` | `TRANSAKSI_SETORAN` | |
+| 15 | `draft` | Transaksi Penarikan | `/transaksi/penarikan` | `TRANSAKSI_PENARIKAN` | |
+| 16 | `draft` | Transaksi Pemindahbukuan | `/transaksi/pemindahbukuan` | `TRANSAKSI_PEMINDAHBUKUAN` | |
+| 17 | `draft` | Transaksi Pendapatan | `/transaksi/pendapatan` | `TRANSAKSI_PENDAPATAN` | |
 | 18 | `todo` | Transaksi Biaya | `/transaksi/biaya` | `TRANSAKSI_BIAYA` | |
 | 19 | `todo` | Transaksi Kas Kasanah | `/transaksi/kas-kasanah` | `TRANSAKSI_KAS_KASANAH` | |
 | 20 | `todo` | Transaksi Ledger Lokal | `/transaksi/ledger-lokal` | `TRANSAKSI_LEDGER_LOKAL` | |
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#10–#13` draft Master (menunggu review)
+**Sekarang aktif:** `#14–#17` draft Transaksi (menunggu review); `#1–#13` masih draft
 
 ---
 
@@ -180,3 +180,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 2–5 | Phase 1 draft Setting: pengaturan-sistem, pengguna-akses, aktifkan-menu, hak-otorisasi; tanpa section “tidak mengatur…” |
 | 2026-11-09 | 6–9 | Phase 2 draft Setting: limit-transaksi, keamanan, penomoran, kolom-laporan |
 | 2026-11-09 | 10–13 | Phase 3 draft Master: master-operasional, master-pembukuan, master-transaksi, master-kredit |
+| 2026-11-09 | 14–17 | Phase 4 draft Transaksi: transaksi-setoran, transaksi-penarikan, transaksi-pemindahbukuan, transaksi-pendapatan |
