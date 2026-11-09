@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **49**
-- Todo: **1**
+- Draft / revisi: **50**
+- Todo: **0**
 
 ---
 
@@ -55,7 +55,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
 | 1 | `draft` | Dashboard | `/` | *(semua login)* | Ringkasan beranda, navigasi awal |
-| 50 | `todo` | Cara pakai Pusat Bantuan | `/bantuan` | *(selalu ada)* | Meta-guide; kerjakan terakhir |
+| 50 | `draft` | Cara pakai Pusat Bantuan | `/bantuan` | *(selalu ada)* | Meta-guide; kerjakan terakhir |
 
 ### Setting
 
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#46–#49` draft (menunggu review, mulai #46); `#1–#45` masih draft; `#50` todo (terakhir)
+**Sekarang aktif:** `#1–#50` semua draft (menunggu review); Todo 0 — tidak ada nomor berikutnya
 
 ---
 
@@ -189,3 +189,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 38–41 | Phase 10 draft: laporan-nominatif-kredit, laporan-nasabah, laporan-agunan, laporan-transaksi |
 | 2026-11-09 | 42–45 | Phase 11 draft: laporan-neraca, laporan-laba-rugi, laporan-inventaris, laporan-bdd |
 | 2026-11-09 | 46–49 | Phase 12 draft: log-interface, log-database, log-backend, eod; #50 ditunda |
+| 2026-11-09 | 50 | Phase 13 draft: cara-pakai-pusat-bantuan (meta-guide terakhir); Todo 0 |
