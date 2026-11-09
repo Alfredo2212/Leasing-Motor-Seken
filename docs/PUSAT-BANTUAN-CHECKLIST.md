@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **21**
-- Todo: **29**
+- Draft / revisi: **25**
+- Todo: **25**
 
 ---
 
@@ -96,10 +96,10 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 22 | `todo` | Nasabah | `/proses/nasabah` | `NASABAH` | |
-| 23 | `todo` | Kredit | `/proses/kredit` | `KREDIT` | |
-| 24 | `todo` | Dropping | `/proses/dropping` | `DROPPING` | |
-| 25 | `todo` | Agunan | `/proses/agunan` | `AGUNAN` | |
+| 22 | `draft` | Nasabah | `/proses/nasabah` | `NASABAH` | |
+| 23 | `draft` | Kredit | `/proses/kredit` | `KREDIT` | |
+| 24 | `draft` | Dropping | `/proses/dropping` | `DROPPING` | |
+| 25 | `draft` | Agunan | `/proses/agunan` | `AGUNAN` | |
 | 26 | `todo` | Jadwal Angsuran | `/proses/jadwal` | `JADWAL` | |
 | 27 | `todo` | Pelunasan Dipercepat | `/proses/pelunasan` | `TRANSAKSI_PELUNASAN_DIPERCEPAT` | |
 | 28 | `todo` | Manual Debet Angsuran | `/proses/manual-debet` | `MANUAL_DEBET_ANGSURAN` | |
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#18–#21` draft Transaksi lanjutan (menunggu review); `#1–#17` masih draft
+**Sekarang aktif:** `#22–#25` draft Admin Kredit awal (menunggu review); `#1–#21` masih draft
 
 ---
 
@@ -182,3 +182,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 10–13 | Phase 3 draft Master: master-operasional, master-pembukuan, master-transaksi, master-kredit |
 | 2026-11-09 | 14–17 | Phase 4 draft Transaksi: transaksi-setoran, transaksi-penarikan, transaksi-pemindahbukuan, transaksi-pendapatan |
 | 2026-11-09 | 18–21 | Phase 5 draft Transaksi lanjutan: transaksi-biaya, transaksi-kas-kasanah, transaksi-ledger-lokal, transaksi-reversal |
+| 2026-11-09 | 22–25 | Phase 6 draft Admin Kredit awal: nasabah, kredit, dropping, agunan |
