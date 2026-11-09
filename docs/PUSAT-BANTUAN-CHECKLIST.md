@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **5**
-- Todo: **45**
+- Draft / revisi: **9**
+- Todo: **41**
 
 ---
 
@@ -65,10 +65,10 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 3 | `draft` | Pengguna & Akses | `/setting/users` | `SETTING_USER` | User, role/akses dasar |
 | 4 | `draft` | Aktifkan Menu | `/setting/menu` | `SETTING_MENU` | Di sidebar muncul bersama grant user-setting |
 | 5 | `draft` | Hak Otorisasi | `/setting/hak` | `SETTING_HAK` | |
-| 6 | `todo` | Limit Transaksi | `/setting/limit` | `SETTING_LIMIT_USER` | |
-| 7 | `todo` | Keamanan | `/setting/keamanan` | *(UI via SETTING_USER)* | Idle session, dll. |
-| 8 | `todo` | Penomoran | `/setting/penomoran` | `SETTING_PENOMORAN` | |
-| 9 | `todo` | Kolom Laporan | `/setting/kolom-laporan` | `SETTING_KOLOM_LAPORAN` | |
+| 6 | `draft` | Limit Transaksi | `/setting/limit` | `SETTING_LIMIT_USER` | |
+| 7 | `draft` | Keamanan | `/setting/keamanan` | *(UI via SETTING_USER)* | Idle session, dll. |
+| 8 | `draft` | Penomoran | `/setting/penomoran` | `SETTING_PENOMORAN` | |
+| 9 | `draft` | Kolom Laporan | `/setting/kolom-laporan` | `SETTING_KOLOM_LAPORAN` | |
 
 ### Master
 
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#2–#5` draft Setting (menunggu review)
+**Sekarang aktif:** `#6–#9` draft Setting (menunggu review)
 
 ---
 
@@ -178,3 +178,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | — | Checklist dibuat; mulai dari #1 Dashboard setelah bahas format guide |
 | 2026-11-09 | 1 | Skeleton Pusat Bantuan + draft guide Dashboard untuk smoke test UI |
 | 2026-11-09 | 2–5 | Phase 1 draft Setting: pengaturan-sistem, pengguna-akses, aktifkan-menu, hak-otorisasi; tanpa section “tidak mengatur…” |
+| 2026-11-09 | 6–9 | Phase 2 draft Setting: limit-transaksi, keamanan, penomoran, kolom-laporan |

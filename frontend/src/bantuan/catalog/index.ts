@@ -2,8 +2,12 @@ import type { HelpGuide } from '../types'
 import { AKTIFKAN_MENU_GUIDE } from './aktifkan-menu'
 import { DASHBOARD_GUIDE } from './dashboard'
 import { HAK_OTORISASI_GUIDE } from './hak-otorisasi'
+import { KEAMANAN_GUIDE } from './keamanan'
+import { KOLOM_LAPORAN_GUIDE } from './kolom-laporan'
+import { LIMIT_TRANSAKSI_GUIDE } from './limit-transaksi'
 import { PENGATURAN_SISTEM_GUIDE } from './pengaturan-sistem'
 import { PENGGUNA_AKSES_GUIDE } from './pengguna-akses'
+import { PENOMORAN_GUIDE } from './penomoran'
 
 /** Full help catalog. Only published guides live here; grow one-by-one with the checklist. */
 export const HELP_CATALOG: HelpGuide[] = [
@@ -12,6 +16,10 @@ export const HELP_CATALOG: HelpGuide[] = [
   PENGGUNA_AKSES_GUIDE,
   AKTIFKAN_MENU_GUIDE,
   HAK_OTORISASI_GUIDE,
+  LIMIT_TRANSAKSI_GUIDE,
+  KEAMANAN_GUIDE,
+  PENOMORAN_GUIDE,
+  KOLOM_LAPORAN_GUIDE,
 ].sort((a, b) => a.order - b.order)
 
 export function getHelpGuide(id: string): HelpGuide | undefined {
