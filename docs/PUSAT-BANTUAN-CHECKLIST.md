@@ -1,0 +1,178 @@
+# Pusat Bantuan — Checklist Dokumentasi
+
+Tracking draft panduan Resource Center. Satu baris = satu guide (satu halaman menu UI).
+
+## Cara kerja
+
+1. Kerjakan **satu nomor** per sesi (urutan dari atas).
+2. Draft isi dari kode (boleh singkat, harus mudah dibaca).
+3. Review bersama → revisi jika perlu.
+4. Ubah status jadi **`finish`** hanya setelah disetujui.
+5. Lanjut nomor berikutnya. Jangan skip.
+
+### Status
+
+| Status | Arti |
+|--------|------|
+| `todo` | Belum dikerjakan |
+| `draft` | Draft sudah dibuat, menunggu review |
+| `revisi` | Perlu diperbaiki setelah kritik |
+| `finish` | Disetujui, selesai |
+
+### Aturan konten (disepakati)
+
+- Bahasa: **100% Indonesia** (UI + isi panduan).
+- Satu guide = satu halaman menu; di dalamnya section per tab / input / pengaturan (pola A).
+- Tanpa gambar; teks saja.
+- Jangan mengarang fitur/route/aturan yang tidak ada di kode → tandai `needs-review` di dalam guide bila ragu.
+- Export PDF: **per guide** saja.
+- Letterhead PDF: nama perusahaan dari branding; fallback global **`Xentrix`**; bila kosong khusus konteks bantuan boleh **`Xentrix - Pusat Bantuan`**.
+- Menu **Bantuan** selalu terlihat untuk user login (tidak tergantung grant menu).
+- Isi katalog yang tampil ke user: **hanya modul yang menunya dia punya** (plus Dashboard & Bantuan).
+- Resource Center butuh login.
+- Tidak ada walkthrough / onboarding paksa / chatbot.
+
+### File isi guide (nanti)
+
+Setelah skeleton Resource Center ada, isi panduan hidup di katalog kode (mis. `frontend/src/bantuan/catalog/`).  
+Checklist ini tetap sumber kebenaran progress **50 steps**.
+
+---
+
+## Progress
+
+- Total: **50**
+- Finish: **0**
+- Draft / revisi: **0**
+- Todo: **50**
+
+---
+
+## Checklist (urutan UI)
+
+### Umum
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 1 | `todo` | Dashboard | `/` | *(semua login)* | Ringkasan beranda, navigasi awal |
+| 50 | `todo` | Cara pakai Pusat Bantuan | `/bantuan` | *(selalu ada)* | Meta-guide; kerjakan terakhir |
+
+### Setting
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 2 | `todo` | Pengaturan Sistem | `/setting/sistem` | `SETTING_SISTEM` | Branding, identitas, kop surat, dll. |
+| 3 | `todo` | Pengguna & Akses | `/setting/users` | `SETTING_USER` | User, role/akses dasar |
+| 4 | `todo` | Aktifkan Menu | `/setting/menu` | `SETTING_MENU` | Di sidebar muncul bersama grant user-setting |
+| 5 | `todo` | Hak Otorisasi | `/setting/hak` | `SETTING_HAK` | |
+| 6 | `todo` | Limit Transaksi | `/setting/limit` | `SETTING_LIMIT_USER` | |
+| 7 | `todo` | Keamanan | `/setting/keamanan` | *(UI via SETTING_USER)* | Idle session, dll. |
+| 8 | `todo` | Penomoran | `/setting/penomoran` | `SETTING_PENOMORAN` | |
+| 9 | `todo` | Kolom Laporan | `/setting/kolom-laporan` | `SETTING_KOLOM_LAPORAN` | |
+
+### Master
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 10 | `todo` | Master Operasional | `/master/operasional` | `MASTER_OPERASIONAL` | Incl. Hari Libur + setiap pengaturan di dalamnya |
+| 11 | `todo` | Master Pembukuan | `/master/pembukuan` | `MASTER_PEMBUKUAN` | COA, warna COA, inventaris master, BDD master, dll. |
+| 12 | `todo` | Master Transaksi | `/master/transaksi` | `MASTER_TRANSAKSI` | Titipan, kas, non-tunai, mapping, dll. |
+| 13 | `todo` | Master Kredit | `/master/kredit` | `MASTER_KREDIT` | Produk, parameter kredit, dll. |
+
+### Transaksi
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 14 | `todo` | Transaksi Setoran | `/transaksi/setoran` | `TRANSAKSI_SETORAN` | |
+| 15 | `todo` | Transaksi Penarikan | `/transaksi/penarikan` | `TRANSAKSI_PENARIKAN` | |
+| 16 | `todo` | Transaksi Pemindahbukuan | `/transaksi/pemindahbukuan` | `TRANSAKSI_PEMINDAHBUKUAN` | |
+| 17 | `todo` | Transaksi Pendapatan | `/transaksi/pendapatan` | `TRANSAKSI_PENDAPATAN` | |
+| 18 | `todo` | Transaksi Biaya | `/transaksi/biaya` | `TRANSAKSI_BIAYA` | |
+| 19 | `todo` | Transaksi Kas Kasanah | `/transaksi/kas-kasanah` | `TRANSAKSI_KAS_KASANAH` | |
+| 20 | `todo` | Transaksi Ledger Lokal | `/transaksi/ledger-lokal` | `TRANSAKSI_LEDGER_LOKAL` | |
+| 21 | `todo` | Reversal Transaksi | `/transaksi/reversal` | `TRANSAKSI_REVERSAL` | |
+
+### Admin Kredit
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 22 | `todo` | Nasabah | `/proses/nasabah` | `NASABAH` | |
+| 23 | `todo` | Kredit | `/proses/kredit` | `KREDIT` | |
+| 24 | `todo` | Dropping | `/proses/dropping` | `DROPPING` | |
+| 25 | `todo` | Agunan | `/proses/agunan` | `AGUNAN` | |
+| 26 | `todo` | Jadwal Angsuran | `/proses/jadwal` | `JADWAL` | |
+| 27 | `todo` | Pelunasan Dipercepat | `/proses/pelunasan` | `TRANSAKSI_PELUNASAN_DIPERCEPAT` | |
+| 28 | `todo` | Manual Debet Angsuran | `/proses/manual-debet` | `MANUAL_DEBET_ANGSURAN` | |
+
+### Otorisasi
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 29 | `todo` | Otorisasi Pending | `/otorisasi/pending` | `OTORISASI_PENDING` | |
+| 30 | `todo` | Inbox Otorisasi | `/otorisasi/inbox` | `OTORISASI_INBOX` | |
+| 31 | `todo` | Outbox Otorisasi | `/otorisasi/outbox` | `OTORISASI_OUTBOX` | |
+
+### Pembukuan
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 32 | `todo` | Rincian ABA | `/pembukuan/rincian-aba` | `PEMBUKUAN_RINCIAN_ABA` | |
+| 33 | `todo` | Inventaris | `/pembukuan/inventaris` | `PEMBUKUAN_INVENTARIS` | |
+| 34 | `todo` | BDD | `/pembukuan/bdd` | `PEMBUKUAN_BDD` | |
+
+### Pelaporan
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 35 | `todo` | Laporan Jurnal | `/pelaporan/jurnal` | `LAPORAN_JURNAL` | |
+| 36 | `todo` | Laporan Buku Besar | `/pelaporan/buku-besar` | `LAPORAN_BUKU_BESAR` | |
+| 37 | `todo` | Laporan Angsuran | `/pelaporan/angsuran` | `LAPORAN_ANGSURAN` | |
+| 38 | `todo` | Laporan Nominatif Kredit | `/pelaporan/nominatif-kredit` | `LAPORAN_NOMINATIF_KREDIT` | |
+| 39 | `todo` | Laporan Nasabah | `/pelaporan/nasabah` | `LAPORAN_NASABAH` | |
+| 40 | `todo` | Laporan Agunan | `/pelaporan/agunan` | `LAPORAN_AGUNAN` | |
+| 41 | `todo` | Laporan Transaksi | `/pelaporan/transaksi` | `LAPORAN_TRANSAKSI` | |
+| 42 | `todo` | Laporan Neraca | `/pelaporan/neraca` | `LAPORAN_NERACA` | |
+| 43 | `todo` | Laporan Laba Rugi | `/pelaporan/laba-rugi` | `LAPORAN_LABA_RUGI` | |
+| 44 | `todo` | Laporan Inventaris | `/pelaporan/inventaris` | `LAPORAN_INVENTARIS` | |
+| 45 | `todo` | Laporan BDD | `/pelaporan/bdd` | `LAPORAN_BDD` | |
+
+### Audit
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 46 | `todo` | Log Interface | `/audit/interface` | `AUDIT_LOG_INTERFACE` | |
+| 47 | `todo` | Log Database | `/audit/database` | `AUDIT_LOG_DATABASE` | |
+| 48 | `todo` | Log Backend | `/audit/backend` | `AUDIT_LOG_BACKEND` | |
+
+### Operasional harian
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 49 | `todo` | End of Day / Start of Day | `/eod` | `EOD` | Label UI berubah sesuai status hari |
+
+---
+
+## Urutan pengerjaan (ringkas)
+
+```
+1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9
+→ 10 → 11 → 12 → 13
+→ 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21
+→ 22 → 23 → 24 → 25 → 26 → 27 → 28
+→ 29 → 30 → 31
+→ 32 → 33 → 34
+→ 35 → 36 → 37 → 38 → 39 → 40 → 41 → 42 → 43 → 44 → 45
+→ 46 → 47 → 48
+→ 49
+→ 50
+```
+
+**Sekarang aktif:** `#1 Dashboard`
+
+---
+
+## Log review (isi saat ada keputusan)
+
+| Tanggal | # | Keputusan |
+|---------|---|-----------|
+| 2026-11-09 | — | Checklist dibuat; mulai dari #1 Dashboard setelah bahas format guide |
