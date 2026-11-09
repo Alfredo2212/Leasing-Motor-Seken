@@ -1,6 +1,7 @@
 import type { HelpGuide } from '../types'
 import { AGUNAN_GUIDE } from './agunan'
 import { AKTIFKAN_MENU_GUIDE } from './aktifkan-menu'
+import { BDD_GUIDE } from './bdd'
 import { DASHBOARD_GUIDE } from './dashboard'
 import { DROPPING_GUIDE } from './dropping'
 import { HAK_OTORISASI_GUIDE } from './hak-otorisasi'
@@ -10,6 +11,9 @@ import { KOLOM_LAPORAN_GUIDE } from './kolom-laporan'
 import { KREDIT_GUIDE } from './kredit'
 import { LIMIT_TRANSAKSI_GUIDE } from './limit-transaksi'
 import { JADWAL_GUIDE } from './jadwal'
+import { LAPORAN_ANGSURAN_GUIDE } from './laporan-angsuran'
+import { LAPORAN_BUKU_BESAR_GUIDE } from './laporan-buku-besar'
+import { LAPORAN_JURNAL_GUIDE } from './laporan-jurnal'
 import { MANUAL_DEBET_GUIDE } from './manual-debet'
 import { MASTER_KREDIT_GUIDE } from './master-kredit'
 import { MASTER_OPERASIONAL_GUIDE } from './master-operasional'
@@ -68,6 +72,10 @@ export const HELP_CATALOG: HelpGuide[] = [
   OTORISASI_OUTBOX_GUIDE,
   RINCIAN_ABA_GUIDE,
   INVENTARIS_GUIDE,
+  BDD_GUIDE,
+  LAPORAN_JURNAL_GUIDE,
+  LAPORAN_BUKU_BESAR_GUIDE,
+  LAPORAN_ANGSURAN_GUIDE,
 ].sort((a, b) => a.order - b.order)
 
 export function getHelpGuide(id: string): HelpGuide | undefined {

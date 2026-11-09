@@ -43,8 +43,8 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 - Total: **50**
 - Finish: **0**
-- Draft / revisi: **33**
-- Todo: **17**
+- Draft / revisi: **37**
+- Todo: **13**
 
 ---
 
@@ -118,15 +118,15 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 |---|--------|-------|-------|-----------|---------|
 | 32 | `draft` | Rincian ABA | `/pembukuan/rincian-aba` | `PEMBUKUAN_RINCIAN_ABA` | |
 | 33 | `draft` | Inventaris | `/pembukuan/inventaris` | `PEMBUKUAN_INVENTARIS` | |
-| 34 | `todo` | BDD | `/pembukuan/bdd` | `PEMBUKUAN_BDD` | |
+| 34 | `draft` | BDD | `/pembukuan/bdd` | `PEMBUKUAN_BDD` | |
 
 ### Pelaporan
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 35 | `todo` | Laporan Jurnal | `/pelaporan/jurnal` | `LAPORAN_JURNAL` | |
-| 36 | `todo` | Laporan Buku Besar | `/pelaporan/buku-besar` | `LAPORAN_BUKU_BESAR` | |
-| 37 | `todo` | Laporan Angsuran | `/pelaporan/angsuran` | `LAPORAN_ANGSURAN` | |
+| 35 | `draft` | Laporan Jurnal | `/pelaporan/jurnal` | `LAPORAN_JURNAL` | |
+| 36 | `draft` | Laporan Buku Besar | `/pelaporan/buku-besar` | `LAPORAN_BUKU_BESAR` | |
+| 37 | `draft` | Laporan Angsuran | `/pelaporan/angsuran` | `LAPORAN_ANGSURAN` | |
 | 38 | `todo` | Laporan Nominatif Kredit | `/pelaporan/nominatif-kredit` | `LAPORAN_NOMINATIF_KREDIT` | |
 | 39 | `todo` | Laporan Nasabah | `/pelaporan/nasabah` | `LAPORAN_NASABAH` | |
 | 40 | `todo` | Laporan Agunan | `/pelaporan/agunan` | `LAPORAN_AGUNAN` | |
@@ -167,7 +167,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 50
 ```
 
-**Sekarang aktif:** `#30–#33` draft (menunggu review, mulai #30); `#1–#29` masih draft
+**Sekarang aktif:** `#34–#37` draft (menunggu review, mulai #34); `#1–#33` masih draft
 
 ---
 
@@ -185,3 +185,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 22–25 | Phase 6 draft Admin Kredit awal: nasabah, kredit, dropping, agunan |
 | 2026-11-09 | 26–29 | Phase 7 draft: jadwal, pelunasan, manual-debet, otorisasi-pending |
 | 2026-11-09 | 30–33 | Phase 8 draft: otorisasi-inbox, otorisasi-outbox, rincian-aba, inventaris |
+| 2026-11-09 | 34–37 | Phase 9 draft: bdd, laporan-jurnal, laporan-buku-besar, laporan-angsuran |
