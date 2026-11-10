@@ -1,4 +1,21 @@
 ﻿#Requires -Version 5.1
+param(
+  [switch]$Daily,
+  [string]$InstallerDesktop,
+  [string]$InstallerUser
+)
+
+if ([string]::IsNullOrWhiteSpace($InstallerDesktop)) {
+  $InstallerDesktop = [Environment]::GetFolderPath("Desktop")
+} else {
+  $InstallerDesktop = $InstallerDesktop.Trim()
+}
+if ([string]::IsNullOrWhiteSpace($InstallerUser)) {
+  $InstallerUser = [string]$env:USERNAME
+} else {
+  $InstallerUser = $InstallerUser.Trim()
+}
+
 $ErrorActionPreference = "Continue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -31,8 +48,9 @@ function Test-Admin {
 function Request-Admin {
   if (Test-Admin) { return }
   Write-Info "Meminta izin Administrator..."
-  $bat = Join-Path $Root "Xentrix.bat"
-  Start-Process -FilePath $bat -Verb RunAs
+  $bat = Join-Path $Root "Xentrix-init.bat"
+  $argLine = '"' + $InstallerDesktop + '" "' + $InstallerUser + '"'
+  Start-Process -FilePath $bat -Verb RunAs -ArgumentList $argLine
   exit 0
 }
 
@@ -45,11 +63,11 @@ function Test-RebootPending {
 }
 
 function Request-Reboot($alasan) {
-  $bat = Join-Path $Root "Xentrix.bat"
+  $bat = Join-Path $Root "Xentrix-init.bat"
   New-Item -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce" -Force | Out-Null
   Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce" -Name "XentrixStartServer" -Value "`"$bat`""
   Write-Warn $alasan
-  Write-Warn "Windows akan restart dalam 20 detik. Setelah login, klik Xentrix.bat lagi jika tidak terbuka sendiri."
+  Write-Warn "Windows akan restart dalam 20 detik. Setelah login, klik Xentrix-init.bat lagi jika tidak terbuka sendiri."
   shutdown.exe /r /t 20 /c "Xentrix: restart agar WSL dan Docker siap."
   Read-Host "Tekan Enter untuk menutup jendela ini"
   exit 0
@@ -150,31 +168,20 @@ function Install-WslEngine {
     return
   }
 
-  Write-Info "Mencoba wsl --install (tanpa Ubuntu)..."
-  Invoke-WslSafe @("--install", "--no-distribution", "--web-download")
-  if (-not (Test-ModernWsl)) {
-    Invoke-WslSafe @("--install", "--no-distribution")
+  $msi = Find-File $InstallerDir @($WslMsiName, "wsl*.x64.msi", "wsl*.msi")
+  if (-not $msi) {
+    $msi = Join-Path $InstallerDir $WslMsiName
+    if (-not (Get-RemoteFile $WslUrl $msi)) {
+      throw "WSL belum terpasang. Taruh $WslMsiName di folder installers, lalu klik Xentrix-init.bat lagi."
+    }
   }
-  if (-not (Test-ModernWsl)) {
-    Invoke-WslSafe @("--update", "--web-download")
+  Write-Info "Memasang $msi ..."
+  $p = Start-Process -FilePath "msiexec.exe" -Wait -PassThru -ArgumentList @("/i", "`"$msi`"", "/qn", "/norestart")
+  if ($p.ExitCode -notin 0, 1641, 3010) {
+    throw "Pemasang WSL gagal (kode $($p.ExitCode))."
   }
-
-  if (-not (Test-ModernWsl)) {
-    $msi = Find-File $InstallerDir @($WslMsiName, "wsl*.x64.msi", "wsl*.msi")
-    if (-not $msi) {
-      $msi = Join-Path $InstallerDir $WslMsiName
-      if (-not (Get-RemoteFile $WslUrl $msi)) {
-        throw "WSL belum terpasang. Taruh $WslMsiName di folder installers, lalu klik Xentrix.bat lagi."
-      }
-    }
-    Write-Info "Memasang $msi ..."
-    $p = Start-Process -FilePath "msiexec.exe" -Wait -PassThru -ArgumentList @("/i", "`"$msi`"", "/qn", "/norestart")
-    if ($p.ExitCode -notin 0, 1641, 3010) {
-      throw "Pemasang WSL gagal (kode $($p.ExitCode))."
-    }
-    if ($p.ExitCode -in 1641, 3010 -or (Test-RebootPending)) {
-      Request-Reboot "WSL sudah dipasang. Restart diperlukan sekali lagi."
-    }
+  if ($p.ExitCode -in 1641, 3010 -or (Test-RebootPending)) {
+    Request-Reboot "WSL sudah dipasang. Restart diperlukan sekali lagi."
   }
 
   Invoke-WslSafe @("--set-default-version", "2")
@@ -182,7 +189,7 @@ function Install-WslEngine {
     if (Test-RebootPending) {
       Request-Reboot "WSL terpasang tapi belum aktif. Restart diperlukan."
     }
-    Write-Warn "WSL belum menjawab --version. Lanjut memasang Docker. Kalau Docker gagal, restart PC lalu klik Xentrix.bat lagi."
+    Write-Warn "WSL belum menjawab --version. Lanjut memasang Docker. Kalau Docker gagal, restart PC lalu klik Xentrix-init.bat lagi."
   }
 }
 
@@ -195,12 +202,15 @@ function Get-DockerDesktopExe {
 }
 
 function Get-DockerCli {
+  $known = @(
+    "$env:ProgramFiles\Docker\Docker\resources\bin\docker.exe",
+    "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe",
+    "$env:LOCALAPPDATA\Programs\Docker\Docker\resources\bin\docker.exe"
+  ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+  if ($known) { return $known }
   $fromPath = Get-Command docker.exe -ErrorAction SilentlyContinue
   if ($fromPath) { return $fromPath.Source }
-  @(
-    "$env:ProgramFiles\Docker\Docker\resources\bin\docker.exe",
-    "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe"
-  ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+  return $null
 }
 
 function Refresh-Path {
@@ -218,7 +228,7 @@ function Install-DockerEngine {
   if (-not $setup) {
     $setup = Join-Path $InstallerDir $DockerExeName
     if (-not (Get-RemoteFile $DockerUrl $setup)) {
-      throw "Docker Desktop belum terpasang. Taruh '$DockerExeName' di folder installers, lalu klik Xentrix.bat lagi."
+      throw "Docker Desktop belum terpasang. Taruh '$DockerExeName' di folder installers, lalu klik Xentrix-init.bat lagi."
     }
   }
 
@@ -232,14 +242,14 @@ function Install-DockerEngine {
     throw "Pemasang Docker Desktop gagal (kode $($p.ExitCode))."
   }
 
-  try { net localgroup docker-users $env:USERNAME /add | Out-Null } catch {}
+  Add-InstallerToDockerUsers
   Refresh-Path
 
   if (-not (Get-DockerDesktopExe)) {
     if (Test-RebootPending -or $p.ExitCode -eq 3010) {
       Request-Reboot "Docker Desktop sudah dipasang. Restart diperlukan."
     }
-    throw "Docker Desktop terpasang tapi aplikasinya belum ketemu. Restart PC, lalu klik Xentrix.bat lagi."
+    throw "Docker Desktop terpasang tapi aplikasinya belum ketemu. Restart PC, lalu klik Xentrix-init.bat lagi."
   }
 }
 
@@ -274,7 +284,7 @@ function Wait-DockerReady {
     Write-Info "Menunggu Docker Running ($i/60)..."
     Start-Sleep -Seconds 5
   }
-  throw "Docker Desktop belum Running setelah 5 menit. Buka Docker Desktop sampai status Running, lalu klik Xentrix.bat lagi."
+  throw "Docker Desktop belum Running setelah 5 menit. Buka Docker Desktop sampai status Running, lalu klik Xentrix-init.bat lagi."
 }
 
 function Get-WindowsMachineGuid {
@@ -378,11 +388,202 @@ function Start-App($dockerCli, $port) {
   return $url
 }
 
-try {
-  Request-Admin
+function Get-EnvValue($key) {
+  $envFile = Join-Path $Root ".env"
+  if (-not (Test-Path $envFile)) { return "" }
+  foreach ($line in (Get-Content -Path $envFile -ErrorAction SilentlyContinue)) {
+    if ($line -match ("^" + [regex]::Escape($key) + "=(.*)$")) {
+      return ([string]$Matches[1]).Trim()
+    }
+  }
+  return ""
+}
 
+function Get-PackageVersion {
+  $versionFile = Join-Path $Root "VERSION"
+  if (-not (Test-Path $versionFile)) { return "" }
+  return (Get-Content $versionFile -Raw).Trim()
+}
+
+function Test-InstalledVersionCurrent {
+  $packageVersion = Get-PackageVersion
+  if ([string]::IsNullOrWhiteSpace($packageVersion)) { return $false }
+  return ((Get-EnvValue "MOTOKREDIT_INSTALLED_VERSION") -eq $packageVersion)
+}
+
+function Add-InstallerToDockerUsers {
+  if ([string]::IsNullOrWhiteSpace($InstallerUser)) { return }
+  & net.exe localgroup docker-users $InstallerUser /add 2>&1 | Out-Null
+}
+
+function Assert-SupportedWindows {
+  $need = "Perlu Windows 10 22H2 64-bit (Pro, Enterprise, atau Education) atau Windows 11."
   if (-not [Environment]::Is64BitOperatingSystem) {
-    throw "Windows 32-bit tidak bisa menjalankan Docker Desktop."
+    throw "Sistem ini tidak didukung. $need"
+  }
+  $build = 0
+  $product = ""
+  $edition = ""
+  try {
+    $cv = Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+    [void][int]::TryParse([string]$cv.CurrentBuildNumber, [ref]$build)
+    $product = [string]$cv.ProductName
+    $edition = [string]$cv.EditionID
+  } catch {
+    $build = 0
+  }
+  if ($build -lt 19045) {
+    throw "Sistem ini tidak didukung. $need"
+  }
+  $isWin10Home = ($build -lt 22000) -and (
+    ($product -match "Home") -or ($edition -match "^(Core|CoreSingleLanguage|CoreCountrySpecific)$")
+  )
+  if ($isWin10Home) {
+    Write-Warn "Windows 10 Home terdeteksi. Yang disarankan: Windows 10 22H2 64-bit (Pro, Enterprise, atau Education) atau Windows 11."
+  }
+}
+
+function Write-AsciiFile($path, $text) {
+  $enc = New-Object System.Text.ASCIIEncoding
+  [System.IO.File]::WriteAllText($path, $text, $enc)
+}
+
+function Write-DesktopLauncher {
+  $desktopBat = Join-Path $InstallerDesktop "Xentrix.bat"
+  $fallback = Join-Path $Root "Jalankan-Xentrix.bat"
+  $lines = @(
+    "@echo off",
+    ("cd /d `"{0}`"" -f $Root),
+    ("powershell -NoProfile -ExecutionPolicy Bypass -File `"{0}\scripts\Start-Server.ps1`" -Daily" -f $Root),
+    "if errorlevel 1 pause"
+  )
+  $text = ($lines -join "`r`n") + "`r`n"
+  $desktopOk = $false
+  try {
+    if ([string]::IsNullOrWhiteSpace($InstallerDesktop)) {
+      throw "Folder Desktop kosong."
+    }
+    Write-AsciiFile $desktopBat $text
+    $desktopOk = $true
+  } catch {
+    Write-Warn "Gagal menulis Xentrix.bat di Desktop ($desktopBat)."
+    Write-Warn "Salinan peluncur akan ditulis di folder aplikasi."
+  }
+  try {
+    Write-AsciiFile $fallback $text
+  } catch {
+    Write-Warn "Gagal menulis Jalankan-Xentrix.bat di $Root."
+  }
+  if ($desktopOk) {
+    Write-Info "Peluncur harian: $desktopBat"
+  }
+  Write-Info "Peluncur cadangan: $fallback"
+  return $desktopOk
+}
+
+function Test-DockerAccessDenied($cli) {
+  $out = & $cli info 2>&1 | Out-String
+  if ($LASTEXITCODE -eq 0) { return $false }
+  return ($out -match "(?i)access is denied|akses ditolak|permission denied")
+}
+
+function Test-HttpUp($url) {
+  try {
+    $req = [System.Net.HttpWebRequest]::Create($url)
+    $req.Method = "GET"
+    $req.Timeout = 1500
+    $req.AllowAutoRedirect = $true
+    $resp = $req.GetResponse()
+    try { $resp.Close() } catch {}
+    return $true
+  } catch [System.Net.WebException] {
+    $resp = $_.Exception.Response
+    if ($resp) {
+      try { $resp.Close() } catch {}
+      return $true
+    }
+    return $false
+  } catch {
+    return $false
+  }
+}
+
+function Start-Daily {
+  Write-Host ""
+  Write-Host "Xentrix" -ForegroundColor Green
+  $compose = Join-Path $Root "docker-compose.yml"
+  $envFile = Join-Path $Root ".env"
+  if (-not (Test-Path $compose) -or -not (Test-Path $envFile)) {
+    throw "Berkas pemasangan belum lengkap. Jalankan Xentrix-init.bat di C:\Xentrix."
+  }
+
+  Refresh-Path
+  $probe = Get-DockerCli
+  if (-not $probe -or (Test-DockerAccessDenied $probe)) {
+    throw "Docker belum bisa dipakai oleh akun ini. Keluar lalu masuk Windows sekali, lalu klik Xentrix.bat di Desktop."
+  }
+
+  try {
+    $dockerCli = Wait-DockerReady
+  } catch {
+    $again = Get-DockerCli
+    if ($again -and (Test-DockerAccessDenied $again)) {
+      throw "Docker belum bisa dipakai oleh akun ini. Keluar lalu masuk Windows sekali, lalu klik Xentrix.bat di Desktop."
+    }
+    throw
+  }
+  Set-Location $Root
+  & $dockerCli compose up -d
+  if ($LASTEXITCODE -ne 0) {
+    throw "Gagal menyalakan Xentrix. Jalankan Xentrix-init.bat di C:\Xentrix."
+  }
+
+  $portText = Get-EnvValue "MOTOKREDIT_HTTP_PORT"
+  $port = 80
+  if ($portText -match "^\d+$") { $port = [int]$portText }
+  if ($port -le 0) { $port = 80 }
+  $url = if ($port -eq 80) { "http://localhost/" } else { "http://localhost:$port/" }
+
+  Write-Info "Menunggu halaman Xentrix..."
+  $ready = $false
+  $deadline = (Get-Date).AddMinutes(2)
+  while ((Get-Date) -lt $deadline) {
+    if (Test-HttpUp $url) { $ready = $true; break }
+    Start-Sleep -Seconds 2
+  }
+  if (-not $ready) {
+    Write-Warn "Halaman belum menjawab dalam 2 menit. Browser tetap dibuka."
+  }
+  Start-Process $url
+  Write-Host ""
+  Write-Host "Xentrix berjalan." -ForegroundColor Green
+  Write-Host "Di PC ini: $url"
+  Write-Host ""
+  Read-Host "Tekan Enter untuk menutup"
+}
+
+try {
+  if ($Daily) {
+    Start-Daily
+    exit 0
+  }
+
+  Request-Admin
+  Assert-SupportedWindows
+
+  if ((Get-DockerDesktopExe) -and (Test-InstalledVersionCurrent)) {
+    $desktopBat = Join-Path $InstallerDesktop "Xentrix.bat"
+    if (Test-Path -LiteralPath $desktopBat) {
+      Start-Daily
+      exit 0
+    }
+    Write-DesktopLauncher | Out-Null
+    Write-Host ""
+    Write-Info "Xentrix sudah terpasang. Klik Xentrix.bat di Desktop untuk menyalakan."
+    Write-Info "Kalau file itu tidak ada di Desktop, klik Jalankan-Xentrix.bat di folder aplikasi."
+    Write-Info "Jendela ini tidak menyalakan server."
+    Read-Host "Tekan Enter untuk menutup"
+    exit 0
   }
 
   Write-Host ""
@@ -399,7 +600,7 @@ try {
   $cs = Get-CimInstance Win32_ComputerSystem
   $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
   if (-not $cs.HypervisorPresent -and $cpu -and $cpu.VirtualizationFirmwareEnabled -eq $false) {
-    throw "Virtualisasi BIOS belum nyala (Intel VT-x / AMD-V). Nyalakan di BIOS, simpan, lalu klik Xentrix.bat lagi."
+    throw "Virtualisasi BIOS belum nyala (Intel VT-x / AMD-V). Nyalakan di BIOS, simpan, lalu klik Xentrix-init.bat lagi."
   }
 
   $machineId = Get-WindowsMachineGuid
@@ -422,6 +623,13 @@ try {
   Open-Firewall $port
   $url = Start-App $dockerCli $port
 
+  $packageVersion = Get-PackageVersion
+  if (-not [string]::IsNullOrWhiteSpace($packageVersion)) {
+    Set-DotEnvValue $envFile "MOTOKREDIT_INSTALLED_VERSION" $packageVersion
+  }
+  Add-InstallerToDockerUsers
+  Write-DesktopLauncher | Out-Null
+
   Write-Host ""
   Write-Host "Xentrix berjalan." -ForegroundColor Green
   if (Test-Path $versionFile) {
@@ -435,6 +643,7 @@ try {
   Write-Host "Login awal: admin / Admin@123"
   Write-Host "Ganti password itu dari dalam aplikasi."
   Write-Host "Jangan sign out. Kunci layar dengan Win+L."
+  Write-Host "Selanjutnya klik Xentrix.bat di Desktop. Xentrix-init.bat hanya untuk pasang atau pembaruan."
   Write-Host ""
   Read-Host "Tekan Enter untuk menutup"
   exit 0
