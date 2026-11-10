@@ -144,6 +144,7 @@ class EodServiceAutoBackupHookTest {
     assertTrue(resp.message().contains("auto-backup database gagal"));
     assertTrue(resp.errorMessage().contains("Ruang disk tidak cukup"));
     verify(autoDebetService, never()).run(any());
+    verify(licenseService).expireTrialIfNeeded();
     verify(systemDateService).endEodBusy();
   }
 
@@ -178,6 +179,8 @@ class EodServiceAutoBackupHookTest {
     verify(autoDatabaseBackupService, times(2)).backupBeforeEndOfDay(any(LocalDateTime.class));
     verify(autoDatabaseBackupService, times(1)).backupBeforeStartOfDay(any(LocalDateTime.class));
     verify(autoDebetService, times(2)).run(any(LocalDate.class));
+    verify(licenseService, times(2)).recordSuccessfulEod();
+    verify(licenseService).expireTrialIfNeeded();
     verify(systemDateService).endEodBusy();
     assertEquals(nextWorkday, current.get());
   }
@@ -216,6 +219,8 @@ class EodServiceAutoBackupHookTest {
     verify(autoDatabaseBackupService, times(2)).backupBeforeEndOfDay(any(LocalDateTime.class));
     verify(autoDebetService, times(1)).run(eq(openDay));
     verify(autoDebetService, never()).run(eq(holiday));
+    verify(licenseService).recordSuccessfulEod();
+    verify(licenseService).expireTrialIfNeeded();
     verify(systemDateService).endEodBusy();
   }
 

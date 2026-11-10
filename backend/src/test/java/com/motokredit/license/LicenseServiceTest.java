@@ -184,12 +184,18 @@ class LicenseServiceTest {
     }
     verify(factoryWipeService, never()).wipeForLicenseExpired();
 
+    // Increment saja — wipe ditunda (EOD/cascade harus commit dulu).
     service.recordSuccessfulEod();
     assertEquals(7, row.getSuccessfulEodCount());
+    verify(factoryWipeService, never()).wipeForLicenseExpired();
+
+    service.expireTrialIfNeeded();
+    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
+
     LicenseStatusResponse locked = service.status();
     assertEquals(LicensePhase.LOCKED, locked.state());
     assertTrue(locked.loginBlocked());
-    // recordSuccessfulEod + status each call maybeExpireWipe (wipe itself is idempotent).
+    // expireTrialIfNeeded + status (idempotent wipe).
     verify(factoryWipeService, times(2)).wipeForLicenseExpired();
     verify(factoryWipeService, never()).wipeForLicenseUnlocked();
   }

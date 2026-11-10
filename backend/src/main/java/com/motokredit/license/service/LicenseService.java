@@ -99,8 +99,10 @@ public class LicenseService {
   }
 
   /**
-   * Naikkan penghitung Tutup Hari sukses (termasuk cascade libur) dalam transaksi pemanggil,
-   * lalu expire wipe jika penghitung / kalender sudah LOCKED.
+   * Naikkan penghitung Tutup Hari sukses (termasuk tiap hari cascade libur) dalam transaksi
+   * pemanggil. Tidak menjalankan expire wipe di sini — wipe ditunda sampai seluruh request EOD
+   * (termasuk cascade) commit, lewat {@link #expireTrialIfNeeded()}, supaya EOD ke-7 dan cascade
+   * tetap sukses sebelum LOCKED.
    */
   @Transactional
   public void recordSuccessfulEod() {
@@ -114,7 +116,15 @@ public class LicenseService {
     }
     state.setSuccessfulEodCount(next);
     repository.save(state);
-    maybeExpireWipe(state);
+  }
+
+  /**
+   * Jalankan expire wipe bila penghitung EOD / kalender sudah LOCKED. Dipanggil setelah pipeline
+   * EOD+cascade selesai (bukan di dalam transaksi Tutup Hari), dan juga dari {@link #status()}.
+   */
+  @Transactional
+  public void expireTrialIfNeeded() {
+    maybeExpireWipe(requireRow());
   }
 
   /**

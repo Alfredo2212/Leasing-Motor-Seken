@@ -14,6 +14,8 @@ import com.motokredit.master.parameter.service.ParameterService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -33,9 +35,14 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Auto SQL backup (lisensi UNLOCKED saja) dijalankan sebelum setiap SOD/EOD; gagal → hari tidak
  * dibuka/ditutup.
+ *
+ * <p>Trial dual-lock: penghitung Tutup Hari naik per hari sukses; expire wipe dijalankan setelah
+ * seluruh request EOD (termasuk cascade) selesai — bukan di dalam transaksi hari.
  */
 @Service
 public class EodService {
+
+  private static final Logger log = LoggerFactory.getLogger(EodService.class);
 
   private final SystemDateService systemDateService;
   private final EodRunRepository eodRunRepository;
@@ -143,6 +150,13 @@ public class EodService {
     try {
       return runCascade(user);
     } finally {
+      // Expire wipe setelah semua hari (termasuk cascade) commit — jangan di dalam TX Tutup Hari.
+      try {
+        licenseService.expireTrialIfNeeded();
+      } catch (RuntimeException ex) {
+        // Lock tetap ditegakkan di status()/filter; jangan timpa hasil EOD yang sudah commit.
+        log.error("Expire wipe trial gagal setelah EOD/cascade", ex);
+      }
       systemDateService.endEodBusy();
     }
   }
@@ -291,7 +305,7 @@ public class EodService {
             amortisasiInventarisBddService.persistPosted(run.getId(), amorInvBddResult);
             ppkaEodService.persistJournals(run.getId(), ppkaResult);
             snapshotAngsuranService.persist(run.getId(), snapResult);
-            // Dual-lock trial: tiap Tutup Hari sukses (termasuk cascade libur) dihitung.
+            // Dual-lock trial: hitung saja; expire wipe ditunda di run() setelah cascade.
             licenseService.recordSuccessfulEod();
 
             return DayOutcome.ok(d, next, run.getId(), neraca);
