@@ -9,4 +9,4 @@ Taruh dua file ini di folder installers:
 Xentrix-init.bat mengunduh pemasang WSL dan Docker hanya jika file itu belum ada di folder ini.
 Untuk PC tanpa internet saat pasang, salin kedua file itu ke folder ini sebelum Xentrix-init.bat diklik.
 Build pertama tetap butuh internet untuk image Docker (PostgreSQL, Java, Node, nginx) meskipun kedua file ini sudah ada.
-Xentrix.bat di Desktop tidak mengunduh apa pun.
+Ikon Xentrix di Desktop tidak mengunduh apa pun.

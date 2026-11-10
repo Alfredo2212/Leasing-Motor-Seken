@@ -113,7 +113,7 @@ Pengaturan Sistem (`Setting → Pengaturan Sistem`) menyimpan identitas merek (n
 
 ## Paket produksi Xentrix
 
-Folder `Xentrix/` yang ada di git hanya kerangka: `Xentrix-init.bat`, `scripts/Start-Server.ps1`, `docker-compose.yml`, Dockerfile, nginx, dan `.env.example`. Sumber aplikasi, `.env`, pemasang Windows, dan `Xentrix.zip` sengaja tidak di-commit. Paket yang dijalankan di PC server dibangun ulang dari commit yang sama, jadi hasilnya mengikuti isi repo, bukan salinan folder di laptop lain. `Xentrix.bat` di Desktop tidak ada di git; file itu dibuat di Desktop pemasang setelah init berhasil.
+Folder `Xentrix/` yang ada di git hanya kerangka: `Xentrix-init.bat`, `scripts/Start-Server.ps1`, `docker-compose.yml`, Dockerfile, nginx, `assets/letter-x.ico`, dan `.env.example`. Sumber aplikasi, `.env`, pemasang Windows, dan `Xentrix.zip` sengaja tidak di-commit. Paket yang dijalankan di PC server dibangun ulang dari commit yang sama, jadi hasilnya mengikuti isi repo, bukan salinan folder di laptop lain. Shortcut `Xentrix.lnk` di Desktop tidak ada di git; file itu dibuat di Desktop pemasang setelah init berhasil (target: `Xentrix.bat` di folder aplikasi, icon: `assets/letter-x.ico`).
 
 Yang disalin ke Windows hanya folder `Xentrix`, bukan seluruh repo. `.env` laptop tidak ikut. PC staf lain hanya membuka browser ke IP PC server.
 
@@ -136,14 +136,14 @@ Bisa juga klik `Siapkan-Paket-Produksi.command` di Finder. Skrip itu mengisi:
 
 Kerangka Docker dan skrip Windows tidak ditimpa. Ulangi perintah yang sama setiap kali repo berubah; sumber lama di dalam `Xentrix/` diganti.
 
-Lalu salin **seluruh** folder `Xentrix` ke `C:\Xentrix`. Jangan taruh folder aplikasi di Desktop atau OneDrive. Yang boleh di Desktop hanya launcher `Xentrix.bat` yang dibuat setelah pasang berhasil. Jangan salin `.env` laptop ke folder itu.
+Lalu salin **seluruh** folder `Xentrix` ke `C:\Xentrix`. Jangan taruh folder aplikasi di Desktop atau OneDrive. Yang boleh di Desktop hanya ikon/shortcut `Xentrix` yang dibuat setelah pasang berhasil. Jangan salin `.env` laptop ke folder itu.
 
 Sebelum menyalin, taruh dua berkas ini di `Xentrix/installers/` bila sudah ada (nama berkas harus persis):
 
 1. `wsl.3.0.3.0.x64.msi` — https://github.com/microsoft/WSL/releases/download/3.0.3/wsl.3.0.3.0.x64.msi
 2. `Docker Desktop Installer.exe` — https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe
 
-`Xentrix-init.bat` mengunduh pemasang WSL dan Docker hanya jika file itu belum ada di `installers/`. Build pertama tetap butuh internet untuk image Docker (PostgreSQL, Java, Node, nginx) meskipun MSI sudah lokal. `Xentrix.bat` di Desktop tidak mengunduh apa pun.
+`Xentrix-init.bat` mengunduh pemasang WSL dan Docker hanya jika file itu belum ada di `installers/`. Build pertama tetap butuh internet untuk image Docker (PostgreSQL, Java, Node, nginx) meskipun MSI sudah lokal. Ikon Xentrix di Desktop tidak mengunduh apa pun.
 
 ### Jalankan di PC server Windows
 
@@ -154,11 +154,11 @@ Pasang sekali:
 1. Salin folder ke `C:\Xentrix`.
 2. Klik dua kali `C:\Xentrix\Xentrix-init.bat` dan izinkan Administrator.
 3. Kalau Windows minta restart, restart, login, lalu klik `Xentrix-init.bat` lagi.
-4. Tunggu sampai browser membuka Xentrix. Build pertama lama: unduh image, kompilasi Java, bangun tampilan, isi data wilayah. Setelah sukses, file `Xentrix.bat` muncul di Desktop orang yang mengklik init.
+4. Tunggu sampai browser membuka Xentrix. Build pertama lama: unduh image, kompilasi Java, bangun tampilan, isi data wilayah. Setelah sukses, ikon `Xentrix` muncul di Desktop orang yang mengklik init (`Xentrix.bat` tetap di folder aplikasi bersama `Xentrix-init.bat`).
 5. Login `admin` / `Admin@123`, lalu ganti password dari dalam aplikasi.
-6. Hari-hari berikutnya: klik `Xentrix.bat` di Desktop. Tanpa Administrator dan tanpa internet.
+6. Hari-hari berikutnya: klik ikon `Xentrix` di Desktop. Tanpa Administrator dan tanpa internet.
 
-Kunci layar dengan Win+L. Jangan sign out. Setelah mati listrik, biasanya Docker dan container nyala sendiri. Kalau aplikasi tidak terbuka, klik `Xentrix.bat` di Desktop.
+Kunci layar dengan Win+L. Jangan sign out. Setelah mati listrik, biasanya Docker dan container nyala sendiri. Kalau aplikasi tidak terbuka, klik ikon `Xentrix` di Desktop.
 
 Run pertama membuat `Xentrix/.env` dari `.env.example`: password database acak dan `MOTOKREDIT_MACHINE_ID` dari MachineGuid Windows PC itu. `MOTOKREDIT_INSTALLED_VERSION` ditulis oleh init setelah build sukses; jangan diisi tangan. Berkas `.env` itu milik satu PC. Jangan disalin ke PC server lain.
 

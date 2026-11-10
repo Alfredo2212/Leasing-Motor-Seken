@@ -449,8 +449,11 @@ function Write-AsciiFile($path, $text) {
 }
 
 function Write-DesktopLauncher {
-  $desktopBat = Join-Path $InstallerDesktop "Xentrix.bat"
-  $fallback = Join-Path $Root "Jalankan-Xentrix.bat"
+  $appBat = Join-Path $Root "Xentrix.bat"
+  $desktopLnk = Join-Path $InstallerDesktop "Xentrix.lnk"
+  $legacyDesktopBat = Join-Path $InstallerDesktop "Xentrix.bat"
+  $legacyFallback = Join-Path $Root "Jalankan-Xentrix.bat"
+  $iconFile = Join-Path $Root "assets\letter-x.ico"
   $lines = @(
     "@echo off",
     ("cd /d `"{0}`"" -f $Root),
@@ -458,26 +461,57 @@ function Write-DesktopLauncher {
     "if errorlevel 1 pause"
   )
   $text = ($lines -join "`r`n") + "`r`n"
+
+  $batOk = $false
+  try {
+    Write-AsciiFile $appBat $text
+    $batOk = $true
+  } catch {
+    Write-Warn "Gagal menulis Xentrix.bat di folder aplikasi ($appBat)."
+  }
+
+  # Bersihkan peluncur lama agar Desktop hanya shortcut ber-icon.
+  foreach ($old in @($legacyDesktopBat, $legacyFallback)) {
+    if (Test-Path -LiteralPath $old) {
+      try { Remove-Item -LiteralPath $old -Force -ErrorAction Stop } catch {}
+    }
+  }
+
   $desktopOk = $false
+  if (-not $batOk) {
+    Write-Warn "Shortcut Desktop tidak dibuat karena Xentrix.bat di folder aplikasi gagal ditulis."
+    return $false
+  }
+
   try {
     if ([string]::IsNullOrWhiteSpace($InstallerDesktop)) {
       throw "Folder Desktop kosong."
     }
-    Write-AsciiFile $desktopBat $text
+    if (-not (Test-Path -LiteralPath $InstallerDesktop)) {
+      throw "Folder Desktop tidak ditemukan: $InstallerDesktop"
+    }
+    $Wsh = New-Object -ComObject WScript.Shell
+    $sc = $Wsh.CreateShortcut($desktopLnk)
+    $sc.TargetPath = $appBat
+    $sc.WorkingDirectory = $Root
+    $sc.WindowStyle = 1
+    $sc.Description = "Xentrix"
+    if (Test-Path -LiteralPath $iconFile) {
+      $sc.IconLocation = "$iconFile,0"
+    } else {
+      Write-Warn "Icon tidak ditemukan: $iconFile. Shortcut tetap dibuat tanpa icon kustom."
+    }
+    $sc.Save()
     $desktopOk = $true
   } catch {
-    Write-Warn "Gagal menulis Xentrix.bat di Desktop ($desktopBat)."
-    Write-Warn "Salinan peluncur akan ditulis di folder aplikasi."
+    Write-Warn "Gagal menulis Xentrix.lnk di Desktop ($desktopLnk)."
+    Write-Warn "Peluncur cadangan: klik Xentrix.bat di folder aplikasi."
   }
-  try {
-    Write-AsciiFile $fallback $text
-  } catch {
-    Write-Warn "Gagal menulis Jalankan-Xentrix.bat di $Root."
-  }
+
   if ($desktopOk) {
-    Write-Info "Peluncur harian: $desktopBat"
+    Write-Info "Peluncur Desktop: $desktopLnk"
   }
-  Write-Info "Peluncur cadangan: $fallback"
+  Write-Info "Peluncur folder aplikasi: $appBat"
   return $desktopOk
 }
 
@@ -520,7 +554,7 @@ function Start-Daily {
   Refresh-Path
   $probe = Get-DockerCli
   if (-not $probe -or (Test-DockerAccessDenied $probe)) {
-    throw "Docker belum bisa dipakai oleh akun ini. Keluar lalu masuk Windows sekali, lalu klik Xentrix.bat di Desktop."
+    throw "Docker belum bisa dipakai oleh akun ini. Keluar lalu masuk Windows sekali, lalu klik Xentrix di Desktop."
   }
 
   try {
@@ -528,7 +562,7 @@ function Start-Daily {
   } catch {
     $again = Get-DockerCli
     if ($again -and (Test-DockerAccessDenied $again)) {
-      throw "Docker belum bisa dipakai oleh akun ini. Keluar lalu masuk Windows sekali, lalu klik Xentrix.bat di Desktop."
+      throw "Docker belum bisa dipakai oleh akun ini. Keluar lalu masuk Windows sekali, lalu klik Xentrix di Desktop."
     }
     throw
   }
@@ -572,15 +606,15 @@ try {
   Assert-SupportedWindows
 
   if ((Get-DockerDesktopExe) -and (Test-InstalledVersionCurrent)) {
-    $desktopBat = Join-Path $InstallerDesktop "Xentrix.bat"
-    if (Test-Path -LiteralPath $desktopBat) {
+    $desktopLnk = Join-Path $InstallerDesktop "Xentrix.lnk"
+    if (Test-Path -LiteralPath $desktopLnk) {
       Start-Daily
       exit 0
     }
     Write-DesktopLauncher | Out-Null
     Write-Host ""
-    Write-Info "Xentrix sudah terpasang. Klik Xentrix.bat di Desktop untuk menyalakan."
-    Write-Info "Kalau file itu tidak ada di Desktop, klik Jalankan-Xentrix.bat di folder aplikasi."
+    Write-Info "Xentrix sudah terpasang. Klik Xentrix di Desktop untuk menyalakan."
+    Write-Info "Kalau ikon itu tidak ada di Desktop, klik Xentrix.bat di folder aplikasi."
     Write-Info "Jendela ini tidak menyalakan server."
     Read-Host "Tekan Enter untuk menutup"
     exit 0
@@ -643,7 +677,7 @@ try {
   Write-Host "Login awal: admin / Admin@123"
   Write-Host "Ganti password itu dari dalam aplikasi."
   Write-Host "Jangan sign out. Kunci layar dengan Win+L."
-  Write-Host "Selanjutnya klik Xentrix.bat di Desktop. Xentrix-init.bat hanya untuk pasang atau pembaruan."
+  Write-Host "Selanjutnya klik Xentrix di Desktop. Xentrix-init.bat hanya untuk pasang atau pembaruan."
   Write-Host ""
   Read-Host "Tekan Enter untuk menutup"
   exit 0
