@@ -1,14 +1,25 @@
 Salin SELURUH folder ini ke C:\Xentrix
-Jangan taruh di Desktop atau OneDrive.
+Jangan taruh folder aplikasi di Desktop atau OneDrive.
+Yang di Desktop nanti hanya file pembuka.
 
-1. Klik dua kali Xentrix.bat
+Pasang sekali:
+1. Klik dua kali Xentrix-init.bat
 2. Izinkan Administrator
-3. Kalau Windows minta restart, restart, login, lalu klik Xentrix.bat lagi
-4. Tunggu sampai browser membuka Xentrix
+3. Kalau Windows minta restart, restart, login, lalu klik Xentrix-init.bat lagi
+4. Tunggu sampai browser membuka Xentrix. Setelah sukses, file Xentrix.bat muncul di Desktop
 5. Login admin / Admin@123 lalu ganti password dari dalam aplikasi
+6. Hari-hari berikutnya: klik Xentrix.bat di Desktop (tanpa Admin, tanpa internet)
+
+Pembaruan versi: salin folder baru ke C:\Xentrix, biarkan .env dan folder installers, lalu klik Xentrix-init.bat (bukan file di Desktop).
 
 Pemasang WSL dan Docker ada di folder installers.
-Kalau file itu belum ada dan PC online, Xentrix.bat mengunduhnya sendiri.
+Xentrix-init.bat mengunduh pemasang itu hanya jika file belum ada.
+Build pertama tetap butuh internet untuk image Docker (PostgreSQL, Java, Node, nginx) meskipun pemasang sudah ada.
+Xentrix.bat di Desktop tidak mengunduh apa pun.
 
-PC lain cukup buka http://IP-PC-server/
+Syarat PC server: 64-bit, Windows 10 22H2 (build 19045) Pro/Enterprise/Education yang sudah update atau Windows 11, RAM 8 GB, virtualisasi BIOS nyala.
+Windows 10 Home, 32-bit, dan ARM tidak dijamin atau tidak didukung.
+
+PC lain cukup buka browser ke http://IP-PC-server/
 Jangan sign out. Kunci layar dengan Win+L.
+Setelah mati listrik, biasanya aplikasi nyala sendiri. Kalau tidak, klik Xentrix.bat di Desktop.

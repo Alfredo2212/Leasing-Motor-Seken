@@ -181,8 +181,11 @@ def build():
         "Xentrix dijalankan di satu PC server. PC lain (client) hanya membuka alamat "
         "server lewat browser. Tidak perlu memasang Docker atau WSL di PC client."
     )
-    pdf.bullet("PC server: menjalankan Xentrix.bat (memasang WSL + Docker bila perlu, lalu menyalakan aplikasi).")
-    pdf.bullet("PC client: cukup browser modern dan koneksi jaringan ke PC server.")
+    pdf.bullet(
+        "PC server: sekali Xentrix-init.bat (pasang WSL/Docker + build). "
+        "Sehari-hari klik Xentrix.bat di Desktop."
+    )
+    pdf.bullet("PC client: browser saja.")
 
     # 2. Persyaratan
     pdf.h1("2. Persyaratan Minimum")
@@ -190,12 +193,24 @@ def build():
     pdf.table_2col(
         [
             ("Item", "Minimum"),
-            ("Sistem operasi", "Windows 10 atau Windows 11, 64-bit (wajib). Windows 32-bit tidak didukung."),
+            (
+                "Sistem operasi",
+                "64-bit. Windows 10 22H2 (build 19045) Pro, Enterprise, atau Education yang sudah update, "
+                "atau Windows 11. Windows 10 Home, 32-bit, dan ARM tidak dijamin atau tidak didukung.",
+            ),
             ("Prosesor", "CPU 64-bit dengan virtualisasi (Intel VT-x / AMD-V) aktif di BIOS."),
             ("Memori (RAM)", "8 GB (disarankan 16 GB agar lebih nyaman)."),
             ("Ruang disk", "Sekitar 20–30 GB kosong (WSL, Docker, image, dan data aplikasi)."),
-            ("Hak akses", "Administrator (izin Admin saat menjalankan Xentrix.bat)."),
-            ("Lokasi folder", "Salin seluruh folder ke C:\\Xentrix. Jangan di Desktop atau OneDrive."),
+            (
+                "Hak akses",
+                "Administrator hanya untuk Xentrix-init.bat. "
+                "Launcher Xentrix.bat di Desktop tidak perlu Administrator.",
+            ),
+            (
+                "Lokasi folder",
+                "Salin seluruh folder aplikasi ke C:\\Xentrix. Jangan taruh folder aplikasi di Desktop atau OneDrive. "
+                "Yang di Desktop hanya launcher.",
+            ),
             ("Jaringan", "PC server menyala; firewall mengizinkan akses HTTP (port 80 atau 8080)."),
         ]
     )
@@ -225,33 +240,39 @@ def build():
         "googlechromestandaloneenterprise32.msi — opsional, untuk PC client 32-bit tanpa browser."
     )
     pdf.p(
-        "Jika PC server online dan file WSL/Docker belum ada, Xentrix.bat dapat mengunduhnya sendiri. "
-        "Untuk PC tanpa internet, salin kedua file itu ke folder installers sebelum menjalankan Xentrix.bat."
+        "Xentrix-init.bat mengunduh pemasang WSL dan Docker hanya jika file itu belum ada di folder installers. "
+        "Untuk PC tanpa internet saat pasang, salin kedua file itu ke folder installers sebelum menjalankan Xentrix-init.bat. "
+        "Build pertama tetap butuh internet untuk image Docker (PostgreSQL, Java, Node, nginx) meskipun MSI sudah lokal. "
+        "Xentrix.bat di Desktop tidak mengunduh apa pun."
     )
 
     # 4. Menjalankan server
     pdf.h1("4. Menjalankan di PC Server")
-    pdf.numbered(1, "Salin SELURUH folder Xentrix ke C:\\Xentrix.")
-    pdf.numbered(2, "Klik dua kali Xentrix.bat.")
+    pdf.numbered(1, "Salin SELURUH folder Xentrix ke C:\\Xentrix. Jangan taruh folder aplikasi di Desktop atau OneDrive.")
+    pdf.numbered(2, "Klik dua kali Xentrix-init.bat.")
     pdf.numbered(3, "Izinkan permintaan Administrator (UAC).")
     pdf.numbered(
         4,
-        "Tunggu proses memasang/menyalakan komponen Windows (WSL), Docker Desktop, lalu build aplikasi. "
-        "Build pertama bisa memakan waktu cukup lama.",
+        "Tunggu proses memasang WSL, Docker Desktop, lalu build aplikasi. "
+        "Build pertama butuh internet untuk image dan bisa memakan waktu cukup lama.",
     )
     pdf.numbered(
         5,
-        "Jika Windows meminta restart: restart PC, login kembali, lalu klik Xentrix.bat lagi "
-        "(atau biarkan terbuka sendiri jika dijadwalkan).",
+        "Jika Windows meminta restart: restart PC, login kembali, lalu klik Xentrix-init.bat lagi.",
     )
     pdf.numbered(
         6,
-        "Setelah berhasil, browser akan terbuka ke localhost (http://localhost/ atau "
-        "http://localhost:8080/ jika port 80 sudah terpakai).",
+        "Setelah berhasil, browser terbuka ke localhost (http://localhost/ atau "
+        "http://localhost:8080/ jika port 80 sudah terpakai) dan file Xentrix.bat dibuat "
+        "di Desktop orang yang memasang.",
     )
     pdf.numbered(
         7,
         "Login awal: pengguna admin, kata sandi Admin@123. Segera ganti kata sandi dari dalam aplikasi.",
+    )
+    pdf.numbered(
+        8,
+        "Hari-hari berikutnya: klik Xentrix.bat di Desktop. Tanpa Administrator dan tanpa internet.",
     )
 
     pdf.callout(
@@ -286,23 +307,40 @@ def build():
 
     # 6. Operasional
     pdf.h1("6. Catatan Operasional")
+    pdf.bullet("Sehari-hari klik Xentrix.bat di Desktop. Tanpa Administrator dan tanpa unduhan.")
+    pdf.bullet("Xentrix-init.bat hanya untuk pasang pertama dan pembaruan versi.")
+    pdf.bullet(
+        "Jika Xentrix.bat di Desktop hilang: jalankan Xentrix-init.bat sekali. "
+        "Jika versi itu sudah terpasang, init membuat ulang file Desktop lalu meminta Anda mengkliknya. "
+        "Aplikasi tidak dinyalakan otomatis pada kasus itu."
+    )
+    pdf.bullet("Jangan taruh folder aplikasi di Desktop atau OneDrive. Yang di Desktop hanya launcher.")
     pdf.bullet("Jangan Sign out dari Windows di PC server. Kunci layar dengan Win+L.")
     pdf.bullet("Biarkan Docker Desktop tetap Running agar aplikasi tetap bisa diakses.")
-    pdf.bullet("PC server sebaiknya tidak sleep/hibernate saat dipakai bersama (Xentrix.bat ikut menonaktifkan sleep AC).")
-    pdf.bullet("Untuk menyalakan ulang setelah mati listrik / restart: klik Xentrix.bat lagi, tunggu sampai browser terbuka.")
+    pdf.bullet("Saat pasang, Xentrix-init.bat menonaktifkan sleep dan hibernate saat listrik AC.")
+    pdf.bullet(
+        "Setelah mati listrik, biasanya Docker dan container nyala sendiri. "
+        "Jika aplikasi tidak terbuka, klik Xentrix.bat di Desktop."
+    )
 
     # 7. Ringkas troubleshooting
     pdf.h1("7. Jika Ada Kendala")
     pdf.table_2col(
         [
             ("Gejala", "Yang bisa dicoba"),
-            ("Minta restart berulang", "Restart, login, klik Xentrix.bat lagi sampai selesai."),
+            ("Minta restart berulang", "Restart, login, klik Xentrix-init.bat lagi sampai selesai."),
             ("Proses diam / stuck", "Klik jendela hitam Command Prompt / PowerShell lalu tekan Enter; jika jendela Docker biru/putih terbuka, klik Skip."),
-            ("Docker belum Running", "Buka Docker Desktop manual, tunggu Running, lalu klik Xentrix.bat lagi."),
+            ("Docker belum Running (saat pasang)", "Buka Docker Desktop, tunggu Running, lalu klik Xentrix-init.bat lagi."),
+            ("Aplikasi tidak terbuka setelah PC nyala", "Klik Xentrix.bat di Desktop."),
+            ("Xentrix.bat Desktop akses ditolak atau Docker gagal", "Keluar lalu masuk Windows sekali, lalu klik Xentrix.bat di Desktop."),
             ("Virtualisasi error", "Nyalakan Intel VT-x / AMD-V di BIOS, simpan, boot ulang."),
             ("Windows 32-bit (server)", "Tidak didukung. Gunakan PC server 64-bit."),
             ("Client tidak bisa akses", "Cek IP server, kabel/Wi-Fi, firewall, dan coba port 8080."),
             ("Port 80 terpakai", "Aplikasi otomatis memakai port 8080. Akses lewat :8080."),
+            (
+                "Pembaruan versi tidak terpasang",
+                "Setelah menyalin folder baru, klik Xentrix-init.bat, bukan launcher Desktop.",
+            ),
         ]
     )
 
