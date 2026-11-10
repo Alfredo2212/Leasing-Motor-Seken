@@ -2,10 +2,13 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   BACKUP_TRIAL_BLOCKED_MESSAGE,
+  RESTORE_DATABASE_WARNING_DETAIL,
+  RESTORE_DATABASE_WARNING_TITLE,
   backupDatabasePageDescription,
   backupHubCardDescription,
   backupHubTrialInfoLine,
   backupLicenseView,
+  backupRestoreDatabasePageDescription,
   formatBackupSize,
   formatBackupTimestamp,
   isBackupFeatureUnlocked,
@@ -56,6 +59,27 @@ describe('backupDatabasePageDescription', () => {
     assert.match(backupDatabasePageDescription(true), /lisensi/)
     assert.match(backupDatabasePageDescription(false), /cadangan otomatis/i)
     assert.equal(backupDatabasePageDescription(false).includes('mode trial'), false)
+  })
+})
+
+describe('backupRestoreDatabasePageDescription', () => {
+  it('membedakan halaman terkunci dan halaman aktif', () => {
+    assert.match(backupRestoreDatabasePageDescription(true), /lisensi/)
+    assert.match(backupRestoreDatabasePageDescription(false), /dump SQL/)
+    assert.match(backupRestoreDatabasePageDescription(false), /lisensi/)
+    assert.match(backupRestoreDatabasePageDescription(false), /tanggal sistem/)
+    assert.equal(backupRestoreDatabasePageDescription(false).includes('mode trial'), false)
+  })
+})
+
+describe('RESTORE_DATABASE_WARNING', () => {
+  it('memperingatkan data, lisensi, dan tanggal sistem diganti', () => {
+    assert.match(RESTORE_DATABASE_WARNING_TITLE, /data/)
+    assert.match(RESTORE_DATABASE_WARNING_TITLE, /lisensi/)
+    assert.match(RESTORE_DATABASE_WARNING_TITLE, /tanggal sistem/)
+    assert.match(RESTORE_DATABASE_WARNING_DETAIL, /lisensi/)
+    assert.match(RESTORE_DATABASE_WARNING_DETAIL, /hari kerja/)
+    assert.match(RESTORE_DATABASE_WARNING_DETAIL, /login/)
   })
 })
 

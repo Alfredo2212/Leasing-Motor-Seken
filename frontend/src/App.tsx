@@ -86,6 +86,7 @@ import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { BackupDatabasePage } from './pages/backup/BackupDatabasePage'
 import { BackupHubPage } from './pages/backup/BackupHubPage'
+import { RestoreDatabasePage } from './pages/backup/RestoreDatabasePage'
 import { MenuPlaceholderPage } from './pages/hub/MenuPlaceholderPage'
 import { PengajuanHubPage } from './pages/pengajuan/PengajuanHubPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
@@ -572,10 +573,7 @@ function App() {
                 path="/backup/restore-database"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage
-                      title="Restore Database"
-                      message="Tidak dapat digunakan dalam mode trial"
-                    />
+                    <RestoreDatabasePage />
                   </RequireMenu>
                 }
               />

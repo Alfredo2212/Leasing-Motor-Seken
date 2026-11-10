@@ -66,6 +66,17 @@ export function backupDatabasePageDescription(blocked: boolean): string {
   return 'Unduh dump SQL penuh ke peramban dan lihat cadangan otomatis di server.'
 }
 
+export const RESTORE_DATABASE_WARNING_TITLE =
+  'Restore akan mengganti data, lisensi, dan tanggal sistem'
+
+export const RESTORE_DATABASE_WARNING_DETAIL =
+  'Seluruh database akan diganti sesuai file dump, termasuk status lisensi dan hari kerja. Restore diizinkan saat hari OPEN maupun CLOSED. Tindakan ini tidak dapat dibatalkan. Setelah berhasil, semua sesi berakhir dan Anda harus login kembali.'
+
+export function backupRestoreDatabasePageDescription(blocked: boolean): string {
+  if (blocked) return 'Restore database mengikuti status lisensi.'
+  return 'Unggah dump SQL untuk mengganti seluruh database, termasuk lisensi dan tanggal sistem.'
+}
+
 /** Ukuran berkas untuk tabel. Nilai tidak valid ditampilkan sebagai strip. */
 export function formatBackupSize(sizeBytes: number | null | undefined): string {
   if (sizeBytes == null || !Number.isFinite(sizeBytes) || sizeBytes < 0) {
