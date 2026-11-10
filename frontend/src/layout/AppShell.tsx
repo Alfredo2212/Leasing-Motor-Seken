@@ -5,9 +5,11 @@ import {
   BarChartOutlined,
   CalendarOutlined,
   CameraOutlined,
+  CloudServerOutlined,
   DashboardOutlined,
   DollarOutlined,
   FileSearchOutlined,
+  FolderOpenOutlined,
   KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -25,7 +27,18 @@ import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { fetchMeAvatarBlob, uploadOwnAvatar } from '../api/auth'
 import { InterfaceAuditTracker } from '../audit/InterfaceAuditTracker'
-import { hasMenu, canAccessSettingHub, canAccessMasterHub, canAccessTransaksiHub, canAccessProsesPinjamHub, canAccessOtorisasiHub, canAccessPelaporanHub, canAccessAuditHub } from '../access/menuCatalog'
+import {
+  hasMenu,
+  canAccessSettingHub,
+  canAccessMasterHub,
+  canAccessPengajuanHub,
+  canAccessTransaksiHub,
+  canAccessProsesPinjamHub,
+  canAccessOtorisasiHub,
+  canAccessPelaporanHub,
+  canAccessBackupHub,
+  canAccessAuditHub,
+} from '../access/menuCatalog'
 import { useAuth } from '../auth/AuthContext'
 import { VENDOR_LEGAL_NAME } from '../branding/brandingDefaults'
 import { useBranding } from '../branding/BrandingContext'
@@ -68,10 +81,12 @@ function hubParentLabel(text: string, onOpen: () => void) {
 type HubOpenHandlers = {
   onOpenSettingHub: () => void
   onOpenMasterHub: () => void
+  onOpenPengajuanHub: () => void
   onOpenTransaksiHub: () => void
   onOpenProsesPinjamHub: () => void
   onOpenOtorisasiHub: () => void
   onOpenPelaporanHub: () => void
+  onOpenBackupHub: () => void
   onOpenAuditHub: () => void
 }
 
@@ -114,6 +129,30 @@ function buildPrimaryMenu(
     masterChildren.push({ key: '/master/kredit', label: 'Master Kredit' })
   }
 
+  const pengajuanChildren: MenuItem[] = []
+  if (can('PENGAJUAN_BAP')) {
+    pengajuanChildren.push({ key: '/pengajuan/bap', label: 'BAP' })
+  }
+  if (can('PENGAJUAN_CHECKLIST')) {
+    pengajuanChildren.push({ key: '/pengajuan/checklist', label: 'Checklist Kredit' })
+  }
+  if (can('PENGAJUAN_SCORING')) {
+    pengajuanChildren.push({ key: '/pengajuan/scoring', label: 'Scoring' })
+  }
+
+  const prosesChildren: MenuItem[] = []
+  if (can('NASABAH')) prosesChildren.push({ key: '/proses/nasabah', label: 'Nasabah' })
+  if (can('KREDIT')) prosesChildren.push({ key: '/proses/kredit', label: 'Kredit' })
+  if (can('DROPPING')) prosesChildren.push({ key: '/proses/dropping', label: 'Dropping' })
+  if (can('AGUNAN')) prosesChildren.push({ key: '/proses/agunan', label: 'Agunan' })
+  if (can('JADWAL')) prosesChildren.push({ key: '/proses/jadwal', label: 'Jadwal Angsuran' })
+  if (can('TRANSAKSI_PELUNASAN_DIPERCEPAT')) {
+    prosesChildren.push({ key: '/proses/pelunasan', label: 'Pelunasan Dipercepat' })
+  }
+  if (can('MANUAL_DEBET_ANGSURAN')) {
+    prosesChildren.push({ key: '/proses/manual-debet', label: 'Manual Debet Angsuran' })
+  }
+
   const transaksiChildren: MenuItem[] = []
   if (can('TRANSAKSI_SETORAN')) {
     transaksiChildren.push({ key: '/transaksi/setoran', label: 'Transaksi Setoran' })
@@ -138,19 +177,6 @@ function buildPrimaryMenu(
   }
   if (can('TRANSAKSI_REVERSAL')) {
     transaksiChildren.push({ key: '/transaksi/reversal', label: 'Reversal Transaksi' })
-  }
-
-  const prosesChildren: MenuItem[] = []
-  if (can('NASABAH')) prosesChildren.push({ key: '/proses/nasabah', label: 'Nasabah' })
-  if (can('KREDIT')) prosesChildren.push({ key: '/proses/kredit', label: 'Kredit' })
-  if (can('DROPPING')) prosesChildren.push({ key: '/proses/dropping', label: 'Dropping' })
-  if (can('AGUNAN')) prosesChildren.push({ key: '/proses/agunan', label: 'Agunan' })
-  if (can('JADWAL')) prosesChildren.push({ key: '/proses/jadwal', label: 'Jadwal Angsuran' })
-  if (can('TRANSAKSI_PELUNASAN_DIPERCEPAT')) {
-    prosesChildren.push({ key: '/proses/pelunasan', label: 'Pelunasan Dipercepat' })
-  }
-  if (can('MANUAL_DEBET_ANGSURAN')) {
-    prosesChildren.push({ key: '/proses/manual-debet', label: 'Manual Debet Angsuran' })
   }
 
   const otorisasiChildren: MenuItem[] = []
@@ -221,6 +247,20 @@ function buildPrimaryMenu(
     auditChildren.push({ key: '/audit/backend', label: 'Log Backend' })
   }
 
+  const backupChildren: MenuItem[] = []
+  if (can('BACKUP_DATABASE')) {
+    backupChildren.push({ key: '/backup/database', label: 'Backup Database' })
+  }
+  if (can('BACKUP_RESTORE_DATABASE')) {
+    backupChildren.push({ key: '/backup/restore-database', label: 'Restore Database' })
+  }
+  if (can('BACKUP_UPLOADS')) {
+    backupChildren.push({ key: '/backup/uploads', label: 'Backup Uploads' })
+  }
+  if (can('BACKUP_RESTORE_UPLOADS')) {
+    backupChildren.push({ key: '/backup/restore-uploads', label: 'Restore Uploads' })
+  }
+
   const items: MenuItem[] = [{ key: '/', icon: <DashboardOutlined />, label: 'Dashboard' }]
 
   if (settingChildren.length > 0 || canAccessSettingHub(menus, sa)) {
@@ -239,12 +279,12 @@ function buildPrimaryMenu(
       children: masterChildren,
     })
   }
-  if (transaksiChildren.length > 0 || canAccessTransaksiHub(menus, sa)) {
+  if (pengajuanChildren.length > 0 || canAccessPengajuanHub(menus, sa)) {
     items.push({
-      key: 'transaksi',
-      icon: <DollarOutlined />,
-      label: hubParentLabel('Transaksi', hubs.onOpenTransaksiHub),
-      children: transaksiChildren,
+      key: 'pengajuan',
+      icon: <FolderOpenOutlined />,
+      label: hubParentLabel('Pengajuan Kredit', hubs.onOpenPengajuanHub),
+      children: pengajuanChildren,
     })
   }
   // Label UI: dulu "Proses Pinjam", diganti "Admin Kredit" (key/route tetap proses-pinjam / /proses).
@@ -254,6 +294,14 @@ function buildPrimaryMenu(
       icon: <TeamOutlined />,
       label: hubParentLabel('Admin Kredit', hubs.onOpenProsesPinjamHub),
       children: prosesChildren,
+    })
+  }
+  if (transaksiChildren.length > 0 || canAccessTransaksiHub(menus, sa)) {
+    items.push({
+      key: 'transaksi',
+      icon: <DollarOutlined />,
+      label: hubParentLabel('Transaksi', hubs.onOpenTransaksiHub),
+      children: transaksiChildren,
     })
   }
   if (otorisasiChildren.length > 0 || canAccessOtorisasiHub(menus, sa)) {
@@ -278,6 +326,14 @@ function buildPrimaryMenu(
       icon: <BarChartOutlined />,
       label: hubParentLabel('Pelaporan', hubs.onOpenPelaporanHub),
       children: pelaporanChildren,
+    })
+  }
+  if (backupChildren.length > 0 || canAccessBackupHub(menus, sa)) {
+    items.push({
+      key: 'backup',
+      icon: <CloudServerOutlined />,
+      label: hubParentLabel('Backup & Restore', hubs.onOpenBackupHub),
+      children: backupChildren,
     })
   }
   if (auditChildren.length > 0 || canAccessAuditHub(menus, sa)) {
@@ -392,10 +448,12 @@ function AppShellInner() {
       buildPrimaryMenu(user?.menus, Boolean(user?.sa), {
         onOpenSettingHub: () => navigate('/setting'),
         onOpenMasterHub: () => navigate('/master'),
+        onOpenPengajuanHub: () => navigate('/pengajuan'),
         onOpenTransaksiHub: () => navigate('/transaksi'),
         onOpenProsesPinjamHub: () => navigate('/proses'),
         onOpenOtorisasiHub: () => navigate('/otorisasi'),
         onOpenPelaporanHub: () => navigate('/pelaporan'),
+        onOpenBackupHub: () => navigate('/backup'),
         onOpenAuditHub: () => navigate('/audit'),
       }),
     [user?.menus, user?.sa, navigate],
@@ -417,6 +475,9 @@ function AppShellInner() {
     if (path === '/master' || path === '/master/') {
       return 'master'
     }
+    if (path === '/pengajuan' || path === '/pengajuan/') {
+      return 'pengajuan'
+    }
     if (path === '/transaksi' || path === '/transaksi/') {
       return 'transaksi'
     }
@@ -428,6 +489,9 @@ function AppShellInner() {
     }
     if (path === '/pelaporan' || path === '/pelaporan/') {
       return 'pelaporan'
+    }
+    if (path === '/backup' || path === '/backup/') {
+      return 'backup'
     }
     if (path === '/audit' || path === '/audit/') {
       return 'audit'
@@ -507,6 +571,7 @@ function AppShellInner() {
   const routeOpenKeys = useMemo(() => {
     if (location.pathname.startsWith('/setting')) return ['setting']
     if (location.pathname.startsWith('/master')) return ['master']
+    if (location.pathname.startsWith('/pengajuan')) return ['pengajuan']
     if (location.pathname.startsWith('/transaksi')) return ['transaksi']
     if (location.pathname.startsWith('/proses')) return ['proses-pinjam']
     if (location.pathname.startsWith('/otorisasi')) return ['otorisasi']
@@ -514,6 +579,7 @@ function AppShellInner() {
     if (location.pathname.startsWith('/pembukuan/inventaris')) return ['pembukuan']
     if (location.pathname.startsWith('/pembukuan/bdd')) return ['pembukuan']
     if (location.pathname.startsWith('/pelaporan')) return ['pelaporan']
+    if (location.pathname.startsWith('/backup')) return ['backup']
     if (location.pathname.startsWith('/audit')) return ['audit']
     return [] as string[]
   }, [location.pathname])
