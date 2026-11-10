@@ -24,6 +24,11 @@ public final class MenuCodes {
   public static final String MASTER_TRANSAKSI = "MASTER_TRANSAKSI";
   public static final String MASTER_KREDIT = "MASTER_KREDIT";
 
+  /** Pengajuan Kredit — placeholder menu (BAP / Checklist / Scoring). */
+  public static final String PENGAJUAN_BAP = "PENGAJUAN_BAP";
+  public static final String PENGAJUAN_CHECKLIST = "PENGAJUAN_CHECKLIST";
+  public static final String PENGAJUAN_SCORING = "PENGAJUAN_SCORING";
+
   public static final String TRANSAKSI_SETORAN = "TRANSAKSI_SETORAN";
   public static final String TRANSAKSI_PENARIKAN = "TRANSAKSI_PENARIKAN";
   public static final String TRANSAKSI_PEMINDAHBUKUAN = "TRANSAKSI_PEMINDAHBUKUAN";
@@ -106,6 +111,12 @@ public final class MenuCodes {
   @Deprecated
   public static final String LOG_AKTIVITAS = "LOG_AKTIVITAS";
 
+  /** Backup & Restore — placeholder menu (trial mode message only). */
+  public static final String BACKUP_DATABASE = "BACKUP_DATABASE";
+  public static final String BACKUP_RESTORE_DATABASE = "BACKUP_RESTORE_DATABASE";
+  public static final String BACKUP_UPLOADS = "BACKUP_UPLOADS";
+  public static final String BACKUP_RESTORE_UPLOADS = "BACKUP_RESTORE_UPLOADS";
+
   /** Hub non-assignable (seperti parent Setting/Otorisasi) — tidak di checklist. */
   public static final String AUDIT = "AUDIT";
   public static final String AUDIT_LOG_INTERFACE = "AUDIT_LOG_INTERFACE";
@@ -124,6 +135,9 @@ public final class MenuCodes {
       MASTER_PEMBUKUAN,
       MASTER_TRANSAKSI,
       MASTER_KREDIT,
+      PENGAJUAN_BAP,
+      PENGAJUAN_CHECKLIST,
+      PENGAJUAN_SCORING,
       TRANSAKSI_SETORAN,
       TRANSAKSI_PENARIKAN,
       TRANSAKSI_PEMINDAHBUKUAN,
@@ -157,6 +171,10 @@ public final class MenuCodes {
       PEMBUKUAN_RINCIAN_ABA,
       PEMBUKUAN_INVENTARIS,
       PEMBUKUAN_BDD,
+      BACKUP_DATABASE,
+      BACKUP_RESTORE_DATABASE,
+      BACKUP_UPLOADS,
+      BACKUP_RESTORE_UPLOADS,
       AUDIT_LOG_INTERFACE,
       AUDIT_LOG_DATABASE,
       AUDIT_LOG_BACKEND,
