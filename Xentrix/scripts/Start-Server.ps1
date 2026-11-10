@@ -373,11 +373,75 @@ function Open-Firewall($port) {
   }
 }
 
+function Get-ExistingAppContainers($dockerCli) {
+  $wanted = @("motokredit-db", "motokredit-api", "motokredit-web")
+  $names = @()
+  try {
+    $names = & $dockerCli ps -a --format "{{.Names}}" 2>$null
+  } catch {
+    $names = @()
+  }
+  if (-not $names) { return @() }
+  return @($names | Where-Object { $wanted -contains $_ })
+}
+
+function Get-ExistingAppVolumes($dockerCli) {
+  $vols = @()
+  try {
+    $vols = & $dockerCli volume ls -q 2>$null
+  } catch {
+    $vols = @()
+  }
+  if (-not $vols) { return @() }
+  return @($vols | Where-Object { $_ -match '(^|_)motokredit_(pgdata|uploads|audit|backups)$' })
+}
+
+function Remove-ExistingAppData($dockerCli) {
+  Write-Info "Menghapus container dan volume lama..."
+  Set-Location $Root
+  & $dockerCli compose down -v --remove-orphans 2>&1 | Out-Host
+
+  foreach ($name in @("motokredit-db", "motokredit-api", "motokredit-web")) {
+    & $dockerCli rm -f $name 2>$null | Out-Null
+  }
+
+  foreach ($vol in (Get-ExistingAppVolumes $dockerCli)) {
+    Write-Info "Menghapus volume: $vol"
+    & $dockerCli volume rm -f $vol 2>&1 | Out-Host
+  }
+}
+
+function Confirm-FreshInstall($dockerCli) {
+  $containers = @(Get-ExistingAppContainers $dockerCli)
+  $volumes = @(Get-ExistingAppVolumes $dockerCli)
+  if ($containers.Count -eq 0 -and $volumes.Count -eq 0) { return }
+
+  Write-Host ""
+  Write-Warn "Ditemukan instalasi/data lama:"
+  if ($containers.Count -gt 0) {
+    Write-Warn ("  Container: " + ($containers -join ", "))
+  }
+  if ($volumes.Count -gt 0) {
+    Write-Warn ("  Volume: " + ($volumes -join ", "))
+  }
+  Write-Warn "Jika dipilih Y, SEMUA data (database, upload, audit, backup) akan dihapus dan dibuat ulang dari nol."
+  Write-Warn "Jika dipilih N, data lama dipertahankan dan pemasangan dilanjutkan."
+  $ans = Read-Host "Hapus semua data lama dan mulai baru? (Y/N)"
+  if ($ans -match '^[Yy]') {
+    Remove-ExistingAppData $dockerCli
+    Write-Info "Data lama sudah dihapus."
+  } else {
+    Write-Info "Data lama dipertahankan."
+  }
+}
+
 function Start-App($dockerCli, $port) {
   Write-Step "Menyalakan Xentrix"
   Write-Info "Build pertama bisa lama: unduh image, kompilasi Java, bangun tampilan, isi data wilayah."
   Set-Location $Root
-  & $dockerCli compose up -d --build --wait --wait-timeout 1200
+  Confirm-FreshInstall $dockerCli
+  $env:COMPOSE_PROGRESS = "plain"
+  & $dockerCli compose --progress=plain up -d --build --wait --wait-timeout 1200
   if ($LASTEXITCODE -ne 0) {
     Write-Err "Gagal menyalakan aplikasi. Cuplikan log API:"
     & $dockerCli compose logs --tail 80 backend
