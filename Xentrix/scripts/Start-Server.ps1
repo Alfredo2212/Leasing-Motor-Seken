@@ -24,6 +24,7 @@ if (-not (Test-Path (Join-Path $Root "docker-compose.yml"))) {
   $Root = $PSScriptRoot
 }
 Set-Location $Root
+$Script:XentrixHttpPort = 1818
 $InstallerDir = Join-Path $Root "installers"
 $WslMsiName = "wsl.3.0.3.0.x64.msi"
 $DockerExeName = "Docker Desktop Installer.exe"
@@ -341,36 +342,90 @@ function Initialize-EnvFile {
   }
 }
 
-function Get-HttpPort {
-  $busy = $false
-  try {
-    $busy = [bool](Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue)
-  } catch {
-    $n = & netstat.exe -ano
-    $busy = [bool]($n | Select-String -Pattern ":80\s+.*LISTENING")
-  }
-  if (-not $busy) { return 80 }
+function Get-XentrixHttpPort {
+  return $Script:XentrixHttpPort
+}
 
-  Write-Warn "Port 80 sedang dipakai. Mencoba mematikan IIS..."
-  Stop-Service W3SVC -Force -ErrorAction SilentlyContinue
-  Start-Sleep -Seconds 2
+function Format-XentrixUrl($hostPart, $port) {
+  if ($port -eq 80) { return "http://${hostPart}/" }
+  return "http://${hostPart}:$port/"
+}
+
+function Test-PortListening($port) {
   try {
-    $busy = [bool](Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue)
+    return [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)
   } catch {
     $n = & netstat.exe -ano
-    $busy = [bool]($n | Select-String -Pattern ":80\s+.*LISTENING")
+    return [bool]($n | Select-String -Pattern (":$port\s+.*LISTENING"))
   }
-  if (-not $busy) { return 80 }
-  Write-Warn "Port 80 tetap terpakai. Aplikasi akan memakai port 8080."
-  return 8080
+}
+
+function Get-PortListenerPids($port) {
+  $pids = @()
+  try {
+    $pids = @(
+      Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+      Select-Object -ExpandProperty OwningProcess -Unique
+    )
+  } catch {
+    $pids = @()
+  }
+  if ($pids.Count -gt 0) { return $pids }
+  $lines = & netstat.exe -ano 2>$null
+  foreach ($line in $lines) {
+    if ($line -notmatch "LISTENING") { continue }
+    if ($line -match ":$port\s+.*LISTENING\s+(\d+)\s*$") {
+      $pids += [int]$Matches[1]
+    }
+  }
+  return @($pids | Select-Object -Unique)
+}
+
+function Release-HttpPort($port, $dockerCli) {
+  if ($dockerCli) {
+    & $dockerCli stop motokredit-web 2>$null | Out-Null
+    Start-Sleep -Seconds 2
+  }
+  if (-not (Test-PortListening $port)) { return }
+
+  Write-Warn "Port $port masih terikat. Mencoba melepaskan..."
+  foreach ($procId in (Get-PortListenerPids $port)) {
+    if ($procId -le 4) { continue }
+    $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
+    if (-not $proc) { continue }
+    $name = $proc.ProcessName
+    if ($name -match '^(System|Idle|csrss|lsass|wininit|services)$') { continue }
+    if ($name -match '^(com\.docker\.backend|docker|wslrelay|vpnkit)$') {
+      if ($dockerCli) {
+        & $dockerCli rm -f motokredit-web 2>$null | Out-Null
+      }
+      continue
+    }
+    Write-Warn "Menghentikan $name (PID $procId) yang memakai port $port..."
+    Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+  }
+  Start-Sleep -Seconds 2
+  if (Test-PortListening $port) {
+    Write-Warn "Port $port masih dipakai. compose akan dicoba ulang; tutup aplikasi lain di port ini jika gagal."
+  }
+}
+
+function Set-XentrixHttpPortInEnv {
+  $envFile = Join-Path $Root ".env"
+  $port = Get-XentrixHttpPort
+  Set-DotEnvValue $envFile "MOTOKREDIT_HTTP_PORT" "$port"
+  return $port
 }
 
 function Open-Firewall($port) {
   $name = "Xentrix HTTP"
   $existing = Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue
-  if (-not $existing) {
-    New-NetFirewallRule -DisplayName $name -Direction Inbound -Protocol TCP -LocalPort 80,8080 -Action Allow | Out-Null
+  if ($existing) {
+    Set-NetFirewallRule -DisplayName $name -Enabled True -Action Allow | Out-Null
+    Set-NetFirewallPortFilter -AssociatedNetFirewallRule $existing -Protocol TCP -LocalPort $port -ErrorAction SilentlyContinue | Out-Null
+    return
   }
+  New-NetFirewallRule -DisplayName $name -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow | Out-Null
 }
 
 function Get-ExistingAppContainers($dockerCli) {
@@ -438,7 +493,9 @@ function Confirm-FreshInstall($dockerCli) {
 function Start-App($dockerCli, $port) {
   Write-Step "Menyalakan Xentrix"
   Write-Info "Build pertama bisa lama: unduh image, kompilasi Java, bangun tampilan, isi data wilayah."
+  Write-Info "HTTP selalu memakai port $port (PC lain: http://IP-PC-server:$port/)."
   Set-Location $Root
+  Release-HttpPort $port $dockerCli
   Confirm-FreshInstall $dockerCli
   $env:COMPOSE_PROGRESS = "plain"
   & $dockerCli compose --progress=plain up -d --build --wait --wait-timeout 1200
@@ -447,7 +504,7 @@ function Start-App($dockerCli, $port) {
     & $dockerCli compose logs --tail 80 backend
     throw "docker compose gagal."
   }
-  $url = if ($port -eq 80) { "http://localhost/" } else { "http://localhost:$port/" }
+  $url = Format-XentrixUrl "localhost" $port
   Start-Process $url
   return $url
 }
@@ -631,16 +688,18 @@ function Start-Daily {
     throw
   }
   Set-Location $Root
+  $port = Set-XentrixHttpPortInEnv
+  Release-HttpPort $port $dockerCli
   & $dockerCli compose up -d
+  if ($LASTEXITCODE -ne 0) {
+    Release-HttpPort $port $dockerCli
+    & $dockerCli compose up -d --force-recreate web
+  }
   if ($LASTEXITCODE -ne 0) {
     throw "Gagal menyalakan Xentrix. Jalankan Xentrix-init.bat di C:\Xentrix."
   }
 
-  $portText = Get-EnvValue "MOTOKREDIT_HTTP_PORT"
-  $port = 80
-  if ($portText -match "^\d+$") { $port = [int]$portText }
-  if ($port -le 0) { $port = 80 }
-  $url = if ($port -eq 80) { "http://localhost/" } else { "http://localhost:$port/" }
+  $url = Format-XentrixUrl "localhost" $port
 
   Write-Info "Menunggu halaman Xentrix..."
   $ready = $false
@@ -656,6 +715,7 @@ function Start-Daily {
   Write-Host ""
   Write-Host "Xentrix berjalan." -ForegroundColor Green
   Write-Host "Di PC ini: $url"
+  Write-Host "Dari PC lain: $(Format-XentrixUrl 'IP-PC-ini' $port)"
   Write-Host ""
   Read-Host "Tekan Enter untuk menutup"
 }
@@ -713,9 +773,8 @@ try {
 
   $dockerCli = Wait-DockerReady
   Initialize-EnvFile
-  $port = Get-HttpPort
+  $port = Set-XentrixHttpPortInEnv
   $envFile = Join-Path $Root ".env"
-  Set-DotEnvValue $envFile "MOTOKREDIT_HTTP_PORT" "$port"
   Set-DotEnvValue $envFile "MOTOKREDIT_MACHINE_ID" $machineId
   Write-Info "Identitas mesin lisensi disimpan di .env."
   Open-Firewall $port
@@ -737,7 +796,7 @@ try {
     }
   }
   Write-Host "Di PC ini: $url"
-  Write-Host "Dari PC lain: http://IP-PC-ini$(if ($port -ne 80) { ':' + $port })/"
+  Write-Host "Dari PC lain: $(Format-XentrixUrl 'IP-PC-ini' $port)"
   Write-Host "Login awal: admin / Admin@123"
   Write-Host "Ganti password itu dari dalam aplikasi."
   Write-Host "Jangan sign out. Kunci layar dengan Win+L."
