@@ -5,9 +5,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 
 /**
- * Pembentuk nama file auto-backup SQL.
+ * Pembentuk nama file backup.
  *
- * <p>Format: {@code backup-sod-YYYYMMDD-HHMMSS.sql} / {@code backup-eod-YYYYMMDD-HHMMSS.sql}.
+ * <p>Auto SQL: {@code backup-sod-YYYYMMDD-HHMMSS.sql} / {@code backup-eod-YYYYMMDD-HHMMSS.sql}.
+ * Uploads manual: {@code xentrix-uploads-YYYYMMDD-HHMMSS.zip}.
  */
 public final class BackupFilenames {
 
@@ -23,6 +24,11 @@ public final class BackupFilenames {
   /** Nama file auto-backup sebelum End of Day. */
   public static String eod(LocalDateTime at) {
     return BackupConstants.AUTO_EOD_PREFIX + stamp(at) + BackupConstants.SQL_EXTENSION;
+  }
+
+  /** Nama file unduhan backup uploads (zip) manual. */
+  public static String uploadsZip(LocalDateTime at) {
+    return BackupConstants.UPLOADS_ZIP_PREFIX + stamp(at) + BackupConstants.ZIP_EXTENSION;
   }
 
   /** True jika nama file memakai prefiks auto SOD/EOD dan berakhiran {@code .sql}. */

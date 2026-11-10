@@ -23,5 +23,20 @@ public final class BackupConstants {
   /** Ekstensi dump PostgreSQL penuh. */
   public static final String SQL_EXTENSION = ".sql";
 
+  /** Prefiks nama file unduhan backup uploads (zip). */
+  public static final String UPLOADS_ZIP_PREFIX = "xentrix-uploads-";
+
+  /** Ekstensi arsip uploads. */
+  public static final String ZIP_EXTENSION = ".zip";
+
+  /** Nama entri root di dalam zip uploads (bukan path absolut di disk). */
+  public static final String UPLOAD_ZIP_ROOT_NASABAH = "nasabah";
+
+  public static final String UPLOAD_ZIP_ROOT_AGUNAN = "agunan";
+
+  public static final String UPLOAD_ZIP_ROOT_AVATAR = "avatar";
+
+  public static final String UPLOAD_ZIP_ROOT_COMPANY = "company";
+
   private BackupConstants() {}
 }

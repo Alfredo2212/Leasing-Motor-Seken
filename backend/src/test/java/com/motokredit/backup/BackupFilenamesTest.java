@@ -32,6 +32,12 @@ class BackupFilenamesTest {
   }
 
   @Test
+  void uploadsZipUsesLockedPrefixAndStamp() {
+    LocalDateTime at = LocalDateTime.of(2026, 11, 10, 14, 7, 3);
+    assertEquals("xentrix-uploads-20261110-140703.zip", BackupFilenames.uploadsZip(at));
+  }
+
+  @Test
   void restoreConfirmTokenIsExactRestore() {
     assertEquals("RESTORE", BackupConstants.RESTORE_CONFIRM_TOKEN);
     assertEquals(100, BackupConstants.AUTO_RETENTION_MAX);
