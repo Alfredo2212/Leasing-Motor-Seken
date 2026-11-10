@@ -383,14 +383,14 @@ def build():
         "yang tidak tersedia dalam mode trial."
     )
     pdf.bullet(
-        "Saat trial berakhir dan aplikasi terkunci: Anda diarahkan ke halaman login. "
-        "Login dengan kata sandi tidak tersedia sampai lisensi dibuka. "
-        "Masukkan kode lisensi pada form yang tersedia."
+        "Saat trial berakhir dan aplikasi terkunci: data bisnis dan pengguna tetap ada. "
+        "Anda diarahkan ke halaman login. Login dengan kata sandi tidak tersedia sampai "
+        "lisensi dibuka. Masukkan kode lisensi pada form yang tersedia."
     )
     pdf.bullet(
-        "Saat trial berakhir dan/atau saat lisensi berhasil dibuka: seluruh data bisnis "
-        "akan dihapus/direset. Setelah unlock berhasil, akun Security Administrator "
-        "dibuat ulang (pengguna admin, kata sandi Admin@123). Sistem dimulai dari nol."
+        "Saat lisensi berhasil dibuka untuk pertama kali: data transaksi direset ke keadaan "
+        "awal (tanggal sistem kembali ke hari ini, master seperti COA tetap). Akun Security "
+        "Administrator dibuat ulang (pengguna admin, kata sandi Admin@123)."
     )
     pdf.bullet(
         "Memasang ulang aplikasi tanpa menghapus data database (volume DB) "

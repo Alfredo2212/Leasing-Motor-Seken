@@ -23,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  * master_* global). Menghapus data transaksi/user/jurnal lalu mereset tanggal bisnis ke hari
  * kalender server Asia/Jakarta.
  *
- * <p>Di-wire dari {@link LicenseService}: expire wipe saat TRIAL→LOCKED, unlock wipe setelah token
- * valid.
+ * <p>Di-wire dari {@link LicenseService} hanya setelah kode lisensi pertama kali diterima.
+ * Trial yang habis tidak memanggil wipe ini.
  */
 @Service
 public class FactoryWipeService {
@@ -122,22 +122,9 @@ public class FactoryWipeService {
   }
 
   /**
-   * Wipe setelah trial expire → LOCKED. Tidak membuat ulang SA (tidak ada login password sampai
-   * unlock). Anchor {@code license_state} tidak diubah. Idempotent: jika {@code users} sudah kosong
-   * (wipe sebelumnya), langsung return.
-   */
-  @Transactional
-  public void wipeForLicenseExpired() {
-    Long users = jdbc.queryForObject("SELECT COUNT(*) FROM users", Long.class);
-    if (users != null && users == 0L) {
-      return;
-    }
-    wipeCore(false);
-  }
-
-  /**
-   * Wipe setelah unlock sukses. Caller sudah set / mempertahankan status unlocked di {@code
-   * license_state}. Membuat ulang SA {@code admin} / {@code Admin@123}.
+   * Restore keadaan awal setelah unlock sukses. Caller sudah set status unlocked di {@code
+   * license_state}. Transaksi dibersihkan, master tetap, tanggal sistem kembali ke hari ini, dan
+   * SA {@code admin} / {@code Admin@123} dibuat ulang.
    */
   @Transactional
   public void wipeForLicenseUnlocked() {

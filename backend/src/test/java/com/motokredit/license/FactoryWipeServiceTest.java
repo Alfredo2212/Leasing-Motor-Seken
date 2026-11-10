@@ -2,15 +2,11 @@ package com.motokredit.license;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -145,38 +141,6 @@ class FactoryWipeServiceTest {
             SERVER_TODAY.atStartOfDay(LicenseService.ZONE).plusHours(10).toInstant(),
             LicenseService.ZONE);
     service = new FactoryWipeService(jdbc, licenseStateRepository, entityManager, clock);
-  }
-
-  @Test
-  void expireWipePreservesLicenseAnchorsClearsUsersResetsBusinessDate() {
-    service.wipeForLicenseExpired();
-
-    assertEquals(FIRST_LOGIN, license.getFirstLoginAt());
-    assertEquals(LocalDate.of(2026, 11, 5), license.getFirstLoginBusinessDate());
-    assertEquals(7, license.getSuccessfulEodCount());
-    assertNull(license.getUnlockedAt());
-    assertEquals(0, userCount.get());
-    assertFalse(saPresent.get());
-    assertEquals(SERVER_TODAY, businessDate.get());
-    assertEquals(SystemBusinessDate.DAY_OPEN, dayStatus.get());
-    assertTrue(truncated.get());
-    assertFalse(saInserted.get());
-    verify(entityManager).clear();
-    verify(jdbc, never())
-        .queryForObject(contains("INSERT INTO users"), eq(Long.class), any(), any(), any());
-  }
-
-  @Test
-  void expireWipeIsNoOpWhenUsersAlreadyEmpty() {
-    userCount.set(0);
-
-    service.wipeForLicenseExpired();
-
-    assertFalse(truncated.get());
-    assertEquals(OLD_BIZ, businessDate.get());
-    assertEquals(SystemBusinessDate.DAY_CLOSED, dayStatus.get());
-    verify(entityManager, never()).clear();
-    verify(jdbc, never()).execute(anyString());
   }
 
   @Test
