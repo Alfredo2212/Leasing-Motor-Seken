@@ -167,6 +167,19 @@ class FactoryWipeServiceTest {
   }
 
   @Test
+  void expireWipeIsNoOpWhenUsersAlreadyEmpty() {
+    userCount.set(0);
+
+    service.wipeForLicenseExpired();
+
+    assertFalse(truncated.get());
+    assertEquals(OLD_BIZ, businessDate.get());
+    assertEquals(SystemBusinessDate.DAY_CLOSED, dayStatus.get());
+    verify(entityManager, never()).clear();
+    verify(jdbc, never()).execute(anyString());
+  }
+
+  @Test
   void unlockWipePreservesUnlockedAnchorsAndReseedsSa() {
     Instant unlockedAt = Instant.parse("2026-11-15T03:00:00Z");
     license.setUnlockedAt(unlockedAt);

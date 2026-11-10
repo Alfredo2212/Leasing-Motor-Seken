@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Status lisensi trial offline. Dual lock (OR): 7 Tutup Hari sukses, atau kalender server
  * Asia/Jakarta mencapai hari ke-4 sejak first login. Jendela token memakai jam dinding server lewat
- * {@link LicenseTokenVerifier}.
+ * {@link LicenseTokenVerifier}. Expire wipe / unlock wipe dijalankan lewat {@link FactoryWipeService}.
  */
 @Service
 public class LicenseService {
@@ -40,6 +40,7 @@ public class LicenseService {
   private final SystemDateService systemDateService;
   private final LicenseTokenVerifier verifier;
   private final LicenseRequestCode requestCode;
+  private final FactoryWipeService factoryWipeService;
   private final Clock clock;
 
   @Autowired
@@ -47,8 +48,9 @@ public class LicenseService {
       LicenseStateRepository repository,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
-      LicenseRequestCode requestCode) {
-    this(repository, systemDateService, verifier, requestCode, Clock.system(ZONE));
+      LicenseRequestCode requestCode,
+      FactoryWipeService factoryWipeService) {
+    this(repository, systemDateService, verifier, requestCode, factoryWipeService, Clock.system(ZONE));
   }
 
   /** Constructor uji: jam dinding kalender bisa diganti. */
@@ -57,17 +59,24 @@ public class LicenseService {
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
+      FactoryWipeService factoryWipeService,
       Clock clock) {
     this.repository = repository;
     this.systemDateService = systemDateService;
     this.verifier = verifier;
     this.requestCode = requestCode;
+    this.factoryWipeService = factoryWipeService;
     this.clock = clock;
   }
 
-  @Transactional(readOnly = true)
+  /**
+   * Baca status; jika trial sudah expire (EOD/kalender) jalankan expire wipe sekali (idempotent).
+   */
+  @Transactional
   public LicenseStatusResponse status() {
-    return toStatus(requireRow());
+    LicenseState state = requireRow();
+    maybeExpireWipe(state);
+    return toStatus(state);
   }
 
   /**
@@ -91,7 +100,7 @@ public class LicenseService {
 
   /**
    * Naikkan penghitung Tutup Hari sukses (termasuk cascade libur) dalam transaksi pemanggil,
-   * lalu fase dihitung ulang via {@link #status()} / filter.
+   * lalu expire wipe jika penghitung / kalender sudah LOCKED.
    */
   @Transactional
   public void recordSuccessfulEod() {
@@ -105,12 +114,14 @@ public class LicenseService {
     }
     state.setSuccessfulEodCount(next);
     repository.save(state);
+    maybeExpireWipe(state);
   }
 
   /**
    * Terima token versi 2 untuk kode mesin PC ini, lalu buka kunci. Sudah terbuka untuk kode yang
    * sama tetap sukses tanpa mengubah baris. Buka kunci PC lain tidak dihitung. Nonce yang sama
-   * saat PC ini masih terkunci ditolak.
+   * saat PC ini masih terkunci ditolak. Unlock sukses (TRIAL maupun LOCKED) menjalankan unlock
+   * wipe + seed SA.
    */
   @Transactional
   public LicenseStatusResponse unlock(String token) {
@@ -131,7 +142,30 @@ public class LicenseService {
     state.setRedeemedNonce(claims.nonce());
     state.setBoundMachineCode(localCode);
     repository.save(state);
+    factoryWipeService.wipeForLicenseUnlocked();
     return toStatus(state);
+  }
+
+  /**
+   * Wipe bisnis saat trial expire lewat EOD atau kalender. Tidak dijalankan untuk LOCKED karena
+   * mesin lain (unlockedAt sudah terisi).
+   */
+  private void maybeExpireWipe(LicenseState state) {
+    if (!isTrialExpiredLocked(state)) {
+      return;
+    }
+    factoryWipeService.wipeForLicenseExpired();
+  }
+
+  private boolean isTrialExpiredLocked(LicenseState state) {
+    if (state.getUnlockedAt() != null) {
+      return false;
+    }
+    if (state.getFirstLoginAt() == null || state.getFirstLoginBusinessDate() == null) {
+      return false;
+    }
+    return state.getSuccessfulEodCount() >= TRIAL_EOD_LIMIT
+        || calendarLocked(state.getFirstLoginAt());
   }
 
   private LicenseTokenClaims verify(String token) {
