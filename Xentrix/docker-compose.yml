@@ -37,11 +37,14 @@ services:
       FILE_STORAGE_PATH_AVATAR: /data/uploads/avatar
       FILE_STORAGE_PATH_COMPANY: /data/uploads/company
       FILE_STORAGE_PATH_AUDIT: /data/audit
+      BACKUP_AUTO_DIR: /data/backups/auto
+      BACKUP_RETENTION_MAX: ${BACKUP_RETENTION_MAX:-100}
       # MachineGuid Windows dari .env. Bukan kode permintaan lisensi.
       MOTOKREDIT_MACHINE_ID: ${MOTOKREDIT_MACHINE_ID:?set MOTOKREDIT_MACHINE_ID in .env}
     volumes:
       - motokredit_uploads:/data/uploads
       - motokredit_audit:/data/audit
+      - motokredit_backups:/data/backups
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
       interval: 15s
@@ -65,3 +68,4 @@ volumes:
   motokredit_pgdata:
   motokredit_uploads:
   motokredit_audit:
+  motokredit_backups:

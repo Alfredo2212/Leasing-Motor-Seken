@@ -51,3 +51,7 @@ app:
   file-storage-path-avatar: ${FILE_STORAGE_PATH_AVATAR:./data/uploads/avatar}
   file-storage-path-company: ${FILE_STORAGE_PATH_COMPANY:./data/uploads/company}
   file-storage-path-audit: ${FILE_STORAGE_PATH_AUDIT:./data/audit}
+  # Auto SQL backup (SOD/EOD) — hanya saat lisensi UNLOCKED. Unduhan manual tidak memakai slot retensi.
+  backup:
+    auto-dir: ${BACKUP_AUTO_DIR:./data/backups/auto}
+    retention-max: ${BACKUP_RETENTION_MAX:100}

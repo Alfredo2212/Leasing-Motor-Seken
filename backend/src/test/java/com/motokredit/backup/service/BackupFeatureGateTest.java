@@ -1,0 +1,44 @@
+package com.motokredit.backup.service;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.motokredit.license.LicensePhase;
+import com.motokredit.license.service.LicenseService;
+import com.motokredit.license.web.dto.LicenseStatusResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+class BackupFeatureGateTest {
+
+  private LicenseService licenseService;
+  private BackupFeatureGate gate;
+
+  @BeforeEach
+  void setUp() {
+    licenseService = mock(LicenseService.class);
+    gate = new BackupFeatureGate(licenseService);
+  }
+
+  @Test
+  void allowedOnlyWhenUnlocked() {
+    when(licenseService.status())
+        .thenReturn(LicenseStatusResponse.of(LicensePhase.UNLOCKED, "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY"));
+
+    assertTrue(gate.isBackupFeatureAllowed());
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = LicensePhase.class,
+      names = {"PRE_TRIAL", "TRIAL", "LOCKED"})
+  void blockedOutsideUnlocked(LicensePhase phase) {
+    when(licenseService.status()).thenReturn(LicenseStatusResponse.of(phase, "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY"));
+
+    assertFalse(gate.isBackupFeatureAllowed());
+  }
+}

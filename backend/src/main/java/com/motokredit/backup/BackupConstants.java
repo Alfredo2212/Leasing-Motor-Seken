@@ -1,0 +1,27 @@
+package com.motokredit.backup;
+
+/**
+ * Konstanta fitur Backup & Restore. Implementasi dump/restore/zip menyusul di fase berikutnya.
+ */
+public final class BackupConstants {
+
+  /** Teks konfirmasi wajib diketik persis saat restore (checkbox + ketik token). */
+  public static final String RESTORE_CONFIRM_TOKEN = "RESTORE";
+
+  /** Prefiks nama file auto-backup sebelum Start of Day. */
+  public static final String AUTO_SOD_PREFIX = "backup-sod-";
+
+  /** Prefiks nama file auto-backup sebelum End of Day (termasuk cascade libur). */
+  public static final String AUTO_EOD_PREFIX = "backup-eod-";
+
+  /** Jumlah maksimum file auto-backup yang dipertahankan (terbaru). */
+  public static final int AUTO_RETENTION_MAX = 100;
+
+  /** Direktori default penyimpanan auto SQL backup di server. */
+  public static final String DEFAULT_AUTO_DIR = "./data/backups/auto";
+
+  /** Ekstensi dump PostgreSQL penuh. */
+  public static final String SQL_EXTENSION = ".sql";
+
+  private BackupConstants() {}
+}
