@@ -148,7 +148,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 49 | `draft` | End of Day / Start of Day | `/eod` | `EOD` | Label UI berubah sesuai status hari |
+| 49 | `draft` | End of Day / Start of Day | `/eod` | `EOD` | Label UI berubah sesuai status hari; auto-backup SQL sebelum SOD/EOD (UNLOCKED); menu Backup & Restore terpisah di sidebar/checklist (`BACKUP_*`) — belum ada guide khusus #backup |
 
 ---
 

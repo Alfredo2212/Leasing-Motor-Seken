@@ -97,6 +97,16 @@ class BackupControllerMvcTest {
   }
 
   @Test
+  void databaseDownloadUnauthorizedWithoutPrincipal() throws Exception {
+    mockMvc
+        .perform(get("/api/backup/database"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.message").value("Belum login atau sesi berakhir"));
+
+    verifyNoInteractions(backupFeatureGate, menuAccessService, databaseBackupService);
+  }
+
+  @Test
   void databaseDownloadForbiddenWithoutMenu() throws Exception {
     doThrow(
             new ApiException(

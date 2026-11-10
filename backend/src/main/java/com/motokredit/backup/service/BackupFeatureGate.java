@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class BackupFeatureGate {
 
-  /** Pesan UI/API yang sama dengan placeholder trial di menu Backup & Restore. */
+  /** Pesan UI/API saat lisensi bukan UNLOCKED (trial / LOCKED / PRE_TRIAL). */
   public static final String BLOCKED_MESSAGE = "Tidak dapat digunakan dalam mode trial";
 
   private final LicenseService licenseService;

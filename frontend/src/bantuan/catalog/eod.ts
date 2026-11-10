@@ -8,7 +8,7 @@ export const EOD_GUIDE: HelpGuide = {
   route: '/eod',
   menuCode: 'EOD',
   summary:
-    'Tutup atau buka hari operasional: label UI mengikuti dayStatus OPEN/CLOSED, cek neraca sebelum EOD, jalankan End of Day atau Start of Day, dan input lisensi trial bila perlu. Redirect /pembukuan/eod → /eod.',
+    'Tutup atau buka hari operasional: label UI mengikuti dayStatus OPEN/CLOSED, cek neraca sebelum EOD, jalankan End of Day atau Start of Day, auto-backup SQL sebelum SOD/EOD saat lisensi UNLOCKED, dan input lisensi trial bila perlu. Redirect /pembukuan/eod → /eod.',
   sections: [
     {
       id: 'ringkasan',
@@ -24,6 +24,7 @@ export const EOD_GUIDE: HelpGuide = {
             'Muat awal: GET /api/eod/status. Gagal: Gagal memuat status EOD, atau pesan server.',
             'Judul dan paragraf penjelasan berganti menurut dayStatus (lihat section Status hari).',
             'Tidak ada modal konfirmasi sebelum Jalankan End of Day / Jalankan Start of Day — klik langsung memanggil API.',
+            'Lisensi UNLOCKED: sebelum setiap Start of Day dan End of Day (termasuk tiap hari cascade libur), sistem membuat cadangan SQL otomatis di server. Gagal auto-backup membatalkan SOD/EOD (pesan berisi “auto-backup database gagal”). Mode trial / LOCKED / PRE_TRIAL: auto-backup dilewati. File unggahan tidak dicadangkan otomatis.',
           ],
         },
         {
@@ -150,6 +151,7 @@ export const EOD_GUIDE: HelpGuide = {
           type: 'ul',
           items: [
             'Contoh error konflik server yang bisa muncul di toast: Hari sudah dibuka. Start of Day tidak perlu diulang. / Hari masih tertutup. Lakukan Start of Day terlebih dahulu sebelum End of Day. / Tanggal sistem {d} sudah ditutup EOD. Tidak dapat dijalankan ulang. / End of Day sedang berjalan. Transaksi sementara diblokir.',
+            'Contoh error auto-backup (lisensi UNLOCKED): pesan berisi “auto-backup database gagal” — SOD/EOD tidak dijalankan; unduh cadangan otomatis dari menu Backup Database.',
             'Setelah run (sukses/gagal): status halaman di-reload + refresh tanggal sistem di konteks business day.',
           ],
         },

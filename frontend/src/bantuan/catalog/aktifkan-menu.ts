@@ -102,6 +102,10 @@ export const AKTIFKAN_MENU_GUIDE: HelpGuide = {
             ],
             ['Audit', 'Log Interface; Log Database; Log Backend'],
             [
+              'Backup & Restore',
+              'Backup Database; Restore Database; Backup Uploads; Restore Uploads',
+            ],
+            [
               'Lainnya',
               'End of Day / Start of Day; Notifikasi (header); Bantuan',
             ],

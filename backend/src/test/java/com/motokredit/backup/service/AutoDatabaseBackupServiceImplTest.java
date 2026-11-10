@@ -20,7 +20,11 @@ import com.motokredit.license.LicensePhase;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -190,6 +194,47 @@ class AutoDatabaseBackupServiceImplTest {
     assertFalse(Files.exists(a));
     assertTrue(Files.exists(b));
     assertTrue(Files.exists(c));
+    verify(databaseBackupService, never()).dumpToFile(any());
+  }
+
+  @Test
+  void enforceRetentionPrunesExactlyTo100Newest() throws Exception {
+    assertEquals(100, BackupConstants.AUTO_RETENTION_MAX);
+    properties.setRetentionMax(BackupConstants.AUTO_RETENTION_MAX);
+    Path auto = tempDir.resolve("auto");
+    Files.createDirectories(auto);
+
+    Instant base = Instant.parse("2026-01-01T00:00:00Z");
+    List<Path> created = new ArrayList<>();
+    for (int i = 0; i < 105; i++) {
+      boolean sod = i % 2 == 0;
+      String name =
+          (sod ? BackupConstants.AUTO_SOD_PREFIX : BackupConstants.AUTO_EOD_PREFIX)
+              + String.format("202601%02d-%06d", (i % 28) + 1, i)
+              + BackupConstants.SQL_EXTENSION;
+      Path file = auto.resolve(name);
+      Files.writeString(file, Integer.toString(i));
+      Files.setLastModifiedTime(file, FileTime.from(base.plusSeconds(i)));
+      created.add(file);
+    }
+    Path manualIgnored = auto.resolve("xentrix-database-manual.sql");
+    Files.writeString(manualIgnored, "manual");
+
+    service.enforceRetention();
+
+    long autoCount =
+        Files.list(auto)
+            .filter(Files::isRegularFile)
+            .filter(p -> BackupFilenames.isAutoSqlBackupFilename(p.getFileName().toString()))
+            .count();
+    assertEquals(100, autoCount);
+    assertTrue(Files.exists(manualIgnored));
+    for (int i = 0; i < 5; i++) {
+      assertFalse(Files.exists(created.get(i)), "file lama index " + i + " harus terhapus");
+    }
+    for (int i = 5; i < 105; i++) {
+      assertTrue(Files.exists(created.get(i)), "file baru index " + i + " harus tetap ada");
+    }
     verify(databaseBackupService, never()).dumpToFile(any());
   }
 
