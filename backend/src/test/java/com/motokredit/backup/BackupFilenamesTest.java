@@ -32,6 +32,12 @@ class BackupFilenamesTest {
   }
 
   @Test
+  void manualDatabaseSqlUsesLockedPrefixAndStamp() {
+    LocalDateTime at = LocalDateTime.of(2026, 11, 10, 9, 1, 2);
+    assertEquals("xentrix-database-20261110-090102.sql", BackupFilenames.manualDatabaseSql(at));
+  }
+
+  @Test
   void uploadsZipUsesLockedPrefixAndStamp() {
     LocalDateTime at = LocalDateTime.of(2026, 11, 10, 14, 7, 3);
     assertEquals("xentrix-uploads-20261110-140703.zip", BackupFilenames.uploadsZip(at));

@@ -45,9 +45,14 @@ public interface DatabaseBackupService {
    * Daftar file auto-backup SQL di server (terbaru dulu), untuk halaman Backup Database.
    *
    * <p>Restore dari daftar ini tidak one-click; restore tetap lewat unggah di Restore Database.
-   * Belum diimplementasikan di Phase 3.
    */
   List<AutoBackupEntry> listAutoBackups();
+
+  /**
+   * Resolusi path file auto-backup untuk unduhan. Nama harus valid (prefiks SOD/EOD + {@code .sql})
+   * dan berada di dalam direktori auto.
+   */
+  Path resolveAutoBackupFile(String filename);
 
   /** Metadata ringkas satu file auto-backup. */
   record AutoBackupEntry(String filename, long sizeBytes, long lastModifiedEpochMs) {}

@@ -309,9 +309,44 @@ class DatabaseBackupServiceImplTest {
   }
 
   @Test
-  void listAutoBackupsStillDeferred() {
+  void listAutoBackupsNewestFirst(@TempDir Path tempDir) throws Exception {
+    Path auto = tempDir.resolve("auto");
+    Files.createDirectories(auto);
+    Path older = auto.resolve("backup-sod-20261101-010000.sql");
+    Path newer = auto.resolve("backup-eod-20261102-020000.sql");
+    Path ignored = auto.resolve("notes.txt");
+    Files.writeString(older, "-- older");
+    Thread.sleep(15);
+    Files.writeString(newer, "-- newer");
+    Files.writeString(ignored, "ignore");
+    backupProperties.setAutoDir(auto.toString());
+
     DatabaseBackupServiceImpl service = newService(okDump(), okPsql());
-    assertThrows(UnsupportedOperationException.class, service::listAutoBackups);
+    List<DatabaseBackupService.AutoBackupEntry> listed = service.listAutoBackups();
+
+    assertEquals(2, listed.size());
+    assertEquals("backup-eod-20261102-020000.sql", listed.get(0).filename());
+    assertEquals("backup-sod-20261101-010000.sql", listed.get(1).filename());
+    assertTrue(listed.get(0).sizeBytes() > 0);
+
+    Path resolved = service.resolveAutoBackupFile("backup-sod-20261101-010000.sql");
+    assertEquals(older.toAbsolutePath().normalize(), resolved.toAbsolutePath().normalize());
+
+    ApiException missing =
+        assertThrows(
+            ApiException.class, () -> service.resolveAutoBackupFile("backup-sod-20990101-000000.sql"));
+    assertEquals(HttpStatus.NOT_FOUND, missing.getStatus());
+
+    ApiException badName =
+        assertThrows(ApiException.class, () -> service.resolveAutoBackupFile("../secret.sql"));
+    assertEquals(HttpStatus.BAD_REQUEST, badName.getStatus());
+  }
+
+  @Test
+  void listAutoBackupsEmptyWhenDirMissing(@TempDir Path tempDir) {
+    backupProperties.setAutoDir(tempDir.resolve("missing-auto").toString());
+    DatabaseBackupServiceImpl service = newService(okDump(), okPsql());
+    assertTrue(service.listAutoBackups().isEmpty());
   }
 
   private PgDumpRunner okDump() {

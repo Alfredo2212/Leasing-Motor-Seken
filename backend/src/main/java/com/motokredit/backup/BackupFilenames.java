@@ -26,6 +26,11 @@ public final class BackupFilenames {
     return BackupConstants.AUTO_EOD_PREFIX + stamp(at) + BackupConstants.SQL_EXTENSION;
   }
 
+  /** Nama file unduhan backup database (sql) manual. */
+  public static String manualDatabaseSql(LocalDateTime at) {
+    return BackupConstants.DATABASE_SQL_PREFIX + stamp(at) + BackupConstants.SQL_EXTENSION;
+  }
+
   /** Nama file unduhan backup uploads (zip) manual. */
   public static String uploadsZip(LocalDateTime at) {
     return BackupConstants.UPLOADS_ZIP_PREFIX + stamp(at) + BackupConstants.ZIP_EXTENSION;

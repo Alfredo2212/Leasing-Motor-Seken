@@ -1,27 +1,30 @@
 package com.motokredit.backup.service;
 
 import com.motokredit.backup.BackupConstants;
+import com.motokredit.backup.BackupFilenames;
 import com.motokredit.backup.PostgresJdbcUrl;
 import com.motokredit.backup.config.BackupProperties;
-import com.motokredit.backup.service.stub.NotImplementedBackupSupport;
 import com.motokredit.common.web.ApiException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
  * Engine dump/restore PostgreSQL penuh via {@code pg_dump} / {@code psql}. Dump: {@code --clean
- * --if-exists --no-owner --no-acl}. Restore: {@code psql -v ON_ERROR_STOP=1 -f}. Daftar
- * auto-backup: fase berikutnya.
+ * --if-exists --no-owner --no-acl}. Restore: {@code psql -v ON_ERROR_STOP=1 -f}. Juga daftar +
+ * resolusi file auto-backup di server.
  */
 @Service
 public class DatabaseBackupServiceImpl implements DatabaseBackupService {
@@ -128,8 +131,81 @@ public class DatabaseBackupServiceImpl implements DatabaseBackupService {
 
   @Override
   public List<AutoBackupEntry> listAutoBackups() {
-    throw NotImplementedBackupSupport.notImplemented(
-        "daftar auto-backup", "fase daftar + unduh auto-backup");
+    Path dir = resolveAutoDir();
+    if (!Files.isDirectory(dir)) {
+      return List.of();
+    }
+
+    try (Stream<Path> stream = Files.list(dir)) {
+      return stream
+          .filter(Files::isRegularFile)
+          .filter(p -> BackupFilenames.isAutoSqlBackupFilename(p.getFileName().toString()))
+          .sorted(Comparator.comparing(DatabaseBackupServiceImpl::lastModifiedOrEpoch).reversed())
+          .map(DatabaseBackupServiceImpl::toAutoBackupEntry)
+          .toList();
+    } catch (IOException ex) {
+      throw new ApiException(
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          "Gagal membaca daftar auto-backup database. Periksa izin folder " + dir + ".");
+    }
+  }
+
+  @Override
+  public Path resolveAutoBackupFile(String filename) {
+    if (!BackupFilenames.isAutoSqlBackupFilename(filename)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Nama file auto-backup tidak valid. Hanya file backup-sod-*.sql / backup-eod-*.sql.");
+    }
+    String safeName = filename.trim();
+    if (safeName.contains("/") || safeName.contains("\\") || safeName.contains("..")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nama file auto-backup tidak valid.");
+    }
+
+    Path dir = resolveAutoDir();
+    Path target = dir.resolve(safeName).normalize();
+    if (!target.startsWith(dir)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nama file auto-backup tidak valid.");
+    }
+    if (!Files.isRegularFile(target)) {
+      throw new ApiException(
+          HttpStatus.NOT_FOUND, "File auto-backup tidak ditemukan: " + safeName);
+    }
+    return target;
+  }
+
+  private Path resolveAutoDir() {
+    String raw = backupProperties.getAutoDir();
+    if (raw == null || raw.isBlank()) {
+      throw new ApiException(
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          "Direktori auto-backup belum dikonfigurasi (app.backup.auto-dir / BACKUP_AUTO_DIR).");
+    }
+    return Path.of(raw.trim()).toAbsolutePath().normalize();
+  }
+
+  private static AutoBackupEntry toAutoBackupEntry(Path path) {
+    long size = 0L;
+    long modified = 0L;
+    try {
+      size = Files.size(path);
+    } catch (IOException ignored) {
+      // biarkan 0
+    }
+    try {
+      modified = Files.getLastModifiedTime(path).toMillis();
+    } catch (IOException ignored) {
+      // biarkan 0
+    }
+    return new AutoBackupEntry(path.getFileName().toString(), size, modified);
+  }
+
+  private static FileTime lastModifiedOrEpoch(Path path) {
+    try {
+      return Files.getLastModifiedTime(path);
+    } catch (IOException ex) {
+      return FileTime.fromMillis(0L);
+    }
   }
 
   /** Validasi token konfirmasi restore (harus persis {@code RESTORE}). */

@@ -23,6 +23,9 @@ public final class BackupConstants {
   /** Ekstensi dump PostgreSQL penuh. */
   public static final String SQL_EXTENSION = ".sql";
 
+  /** Prefiks nama file unduhan backup database (sql) manual. */
+  public static final String DATABASE_SQL_PREFIX = "xentrix-database-";
+
   /** Prefiks nama file unduhan backup uploads (zip). */
   public static final String UPLOADS_ZIP_PREFIX = "xentrix-uploads-";
 

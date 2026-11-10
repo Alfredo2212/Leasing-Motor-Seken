@@ -15,6 +15,12 @@ public final class SecurityAuditEventTypes {
   public static final String CHANGE_PASSWORD = "CHANGE_PASSWORD";
   public static final String USER_CREATED_TEMP_PASSWORD = "USER_CREATED_TEMP_PASSWORD";
 
+  public static final String BACKUP_DATABASE = "BACKUP_DATABASE";
+  public static final String RESTORE_DATABASE = "RESTORE_DATABASE";
+  public static final String BACKUP_UPLOADS = "BACKUP_UPLOADS";
+  public static final String RESTORE_UPLOADS = "RESTORE_UPLOADS";
+  public static final String BACKUP_AUTO_DOWNLOAD = "BACKUP_AUTO_DOWNLOAD";
+
   private SecurityAuditEventTypes() {
   }
 }
