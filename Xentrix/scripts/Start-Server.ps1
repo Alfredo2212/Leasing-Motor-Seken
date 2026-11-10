@@ -388,6 +388,13 @@ try {
   Write-Host ""
   Write-Host "Xentrix - Start Server" -ForegroundColor Green
   Write-Host "Folder: $Root"
+  $versionFile = Join-Path $Root "VERSION"
+  if (Test-Path $versionFile) {
+    $appVersion = (Get-Content $versionFile -Raw).Trim()
+    if ($appVersion) {
+      Write-Host "Versi: $appVersion"
+    }
+  }
 
   $cs = Get-CimInstance Win32_ComputerSystem
   $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
@@ -417,6 +424,12 @@ try {
 
   Write-Host ""
   Write-Host "Xentrix berjalan." -ForegroundColor Green
+  if (Test-Path $versionFile) {
+    $runningVersion = (Get-Content $versionFile -Raw).Trim()
+    if ($runningVersion) {
+      Write-Host "Versi: $runningVersion"
+    }
+  }
   Write-Host "Di PC ini: $url"
   Write-Host "Dari PC lain: http://IP-PC-ini$(if ($port -ne 80) { ':' + $port })/"
   Write-Host "Login awal: admin / Admin@123"

@@ -63,6 +63,7 @@ Thumbs.db
 
 # Paket produksi: sumber disalin oleh scripts/package-prod.sh
 Xentrix/.env
+Xentrix/VERSION
 Xentrix/backend/src/
 Xentrix/backend/pom.xml
 Xentrix/frontend/

@@ -74,7 +74,9 @@ public class LicenseLockFilter extends OncePerRequestFilter {
         || "/api/public/branding".equals(path)
         || path.startsWith("/api/public/branding/")
         || "/api/public/license".equals(path)
-        || path.startsWith("/api/public/license/");
+        || path.startsWith("/api/public/license/")
+        || "/api/public/version".equals(path)
+        || path.startsWith("/api/public/version/");
   }
 
   /** Tolak segmen {@code ..} mentah maupun tersandi, supaya allow-list tidak dipakai meloncat path. */

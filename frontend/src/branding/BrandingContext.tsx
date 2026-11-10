@@ -14,6 +14,7 @@ import {
   type CompanyBranding,
 } from '../api/branding'
 import { getLicenseStatus, type LicensePhase, type LicenseStatus } from '../api/license'
+import { formatAppVersionLabel, getPublicVersion, type AppVersion } from '../api/version'
 import { resolveLicenseDisplayName } from '../license/licenseDisplay'
 import {
   applyBrandCssVars,
@@ -49,6 +50,8 @@ type BrandingContextValue = {
   logoUrl: string | null
   /** URL latar login + cache-bust, atau null jika belum diunggah. */
   loginBackgroundUrl: string | null
+  /** Label versi produk (contoh Xentrix v1.0.0), null jika gagal dimuat. */
+  appVersionLabel: string | null
   refresh: () => Promise<void>
   /** Soft-apply hasil mutasi settings tanpa refetch. */
   apply: (next: CompanyBranding) => void
@@ -78,6 +81,7 @@ function resolveLoginBgUrl(branding: CompanyBranding | null): string | null {
 export function BrandingProvider({ children }: { children: ReactNode }) {
   const [branding, setBranding] = useState<CompanyBranding | null>(null)
   const [license, setLicense] = useState<LicenseStatus | null>(null)
+  const [appVersion, setAppVersion] = useState<AppVersion | null>(null)
   const [loading, setLoading] = useState(true)
 
   const apply = useCallback((next: CompanyBranding) => {
@@ -93,12 +97,16 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
-    const [brandingResult, licenseResult] = await Promise.allSettled([
+    const [brandingResult, licenseResult, versionResult] = await Promise.allSettled([
       getPublicBranding(),
       getLicenseStatus(),
+      getPublicVersion(),
     ])
     if (licenseResult.status === 'fulfilled') {
       setLicense(licenseResult.value)
+    }
+    if (versionResult.status === 'fulfilled') {
+      setAppVersion(versionResult.value)
     }
     if (brandingResult.status === 'fulfilled') {
       setBranding(brandingResult.value)
@@ -111,14 +119,16 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      const [brandingResult, licenseResult] = await Promise.allSettled([
+      const [brandingResult, licenseResult, versionResult] = await Promise.allSettled([
         getPublicBranding(),
         getLicenseStatus(),
+        getPublicVersion(),
       ])
       if (cancelled) {
         return
       }
       setLicense(licenseResult.status === 'fulfilled' ? licenseResult.value : null)
+      setAppVersion(versionResult.status === 'fulfilled' ? versionResult.value : null)
       setBranding(brandingResult.status === 'fulfilled' ? brandingResult.value : null)
       setLoading(false)
     })()
@@ -139,6 +149,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   const logoUrl = resolveLogoUrl(branding)
   const loginBackgroundUrl = resolveLoginBgUrl(branding)
   const emailIt = branding?.emailIt?.trim() || null
+  const appVersionLabel = formatAppVersionLabel(appVersion)
 
   useEffect(() => {
     applyBrandCssVars(colorPrimary, colorSidebar)
@@ -165,6 +176,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       emailIt,
       logoUrl,
       loginBackgroundUrl,
+      appVersionLabel,
       refresh,
       apply,
     }),
@@ -184,6 +196,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       emailIt,
       logoUrl,
       loginBackgroundUrl,
+      appVersionLabel,
       refresh,
       apply,
     ],

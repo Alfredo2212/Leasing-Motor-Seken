@@ -54,7 +54,9 @@ public class SecurityConfig {
                 "/api/public/branding",
                 "/api/public/branding/**",
                 "/api/public/license",
-                "/api/public/license/**")
+                "/api/public/license/**",
+                "/api/public/version",
+                "/api/public/version/**")
             .permitAll()
             .anyRequest().authenticated())
         .exceptionHandling(ex -> ex

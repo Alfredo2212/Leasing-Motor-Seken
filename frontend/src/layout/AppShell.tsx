@@ -403,7 +403,7 @@ export function AppShell() {
 function AppShellInner() {
   const { message } = App.useApp()
   const { user, logout, avatarRevision, applyUser } = useAuth()
-  const { namaSistem, displayName: systemDisplayName, tagline } = useBranding()
+  const { namaSistem, displayName: systemDisplayName, tagline, appVersionLabel } = useBranding()
   const { dayStatus } = useBusinessDay()
   const navigate = useNavigate()
   const location = useLocation()
@@ -829,6 +829,7 @@ function AppShellInner() {
           <span className={styles.footerCopy}>
             <span>© {YEAR} {namaSistem}. All rights reserved.</span>
             <span>{VENDOR_LEGAL_NAME}</span>
+            {appVersionLabel ? <span>{appVersionLabel}</span> : null}
           </span>
           <div className={styles.footerLinks}>
             <button type="button" className={styles.footerLink} onClick={() => onStub('Kebijakan Privasi')}>

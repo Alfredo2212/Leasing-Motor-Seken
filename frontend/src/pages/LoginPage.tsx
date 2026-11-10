@@ -75,6 +75,7 @@ export function LoginPage() {
     requestCode,
     refreshLicense,
     applyLicense,
+    appVersionLabel,
   } = useBranding()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
@@ -333,6 +334,7 @@ export function LoginPage() {
         <span className={styles.footerCopy}>
           <span>© {year} {namaSistem}. All rights reserved.</span>
           <span>{VENDOR_LEGAL_NAME}</span>
+          {appVersionLabel ? <span>{appVersionLabel}</span> : null}
         </span>
         <div className={styles.footerLinks}>
           <span>Kebijakan Privasi</span>

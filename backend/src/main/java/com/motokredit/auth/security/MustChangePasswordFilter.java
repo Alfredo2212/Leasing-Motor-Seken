@@ -77,6 +77,8 @@ public class MustChangePasswordFilter extends OncePerRequestFilter {
       return true;
     }
     return path != null
-        && (path.startsWith("/api/public/branding") || path.startsWith("/api/public/license"));
+        && (path.startsWith("/api/public/branding")
+            || path.startsWith("/api/public/license")
+            || path.startsWith("/api/public/version"));
   }
 }

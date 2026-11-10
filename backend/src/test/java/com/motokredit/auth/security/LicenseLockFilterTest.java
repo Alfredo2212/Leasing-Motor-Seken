@@ -13,6 +13,7 @@ class LicenseLockFilterTest {
     assertTrue(LicenseLockFilter.isAllowedWhileLocked("/api/public/license/unlock"));
     assertTrue(LicenseLockFilter.isAllowedWhileLocked("/api/public/branding"));
     assertTrue(LicenseLockFilter.isAllowedWhileLocked("/api/public/branding/logo"));
+    assertTrue(LicenseLockFilter.isAllowedWhileLocked("/api/public/version"));
     assertTrue(LicenseLockFilter.isAllowedWhileLocked("/api/auth/logout"));
     assertTrue(LicenseLockFilter.isAllowedWhileLocked("/actuator/health"));
   }
