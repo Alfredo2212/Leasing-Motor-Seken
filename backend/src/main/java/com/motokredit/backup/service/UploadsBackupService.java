@@ -7,7 +7,6 @@ import java.io.OutputStream;
  * Backup / restore file unggahan (zip).
  *
  * <p>Isi zip: nasabah, agunan, avatar, company. Folder audit tidak ikut. Database tidak disentuh.
- * Backup zip: {@link UploadsBackupServiceImpl}. Restore: fase berikutnya.
  */
 public interface UploadsBackupService {
 
@@ -19,6 +18,16 @@ public interface UploadsBackupService {
    */
   void zipTo(OutputStream out);
 
-  /** Ganti file upload dari zip unggahan; database tidak diubah. Belum diimplementasikan. */
-  void restoreFromZip(InputStream zip);
+  /**
+   * Ganti isi empat root upload dari zip unggahan; database tidak diubah.
+   *
+   * <p>Wajib {@code confirmToken} persis {@code RESTORE}. Nama file harus berakhiran {@code .zip}.
+   * Isi zip di-unpack ke temp, divalidasi, lalu diganti secara atomik per root (nasabah, agunan,
+   * avatar, company). Folder di luar keempat root (mis. audit) tidak disentuh.
+   *
+   * @param zip isi arsip
+   * @param originalFilename nama file asli (validasi ekstensi {@code .zip})
+   * @param confirmToken harus sama dengan token konfirmasi restore
+   */
+  void restoreFromZip(InputStream zip, String originalFilename, String confirmToken);
 }

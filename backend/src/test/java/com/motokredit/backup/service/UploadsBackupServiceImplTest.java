@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -156,10 +157,114 @@ class UploadsBackupServiceImplTest {
   }
 
   @Test
-  void restoreFromZipStillNotImplemented() {
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> service.restoreFromZip(new ByteArrayInputStream(new byte[0])));
+  void restoreRejectsWrongConfirmToken() {
+    byte[] zipBytes = minimalValidUploadsZip();
+
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () ->
+                service.restoreFromZip(
+                    new ByteArrayInputStream(zipBytes), "uploads.zip", "restore"));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    assertTrue(ex.getMessage().contains("Ketik persis RESTORE"));
+  }
+
+  @Test
+  void restoreRejectsNullConfirmToken() {
+    byte[] zipBytes = minimalValidUploadsZip();
+
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () ->
+                service.restoreFromZip(
+                    new ByteArrayInputStream(zipBytes), "uploads.zip", null));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    assertTrue(ex.getMessage().contains("Konfirmasi restore tidak valid"));
+  }
+
+  @Test
+  void restoreRejectsNonZipFilename() {
+    byte[] zipBytes = minimalValidUploadsZip();
+
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () ->
+                service.restoreFromZip(
+                    new ByteArrayInputStream(zipBytes),
+                    "uploads.sql",
+                    BackupConstants.RESTORE_CONFIRM_TOKEN));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    assertTrue(ex.getMessage().contains(".zip"));
+  }
+
+  @Test
+  void restoreRejectsBlankFilename() {
+    byte[] zipBytes = minimalValidUploadsZip();
+
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () ->
+                service.restoreFromZip(
+                    new ByteArrayInputStream(zipBytes),
+                    "  ",
+                    BackupConstants.RESTORE_CONFIRM_TOKEN));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+  }
+
+  @Test
+  void restoreReplacesFourRootsAndLeavesAuditUntouched() throws Exception {
+    Files.writeString(nasabah.resolve("old-nasabah.txt"), "lama-nasabah");
+    Files.writeString(agunan.resolve("old-agunan.txt"), "lama-agunan");
+    Files.writeString(avatar.resolve("old-avatar.txt"), "lama-avatar");
+    Files.writeString(company.resolve("old-company.txt"), "lama-company");
+    String auditBefore = Files.readString(audit.resolve("should-not-appear.log"));
+
+    byte[] zipBytes =
+        buildZip(
+            entry("nasabah/baru.txt", "baru-nasabah"),
+            entry("agunan/42/foto.jpg", "foto-baru"),
+            entry("avatar/user.png", "avatar-baru"),
+            entry("company/logo.png", "logo-baru"),
+            entry("audit/should-be-ignored.log", "jangan-tulis"));
+
+    service.restoreFromZip(
+        new ByteArrayInputStream(zipBytes),
+        "xentrix-uploads-20260101-120000.zip",
+        BackupConstants.RESTORE_CONFIRM_TOKEN);
+
+    assertEquals("baru-nasabah", Files.readString(nasabah.resolve("baru.txt")));
+    assertFalse(Files.exists(nasabah.resolve("old-nasabah.txt")));
+    assertEquals("foto-baru", Files.readString(agunan.resolve("42").resolve("foto.jpg")));
+    assertFalse(Files.exists(agunan.resolve("old-agunan.txt")));
+    assertEquals("avatar-baru", Files.readString(avatar.resolve("user.png")));
+    assertFalse(Files.exists(avatar.resolve("old-avatar.txt")));
+    assertEquals("logo-baru", Files.readString(company.resolve("logo.png")));
+    assertFalse(Files.exists(company.resolve("old-company.txt")));
+
+    assertEquals(auditBefore, Files.readString(audit.resolve("should-not-appear.log")));
+    assertFalse(Files.exists(audit.resolve("should-be-ignored.log")));
+  }
+
+  @Test
+  void restoreClearsRootMissingFromZip() throws Exception {
+    Files.writeString(nasabah.resolve("keep-me-replaced.txt"), "lama");
+    Files.writeString(avatar.resolve("will-be-cleared.txt"), "lama-avatar");
+
+    byte[] zipBytes = buildZip(entry("nasabah/only.txt", "hanya-nasabah"));
+
+    service.restoreFromZip(
+        new ByteArrayInputStream(zipBytes),
+        "partial.zip",
+        BackupConstants.RESTORE_CONFIRM_TOKEN);
+
+    assertEquals("hanya-nasabah", Files.readString(nasabah.resolve("only.txt")));
+    assertFalse(Files.exists(nasabah.resolve("keep-me-replaced.txt")));
+    assertTrue(Files.isDirectory(avatar));
+    assertFalse(Files.exists(avatar.resolve("will-be-cleared.txt")));
   }
 
   @Test
@@ -176,7 +281,9 @@ class UploadsBackupServiceImplTest {
       while ((entry = zin.getNextEntry()) != null) {
         if ("nasabah/doc.bin".equals(entry.getName())) {
           found = true;
-          assertEquals(new String(payload, StandardCharsets.UTF_8), new String(zin.readAllBytes(), StandardCharsets.UTF_8));
+          assertEquals(
+              new String(payload, StandardCharsets.UTF_8),
+              new String(zin.readAllBytes(), StandardCharsets.UTF_8));
         }
       }
       assertTrue(found);
@@ -194,6 +301,32 @@ class UploadsBackupServiceImplTest {
       }
     }
     return names;
+  }
+
+  private static byte[] minimalValidUploadsZip() {
+    return buildZip(entry("nasabah/a.txt", "x"));
+  }
+
+  private record ZipSpec(String name, String content) {}
+
+  private static ZipSpec entry(String name, String content) {
+    return new ZipSpec(name, content);
+  }
+
+  private static byte[] buildZip(ZipSpec... entries) {
+    try {
+      ByteArrayOutputStream sink = new ByteArrayOutputStream();
+      try (ZipOutputStream zout = new ZipOutputStream(sink)) {
+        for (ZipSpec spec : entries) {
+          zout.putNextEntry(new ZipEntry(spec.name()));
+          zout.write(spec.content().getBytes(StandardCharsets.UTF_8));
+          zout.closeEntry();
+        }
+      }
+      return sink.toByteArray();
+    } catch (Exception e) {
+      throw new RuntimeException(e);
+    }
   }
 
   private static void deleteRecursively(Path path) throws Exception {
