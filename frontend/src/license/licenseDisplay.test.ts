@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   LICENSE_LOCKED_MESSAGE,
+  LICENSE_UNLOCK_SUCCESS_MESSAGE,
   TRIAL_DISPLAY_NAME,
   licenseLockNotice,
   resolveLicenseDisplayName,
@@ -51,5 +52,13 @@ describe('shouldPromptTrialLicense', () => {
     assert.equal(shouldPromptTrialLicense('CLOSED', 'UNLOCKED'), false)
     assert.equal(shouldPromptTrialLicense(undefined, 'TRIAL'), false)
     assert.equal(shouldPromptTrialLicense('CLOSED', null), false)
+  })
+})
+
+describe('LICENSE_UNLOCK_SUCCESS_MESSAGE', () => {
+  it('menyebut reset data dan akun SA default', () => {
+    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /direset/i)
+    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /admin/i)
+    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /Admin@123/)
   })
 })

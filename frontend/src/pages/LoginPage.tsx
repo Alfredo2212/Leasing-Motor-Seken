@@ -16,7 +16,11 @@ import { VENDOR_LEGAL_NAME } from '../branding/brandingDefaults'
 import { useBranding } from '../branding/BrandingContext'
 import { BrandLogo } from '../components/BrandLogo'
 import { LicenseRequestCode } from '../license/LicenseRequestCode'
-import { LICENSE_LOCKED_MESSAGE, LicenseLockedError } from '../license/licenseDisplay'
+import {
+  LICENSE_LOCKED_MESSAGE,
+  LICENSE_UNLOCK_SUCCESS_MESSAGE,
+  LicenseLockedError,
+} from '../license/licenseDisplay'
 import styles from './LoginPage.module.css'
 
 type LoginFormValues = {
@@ -159,7 +163,7 @@ export function LoginPage() {
       } catch {
         // Respons unlock sudah memuat status terbaru.
       }
-      message.success('Lisensi berhasil dibuka.')
+      message.success(LICENSE_UNLOCK_SUCCESS_MESSAGE)
     } catch (err) {
       const text = err instanceof Error ? err.message : 'Gagal membuka lisensi'
       setError(text)
