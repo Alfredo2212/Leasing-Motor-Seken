@@ -1,9 +1,9 @@
 import type { HelpGuide } from '../types'
 
-/** Guide #50 — Cara pakai Pusat Bantuan (`/bantuan`). Meta-guide; menuCode null. */
+/** Guide #54 — Cara pakai Pusat Bantuan (`/bantuan`). Meta-guide; menuCode null. */
 export const CARA_PAKAI_PUSAT_BANTUAN_GUIDE: HelpGuide = {
   id: 'cara-pakai-pusat-bantuan',
-  order: 50,
+  order: 54,
   title: 'Cara pakai Pusat Bantuan',
   route: '/bantuan',
   menuCode: null,

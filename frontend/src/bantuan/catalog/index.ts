@@ -1,11 +1,15 @@
 import type { HelpGuide } from '../types'
 import { AGUNAN_GUIDE } from './agunan'
 import { AKTIFKAN_MENU_GUIDE } from './aktifkan-menu'
+import { BACKUP_DATABASE_GUIDE } from './backup-database'
+import { BACKUP_UPLOADS_GUIDE } from './backup-uploads'
 import { BDD_GUIDE } from './bdd'
 import { CARA_PAKAI_PUSAT_BANTUAN_GUIDE } from './cara-pakai-pusat-bantuan'
 import { DASHBOARD_GUIDE } from './dashboard'
 import { DROPPING_GUIDE } from './dropping'
 import { EOD_GUIDE } from './eod'
+import { RESTORE_DATABASE_GUIDE } from './restore-database'
+import { RESTORE_UPLOADS_GUIDE } from './restore-uploads'
 import { HAK_OTORISASI_GUIDE } from './hak-otorisasi'
 import { INVENTARIS_GUIDE } from './inventaris'
 import { KEAMANAN_GUIDE } from './keamanan'
@@ -101,6 +105,10 @@ export const HELP_CATALOG: HelpGuide[] = [
   LOG_DATABASE_GUIDE,
   LOG_BACKEND_GUIDE,
   EOD_GUIDE,
+  BACKUP_DATABASE_GUIDE,
+  RESTORE_DATABASE_GUIDE,
+  BACKUP_UPLOADS_GUIDE,
+  RESTORE_UPLOADS_GUIDE,
   CARA_PAKAI_PUSAT_BANTUAN_GUIDE,
 ].sort((a, b) => a.order - b.order)
 

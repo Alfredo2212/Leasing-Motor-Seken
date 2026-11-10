@@ -35,15 +35,15 @@ Tracking draft panduan Resource Center. Satu baris = satu guide (satu halaman me
 ### File isi guide (nanti)
 
 Setelah skeleton Resource Center ada, isi panduan hidup di katalog kode (mis. `frontend/src/bantuan/catalog/`).  
-Checklist ini tetap sumber kebenaran progress **50 steps**.
+Checklist ini tetap sumber kebenaran progress **54 steps**.
 
 ---
 
 ## Progress
 
-- Total: **50**
+- Total: **54**
 - Finish: **0**
-- Draft / revisi: **50**
+- Draft / revisi: **54**
 - Todo: **0**
 
 ---
@@ -55,7 +55,7 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
 | 1 | `draft` | Dashboard | `/` | *(semua login)* | Ringkasan beranda, navigasi awal |
-| 50 | `draft` | Cara pakai Pusat Bantuan | `/bantuan` | *(selalu ada)* | Meta-guide; kerjakan terakhir |
+| 54 | `draft` | Cara pakai Pusat Bantuan | `/bantuan` | *(selalu ada)* | Meta-guide; kerjakan terakhir |
 
 ### Setting
 
@@ -148,7 +148,16 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 49 | `draft` | End of Day / Start of Day | `/eod` | `EOD` | Label UI berubah sesuai status hari; auto-backup SQL sebelum SOD/EOD (UNLOCKED); menu Backup & Restore terpisah di sidebar/checklist (`BACKUP_*`) — belum ada guide khusus #backup |
+| 49 | `draft` | End of Day / Start of Day | `/eod` | `EOD` | Label UI berubah sesuai status hari; auto-backup SQL sebelum SOD/EOD (UNLOCKED) |
+
+### Backup & Restore
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 50 | `draft` | Backup Database | `/backup/database` | `BACKUP_DATABASE` | Manual dump SQL + daftar/unduh auto; trial terkunci |
+| 51 | `draft` | Restore Database | `/backup/restore-database` | `BACKUP_RESTORE_DATABASE` | Unggah .sql; centang + ketik RESTORE; logout paksa |
+| 52 | `draft` | Backup Uploads | `/backup/uploads` | `BACKUP_UPLOADS` | Zip nasabah/agunan/avatar/company; hanya manual |
+| 53 | `draft` | Restore Uploads | `/backup/restore-uploads` | `BACKUP_RESTORE_UPLOADS` | Unggah zip; DB tidak diubah; sesi tetap |
 
 ---
 
@@ -164,10 +173,11 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 → 35 → 36 → 37 → 38 → 39 → 40 → 41 → 42 → 43 → 44 → 45
 → 46 → 47 → 48
 → 49
-→ 50
+→ 50 → 51 → 52 → 53
+→ 54
 ```
 
-**Sekarang aktif:** `#1–#50` semua draft (menunggu review); Todo 0 — tidak ada nomor berikutnya
+**Sekarang aktif:** `#1–#54` semua draft (menunggu review); Todo 0 — tidak ada nomor berikutnya
 
 ---
 
@@ -190,3 +200,4 @@ Checklist ini tetap sumber kebenaran progress **50 steps**.
 | 2026-11-09 | 42–45 | Phase 11 draft: laporan-neraca, laporan-laba-rugi, laporan-inventaris, laporan-bdd |
 | 2026-11-09 | 46–49 | Phase 12 draft: log-interface, log-database, log-backend, eod; #50 ditunda |
 | 2026-11-09 | 50 | Phase 13 draft: cara-pakai-pusat-bantuan (meta-guide terakhir); Todo 0 |
+| 2026-11-10 | 50–53 | Draft guide Backup Database / Restore Database / Backup Uploads / Restore Uploads; meta-guide digeser ke #54 |
