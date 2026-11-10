@@ -3,6 +3,7 @@ package com.motokredit.eod.service;
 import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.accounting.web.dto.NeracaCheckResponse;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.backup.service.AutoDatabaseBackupService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.EodRun;
 import com.motokredit.eod.repo.EodRunRepository;
@@ -12,6 +13,7 @@ import com.motokredit.license.service.LicenseService;
 import com.motokredit.master.parameter.service.ParameterService;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -28,6 +30,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>SOD 1 Jan: penutupan laba/rugi ke Tahun Lalu dijalankan sebelum hari dibuka (manual maupun
  * cascade).
+ *
+ * <p>Auto SQL backup (lisensi UNLOCKED saja) dijalankan sebelum setiap SOD/EOD; gagal → hari tidak
+ * dibuka/ditutup.
  */
 @Service
 public class EodService {
@@ -45,6 +50,7 @@ public class EodService {
   private final ParameterService parameterService;
   private final LabaRugiPenutupanService labaRugiPenutupanService;
   private final LicenseService licenseService;
+  private final AutoDatabaseBackupService autoDatabaseBackupService;
   private final TransactionTemplate requiresNewTx;
 
   public EodService(
@@ -61,6 +67,7 @@ public class EodService {
       ParameterService parameterService,
       LabaRugiPenutupanService labaRugiPenutupanService,
       LicenseService licenseService,
+      AutoDatabaseBackupService autoDatabaseBackupService,
       PlatformTransactionManager transactionManager) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
@@ -75,6 +82,7 @@ public class EodService {
     this.parameterService = parameterService;
     this.labaRugiPenutupanService = labaRugiPenutupanService;
     this.licenseService = licenseService;
+    this.autoDatabaseBackupService = autoDatabaseBackupService;
     this.requiresNewTx = new TransactionTemplate(transactionManager);
     this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
@@ -99,7 +107,7 @@ public class EodService {
     return new EodStatusResponse(day.tanggalSistem(), day.dayStatus(), last, neraca);
   }
 
-  /** Start of Day — penutupan laba/rugi (jika 1 Jan) lalu buka hari (CLOSED → OPEN). */
+  /** Start of Day — auto-backup lalu penutupan laba/rugi (jika 1 Jan) lalu buka hari. */
   @Transactional
   public EodMutationResponse startOfDay(UserAccount user) {
     LocalDate before = systemDateService.current();
@@ -107,6 +115,8 @@ public class EodService {
       throw new ApiException(
           HttpStatus.CONFLICT, "Hari sudah dibuka. Start of Day tidak perlu diulang.");
     }
+    // Hard fail: backup gagal → hari tetap CLOSED (belum ada mutasi).
+    autoDatabaseBackupService.backupBeforeStartOfDay(LocalDateTime.now());
     Long userId = user != null ? user.getId() : null;
     labaRugiPenutupanService.runIfJanuaryFirst(before, userId);
     LocalDate opened = systemDateService.openDay();
@@ -153,6 +163,12 @@ public class EodService {
           "Tanggal sistem " + d + " sudah ditutup EOD. Tidak dapat dijalankan ulang.");
     }
 
+    try {
+      autoDatabaseBackupService.backupBeforeEndOfDay(LocalDateTime.now());
+    } catch (ApiException ex) {
+      return backupBlockedResponse(d, ex);
+    }
+
     DayOutcome last = runOneDayInNewTx(d, userId);
     if (!last.success()) {
       return failedResponse(last);
@@ -162,6 +178,7 @@ public class EodService {
     while (parameterService.isLibur(systemDateService.current())) {
       LocalDate holiday = systemDateService.current();
       try {
+        autoDatabaseBackupService.backupBeforeStartOfDay(LocalDateTime.now());
         requiresNewTx.execute(
             status -> {
               labaRugiPenutupanService.runIfJanuaryFirst(holiday, userId);
@@ -169,7 +186,7 @@ public class EodService {
               return null;
             });
       } catch (ApiException ex) {
-        // Pour/SOD gagal → hari tetap CLOSED; tampilkan sebagai kegagalan cascade.
+        // Auto-backup / pour / SOD gagal → hari tetap CLOSED; tampilkan sebagai kegagalan cascade.
         return new EodMutationResponse(
             "EOD cascade gagal saat Start of Day " + holiday + ". " + ex.getMessage(),
             EodRun.STATUS_FAILED,
@@ -178,6 +195,11 @@ public class EodService {
             null,
             ex.getMessage(),
             null);
+      }
+      try {
+        autoDatabaseBackupService.backupBeforeEndOfDay(LocalDateTime.now());
+      } catch (ApiException ex) {
+        return backupBlockedResponse(holiday, ex);
       }
       last = runOneDayInNewTx(holiday, userId);
       if (!last.success()) {
@@ -204,6 +226,17 @@ public class EodService {
         outcome.businessDate(),
         outcome.runId(),
         outcome.errorMessage(),
+        null);
+  }
+
+  private EodMutationResponse backupBlockedResponse(LocalDate businessDate, ApiException ex) {
+    return new EodMutationResponse(
+        "EOD gagal. Tanggal sistem tetap " + businessDate + ". " + ex.getMessage(),
+        EodRun.STATUS_FAILED,
+        businessDate,
+        businessDate,
+        null,
+        ex.getMessage(),
         null);
   }
 
