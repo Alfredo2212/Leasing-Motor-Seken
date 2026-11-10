@@ -23,7 +23,7 @@ class TutorialPDF(FPDF):
             return
         self.set_font("Body", "", 8)
         self.set_text_color(110, 110, 110)
-        self.cell(0, 6, "Xentrix - Leasing Kredit Motor  |  Tutorial Install", ln=True)
+        self.cell(0, 6, "Xentrix - Leasing Motor  |  Tutorial Install", ln=True)
         self.set_draw_color(200, 200, 200)
         self.line(18, 14, 192, 14)
         self.ln(4)
@@ -155,7 +155,7 @@ def build():
     pdf.ln(18)
     pdf.set_font("Body", "B", 22)
     pdf.set_text_color(20, 55, 95)
-    pdf.multi_cell(0, 10, "Xentrix - Leasing Kredit Motor", align="C")
+    pdf.multi_cell(0, 10, "Xentrix - Leasing Motor", align="C")
     pdf.ln(2)
     pdf.set_font("Body", "B", 16)
     pdf.set_text_color(60, 60, 60)
@@ -256,9 +256,9 @@ def build():
 
     pdf.callout(
         "Penting bila proses terasa macet (stuck)",
-        "Saat instalasi WSL, Docker, atau proses di Command Prompt / PowerShell terasa diam lama, "
-        "coba tekan Enter di jendela tersebut. Begitu juga jika Docker Desktop terlihat stuck: "
-        "tekan Enter pada dialog/jendela yang menunggu input, lalu tunggu status Docker menjadi Running.",
+        "Jika jendela hitam Command Prompt / PowerShell terasa diam lama: klik jendela itu, lalu tekan Enter. "
+        "Jika jendela biru/putih Docker Desktop terbuka dan tampak menunggu: klik Skip agar Docker dapat lanjut, "
+        "lalu tunggu sampai status Docker menjadi Running.",
     )
 
     # 5. Client
@@ -297,7 +297,7 @@ def build():
         [
             ("Gejala", "Yang bisa dicoba"),
             ("Minta restart berulang", "Restart, login, klik Xentrix.bat lagi sampai selesai."),
-            ("Proses diam / stuck", "Tekan Enter di jendela Command Prompt / PowerShell atau dialog Docker."),
+            ("Proses diam / stuck", "Klik jendela hitam Command Prompt / PowerShell lalu tekan Enter; jika jendela Docker biru/putih terbuka, klik Skip."),
             ("Docker belum Running", "Buka Docker Desktop manual, tunggu Running, lalu klik Xentrix.bat lagi."),
             ("Virtualisasi error", "Nyalakan Intel VT-x / AMD-V di BIOS, simpan, boot ulang."),
             ("Windows 32-bit (server)", "Tidak didukung. Gunakan PC server 64-bit."),
@@ -315,6 +315,55 @@ def build():
         "Dokumen ini mencakup langkah hingga aplikasi terbuka di browser (localhost / IP server). "
         "Panduan fitur harian aplikasi disediakan terpisah bila diperlukan.",
         align="C",
+    )
+
+    # 8. Note Mode Trial (halaman akhir)
+    pdf.add_page()
+    pdf.h1("8. Note Mode Trial")
+    pdf.p(
+        "Aplikasi Xentrix - Leasing Motor dapat dipakai dalam Mode Trial sebelum lisensi penuh diaktifkan. "
+        "Ketentuan berikut berlaku untuk semua pengguna."
+    )
+
+    pdf.h2("8.1 Durasi Trial")
+    pdf.p("Mode Trial berakhir bila salah satu batas berikut tercapai lebih dulu:")
+    pdf.bullet(
+        "Maksimal 7 kali Tutup Hari (EOD) yang berhasil, atau"
+    )
+    pdf.bullet(
+        "Maksimal 3 hari kalender sejak login pertama berhasil."
+    )
+    pdf.p(
+        "Manakah yang tercapai lebih dulu akan mengunci aplikasi. "
+        "Setelah terkunci, Anda perlu memasukkan kode lisensi untuk membuka kembali."
+    )
+
+    pdf.h2("8.2 Ketentuan selama Trial")
+    pdf.bullet(
+        "Semua menu tetap dapat digunakan selama Mode Trial, kecuali Backup & Restore "
+        "(Backup Database, Restore Database, Backup Uploads, dan Restore Uploads) "
+        "yang tidak tersedia dalam mode trial."
+    )
+    pdf.bullet(
+        "Saat trial berakhir dan aplikasi terkunci: Anda diarahkan ke halaman login. "
+        "Login dengan kata sandi tidak tersedia sampai lisensi dibuka. "
+        "Masukkan kode lisensi pada form yang tersedia."
+    )
+    pdf.bullet(
+        "Saat trial berakhir dan/atau saat lisensi berhasil dibuka: seluruh data bisnis "
+        "akan dihapus/direset. Setelah unlock berhasil, akun Security Administrator "
+        "dibuat ulang (pengguna admin, kata sandi Admin@123). Sistem dimulai dari nol."
+    )
+    pdf.bullet(
+        "Memasang ulang aplikasi tanpa menghapus data database (volume DB) "
+        "tidak mengembalikan Mode Trial jika aplikasi sudah terkunci."
+    )
+
+    pdf.callout(
+        "Penting",
+        "Simpan kode lisensi yang Anda terima dari penyedia. Setelah terkunci, "
+        "hanya kode lisensi yang dapat membuka aplikasi kembali. "
+        "Setelah unlock, segera ganti kata sandi admin default.",
     )
 
     pdf.output(str(OUT))
