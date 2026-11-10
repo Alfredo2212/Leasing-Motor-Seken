@@ -84,6 +84,9 @@ import { LaporanInventarisPage } from './pages/pelaporan/LaporanInventarisPage'
 import { LaporanBddPage } from './pages/pelaporan/LaporanBddPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
+import { BackupHubPage } from './pages/backup/BackupHubPage'
+import { MenuPlaceholderPage } from './pages/hub/MenuPlaceholderPage'
+import { PengajuanHubPage } from './pages/pengajuan/PengajuanHubPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
 import { TransaksiInventarisPage } from './pages/pembukuan/TransaksiInventarisPage'
 import { TransaksiBddPage } from './pages/pembukuan/TransaksiBddPage'
@@ -315,6 +318,38 @@ function App() {
               <Route path="/master/teller/*" element={<RedirectMasterTellerToTransaksi />} />
               <Route path="/master/teller" element={<Navigate to="/master/transaksi" replace />} />
               <Route
+                path="/pengajuan"
+                element={
+                  <RequireMenu>
+                    <PengajuanHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/bap"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="BAP" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/checklist"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Checklist Kredit" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/scoring"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Scoring" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
                 path="/pembukuan/coa"
                 element={
                   <RequireMenu>
@@ -513,6 +548,52 @@ function App() {
                 element={
                   <RequireMenu>
                     <LaporanBddPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/backup"
+                element={
+                  <RequireMenu>
+                    <BackupHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/backup/database"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Backup Database" message="Tidak dapat digunakan dalam mode trial" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/backup/restore-database"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage
+                      title="Restore Database"
+                      message="Tidak dapat digunakan dalam mode trial"
+                    />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/backup/uploads"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Backup Uploads" message="Tidak dapat digunakan dalam mode trial" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/backup/restore-uploads"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage
+                      title="Restore Uploads"
+                      message="Tidak dapat digunakan dalam mode trial"
+                    />
                   </RequireMenu>
                 }
               />
