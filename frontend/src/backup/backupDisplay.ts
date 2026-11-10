@@ -77,6 +77,21 @@ export function backupRestoreDatabasePageDescription(blocked: boolean): string {
   return 'Unggah dump SQL untuk mengganti seluruh database, termasuk lisensi dan tanggal sistem.'
 }
 
+export function backupUploadsPageDescription(blocked: boolean): string {
+  if (blocked) return 'Cadangan file unggahan mengikuti status lisensi.'
+  return 'Unduh zip file unggahan nasabah, agunan, avatar, dan perusahaan ke peramban.'
+}
+
+export const RESTORE_UPLOADS_WARNING_TITLE = 'Restore akan mengganti foto dan file unggahan'
+
+export const RESTORE_UPLOADS_WARNING_DETAIL =
+  'File unggahan nasabah, agunan, avatar, dan perusahaan akan diganti sesuai isi zip. Database tidak diubah. Anda tetap login setelah restore berhasil. Tindakan ini tidak dapat dibatalkan.'
+
+export function backupRestoreUploadsPageDescription(blocked: boolean): string {
+  if (blocked) return 'Restore file unggahan mengikuti status lisensi.'
+  return 'Unggah zip untuk mengganti file unggahan saja. Database tidak diubah dan sesi tetap aktif.'
+}
+
 /** Ukuran berkas untuk tabel. Nilai tidak valid ditampilkan sebagai strip. */
 export function formatBackupSize(sizeBytes: number | null | undefined): string {
   if (sizeBytes == null || !Number.isFinite(sizeBytes) || sizeBytes < 0) {

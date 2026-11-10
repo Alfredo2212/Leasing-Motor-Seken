@@ -4,11 +4,15 @@ import {
   BACKUP_TRIAL_BLOCKED_MESSAGE,
   RESTORE_DATABASE_WARNING_DETAIL,
   RESTORE_DATABASE_WARNING_TITLE,
+  RESTORE_UPLOADS_WARNING_DETAIL,
+  RESTORE_UPLOADS_WARNING_TITLE,
   backupDatabasePageDescription,
   backupHubCardDescription,
   backupHubTrialInfoLine,
   backupLicenseView,
   backupRestoreDatabasePageDescription,
+  backupRestoreUploadsPageDescription,
+  backupUploadsPageDescription,
   formatBackupSize,
   formatBackupTimestamp,
   isBackupFeatureUnlocked,
@@ -37,6 +41,11 @@ describe('backupHubCardDescription', () => {
       assert.equal(text.includes('tidak tersedia'), false)
     }
     assert.match(backupHubCardDescription('database', 'UNLOCKED'), /cadangan otomatis/i)
+    assert.match(backupHubCardDescription('uploads', 'UNLOCKED'), /nasabah/)
+    assert.match(backupHubCardDescription('uploads', 'UNLOCKED'), /agunan/)
+    assert.match(backupHubCardDescription('uploads', 'UNLOCKED'), /avatar/)
+    assert.match(backupHubCardDescription('uploads', 'UNLOCKED'), /perusahaan/)
+    assert.match(backupHubCardDescription('restore-uploads', 'UNLOCKED'), /Database tidak diubah/)
   })
 
   it('trial, terkunci, dan pra-trial tetap memakai pesan trial', () => {
@@ -80,6 +89,37 @@ describe('RESTORE_DATABASE_WARNING', () => {
     assert.match(RESTORE_DATABASE_WARNING_DETAIL, /lisensi/)
     assert.match(RESTORE_DATABASE_WARNING_DETAIL, /hari kerja/)
     assert.match(RESTORE_DATABASE_WARNING_DETAIL, /login/)
+  })
+})
+
+describe('backupUploadsPageDescription', () => {
+  it('membedakan halaman terkunci dan halaman aktif', () => {
+    assert.match(backupUploadsPageDescription(true), /lisensi/)
+    assert.match(backupUploadsPageDescription(false), /nasabah/)
+    assert.match(backupUploadsPageDescription(false), /agunan/)
+    assert.match(backupUploadsPageDescription(false), /avatar/)
+    assert.match(backupUploadsPageDescription(false), /perusahaan/)
+    assert.equal(backupUploadsPageDescription(false).includes('mode trial'), false)
+  })
+})
+
+describe('backupRestoreUploadsPageDescription', () => {
+  it('membedakan halaman terkunci dan halaman aktif', () => {
+    assert.match(backupRestoreUploadsPageDescription(true), /lisensi/)
+    assert.match(backupRestoreUploadsPageDescription(false), /zip/)
+    assert.match(backupRestoreUploadsPageDescription(false), /Database tidak diubah/)
+    assert.match(backupRestoreUploadsPageDescription(false), /sesi tetap aktif/)
+    assert.equal(backupRestoreUploadsPageDescription(false).includes('mode trial'), false)
+  })
+})
+
+describe('RESTORE_UPLOADS_WARNING', () => {
+  it('memperingatkan foto diganti tanpa logout paksa', () => {
+    assert.match(RESTORE_UPLOADS_WARNING_TITLE, /foto/)
+    assert.match(RESTORE_UPLOADS_WARNING_DETAIL, /nasabah/)
+    assert.match(RESTORE_UPLOADS_WARNING_DETAIL, /Database tidak diubah/)
+    assert.match(RESTORE_UPLOADS_WARNING_DETAIL, /tetap login/)
+    assert.equal(RESTORE_UPLOADS_WARNING_DETAIL.includes('login kembali'), false)
   })
 })
 

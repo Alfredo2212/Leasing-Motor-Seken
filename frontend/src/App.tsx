@@ -86,7 +86,9 @@ import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { BackupDatabasePage } from './pages/backup/BackupDatabasePage'
 import { BackupHubPage } from './pages/backup/BackupHubPage'
+import { BackupUploadsPage } from './pages/backup/BackupUploadsPage'
 import { RestoreDatabasePage } from './pages/backup/RestoreDatabasePage'
+import { RestoreUploadsPage } from './pages/backup/RestoreUploadsPage'
 import { MenuPlaceholderPage } from './pages/hub/MenuPlaceholderPage'
 import { PengajuanHubPage } from './pages/pengajuan/PengajuanHubPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
@@ -581,7 +583,7 @@ function App() {
                 path="/backup/uploads"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="Backup Uploads" message="Tidak dapat digunakan dalam mode trial" />
+                    <BackupUploadsPage />
                   </RequireMenu>
                 }
               />
@@ -589,10 +591,7 @@ function App() {
                 path="/backup/restore-uploads"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage
-                      title="Restore Uploads"
-                      message="Tidak dapat digunakan dalam mode trial"
-                    />
+                    <RestoreUploadsPage />
                   </RequireMenu>
                 }
               />
