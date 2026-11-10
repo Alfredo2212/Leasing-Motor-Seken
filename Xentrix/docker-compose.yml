@@ -39,6 +39,7 @@ services:
       FILE_STORAGE_PATH_AUDIT: /data/audit
       BACKUP_AUTO_DIR: /data/backups/auto
       BACKUP_RETENTION_MAX: ${BACKUP_RETENTION_MAX:-100}
+      PG_DUMP_COMMAND: ${PG_DUMP_COMMAND:-pg_dump}
       # MachineGuid Windows dari .env. Bukan kode permintaan lisensi.
       MOTOKREDIT_MACHINE_ID: ${MOTOKREDIT_MACHINE_ID:?set MOTOKREDIT_MACHINE_ID in .env}
     volumes:

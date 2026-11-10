@@ -6,8 +6,9 @@ RUN mvn -DskipTests package \
  && cp target/motokredit-backend-*.jar /tmp/app.jar
 
 FROM eclipse-temurin:21-jre
+# postgresql-client menyediakan pg_dump/psql untuk Backup & Restore in-app (Phase 2+).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl tzdata \
+ && apt-get install -y --no-install-recommends curl tzdata postgresql-client \
  && rm -rf /var/lib/apt/lists/*
 ENV TZ=Asia/Jakarta
 WORKDIR /app

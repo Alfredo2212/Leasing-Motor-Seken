@@ -17,6 +17,12 @@ public class BackupProperties {
   /** Maksimum file auto terbaru yang disimpan. Default {@link BackupConstants#AUTO_RETENTION_MAX}. */
   private int retentionMax = BackupConstants.AUTO_RETENTION_MAX;
 
+  /**
+   * Perintah {@code pg_dump} (PATH atau path absolut). Default {@code pg_dump}. Digunakan engine
+   * dump Phase 2.
+   */
+  private String pgDumpCommand = "pg_dump";
+
   public String getAutoDir() {
     return autoDir;
   }
@@ -31,5 +37,13 @@ public class BackupProperties {
 
   public void setRetentionMax(int retentionMax) {
     this.retentionMax = retentionMax;
+  }
+
+  public String getPgDumpCommand() {
+    return pgDumpCommand;
+  }
+
+  public void setPgDumpCommand(String pgDumpCommand) {
+    this.pgDumpCommand = pgDumpCommand;
   }
 }

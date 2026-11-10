@@ -1,0 +1,150 @@
+package com.motokredit.backup.service;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.motokredit.backup.PostgresJdbcUrl;
+import com.motokredit.backup.config.BackupProperties;
+import com.motokredit.common.web.ApiException;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceProperties;
+import org.springframework.http.HttpStatus;
+
+class DatabaseBackupServiceImplTest {
+
+  private DataSourceProperties dataSourceProperties;
+  private BackupProperties backupProperties;
+  private AtomicReference<List<String>> lastCommand;
+  private AtomicReference<Map<String, String>> lastEnv;
+
+  @BeforeEach
+  void setUp() {
+    dataSourceProperties = new DataSourceProperties();
+    dataSourceProperties.setUrl("jdbc:postgresql://localhost:8888/motokredit");
+    dataSourceProperties.setUsername("motokredit");
+    dataSourceProperties.setPassword("secret-pass");
+    backupProperties = new BackupProperties();
+    lastCommand = new AtomicReference<>();
+    lastEnv = new AtomicReference<>();
+  }
+
+  @Test
+  void buildCommandIncludesLockedFlagsAndConnection() {
+    DatabaseBackupServiceImpl service = newService((cmd, env, out, err) -> 0);
+    List<String> command =
+        service.buildPgDumpCommand(
+            PostgresJdbcUrl.parse(dataSourceProperties.getUrl()),
+            dataSourceProperties.getUsername());
+
+    assertEquals("pg_dump", command.get(0));
+    assertTrue(command.contains("-h"));
+    assertTrue(command.contains("localhost"));
+    assertTrue(command.contains("-p"));
+    assertTrue(command.contains("8888"));
+    assertTrue(command.contains("-U"));
+    assertTrue(command.contains("motokredit"));
+    assertTrue(command.contains("-d"));
+    assertTrue(command.contains(DatabaseBackupServiceImpl.FLAG_CLEAN));
+    assertTrue(command.contains(DatabaseBackupServiceImpl.FLAG_IF_EXISTS));
+    assertTrue(command.contains(DatabaseBackupServiceImpl.FLAG_NO_OWNER));
+    assertTrue(command.contains(DatabaseBackupServiceImpl.FLAG_NO_ACL));
+  }
+
+  @Test
+  void dumpToWritesStdoutAndPassesPasswordEnv() throws Exception {
+    byte[] payload = "-- dump contents\n".getBytes(StandardCharsets.UTF_8);
+    DatabaseBackupServiceImpl service =
+        newService(
+            (cmd, env, out, err) -> {
+              lastCommand.set(cmd);
+              lastEnv.set(env);
+              out.write(payload);
+              return 0;
+            });
+
+    ByteArrayOutputStream sink = new ByteArrayOutputStream();
+    service.dumpTo(sink);
+
+    assertArrayEquals(payload, sink.toByteArray());
+    assertEquals("secret-pass", lastEnv.get().get("PGPASSWORD"));
+    assertTrue(lastCommand.get().contains(DatabaseBackupServiceImpl.FLAG_CLEAN));
+  }
+
+  @Test
+  void dumpToFileCreatesParentAndWritesBytes(@TempDir Path tempDir) throws Exception {
+    byte[] payload = "CREATE TABLE license_state();".getBytes(StandardCharsets.UTF_8);
+    DatabaseBackupServiceImpl service =
+        newService(
+            (cmd, env, out, err) -> {
+              out.write(payload);
+              return 0;
+            });
+
+    Path target = tempDir.resolve("auto").resolve("backup-sod-20261110-080509.sql");
+    service.dumpToFile(target);
+
+    assertTrue(Files.isRegularFile(target));
+    assertArrayEquals(payload, Files.readAllBytes(target));
+  }
+
+  @Test
+  void dumpToFileDeletesPartialOnFailure(@TempDir Path tempDir) throws Exception {
+    DatabaseBackupServiceImpl service =
+        newService(
+            (cmd, env, out, err) -> {
+              out.write("partial".getBytes(StandardCharsets.UTF_8));
+              err.append("password authentication failed for user \"motokredit\"");
+              return 1;
+            });
+
+    Path target = tempDir.resolve("broken.sql");
+    ApiException ex = assertThrows(ApiException.class, () -> service.dumpToFile(target));
+    assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, ex.getStatus());
+    assertTrue(ex.getMessage().contains("Autentikasi database gagal"));
+    assertFalse(Files.exists(target));
+  }
+
+  @Test
+  void mapsMissingPgDumpToIndonesianMessage() {
+    DatabaseBackupServiceImpl service =
+        newService(
+            (cmd, env, out, err) -> {
+              throw new IOException("Cannot run program \"pg_dump\": CreateProcess error=2");
+            });
+
+    ApiException ex =
+        assertThrows(ApiException.class, () -> service.dumpTo(new ByteArrayOutputStream()));
+    assertTrue(ex.getMessage().contains("pg_dump tidak ditemukan"));
+  }
+
+  @Test
+  void mapsConnectionFailureFromStderr() {
+    ApiException ex =
+        DatabaseBackupServiceImpl.mapDumpFailure(2, "pg_dump: error: connection to server at \"db\" failed: Connection refused");
+    assertTrue(ex.getMessage().contains("Tidak dapat terhubung ke database"));
+  }
+
+  @Test
+  void restoreAndListStillDeferred() {
+    DatabaseBackupServiceImpl service = newService((cmd, env, out, err) -> 0);
+    assertThrows(UnsupportedOperationException.class, () -> service.restoreFrom(null));
+    assertThrows(UnsupportedOperationException.class, service::listAutoBackups);
+  }
+
+  private DatabaseBackupServiceImpl newService(PgDumpRunner runner) {
+    return new DatabaseBackupServiceImpl(dataSourceProperties, backupProperties, runner);
+  }
+}

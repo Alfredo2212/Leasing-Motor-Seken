@@ -1,13 +1,14 @@
 package com.motokredit.backup.service.stub;
 
 /**
- * Pesan stub Phase 1 — implementasi dump/restore/zip/auto menyusul di fase berikutnya.
+ * Pesan stub untuk operasi backup yang belum diimplementasikan di fase berjalan.
  */
-final class NotImplementedBackupSupport {
+public final class NotImplementedBackupSupport {
 
   private NotImplementedBackupSupport() {}
 
-  static UnsupportedOperationException notImplemented(String operation, String laterPhaseHint) {
+  public static UnsupportedOperationException notImplemented(
+      String operation, String laterPhaseHint) {
     return new UnsupportedOperationException(
         "Fitur backup belum diimplementasikan ("
             + operation
