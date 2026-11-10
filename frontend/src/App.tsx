@@ -84,6 +84,7 @@ import { LaporanInventarisPage } from './pages/pelaporan/LaporanInventarisPage'
 import { LaporanBddPage } from './pages/pelaporan/LaporanBddPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
+import { BackupDatabasePage } from './pages/backup/BackupDatabasePage'
 import { BackupHubPage } from './pages/backup/BackupHubPage'
 import { MenuPlaceholderPage } from './pages/hub/MenuPlaceholderPage'
 import { PengajuanHubPage } from './pages/pengajuan/PengajuanHubPage'
@@ -563,7 +564,7 @@ function App() {
                 path="/backup/database"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="Backup Database" message="Tidak dapat digunakan dalam mode trial" />
+                    <BackupDatabasePage />
                   </RequireMenu>
                 }
               />

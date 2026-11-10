@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test src/license/licenseDisplay.test.ts src/backup/restoreConfirm.test.ts"
+    "test": "node --experimental-strip-types --test src/license/licenseDisplay.test.ts src/backup/restoreConfirm.test.ts src/backup/backupDisplay.test.ts"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",

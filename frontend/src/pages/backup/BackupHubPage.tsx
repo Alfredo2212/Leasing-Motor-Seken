@@ -8,10 +8,13 @@ import {
 import { useMemo } from 'react'
 import { hasMenu } from '../../access/menuCatalog'
 import { useAuth } from '../../auth/AuthContext'
+import { backupHubCardDescription, backupHubTrialInfoLine } from '../../backup/backupDisplay'
+import { useBranding } from '../../branding/BrandingContext'
 import { MenuHubPage, type HubCard } from '../hub/MenuHubPage'
 
 export function BackupHubPage() {
   const { user } = useAuth()
+  const { licenseState } = useBranding()
   const can = (code: string) => hasMenu(user?.menus, code, user?.sa)
 
   const cards = useMemo<HubCard[]>(
@@ -21,7 +24,7 @@ export function BackupHubPage() {
           key: 'database',
           path: '/backup/database',
           title: 'Backup Database',
-          description: 'Cadangkan database aplikasi — tidak tersedia dalam mode trial.',
+          description: backupHubCardDescription('database', licenseState),
           icon: <DatabaseOutlined />,
           tone: 'blue' as const,
           visible: can('BACKUP_DATABASE'),
@@ -30,7 +33,7 @@ export function BackupHubPage() {
           key: 'restore-database',
           path: '/backup/restore-database',
           title: 'Restore Database',
-          description: 'Pulihkan database dari cadangan — tidak tersedia dalam mode trial.',
+          description: backupHubCardDescription('restore-database', licenseState),
           icon: <CloudUploadOutlined />,
           tone: 'amber' as const,
           visible: can('BACKUP_RESTORE_DATABASE'),
@@ -39,7 +42,7 @@ export function BackupHubPage() {
           key: 'uploads',
           path: '/backup/uploads',
           title: 'Backup Uploads',
-          description: 'Cadangkan file unggahan — tidak tersedia dalam mode trial.',
+          description: backupHubCardDescription('uploads', licenseState),
           icon: <CloudDownloadOutlined />,
           tone: 'teal' as const,
           visible: can('BACKUP_UPLOADS'),
@@ -48,7 +51,7 @@ export function BackupHubPage() {
           key: 'restore-uploads',
           path: '/backup/restore-uploads',
           title: 'Restore Uploads',
-          description: 'Pulihkan file unggahan dari cadangan — tidak tersedia dalam mode trial.',
+          description: backupHubCardDescription('restore-uploads', licenseState),
           icon: <HddOutlined />,
           tone: 'slate' as const,
           visible: can('BACKUP_RESTORE_UPLOADS'),
@@ -56,7 +59,7 @@ export function BackupHubPage() {
       ]
         .filter((c) => c.visible)
         .map(({ visible: _v, ...card }) => card),
-    [user?.menus, user?.sa],
+    [user?.menus, user?.sa, licenseState],
   )
 
   return (
@@ -74,7 +77,7 @@ export function BackupHubPage() {
         <>
           Parent <strong>Backup & Restore</strong> muncul jika minimal satu menu backup/restore aktif
         </>,
-        <>Tidak dapat digunakan dalam mode trial</>,
+        <>{backupHubTrialInfoLine(licenseState)}</>,
       ]}
     />
   )
