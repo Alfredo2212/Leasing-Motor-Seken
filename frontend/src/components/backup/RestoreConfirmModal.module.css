@@ -1,0 +1,86 @@
+.content {
+  background: #fff;
+  border-radius: 16px;
+}
+
+.body {
+  padding: 0;
+}
+
+.iconTile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(185, 28, 28, 0.1);
+  color: #b91c1c;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.title {
+  margin: 12px 0 0;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--mk-text, #1f2937);
+}
+
+.message {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.57;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.file {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fafafa;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.88);
+  word-break: break-word;
+}
+
+.fileLabel {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.tokenLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.tokenHint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
