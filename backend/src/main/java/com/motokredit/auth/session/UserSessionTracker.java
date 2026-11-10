@@ -80,4 +80,15 @@ public class UserSessionTracker {
       }
     }
   }
+
+  /**
+   * Invalidate every tracked session (semua user). Dipakai setelah restore database penuh agar
+   * semua klien wajib login ulang.
+   */
+  public void invalidateAll() {
+    List<Long> userIds = new ArrayList<>(sessionsByUserId.keySet());
+    for (Long userId : userIds) {
+      invalidateAllForUser(userId);
+    }
+  }
 }

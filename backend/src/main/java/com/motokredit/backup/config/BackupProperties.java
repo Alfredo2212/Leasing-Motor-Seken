@@ -23,6 +23,12 @@ public class BackupProperties {
    */
   private String pgDumpCommand = "pg_dump";
 
+  /**
+   * Perintah {@code psql} (PATH atau path absolut). Default {@code psql}. Digunakan engine restore
+   * Phase 3.
+   */
+  private String psqlCommand = "psql";
+
   public String getAutoDir() {
     return autoDir;
   }
@@ -45,5 +51,13 @@ public class BackupProperties {
 
   public void setPgDumpCommand(String pgDumpCommand) {
     this.pgDumpCommand = pgDumpCommand;
+  }
+
+  public String getPsqlCommand() {
+    return psqlCommand;
+  }
+
+  public void setPsqlCommand(String psqlCommand) {
+    this.psqlCommand = psqlCommand;
   }
 }

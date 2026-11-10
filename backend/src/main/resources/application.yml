@@ -56,3 +56,4 @@ app:
     auto-dir: ${BACKUP_AUTO_DIR:./data/backups/auto}
     retention-max: ${BACKUP_RETENTION_MAX:100}
     pg-dump-command: ${PG_DUMP_COMMAND:pg_dump}
+    psql-command: ${PSQL_COMMAND:psql}

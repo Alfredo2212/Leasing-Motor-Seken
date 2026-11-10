@@ -1,7 +1,7 @@
 package com.motokredit.backup;
 
 /**
- * Konstanta fitur Backup & Restore. Implementasi dump/restore/zip menyusul di fase berikutnya.
+ * Konstanta fitur Backup & Restore (dump/restore SQL, auto-backup, zip uploads).
  */
 public final class BackupConstants {
 

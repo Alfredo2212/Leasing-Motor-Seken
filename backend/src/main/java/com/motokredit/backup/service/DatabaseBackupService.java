@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * Backup / restore database PostgreSQL penuh (pg_dump / psql).
  *
- * <p>Dump (Phase 2): {@link #dumpTo} / {@link #dumpToFile}. Restore & daftar auto: fase berikutnya.
+ * <p>Dump (Phase 2): {@link #dumpTo} / {@link #dumpToFile}. Restore (Phase 3): {@link
+ * #restoreFrom}. Daftar auto: fase berikutnya.
  */
 public interface DatabaseBackupService {
 
@@ -22,9 +23,16 @@ public interface DatabaseBackupService {
 
   /**
    * Restore penuh dari stream unggahan {@code .sql} (replace). Lisensi & business day mengikuti
-   * isi dump. Belum diimplementasikan di Phase 2.
+   * isi dump.
+   *
+   * <p>Wajib {@code confirmToken} persis {@code RESTORE}. Setelah sukses, sesi dilacak di-invalidate
+   * (force re-login); wiring respons HTTP/login message di fase API.
+   *
+   * @param sql isi file dump
+   * @param originalFilename nama file asli (validasi ekstensi {@code .sql})
+   * @param confirmToken harus sama dengan token konfirmasi restore
    */
-  void restoreFrom(InputStream sql);
+  void restoreFrom(InputStream sql, String originalFilename, String confirmToken);
 
   /**
    * Tulis dump penuh ke path file di server (dipakai auto SOD/EOD di fase berikutnya).
@@ -37,7 +45,7 @@ public interface DatabaseBackupService {
    * Daftar file auto-backup SQL di server (terbaru dulu), untuk halaman Backup Database.
    *
    * <p>Restore dari daftar ini tidak one-click; restore tetap lewat unggah di Restore Database.
-   * Belum diimplementasikan di Phase 2.
+   * Belum diimplementasikan di Phase 3.
    */
   List<AutoBackupEntry> listAutoBackups();
 
