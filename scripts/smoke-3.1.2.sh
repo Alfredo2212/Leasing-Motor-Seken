@@ -39,7 +39,7 @@ login_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   -d '{"username":"admin","password":"Admin@123"}' || true)"
 [[ "$login_code" == "200" ]] && ok "Login SA" || ko "Login (HTTP $login_code)"
 
-echo "[1] Siapkan debitur + produk + jenis biaya"
+echo "[1] Siapkan debitur + produk uji + jenis biaya"
 NIK="9$(date +%s)${RANDOM}"
 NIK="$(printf '%s' "$NIK" | cut -c1-16)"
 while [[ ${#NIK} -lt 16 ]]; do NIK="${NIK}0"; done
@@ -58,7 +58,15 @@ curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
 PRODUCT_ID="$(
   tr '{' '\n' < /tmp/mk312_prod.json | grep 'PRD-SMOKE' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true
 )"
-[[ -n "${PRODUCT_ID:-}" ]] && ok "Produk id=$PRODUCT_ID" || ko "Produk PRD-SMOKE"
+if [[ -z "${PRODUCT_ID:-}" ]]; then
+  curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+    -o /tmp/mk312_prod_create.json -w "%{http_code}" \
+    -H "Content-Type: application/json" \
+    -X POST "$API_BASE/api/master/produk" \
+    -d '{"kode":"PRD-SMOKE","nama":"Kredit Motor Seken (Smoke)","aktif":true}' >/dev/null || true
+  PRODUCT_ID="$(grep -o '"id":[0-9]*' /tmp/mk312_prod_create.json | head -1 | cut -d: -f2 || true)"
+fi
+[[ -n "${PRODUCT_ID:-}" ]] && ok "Produk uji id=$PRODUCT_ID" || ko "Produk uji"
 
 curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" -o /tmp/mk312_leaves.json \
   "$API_BASE/api/master/coa/leaves" >/dev/null || true

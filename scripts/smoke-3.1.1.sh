@@ -47,7 +47,7 @@ else
   ko "Login (HTTP $login_code)"
 fi
 
-echo "[2] Pastikan ada debitur aktif + produk PRD-SMOKE"
+echo "[2] Pastikan ada debitur aktif + buat produk uji bila katalog kosong"
 NIK="7$(date +%s | tail -c 15)"
 NIK="$(printf '%s' "$NIK" | cut -c1-16)"
 while [[ ${#NIK} -lt 16 ]]; do NIK="${NIK}0"; done
@@ -69,15 +69,25 @@ prod_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
   "$API_BASE/api/master/produk" || true)"
 PRODUCT_ID=""
 if [[ "$prod_code" == "200" ]] && grep -q 'PRD-SMOKE' /tmp/mk311_prod.json; then
-  # Ambil objek yang mengandung PRD-SMOKE lalu id-nya
   PRODUCT_ID="$(
     tr '{' '\n' < /tmp/mk311_prod.json | grep 'PRD-SMOKE' | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2 || true
   )"
 fi
+if [[ -z "${PRODUCT_ID:-}" ]]; then
+  create_prod="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+    -o /tmp/mk311_prod_create.json -w "%{http_code}" \
+    -H "Content-Type: application/json" \
+    -X POST "$API_BASE/api/master/produk" \
+    -d '{"kode":"PRD-SMOKE","nama":"Kredit Motor Seken (Smoke)","aktif":true}' || true)"
+  PRODUCT_ID="$(grep -o '"id":[0-9]*' /tmp/mk311_prod_create.json | head -1 | cut -d: -f2 || true)"
+  if [[ "$create_prod" != "201" ]]; then
+    ko "Buat produk uji (HTTP $create_prod). Body: $(cat /tmp/mk311_prod_create.json 2>/dev/null || true)"
+  fi
+fi
 if [[ -n "${PRODUCT_ID:-}" ]]; then
-  ok "Produk PRD-SMOKE id=$PRODUCT_ID"
+  ok "Produk uji id=$PRODUCT_ID"
 else
-  ko "Produk PRD-SMOKE (HTTP $prod_code). Body: $(cat /tmp/mk311_prod.json 2>/dev/null || true)"
+  ko "Produk uji tidak tersedia"
 fi
 
 echo "[3] POST draft tanpa debtor_id → 400"
