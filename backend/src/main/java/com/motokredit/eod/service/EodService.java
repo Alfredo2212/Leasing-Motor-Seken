@@ -8,6 +8,7 @@ import com.motokredit.eod.domain.EodRun;
 import com.motokredit.eod.repo.EodRunRepository;
 import com.motokredit.eod.web.dto.EodMutationResponse;
 import com.motokredit.eod.web.dto.EodStatusResponse;
+import com.motokredit.license.service.LicenseService;
 import com.motokredit.master.parameter.service.ParameterService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,6 +44,7 @@ public class EodService {
   private final NeracaService neracaService;
   private final ParameterService parameterService;
   private final LabaRugiPenutupanService labaRugiPenutupanService;
+  private final LicenseService licenseService;
   private final TransactionTemplate requiresNewTx;
 
   public EodService(
@@ -58,6 +60,7 @@ public class EodService {
       NeracaService neracaService,
       ParameterService parameterService,
       LabaRugiPenutupanService labaRugiPenutupanService,
+      LicenseService licenseService,
       PlatformTransactionManager transactionManager) {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
@@ -71,6 +74,7 @@ public class EodService {
     this.neracaService = neracaService;
     this.parameterService = parameterService;
     this.labaRugiPenutupanService = labaRugiPenutupanService;
+    this.licenseService = licenseService;
     this.requiresNewTx = new TransactionTemplate(transactionManager);
     this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
@@ -254,6 +258,8 @@ public class EodService {
             amortisasiInventarisBddService.persistPosted(run.getId(), amorInvBddResult);
             ppkaEodService.persistJournals(run.getId(), ppkaResult);
             snapshotAngsuranService.persist(run.getId(), snapResult);
+            // Dual-lock trial: tiap Tutup Hari sukses (termasuk cascade libur) dihitung.
+            licenseService.recordSuccessfulEod();
 
             return DayOutcome.ok(d, next, run.getId(), neraca);
           } catch (ApiException ex) {

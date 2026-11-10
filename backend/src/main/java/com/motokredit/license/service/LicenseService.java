@@ -10,33 +10,59 @@ import com.motokredit.license.LicenseTokenVerifier;
 import com.motokredit.license.domain.LicenseState;
 import com.motokredit.license.repo.LicenseStateRepository;
 import com.motokredit.license.web.dto.LicenseStatusResponse;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Status lisensi trial offline. Batas satu bulan memakai tanggal bisnis.
- * Jendela token memakai jam dinding server lewat {@link LicenseTokenVerifier}.
+ * Status lisensi trial offline. Dual lock (OR): 7 Tutup Hari sukses, atau kalender server
+ * Asia/Jakarta mencapai hari ke-4 sejak first login. Jendela token memakai jam dinding server lewat
+ * {@link LicenseTokenVerifier}.
  */
 @Service
 public class LicenseService {
+
+  /** Zona kalender trial — selaras jam dinding lisensi. */
+  public static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
+
+  /** Tutup Hari sukses yang memicu LOCKED (inklusif). */
+  public static final int TRIAL_EOD_LIMIT = 7;
+
+  /** Hari kalender setelah anchor first-login saat LOCKED dimulai (hari ke-4 = anchor + 3). */
+  public static final int TRIAL_CALENDAR_DAYS = 3;
 
   private final LicenseStateRepository repository;
   private final SystemDateService systemDateService;
   private final LicenseTokenVerifier verifier;
   private final LicenseRequestCode requestCode;
+  private final Clock clock;
 
+  @Autowired
   public LicenseService(
       LicenseStateRepository repository,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode) {
+    this(repository, systemDateService, verifier, requestCode, Clock.system(ZONE));
+  }
+
+  /** Constructor uji: jam dinding kalender bisa diganti. */
+  public LicenseService(
+      LicenseStateRepository repository,
+      SystemDateService systemDateService,
+      LicenseTokenVerifier verifier,
+      LicenseRequestCode requestCode,
+      Clock clock) {
     this.repository = repository;
     this.systemDateService = systemDateService;
     this.verifier = verifier;
     this.requestCode = requestCode;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
@@ -55,11 +81,29 @@ public class LicenseService {
       return;
     }
     if (state.getFirstLoginAt() == null) {
-      state.setFirstLoginAt(Instant.now());
+      state.setFirstLoginAt(Instant.now(clock));
     }
     if (state.getFirstLoginBusinessDate() == null) {
       state.setFirstLoginBusinessDate(systemDateService.current());
     }
+    repository.save(state);
+  }
+
+  /**
+   * Naikkan penghitung Tutup Hari sukses (termasuk cascade libur) dalam transaksi pemanggil,
+   * lalu fase dihitung ulang via {@link #status()} / filter.
+   */
+  @Transactional
+  public void recordSuccessfulEod() {
+    LicenseState state = requireRow();
+    if (state.getUnlockedAt() != null) {
+      return;
+    }
+    int next = state.getSuccessfulEodCount() + 1;
+    if (next < 0) {
+      next = Integer.MAX_VALUE;
+    }
+    state.setSuccessfulEodCount(next);
     repository.save(state);
   }
 
@@ -83,7 +127,7 @@ public class LicenseService {
     if (claims.nonce().equals(state.getRedeemedNonce())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi sudah pernah digunakan.");
     }
-    state.setUnlockedAt(Instant.now());
+    state.setUnlockedAt(Instant.now(clock));
     state.setRedeemedNonce(claims.nonce());
     state.setBoundMachineCode(localCode);
     repository.save(state);
@@ -113,11 +157,20 @@ public class LicenseService {
     if (state.getFirstLoginAt() == null || state.getFirstLoginBusinessDate() == null) {
       return LicensePhase.PRE_TRIAL;
     }
-    LocalDate anniversary = state.getFirstLoginBusinessDate().plusMonths(1);
-    if (systemDateService.current().isBefore(anniversary)) {
-      return LicensePhase.TRIAL;
+    if (state.getSuccessfulEodCount() >= TRIAL_EOD_LIMIT || calendarLocked(state.getFirstLoginAt())) {
+      return LicensePhase.LOCKED;
     }
-    return LicensePhase.LOCKED;
+    return LicensePhase.TRIAL;
+  }
+
+  /**
+   * Day 0 = tanggal kalender first login (Asia/Jakarta). Day 1–2 masih TRIAL. Day 3 (anchor + 3)
+   * = awal hari ke-4 → LOCKED.
+   */
+  private boolean calendarLocked(Instant firstLoginAt) {
+    LocalDate anchor = firstLoginAt.atZone(ZONE).toLocalDate();
+    LocalDate today = LocalDate.now(clock);
+    return !today.isBefore(anchor.plusDays(TRIAL_CALENDAR_DAYS));
   }
 
   private LicenseState requireRow() {

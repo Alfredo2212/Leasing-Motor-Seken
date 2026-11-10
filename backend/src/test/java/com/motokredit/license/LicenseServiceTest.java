@@ -35,9 +35,17 @@ import org.springframework.http.HttpStatus;
 
 class LicenseServiceTest {
 
+  /** Kalender first-login (Asia/Jakarta) = day 0. */
   private static final LocalDate ANCHOR = LocalDate.of(2026, 11, 5);
-  private static final LocalDate DAY_BEFORE_LOCK = LocalDate.of(2026, 12, 4);
-  private static final LocalDate LOCK_DAY = LocalDate.of(2026, 12, 5);
+
+  /** Day 2 masih TRIAL (maks 3 hari kalender: day 0–2). */
+  private static final LocalDate DAY_2 = ANCHOR.plusDays(2);
+
+  /** Day 3 = awal hari ke-4 → LOCKED (anchor + 3). */
+  private static final LocalDate LOCK_DAY = ANCHOR.plusDays(3);
+
+  private static final Instant ANCHOR_INSTANT =
+      ANCHOR.atStartOfDay(LicenseService.ZONE).toInstant();
   private static final String NONCE = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg";
   private static final String OTHER_NONCE = "SECONDNONCESECONDNONCESECONDNONCE12";
   private static final Instant NOT_BEFORE = Instant.parse("2026-11-05T01:00:00Z");
@@ -49,6 +57,7 @@ class LicenseServiceTest {
 
   private LicenseState row;
   private LocalDate businessDate;
+  private Instant wallClock;
   private LicenseService service;
 
   @BeforeAll
@@ -62,6 +71,7 @@ class LicenseServiceTest {
   void setUp() {
     row = new LicenseState();
     businessDate = ANCHOR;
+    wallClock = ANCHOR_INSTANT.plus(Duration.ofHours(10));
     LicenseStateRepository repository =
         proxy(
             LicenseStateRepository.class,
@@ -74,17 +84,35 @@ class LicenseServiceTest {
               }
               throw new UnsupportedOperationException("Unexpected: " + method.getName());
             });
-    Clock clock = Clock.fixed(NOT_BEFORE.plus(Duration.ofMinutes(30)), LicenseTokenVerifier.JAKARTA);
+    Clock clock =
+        new Clock() {
+          @Override
+          public java.time.ZoneId getZone() {
+            return LicenseService.ZONE;
+          }
+
+          @Override
+          public Clock withZone(java.time.ZoneId zone) {
+            return Clock.fixed(wallClock, zone);
+          }
+
+          @Override
+          public Instant instant() {
+            return wallClock;
+          }
+        };
+    Clock tokenClock = Clock.fixed(NOT_BEFORE.plus(Duration.ofMinutes(30)), LicenseService.ZONE);
     service =
         new LicenseService(
             repository,
             new StubSystemDate(),
-            new LicenseTokenVerifier(keys.getPublic(), clock),
-            REQUEST_CODE);
+            new LicenseTokenVerifier(keys.getPublic(), tokenClock),
+            REQUEST_CODE,
+            clock);
   }
 
   @Test
-  void anchorStampsOnceAndTrialLocksOnAnniversary() {
+  void anchorStampsOnceAndStaysTrialUntilCalendarDay3() {
     LicenseStatusResponse before = service.status();
     assertEquals(LicensePhase.PRE_TRIAL, before.state());
     assertEquals(false, before.trialDisplay());
@@ -97,12 +125,14 @@ class LicenseServiceTest {
     assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
     assertTrial(service.status());
 
-    businessDate = DAY_BEFORE_LOCK;
+    setCalendar(DAY_2);
+    businessDate = DAY_2;
     service.stampFirstLogin();
     assertEquals(stampedAt, row.getFirstLoginAt());
     assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
     assertTrial(service.status());
 
+    setCalendar(LOCK_DAY);
     businessDate = LOCK_DAY;
     service.stampFirstLogin();
     assertEquals(stampedAt, row.getFirstLoginAt());
@@ -115,28 +145,57 @@ class LicenseServiceTest {
   }
 
   @Test
-  void partialAnchorKeepsExistingBusinessDate() {
-    row.setFirstLoginBusinessDate(ANCHOR);
-    businessDate = LOCK_DAY;
+  void calendarDaysZeroThroughTwoRemainTrial() {
+    stampTrialAtAnchor();
 
-    service.stampFirstLogin();
-
-    assertNotNull(row.getFirstLoginAt());
-    assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
+    setCalendar(ANCHOR);
+    assertTrial(service.status());
+    setCalendar(ANCHOR.plusDays(1));
+    assertTrial(service.status());
+    setCalendar(DAY_2);
+    assertTrial(service.status());
+    setCalendar(LOCK_DAY);
     assertEquals(LicensePhase.LOCKED, service.status().state());
-
-    Instant stampedAt = row.getFirstLoginAt();
-    businessDate = LOCK_DAY.plusDays(3);
-    service.stampFirstLogin();
-    assertEquals(stampedAt, row.getFirstLoginAt());
-    assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
   }
 
   @Test
-  void unlockStaysUnlockedAfterTheTrialMonth() throws Exception {
-    row.setFirstLoginAt(Instant.parse("2026-11-05T01:00:00Z"));
-    row.setFirstLoginBusinessDate(ANCHOR);
-    businessDate = LOCK_DAY;
+  void sixSuccessfulEodStayTrialSeventhLocks() {
+    stampTrialAtAnchor();
+    assertEquals(0, row.getSuccessfulEodCount());
+
+    for (int i = 1; i <= 6; i++) {
+      service.recordSuccessfulEod();
+      assertEquals(i, row.getSuccessfulEodCount());
+      assertTrial(service.status());
+    }
+
+    service.recordSuccessfulEod();
+    assertEquals(7, row.getSuccessfulEodCount());
+    LicenseStatusResponse locked = service.status();
+    assertEquals(LicensePhase.LOCKED, locked.state());
+    assertTrue(locked.loginBlocked());
+  }
+
+  @Test
+  void eitherLockerAloneLocks() {
+    stampTrialAtAnchor();
+
+    setCalendar(DAY_2);
+    row.setSuccessfulEodCount(7);
+    assertEquals(LicensePhase.LOCKED, service.status().state());
+
+    row.setSuccessfulEodCount(0);
+    assertTrial(service.status());
+
+    setCalendar(LOCK_DAY);
+    assertEquals(LicensePhase.LOCKED, service.status().state());
+  }
+
+  @Test
+  void unlockWinsOverBothLockers() throws Exception {
+    stampTrialAtAnchor();
+    row.setSuccessfulEodCount(7);
+    setCalendar(LOCK_DAY);
     assertEquals(LicensePhase.LOCKED, service.status().state());
 
     LicenseStatusResponse unlocked = service.unlock(sign(NONCE));
@@ -149,7 +208,8 @@ class LicenseServiceTest {
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(REQUEST_CODE.canonical(), row.getBoundMachineCode());
 
-    businessDate = LOCK_DAY.plusYears(2);
+    setCalendar(LOCK_DAY.plusYears(2));
+    row.setSuccessfulEodCount(99);
     LicenseStatusResponse later = service.status();
     assertEquals(LicensePhase.UNLOCKED, later.state());
     assertEquals(false, later.trialDisplay());
@@ -163,10 +223,42 @@ class LicenseServiceTest {
   }
 
   @Test
-  void foreignCodeIsRejectedWithoutChangingTheRow() throws Exception {
-    row.setFirstLoginAt(Instant.parse("2026-11-05T01:00:00Z"));
+  void recordSuccessfulEodSkippedWhenAlreadyUnlocked() throws Exception {
+    stampTrialAtAnchor();
+    service.unlock(sign(NONCE));
+    assertEquals(0, row.getSuccessfulEodCount());
+
+    service.recordSuccessfulEod();
+    assertEquals(0, row.getSuccessfulEodCount());
+    assertEquals(LicensePhase.UNLOCKED, service.status().state());
+  }
+
+  @Test
+  void partialAnchorKeepsExistingBusinessDate() {
     row.setFirstLoginBusinessDate(ANCHOR);
+    setCalendar(LOCK_DAY);
     businessDate = LOCK_DAY;
+
+    service.stampFirstLogin();
+
+    Instant stampedAt = row.getFirstLoginAt();
+    assertNotNull(stampedAt);
+    assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
+    // Kalender lock memakai firstLoginAt (baru distempel hari ini), bukan business date audit.
+    assertTrial(service.status());
+
+    setCalendar(LOCK_DAY.plusDays(3));
+    businessDate = LOCK_DAY.plusDays(3);
+    service.stampFirstLogin();
+    assertEquals(stampedAt, row.getFirstLoginAt());
+    assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
+    assertEquals(LicensePhase.LOCKED, service.status().state());
+  }
+
+  @Test
+  void foreignCodeIsRejectedWithoutChangingTheRow() throws Exception {
+    stampTrialAtAnchor();
+    setCalendar(LOCK_DAY);
     assertNotEquals(REQUEST_CODE.canonical(), FOREIGN_CODE);
 
     ApiException foreign =
@@ -192,12 +284,12 @@ class LicenseServiceTest {
   @Test
   void copiedUnlockFromAnotherCodeIsLockedUntilMatchingToken() throws Exception {
     Instant copiedAt = Instant.parse("2026-10-01T00:00:00Z");
-    row.setFirstLoginAt(Instant.parse("2026-11-05T01:00:00Z"));
+    row.setFirstLoginAt(ANCHOR_INSTANT);
     row.setFirstLoginBusinessDate(ANCHOR);
     row.setUnlockedAt(copiedAt);
     row.setRedeemedNonce(NONCE);
     row.setBoundMachineCode(FOREIGN_CODE);
-    businessDate = ANCHOR;
+    setCalendar(ANCHOR);
 
     LicenseStatusResponse copied = service.status();
     assertEquals(LicensePhase.LOCKED, copied.state());
@@ -224,9 +316,8 @@ class LicenseServiceTest {
 
   @Test
   void badTokenDoesNotSetUnlockedAt() {
-    row.setFirstLoginAt(Instant.parse("2026-11-05T01:00:00Z"));
-    row.setFirstLoginBusinessDate(ANCHOR);
-    businessDate = LOCK_DAY;
+    stampTrialAtAnchor();
+    setCalendar(LOCK_DAY);
 
     ApiException ex = assertThrows(ApiException.class, () -> service.unlock("bukan-token"));
     assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
@@ -237,10 +328,9 @@ class LicenseServiceTest {
 
   @Test
   void reusedNonceWhileLockedIsRejected() throws Exception {
-    row.setFirstLoginAt(Instant.parse("2026-11-05T01:00:00Z"));
-    row.setFirstLoginBusinessDate(ANCHOR);
+    stampTrialAtAnchor();
     row.setRedeemedNonce(NONCE);
-    businessDate = LOCK_DAY;
+    setCalendar(LOCK_DAY);
 
     ApiException ex = assertThrows(ApiException.class, () -> service.unlock(sign(NONCE)));
     assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
@@ -248,6 +338,18 @@ class LicenseServiceTest {
     assertNull(row.getUnlockedAt());
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(LicensePhase.LOCKED, service.status().state());
+  }
+
+  private void stampTrialAtAnchor() {
+    row.setFirstLoginAt(ANCHOR_INSTANT);
+    row.setFirstLoginBusinessDate(ANCHOR);
+    setCalendar(ANCHOR);
+    businessDate = ANCHOR;
+    assertTrial(service.status());
+  }
+
+  private void setCalendar(LocalDate day) {
+    wallClock = day.atStartOfDay(LicenseService.ZONE).plusHours(10).toInstant();
   }
 
   private void assertTrial(LicenseStatusResponse status) {

@@ -31,6 +31,9 @@ public class LicenseState {
   @Column(name = "bound_machine_code", length = 25)
   private String boundMachineCode;
 
+  @Column(name = "successful_eod_count", nullable = false)
+  private int successfulEodCount;
+
   public Short getId() {
     return id;
   }
@@ -73,5 +76,13 @@ public class LicenseState {
 
   public void setBoundMachineCode(String boundMachineCode) {
     this.boundMachineCode = boundMachineCode;
+  }
+
+  public int getSuccessfulEodCount() {
+    return successfulEodCount;
+  }
+
+  public void setSuccessfulEodCount(int successfulEodCount) {
+    this.successfulEodCount = successfulEodCount;
   }
 }
