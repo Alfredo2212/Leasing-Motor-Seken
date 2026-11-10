@@ -10,6 +10,9 @@ export type MenuCode =
   | 'MASTER_PEMBUKUAN'
   | 'MASTER_TRANSAKSI'
   | 'MASTER_KREDIT'
+  | 'PENGAJUAN_BAP'
+  | 'PENGAJUAN_CHECKLIST'
+  | 'PENGAJUAN_SCORING'
   | 'TRANSAKSI_SETORAN'
   | 'TRANSAKSI_PENARIKAN'
   | 'TRANSAKSI_PEMINDAHBUKUAN'
@@ -43,6 +46,10 @@ export type MenuCode =
   | 'PEMBUKUAN_RINCIAN_ABA'
   | 'PEMBUKUAN_INVENTARIS'
   | 'PEMBUKUAN_BDD'
+  | 'BACKUP_DATABASE'
+  | 'BACKUP_RESTORE_DATABASE'
+  | 'BACKUP_UPLOADS'
+  | 'BACKUP_RESTORE_UPLOADS'
   | 'AUDIT_LOG_INTERFACE'
   | 'AUDIT_LOG_DATABASE'
   | 'AUDIT_LOG_BACKEND'
@@ -81,6 +88,13 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'MASTER_TRANSAKSI', path: '/master/transaksi', label: 'Master / Master Transaksi' },
   { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / Master Kredit' },
+  { code: 'PENGAJUAN_BAP', path: '/pengajuan/bap', label: 'Pengajuan Kredit / BAP' },
+  {
+    code: 'PENGAJUAN_CHECKLIST',
+    path: '/pengajuan/checklist',
+    label: 'Pengajuan Kredit / Checklist Kredit',
+  },
+  { code: 'PENGAJUAN_SCORING', path: '/pengajuan/scoring', label: 'Pengajuan Kredit / Scoring' },
   { code: 'TRANSAKSI_SETORAN', path: '/transaksi/setoran', label: 'Transaksi / Transaksi Setoran' },
   { code: 'TRANSAKSI_PENARIKAN', path: '/transaksi/penarikan', label: 'Transaksi / Transaksi Penarikan' },
   {
@@ -177,6 +191,26 @@ export const MENU_CATALOG: MenuDef[] = [
     label: 'Pembukuan / BDD',
   },
   {
+    code: 'BACKUP_DATABASE',
+    path: '/backup/database',
+    label: 'Backup & Restore / Backup Database',
+  },
+  {
+    code: 'BACKUP_RESTORE_DATABASE',
+    path: '/backup/restore-database',
+    label: 'Backup & Restore / Restore Database',
+  },
+  {
+    code: 'BACKUP_UPLOADS',
+    path: '/backup/uploads',
+    label: 'Backup & Restore / Backup Uploads',
+  },
+  {
+    code: 'BACKUP_RESTORE_UPLOADS',
+    path: '/backup/restore-uploads',
+    label: 'Backup & Restore / Restore Uploads',
+  },
+  {
     code: 'AUDIT_LOG_INTERFACE',
     path: '/audit/interface',
     label: 'Audit / Log Interface',
@@ -219,6 +253,12 @@ const MASTER_MENU_CODES: MenuCode[] = [
   'MASTER_PEMBUKUAN',
   'MASTER_TRANSAKSI',
   'MASTER_KREDIT',
+]
+
+const PENGAJUAN_MENU_CODES: MenuCode[] = [
+  'PENGAJUAN_BAP',
+  'PENGAJUAN_CHECKLIST',
+  'PENGAJUAN_SCORING',
 ]
 
 const TRANSAKSI_MENU_CODES: MenuCode[] = [
@@ -271,6 +311,13 @@ const PEMBUKUAN_MENU_CODES: MenuCode[] = [
   'PEMBUKUAN_BDD',
 ]
 
+const BACKUP_MENU_CODES: MenuCode[] = [
+  'BACKUP_DATABASE',
+  'BACKUP_RESTORE_DATABASE',
+  'BACKUP_UPLOADS',
+  'BACKUP_RESTORE_UPLOADS',
+]
+
 /** Child Otorisasi yang boleh di checklist (Pending di-inject otomatis di backend). */
 const OTORISASI_ASSIGNABLE_CODES: MenuCode[] = ['OTORISASI_INBOX', 'OTORISASI_OUTBOX']
 
@@ -291,11 +338,13 @@ export type MenuAssignmentGroup = {
 export const MENU_ASSIGNMENT_GROUPS: MenuAssignmentGroup[] = [
   { key: 'setting', label: 'Setting', childCodes: SETTING_MENU_CODES },
   { key: 'master', label: 'Master', childCodes: MASTER_MENU_CODES },
-  { key: 'transaksi', label: 'Transaksi', childCodes: TRANSAKSI_MENU_CODES },
+  { key: 'pengajuan-kredit', label: 'Pengajuan Kredit', childCodes: PENGAJUAN_MENU_CODES },
   { key: 'admin-kredit', label: 'Admin Kredit', childCodes: PROSES_PINJAM_MENU_CODES },
+  { key: 'transaksi', label: 'Transaksi', childCodes: TRANSAKSI_MENU_CODES },
   { key: 'otorisasi', label: 'Otorisasi', childCodes: OTORISASI_ASSIGNABLE_CODES },
   { key: 'pembukuan', label: 'Pembukuan', childCodes: PEMBUKUAN_MENU_CODES },
   { key: 'pelaporan', label: 'Pelaporan', childCodes: PELAPORAN_MENU_CODES },
+  { key: 'backup-restore', label: 'Backup & Restore', childCodes: BACKUP_MENU_CODES },
   { key: 'audit', label: 'Audit', childCodes: AUDIT_MENU_CODES },
 ]
 
@@ -308,10 +357,12 @@ export function menuChildLabel(fullLabel: string): string {
 export type HubMenuCode =
   | 'SETTING_HUB'
   | 'MASTER_HUB'
+  | 'PENGAJUAN_HUB'
   | 'TRANSAKSI_HUB'
   | 'PROSES_PINJAM_HUB' // label UI: "Admin Kredit" (ex "Proses Pinjam"); route tetap /proses
   | 'OTORISASI_HUB'
   | 'PELAPORAN_HUB'
+  | 'BACKUP_HUB'
   | 'AUDIT_HUB'
 
 function canAccessAny(menus: string[] | undefined, codes: MenuCode[], sa?: boolean): boolean {
@@ -327,6 +378,11 @@ export function canAccessSettingHub(menus: string[] | undefined, sa?: boolean): 
 /** Hub Master terlihat jika user punya minimal satu menu Master. */
 export function canAccessMasterHub(menus: string[] | undefined, sa?: boolean): boolean {
   return canAccessAny(menus, MASTER_MENU_CODES, sa)
+}
+
+/** Hub Pengajuan Kredit terlihat jika user punya minimal satu menu Pengajuan. */
+export function canAccessPengajuanHub(menus: string[] | undefined, sa?: boolean): boolean {
+  return canAccessAny(menus, PENGAJUAN_MENU_CODES, sa)
 }
 
 export function canAccessTransaksiHub(menus: string[] | undefined, sa?: boolean): boolean {
@@ -350,6 +406,11 @@ export function canAccessAuditHub(menus: string[] | undefined, sa?: boolean): bo
   return canAccessAny(menus, AUDIT_MENU_CODES, sa)
 }
 
+/** Hub Backup & Restore terlihat jika user punya minimal satu menu Backup. */
+export function canAccessBackupHub(menus: string[] | undefined, sa?: boolean): boolean {
+  return canAccessAny(menus, BACKUP_MENU_CODES, sa)
+}
+
 export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubMenuCode | null {
   if (pathname === '/' || pathname === '') {
     return 'DASHBOARD'
@@ -363,8 +424,14 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   if (pathname === '/master' || pathname === '/master/') {
     return 'MASTER_HUB'
   }
+  if (pathname === '/pengajuan' || pathname === '/pengajuan/') {
+    return 'PENGAJUAN_HUB'
+  }
   if (pathname === '/transaksi' || pathname === '/transaksi/') {
     return 'TRANSAKSI_HUB'
+  }
+  if (pathname === '/backup' || pathname === '/backup/') {
+    return 'BACKUP_HUB'
   }
   if (pathname === '/proses' || pathname === '/proses/') {
     return 'PROSES_PINJAM_HUB'
@@ -414,6 +481,27 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/master/kredit' || pathname.startsWith('/master/kredit/')) {
     return 'MASTER_KREDIT'
+  }
+  if (pathname === '/pengajuan/bap' || pathname.startsWith('/pengajuan/bap/')) {
+    return 'PENGAJUAN_BAP'
+  }
+  if (pathname === '/pengajuan/checklist' || pathname.startsWith('/pengajuan/checklist/')) {
+    return 'PENGAJUAN_CHECKLIST'
+  }
+  if (pathname === '/pengajuan/scoring' || pathname.startsWith('/pengajuan/scoring/')) {
+    return 'PENGAJUAN_SCORING'
+  }
+  if (pathname === '/backup/database' || pathname.startsWith('/backup/database/')) {
+    return 'BACKUP_DATABASE'
+  }
+  if (pathname === '/backup/restore-database' || pathname.startsWith('/backup/restore-database/')) {
+    return 'BACKUP_RESTORE_DATABASE'
+  }
+  if (pathname === '/backup/uploads' || pathname.startsWith('/backup/uploads/')) {
+    return 'BACKUP_UPLOADS'
+  }
+  if (pathname === '/backup/restore-uploads' || pathname.startsWith('/backup/restore-uploads/')) {
+    return 'BACKUP_RESTORE_UPLOADS'
   }
   // Alias path lama → group menu (untuk redirect / deep-link sebelum Navigate)
   if (pathname === '/master/hari-libur' || pathname.startsWith('/master/hari-libur/')) {

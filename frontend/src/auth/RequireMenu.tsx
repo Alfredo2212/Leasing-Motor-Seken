@@ -2,9 +2,11 @@ import { useEffect, useMemo, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { App } from 'antd'
 import {
+  canAccessBackupHub,
   canAccessMasterHub,
   canAccessOtorisasiHub,
   canAccessPelaporanHub,
+  canAccessPengajuanHub,
   canAccessProsesPinjamHub,
   canAccessSettingHub,
   canAccessTransaksiHub,
@@ -19,21 +21,25 @@ import { useAuth } from './AuthContext'
 const HUB_ACCESS: Record<HubMenuCode, (menus: string[] | undefined, sa?: boolean) => boolean> = {
   SETTING_HUB: canAccessSettingHub,
   MASTER_HUB: canAccessMasterHub,
+  PENGAJUAN_HUB: canAccessPengajuanHub,
   TRANSAKSI_HUB: canAccessTransaksiHub,
   PROSES_PINJAM_HUB: canAccessProsesPinjamHub,
   OTORISASI_HUB: canAccessOtorisasiHub,
   PELAPORAN_HUB: canAccessPelaporanHub,
+  BACKUP_HUB: canAccessBackupHub,
   AUDIT_HUB: canAccessAuditHub,
 }
 
 const HUB_LABEL: Record<HubMenuCode, string> = {
   SETTING_HUB: 'Setting',
   MASTER_HUB: 'Master',
+  PENGAJUAN_HUB: 'Pengajuan Kredit',
   TRANSAKSI_HUB: 'Transaksi',
   // Label UI diganti dari "Proses Pinjam" → "Admin Kredit" (hub code tetap PROSES_PINJAM_HUB).
   PROSES_PINJAM_HUB: 'Admin Kredit',
   OTORISASI_HUB: 'Otorisasi',
   PELAPORAN_HUB: 'Pelaporan',
+  BACKUP_HUB: 'Backup & Restore',
   AUDIT_HUB: 'Audit',
 }
 
