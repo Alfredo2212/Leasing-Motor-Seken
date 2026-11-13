@@ -76,9 +76,13 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function consoleFilename(tanggalSistem: string, ext: 'xlsx' | 'pdf'): string {
-  const tgl = safeFilenamePart(tanggalSistem, 'export')
+function consoleFilename(posisi: string, ext: 'xlsx' | 'pdf'): string {
+  const tgl = safeFilenamePart(posisi, 'export')
   return `nominatif-kredit-${tgl}.${ext}`
+}
+
+function posisiLaporan(detail: NominatifDetail): string {
+  return detail.posisi || detail.tanggalSistem || ''
 }
 
 function detailFilename(detail: NominatifDetail, ext: 'xlsx' | 'pdf'): string {
@@ -86,8 +90,13 @@ function detailFilename(detail: NominatifDetail, ext: 'xlsx' | 'pdf'): string {
     detail.nomorRekeningKredit || detail.nomorKontrak || String(detail.loanContractId),
     String(detail.loanContractId || 'detail'),
   )
-  const tgl = safeFilenamePart(detail.tanggalSistem, '')
+  const tgl = safeFilenamePart(posisiLaporan(detail), '')
   return tgl ? `nominatif-detail-${idPart}-${tgl}.${ext}` : `nominatif-detail-${idPart}.${ext}`
+}
+
+function formatRpExcelOrDash(n: number | null | undefined): string | number {
+  if (n == null || Number.isNaN(Number(n))) return '—'
+  return Number(n)
 }
 
 function effectiveExportColumns(
@@ -144,6 +153,7 @@ function consoleCellValue(
     case 'denda':
       return mode === 'excel' ? formatRpPlain(r.denda) : formatRp(r.denda)
     case 'saldoTitipan':
+      if (r.saldoTitipan == null || Number.isNaN(Number(r.saldoTitipan))) return '—'
       return mode === 'excel' ? formatRpPlain(r.saldoTitipan) : formatRp(r.saldoTitipan)
     case 'kolSaatIni':
       if (mode === 'excel') return r.kolSaatIni ?? ''
@@ -196,7 +206,7 @@ function consolePdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, ob
 
 export async function exportNominatifConsoleExcel(
   rows: NominatifListItem[],
-  tanggalSistem: string,
+  posisi: string,
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
@@ -206,7 +216,7 @@ export async function exportNominatifConsoleExcel(
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Nominatif Kredit'],
-    [`Posisi per: ${formatDate(tanggalSistem)}`],
+    [`Posisi per: ${formatDate(posisi)}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah rekening: ${list.length}`],
     [],
@@ -215,12 +225,12 @@ export async function exportNominatifConsoleExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Nominatif')
-  XLSX.writeFile(book, filename ?? consoleFilename(tanggalSistem, 'xlsx'))
+  XLSX.writeFile(book, filename ?? consoleFilename(posisi, 'xlsx'))
 }
 
 export async function exportNominatifConsolePdf(
   rows: NominatifListItem[],
-  tanggalSistem: string,
+  posisi: string,
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
@@ -238,7 +248,7 @@ export async function exportNominatifConsolePdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
-    `Posisi per ${formatDate(tanggalSistem)} · ${list.length} rekening · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    `Posisi per ${formatDate(posisi)} · ${list.length} rekening · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
     y,
   )
@@ -265,7 +275,7 @@ export async function exportNominatifConsolePdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(tanggalSistem, 'pdf'))
+  doc.save(filename ?? consoleFilename(posisi, 'pdf'))
 }
 
 export async function exportNominatifDetailExcel(detail: NominatifDetail, filename?: string) {
@@ -276,7 +286,7 @@ export async function exportNominatifDetailExcel(detail: NominatifDetail, filena
   const meta: (string | number)[][] = [
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Nominatif Kredit — Detail Rekening'],
-    [`Posisi per: ${formatDate(detail.tanggalSistem)}`],
+    [`Posisi per: ${formatDate(posisiLaporan(detail))}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [],
     ['Identitas'],
@@ -314,8 +324,8 @@ export async function exportNominatifDetailExcel(detail: NominatifDetail, filena
     ['Sisa Pokok', formatRpPlain(detail.sisaPokok)],
     ['Sisa Bunga', formatRpPlain(detail.sisaBunga)],
     ['Denda', formatRpPlain(detail.denda)],
-    ['Saldo Titipan', formatRpPlain(detail.saldoTitipan)],
-    ['PPKA Tercatat', formatRpPlain(detail.saldoPpkaTercatat)],
+    ['Saldo Titipan', formatRpExcelOrDash(detail.saldoTitipan)],
+    ['PPKA Tercatat', formatRpExcelOrDash(detail.saldoPpkaTercatat)],
     ['LTV (%)', detail.ltvPercent ?? ''],
     [],
     ['Ringkasan Jadwal'],
@@ -343,7 +353,9 @@ export async function exportNominatifDetailExcel(detail: NominatifDetail, filena
     ],
   ]
 
-  if (agunan.length === 0) {
+  if (detail.agunanTersedia === false) {
+    meta.push(['Agunan tidak tersimpan pada posisi ini.', '', '', '', '', '', '', ''])
+  } else if (agunan.length === 0) {
     meta.push(['Tidak ada agunan COMPLETE.', '', '', '', '', '', '', ''])
   } else {
     for (const a of agunan) {
@@ -387,7 +399,7 @@ export async function exportNominatifDetailPdf(detail: NominatifDetail, filename
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
-    `Posisi per ${formatDate(detail.tanggalSistem)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    `Posisi per ${formatDate(posisiLaporan(detail))} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
     y,
   )
@@ -413,7 +425,12 @@ export async function exportNominatifDetailPdf(detail: NominatifDetail, filename
     y += 12 * (Array.isArray(wrapped) ? wrapped.length : 1)
   }
 
-  if (agunan.length > 0) {
+  if (detail.agunanTersedia === false) {
+    doc.setFontSize(8)
+    doc.setTextColor(100)
+    doc.text('Agunan tidak tersimpan pada posisi ini.', 40, y + 16)
+    doc.setTextColor(0)
+  } else if (agunan.length > 0) {
     autoTable(doc, {
       startY: y + 8,
       head: [['Jenis', 'Merk/Tipe', 'Tahun', 'No. Polisi', 'No. Mesin', 'No. Rangka', 'Nilai Taksasi']],
@@ -479,7 +496,7 @@ function jadwalBerjalanFilename(detail: NominatifDetail, ext: 'xlsx' | 'pdf'): s
     detail.nomorRekeningKredit || detail.nomorKontrak || String(detail.loanContractId),
     String(detail.loanContractId || 'jadwal'),
   )
-  const tgl = safeFilenamePart(detail.tanggalSistem, '')
+  const tgl = safeFilenamePart(posisiLaporan(detail), '')
   return tgl
     ? `jadwal-angsuran-berjalan-${idPart}-${tgl}.${ext}`
     : `jadwal-angsuran-berjalan-${idPart}.${ext}`
@@ -608,7 +625,7 @@ export async function exportNominatifJadwalBerjalanExcel(
   const meta: (string | number)[][] = [
     ...excelLetterheadPreamble(letterhead),
     ['Jadwal Angsuran Berjalan'],
-    [`Posisi per: ${formatDate(detail.tanggalSistem)}`],
+    [`Posisi per: ${formatDate(posisiLaporan(detail))}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     ['No. Rekening', detail.nomorRekeningKredit ?? ''],
     ['No. Kontrak', detail.nomorKontrak ?? ''],
@@ -639,7 +656,7 @@ export async function exportNominatifJadwalBerjalanExcel(
   const sheetRiwayat = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Riwayat Pembayaran Angsuran'],
-    [`Posisi per: ${formatDate(detail.tanggalSistem)}`],
+    [`Posisi per: ${formatDate(posisiLaporan(detail))}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     ['No. Rekening', detail.nomorRekeningKredit ?? ''],
     ['No. Kontrak', detail.nomorKontrak ?? ''],
@@ -677,7 +694,7 @@ export async function exportNominatifJadwalBerjalanPdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   doc.text(
-    `Posisi per ${formatDate(detail.tanggalSistem)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    `Posisi per ${formatDate(posisiLaporan(detail))} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
     y,
   )

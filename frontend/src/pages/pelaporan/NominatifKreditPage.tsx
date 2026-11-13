@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Alert,
   App,
@@ -17,12 +17,14 @@ import {
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
-import type { Dayjs } from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import { listProduk, type Produk } from '../../api/master'
 import {
+  isNominatifPosisi,
   listNominatifKredit,
   type NominatifListItem,
 } from '../../api/nominatifKredit'
+import { useBusinessDay } from '../../businessDay/BusinessDayContext'
 import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../../reportColumns'
 import {
@@ -213,7 +215,7 @@ function buildNominatifColumnMap(
       align: 'right',
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number) => formatRp(v),
+      render: (v: number | null) => (v == null ? '—' : formatRp(v)),
     },
     kolSaatIni: {
       title: 'KOL',
@@ -297,9 +299,20 @@ function columnsFromPrefs(
     .filter(Boolean) as ColumnsType<NominatifListItem>
 }
 
+type BukuPosisi = {
+  posisi: string
+  tanggalTutupBuku: string
+  tanggalSistem: string
+}
+
 export function NominatifKreditPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { tanggalSistem: tanggalSistemContext } = useBusinessDay()
+  const posisiFromUrlRaw = searchParams.get('posisi')
+  const posisiFromUrl = isNominatifPosisi(posisiFromUrlRaw) ? posisiFromUrlRaw : null
+  const requestSeq = useRef(0)
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -307,17 +320,22 @@ export function NominatifKreditPage() {
   } = useLaporanColumnPrefs('NOMINATIF_KREDIT')
   const [form] = Form.useForm<FilterValues>()
   const [rows, setRows] = useState<NominatifListItem[]>([])
-  const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
+  const [book, setBook] = useState<BukuPosisi | null>(null)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [produk, setProduk] = useState<Produk[]>([])
 
-  const load = async (values?: FilterValues) => {
+  const load = async (values?: FilterValues, posisiIso?: string | null) => {
+    const seq = ++requestSeq.current
     setLoading(true)
     setLoadError(null)
     try {
       const v = values ?? form.getFieldsValue()
       const range = v.tglMulai
+      const requested = posisiIso === undefined ? posisiFromUrl : posisiIso
+      if (requested && book && requested !== book.posisi) {
+        setRows([])
+      }
       const data = await listNominatifKredit({
         q: v.q,
         status: v.status?.length ? v.status : undefined,
@@ -327,16 +345,24 @@ export function NominatifKreditPage() {
         tglMulaiFrom: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
         tglMulaiTo: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
         outstandingOnly: !!v.outstandingOnly,
+        posisi: requested ?? undefined,
       })
-      setTanggalSistem(data.tanggalSistem)
+      if (seq !== requestSeq.current) return
+      setBook({
+        posisi: data.posisi,
+        tanggalTutupBuku: data.tanggalTutupBuku,
+        tanggalSistem: data.tanggalSistem,
+      })
       setRows(data.items)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       const msg = err instanceof Error ? err.message : 'Gagal memuat nominatif kredit'
       setLoadError(msg)
       setRows([])
+      setBook(null)
       message.error(msg)
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }
 
@@ -346,12 +372,43 @@ export function NominatifKreditPage() {
       .catch(() => {
         /* produk opsional untuk filter */
       })
-    void load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const goDetail = (loanContractId: number) => {
-    navigate(`/pelaporan/nominatif-kredit/${loanContractId}`)
+  useEffect(() => {
+    void load(undefined, posisiFromUrl)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posisiFromUrl])
+
+  const posisiTampil = posisiFromUrl ?? book?.posisi ?? tanggalSistemContext ?? null
+  const tutupTampil =
+    book && posisiTampil === book.posisi
+      ? book.tanggalTutupBuku
+      : posisiTampil
+        ? dayjs(posisiTampil).subtract(1, 'day').format('YYYY-MM-DD')
+        : null
+  const batasSistem = book?.tanggalSistem ?? tanggalSistemContext
+  const posisiLink = posisiFromUrl ?? book?.posisi ?? null
+
+  const goDetail = useCallback(
+    (loanContractId: number) => {
+      const qs = posisiLink ? `?posisi=${posisiLink}` : ''
+      navigate(`/pelaporan/nominatif-kredit/${loanContractId}${qs}`)
+    },
+    [navigate, posisiLink],
+  )
+
+  const onPosisiChange = (value: Dayjs | null) => {
+    if (!value) return
+    const iso = value.format('YYYY-MM-DD')
+    if (!isNominatifPosisi(iso) || iso === posisiFromUrl) return
+    const next = new URLSearchParams(searchParams)
+    next.set('posisi', iso)
+    setSearchParams(next)
+  }
+
+  const disabledPosisi = (current: Dayjs) => {
+    if (!batasSistem || !current) return false
+    return current.isAfter(dayjs(batasSistem), 'day')
   }
 
   const exportMenu: MenuProps['items'] = [
@@ -367,7 +424,7 @@ export function NominatifKreditPage() {
           const latest = await reloadPrefs()
           await exportNominatifConsoleExcel(
             rows,
-            tanggalSistem ?? '',
+            book?.posisi ?? posisiTampil ?? '',
             resolveExport(latest),
           )
           message.success('Excel nominatif berhasil diunduh')
@@ -388,7 +445,7 @@ export function NominatifKreditPage() {
           const latest = await reloadPrefs()
           await exportNominatifConsolePdf(
             rows,
-            tanggalSistem ?? '',
+            book?.posisi ?? posisiTampil ?? '',
             resolveExport(latest),
           )
           message.success('PDF nominatif berhasil diunduh')
@@ -401,7 +458,7 @@ export function NominatifKreditPage() {
 
   const columns: ColumnsType<NominatifListItem> = useMemo(
     () => columnsFromPrefs(prefCols, goDetail),
-    [prefCols],
+    [prefCols, goDetail],
   )
 
   const scrollX = useMemo(
@@ -421,8 +478,8 @@ export function NominatifKreditPage() {
             Laporan Nominatif Kredit
           </Title>
           <p className={styles.subtitle}>
-            Console semua rekening kredit (kecuali draft). Klik Detail untuk melihat nominatif per
-            rekening.
+            Buku awal hari pada tanggal posisi yang dipilih. Hanya kontrak yang aktif pada tutup
+            buku sebelumnya yang ditampilkan.
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
@@ -435,13 +492,13 @@ export function NominatifKreditPage() {
         showIcon
         className={styles.posisiAlert}
         message={
-          tanggalSistem
-            ? `Posisi per tanggal sistem: ${formatDateId(tanggalSistem)}`
+          posisiTampil && tutupTampil
+            ? `Posisi awal hari ${formatDateId(posisiTampil)}. Angka setelah tutup buku ${formatDateId(tutupTampil)}.`
             : loading
-              ? 'Memuat tanggal sistem…'
+              ? 'Memuat posisi…'
               : 'Tanggal sistem belum tersedia'
         }
-        description={`${rows.length} rekening sesuai filter. Sisa Pokok Ef. = sisa pokok unpaid dengan JTO > tanggal sistem.`}
+        description={`${rows.length} rekening sesuai filter. Sisa Pokok Efektif = sisa pokok yang belum dibayar dengan jatuh tempo setelah tanggal posisi.`}
       />
 
       {loadError ? (
@@ -470,6 +527,16 @@ export function NominatifKreditPage() {
           onFinish={(v) => void load(v)}
         >
           <div className={styles.filterGrid}>
+            <Form.Item label="Posisi" className={styles.filterItem}>
+              <DatePicker
+                value={posisiTampil ? dayjs(posisiTampil) : null}
+                format="DD/MM/YYYY"
+                allowClear={false}
+                style={{ width: '100%' }}
+                disabledDate={disabledPosisi}
+                onChange={onPosisiChange}
+              />
+            </Form.Item>
             <Form.Item name="q" label="Cari" className={styles.filterItemWide}>
               <Input
                 allowClear
@@ -535,10 +602,13 @@ export function NominatifKreditPage() {
                 <Button
                   onClick={() => {
                     form.resetFields()
-                    void load({
-                      status: ['ACTIVE'],
-                      outstandingOnly: false,
-                    })
+                    void load(
+                      {
+                        status: ['ACTIVE'],
+                        outstandingOnly: false,
+                      },
+                      posisiFromUrl,
+                    )
                   }}
                 >
                   Reset
