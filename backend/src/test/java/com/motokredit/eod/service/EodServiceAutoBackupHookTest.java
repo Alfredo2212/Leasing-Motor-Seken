@@ -248,7 +248,7 @@ class EodServiceAutoBackupHookTest {
     when(ppkaEodService.run(any(LocalDate.class)))
         .thenReturn(new PpkaEodService.Result(0, 0, BigDecimal.ZERO, List.of()));
     when(snapshotAngsuranService.run(any(LocalDate.class)))
-        .thenReturn(new SnapshotAngsuranService.Result(0, 0, List.of(), 0, List.of()));
+        .thenReturn(new SnapshotAngsuranService.Result(0, 0, List.of(), 0, List.of(), List.of()));
     when(neracaService.requireBalanced()).thenReturn(neraca);
     when(neracaService.check()).thenReturn(neraca);
     when(systemDateService.advanceOneDayAndClose())

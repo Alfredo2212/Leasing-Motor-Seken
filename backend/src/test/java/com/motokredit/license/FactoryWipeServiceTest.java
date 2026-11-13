@@ -195,6 +195,7 @@ class FactoryWipeServiceTest {
     assertFalse(clear.contains("system_business_date"));
     assertTrue(clear.contains("users"));
     assertTrue(clear.contains("journal_entries"));
+    assertTrue(clear.contains("agunan_eod_snapshots"));
     assertTrue(clear.contains("loan_contracts"));
     assertTrue(clear.contains("master_transaksi_coa_maps"));
   }

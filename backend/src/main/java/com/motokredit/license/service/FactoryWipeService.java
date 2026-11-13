@@ -54,6 +54,7 @@ public class FactoryWipeService {
           "journal_lines",
           "installment_eod_snapshots",
           "contract_eod_snapshots",
+          "agunan_eod_snapshots",
           "loan_fee_amort_states",
           "auto_debet_allocations",
           "eod_ppka_stub_journals",
