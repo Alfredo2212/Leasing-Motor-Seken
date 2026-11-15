@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -24,8 +25,6 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,13 +49,10 @@ class FactoryWipeServiceTest {
   private LicenseState license;
   private FactoryWipeService service;
 
-  private final AtomicInteger userCount = new AtomicInteger(3);
-  private final AtomicBoolean saPresent = new AtomicBoolean(false);
   private final AtomicReference<LocalDate> businessDate = new AtomicReference<>(OLD_BIZ);
   private final AtomicReference<String> dayStatus =
       new AtomicReference<>(SystemBusinessDate.DAY_CLOSED);
-  private final AtomicBoolean truncated = new AtomicBoolean(false);
-  private final AtomicBoolean saInserted = new AtomicBoolean(false);
+  private final AtomicReference<String> truncateSql = new AtomicReference<>("");
 
   @BeforeEach
   void setUp() {
@@ -93,9 +89,7 @@ class FactoryWipeServiceTest {
             invocation -> {
               String sql = invocation.getArgument(0);
               if (sql.toUpperCase(Locale.ROOT).startsWith("TRUNCATE")) {
-                truncated.set(true);
-                userCount.set(0);
-                saPresent.set(false);
+                truncateSql.set(sql);
               }
               return null;
             })
@@ -107,20 +101,8 @@ class FactoryWipeServiceTest {
           String sql = invocation.getArgument(0);
           Class<?> type = invocation.getArgument(1);
           String upper = sql.toUpperCase(Locale.ROOT);
-          if (upper.contains("INSERT INTO USERS") && upper.contains("RETURNING")) {
-            saInserted.set(true);
-            userCount.set(1);
-            saPresent.set(true);
-            return 42L;
-          }
           if (upper.contains("LICENSE_STATE")) {
             return 1L;
-          }
-          if (upper.contains("FROM USERS WHERE USERNAME")) {
-            return saPresent.get() ? 1L : 0L;
-          }
-          if (upper.contains("FROM USERS")) {
-            return (long) userCount.get();
           }
           if (upper.contains("SELECT DAY_STATUS")) {
             return type.cast(dayStatus.get());
@@ -144,7 +126,7 @@ class FactoryWipeServiceTest {
   }
 
   @Test
-  void unlockWipePreservesUnlockedAnchorsAndReseedsSa() {
+  void unlockWipePreservesUsersAndResetsBusinessDate() {
     Instant unlockedAt = Instant.parse("2026-11-15T03:00:00Z");
     license.setUnlockedAt(unlockedAt);
     license.setRedeemedNonce("NONCE123");
@@ -157,11 +139,16 @@ class FactoryWipeServiceTest {
     assertEquals(unlockedAt, license.getUnlockedAt());
     assertEquals("NONCE123", license.getRedeemedNonce());
     assertEquals("LOCALMACHINECODE00000001", license.getBoundMachineCode());
-    assertEquals(1, userCount.get());
-    assertTrue(saPresent.get());
-    assertTrue(saInserted.get());
+    String cleared = truncateSql.get().toUpperCase(Locale.ROOT);
+    assertTrue(cleared.contains("\"JOURNAL_ENTRIES\""));
+    assertTrue(cleared.contains("\"AGUNAN\""));
+    assertFalse(cleared.contains("\"USERS\""));
+    assertFalse(cleared.contains("\"CHART_OF_ACCOUNTS\""));
+    assertFalse(cleared.contains("\"USER_MENUS\""));
     assertEquals(SERVER_TODAY, businessDate.get());
     assertEquals(SystemBusinessDate.DAY_OPEN, dayStatus.get());
+    verify(entityManager, times(2)).flush();
+    verify(entityManager).refresh(license);
     verify(entityManager).clear();
   }
 
@@ -193,10 +180,16 @@ class FactoryWipeServiceTest {
     assertFalse(clear.contains("master_kredit_jenis_biaya"));
     assertFalse(clear.contains("kolektibilitas"));
     assertFalse(clear.contains("system_business_date"));
-    assertTrue(clear.contains("users"));
+    assertFalse(clear.contains("users"));
+    assertFalse(clear.contains("user_menus"));
+    assertFalse(clear.contains("user_hak_otorisasi"));
+    assertFalse(clear.contains("user_limits"));
+    assertFalse(clear.contains("master_transaksi_coa_maps"));
+    assertFalse(clear.contains("company_branding"));
     assertTrue(clear.contains("journal_entries"));
+    assertTrue(clear.contains("agunan"));
     assertTrue(clear.contains("agunan_eod_snapshots"));
     assertTrue(clear.contains("loan_contracts"));
-    assertTrue(clear.contains("master_transaksi_coa_maps"));
+    assertTrue(clear.contains("transaksi_deposits"));
   }
 }

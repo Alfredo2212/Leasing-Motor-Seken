@@ -118,9 +118,9 @@ public class LicenseService {
   /**
    * Terima token versi 2 untuk kode mesin PC ini, lalu buka kunci. Sudah terbuka untuk kode yang
    * sama tetap sukses tanpa mengubah baris. Buka kunci PC lain tidak dihitung. Nonce yang sama
-   * saat PC ini masih terkunci ditolak. Unlock sukses (TRIAL maupun LOCKED) merestore keadaan
-   * awal sekali: transaksi dibersihkan, master (COA dan katalog) tetap, tanggal sistem kembali
-   * ke hari ini, akun Security Administrator dibuat ulang.
+   * saat PC ini masih terkunci ditolak. Unlock sukses (TRIAL maupun LOCKED) membersihkan
+   * transaksi, jurnal, kontrak, dan agunan sekali. User dan master COA tidak diubah. Tanggal
+   * sistem kembali ke hari ini.
    */
   @Transactional
   public LicenseStatusResponse unlock(String token) {

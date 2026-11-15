@@ -1,7 +1,5 @@
 package com.motokredit.license.service;
 
-import com.motokredit.access.HakOtorisasiCodes;
-import com.motokredit.access.MenuCodes;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.SystemBusinessDate;
 import com.motokredit.license.domain.LicenseState;
@@ -19,26 +17,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Factory wipe / reset tanpa drop schema. Mempertahankan {@code license_state} (anchor trial tidak
- * di-reset) + {@code flyway_schema_history} + katalog berat (COA, wilayah, produk, bank kas,
- * master_* global). Menghapus data transaksi/user/jurnal lalu mereset tanggal bisnis ke hari
- * kalender server Asia/Jakarta.
+ * di-reset), {@code flyway_schema_history}, seluruh {@code users} (termasuk SA), dan katalog master
+ * (COA, wilayah, produk, bank kas, master_* global, mapping COA per user). Menghapus transaksi,
+ * jurnal, kontrak, debitur, dan agunan, lalu mereset tanggal bisnis ke hari kalender server
+ * Asia/Jakarta.
  *
- * <p>Di-wire dari {@link LicenseService} hanya setelah kode lisensi pertama kali diterima.
- * Trial yang habis tidak memanggil wipe ini.
+ * <p>Di-wire dari {@link LicenseService} hanya setelah kode lisensi pertama kali diterima. Trial
+ * yang habis tidak memanggil wipe ini. {@code users} tidak di-truncate: master yang dipertahankan
+ * masih mereferensi user, sehingga mengosongkan user lalu menyemai ulang SA gagal di server.
  */
 @Service
 public class FactoryWipeService {
 
-  /** BCrypt V2 seed untuk plaintext {@code Admin@123}. */
-  public static final String SA_PASSWORD_HASH =
-      "$2a$10$ePKwY.VRHurcxezvdmgHb.xYOtkxSoFFiKdbHgZNYQxNRDjLUhoK2";
-
-  public static final String SA_USERNAME = "admin";
-  public static final String SA_FULL_NAME = "Security Administrator";
-
   /**
-   * Tabel bisnis/transaksi/user yang di-TRUNCATE (bukan katalog berat). Urutan tidak penting —
-   * PostgreSQL menyelesaikan FK antar tabel yang disebut dalam satu pernyataan TRUNCATE.
+   * Tabel transaksi, jurnal, dan agunan yang di-TRUNCATE. Bukan user dan bukan katalog master.
+   * Urutan tidak penting — PostgreSQL menyelesaikan FK antar tabel dalam satu pernyataan TRUNCATE.
    */
   public static final List<String> CLEAR_TABLES =
       List.of(
@@ -82,20 +75,7 @@ public class FactoryWipeService {
           "otorisasi_requests",
           "eod_runs",
           "rincian_aba",
-          "company_branding",
-          "company_laporan_column_prefs",
-          "libur_tambahan",
-          "hari_masuk_override",
-          "security_audit_events",
-          "dashboard_chat_messages",
-          "user_calendar_notes",
-          "user_menus",
-          "user_hak_otorisasi",
-          "user_limits",
-          // per-user mapping (FK ke users) — global masters tetap
-          "master_transaksi_coa_maps",
-          "penomoran_kontrak_seq",
-          "users");
+          "penomoran_kontrak_seq");
 
   private final JdbcTemplate jdbc;
   private final LicenseStateRepository licenseStateRepository;
@@ -123,38 +103,27 @@ public class FactoryWipeService {
   }
 
   /**
-   * Restore keadaan awal setelah unlock sukses. Caller sudah set status unlocked di {@code
-   * license_state}. Transaksi dibersihkan, master tetap, tanggal sistem kembali ke hari ini, dan
-   * SA {@code admin} / {@code Admin@123} dibuat ulang.
+   * Bersihkan data operasional setelah unlock sukses. Caller sudah set status unlocked di {@code
+   * license_state}. Transaksi, jurnal, kontrak, dan agunan dihapus. User dan master COA tidak
+   * diubah. Tanggal sistem kembali ke hari ini.
    */
   @Transactional
   public void wipeForLicenseUnlocked() {
-    wipeCore(true);
-  }
-
-  private void wipeCore(boolean recreateSa) {
+    // Tulis unlock dulu, lalu baca ulang agar presisi waktu database jadi patokan.
+    // clear() membuang perubahan yang belum di-flush; tanpa ini anchor terlihat berubah.
+    entityManager.flush();
     LicenseState licenseBefore = requireLicenseRow();
+    entityManager.refresh(licenseBefore);
     InstantSnapshot anchors = InstantSnapshot.of(licenseBefore);
 
-    detachPreservedUserFks();
     truncateClearTables();
     resetNumberingSingletons();
     resetPenomoranSettings();
-    resetSecuritySettings();
-    reseedCompanyBranding();
     resetSystemBusinessDate();
 
-    if (recreateSa) {
-      reseedSecurityAdministrator();
-    }
-
+    entityManager.flush();
     entityManager.clear();
-    assertPostconditions(recreateSa, anchors);
-  }
-
-  private void detachPreservedUserFks() {
-    jdbc.update("UPDATE master_transaksi_globals SET updated_by = NULL WHERE updated_by IS NOT NULL");
-    jdbc.update("UPDATE master_pembukuan_globals SET updated_by = NULL WHERE updated_by IS NOT NULL");
+    assertPostconditions(anchors);
   }
 
   private void truncateClearTables() {
@@ -183,27 +152,6 @@ public class FactoryWipeService {
         """);
   }
 
-  private void resetSecuritySettings() {
-    jdbc.update(
-        """
-        INSERT INTO security_settings (setting_key, setting_value, updated_at)
-        VALUES ('session_idle_minutes', '15', NOW())
-        ON CONFLICT (setting_key) DO UPDATE
-        SET setting_value = EXCLUDED.setting_value,
-            updated_at = NOW()
-        """);
-  }
-
-  /** Singleton kosong seperti V92 — login/branding publik hard-fail jika baris hilang. */
-  private void reseedCompanyBranding() {
-    jdbc.update(
-        """
-        INSERT INTO company_branding (id, kop_surat_aktif, created_at, updated_at)
-        VALUES (1, TRUE, NOW(), NOW())
-        ON CONFLICT (id) DO NOTHING
-        """);
-  }
-
   private void resetSystemBusinessDate() {
     LocalDate today = LocalDate.now(clock);
     int updated =
@@ -224,53 +172,7 @@ public class FactoryWipeService {
     }
   }
 
-  private void reseedSecurityAdministrator() {
-    Long userId =
-        jdbc.queryForObject(
-            """
-            INSERT INTO users (username, password_hash, full_name, is_active, is_sa, account_status)
-            VALUES (?, ?, ?, TRUE, TRUE, 'ACTIVE')
-            RETURNING id
-            """,
-            Long.class,
-            SA_USERNAME,
-            SA_PASSWORD_HASH,
-            SA_FULL_NAME);
-    if (userId == null) {
-      throw new ApiException(
-          HttpStatus.INTERNAL_SERVER_ERROR, "Gagal membuat ulang Security Administrator.");
-    }
-
-    for (String menu : MenuCodes.ASSIGNABLE) {
-      jdbc.update(
-          """
-          INSERT INTO user_menus (user_id, menu_code)
-          VALUES (?, ?)
-          ON CONFLICT (user_id, menu_code) DO NOTHING
-          """,
-          userId,
-          menu);
-    }
-    for (String hak : HakOtorisasiCodes.ALL) {
-      jdbc.update(
-          """
-          INSERT INTO user_hak_otorisasi (user_id, jenis_otorisasi)
-          VALUES (?, ?)
-          ON CONFLICT (user_id, jenis_otorisasi) DO NOTHING
-          """,
-          userId,
-          hak);
-    }
-    jdbc.update(
-        """
-        INSERT INTO user_limits (user_id, updated_at)
-        VALUES (?, NOW())
-        ON CONFLICT (user_id) DO NOTHING
-        """,
-        userId);
-  }
-
-  private void assertPostconditions(boolean expectSa, InstantSnapshot anchors) {
+  private void assertPostconditions(InstantSnapshot anchors) {
     Long licenseCount =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM license_state WHERE id = ?", Long.class, LicenseState.SINGLETON_ID);
@@ -285,27 +187,6 @@ public class FactoryWipeService {
       throw new ApiException(
           HttpStatus.INTERNAL_SERVER_ERROR,
           "Wipe gagal: anchor license_state berubah (trial tidak boleh di-refresh).");
-    }
-
-    Long users = jdbc.queryForObject("SELECT COUNT(*) FROM users", Long.class);
-    long expectedUsers = expectSa ? 1L : 0L;
-    if (users == null || users != expectedUsers) {
-      throw new ApiException(
-          HttpStatus.INTERNAL_SERVER_ERROR,
-          "Wipe gagal: jumlah user tidak sesuai (" + users + ", diharapkan " + expectedUsers + ").");
-    }
-
-    if (expectSa) {
-      Long sa =
-          jdbc.queryForObject(
-              "SELECT COUNT(*) FROM users WHERE username = ? AND is_sa = TRUE",
-              Long.class,
-              SA_USERNAME);
-      if (sa == null || sa != 1L) {
-        throw new ApiException(
-            HttpStatus.INTERNAL_SERVER_ERROR,
-            "Wipe gagal: Security Administrator tidak tersedia setelah unlock.");
-      }
     }
 
     LocalDate expectedDate = LocalDate.now(clock);

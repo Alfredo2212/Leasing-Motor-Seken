@@ -6,9 +6,9 @@ export const LICENSE_LOCKED_CODE = 'LICENSE_LOCKED'
 export const LICENSE_LOCKED_MESSAGE =
   'Masa uji coba berakhir. Masukkan kode lisensi untuk membuka aplikasi.'
 
-/** Setelah unlock sukses (wipe bisnis + seed SA). Dipakai LoginPage dan EodPage. */
+/** Setelah unlock sukses. User dan master COA tidak diubah. Dipakai LoginPage dan EodPage. */
 export const LICENSE_UNLOCK_SUCCESS_MESSAGE =
-  'Lisensi berhasil dibuka. Data bisnis telah direset. Login dengan admin / Admin@123.'
+  'Lisensi berhasil dibuka. Transaksi, jurnal, dan agunan telah direset. Akun pengguna tidak diubah.'
 
 /**
  * Pesan 403 LICENSE_LOCKED, atau null bila respons bukan kunci lisensi.
