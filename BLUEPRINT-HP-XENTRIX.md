@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.6** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.7** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 16 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP Edge/transfer terkunci + **Core Foto Agunan / Model AI terkunci** + **Laporan BAP / Master Pengajuan Kr terkunci**  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP Edge/transfer terkunci + **Core Foto Agunan / Model AI terkunci** + **Laporan BAP / Master Pengajuan Kr terkunci** + **User Edge / login / push / gate wajah terkunci**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -25,7 +25,7 @@
 | 8 | Hosting Edge | **VPS** (Docker atau proses app langsung). Stack Spring/React/Postgres **tidak** mengandalkan cPanel |
 | 9 | Sync Core ↔ Edge | Data lapangan (mis. BAP + foto) masuk **Edge dulu**, lalu **Core pull** terjadwal / manual. Core **tidak** membuka port publik ke internet |
 | 10 | Keamanan zona | Edge hanya menyimpan **data staging / field** yang diperlukan. Core tetap sumber kebenaran kredit, teller, GL, nasabah penuh |
-| 11 | Urutan draft modul | **BAP dulu** → Absensi → Denah Map Lokasi → Debt Collector → Otorisasi Web |
+| 11 | Urutan draft modul | Domain BAP sudah terkunci. **Implementasi runtime Edge:** User/login/push → Absensi (wajah) → BAP Edge → pull Core → … Denah / DC / Otorisasi Web |
 | 12 | Skala Edge MVP | Optimasi untuk concurrent rendah (≤ 5). Jangan over-engineer cluster / microservices |
 | 13 | BAP — zona isi | Isi & upload hanya di **Edge**; paket **independen** (tidak wajib link kredit/agunan di MVP) |
 | 14 | BAP — submit Edge | **Online-only**; **tidak ada DRAFT**; setelah post **tidak bisa edit** di Edge (koreksi = BAP baru / **nonaktif** di Core) |
@@ -43,6 +43,14 @@
 | 26 | Foto Agunan — cek ulang | Jadwal **Cek Ulang Model AI Foto Agunan**: default tiap **10 menit**, jendela **Y = 3 hari kerja**; max **3** upaya lalu **FINAL** |
 | 27 | Laporan BAP — Core | Tab teks saja (§1.5 tanpa Taksasi Bank); create/edit; **tanpa delete** → **nonaktif** (cascade Foto Agunan); PDF + nomor saat cetak pertama — detail **§1.10** |
 | 28 | Master Pengajuan Kr | Child **Master** (tabs ala Master Pembukuan); tab 1 = setting cetak Laporan BAP (grup mapping MECE + kota + Disetujui) |
+| 29 | User Edge — sumber | User dibuat/dikelola di **Core** (Pengaturan user); Edge **tidak** create user sendiri |
+| 30 | User Edge — kredensial | Username + **password hash sama Core**; Core **push** ke Edge (bukan Edge pull ke Core) |
+| 31 | User Edge — Akses Edge | Toggle per user di Core, **default ON**; OFF = kill-switch (HP hilang / cabut akses) → Edge tolak login |
+| 32 | User Edge — push kapan | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, user nonaktif/aktif |
+| 33 | Edge — login | **Sekali per HP/browser**; cache kredensial/sesi login **permanen** sampai logout / clear data / kill-switch |
+| 34 | Edge — gate fitur | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock Absensi-aksi + BAP + menu lain |
+| 35 | Edge — wajah | Embedding & verify di **VPS Edge**; enroll jika belum terdaftar |
+| 36 | Edge — batas hari | Kalender **WIB**; lewat **00:00** = hari baru (absensi & wajib verifikasi wajah ulang jika sesi UI masih terbuka) |
 
 ---
 
@@ -88,8 +96,8 @@ HP / laptop petugas
 
 | Arah | Isi | Catatan |
 |------|-----|---------|
-| **Core → Edge** | *(BAP MVP: tidak wajib)* publish kredit untuk lookup | BAP independen — tidak perlu cari kredit di HP |
-| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta) | Core **pull** setiap **5 menit** + **Tarik sekarang**; worker **serial**; auth **API key** |
+| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, …) — §0.2 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP |
+| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); nanti absensi | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
 
 Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Core benar-benar tanpa internet → model pull ini tidak berlaku (perlu jembatan lain).
 
@@ -98,6 +106,121 @@ Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Cor
 - Satu Postgres yang sama untuk Core + Edge di internet.
 - Membuka Core langsung ke publik “asal pakai Cloudflare”.
 - Shared hosting cPanel untuk API + upload dokumen sensitif.
+
+---
+
+## 0.2 User Edge — akun, push, login, gate wajah (terkunci)
+
+Fondasi semua modul lapangan (Absensi, BAP, …). **Sesi Core ≠ sesi Edge** (keputusan §0 no.4); yang di-share hanya **identitas + hash** lewat push.
+
+### A. Sumber kebenaran & flag
+
+| Item | Keputusan |
+|------|-----------|
+| Create / edit user | Hanya di **Core** (Pengaturan user yang sudah ada) |
+| Flag **Akses Edge** | Per user; **default ON** |
+| Kill-switch | Set **Akses Edge = OFF** (mis. HP hilang dilaporkan) → push segera → Edge **tolak login** + invalidasi sesi Edge user itu |
+| User nonaktif di Core | Setara cabut akses Edge → push segera |
+| Password | Sama dengan Core; Edge menyimpan **hash yang sama** (encoder kompatibel, arah: BCrypt seperti Core) |
+| Edge create user? | **Tidak** — hanya upsert dari push Core |
+
+### B. Push User Core → Edge
+
+Arah: Core = **klien HTTPS outbound** ke Edge (kanal sama URL + API key dengan pull BAP). Bukan unduhan file Excel; “export” = **job push API**.
+
+#### Payload minimal (per user)
+
+- `core_user_id` (kunci idempoten upsert)
+- `username`, `password_hash`
+- `full_name` (+ `jabatan` / `roleLabel` bila ada — untuk tampilan)
+- `edge_access` (bool) / status aktif
+- `updated_at` (opsional; Edge boleh skip jika sudah setara)
+
+Edge: **upsert** by `core_user_id`. Jika `edge_access=false` atau nonaktif → jangan izinkan login; request terautentikasi cek flag tiap kali.
+
+#### Pemicu push
+
+| Pemicu | Perilaku |
+|--------|----------|
+| **Jadwal** | Job **Push User ke Edge** di **Pengaturan → Jadwal Otomatisasi** (interval editable) — reconcile semua user eligible / delta |
+| **Manual run** | Tombol jalankan **sekali** pada job yang sama di Jadwal Otomatisasi (pola identik “Tarik sekarang” BAP — **bukan** menu Master terpisah) |
+| **Event — segera** | Ganti password / reset password sementara; toggle **Akses Edge**; user nonaktif / aktifkan kembali |
+| Create user baru (Akses Edge ON) | Cukup tertangkap jadwal **atau** ikut push segera (implementasi: boleh segera agar tidak menunggu interval) |
+
+Antrian: masuk **worker serial** global yang sama (§0 no.20) bersama pull BAP / import absensi / job sync lain.
+
+#### Job terkait di Jadwal Otomatisasi (arah daftar)
+
+| Job | Arah | Keterangan |
+|-----|------|------------|
+| Push User ke Edge | Core → Edge | Akun + hash + flag akses |
+| Tarik BAP | Core ← Edge | Sudah §1.7 |
+| Import Absensi | Core ← Edge | Stub — detail aturan Core di §2 nanti |
+| Cek Ulang Model AI Foto Agunan | internal Core | Sudah §1.11 |
+
+Setiap job punya **interval** + **jalankan sekarang**.
+
+### C. Login Edge (terkunci)
+
+```text
+[HP] Buka Edge pertama kali
+        → form login (username / password)
+        → Edge cek user lokal + edge_access + hash
+        → sukses: simpan sesi/login cache di HP/browser
+        → SELANJUTNYA: tidak minta login lagi (permanen)
+```
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Frekuensi login | **Sekali** per HP/browser (selama cache belum hilang) |
+| Cache login | **Permanen** — bukan reset 00:00 |
+| Hapus cache / wajib login lagi | Logout eksplisit · clear data browser · **kill-switch** (Akses Edge OFF) · user dihapus/nonaktif setelah push |
+| Login “non-blocking / easy” | Hanya pintu masuk identitas; **bukan** yang membuka menu BAP |
+| Online | Login butuh Edge online (validasi ke VPS) |
+
+### D. Gate fitur = verifikasi wajah (bukan absen masuk)
+
+**Koreksi dari draft awal:** menu BAP / fitur lain **tidak** menunggu absen masuk. Yang membuka semua fitur = **verifikasi wajah sukses sekali per pembukaan aplikasi**.
+
+```text
+[HP] Buka aplikasi (sudah pernah login → skip form login)
+        │
+        ▼
+[UI Absensi / gate] Cek wajah terdaftar di Edge?
+        ├─ Belum → Enroll wajah (capture → embedding disimpan di VPS)
+        └─ Sudah → Verifikasi wajah (capture → cocokkan embedding di VPS)
+        │
+        ▼
+Verifikasi SUKSES (sekali di sesi buka app ini)
+        ├─ Unlock: Absensi (masuk/pulang) + BAP + menu Edge lain
+        └─ Gagal / batal → menu selain alur wajah tetap terkunci
+```
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Di mana embedding | **VPS Edge** (enroll + verify server-side) |
+| Kapan verifikasi | Setiap **buka aplikasi** (cold start / buka ulang) — **satu kali sukses** cukup untuk sesi itu |
+| Absen masuk/pulang | Hanya boleh setelah verifikasi wajah sesi ini sukses (alur detail §2) |
+| BAP & menu lain | Sama — terkunci sampai verifikasi wajah sesi sukses |
+| Lewat **00:00 WIB** | Hari kalender baru: jika app masih terbuka → **wajib verifikasi ulang**; siklus absensi hari baru (detail §2) |
+| Absen masuk ≠ unlock | Absensi adalah **fitur** setelah gate wajah; bukan gerbang menu |
+
+### E. Ringkas
+
+```text
+CORE user (+ Akses Edge)
+  → push (jadwal / manual / event segera)
+EDGE login sekali (cache permanen)
+  → tiap buka app: face verify @ VPS
+  → unlock Absensi + BAP + …
+CORE Akses Edge OFF → push segera → Edge matiin login user itu
+```
+
+### F. Open terkait User/Login (bukan blocker tulis §2)
+
+1. Interval default job Push User (usul: selaras pull BAP **5 menit**, bisa diubah).  
+2. Kebijakan re-enroll wajah (user sendiri vs hanya SA reset) — dibahas bersama §2 Absensi.  
+3. Kode menu / field UI tepat di form user Core untuk toggle **Akses Edge** (implementasi).
 
 ---
 
@@ -116,11 +239,11 @@ Paket BAP **tidak memblokir** proses kredit/agunan lain di Core (tidak wajib att
 
 | Aktor | Zona | Peran |
 |-------|------|--------|
-| Petugas lapangan | Edge | Login Edge → isi form BAP → unggah foto (opsional) → kirim batch → lihat **daftar milik sendiri** |
-| Operator / admin kantor | Core | Jadwal / tarik BAP; edit field; hapus foto dobel; unduh BAP & Foto Agunan; (nanti) training model AI |
-| SA | Core (+ ops Edge) | Parameter, monitor sync, jam/NTP VPS |
+| Petugas lapangan | Edge | Login sekali → tiap buka app verifikasi wajah → (opsional) absen → isi BAP → unggah foto → kirim → daftar **milik sendiri** |
+| Operator / admin kantor | Core | User + Akses Edge; jadwal push/pull; edit BAP; unduh; (nanti) training model AI |
+| SA | Core (+ ops Edge) | Parameter, kill-switch, monitor sync, jam/NTP VPS |
 
-Akun user Edge (terpisah vs mirror Core) = **dibahas setelah BAP utuh**.
+Akun Edge = **mirror push dari Core** — lihat **§0.2** (terkunci).
 
 ### 1.3 Prinsip data (Edge terkunci)
 
@@ -143,7 +266,10 @@ Akun user Edge (terpisah vs mirror Core) = **dibahas setelah BAP utuh**.
 ### 1.4 Alur Edge (terkunci) + transfer (ringkas)
 
 ```text
-[HP] Petugas login Edge
+[HP] Login Edge (sekali; cache permanen) — §0.2
+        │
+        ▼
+[HP] Buka app → verifikasi wajah @ VPS (sekali per buka) → unlock menu
         │
         ├─ Buka form BAP (tanpa cari kredit)
         ├─ Isi field (wajib: Nama Debitur saja)
@@ -166,7 +292,7 @@ Akun user Edge (terpisah vs mirror Core) = **dibahas setelah BAP utuh**.
 
 #### Langkah UI Edge (HP) — terkunci
 
-1. **Login** (session cookie Edge).
+1. **Login** sekali (cache permanen) + **verifikasi wajah** tiap buka app — §0.2 (tanpa itu tab BAP terkunci).
 2. **Form BAP** — field §1.5 (satu layar).
 3. **Foto** — di bawah field; satu area multi-select/upload; opsional.
 4. **Kirim** — online only; validasi Nama Debitur; tunggu upload selesai; mark complete.
@@ -283,13 +409,12 @@ Hanya status Edge `SUBMITTED` (batch complete).
 
 ### 1.9 Open BAP — sisa
 
-**Terkunci:** Edge (§1.3–1.6), transfer (§1.7), **Laporan BAP / Master Pengajuan Kr** (§1.10), **Foto Agunan / Model AI** (§1.11).
+**Terkunci:** Edge (§1.3–1.6), transfer (§1.7), **Laporan BAP / Master Pengajuan Kr** (§1.10), **Foto Agunan / Model AI** (§1.11), **User Edge / login / gate wajah** (§0.2).
 
 Masih open:
 
-1. **User Edge** — model akun (setelah BAP utuh).  
-2. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.  
-3. Kode menu **Master Pengajuan Kr** / **Model AI** (menyusul implementasi).
+1. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.  
+2. Kode menu **Master Pengajuan Kr** / **Model AI** / field **Akses Edge** di UI user Core (menyusul implementasi).
 
 ### 1.10 Core — Laporan BAP & Master Pengajuan Kr (terkunci)
 
@@ -529,7 +654,11 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 
 ## 2. Absensi
 
-*(Detail menyusul — dibahas setelah BAP terkunci cukup.)*
+**Prasyarat terkunci (§0.2):** login cache permanen; tiap buka app **verifikasi wajah** dulu → baru boleh absen masuk/pulang **dan** baru unlock BAP/menu lain. Absen masuk **bukan** gerbang unlock menu.
+
+**Arah data (ringkas, belum detail Core):** Edge merekam absensi di SQL staging → Core **Import Absensi** lewat Jadwal Otomatisasi (pull + manual run). Aturan tampilan/pemakaian di Core = dibahas setelah alur Edge absensi dikunci.
+
+*(Detail Edge: enroll, masuk/pulang, tampilan jam dari DB, hari WIB — menyusul diskusi berikutnya.)*
 
 ---
 
@@ -553,12 +682,13 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 
 ## 99. Catatan open / belum dikunci
 
-- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** (implementasi).
+- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + UI toggle **Akses Edge** (implementasi).
+- Interval default job **Push User** (usul 5 menit).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
-- Urutan implementasi Absensi / Denah / DC / Otorisasi Web setelah BAP.
+- Detail **§2 Absensi** Edge + aturan Import Absensi di Core.
 - Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9** (User Edge, visibility daftar Edge).
+- Open BAP sisa: lihat **§1.9** (visibility daftar Edge; kode menu).
 
 ---
 
@@ -572,3 +702,4 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 | 0.4 | 2026-11-16 | Kunci transfer: Core pull outbound 5 menit + Tarik sekarang, antrian serial, retry 2×, gagal batch utuh, API key, checksum lalu hapus file Edge; draft §1.10 Core |
 | 0.5 | 2026-11-16 | Kunci Core Foto Agunan / Model AI: tab BAP, train CLOSED-only, sumber latih + Z lookback, cek ulang X/Y max 3→FINAL, override→FINAL, PDF grid, backlog post-train; Laporan BAP masih open |
 | 0.6 | 2026-11-16 | Kunci Laporan BAP + Master Pengajuan Kr: list/detail/Excel, nonaktif cascade, nomor `XXXX/BAP/YYYY` saat cetak pertama (counter global, reset per tahun), PDF KOP+TTD mapping MECE, tanpa Taksasi Bank; create Core → shell Foto Agunan |
+| 0.7 | 2026-11-16 | Kunci §0.2 User Edge: push user (jadwal/manual/event), kill-switch segera, login sekali cache permanen, gate fitur = verifikasi wajah per buka app (bukan absen masuk), embedding VPS, 00:00 WIB hari baru; stub §2 + job Import Absensi |
