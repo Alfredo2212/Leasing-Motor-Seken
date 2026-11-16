@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.9** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.10-pre** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 16 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + Absensi / Kehadiran + **Denah Lokasi Core (Generate Map + cetak PDF) + push titik ke Edge**  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + **predraft Debt Collector (feedback Edge→Core)**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -42,13 +42,17 @@
 | 25 | Foto Agunan — AI | Model di **Pengaturan → Model AI → tab Foto Agunan**; training hanya hari bisnis **CLOSED** (setelah EOD, sebelum SOD) |
 | 26 | Foto Agunan — cek ulang | Jadwal **Cek Ulang Model AI Foto Agunan**: default tiap **10 menit**, jendela **Y = 3 hari kerja**; max **3** upaya lalu **FINAL** |
 | 27 | Laporan BAP — Core | Tab teks saja (§1.5 tanpa Taksasi Bank); create/edit; **tanpa delete** → **nonaktif** (cascade Foto Agunan); PDF + nomor saat cetak pertama — detail **§1.10** |
-| 28 | Master Pengajuan Kr | Child **Master** (tabs ala Master Pembukuan); tab 1 = setting cetak Laporan BAP (grup mapping MECE + kota + Disetujui) |
+| 28 | Master Pengajuan Kr | Child **Master** (tabs ala Master Pembukuan); tab 1 = setting cetak Laporan BAP (grup mapping MECE + kota + Disetujui); **tab Collector** = filter pool debitur Edge (§4) |
 | 29 | User Edge — sumber | User dibuat/dikelola di **Core** (Pengaturan user); Edge **tidak** create user sendiri |
 | 30 | User Edge — kredensial | Username + **password hash sama Core**; Core **push** ke Edge (bukan Edge pull ke Core) |
 | 31 | User Edge — Akses Edge | Toggle per user di Core, **default ON**; OFF = kill-switch (HP hilang / cabut akses) → Edge tolak login |
-| 32 | User Edge — push kapan | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, user nonaktif/aktif |
+| 31a | User Edge — menu per modul | Hak menu Edge (**Absensi**, **BAP**, **Collector**, …) diatur di **Core → Pengaturan user** (sama pola menu Core). Login Edge saja **tidak** membuka semua tab; hanya menu yang di-grant. Push bersama user |
+| 32 | User Edge — push kapan | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, **ubah menu Edge**, user nonaktif/aktif |
+| 57 | DC — assignment | **Tidak ada** assign per petugas. Pool bersama: siapa pun ber-menu **Collector** di Edge melihat **debitur yang lolos filter Master Collector** |
+| 58 | DC — sumber pool | Filter di **Master → Pengajuan Kr → tab Collector**: `hari tunggak tampil di Aplikasi Web >= X` + checkbox KOL **L / DPK / KL / D / M**. Core hitung & **push** daftar eligible (+ titik Denah aktif) ke Edge |
+| 59 | DC — slice predraft | Pilih debitur di Edge → kirim **feedback** → Core **pull** (pola BAP/absensi). Denah/Maps/foto kunjungan/bell/angsuran = bahas belakangan |
 | 33 | Edge — login | **Sekali per HP/browser**; cache kredensial/sesi login **permanen** sampai logout / clear data / kill-switch |
-| 34 | Edge — gate fitur | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock Absensi-aksi + BAP + menu lain |
+| 34 | Edge — gate fitur | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock menu yang **di-grant** di Core (`EDGE_*`); tanpa grant = tab tidak muncul |
 | 35 | Edge — wajah | Embedding & verify di **VPS Edge**; stack MVP **face-api.js** (threshold longgar); enroll jika belum; **re-enroll hanya reset SA di Core** |
 | 36 | Edge — batas hari | Kalender **WIB**; lewat **00:00** = hari baru (absensi & wajib verifikasi wajah ulang jika sesi UI masih terbuka) |
 | 37 | Absensi — gate vs aksi | Verify wajah unlock menu; **Absen masuk/pulang** = aksi terpisah setelah unlock |
@@ -116,8 +120,8 @@ HP / laptop petugas
 
 | Arah | Isi | Catatan |
 |------|-----|---------|
-| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, …) — §0.2; setting Kehadiran; **titik Denah Lokasi** aktif (label + lat/lng + foto ≤25 KB) — §3 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP |
-| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); absensi | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
+| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, **kode menu Edge**, …) — §0.2; setting Kehadiran; **titik Denah Lokasi** aktif (label + lat/lng + foto ≤25 KB) — §3; **pool debitur Collector** (filter Master) — §4 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP |
+| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); absensi; **feedback Collector** | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
 
 Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Core benar-benar tanpa internet → model pull ini tidak berlaku (perlu jembatan lain).
 
@@ -143,6 +147,7 @@ Fondasi semua modul lapangan (Absensi, BAP, …). **Sesi Core ≠ sesi Edge** (k
 | User nonaktif di Core | Setara cabut akses Edge → push segera |
 | Password | Sama dengan Core; Edge menyimpan **hash yang sama** (encoder kompatibel, arah: BCrypt seperti Core) |
 | Edge create user? | **Tidak** — hanya upsert dari push Core |
+| **Menu Edge per user** | Diatur di **Core → Pengaturan user** (boleh panel/section “Menu Edge” di samping menu Core). Contoh kode arah: `EDGE_ABSENSI`, `EDGE_BAP`, `EDGE_COLLECTOR`, … — **default OFF** kecuali di-grant. Tanpa grant → tab tidak tampil / API Edge tolak |
 
 ### B. Push User Core → Edge
 
@@ -154,9 +159,10 @@ Arah: Core = **klien HTTPS outbound** ke Edge (kanal sama URL + API key dengan p
 - `username`, `password_hash`
 - `full_name` (+ `jabatan` / `roleLabel` bila ada — untuk tampilan)
 - `edge_access` (bool) / status aktif
+- `edge_menu_codes` (array string — hak tab/modul Edge; kosong = tidak ada menu setelah face unlock)
 - `updated_at` (opsional; Edge boleh skip jika sudah setara)
 
-Edge: **upsert** by `core_user_id`. Jika `edge_access=false` atau nonaktif → jangan izinkan login; request terautentikasi cek flag tiap kali.
+Edge: **upsert** by `core_user_id`. Jika `edge_access=false` atau nonaktif → jangan izinkan login; request terautentikasi cek flag tiap kali. Setelah face unlock, UI hanya menampilkan menu yang ada di `edge_menu_codes`; API modul cek grant yang sama.
 
 #### Pemicu push
 
@@ -164,7 +170,7 @@ Edge: **upsert** by `core_user_id`. Jika `edge_access=false` atau nonaktif → j
 |--------|----------|
 | **Jadwal** | Job **Push User ke Edge** di **Pengaturan → Jadwal Otomatisasi** (interval editable) — reconcile semua user eligible / delta |
 | **Manual run** | Tombol jalankan **sekali** pada job yang sama di Jadwal Otomatisasi (pola identik “Tarik sekarang” BAP — **bukan** menu Master terpisah) |
-| **Event — segera** | Ganti password / reset password sementara; toggle **Akses Edge**; user nonaktif / aktifkan kembali |
+| **Event — segera** | Ganti password / reset password sementara; toggle **Akses Edge**; **ubah menu Edge**; user nonaktif / aktifkan kembali |
 | Create user baru (Akses Edge ON) | Cukup tertangkap jadwal **atau** ikut push segera (implementasi: boleh segera agar tidak menunggu interval) |
 
 Antrian: masuk **worker serial** global yang sama (§0 no.20) bersama pull BAP / import absensi / job sync lain.
@@ -173,10 +179,12 @@ Antrian: masuk **worker serial** global yang sama (§0 no.20) bersama pull BAP /
 
 | Job | Arah | Keterangan |
 |-----|------|------------|
-| Push User ke Edge | Core → Edge | Akun + hash + flag akses |
+| Push User ke Edge | Core → Edge | Akun + hash + flag akses + **menu Edge** |
 | Tarik BAP | Core ← Edge | Sudah §1.7 |
 | Import Absensi | Core ← Edge | §2 — default interval **5 menit** + manual run |
 | Push Denah Lokasi ke Edge | Core → Edge | Titik aktif (label + lat/lng + foto compress ≤25 KB) — §3 |
+| Push Pool Collector ke Edge | Core → Edge | Debitur lolos filter Master Collector (+ meta ringkas) — §4 |
+| Tarik Feedback Collector | Core ← Edge | Hasil kunjungan / feedback dari Edge — §4 |
 | Cek Ulang Model AI Foto Agunan | internal Core | Sudah §1.11 |
 
 Setiap job punya **interval** + **jalankan sekarang**.
@@ -213,7 +221,7 @@ Setiap job punya **interval** + **jalankan sekarang**.
         │
         ▼
 Verifikasi SUKSES (sekali di sesi buka app ini)
-        ├─ Unlock: Absensi (masuk/pulang) + BAP + menu Edge lain
+        ├─ Unlock: hanya menu Edge yang di-grant (`EDGE_ABSENSI`, `EDGE_BAP`, `EDGE_COLLECTOR`, …)
         └─ Gagal / batal → menu selain alur wajah tetap terkunci
 ```
 
@@ -457,8 +465,9 @@ Masih open:
 | Item | Keputusan |
 |------|-----------|
 | Lokasi | Child di bawah **Master** (bukan di bawah Pengajuan Kredit) |
-| Pola UI | **Tabs** seperti Master Pembukuan; **tab pertama = Laporan BAP** (tab lain menyusul nanti) |
-| Isi tab Laporan BAP (sekarang) | CRUD **grup mapping cetak** (multi-cabang siap) |
+| Pola UI | **Tabs** seperti Master Pembukuan; **tab 1 = Laporan BAP**; **tab Collector** = filter pool Edge (§4) |
+| Isi tab Laporan BAP | CRUD **grup mapping cetak** (multi-cabang siap) |
+| Isi tab Collector | Ambang **hari tunggak** + checkbox KOL yang tampil di Aplikasi Web Edge — detail **§4.2** |
 
 ##### Grup mapping (MECE)
 
@@ -1016,9 +1025,131 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 
 ---
 
-## 4. Debt Collector
+## 4. Debt Collector *(predraft — slice feedback)*
 
-*(Detail menyusul — memakai titik Denah aktif yang di-push ke Edge: label + lat/lng + foto.)*
+> **Status bagian:** **PREDRAFT** — keputusan fondasi (no-assignment, menu Edge, filter Master, sync feedback) sudah diarahkan; field form / UI Core hasil pull / Denah-Maps / foto kunjungan masih dibahas belakangan.  
+> **Slice sekarang:** pilih debitur di Edge → kirim feedback → Core pull.  
+> **Bekal yang sudah terkunci:** user + face gate (§0.2), titik Denah aktif di Edge (§3).
+
+### 4.1 Tujuan & zona
+
+**Collector (Edge)** = modul lapangan untuk melihat **pool debitur macet/eligible** (bukan assign per orang) dan mencatat **feedback kunjungan**, lalu **Core pull** sebagai sumber kebenaran riwayat.
+
+| Aktor | Zona | Peran (slice ini) |
+|-------|------|-------------------|
+| Petugas ber-menu `EDGE_COLLECTOR` | Edge | Setelah face unlock: buka tab Collector → pilih debitur dari pool → isi & kirim feedback |
+| Operator / SA | Core | Grant menu Edge di Pengaturan user; set filter di Master Pengajuan Kr → tab Collector; jadwal push pool + tarik feedback |
+| Petugas tanpa grant Collector | Edge | Tab Collector **tidak** muncul (meski Akses Edge ON) |
+
+### 4.2 Tidak ada assignment — pool bersama
+
+| Item | Keputusan |
+|------|-----------|
+| Assign per petugas | **Tidak ada** |
+| Siapa melihat list | Semua user Edge yang punya menu **Collector** melihat **pool yang sama** |
+| Analogi | “Assignment ke satu pool bersama”; banyak mata, satu daftar |
+| Filter siapa masuk pool | Hanya di **Core → Master → Pengajuan Kr → tab Collector** (bukan filter bebas di HP) |
+
+#### Tab Master Collector (setting pool)
+
+| Field UI | Keputusan |
+|----------|-----------|
+| **Hari tunggak tampil di Aplikasi Web >= (X)** | Integer ≥ 0; debitur/kontrak dengan `hari_tunggak` (arah: MAX per CIF/kontrak — detail mapping EOD menyusul) **≥ X** baru eligible |
+| **Kol yang tampil di Aplikasi Web** | Checkbox multi: **L · DPK · KL · D · M** |
+| Mapping KOL | **L**=1 Lancar · **DPK**=2 · **KL**=3 Kurang Lancar · **D**=4 Diragukan · **M**=5 Macet (selaras engine KOL Core 1–5) |
+| Minimal checkbox | Minimal **satu** KOL tercentang (tolak simpan jika kosong) |
+| Efek simpan | Setting tersimpan di Core → job **Push Pool Collector** (jadwal + segera saat ubah setting) menghitung ulang daftar eligible → upsert/reconcile di Edge |
+
+Debitur yang **tidak** lolos filter **tidak** muncul di Edge (meski punya titik Denah).
+
+### 4.3 Menu Edge dari Core
+
+| Item | Keputusan |
+|------|-----------|
+| Tempat atur | **Pengaturan user** di Core — section **Menu Edge** (boleh sejajar grant menu Core) |
+| Kode arah | `EDGE_ABSENSI` · `EDGE_BAP` · `EDGE_COLLECTOR` (… modul lain nanti) |
+| Default | **OFF** — harus di-grant eksplisit |
+| Syarat pakai Collector | `Akses Edge = ON` **dan** punya `EDGE_COLLECTOR` **dan** face unlock sesi OK |
+| Push | Ikut **Push User** (payload `edge_menu_codes`); ubah grant → push **segera** |
+
+### 4.4 Slice: pilih debitur → kirim feedback (Edge → Core)
+
+#### A. Prinsip (selaras BAP)
+
+| Item | Keputusan predraft |
+|------|-------------------|
+| Zona isi | Hanya **Edge** |
+| Online | **Online-only**; tidak ada DRAFT |
+| Edit setelah kirim | **Tidak** di Edge — koreksi = feedback **baru** |
+| Timestamp | **Jam server Edge** (WIB/NTP sama §1.3.1) |
+| Transfer | Core **pull** outbound (jadwal + **Tarik sekarang**); worker **serial**; auth API key sama bridge lain |
+| Visibility Edge list | Semua petugas ber-menu Collector melihat pool yang sama; riwayat “feedback saya” boleh difilter belakangan |
+
+#### B. Alur Edge (slice)
+
+```text
+[HP] Login Edge (cache) → Face unlock
+        → Tab Collector (hanya jika EDGE_COLLECTOR)
+        → List pool debitur (hasil push Core; sudah difilter Master)
+        → Pilih satu debitur
+        → Form feedback → Kirim
+        → Tersimpan di Edge (status menunggu pull)
+        → Core job Tarik Feedback Collector → import ke Core
+```
+
+#### C. Payload feedback minimal (predraft — field final menyusul)
+
+| Field | Wajib? | Catatan |
+|-------|--------|---------|
+| Ref debitur / CIF (dari pool push) | Ya | Kunci taut ke Core |
+| `norek` / kontrak | Opsional predraft | Jika multi-rekening: boleh 1 feedback per debitur dulu; per-norek dibahas nanti |
+| Jenis | Ya* | Arah opsi: **Kunjungan** / **Telepon** / **SP** (label ID; set final belakangan) |
+| Keterangan | Ya | Teks bebas |
+| Janji bayar | Tidak | Tanggal opsional |
+| Foto | **Belum** di slice ini | Menyusul (compress seperti BAP / kunjungan lama) |
+| Titik Denah / GPS | **Belum** di slice ini | Menyusul |
+| Submitter | Auto | `core_user_id` / nama dari sesi Edge |
+| `submitted_at` | Auto | Jam server Edge |
+
+\*Jika jenis belum dikunci, minimal **Keterangan** wajib — jenis boleh default `Kunjungan` sementara.
+
+#### D. Yang di-push Core → Edge untuk list (slice)
+
+Minimal agar bisa pilih debitur:
+
+| Field | Catatan |
+|-------|---------|
+| Id / ref debitur Core | Wajib |
+| Nama debitur | Tampil list / cari |
+| Meta ringkas | Opsional predraft: `hari_tunggak`, KOL label — untuk sort/warna nanti |
+| Titik Denah | **Belum wajib** untuk kirim feedback; tetap di job Denah terpisah |
+
+Reconcile: debitur keluar filter → hilang dari pool Edge (atau flag non-eligible); feedback lama yang sudah terkirim tetap di riwayat setelah pull.
+
+#### E. Core setelah pull (predraft tipis)
+
+- Simpan baris feedback (debitur, submitter, jenis, keterangan, janji, waktu Edge, id Edge untuk idempoten).
+- Menu/list Core untuk baca feedback **belum** dikunci di predraft ini (boleh tab di bawah Pengajuan / Pelaporan — bahas berikutnya).
+- Tidak mengubah otomatis KOL / jadwal angsuran / teller di MVP slice ini.
+
+### 4.5 Di luar slice predraft ini (bahas belakangan)
+
+- Foto kunjungan + compress  
+- Buka Maps / preview foto Denah dari detail debitur  
+- Previous feedback di UI Edge  
+- Bell janji bayar / band tunggak  
+- Laporan angsuran / Min Bayar / Kartu Informasi di Edge  
+- Status Setoran / antrian saldo  
+- Role AO view-only vs DC submit (saat ini: grant menu = boleh submit)  
+- Unit feedback per-norek vs per-debitur (final)  
+- Warna list dari hari tunggak  
+
+### 4.6 Open predraft (blocker ringan sebelum kunci penuh §4)
+
+1. Default angka **X** hari tunggak & checkbox KOL default saat install (usul: X=1; centang **DPK KL D M** — tanpa L)?  
+2. Granularitas pool: **per CIF** atau **per kontrak/norek**?  
+3. Field **Jenis** feedback: kunci tiga opsi Kunjungan/Telepon/SP atau set lain?  
+4. Di mana list feedback hasil pull di Core (menu induk)?  
 
 ---
 
@@ -1030,12 +1161,12 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 
 ## 99. Catatan open / belum dikunci
 
-- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + SA reset wajah (implementasi).
-- Interval default job **Push User** / **Push Denah Lokasi** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
+- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Menu Edge** (`EDGE_*`) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + SA reset wajah (implementasi).
+- Interval default job **Push User** / **Push Denah Lokasi** / **Push Pool Collector** / **Tarik Feedback Collector** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
 - Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**. Open Denah: lihat **§3.10**.
+- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**. Open Denah: lihat **§3.10**. Open Collector predraft: lihat **§4.6**.
 
 ---
 
@@ -1052,3 +1183,4 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 | 0.7 | 2026-11-16 | Kunci §0.2 User Edge: push user (jadwal/manual/event), kill-switch segera, login sekali cache permanen, gate fitur = verifikasi wajah per buka app (bukan absen masuk), embedding VPS, 00:00 WIB hari baru; stub §2 + job Import Absensi |
 | 0.8 | 2026-11-16 | Kunci §2 Absensi: face-api.js + lokasi Leaflet, masuk sekali/pulang replace, Master Kehadiran, kalender H/M/K (skip hari ini), appeal, Laporan Kehadiran + Excel, Import Absensi 5 menit |
 | 0.9 | 2026-11-16 | Kunci §3 Denah Lokasi: menu Pengajuan Kredit, tabel utilitas + overlay 3 slot Nasabah, alamat tambahan teks bebas, Generate Map (Routes+Static) Origin=Kehadiran, Print PDF vertikal, push Edge tanpa PNG (foto ≤25 KB), delta Nasabah lat/lng+foto ≤250 KB |
+| 0.10-pre | 2026-11-16 | Predraft §4 Collector: no-assignment pool bersama; Menu Edge di Pengaturan user; filter Master tab Collector (hari tgk ≥ X + KOL L/DPK/KL/D/M); slice pilih debitur → feedback Edge → Core pull; open §4.6 |
