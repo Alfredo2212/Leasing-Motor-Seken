@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.5** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.6** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 16 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP Edge/transfer terkunci + **Core Foto Agunan / Model AI terkunci** (Laporan BAP menyusul)  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP Edge/transfer terkunci + **Core Foto Agunan / Model AI terkunci** + **Laporan BAP / Master Pengajuan Kr terkunci**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -28,7 +28,7 @@
 | 11 | Urutan draft modul | **BAP dulu** → Absensi → Denah Map Lokasi → Debt Collector → Otorisasi Web |
 | 12 | Skala Edge MVP | Optimasi untuk concurrent rendah (≤ 5). Jangan over-engineer cluster / microservices |
 | 13 | BAP — zona isi | Isi & upload hanya di **Edge**; paket **independen** (tidak wajib link kredit/agunan di MVP) |
-| 14 | BAP — submit Edge | **Online-only**; **tidak ada DRAFT**; setelah post **tidak bisa edit** di Edge (koreksi = BAP baru / hapus di Core) |
+| 14 | BAP — submit Edge | **Online-only**; **tidak ada DRAFT**; setelah post **tidak bisa edit** di Edge (koreksi = BAP baru / **nonaktif** di Core) |
 | 15 | BAP — validasi Edge | Hanya **Nama Debitur** wajib; field lain & foto boleh kosong |
 | 16 | BAP — foto Edge | Satu batch multi-upload; hard max **250 KB**/file setelah normalize **JPEG**; jumlah file **tidak dibatasi**; HEIC ditolak atau dikonversi (lihat §1.6) |
 | 17 | BAP — jam Edge | Timestamp = **jam server Edge**; target zona tampilan **WIB**; VPS wajib NTP (lihat §1.3.1) |
@@ -41,6 +41,8 @@
 | 24 | BAP — menu Core | **Pengajuan Kredit → BAP** (`PENGAJUAN_BAP`, `/pengajuan/bap`); tab **Laporan BAP** \| **Foto Agunan** (pola Master Pembukuan) |
 | 25 | Foto Agunan — AI | Model di **Pengaturan → Model AI → tab Foto Agunan**; training hanya hari bisnis **CLOSED** (setelah EOD, sebelum SOD) |
 | 26 | Foto Agunan — cek ulang | Jadwal **Cek Ulang Model AI Foto Agunan**: default tiap **10 menit**, jendela **Y = 3 hari kerja**; max **3** upaya lalu **FINAL** |
+| 27 | Laporan BAP — Core | Tab teks saja (§1.5 tanpa Taksasi Bank); create/edit; **tanpa delete** → **nonaktif** (cascade Foto Agunan); PDF + nomor saat cetak pertama — detail **§1.10** |
+| 28 | Master Pengajuan Kr | Child **Master** (tabs ala Master Pembukuan); tab 1 = setting cetak Laporan BAP (grup mapping MECE + kota + Disetujui) |
 
 ---
 
@@ -169,7 +171,7 @@ Akun user Edge (terpisah vs mirror Core) = **dibahas setelah BAP utuh**.
 3. **Foto** — di bawah field; satu area multi-select/upload; opsional.
 4. **Kirim** — online only; validasi Nama Debitur; tunggu upload selesai; mark complete.
 5. **Bukti / daftar saya** — Nama Debitur + waktu upload; **hanya BAP milik user pengirim** (aturan visibility lebih luas = nanti).
-6. **Tidak ada edit** setelah post. Koreksi lapangan = **submit BAP baru**. Kantor hapus yang salah di Core setelah pull.
+6. **Tidak ada edit** setelah post. Koreksi lapangan = **submit BAP baru**. Kantor **nonaktifkan** yang salah di Core setelah pull (jika belum dicetak — §1.10).
 
 #### Status batch Edge (terkunci)
 
@@ -180,7 +182,7 @@ Akun user Edge (terpisah vs mirror Core) = **dibahas setelah BAP utuh**.
 | `IMPORTED` | Sudah masuk Core; file Edge dihapus setelah checksum match |
 | `IMPORT_FAILED` | Gagal sync setelah upaya; file Edge **tetap**; auto-retry ≤ 2× lalu tunggu **Tarik sekarang** |
 
-Tidak ada `DRAFT`. `DITOLAK_KANTOR` tidak dipakai di Edge MVP (kantor edit/hapus di Core).
+Tidak ada `DRAFT`. `DITOLAK_KANTOR` tidak dipakai di Edge MVP (kantor edit / nonaktif di Core).
 
 ### 1.5 Katalog field BAP (Edge — terkunci)
 
@@ -192,7 +194,7 @@ Hanya **Nama Debitur** wajib. Lainnya boleh kosong (`''` / null) — petugas bol
 | Unit | Jenis Kendaraan, Merk, Type, Tahun Pembuatan, Nomor Polisi, Nomor Mesin, Nomor Rangka, Warna |
 | STNK | Nomor STNK, Tanggal Berlaku STNK **mulai**, Tanggal Berlaku STNK **akhir** |
 | BPKB | BPKB Atas Nama, BPKB Nomor, BPKB Tanggal Dikeluarkan, Pemilik |
-| Taksasi | Nilai Taksasi Harga Pasar, Nilai Taksasi Internet, Nilai Taksasi Showroom, Nama Showroom, Nilai Taksasi Penjual *(nilai = angka Rp)* |
+| Taksasi | Nilai Taksasi Harga Pasar, Nilai Taksasi Internet, Nilai Taksasi Showroom, Nama Showroom, Nilai Taksasi Penjual *(nilai = angka Rp)*. **Tidak ada** field / hitungan **Taksasi Bank** (×90% dll.) di Edge, Core, maupun PDF |
 | Lain | Keterangan Lainnya |
 | Meta sistem | Id BAP Edge, `submitted_at` (jam Edge), `submitted_by` (user Edge) — bukan input form |
 
@@ -281,27 +283,128 @@ Hanya status Edge `SUBMITTED` (batch complete).
 
 ### 1.9 Open BAP — sisa
 
-**Terkunci:** Edge (§1.3–1.6), transfer (§1.7), **Foto Agunan / Model AI** (§1.11).
+**Terkunci:** Edge (§1.3–1.6), transfer (§1.7), **Laporan BAP / Master Pengajuan Kr** (§1.10), **Foto Agunan / Model AI** (§1.11).
 
 Masih open:
 
-1. **Laporan BAP** (tab teks + daftar + PDF) — §1.10 draft; dikunci sesi berikutnya.  
-2. **User Edge** — model akun (setelah BAP utuh).  
-3. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.
+1. **User Edge** — model akun (setelah BAP utuh).  
+2. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.  
+3. Kode menu **Master Pengajuan Kr** / **Model AI** (menyusul implementasi).
 
-### 1.10 Core — kerangka menu BAP
+### 1.10 Core — Laporan BAP & Master Pengajuan Kr (terkunci)
+
+#### A. Menu operasional BAP
 
 | Item | Keputusan |
 |------|-----------|
-| Parent menu | **Pengajuan Kredit** (bersama Checklist Kredit, Scoring) |
+| Parent sidebar | **Pengajuan Kredit** *(label tetap — jangan rename ke “Pengajuan Kr”)* |
 | Menu / route | **BAP** · `PENGAJUAN_BAP` · `/pengajuan/bap` |
 | Tabs (pola Master Pembukuan) | **Laporan BAP** \| **Foto Agunan** |
-| Laporan BAP | Hanya **input teks** field §1.5 (+ meta); **bukan** tempat kelola foto. PDF Laporan BAP = **produk terpisah**, dikunci nanti |
-| Foto Agunan | **Semua** kelola foto, klasifikasi, override, cetak PDF foto — detail **§1.11** |
-| Visibility list Core | Semua user yang punya menu BAP melihat **semua** record; tampilkan siapa submitter Edge (atau user Core jika dibuat di kantor) |
+| Identitas paket | Satu **ID Core bersama** untuk pasangan **Laporan BAP + Foto Agunan** (pull Edge membuat keduanya; create Core membuat shell Foto Agunan kosong dengan ID sama) |
+| Laporan BAP | **Teks saja** — katalog field **sama §1.5** (tanpa Taksasi Bank); **bukan** tempat kelola foto |
+| Foto Agunan | Kelola foto / AI / PDF foto — **§1.11** |
+| Visibility list | Semua user ber-menu BAP melihat semua record (aktif); tampilkan submitter Edge atau user Core |
 | Link kredit/agunan | Tidak wajib MVP |
 
-> Detail UI/field/PDF **Laporan BAP** = sesi berikutnya. Jangan campur dengan Foto Agunan.
+#### B. Master → Pengajuan Kr
+
+| Item | Keputusan |
+|------|-----------|
+| Lokasi | Child di bawah **Master** (bukan di bawah Pengajuan Kredit) |
+| Pola UI | **Tabs** seperti Master Pembukuan; **tab pertama = Laporan BAP** (tab lain menyusul nanti) |
+| Isi tab Laporan BAP (sekarang) | CRUD **grup mapping cetak** (multi-cabang siap) |
+
+##### Grup mapping (MECE)
+
+Satu grup berisi:
+
+| Field | Aturan |
+|-------|--------|
+| Nama grup | Free text |
+| **Kota** | Satu string per grup (untuk baris `{Kota}, {tanggal}` di PDF) |
+| Anggota user | Multi-select user Core; **MECE** — satu user **hanya** boleh satu grup (enforce FE+BE) |
+| Disetujui kiri | Satu user terpilih |
+| Disetujui kanan | Satu user terpilih |
+
+Saat cetak PDF Laporan BAP:
+
+- Cari grup yang berisi **user login** → isi Disetujui kiri/kanan + kota otomatis (**tanpa** modal override).  
+- User login **tidak** di grup mana pun → Disetujui kiri/kanan **kosong**; kota **kosong**.  
+- **Petugas Pemeriksa** = selalu **user yang login** saat menekan Cetak (nama + jabatan; jika jabatan kosong → `roleLabel`).  
+- Label di bawah nama Disetujui: **jabatan dulu**, fallback **`roleLabel`**.
+
+#### C. Tab Laporan BAP — list & detail
+
+##### List (keseluruhan)
+
+| Aspek | Keputusan |
+|-------|-----------|
+| 1 baris | 1 paket BAP (ID bersama) |
+| Kolom | Nomor BAP · Nama Debitur · Waktu submit · Submitter · No. Polisi · Merk/Type · Aksi (Detail) |
+| Nomor BAP di list | Ada **hanya setelah cetak PDF pertama**; sebelum itu teks **`Belum dicetak`** (boleh difilter) |
+| Filter | Cari (nama / nomor BAP / nopol) · rentang tanggal · submitter · status aktif/nonaktif · (opsional) filter nomor / “Belum dicetak” |
+| Nonaktif | Default **disembunyikan**; filter **Tampilkan nonaktif** untuk show |
+| Pagination | Default **20**; `showSizeChanger` **10/20/50/100**; `showTotal` `{a}–{b} dari {total} data` (sama untuk tab Foto Agunan) |
+| Export di list | **Excel saja** — isi baris list yang tampil/terfilter; **bukan** PDF Laporan BAP / PDF Foto Agunan |
+| Navigasi | Tombol/link **Detail** + **double-click** baris → halaman detail (pola Nominatif) |
+
+##### Detail (halaman)
+
+- Edit semua field teks §1.5 (+ meta read-only).  
+- **Cetak PDF Laporan BAP** hanya dari sini.  
+- Create di Core: Nama Debitur wajib; buat shell **Foto Agunan kosong** ID sama.  
+- **Tidak ada delete** — hanya **nonaktif / aktifkan kembali** (toggle hide/show).  
+
+##### Nonaktif
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Cascade | Nonaktif Laporan BAP → Foto Agunan pasangan **ikut nonaktif** (ID sama) |
+| Blok | **Tidak boleh** nonaktif jika **sudah pernah cetak PDF Laporan BAP** (nomor sudah terbit — jaga agar nomor tidak “hilang” lewat nonaktif) |
+| Tujuan | Koreksi kesalahan / data ganda **sebelum** cetak |
+| Aktifkan lagi | **Boleh** — sekadar show kembali; nomor (jika ada) tetap |
+
+#### D. Penomoran BAP
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Format | `XXXX/BAP/YYYY` (XXXX = 4 digit zero-pad) |
+| Kapan terbit | **Saat cetak PDF Laporan BAP pertama kali** pada record itu |
+| Reprint | Pakai **nomor yang sama**; field boleh diedit dulu → PDF terbaru |
+| Counter | **Global Core** (satu urutan untuk semua) |
+| Tahun | `YYYY` = tahun kalender **cetak pertama** |
+| Ganti tahun | Counter **reset** (`XXXX` mulai lagi dari awal); nomor pertama tahun baru = `0001/BAP/{tahunBaru}` |
+| Pengunci nonaktif | Hanya cetak **PDF Laporan BAP** yang mengunci nonaktif — cetak **PDF Foto Agunan** **tidak** menerbitkan nomor / **tidak** mengunci |
+
+#### E. PDF Laporan BAP (layout)
+
+Urutan halaman (A4):
+
+1. **KOP surat** dari Pengaturan Sistem jika `kopSuratAktif` — **bukan** logo contoh pihak ketiga. Jika kop nonaktif → tanpa kop.  
+2. Judul **`BERITA ACARA PENELITIAN KENDARAAN`** + **nomor BAP** (terbit di langkah cetak ini jika belum ada).  
+3. **`Nama Debitur : …`**  
+4. Teks intro (template): *YANG BERTANDATANGAN DI BAWAH INI, PETUGAS BAS YANG MELAKUKAN PEMERIKSAAN KENDARAAN DENGAN HASIL-HASIL PENELITIAN SEBAGAI BERIKUT:*  
+5. Blok field mengikuti contoh: **I. DATA PEMOHON** + **II. URAIAN JAMINAN** bernomor (atau layout rapi setara jika teknis menyulitkan). **Tanpa** baris Taksasi Bank.  
+6. Penutup: *Demikianlah hasil penilaian kami sebagai berita acara penilaian barang agunan.*  
+7. **`{Kota}, {tanggal cetak}`** — kota dari mapping; tanggal = **tanggal cetak** (bukan submit Edge).  
+8. Tanda tangan dua kolom: **Petugas Pemeriksa** (kiri) · **Disetujui,** (kanan) — nama + jabatan/`roleLabel` di bawah.
+
+#### F. Ringkas alur Laporan BAP
+
+```text
+[Edge pull / Create Core]
+        → 1 ID: Laporan BAP (teks) + Foto Agunan (foto / shell kosong)
+        │
+[List] filter + Excel export baris · default sembunyikan nonaktif
+        │ double-click / Detail
+        ▼
+[Detail] edit field §1.5
+        ├─ Cetak PDF Laporan BAP
+        │     → assign XXXX/BAP/YYYY jika belum ada
+        │     → KOP? · judul · field · kota/tgl cetak · TTD (login + mapping)
+        │     → flag sudah_cetak → blok nonaktif
+        └─ Nonaktif (hanya jika belum cetak) → cascade Foto Agunan
+```
 
 ### 1.11 Core — Foto Agunan & Model AI (terkunci)
 
@@ -352,14 +455,16 @@ Sampling dari Foto Agunan per folder label:
 
 #### B. Tab BAP → Foto Agunan (UI operasional)
 
-1. **Daftar baris** per debitur / batch (Nama Debitur + waktu, dll.).  
-2. Klik baris → isi folder foto:  
+1. **Daftar baris** per paket (ID sama dengan Laporan BAP): Nama Debitur + waktu, dll. Filter + pagination **sama pola** §1.10.C (default 20; sembunyikan nonaktif).  
+2. Status nonaktif mengikuti pasangan Laporan BAP (§1.10) — tidak ada delete terpisah di sini untuk “buang paket”.  
+3. Klik / Detail baris → isi folder foto:  
    - **Ada model aktif:** folder hasil klasifikasi model (tanpa tampilan raw berdampingan).  
    - **Belum ada model:** satu folder datar **Mentah**.  
-3. Pull baru / create foto di Core: jika model ada → klasifikasi otomatis ke folder; jika tidak → **Mentah**.  
-4. **Hard override:** pindahkan gambar ke folder lain → gambar tidak diubah AI lagi; **seluruh batch debitur → FINAL** (user sudah mengedit).  
-5. CRUD foto di tab ini: tambah / hapus / pindah (fleksibel).  
-6. Batch yang sudah diklasifikasi model lama **tidak** di-mass-reclassify saat model baru (hindari beban server). Hanya **Mentah** + backlog jendela training yang diproses model baru.
+4. Pull baru / create dari Laporan BAP: jika model ada → klasifikasi otomatis ke folder; jika tidak → **Mentah**. Create Core tanpa foto = shell kosong.  
+5. **Hard override:** pindahkan gambar ke folder lain → gambar tidak diubah AI lagi; **seluruh batch debitur → FINAL** (user sudah mengedit).  
+6. CRUD foto di tab ini: tambah / hapus / pindah **file** (fleksibel) — beda dari nonaktif **paket**.  
+7. Batch yang sudah diklasifikasi model lama **tidak** di-mass-reclassify saat model baru (hindari beban server). Hanya **Mentah** + backlog jendela training yang diproses model baru.  
+8. **Cetak PDF Foto Agunan** dari detail — **tidak** menerbitkan nomor BAP / **tidak** mengunci nonaktif.
 
 ##### Status klasifikasi batch (Foto Agunan)
 
@@ -448,13 +553,12 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 
 ## 99. Catatan open / belum dikunci
 
-- **Laporan BAP** (§1.10) — daftar teks, create/edit di Core, PDF laporan (setelah Foto Agunan).
-- Kode menu Pengaturan Model AI (implementasi).
+- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** (implementasi).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
 - Urutan implementasi Absensi / Denah / DC / Otorisasi Web setelah BAP.
 - Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9**.
+- Open BAP sisa: lihat **§1.9** (User Edge, visibility daftar Edge).
 
 ---
 
@@ -467,3 +571,4 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 | 0.3 | 2026-11-16 | Kunci sisi Edge BAP: form field, batch foto ≤250KB JPEG, online-only, daftar milik sendiri, tanpa link kredit; arah Core-pull + hapus file setelah checksum match; jam = server Edge (target WIB/NTP) |
 | 0.4 | 2026-11-16 | Kunci transfer: Core pull outbound 5 menit + Tarik sekarang, antrian serial, retry 2×, gagal batch utuh, API key, checksum lalu hapus file Edge; draft §1.10 Core |
 | 0.5 | 2026-11-16 | Kunci Core Foto Agunan / Model AI: tab BAP, train CLOSED-only, sumber latih + Z lookback, cek ulang X/Y max 3→FINAL, override→FINAL, PDF grid, backlog post-train; Laporan BAP masih open |
+| 0.6 | 2026-11-16 | Kunci Laporan BAP + Master Pengajuan Kr: list/detail/Excel, nonaktif cascade, nomor `XXXX/BAP/YYYY` saat cetak pertama (counter global, reset per tahun), PDF KOP+TTD mapping MECE, tanpa Taksasi Bank; create Core → shell Foto Agunan |
