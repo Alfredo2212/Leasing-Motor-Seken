@@ -1,0 +1,350 @@
+# Blueprint MVP — Modul HP Xentrix (MotoKredit)
+
+> **Status:** Draft **v0.4** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 16 November 2026  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + **BAP Edge + transfer terkunci** (Core BAP UI/proses menyusul)  
+> **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
+> **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
+> **Brand UI:** **MotoKredit**  
+> **Platform Edge:** **Web** (React responsive) — dipakai di HP / desktop lewat browser. Bukan native mobile app kecuali disepakati nanti.  
+> **Induk:** Satu **ekosistem** MotoKredit, **dua zona** (Core offline + Edge online). Bukan produk merek terpisah.
+
+---
+
+## 0. Keputusan yang sudah dikunci
+
+| No | Topik | Keputusan |
+|----|--------|-----------|
+| 1 | Hubungan ke sistem induk | **Satu ekosistem, dua zona:** **Core** (kantor, offline) + **Edge** (lapangan, online). Bukan “satu DB publik” |
+| 2 | Bahasa dokumen & UI | **Bahasa Indonesia penuh** |
+| 3 | Kedalaman dokumen | **Blueprint ringkas** — detail per modul dibahas satu per satu |
+| 4 | Stack (arah) | Mengikuti induk di masing-masing zona: **Backend** Java + Spring Boot (Maven) · **DB** PostgreSQL · **UI** React + Vite + Ant Design · **Auth** session cookie **per zona** (akun Edge ≠ otomatis = sesi Core) |
+| 5 | Bentuk dokumen | **Satu file blueprint ini** (tersegmentasi) |
+| 6 | Sumber kebenaran modul HP Xentrix | **Dokumen ini (versi header)** · bentrok dengan chat lama = diabaikan |
+| 7 | Topologi deploy | **Core** = PC server kantor (**tidak** diekspos ke internet publik). **Edge** = **VPS terpisah** (budget; beban ringan, concurrent ≈ **≤ 5** user). **Cloudflare** = pintu depan Edge (DNS / HTTPS / WAF / rate limit) — **bukan** cPanel shared hosting |
+| 8 | Hosting Edge | **VPS** (Docker atau proses app langsung). Stack Spring/React/Postgres **tidak** mengandalkan cPanel |
+| 9 | Sync Core ↔ Edge | Data lapangan (mis. BAP + foto) masuk **Edge dulu**, lalu **Core pull** terjadwal / manual. Core **tidak** membuka port publik ke internet |
+| 10 | Keamanan zona | Edge hanya menyimpan **data staging / field** yang diperlukan. Core tetap sumber kebenaran kredit, teller, GL, nasabah penuh |
+| 11 | Urutan draft modul | **BAP dulu** → Absensi → Denah Map Lokasi → Debt Collector → Otorisasi Web |
+| 12 | Skala Edge MVP | Optimasi untuk concurrent rendah (≤ 5). Jangan over-engineer cluster / microservices |
+| 13 | BAP — zona isi | Isi & upload hanya di **Edge**; paket **independen** (tidak wajib link kredit/agunan di MVP) |
+| 14 | BAP — submit Edge | **Online-only**; **tidak ada DRAFT**; setelah post **tidak bisa edit** di Edge (koreksi = BAP baru / hapus di Core) |
+| 15 | BAP — validasi Edge | Hanya **Nama Debitur** wajib; field lain & foto boleh kosong |
+| 16 | BAP — foto Edge | Satu batch multi-upload; hard max **250 KB**/file setelah normalize **JPEG**; jumlah file **tidak dibatasi**; HEIC ditolak atau dikonversi (lihat §1.6) |
+| 17 | BAP — jam Edge | Timestamp = **jam server Edge**; target zona tampilan **WIB**; VPS wajib NTP (lihat §1.3.1) |
+| 18 | BAP — transfer | **Core pull** outbound HTTPS ke Edge (inbound Core tetap tertutup); firewall allowlist domain Edge |
+| 19 | BAP — jadwal pull | Default **setiap 5 menit** + **Tarik sekarang** di **Pengaturan → Jadwal Otomatisasi** (user yang punya menu) |
+| 20 | BAP — antrian sync | **Satu worker serial** — job selesai dulu baru job berikut (BAP + job sync lain nanti) |
+| 21 | BAP — retry | Auto-retry gagal **maks 2×**; lalu tunggu **Tarik sekarang**; tetap `IMPORT_FAILED` sampai sukses |
+| 22 | BAP — gagal file | **Gagal satu = gagal seluruh batch**; retry mengulang **semua** file |
+| 23 | BAP — auth pull MVP | **API key** + URL Edge di Pengaturan Core; mTLS opsional nanti |
+
+---
+
+## 0.1 Topologi & zona kepercayaan
+
+```text
+HP / laptop petugas
+        │  HTTPS
+        ▼
+   Cloudflare          ← domain, TLS, WAF, rate limit, DDoS shield
+        │
+        ▼
+   Edge (VPS)          ← webapp HP + API + DB staging + file upload
+        │
+        │  bridge / sync (sempit, diaudit) — Core pull; bukan SQL publik ke Core
+        ▼
+   Core (PC kantor)    ← MotoKredit penuh (kredit, teller, GL, …) — LAN / offline publik
+```
+
+### A. Core (PC kantor)
+
+- Menjalankan sistem induk MotoKredit.
+- **Tidak** jadi origin publik Cloudflare (**inbound** publik ditutup).
+- Tidak ada port-forward RDP/SSH/app ke internet (admin jarak jauh = VPN / saluran terpisah bila nanti dibutuhkan).
+- **Outbound HTTPS** ke hostname Edge (via Cloudflare) **diperlukan** agar pull jalan — biasanya firewall allowlist domain Edge:443 saja.
+- Menerima hasil BAP (dan modul Edge lain) hanya lewat **import/sync** yang dikontrol (pull sebagai **HTTP client**).
+
+### B. Edge (VPS budget)
+
+- Menjalankan webapp modul lapangan: BAP (lalu Absensi, Denah, Debt Collector, Otorisasi Web).
+- DB + storage file **terpisah** dari Core.
+- Di belakang Cloudflare; origin dikunci sebisa mungkin (hanya traffic dari Cloudflare / tunnel).
+- Spesifikasi cukup kecil: concurrent ≤ 5, upload foto BAP adalah beban utama.
+- Memiliki **jam sistem sendiri** (jam VPS) — lihat §1.3.1.
+
+### C. Cloudflare
+
+- Front door Edge saja.
+- **Bukan** tempat “install Spring Boot lewat cPanel”.
+- Manfaat MVP: HTTPS, sembunyikan IP origin, WAF dasar, rate limit login/upload.
+
+### D. Bridge / sync (terkunci — detail §1.7)
+
+| Arah | Isi | Catatan |
+|------|-----|---------|
+| **Core → Edge** | *(BAP MVP: tidak wajib)* publish kredit untuk lookup | BAP independen — tidak perlu cari kredit di HP |
+| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta) | Core **pull** setiap **5 menit** + **Tarik sekarang**; worker **serial**; auth **API key** |
+
+Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Core benar-benar tanpa internet → model pull ini tidak berlaku (perlu jembatan lain).
+
+### E. Yang sengaja tidak dilakukan
+
+- Satu Postgres yang sama untuk Core + Edge di internet.
+- Membuka Core langsung ke publik “asal pakai Cloudflare”.
+- Shared hosting cPanel untuk API + upload dokumen sensitif.
+
+---
+
+## 1. BAP
+
+### 1.1 Tujuan
+
+**Berita Acara Pemeriksaan (BAP)** diisi / difoto dari **webapp Edge di HP**, disimpan sebagai **batch independen** di Edge, lalu **di-pull ke Core**. Di Core, paket dipakai untuk:
+
+- merakit **laporan BAP** (field ketikan Edge + foto sebagai lampiran — **tanpa OCR/autofill** dari BPKB/STNK di MVP);
+- menyiapkan **Foto Agunan** (sort / klasifikasi — manual dulu, YOLO menyusul; setting model di Core: Pengaturan → Setting Model AI → tab Foto Agunan).
+
+Paket BAP **tidak memblokir** proses kredit/agunan lain di Core (tidak wajib attach kredit/agunan di MVP).
+
+### 1.2 Aktor
+
+| Aktor | Zona | Peran |
+|-------|------|--------|
+| Petugas lapangan | Edge | Login Edge → isi form BAP → unggah foto (opsional) → kirim batch → lihat **daftar milik sendiri** |
+| Operator / admin kantor | Core | Jadwal / tarik BAP; edit field; hapus foto dobel; unduh BAP & Foto Agunan; (nanti) training model AI |
+| SA | Core (+ ops Edge) | Parameter, monitor sync, jam/NTP VPS |
+
+Akun user Edge (terpisah vs mirror Core) = **dibahas setelah BAP utuh**.
+
+### 1.3 Prinsip data (Edge terkunci)
+
+| Zona | Menyimpan (BAP MVP) | Tidak menyimpan (MVP) |
+|------|---------------------|------------------------|
+| **Edge** | Header BAP + field form, file foto batch, status batch/sync, user pengirim; riwayat baris untuk “daftar saya” | Link wajib ke kredit/agunan; teller; GL; master nasabah penuh |
+| **Core** | Salinan BAP + file setelah pull + checksum match; hasil edit kantor; output unduhan | — (Core = sumber kebenaran setelah import) |
+
+**Kardinalitas:** satu petugas boleh banyak BAP. Satu BAP = **satu batch** (satu Nama Debitur + satu timestamp submit). Tidak ada link kredit/agunan di Edge.
+
+**Identitas batch (tampil):** `Nama Debitur` + timestamp waktu upload/submit (jam Edge).
+
+#### 1.3.1 Jam / timestamp Edge
+
+- Edge (VPS) punya **jam sistem sendiri**, terpisah dari PC Core.
+- Semua `submitted_at` / “waktu upload” = waktu **server Edge** saat batch di-mark complete — **bukan** jam HP petugas.
+- **Target operasional:** zona **WIB (Asia/Jakarta)**. VPS harus **NTP sync**; timezone OS diset `Asia/Jakarta` **atau** simpan UTC di DB + tampilkan WIB di UI (pilih satu saat implementasi; yang penting konsisten).
+- Jika jam VPS salah (NTP mati), timestamp BAP ikut salah — monitoring ops menyusul.
+
+### 1.4 Alur Edge (terkunci) + transfer (ringkas)
+
+```text
+[HP] Petugas login Edge
+        │
+        ├─ Buka form BAP (tanpa cari kredit)
+        ├─ Isi field (wajib: Nama Debitur saja)
+        ├─ Multi-select foto → compress JPEG ≤ 250 KB → upload ke batch
+        │     (batal mid-upload = buang batch tidak complete)
+        └─ Kirim: tunggu semua upload selesai → mark batch COMPLETE / SUBMITTED
+        │
+        ▼
+[Edge] Batch pullable: field + files + sha256 · daftar “saya” = Nama Debitur + waktu
+        │
+        ▼
+[Core] Pull terjadwal / Tarik sekarang (antrian, tidak overlap) — hanya batch complete
+        │
+        ▼
+[Core] Simpan salinan · verifikasi checksum file Edge ↔ Core
+        │
+        ▼
+[Edge] Hapus file yang sudah match · status IMPORTED (baris DB daftar saya tetap)
+```
+
+#### Langkah UI Edge (HP) — terkunci
+
+1. **Login** (session cookie Edge).
+2. **Form BAP** — field §1.5 (satu layar).
+3. **Foto** — di bawah field; satu area multi-select/upload; opsional.
+4. **Kirim** — online only; validasi Nama Debitur; tunggu upload selesai; mark complete.
+5. **Bukti / daftar saya** — Nama Debitur + waktu upload; **hanya BAP milik user pengirim** (aturan visibility lebih luas = nanti).
+6. **Tidak ada edit** setelah post. Koreksi lapangan = **submit BAP baru**. Kantor hapus yang salah di Core setelah pull.
+
+#### Status batch Edge (terkunci)
+
+| Status | Arti |
+|--------|------|
+| *(in-progress upload)* | Belum complete — **tidak** boleh di-pull Core |
+| `SUBMITTED` | Batch complete; menunggu / siap di-pull |
+| `IMPORTED` | Sudah masuk Core; file Edge dihapus setelah checksum match |
+| `IMPORT_FAILED` | Gagal sync setelah upaya; file Edge **tetap**; auto-retry ≤ 2× lalu tunggu **Tarik sekarang** |
+
+Tidak ada `DRAFT`. `DITOLAK_KANTOR` tidak dipakai di Edge MVP (kantor edit/hapus di Core).
+
+### 1.5 Katalog field BAP (Edge — terkunci)
+
+Hanya **Nama Debitur** wajib. Lainnya boleh kosong (`''` / null) — petugas boleh lanjut isi di kantor setelah pull.
+
+| Kelompok | Field |
+|----------|--------|
+| Identitas | **Nama Debitur** *(wajib)* |
+| Unit | Jenis Kendaraan, Merk, Type, Tahun Pembuatan, Nomor Polisi, Nomor Mesin, Nomor Rangka, Warna |
+| STNK | Nomor STNK, Tanggal Berlaku STNK **mulai**, Tanggal Berlaku STNK **akhir** |
+| BPKB | BPKB Atas Nama, BPKB Nomor, BPKB Tanggal Dikeluarkan, Pemilik |
+| Taksasi | Nilai Taksasi Harga Pasar, Nilai Taksasi Internet, Nilai Taksasi Showroom, Nama Showroom, Nilai Taksasi Penjual *(nilai = angka Rp)* |
+| Lain | Keterangan Lainnya |
+| Meta sistem | Id BAP Edge, `submitted_at` (jam Edge), `submitted_by` (user Edge) — bukan input form |
+
+### 1.6 Foto / dokumen Edge (terkunci)
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Bentuk | **Satu pool** foto per BAP (satu batch). Tidak ada slot terpisah motor/BPKB/STNK di Edge — klasifikasi di Core (ML / manual) |
+| Wajib? | **Opsional** (0 foto boleh Submit) |
+| Jumlah | **Tidak dibatasi** (UI boleh tampilkan jumlah + total MB sebagai info) |
+| Tipe terima | Gambar saja. Praktis HP: JPEG; iPhone gallery sering **HEIC** |
+| Normalize | Client: resize + encode **JPEG**; **hard max 250 KB**/file. Tolak file yang tidak bisa ≤ 250 KB |
+| HEIC | Konversi client bila memungkinkan; jika tidak → pesan ID: minta ambil dari kamera / ubah ke JPG |
+| PDF / video | Ditolak di Edge BAP MVP |
+| Batal mid-upload | **Discard** batch tidak complete — tidak pullable |
+| Storage | Di luar path publik; unduh hanya terautentikasi; catat **sha256** + ukuran per file di SQL (`bap_id` ↔ files) |
+
+### 1.7 Sync / transfer Edge → Core (terkunci)
+
+#### Jaringan
+
+- Core bertindak sebagai **klien HTTPS** ke Edge (lewat Cloudflare).
+- **Inbound** ke Core tetap tidak dibuka ke publik.
+- Ops: allowlist firewall outbound Core → hostname Edge (port 443).
+
+#### Pemicu
+
+| Pemicu | Aturan |
+|--------|--------|
+| Terjadwal | Default **setiap 5 menit** (nilai X bisa diubah di UI) |
+| Manual | Tombol **Tarik sekarang** di **Pengaturan → Jadwal Otomatisasi** |
+| Akses tombol | User Core yang punya menu Jadwal Otomatisasi |
+| Antrian | **Satu worker serial** global untuk job sync: jangan overlap; antre sampai job aktif selesai lalu proses berikutnya |
+
+#### Isi paket pull (per batch)
+
+- Field form BAP  
+- File gambar batch  
+- `sha256` + ukuran per file  
+- `bap_edge_id`  
+- Petugas Edge (`submitted_by`)  
+- `submitted_at` (jam Edge)  
+
+Urutan tarik batch: **FIFO** by `submitted_at`.  
+Hanya status Edge `SUBMITTED` (batch complete).
+
+#### Verifikasi & retensi file Edge
+
+1. Core simpan salinan file.  
+2. Bandingkan **sha256** Edge ↔ Core per file.  
+3. Jika **semua** file match → Edge hapus file fisik; status Edge → `IMPORTED`; **baris DB** daftar saya tetap.  
+4. Jika **satu file pun** gagal → **gagal seluruh batch** (tidak partial commit); tidak hapus file Edge; status/`IMPORT_FAILED` + retry.
+
+#### Retry
+
+| Tahap | Aturan |
+|-------|--------|
+| Otomatis | Maks **2** percobaan ulang setelah gagal pertama (total upaya mengikuti implementasi job; intinya cap **2 retry**) |
+| Manual | **Tarik sekarang** boleh mencoba lagi setelah cap auto habis |
+| Setelah tetap gagal | Biarkan `IMPORT_FAILED` (tidak dihapus diam-diam); operator tindak lanjut / coba lagi nanti |
+
+#### Idempotensi & identitas di Core
+
+- Pull ulang paket sama **tidak menduplikasi** baris Core (`bap_edge_id` unik).  
+- Tampil Core: **Nama Debitur** + `submitted_at` Edge + id internal / `bap_edge_id`.
+
+#### Auth & konfigurasi (MVP)
+
+- **URL Edge** + **API key** disimpan di Pengaturan Core (dekat Jadwal Otomatisasi / koneksi Edge).  
+- Edge memvalidasi API key pada endpoint pull.  
+- mTLS / Cloudflare Access = peningkatan nanti bila dibutuhkan.
+
+#### UI Core terkait transfer (bukan form BAP)
+
+- **Pengaturan → Jadwal Otomatisasi** — interval 5 menit (editable), status worker/antrian, **Tarik sekarang**, (arah) log gagal singkat.
+
+### 1.8 Di luar lingkup BAP MVP (sementara)
+
+- OCR / autofill dari foto BPKB/STNK
+- Native camera app (cukup browser)
+- GPS wajib
+- Link wajib ke kredit/agunan
+- Edit BAP di Edge setelah submit
+- Push-back edit Core → Edge
+- Detail training YOLO (ada di Core; dibahas setelah gambaran besar + UI BAP)
+
+### 1.9 Open BAP — sisa
+
+**Edge capture = terkunci** (§1.3–1.6). **Transfer = terkunci** (§1.7). Masih open:
+
+1. **Core BAP** — daftar, detail, edit, hapus foto, unduh (§1.10).  
+2. **Core AI / Foto Agunan** — Setting Model AI (detail YOLO menyusul).  
+3. **User Edge** — model akun (setelah BAP utuh).  
+4. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.
+
+### 1.10 Core — BAP setelah pull (draft untuk dikunci)
+
+> Sesi berikutnya mengunci § ini. Ringkas dari kesepakatan sebelumnya.
+
+**Arah fungsi Core**
+
+| Fungsi | Catatan |
+|--------|---------|
+| Daftar BAP masuk | Identitas: Nama Debitur + waktu Edge (+ status import) |
+| Detail / edit penuh | Semua field §1.5 bisa dilengkapi/dikoreksi di kantor |
+| Kelola foto batch | Lihat semua foto; **hapus** yang dobel/salah; (arah) unggah tambahan di Core = open |
+| Unduh **BAP** | Rakit dari field (hasil edit Core) + foto sebagai lampiran — tanpa OCR |
+| Unduh / proses **Foto Agunan** | Sort foto motor: **manual dulu**; YOLO setelah model di-train |
+| Setting Model AI | **Pengaturan → Setting Model AI → tab Foto Agunan** (pola tab seperti Master Pembukuan): label bebas + multi gambar + **Tambah** + **Training Model**; sort YOLO tidak bisa dipakai sebelum train sukses |
+| Link kredit/agunan | **Tidak wajib** MVP — tidak memblokir proses lain |
+
+**Di luar MVP Core BAP (sementara):** OCR BPKB/STNK; push-back edit ke Edge.
+
+---
+
+## 2. Absensi
+
+*(Detail menyusul — dibahas setelah BAP terkunci cukup.)*
+
+---
+
+## 3. Denah Map Lokasi
+
+*(Detail menyusul.)*
+
+---
+
+## 4. Debt Collector
+
+*(Detail menyusul.)*
+
+---
+
+## 5. Otorisasi Web
+
+*(Detail menyusul — bedakan dari otorisasi Core di meja; ini jalur remote lewat Edge.)*
+
+---
+
+## 99. Catatan open / belum dikunci
+
+- **Core BAP** (§1.10) — menu/route, edit, foto, unduh, AI gate.
+- Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
+- Domain Cloudflare untuk Edge.
+- Urutan implementasi Absensi / Denah / DC / Otorisasi Web setelah BAP.
+- Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
+- Open BAP sisa: lihat **§1.9**.
+
+---
+
+## 100. Riwayat versi
+
+| Ver | Tanggal | Ringkas |
+|-----|---------|---------|
+| 0.1 | 2026-11-16 | Outline modul besar saja |
+| 0.2 | 2026-11-16 | Kunci topologi Core / Edge VPS / Cloudflare; draft alur BAP end-to-end + status + open field |
+| 0.3 | 2026-11-16 | Kunci sisi Edge BAP: form field, batch foto ≤250KB JPEG, online-only, daftar milik sendiri, tanpa link kredit; arah Core-pull + hapus file setelah checksum match; jam = server Edge (target WIB/NTP) |
+| 0.4 | 2026-11-16 | Kunci transfer: Core pull outbound 5 menit + Tarik sekarang, antrian serial, retry 2×, gagal batch utuh, API key, checksum lalu hapus file Edge; draft §1.10 Core |
