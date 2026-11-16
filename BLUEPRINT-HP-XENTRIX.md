@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.4** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.5** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 16 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + **BAP Edge + transfer terkunci** (Core BAP UI/proses menyusul)  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP Edge/transfer terkunci + **Core Foto Agunan / Model AI terkunci** (Laporan BAP menyusul)  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -38,6 +38,9 @@
 | 21 | BAP — retry | Auto-retry gagal **maks 2×**; lalu tunggu **Tarik sekarang**; tetap `IMPORT_FAILED` sampai sukses |
 | 22 | BAP — gagal file | **Gagal satu = gagal seluruh batch**; retry mengulang **semua** file |
 | 23 | BAP — auth pull MVP | **API key** + URL Edge di Pengaturan Core; mTLS opsional nanti |
+| 24 | BAP — menu Core | **Pengajuan Kredit → BAP** (`PENGAJUAN_BAP`, `/pengajuan/bap`); tab **Laporan BAP** \| **Foto Agunan** (pola Master Pembukuan) |
+| 25 | Foto Agunan — AI | Model di **Pengaturan → Model AI → tab Foto Agunan**; training hanya hari bisnis **CLOSED** (setelah EOD, sebelum SOD) |
+| 26 | Foto Agunan — cek ulang | Jadwal **Cek Ulang Model AI Foto Agunan**: default tiap **10 menit**, jendela **Y = 3 hari kerja**; max **3** upaya lalu **FINAL** |
 
 ---
 
@@ -103,7 +106,7 @@ Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Cor
 **Berita Acara Pemeriksaan (BAP)** diisi / difoto dari **webapp Edge di HP**, disimpan sebagai **batch independen** di Edge, lalu **di-pull ke Core**. Di Core, paket dipakai untuk:
 
 - merakit **laporan BAP** (field ketikan Edge + foto sebagai lampiran — **tanpa OCR/autofill** dari BPKB/STNK di MVP);
-- menyiapkan **Foto Agunan** (sort / klasifikasi — manual dulu, YOLO menyusul; setting model di Core: Pengaturan → Setting Model AI → tab Foto Agunan).
+- menyiapkan **Foto Agunan** di Core (klasifikasi Model AI / Mentah; detail §1.11).
 
 Paket BAP **tidak memblokir** proses kredit/agunan lain di Core (tidak wajib attach kredit/agunan di MVP).
 
@@ -264,7 +267,7 @@ Hanya status Edge `SUBMITTED` (batch complete).
 
 #### UI Core terkait transfer (bukan form BAP)
 
-- **Pengaturan → Jadwal Otomatisasi** — interval 5 menit (editable), status worker/antrian, **Tarik sekarang**, (arah) log gagal singkat.
+- **Pengaturan → Jadwal Otomatisasi** — interval pull BAP default 5 menit (editable), status worker/antrian, **Tarik sekarang**, job **Cek Ulang Model AI Foto Agunan** (§1.11), (arah) log gagal singkat.
 
 ### 1.8 Di luar lingkup BAP MVP (sementara)
 
@@ -274,34 +277,148 @@ Hanya status Edge `SUBMITTED` (batch complete).
 - Link wajib ke kredit/agunan
 - Edit BAP di Edge setelah submit
 - Push-back edit Core → Edge
-- Detail training YOLO (ada di Core; dibahas setelah gambaran besar + UI BAP)
+- Mass reclassify seluruh history saat model baru (hanya Mentah + jendela post-train — §1.11)
 
 ### 1.9 Open BAP — sisa
 
-**Edge capture = terkunci** (§1.3–1.6). **Transfer = terkunci** (§1.7). Masih open:
+**Terkunci:** Edge (§1.3–1.6), transfer (§1.7), **Foto Agunan / Model AI** (§1.11).
 
-1. **Core BAP** — daftar, detail, edit, hapus foto, unduh (§1.10).  
-2. **Core AI / Foto Agunan** — Setting Model AI (detail YOLO menyusul).  
-3. **User Edge** — model akun (setelah BAP utuh).  
-4. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.
+Masih open:
 
-### 1.10 Core — BAP setelah pull (draft untuk dikunci)
+1. **Laporan BAP** (tab teks + daftar + PDF) — §1.10 draft; dikunci sesi berikutnya.  
+2. **User Edge** — model akun (setelah BAP utuh).  
+3. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.
 
-> Sesi berikutnya mengunci § ini. Ringkas dari kesepakatan sebelumnya.
+### 1.10 Core — kerangka menu BAP
 
-**Arah fungsi Core**
+| Item | Keputusan |
+|------|-----------|
+| Parent menu | **Pengajuan Kredit** (bersama Checklist Kredit, Scoring) |
+| Menu / route | **BAP** · `PENGAJUAN_BAP` · `/pengajuan/bap` |
+| Tabs (pola Master Pembukuan) | **Laporan BAP** \| **Foto Agunan** |
+| Laporan BAP | Hanya **input teks** field §1.5 (+ meta); **bukan** tempat kelola foto. PDF Laporan BAP = **produk terpisah**, dikunci nanti |
+| Foto Agunan | **Semua** kelola foto, klasifikasi, override, cetak PDF foto — detail **§1.11** |
+| Visibility list Core | Semua user yang punya menu BAP melihat **semua** record; tampilkan siapa submitter Edge (atau user Core jika dibuat di kantor) |
+| Link kredit/agunan | Tidak wajib MVP |
 
-| Fungsi | Catatan |
-|--------|---------|
-| Daftar BAP masuk | Identitas: Nama Debitur + waktu Edge (+ status import) |
-| Detail / edit penuh | Semua field §1.5 bisa dilengkapi/dikoreksi di kantor |
-| Kelola foto batch | Lihat semua foto; **hapus** yang dobel/salah; (arah) unggah tambahan di Core = open |
-| Unduh **BAP** | Rakit dari field (hasil edit Core) + foto sebagai lampiran — tanpa OCR |
-| Unduh / proses **Foto Agunan** | Sort foto motor: **manual dulu**; YOLO setelah model di-train |
-| Setting Model AI | **Pengaturan → Setting Model AI → tab Foto Agunan** (pola tab seperti Master Pembukuan): label bebas + multi gambar + **Tambah** + **Training Model**; sort YOLO tidak bisa dipakai sebelum train sukses |
-| Link kredit/agunan | **Tidak wajib** MVP — tidak memblokir proses lain |
+> Detail UI/field/PDF **Laporan BAP** = sesi berikutnya. Jangan campur dengan Foto Agunan.
 
-**Di luar MVP Core BAP (sementara):** OCR BPKB/STNK; push-back edit ke Edge.
+### 1.11 Core — Foto Agunan & Model AI (terkunci)
+
+Produk **Foto Agunan** berdiri sendiri di dalam menu BAP (tab), meskipun foto datang dari batch BAP/Edge.
+
+#### A. Pengaturan → Model AI → tab Foto Agunan
+
+Pola tab grup seperti Master Pembukuan (COA / Inventaris / …).
+
+| Fitur | Aturan |
+|-------|--------|
+| Label / folder | User **Tambah** folder; nama bebas (contoh: Tampak Depan, Tampak Belakang, Mesin dan Rangka, Docs) |
+| Data latih di Model AI | Per folder: unggah banyak gambar training (disimpan di Core) |
+| Ubah struktur folder tanpa Train | Model **lama tetap dipakai**; folder baru di setting belum berlaku ke klasifikasi sampai Train sukses |
+| Setelah Train sukses | Model **baru mengganti** model lama; pull/cek ulang berikutnya memakai model baru |
+| Folder mana yang ikut **Cetak PDF** | Di setting Model AI: pilih folder yang ditampilkan di PDF (mis. exclude Docs) |
+| Split train/test | **80/20** hardcoded |
+| Akses menu | Pengaturan Model AI (menu terpisah dari `PENGAJUAN_BAP` — kode menu menyusul implementasi) |
+
+##### Tombol Training Model — sumber data
+
+Saat Train ditekan, pilih salah satu:
+
+1. **Train dengan data di folder Model AI dan Foto Agunan**  
+2. **Train dengan data di folder Model AI saja**  
+3. **Train dengan data di folder Foto Agunan saja**
+
+Jika opsi melibatkan **Foto Agunan**, UI minta **Z = lookback data latih (hari kerja)** — **berbeda** dari **Y** di Jadwal Otomatisasi.
+
+Sampling dari Foto Agunan per folder label:
+
+1. Ambil gambar dalam **Z hari kerja** ke belakang (kalender **Master Operasional → Hari Libur**).  
+2. **Exclude** gambar ber-flag hard-override (bisa merusak latih).  
+3. Cap **maks 500** gambar terbaru per folder (jika &lt; 500, pakai semua yang ada).
+
+##### Gate waktu training (wajib FE + BE)
+
+- Training **hanya** boleh saat status hari bisnis Core = **CLOSED** (setelah **EOD**, sebelum **SOD**).  
+- Blok saat `OPEN` atau selama EOD busy — TensorFlow sangat membebani server.  
+- Pesan ID (arah): *Training Model AI hanya boleh setelah EOD dan sebelum SOD (hari CLOSED).*
+
+##### Saat training berjalan
+
+- Pull dari Edge / batch baru: **biarkan Mentah** — **jangan** klasifikasi.  
+- Catat `train_start` dan `train_finish`.  
+- Setelah selesai: antre klasifikasi **satu per satu** untuk batch yang masuk pada rentang **[train_start, train_finish]** memakai **model baru**.  
+- Job train + klasifikasi backlog + pull + cek ulang memakai **worker serial** yang sama (jangan overlap berat).
+
+#### B. Tab BAP → Foto Agunan (UI operasional)
+
+1. **Daftar baris** per debitur / batch (Nama Debitur + waktu, dll.).  
+2. Klik baris → isi folder foto:  
+   - **Ada model aktif:** folder hasil klasifikasi model (tanpa tampilan raw berdampingan).  
+   - **Belum ada model:** satu folder datar **Mentah**.  
+3. Pull baru / create foto di Core: jika model ada → klasifikasi otomatis ke folder; jika tidak → **Mentah**.  
+4. **Hard override:** pindahkan gambar ke folder lain → gambar tidak diubah AI lagi; **seluruh batch debitur → FINAL** (user sudah mengedit).  
+5. CRUD foto di tab ini: tambah / hapus / pindah (fleksibel).  
+6. Batch yang sudah diklasifikasi model lama **tidak** di-mass-reclassify saat model baru (hindari beban server). Hanya **Mentah** + backlog jendela training yang diproses model baru.
+
+##### Status klasifikasi batch (Foto Agunan)
+
+| Status / konsep | Arti |
+|-----------------|------|
+| `MENTAH` | Belum terklasifikasi (atau tidak ada model) |
+| Upaya cek ulang | 0…3 — tiap job cek ulang yang menyentuh batch Mentah menaikkan counter |
+| `FINAL` | Stop selamanya: sukses klasifikasi **atau** upaya ≥ **3** masih Mentah **atau** ada **hard override** pada batch |
+
+State machine (terkunci):
+
+```text
+Mentah (attempts 0)
+  → classify sukses → folder model + FINAL
+  → gagal / tetap Mentah → attempts++
+  → attempts ≥ 3 → FINAL (tetap Mentah atau partial)
+  → hard override apa pun → FINAL segera
+```
+
+Sudah terklasifikasi model lama: **tidak** dijalankan ulang oleh cek ulang / model baru.
+
+#### C. Jadwal Otomatisasi — Cek Ulang Model AI Foto Agunan
+
+| Parameter | Default | Arti |
+|-----------|---------|------|
+| Interval **X** menit | **10** | Seberapa sering job jalan |
+| Jendela **Y** hari kerja | **3** | Hanya batch Mentah (belum FINAL) dalam Y hari kerja ke belakang |
+
+- Hitung hari kerja via **Master Operasional → Hari Libur**.  
+- Target: batch **Mentah** / belum FINAL dalam jendela Y — **bukan** reclassify folder yang sudah FINAL.  
+- Max **3** upaya per batch lalu FINAL.  
+- **Y (cek ulang) ≠ Z (lookback latih).**
+
+#### D. Cetak PDF Foto Agunan
+
+| Kondisi | Isi PDF |
+|---------|---------|
+| Ada model / folder | Kop surat (mengikuti setting kop / tanpa kop) → judul `FOTO AGUNAN DEB A/N {Nama Debitur}` → garis → per folder (yang diizinkan di Model AI): heading nama folder → grid gambar **3 kolom** |
+| Mentah (tanpa model) | Kop + judul sama → **tanpa** heading folder → semua gambar di grid 3 kolom |
+
+Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
+
+#### E. Ringkas alur Foto Agunan
+
+```text
+[Model AI] buat folder + isi gambar latih → Train (CLOSED only; sumber ± Z)
+        │
+        ▼
+[Pull / create] foto batch → model? classify : Mentah
+        │
+        ├─ selama Train: Mentah only
+        └─ setelah Train: classify backlog [start..finish]
+        │
+[Cek ulang tiap X mnt] Mentah dalam Y hari kerja · max 3 · lalu FINAL
+        │
+[User] override folder → FINAL batch
+        │
+[Cetak PDF] sesuai folder allowed / atau Mentah flat
+```
 
 ---
 
@@ -331,7 +448,8 @@ Hanya status Edge `SUBMITTED` (batch complete).
 
 ## 99. Catatan open / belum dikunci
 
-- **Core BAP** (§1.10) — menu/route, edit, foto, unduh, AI gate.
+- **Laporan BAP** (§1.10) — daftar teks, create/edit di Core, PDF laporan (setelah Foto Agunan).
+- Kode menu Pengaturan Model AI (implementasi).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
 - Urutan implementasi Absensi / Denah / DC / Otorisasi Web setelah BAP.
@@ -348,3 +466,4 @@ Hanya status Edge `SUBMITTED` (batch complete).
 | 0.2 | 2026-11-16 | Kunci topologi Core / Edge VPS / Cloudflare; draft alur BAP end-to-end + status + open field |
 | 0.3 | 2026-11-16 | Kunci sisi Edge BAP: form field, batch foto ≤250KB JPEG, online-only, daftar milik sendiri, tanpa link kredit; arah Core-pull + hapus file setelah checksum match; jam = server Edge (target WIB/NTP) |
 | 0.4 | 2026-11-16 | Kunci transfer: Core pull outbound 5 menit + Tarik sekarang, antrian serial, retry 2×, gagal batch utuh, API key, checksum lalu hapus file Edge; draft §1.10 Core |
+| 0.5 | 2026-11-16 | Kunci Core Foto Agunan / Model AI: tab BAP, train CLOSED-only, sumber latih + Z lookback, cek ulang X/Y max 3→FINAL, override→FINAL, PDF grid, backlog post-train; Laporan BAP masih open |
