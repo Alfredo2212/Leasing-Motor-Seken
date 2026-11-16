@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.8** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.9** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 16 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + **Absensi Edge + Kehadiran Core terkunci**  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + Absensi / Kehadiran + **Denah Lokasi Core (Generate Map + cetak PDF) + push titik ke Edge**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -60,6 +60,17 @@
 | 43 | Core — warna kehadiran | Hijau = OK · Merah = bermasalah tanpa appeal · Kuning = bermasalah + ada appeal |
 | 44 | Core — appeal | Hanya double-click sel **merah** milik sendiri; teks saja (tidak ubah jam); notes pribadi tetap terpisah |
 | 45 | Core — Laporan Kehadiran | **Pelaporan → Laporan Kehadiran**; row-by-row; filter default **hari kerja** (+ opsi hari kalender); Excel sesuai filter; kolom keterangan OK / appeal / BERMASALAH |
+| 46 | Nasabah — lat/lng + foto lokasi | Master Nasabah: tiap alamat KTP / domisili / kantor boleh punya **lat,lng** + **foto lokasi**; upload Core hard max **250 KB**/foto. Edit alamat teks/koordinat/foto **hanya di Nasabah** |
+| 47 | Denah — menu Core | **Pengajuan Kredit → Denah Lokasi** (`PENGAJUAN_DENAH`, `/pengajuan/denah`). **Tidak** ada UI Denah di Edge |
+| 48 | Denah — data | Tabel utilitas **terpisah** dari form alamat Nasabah. List nasabah → double-click → detail denah debitur |
+| 49 | Denah — slot tetap | Overlay read-only dari Nasabah: **DOMISILI** · **TEMPAT TINGGAL** (= alamat KTP) · **TEMPAT KERJA** (= `alamatKantor`). Teks/lat/lng/foto tidak diedit di Denah |
+| 50 | Denah — alamat tambahan | Nama **teks bebas**; tambah / edit / **nonaktif** (bukan hapus keras); jumlah tidak dibatasi — untuk DC |
+| 51 | Denah — aktif/nonaktif | Flag aktif hanya di Denah (termasuk 3 slot tetap). Nonaktif → skip PDF & skip push Edge/DC. **Tidak** mengubah master Nasabah |
+| 52 | Denah — Origin A | Titik kantor **Master Operasional → Kehadiran** (lat/lng Leaflet; 1 kantor MVP). Belum diisi → Generate Map ditolak + pesan isi koordinat di situ dulu |
+| 53 | Denah — Google API | Hanya di **Core** (outbound HTTPS): **Routes API** (polyline) + **Maps Static API** (PNG). Bukan Maps JS / Geocoding / Places di browser. Key milik perusahaan di **Pengaturan** |
+| 54 | Denah — Generate Map | Per nasabah; butuh lat/lng titik + Origin A; skip yang sudah punya map; [x] buang map; lat/lng berubah → **auto-clear** map |
+| 55 | Denah — Print PDF | Multipage; 1 halaman/alamat **aktif** yang punya **foto atau map**; vertikal foto atas + map bawah; kop branding jika aktif; judul **DENAH LOKASI DEB A/N …** |
+| 56 | Denah — push Edge | Core → Edge: label + lat/lng + foto lokasi; foto di-compress ≤ **25 KB** saat push; **PNG Google tidak** di-push; nonaktif tidak ikut |
 
 ---
 
@@ -89,7 +100,7 @@ HP / laptop petugas
 
 ### B. Edge (VPS budget)
 
-- Menjalankan webapp modul lapangan: BAP (lalu Absensi, Denah, Debt Collector, Otorisasi Web).
+- Menjalankan webapp modul lapangan: Absensi (wajah), BAP, data titik dari Denah (push), Debt Collector, Otorisasi Web. **UI Denah / cetak PDF hanya di Core.**
 - DB + storage file **terpisah** dari Core.
 - Di belakang Cloudflare; origin dikunci sebisa mungkin (hanya traffic dari Cloudflare / tunnel).
 - Spesifikasi cukup kecil: concurrent ≤ 5, upload foto BAP adalah beban utama.
@@ -105,8 +116,8 @@ HP / laptop petugas
 
 | Arah | Isi | Catatan |
 |------|-----|---------|
-| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, …) — §0.2 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP |
-| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); nanti absensi | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
+| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, …) — §0.2; setting Kehadiran; **titik Denah Lokasi** aktif (label + lat/lng + foto ≤25 KB) — §3 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP |
+| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); absensi | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
 
 Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Core benar-benar tanpa internet → model pull ini tidak berlaku (perlu jembatan lain).
 
@@ -165,6 +176,7 @@ Antrian: masuk **worker serial** global yang sama (§0 no.20) bersama pull BAP /
 | Push User ke Edge | Core → Edge | Akun + hash + flag akses |
 | Tarik BAP | Core ← Edge | Sudah §1.7 |
 | Import Absensi | Core ← Edge | §2 — default interval **5 menit** + manual run |
+| Push Denah Lokasi ke Edge | Core → Edge | Titik aktif (label + lat/lng + foto compress ≤25 KB) — §3 |
 | Cek Ulang Model AI Foto Agunan | internal Core | Sudah §1.11 |
 
 Setiap job punya **interval** + **jalankan sekarang**.
@@ -834,15 +846,179 @@ SA: reset wajah user bila perlu
 
 ---
 
-## 3. Denah Map Lokasi
+## 3. Denah Lokasi (terkunci)
 
-*(Detail menyusul — bedakan dari titik absensi kantor di §2.4.)*
+### 3.1 Tujuan & zona
+
+**Denah Lokasi** = utilitas Core untuk kelola **titik alamat per nasabah** (koordinat + foto + peta arah dari kantor), **cetak PDF**, dan **push titik aktif ke Edge** untuk Debt Collector.
+
+| Zona | Peran |
+|------|--------|
+| **Core** | UI Denah + Generate Map (Google) + Print PDF + simpan artefak map + push ke Edge |
+| **Edge** | **Tidak** ada menu Denah. Menerima push: label + lat/lng + foto lokasi (compress). Dipakai DC / kunjungan lapangan |
+
+Titik absensi kantor (§2.4 / Master Kehadiran) = **Origin A** route — **bukan** alamat nasabah. Multi-kantor = nanti (MVP **1** titik).
+
+### 3.2 Delta Master Nasabah (prasyarat data)
+
+Form Nasabah (existing) ditambah per alamat relevan:
+
+| Alamat Nasabah | Field baru (arah) |
+|----------------|-------------------|
+| KTP | `ktp_lat`, `ktp_lng`, foto lokasi KTP (opsional) |
+| Domisili | `dom_lat`, `dom_lng`, foto lokasi domisili (opsional) |
+| Kantor | `kantor_lat`, `kantor_lng`, foto lokasi kantor (opsional) |
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Format koordinat | Lat/lng desimal (contoh placeholder UI: `-6.200000, 106.816666`). **Jangan** simpan `0,0` sebagai kosong — pakai **null** |
+| Upload foto di Core | Hard max **250 KB**/file (JPEG/PNG; arah normalisasi mirip BAP) |
+| Edit teks / lat/lng / foto | **Hanya di menu Nasabah** |
+| Denah | Hanya **menampilkan** salinan untuk 3 slot tetap — tidak edit di sini |
+
+Alamat “ortu / lain-lain” **tidak** ditambah di master Nasabah — hanya lewat **alamat tambahan** di Denah (§3.4).
+
+### 3.3 Menu & alur UI Core
+
+| Item | Keputusan |
+|------|-----------|
+| Parent | **Pengajuan Kredit** |
+| Menu | **Denah Lokasi** · `PENGAJUAN_DENAH` · `/pengajuan/denah` |
+| List | Row per **nasabah** (bukan per alamat) |
+| Masuk detail | **Double-click** baris nasabah |
+| Edge | Tidak ada layar setara |
+
+```text
+[Core] Pengajuan Kredit → Denah Lokasi
+        → pilih nasabah → double-click
+        → detail denah debitur:
+              [A] 3 slot tetap (show dari Nasabah) + aktif/nonaktif + status map
+              [B] alamat tambahan (CRUD soft) + aktif/nonaktif + status map
+              → Generate Map (per nasabah; skip yang sudah)
+              → Print Denah Lokasi (PDF)
+```
+
+### 3.4 Model data Denah (tabel utilitas)
+
+Tabel sendiri (nama arah: `denah_lokasi_titik` / setara) — **bukan** mengganti kolom alamat di `debitur`.
+
+#### A. Slot tetap (sumber Nasabah)
+
+| Label tampilan / PDF | Sumber master Nasabah | Catatan |
+|----------------------|----------------------|---------|
+| **DOMISILI** | Alamat + lat/lng + foto **domisili** | Show-only di Denah |
+| **TEMPAT TINGGAL** | Alamat + lat/lng + foto **KTP** | Show-only di Denah |
+| **TEMPAT KERJA** | `alamatKantor` + lat/lng + foto kantor | Show-only di Denah |
+
+Di Denah, tiap slot tetap punya **overlay** per debitur: `aktif` (default ON), artefak map (jika ada), `map_generated_at`. Nonaktif di sini **tidak** mengubah data Nasabah.
+
+#### B. Alamat tambahan
+
+| Field (arah) | Keputusan |
+|--------------|-----------|
+| Nama / label | **Teks bebas** (mis. “Rumah orang tua”) |
+| Alamat teks | Opsional (untuk tampilan/PDF) |
+| `lat`, `lng` | Wajib untuk Generate Map |
+| Foto lokasi | Opsional; upload Core ≤ 250 KB |
+| `aktif` | Default ON; nonaktif = soft (bukan delete) |
+| Edit | Boleh setelah create |
+| Hapus keras | **Tidak** — pakai nonaktif |
+
+Jumlah tambahan: **tidak dibatasi**.
+
+#### C. Artefak map
+
+- Satu **PNG** tersimpan per titik (slot tetap atau tambahan) setelah Generate sukses.
+- Flag / `map_generated_at` untuk skip regenerate.
+- **[x] buang map** → hapus file + clear flag (baris alamat tetap).
+- **Lat/lng berubah** (edit Nasabah untuk slot tetap, atau edit tambahan) → map lama **otomatis di-clear** (hindari peta palsu).
+
+### 3.5 Origin A & Google Cloud (Core)
+
+| Item | Keputusan |
+|------|-----------|
+| Origin A | Lat/lng **Master Operasional → Kehadiran** (titik yang sama untuk radius absensi Leaflet) |
+| Belum di-set | Tombol **Generate Map** ditolak; pesan ID: *Silakan isi koordinat perusahaan di Master Operasional → Kehadiran terlebih dahulu.* |
+| Destination B | Lat/lng titik denah yang digenerate |
+| Siapa punya GCP | **Perusahaan** (project + billing sendiri) |
+| Config | API key di **Pengaturan** Core (Maps Static + Routes; boleh satu key multi-API atau key terpisah) |
+| Jaringan | Core **outbound HTTPS** ke Google — **bukan** buka inbound Core ke publik |
+| Produk Google | **Routes API** (`computeRoutes`, DRIVE) + **Maps Static API** — roh sama referensi PoC lama |
+| Tidak dipakai | Maps JavaScript SDK di browser · Places · Geocoding · Street View untuk cetak |
+
+#### Generate Map (per nasabah)
+
+1. Cek Origin A Kehadiran → jika kosong, tolak + pesan.  
+2. Untuk tiap titik **aktif** debitur itu yang punya **lat/lng** dan **belum** punya map → panggil Routes (polyline; gagal → garis lurus A→B) → Static Map PNG (marker A hijau, B merah, path biru; center B; arah zoom 16, size ~640×400) → simpan.  
+3. Titik yang sudah punya map → **skip**.  
+4. Titik tanpa lat/lng → skip (tidak error keras seluruh batch; boleh ringkas di hasil).
+
+Generate **tidak** mensyaratkan foto. Foto dan map **independen**.
+
+### 3.6 Print Denah Lokasi (PDF)
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Pemicu | Tombol **Print Denah Lokasi** di detail nasabah (Core) |
+| Syarat halaman | Titik **aktif** **dan** punya **minimal salah satu**: foto lokasi **atau** map PNG |
+| Nonaktif | Tidak masuk PDF (dan tidak push Edge) |
+| Urutan halaman | (1) DOMISILI (2) TEMPAT TINGGAL (3) TEMPAT KERJA — jika lolos syarat — lalu alamat tambahan aktif (arah: urutan buat / id) |
+| Kop surat | Ikuti branding perusahaan jika kop aktif |
+| Judul | **DENAH LOKASI DEB A/N {nama}** (+ label jenis alamat per halaman) |
+| Layout isi | **Vertikal**: foto lokasi **atas**, Google map **bawah**; dua gambar sebesar mungkin **satu halaman** (jangan overflow ke halaman berikutnya) |
+| Missing | Foto kosong → area foto kosong; map belum digenerate → area map kosong; tetap cetak halaman jika syarat § di atas terpenuhi |
+| Google saat print | Ideal: pakai PNG yang **sudah** digenerate; tidak wajib panggil Google lagi saat print |
+
+### 3.7 Push ke Edge
+
+| Item | Keputusan |
+|------|-----------|
+| Job | **Push Denah Lokasi ke Edge** di Jadwal Otomatisasi (interval + jalankan sekarang); masuk worker **serial** global |
+| Isi | Per titik **aktif**: label, lat/lng, foto lokasi (jika ada), id/ref debitur |
+| Foto | Core simpan sampai **250 KB**; saat push ke Edge **compress ≤ 25 KB**/foto (kualitas rendah OK asal lokasi masih kelihatan) |
+| Tidak dikirim | PNG hasil Google Static Map |
+| Nonaktif | Tidak ikut push |
+| UI Edge | Tidak ada Denah; data dipakai modul **Debt Collector** (§4) |
+
+### 3.8 Ringkas alur
+
+```text
+Nasabah (Core): isi/edit alamat + lat/lng + foto (≤250 KB)
+        │
+        ▼
+Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
+        │
+        ├─ Generate Map ──► Origin A = Kehadiran
+        │                    Routes + Static Map @ Core → simpan PNG
+        │                    (skip sudah ada; clear jika lat/lng berubah)
+        │
+        ├─ Print PDF ──► halaman aktif yang punya foto atau map
+        │                 (vertikal; kop + judul A/N)
+        │
+        └─ Push Edge ──► label + lat/lng + foto ≤25 KB (tanpa PNG map)
+```
+
+### 3.9 Di luar lingkup MVP Denah
+
+- Multi-kantor / multi-cabang sebagai Origin A  
+- UI Denah / Generate Map / Print di Edge  
+- Geocoding otomatis dari teks alamat (tanpa lat/lng)  
+- Maps JavaScript interaktif untuk cetak  
+- Hapus keras alamat tambahan  
+- Push PNG Google ke Edge  
+
+### 3.10 Open Denah (implementasi / non-blocker)
+
+1. Kode menu `PENGAJUAN_DENAH` + field lat/lng/foto di form Nasabah (implementasi).  
+2. Interval default job **Push Denah Lokasi** (usul selaras 5 menit).  
+3. Detail pixel layout PDF / stempel koordinat di PNG — **file contoh** boleh menyusul.  
+4. Nama tabel/kolom SQL pasti saat implementasi.
 
 ---
 
 ## 4. Debt Collector
 
-*(Detail menyusul.)*
+*(Detail menyusul — memakai titik Denah aktif yang di-push ke Edge: label + lat/lng + foto.)*
 
 ---
 
@@ -854,12 +1030,12 @@ SA: reset wajah user bila perlu
 
 ## 99. Catatan open / belum dikunci
 
-- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Kehadiran** + **Laporan Kehadiran** + SA reset wajah (implementasi).
-- Interval default job **Push User** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
+- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + SA reset wajah (implementasi).
+- Interval default job **Push User** / **Push Denah Lokasi** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
 - Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**.
+- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**. Open Denah: lihat **§3.10**.
 
 ---
 
@@ -875,3 +1051,4 @@ SA: reset wajah user bila perlu
 | 0.6 | 2026-11-16 | Kunci Laporan BAP + Master Pengajuan Kr: list/detail/Excel, nonaktif cascade, nomor `XXXX/BAP/YYYY` saat cetak pertama (counter global, reset per tahun), PDF KOP+TTD mapping MECE, tanpa Taksasi Bank; create Core → shell Foto Agunan |
 | 0.7 | 2026-11-16 | Kunci §0.2 User Edge: push user (jadwal/manual/event), kill-switch segera, login sekali cache permanen, gate fitur = verifikasi wajah per buka app (bukan absen masuk), embedding VPS, 00:00 WIB hari baru; stub §2 + job Import Absensi |
 | 0.8 | 2026-11-16 | Kunci §2 Absensi: face-api.js + lokasi Leaflet, masuk sekali/pulang replace, Master Kehadiran, kalender H/M/K (skip hari ini), appeal, Laporan Kehadiran + Excel, Import Absensi 5 menit |
+| 0.9 | 2026-11-16 | Kunci §3 Denah Lokasi: menu Pengajuan Kredit, tabel utilitas + overlay 3 slot Nasabah, alamat tambahan teks bebas, Generate Map (Routes+Static) Origin=Kehadiran, Print PDF vertikal, push Edge tanpa PNG (foto ≤25 KB), delta Nasabah lat/lng+foto ≤250 KB |
