@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.7** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.8** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 16 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP Edge/transfer terkunci + **Core Foto Agunan / Model AI terkunci** + **Laporan BAP / Master Pengajuan Kr terkunci** + **User Edge / login / push / gate wajah terkunci**  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + **Absensi Edge + Kehadiran Core terkunci**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -49,8 +49,17 @@
 | 32 | User Edge — push kapan | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, user nonaktif/aktif |
 | 33 | Edge — login | **Sekali per HP/browser**; cache kredensial/sesi login **permanen** sampai logout / clear data / kill-switch |
 | 34 | Edge — gate fitur | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock Absensi-aksi + BAP + menu lain |
-| 35 | Edge — wajah | Embedding & verify di **VPS Edge**; enroll jika belum terdaftar |
+| 35 | Edge — wajah | Embedding & verify di **VPS Edge**; stack MVP **face-api.js** (threshold longgar); enroll jika belum; **re-enroll hanya reset SA di Core** |
 | 36 | Edge — batas hari | Kalender **WIB**; lewat **00:00** = hari baru (absensi & wajib verifikasi wajah ulang jika sesi UI masih terbuka) |
+| 37 | Absensi — gate vs aksi | Verify wajah unlock menu; **Absen masuk/pulang** = aksi terpisah setelah unlock |
+| 38 | Absensi — masuk/pulang | Masuk **sekali**/hari; lalu tombol jadi Pulang; pulang **boleh berkali** (replace jam); wajib punya keduanya untuk “lengkap” |
+| 39 | Absensi — lokasi | Hanya saat masuk/pulang (bukan BAP): GPS dalam **radius** titik kantor dari Core; Leaflet; 1 kantor MVP |
+| 40 | Absensi — syarat record | Face verify sesi OK **dan** lokasi dalam radius → baru catat timestamp (jam server Edge) |
+| 41 | Core — Master Kehadiran | **Master → Master Operasional → Kehadiran**: Jam Kerja default **08:00–17:00** + titik + radius default **100 m**; push ke Edge saat berubah |
+| 42 | Core — kalender dashboard | User hanya lihat **milik sendiri**; tampil `HH:mm - HH:mm`; warna hanya **hari kerja lewat** (skip **hari ini**); libur tanpa warna |
+| 43 | Core — warna kehadiran | Hijau = OK · Merah = bermasalah tanpa appeal · Kuning = bermasalah + ada appeal |
+| 44 | Core — appeal | Hanya double-click sel **merah** milik sendiri; teks saja (tidak ubah jam); notes pribadi tetap terpisah |
+| 45 | Core — Laporan Kehadiran | **Pelaporan → Laporan Kehadiran**; row-by-row; filter default **hari kerja** (+ opsi hari kalender); Excel sesuai filter; kolom keterangan OK / appeal / BERMASALAH |
 
 ---
 
@@ -155,7 +164,7 @@ Antrian: masuk **worker serial** global yang sama (§0 no.20) bersama pull BAP /
 |-----|------|------------|
 | Push User ke Edge | Core → Edge | Akun + hash + flag akses |
 | Tarik BAP | Core ← Edge | Sudah §1.7 |
-| Import Absensi | Core ← Edge | Stub — detail aturan Core di §2 nanti |
+| Import Absensi | Core ← Edge | §2 — default interval **5 menit** + manual run |
 | Cek Ulang Model AI Foto Agunan | internal Core | Sudah §1.11 |
 
 Setiap job punya **interval** + **jalankan sekarang**.
@@ -216,11 +225,11 @@ EDGE login sekali (cache permanen)
 CORE Akses Edge OFF → push segera → Edge matiin login user itu
 ```
 
-### F. Open terkait User/Login (bukan blocker tulis §2)
+### F. Open terkait User/Login (implementasi)
 
-1. Interval default job Push User (usul: selaras pull BAP **5 menit**, bisa diubah).  
-2. Kebijakan re-enroll wajah (user sendiri vs hanya SA reset) — dibahas bersama §2 Absensi.  
-3. Kode menu / field UI tepat di form user Core untuk toggle **Akses Edge** (implementasi).
+1. Interval default job Push User (usul: **5 menit**, bisa diubah).  
+2. Kode menu / field UI toggle **Akses Edge** + UI SA **reset wajah** (implementasi).  
+3. Re-enroll = **hanya reset dari Core/SA** — terkunci (§2 / §0 no.35).
 
 ---
 
@@ -652,19 +661,182 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 
 ---
 
-## 2. Absensi
+## 2. Absensi (terkunci)
 
-**Prasyarat terkunci (§0.2):** login cache permanen; tiap buka app **verifikasi wajah** dulu → baru boleh absen masuk/pulang **dan** baru unlock BAP/menu lain. Absen masuk **bukan** gerbang unlock menu.
+### 2.1 Tujuan & prasyarat
 
-**Arah data (ringkas, belum detail Core):** Edge merekam absensi di SQL staging → Core **Import Absensi** lewat Jadwal Otomatisasi (pull + manual run). Aturan tampilan/pemakaian di Core = dibahas setelah alur Edge absensi dikunci.
+Absensi lapangan di **Edge** (face + lokasi + timestamp), di-pull ke **Core** untuk kalender pribadi, appeal, dan **Laporan Kehadiran**.
 
-*(Detail Edge: enroll, masuk/pulang, tampilan jam dari DB, hari WIB — menyusul diskusi berikutnya.)*
+Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → unlock shell. **Absen masuk bukan** gerbang unlock menu.
+
+### 2.2 Shell Edge & Face ID multi-fungsi
+
+| Item | Keputusan |
+|------|-----------|
+| Tab default / home | **Absensi** |
+| Tab lain (BAP, …) | Muncul di shell; **disabled** sampai verifikasi wajah sesi sukses |
+| Face stack MVP | **face-api.js** (gratis, self-host); threshold **longgar** agar absen tidak frustrasi; UI profesional saat implementasi |
+| Embedding | Disimpan & diverifikasi di **VPS Edge** |
+| Enroll | Jika belum terdaftar → daftar wajah dulu, lalu verify |
+| Re-enroll / reset wajah | **Hanya SA di Core** (bukan user self-service) |
+| Verify gagal | Pesan coba lagi — **tanpa** lock sementara |
+| Verify sukses (1× / buka app) | Unlock **semua** fitur: aksi absen + BAP + menu lain |
+| Lewat 00:00 WIB | Hari baru → wajib verify ulang jika app masih terbuka |
+
+```text
+[Buka app] login cache?
+        ├─ tidak → form login
+        └─ ya → Absensi (home)
+                │
+                ├─ belum enroll → enroll @ VPS
+                └─ verify wajah @ VPS
+                        │
+                        ▼ sukses
+                unlock tab Absensi-aksi + BAP + …
+```
+
+### 2.3 Absen masuk / pulang (Edge)
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Online | Wajib online ke Edge |
+| Syarat record | (1) `session_face_ok` **dan** (2) **lokasi dalam radius** kantor |
+| BAP / tab lain | **Tidak** cek lokasi |
+| Timestamp | Jam **server Edge** (WIB tampilan); setelah sukses **baca ulang dari SQL** → tampil di UI |
+| Masuk | **Sekali** per tanggal WIB; tidak replace |
+| Setelah masuk | Tombol **Absen masuk** → **Absen pulang** |
+| Pulang | Boleh **berkali-kali** — setiap sukses **replace** `pulang_at` (mis. batal pulang) |
+| Hari baru (00:00) | Siklus baru; butuh masuk lagi |
+| GPS mati / izin ditolak / di luar radius | Absen **ditolak**; pesan error ID yang sesuai |
+| Peta UI | Peta **kecil** (Leaflet) di layar absen: titik kantor + posisi user |
+
+#### State UI per hari (setelah face unlock)
+
+| State | Tombol | Tampilan jam (contoh) |
+|-------|--------|------------------------|
+| Belum masuk | Absen masuk | `- -` |
+| Sudah masuk, belum pulang | Absen pulang | `08:00 - -` |
+| Sudah pulang | Absen pulang (replace) | `08:00 - 17:00` |
+
+### 2.4 Cek lokasi (hanya absen)
+
+| Item | Keputusan |
+|------|-----------|
+| Peta | **Leaflet** (OSM / tile gratis) — bukan Google Maps berbayar |
+| Sumber setting | Core **Master Operasional → Kehadiran** → push ke Edge saat berubah (+ boleh ikut reconcile jadwal) |
+| MVP kantor | **Satu** titik (lat/lng) + **radius** meter; multi-kantor nanti |
+| Default | Jam kerja **08:00–17:00**; radius **100 m** (editable) |
+| Absen sukses | Face OK **dan** jarak ≤ radius → catat |
+
+### 2.5 Data Edge (staging) — minimal
+
+**Wajah:** `core_user_id`, embedding, `enrolled_at`.
+
+**Absensi:** satu baris per `core_user_id` + `tanggal` (WIB):
+
+- `masuk_at` (nullable sampai masuk)
+- `pulang_at` (nullable; di-update tiap pulang)
+- meta sync (`SUBMITTED` / `IMPORTED` / `IMPORT_FAILED` — pola selaras BAP)
+- opsional: lat/lng saat aksi (audit; bukan wajib tampil Core MVP)
+
+### 2.6 Transfer → Core
+
+| Item | Keputusan |
+|------|-----------|
+| Job | **Import Absensi** di Jadwal Otomatisasi |
+| Default interval | **5 menit** + **jalankan sekarang** |
+| Antrian | Worker **serial** global (§0 no.20) |
+| Arah | Core pull outbound HTTPS + API key (sama kanal Edge) |
+
+### 2.7 Core — Master Operasional → Kehadiran
+
+Tab/grup di bawah **Master Operasional** (setara Hari Libur):
+
+| Setting | Isi |
+|---------|-----|
+| **Jam Kerja** | Global semua user: jam masuk – jam pulang (default 08:00–17:00) |
+| **Lokasi kantor** | Koordinat (UI peta Leaflet) + radius (default 100 m) |
+| Push | Setiap perubahan setting lokasi/jam yang dibutuhkan Edge → push ke Edge |
+
+Kode menu tepat = menyusul implementasi.
+
+### 2.8 Core — Kalender dashboard (per user)
+
+Perluasan kalender notes yang sudah ada:
+
+| Aturan | Keputusan |
+|--------|-----------|
+| Visibility | Setiap user **hanya** absensi **milik sendiri** |
+| Sel tanggal | Diperbesar; cantumkan jam `HH:mm - HH:mm` (atau `- -` / `HH:mm - -`) |
+| Hari libur | **Tanpa** warna kehadiran (absen tetap boleh terjadi & tetap masuk laporan) |
+| **Hari ini** | **Selalu skip warna** (hindari merah otomatis sebelum pulang) |
+| Hari kerja **sudah lewat** | Warna menurut status (§2.9) |
+| Double-click **bukan merah** | Hanya **Notes** pribadi (perilaku existing) |
+| Double-click **merah** | Dua opsi: **Notes** · **Appeal absensi** (input keterangan saja) |
+| Notes vs Appeal | **Terpisah**; notes tidak masuk kolom keterangan Laporan Kehadiran |
+
+### 2.9 Status kepatuhan & warna (hari kerja, bukan hari ini)
+
+Bandingkan ke **Jam Kerja** Master Kehadiran:
+
+| Kondisi | Status | Warna kalender | Keterangan di Laporan |
+|---------|--------|----------------|------------------------|
+| Masuk ≤ jam masuk **dan** pulang ≥ jam pulang | OK | **Hijau** | **OK** (hijau bold) |
+| Datang setelah jam masuk | Bermasalah | Merah / Kuning* | appeal atau **BERMASALAH** |
+| Pulang sebelum jam pulang | Bermasalah | Merah / Kuning* | sama |
+| Pulang setelah jam pulang (lembur) | Tetap **OK** | Hijau | OK |
+| Sudah masuk, belum pulang | Bermasalah | Merah / Kuning* | tampil `HH:mm - -` |
+| Tidak absen sama sekali | Bermasalah | Merah / Kuning* | tampil `- -` |
+| Ada **appeal** | Masih bermasalah secara jam | **Kuning** (bukan merah) | **teks appeal** (bukan kata BERMASALAH) |
+| Bermasalah tanpa appeal | — | **Merah** | **BERMASALAH** (merah bold) |
+
+\*Merah jika belum appeal; kuning setelah user mengisi appeal dari kalender sendiri.
+
+### 2.10 Core — Pelaporan → Laporan Kehadiran
+
+| Item | Keputusan |
+|------|-----------|
+| Siapa lihat semua | User yang punya menu **Laporan Kehadiran** (bukan lewat kalender orang lain) |
+| Bentuk | Rekapan **row-by-row** (user × tanggal + jam + keterangan + …) |
+| Filter mode tanggal | Default **hari kerja**; opsi **hari kalender** (semua tanggal, termasuk libur) |
+| Filter lain | (arah) rentang tanggal, user, status keterangan — detail UI implementasi |
+| Export | **Excel** sesuai filter aktif (pola export laporan lain) |
+| Kolom keterangan | OK hijau bold · teks appeal · BERMASALAH merah bold |
+| Hari ini di laporan | Boleh tampil apa adanya (pewarnaan skip hanya di kalender) |
+
+### 2.11 Ringkas alur
+
+```text
+CORE: Kehadiran (jam + titik + radius) → push Edge
+EDGE: verify wajah → unlock
+      → absen masuk/pulang: face sesi OK + Leaflet radius OK → SQL Edge
+CORE: Import Absensi (5 mnt / manual)
+      → kalender sendiri (H/M/K; skip hari ini; libur netral)
+      → appeal hanya dari sel merah milik sendiri
+      → Laporan Kehadiran (filter + Excel)
+SA: reset wajah user bila perlu
+```
+
+### 2.12 Di luar lingkup MVP Absensi
+
+- Multi-kantor / multi-shift per user  
+- GPS wajib untuk BAP  
+- Self re-enroll wajah  
+- Appeal mengubah jam absen  
+- Koreksi jam di Edge setelah tercatat (kecuali replace pulang)  
+- Google Maps berbayar  
+
+### 2.13 Open Absensi (implementasi / non-blocker)
+
+1. Kode menu **Kehadiran**, **Laporan Kehadiran**, UI SA reset wajah.  
+2. Nilai numerik threshold face-api.js (kunci “longgar” di uji lapangan).  
+3. Provider tile Leaflet pasti (arah OSM).
 
 ---
 
 ## 3. Denah Map Lokasi
 
-*(Detail menyusul.)*
+*(Detail menyusul — bedakan dari titik absensi kantor di §2.4.)*
 
 ---
 
@@ -682,13 +854,12 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 
 ## 99. Catatan open / belum dikunci
 
-- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + UI toggle **Akses Edge** (implementasi).
-- Interval default job **Push User** (usul 5 menit).
+- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Kehadiran** + **Laporan Kehadiran** + SA reset wajah (implementasi).
+- Interval default job **Push User** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
-- Detail **§2 Absensi** Edge + aturan Import Absensi di Core.
 - Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9** (visibility daftar Edge; kode menu).
+- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**.
 
 ---
 
@@ -703,3 +874,4 @@ Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 | 0.5 | 2026-11-16 | Kunci Core Foto Agunan / Model AI: tab BAP, train CLOSED-only, sumber latih + Z lookback, cek ulang X/Y max 3→FINAL, override→FINAL, PDF grid, backlog post-train; Laporan BAP masih open |
 | 0.6 | 2026-11-16 | Kunci Laporan BAP + Master Pengajuan Kr: list/detail/Excel, nonaktif cascade, nomor `XXXX/BAP/YYYY` saat cetak pertama (counter global, reset per tahun), PDF KOP+TTD mapping MECE, tanpa Taksasi Bank; create Core → shell Foto Agunan |
 | 0.7 | 2026-11-16 | Kunci §0.2 User Edge: push user (jadwal/manual/event), kill-switch segera, login sekali cache permanen, gate fitur = verifikasi wajah per buka app (bukan absen masuk), embedding VPS, 00:00 WIB hari baru; stub §2 + job Import Absensi |
+| 0.8 | 2026-11-16 | Kunci §2 Absensi: face-api.js + lokasi Leaflet, masuk sekali/pulang replace, Master Kehadiran, kalender H/M/K (skip hari ini), appeal, Laporan Kehadiran + Excel, Import Absensi 5 menit |
