@@ -1126,7 +1126,7 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 > **Status bagian:** **Slice 1–3** + **Gmap** + **Pantau** **terkunci**.  
 > **Urutan:** (1) feedback + Laporan Collector → **Gmap (v0.12)** → **Angsuran (v0.13)** → **Pantau (v0.14)**.  
 > **Bekal terkunci:** user + face gate + Menu Edge (§0.2), Master Lainnya Collector (§4.3), Denah (§3 / §4.5 G), snapshot angsuran (§4.7), snapshot Pantau (§4.8).  
-> **Ditunda:** finalisasi UX assign tab Menu Edge (aturan grant sudah §4.4).
+> **Menu:** grant tab di **Menu Core \| Menu Edge** (§4.4); Collector = pool bersama (tanpa assign petugas).
 
 ### 4.1 Tujuan & zona
 
