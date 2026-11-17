@@ -8,7 +8,7 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
   route: '/pelaporan/nominatif-kredit',
   menuCode: 'LAPORAN_NOMINATIF_KREDIT',
   summary:
-    'Console semua rekening kredit (kecuali draft): filter status/KOL/produk, posisi tanggal sistem, export Excel/PDF. Detail per loanContractId: identitas, KPI saldo, ringkasan jadwal, jadwal berjalan (+ riwayat), agunan Complete.',
+    'Console buku awal hari pada tanggal posisi: pemilih Posisi (default tanggal sistem), filter status/KOL/produk, export Excel/PDF. Detail per loanContractId?posisi=: identitas, KPI saldo, ringkasan jadwal, jadwal berjalan (+ riwayat), agunan bila tersimpan pada posisi itu.',
   sections: [
     {
       id: 'ringkasan',
@@ -16,15 +16,16 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Route: /pelaporan/nominatif-kredit. Dibutuhkan menu LAPORAN_NOMINATIF_KREDIT (atau akun SA). Judul: Laporan Nominatif Kredit. Teks: Console semua rekening kredit (kecuali draft). Klik Detail untuk melihat nominatif per rekening.',
+          text: 'Route: /pelaporan/nominatif-kredit. Dibutuhkan menu LAPORAN_NOMINATIF_KREDIT (atau akun SA). Judul: Laporan Nominatif Kredit. Teks: Buku awal hari pada tanggal posisi yang dipilih. Hanya kontrak yang aktif pada tutup buku sebelumnya yang ditampilkan.',
         },
         {
           type: 'ul',
           items: [
-            'Detail: /pelaporan/nominatif-kredit/:loanContractId.',
-            'Hanya tombol Detail (bukan klik baris) yang membuka detail.',
+            'Detail: /pelaporan/nominatif-kredit/:loanContractId?posisi=YYYY-MM-DD. Tanpa query, permintaan detail memakai tanggal sistem.',
+            'Hanya tombol Detail (bukan klik baris) yang membuka detail. Link membawa posisi yang sedang dimuat.',
             'Kolom mengikuti Setting → Kolom Laporan (kode NOMINATIF_KREDIT). Kolom no dan aksi terkunci; aksi tidak ikut export.',
             'Bukan menu Kredit proses (/proses/kredit) — di sini hanya laporan/console read-only.',
+            'Posisi membaca snapshot tutup buku sehari sebelumnya. Mengubah tanggal memuat ulang daftar lewat ?posisi=YYYY-MM-DD; filter lain tetap.',
           ],
         },
       ],
@@ -38,14 +39,14 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
           headers: ['Alert posisi', 'Teks exact (pola)'],
           rows: [
             [
-              'Message (ada tanggal)',
-              'Posisi per tanggal sistem: {DD/MM/YYYY}',
+              'Message (ada posisi)',
+              'Posisi awal hari {DD/MM/YYYY}. Angka setelah tutup buku {DD/MM/YYYY}.',
             ],
-            ['Message (loading)', 'Memuat tanggal sistem…'],
+            ['Message (loading)', 'Memuat posisi…'],
             ['Message (kosong)', 'Tanggal sistem belum tersedia'],
             [
               'Description',
-              '{n} rekening sesuai filter. Sisa Pokok Ef. = sisa pokok unpaid dengan JTO > tanggal sistem.',
+              '{n} rekening sesuai filter. Sisa Pokok Efektif = sisa pokok yang belum dibayar dengan jatuh tempo setelah tanggal posisi.',
             ],
           ],
         },
@@ -53,6 +54,10 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
           type: 'table',
           headers: ['Filter / tombol', 'Arti'],
           rows: [
+            [
+              'Posisi',
+              'DatePicker label Posisi, format DD/MM/YYYY, default tanggal sistem. Tanggal setelah tanggal sistem tidak bisa dipilih. Mengubah tanggal menulis ?posisi=YYYY-MM-DD dan memuat ulang daftar. Tidak ikut Reset.',
+            ],
             [
               'Cari',
               'Placeholder Norek / kontrak / CIF / nama / no ref. Enter = Terapkan.',
@@ -72,14 +77,14 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
               'Hanya sisa pokok > 0',
               'Checkbox outstandingOnly. Default tidak dicentang.',
             ],
-            ['Terapkan', 'Submit → listNominatifKredit.'],
+            ['Terapkan', 'Submit → listNominatifKredit dengan posisi yang sedang aktif.'],
             [
               'Reset',
-              'resetFields lalu muat ulang dengan status [ACTIVE], outstandingOnly false.',
+              'resetFields lalu muat ulang dengan status [ACTIVE], outstandingOnly false. Posisi di URL tidak diubah.',
             ],
             [
               'Export',
-              'Dropdown Export Excel / Export PDF. Prefs kolom dimuat ulang sebelum export.',
+              'Dropdown Export Excel / Export PDF memakai posisi yang sudah dimuat. Nama berkas nominatif-kredit-{YYYY-MM-DD}. Prefs kolom dimuat ulang sebelum export. Header Posisi per memakai tanggal posisi.',
             ],
           ],
         },
@@ -108,7 +113,10 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
             ['sisaPokok — Sisa Pokok', 'Rp.'],
             ['sisaBunga — Sisa Bunga', 'Rp.'],
             ['denda — Denda', 'Rp.'],
-            ['saldoTitipan — Titipan', 'Rp.'],
+            [
+              'saldoTitipan — Titipan',
+              'Rp, atau — bila null (termasuk Excel dan PDF).',
+            ],
             ['kolSaatIni — KOL', 'Angka atau —.'],
             ['kolCif — KOL CIF', 'Angka atau —.'],
             ['maxHariTunggak — Tunggak', '{n} hr.'],
@@ -118,7 +126,10 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
               'status — Status',
               'Tag: Aktif / Lunas / Menunggu Otorisasi / Ditolak (atau teks mentah).',
             ],
-            ['aksi — Aksi', 'Link Detail → /pelaporan/nominatif-kredit/{loanContractId} (locked, tidak export).'],
+            [
+              'aksi — Aksi',
+              'Link Detail → /pelaporan/nominatif-kredit/{loanContractId}?posisi={YYYY-MM-DD} (locked, tidak export).',
+            ],
           ],
         },
         {
@@ -147,7 +158,7 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Judul: Nominatif Kredit — Detail Rekening. Teks: Satu rekening/kontrak kredit. Mutasi rekening ada di Laporan Nasabah. Tag header: Status, KOL, KOL CIF bila ada. Alert: Posisi per tanggal sistem: {t} — Saldo dan ringkasan jadwal mengikuti kondisi terkini di database (tanpa backdate).',
+          text: 'Judul: Nominatif Kredit — Detail Rekening. Teks: Satu rekening/kontrak kredit. Mutasi rekening ada di Laporan Nasabah. Tag header: Status, KOL, KOL CIF bila ada. Query posisi (YYYY-MM-DD) dikirim ke detail; bila tidak ada, API memakai tanggal sistem. Alert message: Posisi awal hari {DD/MM/YYYY}. Angka setelah tutup buku {DD/MM/YYYY}. Deskripsi: Sisa Pokok Efektif = sisa pokok yang belum dibayar dengan jatuh tempo setelah tanggal posisi. Kembali dan link console mempertahankan query posisi.',
         },
         {
           type: 'table',
@@ -173,7 +184,7 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
             ],
             [
               'KPI',
-              'Sisa Pokok Ef.; Sisa Pokok; Sisa Bunga; Denda; Saldo Titipan; PPKA Tercatat — semua Rp.',
+              'Sisa Pokok Ef.; Sisa Pokok; Sisa Bunga; Denda; Saldo Titipan; PPKA Tercatat — Rp. Saldo Titipan dan PPKA null ditampilkan sebagai —.',
             ],
             [
               'Informasi Kredit',
@@ -187,7 +198,7 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Footer: Kembali + link console nominatif.',
+          text: 'Footer: Kembali + link console nominatif. Keduanya mempertahankan ?posisi= bila query itu ada.',
         },
       ],
     },
@@ -223,8 +234,12 @@ export const LAPORAN_NOMINATIF_KREDIT_GUIDE: HelpGuide = {
           headers: ['Agunan Complete', 'Arti'],
           rows: [
             [
-              'Kosong',
-              'Tidak ada agunan complete — Hanya agunan berstatus Complete yang ditampilkan. Agunan draft tidak termasuk.',
+              'Tidak tersimpan',
+              'agunanTersedia false → alert info Agunan tidak tersimpan pada posisi ini. Tabel agunan disembunyikan.',
+            ],
+            [
+              'Kosong (tersimpan)',
+              'agunanTersedia true dan daftar kosong → Tidak ada agunan complete — Hanya agunan berstatus Complete yang ditampilkan. Agunan draft tidak termasuk.',
             ],
             [
               'Kolom',

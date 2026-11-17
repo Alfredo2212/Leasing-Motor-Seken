@@ -56,9 +56,10 @@ describe('shouldPromptTrialLicense', () => {
 })
 
 describe('LICENSE_UNLOCK_SUCCESS_MESSAGE', () => {
-  it('menyebut reset data dan akun SA default', () => {
+  it('menyebut reset transaksi dan akun pengguna yang tetap', () => {
     assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /direset/i)
-    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /admin/i)
-    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /Admin@123/)
+    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /jurnal/i)
+    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /agunan/i)
+    assert.match(LICENSE_UNLOCK_SUCCESS_MESSAGE, /tidak diubah/i)
   })
 })

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Alert,
   App,
@@ -15,6 +15,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
 import {
   getNominatifKreditDetail,
+  isNominatifPosisi,
   type NominatifAgunan,
   type NominatifAngsuranRiwayat,
   type NominatifDetail,
@@ -102,9 +103,15 @@ function classifyLoadError(msg: string): { type: 'warning' | 'error'; title: str
 export function NominatifKreditDetailPage() {
   const { message } = App.useApp()
   const { loanContractId: rawId } = useParams()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const loanContractId = Number(rawId)
   const idValid = Number.isFinite(loanContractId) && loanContractId > 0
+  const posisiQueryRaw = searchParams.get('posisi')
+  const posisiQuery = isNominatifPosisi(posisiQueryRaw) ? posisiQueryRaw : null
+  const consoleHref = posisiQuery
+    ? `/pelaporan/nominatif-kredit?posisi=${posisiQuery}`
+    : '/pelaporan/nominatif-kredit'
 
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<NominatifDetail | null>(null)
@@ -119,7 +126,7 @@ export function NominatifKreditDetailPage() {
     setLoading(true)
     setLoadError(null)
     try {
-      const detail = await getNominatifKreditDetail(loanContractId)
+      const detail = await getNominatifKreditDetail(loanContractId, posisiQuery)
       setData(detail)
     } catch (err) {
       setData(null)
@@ -129,7 +136,7 @@ export function NominatifKreditDetailPage() {
     } finally {
       setLoading(false)
     }
-  }, [idValid, loanContractId])
+  }, [idValid, loanContractId, posisiQuery, message])
 
   useEffect(() => {
     void load()
@@ -441,13 +448,13 @@ export function NominatifKreditDetailPage() {
         </Space>
       </div>
 
-      {data ? (
+      {data?.posisi && data.tanggalTutupBuku ? (
         <Alert
           type="info"
           showIcon
           className={styles.posisiAlert}
-          message={`Posisi per tanggal sistem: ${formatDateId(data.tanggalSistem)}`}
-          description="Saldo dan ringkasan jadwal mengikuti kondisi terkini di database (tanpa backdate)."
+          message={`Posisi awal hari ${formatDateId(data.posisi)}. Angka setelah tutup buku ${formatDateId(data.tanggalTutupBuku)}.`}
+          description="Sisa Pokok Efektif = sisa pokok yang belum dibayar dengan jatuh tempo setelah tanggal posisi."
         />
       ) : null}
 
@@ -465,7 +472,7 @@ export function NominatifKreditDetailPage() {
                   Coba lagi
                 </Button>
               ) : null}
-              <Button size="small" onClick={() => navigate('/pelaporan/nominatif-kredit')}>
+              <Button size="small" onClick={() => navigate(consoleHref)}>
                 Kembali
               </Button>
             </Space>
@@ -544,13 +551,13 @@ export function NominatifKreditDetailPage() {
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>Saldo Titipan</span>
                   <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
-                    {formatRp(data.saldoTitipan)}
+                    {data.saldoTitipan == null ? '—' : formatRp(data.saldoTitipan)}
                   </div>
                 </div>
                 <div className={styles.kpi}>
                   <span className={styles.kpiLabel}>PPKA Tercatat</span>
                   <div className={`${styles.kpiValue} ${journalDenseStyles.amountCell}`}>
-                    {formatRp(data.saldoPpkaTercatat)}
+                    {data.saldoPpkaTercatat == null ? '—' : formatRp(data.saldoPpkaTercatat)}
                   </div>
                 </div>
               </div>
@@ -773,7 +780,13 @@ export function NominatifKreditDetailPage() {
 
             <div className={`${styles.tableCard} ${styles.blockGap}`}>
               <p className={styles.sectionTitle}>Agunan (status Complete)</p>
-              {agunan.length === 0 ? (
+              {data.agunanTersedia === false ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Agunan tidak tersimpan pada posisi ini."
+                />
+              ) : agunan.length === 0 ? (
                 <Alert
                   type="info"
                   showIcon
@@ -793,9 +806,9 @@ export function NominatifKreditDetailPage() {
             </div>
 
             <div className={styles.footerBar}>
-              <Button onClick={() => navigate('/pelaporan/nominatif-kredit')}>Kembali</Button>
+              <Button onClick={() => navigate(consoleHref)}>Kembali</Button>
               <Text type="secondary">
-                Atau buka <Link to="/pelaporan/nominatif-kredit">console nominatif</Link>
+                Atau buka <Link to={consoleHref}>console nominatif</Link>
               </Text>
             </div>
           </>

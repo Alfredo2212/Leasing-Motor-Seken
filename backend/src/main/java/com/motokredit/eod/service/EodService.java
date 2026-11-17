@@ -33,6 +33,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Auto SQL backup (lisensi UNLOCKED saja) dijalankan sebelum setiap SOD/EOD; gagal → hari tidak
  * dibuka/ditutup.
+ *
+ * <p>Trial dual-lock: penghitung Tutup Hari naik per hari sukses. Habisnya trial hanya mengunci;
+ * data tidak dihapus di sini.
  */
 @Service
 public class EodService {
@@ -291,7 +294,7 @@ public class EodService {
             amortisasiInventarisBddService.persistPosted(run.getId(), amorInvBddResult);
             ppkaEodService.persistJournals(run.getId(), ppkaResult);
             snapshotAngsuranService.persist(run.getId(), snapResult);
-            // Dual-lock trial: tiap Tutup Hari sukses (termasuk cascade libur) dihitung.
+            // Dual-lock trial: hitung saja. Lock dibaca dari status; data tidak dihapus.
             licenseService.recordSuccessfulEod();
 
             return DayOutcome.ok(d, next, run.getId(), neraca);

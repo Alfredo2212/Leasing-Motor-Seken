@@ -1,16 +1,19 @@
 package com.motokredit.laporan.nominatif.service;
 
-import com.motokredit.agunan.domain.Agunan;
-import com.motokredit.agunan.domain.AgunanStatus;
-import com.motokredit.agunan.repo.AgunanRepository;
-import com.motokredit.agunan.service.AgunanService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.eod.domain.AgunanEodSnapshot;
 import com.motokredit.eod.domain.AutoDebetAllocation;
+import com.motokredit.eod.domain.ContractEodSnapshot;
+import com.motokredit.eod.domain.InstallmentEodSnapshot;
+import com.motokredit.eod.repo.AgunanEodSnapshotRepository;
 import com.motokredit.eod.repo.AutoDebetAllocationRepository;
+import com.motokredit.eod.repo.ContractEodSnapshotRepository;
+import com.motokredit.eod.repo.InstallmentEodSnapshotRepository;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.laporan.nominatif.repo.NominatifKreditRepository;
+import com.motokredit.laporan.nominatif.repo.NominatifSnapshotRow;
 import com.motokredit.laporan.nominatif.web.dto.NominatifAgunanDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifAngsuranRiwayatDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifDetailResponse;
@@ -18,22 +21,21 @@ import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalBerjalanBarisDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalBerjalanDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalBerjalanPosisiDto;
 import com.motokredit.laporan.nominatif.web.dto.NominatifJadwalRingkasDto;
+import com.motokredit.laporan.nominatif.web.dto.NominatifListItemResponse;
 import com.motokredit.laporan.nominatif.web.dto.NominatifListResponse;
-import com.motokredit.loan.domain.ContractBalance;
-import com.motokredit.loan.domain.InstallmentSchedule;
 import com.motokredit.loan.domain.InstallmentStatus;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
-import com.motokredit.loan.repo.ContractBalanceRepository;
-import com.motokredit.loan.repo.InstallmentScheduleRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.domain.Product;
 import com.motokredit.master.repo.ProductRepository;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -55,39 +57,42 @@ public class NominatifKreditService {
           LoanContractStatus.MENUNGGU_OTORISASI_DROPPING,
           LoanContractStatus.DITOLAK);
 
+  private static final Set<String> RIWAYAT_SUMBER =
+      Set.of(
+          AutoDebetAllocation.SUMBER_AUTO_DEBET,
+          AutoDebetAllocation.SUMBER_MANUAL_DEBET,
+          AutoDebetAllocation.SUMBER_PELUNASAN_DIPERCEPAT);
+
   private static final DateTimeFormatter JT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
   private final NominatifKreditRepository nominatifKreditRepository;
   private final LoanContractRepository loanContractRepository;
-  private final ContractBalanceRepository contractBalanceRepository;
-  private final InstallmentScheduleRepository installmentScheduleRepository;
+  private final InstallmentEodSnapshotRepository installmentEodSnapshotRepository;
+  private final ContractEodSnapshotRepository contractEodSnapshotRepository;
+  private final AgunanEodSnapshotRepository agunanEodSnapshotRepository;
   private final AutoDebetAllocationRepository autoDebetAllocationRepository;
   private final DebiturRepository debiturRepository;
   private final ProductRepository productRepository;
-  private final AgunanRepository agunanRepository;
-  private final AgunanService agunanService;
   private final SystemDateService systemDateService;
 
   public NominatifKreditService(
       NominatifKreditRepository nominatifKreditRepository,
       LoanContractRepository loanContractRepository,
-      ContractBalanceRepository contractBalanceRepository,
-      InstallmentScheduleRepository installmentScheduleRepository,
+      InstallmentEodSnapshotRepository installmentEodSnapshotRepository,
+      ContractEodSnapshotRepository contractEodSnapshotRepository,
+      AgunanEodSnapshotRepository agunanEodSnapshotRepository,
       AutoDebetAllocationRepository autoDebetAllocationRepository,
       DebiturRepository debiturRepository,
       ProductRepository productRepository,
-      AgunanRepository agunanRepository,
-      AgunanService agunanService,
       SystemDateService systemDateService) {
     this.nominatifKreditRepository = nominatifKreditRepository;
     this.loanContractRepository = loanContractRepository;
-    this.contractBalanceRepository = contractBalanceRepository;
-    this.installmentScheduleRepository = installmentScheduleRepository;
+    this.installmentEodSnapshotRepository = installmentEodSnapshotRepository;
+    this.contractEodSnapshotRepository = contractEodSnapshotRepository;
+    this.agunanEodSnapshotRepository = agunanEodSnapshotRepository;
     this.autoDebetAllocationRepository = autoDebetAllocationRepository;
     this.debiturRepository = debiturRepository;
     this.productRepository = productRepository;
-    this.agunanRepository = agunanRepository;
-    this.agunanService = agunanService;
     this.systemDateService = systemDateService;
   }
 
@@ -100,7 +105,8 @@ public class NominatifKreditService {
       List<Short> kolCifs,
       LocalDate tglFrom,
       LocalDate tglTo,
-      boolean outstandingOnly) {
+      boolean outstandingOnly,
+      LocalDate posisi) {
     if (tglFrom != null && tglTo != null && tglFrom.isAfter(tglTo)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tanggal mulai 'dari' tidak boleh setelah 'sampai'.");
     }
@@ -120,31 +126,29 @@ public class NominatifKreditService {
     }
 
     Collection<String> statusFilter = resolveStatuses(statuses);
+    PosisiWindow window = resolvePosisi(posisi);
+    if (!statusFilter.contains(LoanContractStatus.ACTIVE)) {
+      return new NominatifListResponse(
+          window.tanggalSistem(), List.of(), window.posisi(), window.tanggalTutupBuku());
+    }
+
     String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
     boolean qBlank = needle.isEmpty();
     String like = qBlank ? "%" : "%" + needle + "%";
 
     List<Short> kolFilter =
-        kols == null
-            ? List.of()
-            : kols.stream().filter(k -> k != null).distinct().toList();
+        kols == null ? List.of() : kols.stream().filter(k -> k != null).distinct().toList();
     boolean kolBlank = kolFilter.isEmpty();
-    // Hibernate IN (:kols) butuh minimal 1 elemen meski kolBlank=true
     Collection<Short> kolParam = kolBlank ? List.of((short) -1) : kolFilter;
 
     List<Short> kolCifFilter =
-        kolCifs == null
-            ? List.of()
-            : kolCifs.stream().filter(k -> k != null).distinct().toList();
+        kolCifs == null ? List.of() : kolCifs.stream().filter(k -> k != null).distinct().toList();
     boolean kolCifBlank = kolCifFilter.isEmpty();
     Collection<Short> kolCifParam = kolCifBlank ? List.of((short) -1) : kolCifFilter;
 
-    var asOf = systemDateService.current();
-    var items =
-        nominatifKreditRepository.findNominatifList(
-            statusFilter,
-            InstallmentStatus.PAID,
-            asOf,
+    List<NominatifSnapshotRow> rows =
+        nominatifKreditRepository.findNominatifSnapshotRows(
+            window.tanggalTutupBuku(),
             qBlank,
             like,
             productId,
@@ -153,104 +157,87 @@ public class NominatifKreditService {
             kolCifBlank,
             kolCifParam,
             tglFrom,
-            tglTo,
-            outstandingOnly);
-    return new NominatifListResponse(asOf, items);
+            tglTo);
+
+    Map<Long, List<InstallmentEodSnapshot>> byLoan = loadInstallments(window.tanggalTutupBuku(), rows);
+    List<NominatifListItemResponse> items = new ArrayList<>();
+    for (NominatifSnapshotRow row : rows) {
+      SnapshotTotals totals =
+          totals(byLoan.getOrDefault(row.loanContractId(), List.of()), window.posisi());
+      if (outstandingOnly && totals.sisaPokok.signum() <= 0) {
+        continue;
+      }
+      items.add(toItem(row, totals));
+    }
+    return new NominatifListResponse(
+        window.tanggalSistem(), items, window.posisi(), window.tanggalTutupBuku());
   }
 
   @Transactional(readOnly = true)
-  public NominatifDetailResponse detail(Long loanContractId) {
+  public NominatifDetailResponse detail(Long loanContractId, LocalDate posisi) {
+    PosisiWindow window = resolvePosisi(posisi);
     LoanContract loan =
         loanContractRepository
             .findById(loanContractId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
-    if (LoanContractStatus.DRAFT_INPUT.equals(loan.getStatus())) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Kredit draft tidak termasuk dalam laporan nominatif.");
-    }
+    ContractEodSnapshot snap =
+        contractEodSnapshotRepository
+            .findByLoanContractIdAndBusinessDate(loan.getId(), window.tanggalTutupBuku())
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.BAD_REQUEST, "Rekening tidak ada pada posisi ini."));
 
-    Debitur d = debiturRepository.findById(loan.getDebtorId()).orElse(null);
+    Debitur d =
+        loan.getDebtorId() == null
+            ? null
+            : debiturRepository.findById(loan.getDebtorId()).orElse(null);
     Product p =
         loan.getProductId() == null
             ? null
             : productRepository.findById(loan.getProductId()).orElse(null);
-    ContractBalance bal = contractBalanceRepository.findById(loan.getId()).orElse(null);
 
-    List<InstallmentSchedule> schedules =
-        installmentScheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
+    List<InstallmentEodSnapshot> schedules =
+        ordered(
+            installmentEodSnapshotRepository.findByLoanContractIdAndBusinessDateOrderByNoAngsuranAsc(
+                loan.getId(), window.tanggalTutupBuku()));
+    SnapshotTotals totals = totals(schedules, window.posisi());
 
-    LocalDate asOf = systemDateService.current();
-    BigDecimal sisaPokokEff = BigDecimal.ZERO;
-    BigDecimal sisaPokok = BigDecimal.ZERO;
-    BigDecimal sisaBunga = BigDecimal.ZERO;
-    BigDecimal denda = BigDecimal.ZERO;
-    int maxHari = 0;
-    int lunas = 0;
-    int before = 0;
-    int due = 0;
-    int overdue = 0;
-    int partial = 0;
-    BigDecimal totalKewajiban = BigDecimal.ZERO;
-
-    for (InstallmentSchedule s : schedules) {
-      totalKewajiban = totalKewajiban.add(nz(s.getTotal()));
-      String st = s.getStatus();
-      if (InstallmentStatus.PAID.equals(st)) {
-        lunas++;
-      } else {
-        sisaPokok = sisaPokok.add(nz(s.getSisaPokok()));
-        sisaBunga = sisaBunga.add(nz(s.getSisaBunga()));
-        denda = denda.add(nz(s.getDenda()));
-        // Sisa Pokok Ef.: unpaid + JTO > asOf (hari ini tidak dihitung)
-        if (s.getTglJatuhTempo() != null && s.getTglJatuhTempo().isAfter(asOf)) {
-          sisaPokokEff = sisaPokokEff.add(nz(s.getSisaPokok()));
-        }
-        if (InstallmentStatus.BEFOREDUE.equals(st)) {
-          before++;
-        } else if (InstallmentStatus.DUE.equals(st)) {
-          due++;
-        } else if (InstallmentStatus.OVERDUE.equals(st)) {
-          overdue++;
-        } else if (InstallmentStatus.PARTIAL.equals(st)) {
-          partial++;
-        }
-      }
-      if (s.getHariTunggak() > maxHari) {
-        maxHari = s.getHariTunggak();
-      }
-    }
-
-    InstallmentSchedule first = schedules.isEmpty() ? null : schedules.get(0);
+    InstallmentEodSnapshot first = schedules.isEmpty() ? null : schedules.get(0);
     NominatifJadwalRingkasDto jadwalRingkas =
         new NominatifJadwalRingkasDto(
             schedules.size(),
-            lunas,
-            before,
-            due,
-            overdue,
-            partial,
+            totals.lunas,
+            totals.before,
+            totals.due,
+            totals.overdue,
+            totals.partial,
             first == null ? BigDecimal.ZERO : nz(first.getPokok()),
             first == null ? BigDecimal.ZERO : nz(first.getBunga()),
             first == null ? BigDecimal.ZERO : nz(first.getTotal()),
-            totalKewajiban);
+            totals.totalKewajiban);
 
-    NominatifJadwalBerjalanDto jadwalBerjalan = buildJadwalBerjalan(loan.getId(), schedules);
+    NominatifJadwalBerjalanDto jadwalBerjalan =
+        buildJadwalBerjalan(loan.getId(), schedules, window.tanggalTutupBuku());
 
-    List<NominatifAgunanDto> agunan =
-        agunanRepository.findByLoanContractIdOrderByCreatedAtDesc(loan.getId()).stream()
-            .filter(a -> AgunanStatus.COMPLETE.equals(a.getStatus()))
-            .map(this::toAgunanDto)
-            .toList();
-
-    BigDecimal ltv = agunanService.computeLtvPercent(loan.getId(), loan.getPlafon());
+    List<NominatifAgunanDto> agunan;
+    BigDecimal ltv;
+    if (!snap.isAgunanDisalin()) {
+      agunan = List.of();
+      ltv = null;
+    } else {
+      List<AgunanEodSnapshot> copied =
+          agunanEodSnapshotRepository.findByLoanContractIdAndBusinessDateOrderByAgunanIdAsc(
+              loan.getId(), window.tanggalTutupBuku());
+      agunan = copied.stream().map(NominatifKreditService::toAgunanDto).toList();
+      ltv = ltvPercent(loan.getPlafon(), copied);
+    }
 
     return new NominatifDetailResponse(
-        asOf,
+        window.tanggalSistem(),
         loan.getId(),
         loan.getNoReferensiInternal(),
         loan.getNomorKontrak(),
         loan.getNomorRekeningKredit(),
-        loan.getStatus(),
+        LoanContractStatus.ACTIVE,
         d == null ? null : d.getCif(),
         d == null ? null : d.getNik(),
         d == null ? null : d.getNamaLengkap(),
@@ -267,51 +254,91 @@ public class NominatifKreditService {
         loan.getTanggalPengajuan(),
         loan.getTargetPencairan(),
         loan.getTanggalMulai(),
-        loan.getKolSaatIni(),
-        loan.getKolCif(),
-        maxHari,
-        sisaPokokEff,
-        bal == null ? BigDecimal.ZERO : nz(bal.getSaldoTitipan()),
-        sisaPokok,
-        sisaBunga,
-        denda,
-        nz(loan.getSaldoPpkaTercatat()),
+        snap.getKolSaatItu(),
+        snap.getKolCifSaatItu(),
+        totals.maxHari,
+        totals.sisaPokokEff,
+        snap.getSaldoTitipan(),
+        totals.sisaPokok,
+        totals.sisaBunga,
+        totals.denda,
+        snap.getSaldoPpka(),
         ltv,
         jadwalRingkas,
         jadwalBerjalan,
-        agunan);
+        agunan,
+        window.posisi(),
+        window.tanggalTutupBuku(),
+        snap.isAgunanDisalin());
+  }
+
+  private PosisiWindow resolvePosisi(LocalDate requested) {
+    LocalDate system = systemDateService.current();
+    LocalDate posisi = requested == null ? system : requested;
+    if (posisi.isAfter(system)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Tanggal posisi tidak boleh setelah tanggal sistem.");
+    }
+    LocalDate tutupBuku = posisi.minusDays(1);
+    if (!contractEodSnapshotRepository.existsByBusinessDate(tutupBuku)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Posisi tanggal ini belum tersedia. Tutup buku sehari sebelumnya belum ada.");
+    }
+    return new PosisiWindow(system, posisi, tutupBuku);
+  }
+
+  private Map<Long, List<InstallmentEodSnapshot>> loadInstallments(
+      LocalDate tutupBuku, List<NominatifSnapshotRow> rows) {
+    List<Long> ids = new ArrayList<>();
+    for (NominatifSnapshotRow row : rows) {
+      if (row.loanContractId() != null) {
+        ids.add(row.loanContractId());
+      }
+    }
+    Map<Long, List<InstallmentEodSnapshot>> byLoan = new HashMap<>();
+    if (ids.isEmpty()) {
+      return byLoan;
+    }
+    for (InstallmentEodSnapshot snap :
+        installmentEodSnapshotRepository.findByBusinessDateAndLoanContractIdIn(tutupBuku, ids)) {
+      byLoan.computeIfAbsent(snap.getLoanContractId(), k -> new ArrayList<>()).add(snap);
+    }
+    return byLoan;
   }
 
   /**
-   * Full living schedule + nested allocations. Posisi = angsuran unpaid terkecil (arrears /
-   * next unpaid). Kontrak lunas penuh → posisi null, riwayat boleh kosong.
+   * Jadwal dari snapshot angsuran. Riwayat hanya AUTO_DEBET, MANUAL_DEBET, dan
+   * PELUNASAN_DIPERCEPAT dengan business_date pada atau sebelum tanggal tutup buku.
    */
   private NominatifJadwalBerjalanDto buildJadwalBerjalan(
-      Long loanContractId, List<InstallmentSchedule> schedules) {
+      Long loanContractId, List<InstallmentEodSnapshot> schedules, LocalDate tutupBuku) {
     List<AutoDebetAllocation> allocs =
         autoDebetAllocationRepository.findByLoanContractIdOrderByBusinessDateAscIdAsc(
             loanContractId);
 
     Map<Long, List<NominatifAngsuranRiwayatDto>> byScheduleId = new HashMap<>();
     for (AutoDebetAllocation a : allocs) {
+      if (!riwayatTermasuk(a, tutupBuku)) {
+        continue;
+      }
       byScheduleId
           .computeIfAbsent(a.getInstallmentScheduleId(), k -> new ArrayList<>())
           .add(toRiwayatDto(a));
     }
 
-    InstallmentSchedule aktifRow = resolvePosisiAktif(schedules);
-    Long aktifId = aktifRow == null ? null : aktifRow.getId();
-    NominatifJadwalBerjalanPosisiDto posisi =
-        aktifRow == null ? null : toPosisiDto(aktifRow);
+    InstallmentEodSnapshot aktifRow = resolvePosisiAktif(schedules);
+    Long aktifId = aktifRow == null ? null : aktifRow.getInstallmentScheduleId();
+    NominatifJadwalBerjalanPosisiDto posisi = aktifRow == null ? null : toPosisiDto(aktifRow);
 
     List<NominatifJadwalBerjalanBarisDto> baris = new ArrayList<>(schedules.size());
-    for (InstallmentSchedule s : schedules) {
+    for (InstallmentEodSnapshot s : schedules) {
       List<NominatifAngsuranRiwayatDto> riwayat =
-          byScheduleId.getOrDefault(s.getId(), List.of());
-      boolean aktif = aktifId != null && aktifId.equals(s.getId());
+          byScheduleId.getOrDefault(s.getInstallmentScheduleId(), List.of());
+      boolean aktif = aktifId != null && aktifId.equals(s.getInstallmentScheduleId());
       baris.add(
           new NominatifJadwalBerjalanBarisDto(
-              s.getId(),
+              s.getInstallmentScheduleId(),
               s.getNoAngsuran(),
               s.getTglJatuhTempo(),
               nz(s.getPokok()),
@@ -326,13 +353,19 @@ public class NominatifKreditService {
               aktif,
               riwayat));
     }
-
     return new NominatifJadwalBerjalanDto(posisi, baris);
   }
 
+  private static boolean riwayatTermasuk(AutoDebetAllocation a, LocalDate tutupBuku) {
+    if (a.getBusinessDate() == null || a.getBusinessDate().isAfter(tutupBuku)) {
+      return false;
+    }
+    return RIWAYAT_SUMBER.contains(a.getSumber());
+  }
+
   /** First non-PAID by noAngsuran (= next unpaid / active arrears). */
-  private static InstallmentSchedule resolvePosisiAktif(List<InstallmentSchedule> schedules) {
-    for (InstallmentSchedule s : schedules) {
+  private static InstallmentEodSnapshot resolvePosisiAktif(List<InstallmentEodSnapshot> schedules) {
+    for (InstallmentEodSnapshot s : schedules) {
       if (!InstallmentStatus.PAID.equals(s.getStatus())) {
         return s;
       }
@@ -340,7 +373,7 @@ public class NominatifKreditService {
     return null;
   }
 
-  private static NominatifJadwalBerjalanPosisiDto toPosisiDto(InstallmentSchedule s) {
+  private static NominatifJadwalBerjalanPosisiDto toPosisiDto(InstallmentEodSnapshot s) {
     String status = s.getStatus();
     String ringkas =
         "Angsuran ke-"
@@ -385,6 +418,106 @@ public class NominatifKreditService {
     };
   }
 
+  private static NominatifListItemResponse toItem(NominatifSnapshotRow row, SnapshotTotals totals) {
+    return new NominatifListItemResponse(
+        row.loanContractId(),
+        row.nomorRekeningKredit(),
+        row.nomorKontrak(),
+        row.noReferensiInternal(),
+        row.debtorCif(),
+        row.debtorNama(),
+        row.productId(),
+        row.productKode(),
+        row.productNama(),
+        LoanContractStatus.ACTIVE,
+        row.plafon(),
+        totals.sisaPokokEff,
+        totals.sisaPokok,
+        totals.sisaBunga,
+        totals.denda,
+        row.saldoTitipan(),
+        row.kolSaatItu(),
+        row.kolCifSaatItu(),
+        totals.maxHari,
+        row.tenorBulan(),
+        row.tanggalMulai());
+  }
+
+  private static SnapshotTotals totals(List<InstallmentEodSnapshot> rows, LocalDate posisi) {
+    SnapshotTotals t = new SnapshotTotals();
+    for (InstallmentEodSnapshot s : rows) {
+      t.totalKewajiban = t.totalKewajiban.add(nz(s.getTotal()));
+      String st = s.getStatus();
+      if (InstallmentStatus.PAID.equals(st)) {
+        t.lunas++;
+      } else {
+        t.sisaPokok = t.sisaPokok.add(nz(s.getSisaPokok()));
+        t.sisaBunga = t.sisaBunga.add(nz(s.getSisaBunga()));
+        t.denda = t.denda.add(nz(s.getDenda()));
+        if (s.getTglJatuhTempo() != null && s.getTglJatuhTempo().isAfter(posisi)) {
+          t.sisaPokokEff = t.sisaPokokEff.add(nz(s.getSisaPokok()));
+        }
+        if (InstallmentStatus.BEFOREDUE.equals(st)) {
+          t.before++;
+        } else if (InstallmentStatus.DUE.equals(st)) {
+          t.due++;
+        } else if (InstallmentStatus.OVERDUE.equals(st)) {
+          t.overdue++;
+        } else if (InstallmentStatus.PARTIAL.equals(st)) {
+          t.partial++;
+        }
+      }
+      if (s.getHariTunggak() > t.maxHari) {
+        t.maxHari = s.getHariTunggak();
+      }
+    }
+    return t;
+  }
+
+  /**
+   * Sama dengan {@code AgunanService.computeLtvPercent}: plafon × 100 / Σ nilai taksasi, skala 2,
+   * HALF_UP. Σ hanya dari snapshot. Null bila plafon atau jumlah taksasi kosong atau ≤ 0.
+   */
+  private static BigDecimal ltvPercent(BigDecimal plafon, List<AgunanEodSnapshot> rows) {
+    if (plafon == null || plafon.compareTo(BigDecimal.ZERO) <= 0) {
+      return null;
+    }
+    BigDecimal sum = null;
+    for (AgunanEodSnapshot row : rows) {
+      if (row.getNilaiTaksasi() == null) {
+        continue;
+      }
+      sum = sum == null ? row.getNilaiTaksasi() : sum.add(row.getNilaiTaksasi());
+    }
+    if (sum == null || sum.compareTo(BigDecimal.ZERO) <= 0) {
+      return null;
+    }
+    return plafon.multiply(BigDecimal.valueOf(100)).divide(sum, 2, RoundingMode.HALF_UP);
+  }
+
+  private static NominatifAgunanDto toAgunanDto(AgunanEodSnapshot a) {
+    return new NominatifAgunanDto(
+        a.getAgunanId(),
+        a.getJenisKendaraan(),
+        a.getMerk(),
+        a.getTipe(),
+        a.getTahunPembuatan(),
+        a.getNomorPolisi(),
+        a.getNomorMesin(),
+        a.getNomorRangka(),
+        a.getNilaiTaksasi());
+  }
+
+  private static List<InstallmentEodSnapshot> ordered(List<InstallmentEodSnapshot> rows) {
+    List<InstallmentEodSnapshot> copy = new ArrayList<>(rows);
+    copy.sort(
+        Comparator.comparingInt(InstallmentEodSnapshot::getNoAngsuran)
+            .thenComparing(
+                InstallmentEodSnapshot::getInstallmentScheduleId,
+                Comparator.nullsLast(Long::compareTo)));
+    return copy;
+  }
+
   private Collection<String> resolveStatuses(List<String> statuses) {
     if (statuses == null || statuses.isEmpty()) {
       return DEFAULT_STATUSES;
@@ -412,20 +545,23 @@ public class NominatifKreditService {
     return cleaned;
   }
 
-  private NominatifAgunanDto toAgunanDto(Agunan a) {
-    return new NominatifAgunanDto(
-        a.getId(),
-        a.getJenisKendaraan(),
-        a.getMerk(),
-        a.getTipe(),
-        a.getTahunPembuatan(),
-        a.getNomorPolisi(),
-        a.getNomorMesin(),
-        a.getNomorRangka(),
-        a.getNilaiTaksasi());
-  }
-
   private static BigDecimal nz(BigDecimal v) {
     return v == null ? BigDecimal.ZERO : v;
+  }
+
+  private record PosisiWindow(LocalDate tanggalSistem, LocalDate posisi, LocalDate tanggalTutupBuku) {}
+
+  private static final class SnapshotTotals {
+    private BigDecimal sisaPokokEff = BigDecimal.ZERO;
+    private BigDecimal sisaPokok = BigDecimal.ZERO;
+    private BigDecimal sisaBunga = BigDecimal.ZERO;
+    private BigDecimal denda = BigDecimal.ZERO;
+    private int maxHari;
+    private int lunas;
+    private int before;
+    private int due;
+    private int overdue;
+    private int partial;
+    private BigDecimal totalKewajiban = BigDecimal.ZERO;
   }
 }

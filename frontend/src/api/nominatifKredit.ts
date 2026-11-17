@@ -37,7 +37,7 @@ export type NominatifListItem = {
   sisaPokok: number
   sisaBunga: number
   denda: number
-  saldoTitipan: number
+  saldoTitipan: number | null
   kolSaatIni: number | null
   kolCif: number | null
   maxHariTunggak: number
@@ -48,6 +48,8 @@ export type NominatifListItem = {
 export type NominatifListResponse = {
   tanggalSistem: string
   items: NominatifListItem[]
+  posisi: string
+  tanggalTutupBuku: string
 }
 
 export type NominatifListParams = {
@@ -59,6 +61,15 @@ export type NominatifListParams = {
   tglMulaiFrom?: string
   tglMulaiTo?: string
   outstandingOnly?: boolean
+  posisi?: string
+}
+
+export function isNominatifPosisi(value: string | null | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [y, m, d] = value.split('-').map(Number)
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return false
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
 }
 
 export type NominatifAgunan = {
@@ -159,15 +170,18 @@ export type NominatifDetail = {
   kolCif: number | null
   maxHariTunggak: number
   sisaPokokEff: number
-  saldoTitipan: number
+  saldoTitipan: number | null
   sisaPokok: number
   sisaBunga: number
   denda: number
-  saldoPpkaTercatat: number
+  saldoPpkaTercatat: number | null
   ltvPercent: number | null
   jadwalRingkas: NominatifJadwalRingkas
   jadwalBerjalan: NominatifJadwalBerjalan
   agunan: NominatifAgunan[]
+  posisi: string
+  tanggalTutupBuku: string
+  agunanTersedia: boolean
 }
 
 export async function listNominatifKredit(
@@ -190,10 +204,15 @@ export async function listNominatifKredit(
   if (params.tglMulaiFrom) qs.set('tglMulaiFrom', params.tglMulaiFrom)
   if (params.tglMulaiTo) qs.set('tglMulaiTo', params.tglMulaiTo)
   if (params.outstandingOnly) qs.set('outstandingOnly', 'true')
+  if (isNominatifPosisi(params.posisi)) qs.set('posisi', params.posisi)
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/laporan/nominatif-kredit${suffix}`)
 }
 
-export async function getNominatifKreditDetail(loanContractId: number): Promise<NominatifDetail> {
-  return api(`/api/laporan/nominatif-kredit/${loanContractId}`)
+export async function getNominatifKreditDetail(
+  loanContractId: number,
+  posisi?: string | null,
+): Promise<NominatifDetail> {
+  const qs = isNominatifPosisi(posisi) ? `?posisi=${posisi}` : ''
+  return api(`/api/laporan/nominatif-kredit/${loanContractId}${qs}`)
 }

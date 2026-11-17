@@ -40,18 +40,20 @@ public class NominatifKreditController {
       @RequestParam(required = false) List<Short> kolCif,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tglMulaiFrom,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tglMulaiTo,
-      @RequestParam(required = false, defaultValue = "false") boolean outstandingOnly) {
+      @RequestParam(required = false, defaultValue = "false") boolean outstandingOnly,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate posisi) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_NOMINATIF_KREDIT);
     return ResponseEntity.ok(
         nominatifKreditService.list(
-            q, status, productId, kol, kolCif, tglMulaiFrom, tglMulaiTo, outstandingOnly));
+            q, status, productId, kol, kolCif, tglMulaiFrom, tglMulaiTo, outstandingOnly, posisi));
   }
 
   @GetMapping("/{loanContractId}")
   public ResponseEntity<NominatifDetailResponse> detail(
       @AuthenticationPrincipal AppUserDetails principal,
-      @PathVariable Long loanContractId) {
+      @PathVariable Long loanContractId,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate posisi) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.LAPORAN_NOMINATIF_KREDIT);
-    return ResponseEntity.ok(nominatifKreditService.detail(loanContractId));
+    return ResponseEntity.ok(nominatifKreditService.detail(loanContractId, posisi));
   }
 }

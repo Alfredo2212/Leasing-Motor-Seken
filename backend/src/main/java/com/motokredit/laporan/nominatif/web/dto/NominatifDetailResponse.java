@@ -39,4 +39,7 @@ public record NominatifDetailResponse(
     BigDecimal ltvPercent,
     NominatifJadwalRingkasDto jadwalRingkas,
     NominatifJadwalBerjalanDto jadwalBerjalan,
-    List<NominatifAgunanDto> agunan) {}
+    List<NominatifAgunanDto> agunan,
+    LocalDate posisi,
+    LocalDate tanggalTutupBuku,
+    boolean agunanTersedia) {}

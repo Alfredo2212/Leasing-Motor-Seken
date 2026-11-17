@@ -479,10 +479,10 @@ function Confirm-FreshInstall($dockerCli) {
   if ($volumes.Count -gt 0) {
     Write-Warn ("  Volume: " + ($volumes -join ", "))
   }
-  Write-Warn "Jika dipilih Y, SEMUA data (database, upload, audit, backup) akan dihapus dan dibuat ulang dari nol."
-  Write-Warn "Jika dipilih N, data lama dipertahankan dan pemasangan dilanjutkan."
-  $ans = Read-Host "Hapus semua data lama dan mulai baru? (Y/N)"
-  if ($ans -match '^[Yy]') {
+  Write-Warn "Ketik HAPUS jika SEMUA data (database, upload, audit, backup) boleh dihapus dan dibuat ulang dari nol."
+  Write-Warn "Ketik N untuk mempertahankan data lama dan melanjutkan pemasangan. Jawaban lain, termasuk Y, juga mempertahankan data."
+  $ans = Read-Host "Hapus semua data lama dan mulai baru? (HAPUS/N)"
+  if ($ans.Trim() -match '^(?i)HAPUS$') {
     Remove-ExistingAppData $dockerCli
     Write-Info "Data lama sudah dihapus."
   } else {

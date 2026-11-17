@@ -186,8 +186,8 @@ export const EOD_GUIDE: HelpGuide = {
           headers: ['Pesan unlock', 'Kapan'],
           rows: [
             [
-              'Lisensi berhasil dibuka. Data bisnis telah direset. Login dengan admin / Admin@123.',
-              'Sukses unlock + applyLicense; lalu logout paksa + redirect /login (wipe menghapus user bisnis).',
+              'Lisensi berhasil dibuka. Transaksi, jurnal, dan agunan telah direset. Akun pengguna tidak diubah.',
+              'Sukses unlock + applyLicense. Sesi tetap. User dan master COA tidak dihapus.',
             ],
             [
               'Gagal membuka lisensi',
@@ -198,7 +198,7 @@ export const EOD_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Modal Mode Trial: terbuka otomatis jika shouldPromptTrialLicense = (dayStatus === CLOSED && licenseState === TRIAL) dan user belum menekan Tutup di sesi prompt itu. maskClosable false. Teks: Aplikasi sedang dalam mode trial. Masukkan kunci lisensi untuk membuka kunci. Isi: LicenseRequestCode + Input placeholder Tempel kode lisensi. Footer: Tutup | Simpan (sama handler unlock). Tutup = dismiss prompt (bisa dibuka lagi jika status tetap CLOSED+TRIAL setelah refresh kondisi). Unlock sukses dari modal/inline sama: force logout ke form login + toast reset data + hint SA.',
+          text: 'Modal Mode Trial: terbuka otomatis jika shouldPromptTrialLicense = (dayStatus === CLOSED && licenseState === TRIAL) dan user belum menekan Tutup di sesi prompt itu. maskClosable false. Teks: Aplikasi sedang dalam mode trial. Masukkan kunci lisensi untuk membuka kunci. Isi: LicenseRequestCode + Input placeholder Tempel kode lisensi. Footer: Tutup | Simpan (sama handler unlock). Tutup = dismiss prompt (bisa dibuka lagi jika status tetap CLOSED+TRIAL setelah refresh kondisi). Unlock sukses dari modal/inline sama: toast reset transaksi/jurnal/agunan, sesi pengguna tetap.',
         },
       ],
     },

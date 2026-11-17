@@ -152,7 +152,6 @@ class LicenseServiceTest {
     assertTrue(locked.trialDisplay());
     assertTrue(locked.loginBlocked());
     assertRequestCode(locked);
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
   }
 
   @Test
@@ -165,15 +164,12 @@ class LicenseServiceTest {
     assertTrial(service.status());
     setCalendar(DAY_2);
     assertTrial(service.status());
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
-
     setCalendar(LOCK_DAY);
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
   }
 
   @Test
-  void sixSuccessfulEodStayTrialSeventhLocksAndExpireWipes() {
+  void sixSuccessfulEodStayTrialSeventhLocksWithoutWipe() {
     stampTrialAtAnchor();
     assertEquals(0, row.getSuccessfulEodCount());
 
@@ -182,15 +178,12 @@ class LicenseServiceTest {
       assertEquals(i, row.getSuccessfulEodCount());
       assertTrial(service.status());
     }
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
-
     service.recordSuccessfulEod();
     assertEquals(7, row.getSuccessfulEodCount());
+
     LicenseStatusResponse locked = service.status();
     assertEquals(LicensePhase.LOCKED, locked.state());
     assertTrue(locked.loginBlocked());
-    // recordSuccessfulEod + status each call maybeExpireWipe (wipe itself is idempotent).
-    verify(factoryWipeService, times(2)).wipeForLicenseExpired();
     verify(factoryWipeService, never()).wipeForLicenseUnlocked();
   }
 
@@ -201,14 +194,11 @@ class LicenseServiceTest {
     setCalendar(DAY_2);
     row.setSuccessfulEodCount(7);
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
-
     row.setSuccessfulEodCount(0);
     assertTrial(service.status());
 
     setCalendar(LOCK_DAY);
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, times(2)).wipeForLicenseExpired();
   }
 
   @Test
@@ -217,8 +207,6 @@ class LicenseServiceTest {
     row.setSuccessfulEodCount(7);
     setCalendar(LOCK_DAY);
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
-
     LicenseStatusResponse unlocked = service.unlock(sign(NONCE));
     assertEquals(LicensePhase.UNLOCKED, unlocked.state());
     assertEquals(false, unlocked.trialDisplay());
@@ -236,8 +224,6 @@ class LicenseServiceTest {
     assertEquals(LicensePhase.UNLOCKED, later.state());
     assertEquals(false, later.trialDisplay());
     assertEquals(false, later.loginBlocked());
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
-
     LicenseStatusResponse again = service.unlock(sign(OTHER_NONCE));
     assertEquals(LicensePhase.UNLOCKED, again.state());
     assertEquals(unlockedAt, row.getUnlockedAt());
@@ -250,14 +236,11 @@ class LicenseServiceTest {
   void unlockWhileStillTrialWipesAndBecomesUnlocked() throws Exception {
     stampTrialAtAnchor();
     assertTrial(service.status());
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
-
     LicenseStatusResponse unlocked = service.unlock(sign(NONCE));
     assertEquals(LicensePhase.UNLOCKED, unlocked.state());
     assertEquals(false, unlocked.loginBlocked());
     assertNotNull(row.getUnlockedAt());
     verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
   }
 
   @Test
@@ -270,7 +253,6 @@ class LicenseServiceTest {
     service.recordSuccessfulEod();
     assertEquals(0, row.getSuccessfulEodCount());
     assertEquals(LicensePhase.UNLOCKED, service.status().state());
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
   }
 
   @Test
@@ -286,7 +268,6 @@ class LicenseServiceTest {
     LicenseStatusResponse copied = service.status();
     assertEquals(LicensePhase.LOCKED, copied.state());
     assertTrue(copied.loginBlocked());
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
     verify(factoryWipeService, never()).wipeForLicenseUnlocked();
   }
 
@@ -303,15 +284,12 @@ class LicenseServiceTest {
     assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
     // Kalender lock memakai firstLoginAt (baru distempel hari ini), bukan business date audit.
     assertTrial(service.status());
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
-
     setCalendar(LOCK_DAY.plusDays(3));
     businessDate = LOCK_DAY.plusDays(3);
     service.stampFirstLogin();
     assertEquals(stampedAt, row.getFirstLoginAt());
     assertEquals(ANCHOR, row.getFirstLoginBusinessDate());
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
   }
 
   @Test
@@ -329,8 +307,6 @@ class LicenseServiceTest {
     assertEquals(LicensePhase.LOCKED, service.status().state());
     assertRequestCode(service.status());
     verify(factoryWipeService, never()).wipeForLicenseUnlocked();
-    verify(factoryWipeService, times(2)).wipeForLicenseExpired();
-
     service.unlock(sign(NONCE));
     Instant unlockedAt = row.getUnlockedAt();
     verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
@@ -359,8 +335,6 @@ class LicenseServiceTest {
     assertTrue(copied.loginBlocked());
     assertTrue(copied.trialDisplay());
     assertRequestCode(copied);
-    verify(factoryWipeService, never()).wipeForLicenseExpired();
-
     ApiException reused = assertThrows(ApiException.class, () -> service.unlock(sign(NONCE)));
     assertEquals(HttpStatus.BAD_REQUEST, reused.getStatus());
     assertEquals("Token lisensi sudah pernah digunakan.", reused.getMessage());
@@ -391,7 +365,6 @@ class LicenseServiceTest {
     assertNull(row.getRedeemedNonce());
     assertEquals(LicensePhase.LOCKED, service.status().state());
     verify(factoryWipeService, never()).wipeForLicenseUnlocked();
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
   }
 
   @Test
@@ -407,7 +380,6 @@ class LicenseServiceTest {
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(LicensePhase.LOCKED, service.status().state());
     verify(factoryWipeService, never()).wipeForLicenseUnlocked();
-    verify(factoryWipeService, times(1)).wipeForLicenseExpired();
   }
 
   private void stampTrialAtAnchor() {

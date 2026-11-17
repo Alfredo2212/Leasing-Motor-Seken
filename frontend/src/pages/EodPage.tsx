@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Alert, App, Button, Input, Modal, Space, Typography } from 'antd'
-import { useNavigate } from 'react-router-dom'
 import {
   getEodStatus,
   runEod,
@@ -9,8 +8,6 @@ import {
   type NeracaCheck,
 } from '../api/eod'
 import { unlockLicense } from '../api/license'
-import { useAuth } from '../auth/AuthContext'
-import { notifySessionExpired } from '../auth/sessionExpiry'
 import { useBranding } from '../branding/BrandingContext'
 import { useBusinessDay } from '../businessDay/BusinessDayContext'
 import { LicenseRequestCode } from '../license/LicenseRequestCode'
@@ -55,8 +52,6 @@ function NeracaBlock({ neraca }: { neraca: NeracaCheck | null | undefined }) {
 
 export function EodPage() {
   const { message } = App.useApp()
-  const navigate = useNavigate()
-  const { logout } = useAuth()
   const { refresh: refreshDay } = useBusinessDay()
   const { licenseState, requestCode, refreshLicense, applyLicense } = useBranding()
   const [status, setStatus] = useState<EodStatus | null>(null)
@@ -121,14 +116,9 @@ export function EodPage() {
       }
       setLicenseToken('')
       setLicenseModalOpen(false)
-      // Unlock wipe menghapus user bisnis; sesi lama tidak valid → logout paksa ke login.
-      try {
-        await logout()
-      } catch {
-        notifySessionExpired()
-      }
       message.success(LICENSE_UNLOCK_SUCCESS_MESSAGE)
-      navigate('/login', { replace: true })
+      await load()
+      await refreshDay()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal membuka lisensi')
     } finally {

@@ -38,6 +38,21 @@ public class ContractEodSnapshot {
   @Column(name = "kol_cif_saat_itu")
   private Short kolCifSaatItu;
 
+  /** NULL pada snapshot lama, sebelum kolom ini ada. Tulisan baru memakai 0 bila sumber null. */
+  @Column(name = "saldo_titipan", precision = 18, scale = 2)
+  private BigDecimal saldoTitipan;
+
+  /** NULL pada snapshot lama, sebelum kolom ini ada. Tulisan baru memakai 0 bila sumber null. */
+  @Column(name = "saldo_ppka", precision = 18, scale = 2)
+  private BigDecimal saldoPpka;
+
+  /**
+   * False = agunan tidak disalin pada EOD itu (snapshot lama). True = penyalinan sudah dijalankan,
+   * termasuk bila tidak ada agunan COMPLETE.
+   */
+  @Column(name = "agunan_disalin", nullable = false)
+  private boolean agunanDisalin;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -91,6 +106,30 @@ public class ContractEodSnapshot {
 
   public void setKolCifSaatItu(Short kolCifSaatItu) {
     this.kolCifSaatItu = kolCifSaatItu;
+  }
+
+  public BigDecimal getSaldoTitipan() {
+    return saldoTitipan;
+  }
+
+  public void setSaldoTitipan(BigDecimal saldoTitipan) {
+    this.saldoTitipan = saldoTitipan;
+  }
+
+  public BigDecimal getSaldoPpka() {
+    return saldoPpka;
+  }
+
+  public void setSaldoPpka(BigDecimal saldoPpka) {
+    this.saldoPpka = saldoPpka;
+  }
+
+  public boolean isAgunanDisalin() {
+    return agunanDisalin;
+  }
+
+  public void setAgunanDisalin(boolean agunanDisalin) {
+    this.agunanDisalin = agunanDisalin;
   }
 
   public Instant getCreatedAt() {
