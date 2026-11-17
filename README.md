@@ -113,7 +113,7 @@ Pengaturan Sistem (`Setting → Pengaturan Sistem`) menyimpan identitas merek (n
 
 ## Paket produksi Xentrix
 
-Folder `Xentrix/` yang ada di git hanya kerangka: `Xentrix-init.bat`, `scripts/Start-Server.ps1`, `docker-compose.yml`, Dockerfile, nginx, `assets/letter-x.ico`, dan `.env.example`. Sumber aplikasi, `.env`, pemasang Windows, dan `Xentrix.zip` sengaja tidak di-commit. Paket yang dijalankan di PC server dibangun ulang dari commit yang sama, jadi hasilnya mengikuti isi repo, bukan salinan folder di laptop lain. Shortcut `Xentrix.lnk` di Desktop tidak ada di git; file itu dibuat di Desktop pemasang setelah init berhasil (target: `Xentrix.bat` di folder aplikasi, icon: `assets/letter-x.ico`).
+Folder `Xentrix/` yang ada di git hanya kerangka: `Xentrix-init.bat`, `scripts/Start-Server.ps1`, `docker-compose.yml`, Dockerfile, nginx, `assets/logo.ico`, dan `.env.example`. Sumber aplikasi, `.env`, pemasang Windows, dan `Xentrix.zip` sengaja tidak di-commit. Paket yang dijalankan di PC server dibangun ulang dari commit yang sama, jadi hasilnya mengikuti isi repo, bukan salinan folder di laptop lain. Shortcut `Xentrix.lnk` di Desktop tidak ada di git; file itu dibuat di Desktop pemasang setelah init berhasil (target: `Xentrix.bat` di folder aplikasi, icon: `assets/logo.ico`).
 
 Yang disalin ke Windows hanya folder `Xentrix`, bukan seluruh repo. `.env` laptop tidak ikut. PC staf lain hanya membuka browser ke IP PC server.
 

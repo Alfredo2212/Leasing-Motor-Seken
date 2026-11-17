@@ -574,7 +574,7 @@ function Write-DesktopLauncher {
   $desktopLnk = Join-Path $InstallerDesktop "Xentrix.lnk"
   $legacyDesktopBat = Join-Path $InstallerDesktop "Xentrix.bat"
   $legacyFallback = Join-Path $Root "Jalankan-Xentrix.bat"
-  $iconFile = Join-Path $Root "assets\letter-x.ico"
+  $iconFile = Join-Path $Root "assets\logo.ico"
   $lines = @(
     "@echo off",
     ("cd /d `"{0}`"" -f $Root),

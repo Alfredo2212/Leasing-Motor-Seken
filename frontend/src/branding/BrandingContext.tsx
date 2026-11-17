@@ -26,7 +26,7 @@ import { resolveSystemName, resolveTagline } from './brandingDefaults'
 type BrandingContextValue = {
   branding: CompanyBranding | null
   loading: boolean
-  /** Nama sistem untuk UI (fallback MotoKredit). Tidak diganti saat trial. */
+  /** Nama sistem untuk UI (fallback Xentrix). Tidak diganti saat trial. */
   namaSistem: string
   /** MODE TRIAL saat trialDisplay; selain itu sama dengan namaSistem. */
   displayName: string

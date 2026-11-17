@@ -59,7 +59,7 @@ export const PENGATURAN_SISTEM_GUIDE: HelpGuide = {
           rows: [
             [
               'Nama sistem',
-              'Maksimal 100 karakter. Kosongkan untuk memakai default: MotoKredit.',
+              'Maksimal 100 karakter. Kosongkan untuk memakai default: Xentrix.',
             ],
             [
               'Nama PDF / kop surat',
@@ -95,7 +95,7 @@ export const PENGATURAN_SISTEM_GUIDE: HelpGuide = {
             ],
             [
               'Logo',
-              'JPG, PNG, atau WebP. Maksimal 2MB. Jika belum diunggah, dipakai ikon default MotoKredit.',
+              'JPG, PNG, atau WebP. Maksimal 2MB. Jika belum diunggah, dipakai ikon default Xentrix.',
             ],
             [
               'Latar halaman login',

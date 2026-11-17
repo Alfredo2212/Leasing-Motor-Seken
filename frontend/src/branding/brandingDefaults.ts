@@ -1,5 +1,5 @@
 /** Fallback display values when company branding fields are empty. */
-export const DEFAULT_SYSTEM_NAME = 'MotoKredit'
+export const DEFAULT_SYSTEM_NAME = 'Xentrix'
 export const DEFAULT_TAGLINE = 'Solusi Pembiayaan Motor Bekas'
 /** Vendor legal name. Shown under product copyright; not the customer letterhead. */
 export const VENDOR_LEGAL_NAME = 'PT Xentrix Teknologi Ind'

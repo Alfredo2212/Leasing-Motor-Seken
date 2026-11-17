@@ -36,7 +36,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class UserExportService {
 
-  private static final String DEFAULT_SYSTEM_NAME = "MotoKredit";
+  private static final String DEFAULT_SYSTEM_NAME = "Xentrix";
   private static final ZoneId WIB = ZoneId.of("Asia/Jakarta");
   private static final DateTimeFormatter DT_FMT =
       DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(WIB);
