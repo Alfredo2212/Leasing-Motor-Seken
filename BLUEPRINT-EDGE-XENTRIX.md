@@ -1,13 +1,17 @@
-# Blueprint MVP — Modul HP Xentrix (MotoKredit)
+# Blueprint MVP — Xentrix EDGE
 
-> **Status:** Draft **v0.16** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.17** — sumber kebenaran modul **Xentrix EDGE** (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 17 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + **Master Lainnya** + User Edge (Menu Core|Edge) / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + Debt Collector + **Otorisasi Web Edge (§5 terkunci)** + **§6 Lab / simulasi / Cloudflare / multi-cabang**  
-> **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
+> **Kedalaman:** Blueprint ringkas + **Lisensi EDGE** + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + **Master Lainnya** + User Edge (Menu Core|Edge) / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + Debt Collector + **Otorisasi Web Edge (§5 terkunci)** + **§6 Lab / simulasi / Cloudflare / multi-cabang**  
+> **Referensi:** Companion dari `BLUEPRINT-CORE-XENTRIX.md` (sistem induk **Xentrix CORE**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
-> **Brand UI:** **MotoKredit**  
+> **Nama produk UI:** **Xentrix EDGE** (PWA / web lapangan). Induk kantor = **Xentrix CORE**.  
 > **Platform Edge:** **Web** (React responsive) — dipakai di HP / desktop lewat browser. Bukan native mobile app kecuali disepakati nanti.  
-> **Induk:** Satu **ekosistem** MotoKredit, **dua zona** (Core offline + Edge online). Bukan produk merek terpisah.
+> **Induk:** Satu **ekosistem Xentrix**, **dua zona** (CORE offline + EDGE online). Bukan merek terpisah.  
+> **SKU / lisensi:** EDGE = **satu paket berbayar** (tidak dipecah BAP/Absensi/Collector/Otorisasi). **Tanpa trial** — hanya CORE yang punya trial.  
+> **Dokumen terkait (menyusul detail / sudah stub):** `BLUEPRINT-CABANG-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md` (Xentrix HQ = issue key internal).  
+> **Nama file lama:** `BLUEPRINT-HP-XENTRIX.md` (diganti → dokumen ini).  
+> **PDF:** bila ada `BLUEPRINT-HP-XENTRIX.pdf` = artefak lama; **sumber kebenaran = file `.md` ini**.
 
 ---
 
@@ -16,12 +20,18 @@
 
 | No  | Topik                             | Keputusan                                                                                                                                                                                                                                                                                                                                                                |
 | --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Hubungan ke sistem induk          | **Satu ekosistem, dua zona:** **Core** (kantor, offline) + **Edge** (lapangan, online). Bukan “satu DB publik”                                                                                                                                                                                                                                                           |
+| 1   | Hubungan ke sistem induk          | **Satu ekosistem Xentrix, dua zona:** **CORE** (kantor, offline) + **EDGE** (lapangan, online). Bukan “satu DB publik”                                                                                                                                                                                                                                                   |
 | 2   | Bahasa dokumen & UI               | **Bahasa Indonesia penuh**                                                                                                                                                                                                                                                                                                                                               |
 | 3   | Kedalaman dokumen                 | **Blueprint ringkas** — detail per modul dibahas satu per satu                                                                                                                                                                                                                                                                                                           |
 | 4   | Stack (arah)                      | Mengikuti induk di masing-masing zona: **Backend** Java + Spring Boot (Maven) · **DB** PostgreSQL · **UI** React + Vite + Ant Design · **Auth** session cookie **per zona** (akun Edge ≠ otomatis = sesi Core)                                                                                                                                                           |
 | 5   | Bentuk dokumen                    | **Satu file blueprint ini** (tersegmentasi)                                                                                                                                                                                                                                                                                                                              |
-| 6   | Sumber kebenaran modul HP Xentrix | **Dokumen ini (versi header)** · bentrok dengan chat lama = diabaikan                                                                                                                                                                                                                                                                                                    |
+| 6   | Sumber kebenaran modul EDGE       | **Dokumen ini (versi header)** · bentrok dengan chat lama / nama “HP Xentrix” = diabaikan                                                                                                                                                                                                                                                                                |
+| 69  | Nama produk                       | Kantor = **Xentrix CORE**. Lapangan/PWA = **Xentrix EDGE**. Bukan “HP Xentrix” / MotoKredit sebagai nama produk modul                                                                                                                                                                                                                                                     |
+| 70  | Lisensi EDGE                      | **Berbayar, tanpa trial.** Input **hanya di CORE** (`Pengaturan → Lisensi` tab **EDGE**). Prefix token **`EDGE-`**. Syarat: **CORE sudah UNLOCKED**. Satu CORE ↔ **satu** Edge (satu URL). Jumlah user Edge **tidak** dibatasi lisensi. Detail → **§0.3**                                                                                                              |
+| 71  | Paket fitur EDGE                  | **Satu paket** — BAP + Absensi/Kehadiran + Denah (Core) + Collector + Otorisasi Web Edge + sync terkait. **Tidak** dijual per-submodul                                                                                                                                                                                                                                   |
+| 72  | Gate UI/API tanpa Lisensi EDGE    | Menu/fitur terkait Edge di CORE **di-hide** (bukan abu-abu). API terkait **ditolak**. Checklist Kredit & Scoring **tetap CORE** (tidak di-gate EDGE). Daftar hide → **§0.3**                                                                                                                                                                                              |
+| 73  | VPS tanpa Lisensi EDGE            | VPS Edge **boleh** dipasang kapan saja. Tanpa lisensi di CORE: job push/pull **mati**; fitur CORE terkait Edge tidak tampil. Cukup gate di CORE + sync off (MVP)                                                                                                                                                                                                          |
+| 74  | Modularisasi deploy               | **Satu folder** paket Xentrix di PC kantor; modul dipisah boundary kode/lisensi agar tidak tabrakan. Custom per-company **bukan** jalur utama                                                                                                                                                                                                                            |
 | 7   | Topologi deploy                   | **Core** = PC server kantor (**tidak** diekspos ke internet publik). **Edge** = **VPS terpisah** (budget; beban ringan, concurrent ≈ **≤ 5** user). **Cloudflare** = pintu depan Edge (DNS / HTTPS / WAF / rate limit) — **bukan** cPanel shared hosting                                                                                                                 |
 | 8   | Hosting Edge                      | **VPS** (Docker atau proses app langsung). Stack Spring/React/Postgres **tidak** mengandalkan cPanel                                                                                                                                                                                                                                                                     |
 | 9   | Sync Core ↔ Edge                  | Data lapangan (mis. BAP + foto) masuk **Edge dulu**, lalu **Core pull** terjadwal / manual. Core **tidak** membuka port publik ke internet                                                                                                                                                                                                                               |
@@ -89,6 +99,81 @@
 
 ---
 
+## 0.0 Keluarga produk & Lisensi EDGE (terkunci)
+
+### A. SKU Xentrix (ringkas)
+
+
+| Produk / add-on | Nama UI | Blueprint | Trial? | Cara aktif |
+| --- | --- | --- | --- | --- |
+| Inti kantor | **Xentrix CORE** | `BLUEPRINT-CORE-XENTRIX.md` | **Ya** (yang ada sekarang) | **Lisensi CORE** (`CORE-…`) |
+| Modul lapangan (satu paket) | **Xentrix EDGE** | **Dokumen ini** | **Tidak** | **Lisensi EDGE** (`EDGE-…`) di CORE |
+| Seat cabang | (fitur di dalam CORE) | `BLUEPRINT-CABANG-XENTRIX.md` | **Tidak** | **Lisensi tambah cabang** (`BRANCH-…`), sekali pakai |
+| Issue key internal vendor | **Xentrix HQ** | `BLUEPRINT-HQ-XENTRIX.md` | — | Tool internal PT Xentrix (bukan buyer) |
+
+Aturan bisnis kredit **sama** di semua customer. Yang dipisah = **modul / entitlement**, bukan fork per perusahaan.
+
+### B. Menu Lisensi di CORE
+
+- Path: **Pengaturan → Lisensi**
+- Tab: **CORE** · **EDGE** · **BRANCH**
+- Tab **CORE**: status + input (juga tetap bisa dari alur EOD / unlock yang sudah ada)
+- Tab **EDGE** & **BRANCH**: **selalu nampak**, tetapi **tidak bisa diklik/diisi** sampai CORE = **UNLOCKED**
+- Input Lisensi EDGE **hanya di CORE** (bukan di VPS)
+
+### C. Perilaku tanpa / dengan Lisensi EDGE
+
+
+| Kondisi | Perilaku |
+| --- | --- |
+| CORE belum UNLOCKED | Tab EDGE/BRANCH terlihat, disabled; tidak menerima kode |
+| CORE UNLOCKED, belum Lisensi EDGE | Semua menu/fitur terkait Edge di CORE **di-hide**; API terkait **ditolak**; job push/pull Edge **tidak jalan** |
+| Lisensi EDGE aktif | Menu terkait Edge muncul sesuai **grant menu user**; sync boleh jalan; VPS memakai URL yang disimpan di CORE |
+| Ganti URL VPS (migrasi) | **Tidak** butuh lisensi baru — ubah setting URL/API key di CORE |
+
+**Satu CORE ↔ satu Edge** (satu URL Edge tersimpan). Jumlah orang/user di Edge **tidak** dibatasi lisensi (tetap di-gate grant `EDGE_*` + Akses Edge).
+
+### D. Yang di-hide di CORE tanpa Lisensi EDGE
+
+**Hide + tolak API** (bukan abu-abu). Termasuk semua yang mendukung PWA Edge:
+
+| Area CORE | Gate EDGE? |
+| --- | --- |
+| Pengajuan Kredit → **BAP** (Laporan BAP + Foto Agunan) | **Ya** |
+| Pengajuan Kredit → **Denah Lokasi** | **Ya** |
+| Master → **Master Pengajuan Kr** (setting cetak BAP) | **Ya** |
+| Master Lainnya → tab **Collector** (+ Pantau / Cek Setoran / Cek NPL) | **Ya** |
+| Master Lainnya → bagian **Otorisasi Email** khusus Edge | **Ya** |
+| Master Operasional → **Kehadiran** + Pelaporan **Kehadiran** | **Ya** |
+| Pengaturan user → tab **Menu Edge** / toggle **Akses Edge** | **Ya** |
+| Jadwal Otomatisasi → job **push/pull Edge** | **Ya** |
+| Pengaturan → URL Edge / API key / **Model AI Foto Agunan** | **Ya** |
+| Pengajuan Kredit → **Checklist Kredit** | **Tidak** (tetap CORE) |
+| Pengajuan Kredit → **Scoring** | **Tidak** (tetap CORE) |
+
+Parent **Pengajuan Kredit** tetap muncul jika user punya Checklist/Scoring (atau child CORE lain); child Edge hanya muncul setelah Lisensi EDGE + grant menu.
+
+### E. Prefix token (arah claims)
+
+| Jenis | Prefix | Catatan |
+| --- | --- | --- |
+| Lisensi CORE | `CORE-` | Unlock mesin / trial → UNLOCKED (perilaku existing + rename jenis) |
+| Lisensi EDGE | `EDGE-` | Entitlement modul lapangan; terikat MID CORE yang sama |
+| Lisensi tambah cabang | `BRANCH-` | Sekali pakai; detail di blueprint Cabang |
+
+Penerbitan & penyimpanan histori issue (perusahaan, jenis, MID, cabang ke berapa, siapa issue) = **Xentrix HQ** + DB internal vendor — detail `BLUEPRINT-HQ-XENTRIX.md`.
+
+### F. Urutan kerja dokumen → coding (disepakati)
+
+1. Selesaikan MD **EDGE** (dokumen ini)  
+2. MD **Cabang**  
+3. MD **Xentrix HQ**  
+4. Baru **coding EDGE** → smoke + uji manual  
+5. Coding Cabang → uji  
+6. Coding HQ → uji  
+
+---
+
 ## 0.1 Topologi & zona kepercayaan
 
 ```text
@@ -98,16 +183,16 @@ HP / laptop petugas
    Cloudflare          ← domain, TLS, WAF, rate limit, DDoS shield
         │
         ▼
-   Edge (VPS)          ← webapp HP + API + DB staging + file upload
+   Edge (VPS)          ← webapp Xentrix EDGE + API + DB staging + file upload
         │
         │  bridge / sync (sempit, diaudit) — Core pull; bukan SQL publik ke Core
         ▼
-   Core (PC kantor)    ← MotoKredit penuh (kredit, teller, GL, …) — LAN / offline publik
+   Core (PC kantor)    ← Xentrix CORE penuh (kredit, teller, GL, …) — LAN / offline publik
 ```
 
 ### A. Core (PC kantor)
 
-- Menjalankan sistem induk MotoKredit.
+- Menjalankan sistem induk **Xentrix CORE**.
 - **Tidak** jadi origin publik Cloudflare (**inbound** publik ditutup).
 - Tidak ada port-forward RDP/SSH/app ke internet (admin jarak jauh = VPN / saluran terpisah bila nanti dibutuhkan).
 - **Outbound HTTPS** ke hostname Edge (via Cloudflare) **diperlukan** agar pull jalan — biasanya firewall allowlist domain Edge:443 saja.
@@ -1684,7 +1769,7 @@ Cabang 1                         Internet                      Cabang 2
 
 | Komponen | Peran |
 | -------- | ----- |
-| **PC Core (kantor / lab Mac)** | MotoKredit penuh; inbound publik ditutup; **client** push/pull ke Edge |
+| **PC Core (kantor / lab Mac)** | Xentrix CORE penuh; inbound publik ditutup; **client** push/pull ke Edge |
 | **VPS / PC lab Edge (Windows)** | Origin app Edge: API + UI + Postgres staging + wajah + upload |
 | **Cloudflare** | Front door **Edge saja**: DNS, HTTPS, sembunyikan IP, WAF/rate limit dasar. **Bukan** hosting Spring. MVP: **plan Free** biasanya cukup |
 | **MikroTik (opsional ops)** | VPN CB1↔CB2 untuk akses Core penuh; firewall kantor. **Bukan** syarat uji modul Edge |
@@ -1762,6 +1847,7 @@ Fase 1–2 **wajib dulu** sebelum bayar/operasi VPS & Cloudflare. Fase 5 **paral
 - Interval default job sync non-otor (usul 5 menit); loop otor ~10 dtk hanya saat pending (§5) — **bukan** di Jadwal Otomatisasi.
 - **§6:** arah lab 2-laptop → VPS → Cloudflare → VPN multi-cabang sudah digambar; vendor VPS/domain/port lab masih open ops.
 - SPA Edge: deploy terpisah (boleh monorepo kode) — belum dikunci keras.
+- Detail payload token `EDGE-` / persistensi entitlement di `license_state` (atau tabel modul) = saat coding (setelah semua MD selesai).
 - Open tipis: §1.9 · §2.13 · §3.10 · §4.9 · §5.7 · §6.7.
 
 ---
@@ -1771,6 +1857,7 @@ Fase 1–2 **wajib dulu** sebelum bayar/operasi VPS & Cloudflare. Fase 5 **paral
 
 | Ver      | Tanggal    | Ringkas                                                                                                                                                                                                                                                                              |
 | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.17     | 2026-11-17 | **Rename** HP Xentrix → **Xentrix EDGE**; file `BLUEPRINT-EDGE-XENTRIX.md`. Kunci keluarga produk CORE/EDGE/cabang/HQ; **Lisensi EDGE** tanpa trial; menu Lisensi tab CORE\|EDGE\|BRANCH; gate **hide+API tolak**; Checklist/Scoring tetap CORE; 1 CORE↔1 Edge; §0.0 |
 | 0.1      | 2026-11-16 | Outline modul besar saja                                                                                                                                                                                                                                                             |
 | 0.2      | 2026-11-16 | Kunci topologi Core / Edge VPS / Cloudflare; draft alur BAP end-to-end + status + open field                                                                                                                                                                                         |
 | 0.3      | 2026-11-16 | Kunci sisi Edge BAP: form field, batch foto ≤250KB JPEG, online-only, daftar milik sendiri, tanpa link kredit; arah Core-pull + hapus file setelah checksum match; jam = server Edge (target WIB/NTP)                                                                                |

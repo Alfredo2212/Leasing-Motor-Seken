@@ -1,13 +1,14 @@
-# Blueprint MVP — Sistem Perusahaan Pemberi Pinjaman (PT Pembiayaan)
+# Blueprint MVP — Xentrix CORE
 
-> **Status:** Draft **v0.28** — sumber kebenaran proyek (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 25 September 2026  
-> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu mockup MotoKredit (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff  
+> **Status:** Draft **v0.29** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 17 November 2026 (rename produk; isi domain kredit tetap dari v0.28 / 25 September 2026)  
+> **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff + **catatan keluarga produk / lisensi**  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
-> **Brand UI:** **MotoKredit** (folder repo boleh Alfredo)  
+> **Nama produk UI:** **Xentrix CORE** (tab/browser kantor). Branding perusahaan buyer tetap dari Pengaturan Sistem.  
 > **Platform:** **Web** (React responsive). Bukan native mobile app. Akses lewat browser di HP boleh; native app = nanti, di luar MVP.  
-> **Companion:** `OVERVIEW-MVP-STATUS.md` = peta + status saja (bukan sumber field/menu detail).
+> **Companion modul:** `BLUEPRINT-EDGE-XENTRIX.md` (Xentrix EDGE) · `BLUEPRINT-CABANG-XENTRIX.md` (seat cabang) · `BLUEPRINT-HQ-XENTRIX.md` (Xentrix HQ)  
+> **Nama file lama:** `BLUEPRINT-SISTEM-KREDIT.md` (diganti → dokumen ini).
 
 ---
 
@@ -64,9 +65,9 @@
 | 33 | Admin / provisi | Field form tetap ada; **tidak mengubah** rumus angsuran flat §13 (biaya terpisah dari angsuran) |
 | 34 | Accounting `LOAN_DISBURSED` | Arah **Phase 6** saja. Phase 3/4: opsional stub/catatan event — **jangan** bangun GL penuh |
 | 35 | Validasi field (wajib/opsional) | **Untuk sekarang: jangan hard-wajibkan field** di form (nasabah / kredit / agunan / dll.). Fokus UI & alur dulu; **aturan validasi wajib** = fase setelah UI selesai |
-| 36 | Cabang / organisasi | MVP = **satu pusat saja**. Seed satu entitas pusat bila perlu. Master multi-cabang + isolasi data antar cabang = **update berikutnya** |
+| 36 | Cabang / organisasi | MVP sekarang = **satu pusat saja**. Fitur multi-cabang **nanti ada di CORE**, tetapi **setiap penambahan cabang** butuh **Lisensi tambah cabang** (`BRANCH-…`, sekali pakai; nonaktif ≠ refund). Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU produk terpisah “Xentrix BRANCH” |
 | 37 | Foto agunan | Upload gambar biasa (jenis/slot bebas — admin yang input). **Tanpa GPS**. Jumlah/slot wajib = menyusul bersama paket validasi (§0 no.35) |
-| 38 | Brand & shell UI | Brand **MotoKredit**. Login + shell mengikuti **mockup** (Ant Design). Setelah login: **Dashboard notebook kosong** (welcome banner saja; **tanpa** KPI/chart/tabel). Pengaturan “menu awal favorit” = menyusul |
+| 38 | Brand & shell UI | Nama produk default **Xentrix CORE**. Login + shell mengikuti **mockup** (Ant Design). Setelah login: **Dashboard notebook kosong** (welcome banner saja; **tanpa** KPI/chart/tabel). Pengaturan “menu awal favorit” = menyusul. Nama perusahaan buyer = Pengaturan Sistem |
 | 39 | Seed SA (dev) | Username **`admin`** / password **`Admin@123`** (ganti di production). SA = semua menu assignable; tidak bisa nonaktif/hapus |
 | 40 | IA / struktur menu | Sidebar **mengikuti mockup** (§7). Mapping label mockup → modul bisnis **terkunci di §7** (satu dokumen, tersegmentasi — **bukan** MD menu terpisah) |
 | 41 | Kardinalitas inti | **1 nasabah : banyak kredit**. **1 kredit : banyak agunan**. **1 kredit : 1 rekening kredit** (setiap rekening milik tepat satu kredit). (Setiap kredit wajib tepat satu nasabah; setiap agunan wajib tepat satu kredit.) |
@@ -108,6 +109,9 @@
 | 52f | Master Kredit — mapping live | Engine amortisasi / peubahan mode **selalu baca Master Kredit terbaru** (bukan snapshot Setuju untuk COA Pair 1/2). Jika di tengah tenor jenis biaya **berhenti mode amor** sementara `sisa_belum_diamor > 0` → **akui sisa sekaligus** (satu jurnal) agar `Σ jurnal amors + sisa = nominal_awal` tepat. Pelunasan dipercepat: sisa belum diamor diakui sekaligus saat Setuju + jurnal Pair 2 |
 | 53 | PPKA (pencadangan) | **Terkunci v0.27** — dibentuk saat **Setuju drop**; dihitung ulang tiap **EOD** (setelah auto debet + update KOL); jurnal **hanya jika delta ≠ 0**; pelunasan dipercepat Setuju → sesuaikan **segera**. Gate COA: **“COA Belum diatur”**. KOL 3–5 tanpa Σ taksasi → EOD gagal: **“Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan”**. Satu kontrak gagal → **seluruh EOD gagal**. Rumus → **§13.6**; flow → **§5.11** |
 | 54 | Amortisasi biaya kredit | **Terkunci v0.28** — mode dari **flag COA** saja; Pair 1 (drop) + Pair 2 (per JTO); max **1 tingkat**; trigger = **tanggal JTO baris jadwal** di EOD (**bukan** lunas pembayaran / bakidebet); libur: jurnal tetap bertanggal JTO (multi-close Jumat tetap membentuk jurnal Sabtu); pembagi = **tenor**; half-up; step terakhir = sisa; mulai amor = JTO baris 1 (bulan depan). Rumus → **§13.7**; flow → **§5.12**; UI → **§12.15 H** |
+| 55 | Keluarga produk Xentrix | **CORE** (dokumen ini, ber-trial) · **EDGE** (modul lapangan, berlisensi, tanpa trial) · **Lisensi tambah cabang** (seat di CORE) · **Xentrix HQ** (internal issue key). Satu folder deploy; boundary modul + entitlement. Aturan bisnis kredit **sama** |
+| 56 | Menu Lisensi | **Pengaturan → Lisensi** tab **CORE \| EDGE \| BRANCH**. CORE juga tetap bisa di alur EOD/unlock existing. EDGE & BRANCH: tab nampak, input **disabled** sampai CORE **UNLOCKED**. Prefix `CORE-` / `EDGE-` / `BRANCH-`. Penerbitan & DB tracking vendor → HQ |
+| 57 | Gate tanpa Lisensi EDGE | Menu/API terkait Edge di CORE **di-hide / ditolak** (daftar di blueprint EDGE §0.0). **Checklist Kredit** & **Scoring** tetap CORE (tidak di-gate EDGE) |
 
 ### Catatan ruang lingkup “laporan” & slot mockup
 
@@ -213,7 +217,7 @@ Sistem web untuk **mencatat dan menjalankan** kredit yang sudah diputus di luar 
 
 | Lapisan | Pilihan (v0.12) |
 |---------|-----------------|
-| Brand UI | **MotoKredit** |
+| Brand UI | **Xentrix CORE** |
 | Frontend | React + **Vite** + **TypeScript** + **Ant Design** — web responsive |
 | Backend | Java, **Spring Boot**, REST API, build **Maven** |
 | Database | **PostgreSQL** (Compose untuk lokal/arah 1 server) |
@@ -1216,7 +1220,7 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 
 ## 10. Rencana pecah dokumen (kemudian — opsional)
 
-> **Sekarang:** tetap **satu** `BLUEPRINT-SISTEM-KREDIT.md` (tersegmentasi) + `OVERVIEW-MVP-STATUS.md`.  
+> **Sekarang:** **satu** `BLUEPRINT-CORE-XENTRIX.md` (tersegmentasi) + companion EDGE/Cabang/HQ. Overview status bila ada = peta saja.  
 > **Jangan** buat MD menu terpisah selama belum perlu.
 
 Arah pecah *nanti* (jika dokumen terlalu panjang): overview / phase files / appendices — **setelah** Phase 1–2 stabil.
@@ -2788,3 +2792,4 @@ SA login → Setting Penomoran + Master Parameter
 | 0.26 | 2026-09-25 | **Master Teller + Master Kredit:** Teller **per user** (Setoran TUNAI/TRANSFER + Pelunasan Pokok/Bunga/Penalty/Denda; Reversal = mirror); Kredit **global** jenis biaya dinamis + Dr/Cr; auto jurnal; gate **“COA Belum diatur”**; sumber dana drop / piutang hybrid ditunda; menu `MASTER_TELLER` / `MASTER_KREDIT`; §0 no.51–52d / §5.10 / §7 / §12.14–12.15 / §14 + overview |
 | 0.27 | 2026-09-25 | **PPKA (pencadangan) terkunci:** bentuk saat Setuju drop; EOD langkah (4) setelah KOL; `target` vs `saldo_ppka_tercatat`; jurnal hanya delta ≠ 0; KOL1–2 = baki×%; KOL3–5 = (baki−ΣT×80%)×% atau target 0 jika haircut ≥ baki; Σ taksasi semua agunan; pelunasan muntahkan segera; Master Kredit **3 leaf fix** (Opsi A); gate COA generik + pesan taksasi; EOD gagal global; half-up; §0 no.52e–53 / §5.8 B / §5.11 / §12.12 / §12.15 G / §13.6 / §14 + overview |
 | 0.28 | 2026-09-25 | **Amortisasi biaya kredit terkunci:** mode dari flag COA saja (tanpa checkbox Master Kredit); Pair 1 drop + Pair 2 per JTO; max 1 tingkat (X–Y / Y–Z); trigger = tanggal JTO EOD (**bukan** lunas bayar); libur tetap jurnal bertanggal JTO; mulai amor bulan depan; half-up + step terakhir = sisa; mapping **live** (stop amor → akui sisa; total = F); pelunasan akui sisa; gate titipan; EOD langkah (2) amor lalu renumber PPKA jadi (5); §0 no.50b/52a–52f/54 / §5.8 B2 / §5.12 / §12.13 / §12.15 H / §13.7 / §14 + overview |
+| 0.29 | 2026-11-17 | **Rename produk:** file `BLUEPRINT-CORE-XENTRIX.md` (ex Sistem Kredit); UI **Xentrix CORE**; §0 no.36/55–57 keluarga produk + menu Lisensi CORE\|EDGE\|BRANCH + gate EDGE; companion EDGE/Cabang/HQ. Domain kredit v0.28 **tidak** diubah |
