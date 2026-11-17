@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.15** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.16** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 17 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + **Master Lainnya** + User Edge (Menu Core|Edge) / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + Debt Collector + **Otorisasi Web Edge (§5 terkunci)**  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + **Master Lainnya** + User Edge (Menu Core|Edge) / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + Debt Collector + **Otorisasi Web Edge (§5 terkunci)** + **§6 Lab / simulasi / Cloudflare / multi-cabang**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -1651,14 +1651,118 @@ Isi email status: hasil + jam Core + ringkas request; jika gagal karena race Cor
 
 ---
 
+## 6. Lab, simulasi, Cloudflare & multi-cabang (draft terkunci arah)
+
+> **Tujuan bagian ini:** panduan uji & infrastruktur **setelah coding**, bukan mengganti domain modul §1–§5.  
+> **Urutan kerja:** lab lokal → (opsional) VPS → Cloudflare di depan Edge → VPN multi-cabang Core (terpisah).
+
+### 6.1 Dua jalur yang tidak digabung
+
+
+| Jalur | Untuk siapa | Alat | Hubungan ke Edge |
+| ----- | ----------- | ---- | ---------------- |
+| **A. Core multi-cabang** | User **kantor** cabang 1 & 2 pakai **Core penuh** (teller, GL, master, laporan) | VPN site-to-site (mis. **MikroTik ↔ MikroTik**) “seperti LAN” di atas internet | **Tidak** menggantikan Edge |
+| **B. Edge lapangan** | Petugas **HP / lapangan** (Absensi, BAP, Collector, Otorisasi Web) | **VPS Edge** + **Cloudflare** (pintu depan) | Core **outbound** HTTPS + API key |
+
+```text
+Cabang 1                         Internet                      Cabang 2
+[LAN + PC Core] ── MikroTik ═══ tunnel VPN ═══ MikroTik ── [LAN user Core]
+       │
+       │  outbound HTTPS (jalur B — terpisah dari VPN cabang)
+       ▼
+  Cloudflare ──► VPS Edge  ◄── HP petugas (internet biasa)
+```
+
+**Putusan:**
+- Kedua cabang **wajib internet** agar VPN hidup; tanpa internet tunnel putus → CB2 tidak sampai Core.
+- VPN = terowongan terenkripsi di atas internet; latency ≈ jalur ISP (bukan setipis kabel LAN satu gedung), biasanya cukup untuk app kantor.
+- Cloudflare/VPS **tetap ada** meski CB1–CB2 sudah menyatu lewat VPN — itu jalur modul lapangan.
+- Core tetap **tidak** dibuka ke internet publik; jangan port-forward Core “asal pakai Cloudflare”.
+
+### 6.2 Peran komponen (ringkas)
+
+
+| Komponen | Peran |
+| -------- | ----- |
+| **PC Core (kantor / lab Mac)** | MotoKredit penuh; inbound publik ditutup; **client** push/pull ke Edge |
+| **VPS / PC lab Edge (Windows)** | Origin app Edge: API + UI + Postgres staging + wajah + upload |
+| **Cloudflare** | Front door **Edge saja**: DNS, HTTPS, sembunyikan IP, WAF/rate limit dasar. **Bukan** hosting Spring. MVP: **plan Free** biasanya cukup |
+| **MikroTik (opsional ops)** | VPN CB1↔CB2 untuk akses Core penuh; firewall kantor. **Bukan** syarat uji modul Edge |
+
+### 6.3 Fase lab setelah implementasi coding
+
+
+| Fase | Setup | Uji apa | MikroTik? | Cloudflare? | VPS? |
+| ---- | ----- | ------- | --------- | ----------- | ---- |
+| **1. Lab 2 laptop / LAN** | Core di **MacBook**; Edge di **Windows**; Wi‑Fi/LAN sama | Push user → login Edge → wajah → 1 aksi lapangan → 1 pull; otor poll ~10 dtk bila ada pending | Tidak | Tidak | Tidak |
+| **2. HP di LAN** | HP satu Wi‑Fi; buka UI Edge via `http://IP-Windows:port` | Kamera + GPS nyata | Tidak | Tidak | Tidak |
+| **3. VPS** | Edge pindah ke VPS; Core tetap lokal; URL = IP/hostname VPS | Outbound Core → Edge lewat internet | Tidak | Belum wajib | Ya |
+| **4. Cloudflare** | Domain proxied ke **origin Edge yang sama** | DNS/TLS/WAF; Core ganti URL ke hostname | Tidak | Ya | Ya (origin) |
+| **5. Dual cabang Core** | VPN MikroTik CB1↔CB2 | PC CB2 buka Core penuh | Ya | Tidak terkait | Tidak terkait |
+
+Fase 1–2 **wajib dulu** sebelum bayar/operasi VPS & Cloudflare. Fase 5 **paralel/terpisah** dari uji Edge.
+
+### 6.4 Lab Fase 1 — checklist 2 laptop (Mac Core + Windows Edge)
+
+**Jaringan**
+- Satu Wi‑Fi/LAN (hindari **guest AP** dengan client isolation).
+- Catat IP Windows (Edge). Di Pengaturan Core: **URL Edge = `http://IP-Windows:port`** — **bukan** `localhost` (itu = Mac sendiri).
+- Firewall Windows: izinkan inbound port API/UI Edge dari LAN.
+- Ping Mac ↔ Windows sukses sebelum uji sync.
+
+**Software per mesin**
+- **Mac (Core):** JDK, Maven, Postgres Core, Node (UI Core), app Core up.
+- **Windows (Edge):** JDK, Maven, Postgres **Edge terpisah**, Node (UI Edge), app Edge up; jam OS / NTP → target **WIB**.
+- **HP (disarankan):** browser ke UI Edge; izin kamera + lokasi.
+
+**Data lab minimal**
+- 1 user Core: **Akses Edge ON** + grant menu `EDGE_*` yang diuji.
+- Manual **Push User** → login Edge → gate wajah → satu submit lapangan → **Tarik sekarang** / pull di Core.
+- (Opsional) 1 pending otor → cek poll ~10 dtk.
+
+**Peringatan kamera/GPS di HP**
+- Browser sering **blok getUserMedia / lokasi** pada origin `http://IP` (bukan HTTPS / bukan localhost).
+- Urutan aman lab: uji wajah dulu di browser Windows (`localhost`) → HP menyusul dengan trik lab (flag Chrome *insecure origin as secure*, atau HTTPS lokal `mkcert`) → produksi memakai HTTPS Cloudflare.
+
+### 6.5 VPS & Cloudflare (arah ops, belum pilih vendor)
+
+
+| Item | Arah MVP |
+| ---- | -------- |
+| Kapan sewa VPS | Setelah Fase 1–2 hijau |
+| Spek kasar | 1 vCPU / 1–2 GB RAM cukup (concurrent ≤ 5) |
+| Isi VPS | Edge only (Docker atau proses langsung); **bukan** cPanel |
+| Cloudflare | Akun + domain; DNS A/CNAME ke VPS; proxy oranye; Free plan dulu |
+| Core Pengaturan | URL Edge = `https://hostname-cloudflare/...` + API key yang sama |
+| Origin lock | Ideal: VPS hanya terima traffic Cloudflare / tunnel (menyusul runbook) |
+
+### 6.6 VPN multi-cabang Core (arah, bukan runbook klik)
+
+- **Syarat bisnis:** cabang 2 butuh **Core penuh** (bukan hanya Edge).
+- **Pola:** kedua situs online → tunnel (WireGuard/IPsec di MikroTik atau alternatif ZeroTier) → subnet LAN **berbeda** per cabang (mis. `192.168.1.0/24` vs `192.168.2.0/24`) → route saling mengarah.
+- Alternatif cepat beberapa PC saja: **ZeroTier** di tiap PC (tanpa wajib 2 MikroTik).
+- Tidak mengubah model sync Core↔Edge di §0.1 / §1.7.
+
+### 6.7 Open infra (non-blocker domain)
+
+
+| No | Item | Status |
+| -- | ---- | ------ |
+| 1 | Vendor & ukuran VPS pasti | Open ops |
+| 2 | Nama domain + zona Cloudflare | Open ops |
+| 3 | Port pasti lab Core/Edge | Open implementasi |
+| 4 | Runbook klik MikroTik / ZeroTier | Open ops (di luar modul app) |
+| 5 | SPA Edge: deploy terpisah vs monorepo | Belum dikunci keras (§99) |
+
+---
+
 ## 99. Catatan open / belum dikunci
 
 - Kode menu **Master Pengajuan Kr** + **Master Lainnya** + **Otorisasi Email** + **Pengaturan Model AI** + **Akses Edge** + tab **Menu Core \| Menu Edge** (`EDGE_*` termasuk `EDGE_OTORISASI`) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + **Laporan Collector** + **SMTP** + SA reset wajah (implementasi).
 - Interval default job sync non-otor (usul 5 menit); loop otor ~10 dtk hanya saat pending (§5) — **bukan** di Jadwal Otomatisasi.
-- **Testing tanpa Cloudflare** dulu (URL Edge langsung) → lalu Cloudflare → implementasi runtime.
-- Vendor VPS + ukuran mesin Edge; domain Cloudflare.
+- **§6:** arah lab 2-laptop → VPS → Cloudflare → VPN multi-cabang sudah digambar; vendor VPS/domain/port lab masih open ops.
 - SPA Edge: deploy terpisah (boleh monorepo kode) — belum dikunci keras.
-- Open tipis: §1.9 · §2.13 · §3.10 · §4.9 · §5.7.
+- Open tipis: §1.9 · §2.13 · §3.10 · §4.9 · §5.7 · §6.7.
 
 ---
 
@@ -1683,5 +1787,6 @@ Isi email status: hasil + jam Core + ringkas request; jika gagal karena race Cor
 | 0.13     | 2026-11-17 | Kunci **§4.7 Angsuran** Edge: tombol **Angsuran**; header Nama/HP/Alamat (DOMISILI→KTP); scroll section per **norek pool**; tabel kolom **JTO** Core; **snapshot push**; read-only; job Push Snapshot Angsuran; tutup open snapshot/unit |
 | 0.14     | 2026-11-17 | Kunci **§4.8 Pantau** + pindah setting Collector ke **Master → Master Lainnya → tab Collector** (pool / Cek Setoran / Cek NPL terpisah); Edge **Pantau** `AlertOutlined` tanpa badge; radio Cek NPL\|Cek Setoran; default radio NPL; kedua OFF → hilang; snapshot push; Slice 3 Collector selesai |
 | 0.15     | 2026-11-17 | Kunci **§5 Otorisasi Web**: dual Core/Edge; queue otor async terpisah; poll ~10 dtk saat pending; race Core-wins; email SMTP + **Otorisasi Email** Master Lainnya; deep link → **gate wajah** dulu; Menu user **Menu Core\|Menu Edge** + `EDGE_OTORISASI`; Cabut hanya pengaju Core; buang UX assign Collector |
+| 0.16     | 2026-11-17 | Draft **§6 Lab/simulasi**: dua jalur VPN Core vs Edge+Cloudflare; fase lab Mac Core + Windows Edge → VPS → Cloudflare; checklist kamera HTTP; Cloudflare Free; arah MikroTik/ZeroTier multi-cabang |
 
 
