@@ -10,7 +10,13 @@ Pasang sekali:
 5. Login admin / Admin@123 lalu ganti password dari dalam aplikasi
 6. Hari-hari berikutnya: klik Xentrix di Desktop (tanpa Admin, tanpa internet)
 
-Pembaruan versi: salin folder baru ke C:\Xentrix, biarkan .env dan folder installers, lalu klik Xentrix-init.bat (bukan ikon di Desktop).
+Pembaruan versi (rutin, berurutan):
+1. Extract patch ke C:\Xentrix\updates\<versi>\ (isi: manifest.json + payload\ + bat/skrip)
+2. Klik C:\Xentrix\Xentrix-update.bat (bukan ikon Desktop, bukan Xentrix-init.bat)
+3. Jika sukses, folder patch di updates\ dihapus otomatis
+
+Loncat versi / pasang ulang dari nol: pakai paket penuh, biarkan .env dan installers bila ingin pertahankan data, lalu Xentrix-init.bat.
+Xentrix-init.bat tetap boleh dipakai untuk perbaikan berat atau reset; untuk update biasa pakai Xentrix-update.bat.
 
 Pemasang WSL dan Docker ada di folder installers.
 Xentrix-init.bat mengunduh pemasang itu hanya jika file belum ada.

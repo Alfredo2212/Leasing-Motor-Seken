@@ -729,6 +729,18 @@ try {
   Request-Admin
   Assert-SupportedWindows
 
+  $packageVersion = Get-PackageVersion
+  $installedVersion = Get-EnvValue "MOTOKREDIT_INSTALLED_VERSION"
+  if ((Get-DockerDesktopExe) -and
+      -not [string]::IsNullOrWhiteSpace($packageVersion) -and
+      -not [string]::IsNullOrWhiteSpace($installedVersion) -and
+      ($installedVersion -ne $packageVersion)) {
+    Write-Warn "Versi terpasang ($installedVersion) berbeda dari paket ($packageVersion)."
+    Write-Warn "Untuk update berurutan biasa, tutup jendela ini dan jalankan Xentrix-update.bat."
+    Write-Warn "Lanjut init hanya jika Anda sengaja pasang ulang / perbaikan berat / reset."
+    Write-Host ""
+  }
+
   if ((Get-DockerDesktopExe) -and (Test-InstalledVersionCurrent)) {
     $desktopLnk = Join-Path $InstallerDesktop "Xentrix.lnk"
     if (Test-Path -LiteralPath $desktopLnk) {
@@ -800,7 +812,8 @@ try {
   Write-Host "Login awal: admin / Admin@123"
   Write-Host "Ganti password itu dari dalam aplikasi."
   Write-Host "Jangan sign out. Kunci layar dengan Win+L."
-  Write-Host "Selanjutnya klik Xentrix di Desktop. Xentrix-init.bat hanya untuk pasang atau pembaruan."
+  Write-Host "Selanjutnya klik Xentrix di Desktop."
+  Write-Host "Update versi berurutan: Xentrix-update.bat. Init hanya untuk pasang baru / perbaikan berat / reset."
   Write-Host ""
   Read-Host "Tekan Enter untuk menutup"
   exit 0
