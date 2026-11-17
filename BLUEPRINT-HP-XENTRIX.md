@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.14** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.15** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 17 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + **Master Lainnya** + User Edge / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + **Debt Collector MVP (Slice 1–3 + Gmap + Pantau terkunci)**  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + **Master Lainnya** + User Edge (Menu Core|Edge) / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + Debt Collector + **Otorisasi Web Edge (§5 terkunci)**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -47,7 +47,9 @@
 | 29  | User Edge — sumber                | User dibuat/dikelola di **Core** (Pengaturan user); Edge **tidak** create user sendiri                                                                                                                                                                                                                                                                                   |
 | 30  | User Edge — kredensial            | Username + **password hash sama Core**; Core **push** ke Edge (bukan Edge pull ke Core)                                                                                                                                                                                                                                                                                  |
 | 31  | User Edge — Akses Edge            | Toggle per user di Core, **default ON**; OFF = kill-switch (HP hilang / cabut akses) → Edge tolak login                                                                                                                                                                                                                                                                  |
-| 31a | User Edge — menu per modul        | Hak menu Edge (**Absensi**, **BAP**, **Collector**, …) diatur di **Core → Pengaturan user** (sama pola menu Core). Login Edge saja **tidak** membuka semua tab; hanya menu yang di-grant. Push bersama user                                                                                                                                                              |
+| 31a | User Edge — menu per modul        | Pengaturan user: **2 tab — Menu Core \| Menu Edge**. Menu Edge: `EDGE_ABSENSI` · `EDGE_BAP` · `EDGE_COLLECTOR` · `EDGE_OTORISASI` · … (**default OFF**). Tanpa grant → tab/API Edge ditolak. Push `edge_menu_codes` bersama user — §0.2 / §4.4                                                                                                                                 |
+| 67  | Otorisasi Web Edge                | Semua jenis otor Core boleh lewat Edge. Dual jalur Core/Edge; HAK+limit sama; Edge = antrian pending saja (history Core). Queue otor **async terpisah** dari job sync lain. Poll ~10 dtk hanya saat pending aktif. Race: Core menang. Email SMTP dari Core; deep link = **gate verifikasi wajah** dulu baru Otorisasi — §5 |
+| 68  | Otorisasi Email                   | **Master → Master Lainnya → Otorisasi Email**: master ON/OFF + 4 child (request/status × Core/Edge). Tanpa Menu Edge otor → email Edge auto off. SMTP teknis di Pengaturan — §5 |
 | 32  | User Edge — push kapan            | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, **ubah menu Edge**, user nonaktif/aktif                                                                                                                                                                                                                      |
 | 57  | DC — assignment                   | **Tidak ada** assign per petugas. Pool bersama: siapa pun ber-menu **Collector** di Edge melihat **semua yang lolos filter Master Collector** (yang di-push)                                                                                                                                                                                                             |
 | 58  | DC — sumber pool                  | Filter di **Master → Master Lainnya → tab Collector** (blok Pool): `hari tunggak >= X` + checkbox KOL **L / DPK / KL / D / M**. Default: **X=1**, KOL **DPK · KL · D · M** (tanpa L). CIF masuk pool jika **≥1 norek** lolos filter. Core **push** ke Edge — §4.3                                                                                                      |
@@ -58,7 +60,7 @@
 | 63  | DC — Pantau (ex-bell)             | Edge: icon **Pantau** (`AlertOutlined`, tanpa badge). Radio **Cek NPL** \| **Cek Setoran** (satu aktif; default **Cek NPL** jika keduanya ON). Setting di Master Lainnya. Kedua OFF → Pantau **hilang**. List bersama semua Collector; **snapshot push**; grain **per norek** — §4.8 |
 | 64  | DC — Gmap di Edge                 | Setelah CIF dipilih: tombol **Gmap** (+ icon pin jika ada). Dropdown titik Denah **aktif** yang punya **lat/lng** (DOMISILI · TEMPAT TINGGAL · TEMPAT KERJA · tambahan). Foto opsional (push ≤25 KB). Tap **label** → pin Google Maps; tap **gambar** → popup ~80% layar (tanpa zoom). Tanpa lat/lng → abaikan baris. Tanpa PNG Static / tanpa Google API di Edge — §4.5 G |
 | 65  | DC — Angsuran di Edge             | Setelah CIF dipilih: tombol **Angsuran**. Satu layar scroll: header Nama · No HP · Alamat (DOMISILI, fallback KTP) → per **norek lolos filter pool** section + tabel kolom sama tab **JTO** Laporan Angsuran Core. Data **snapshot push** Core→Edge. Read-only; tanpa export Edge MVP — §4.7 |
-| 66  | Master Lainnya                    | Child **Master → Master Lainnya**; MVP **tab 1 = Collector** (pool + Cek Setoran + Cek NPL). Semua setting Collector **di sini** (bukan di Master Pengajuan Kr) — §4.3 / §4.8 |
+| 66  | Master Lainnya                    | Child **Master → Master Lainnya**; tab **Collector** (pool + Cek Setoran + Cek NPL) + tab **Otorisasi Email**. Setting Collector **di sini** (bukan Master Pengajuan Kr) — §4.3 / §4.8 / §5 |
 | 33  | Edge — login                      | **Sekali per HP/browser**; cache kredensial/sesi login **permanen** sampai logout / clear data / kill-switch                                                                                                                                                                                                                                                             |
 | 34  | Edge — gate fitur                 | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock menu yang **di-grant** di Core (`EDGE_`*); tanpa grant = tab tidak muncul                                                                                                                                                                                                         |
 | 35  | Edge — wajah                      | Embedding & verify di **VPS Edge**; stack MVP **face-api.js** (threshold longgar); enroll jika belum; **re-enroll hanya reset SA di Core**                                                                                                                                                                                                                               |
@@ -159,7 +161,7 @@ Fondasi semua modul lapangan (Absensi, BAP, …). **Sesi Core ≠ sesi Edge** (k
 | User nonaktif di Core  | Setara cabut akses Edge → push segera                                                                                                                                                                                                              |
 | Password               | Sama dengan Core; Edge menyimpan **hash yang sama** (encoder kompatibel, arah: BCrypt seperti Core)                                                                                                                                                |
 | Edge create user?      | **Tidak** — hanya upsert dari push Core                                                                                                                                                                                                            |
-| **Menu Edge per user** | Diatur di **Core → Pengaturan user** (boleh panel/section “Menu Edge” di samping menu Core). Contoh kode arah: `EDGE_ABSENSI`, `EDGE_BAP`, `EDGE_COLLECTOR`, … — **default OFF** kecuali di-grant. Tanpa grant → tab tidak tampil / API Edge tolak |
+| **Menu per user** | Pengaturan user pakai **2 tab**: **Menu Core** (semua menu Core) · **Menu Edge** (`EDGE_ABSENSI` · `EDGE_BAP` · `EDGE_COLLECTOR` · `EDGE_OTORISASI` · …) — **default OFF** kecuali di-grant. Tanpa grant → tab tidak tampil / API Edge tolak |
 
 
 ### B. Push User Core → Edge
@@ -188,7 +190,8 @@ Edge: **upsert** by `core_user_id`. Jika `edge_access=false` atau nonaktif → j
 | Create user baru (Akses Edge ON) | Cukup tertangkap jadwal **atau** ikut push segera (implementasi: boleh segera agar tidak menunggu interval)                              |
 
 
-Antrian: masuk **worker serial** global yang sama (§0 no.20) bersama pull BAP / import absensi / job sync lain.
+Antrian job sync modul lapangan (BAP, Absensi, Denah, Collector, Push User, …): **satu worker serial** (§0 no.20).  
+**Pengecualian:** sinkron **Otorisasi Web** memakai **queue async terpisah** — tidak saling blokir dengan antrian sync di atas (§5).
 
 #### Job terkait di Jadwal Otomatisasi (arah daftar)
 
@@ -1167,8 +1170,8 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 | Lokasi | Child di bawah **Master** |
 | Kode arah | `MASTER_LAINNYA` (nama pasti saat implementasi) |
 | Pola UI | **Tabs** (ala Master Pembukuan) |
-| MVP | **Tab 1 = Collector** — pool + Cek Setoran + Cek NPL |
-| Tab lain | Menyusul kebutuhan non-Collector |
+| MVP | **Tab Collector** — pool + Cek Setoran + Cek NPL; **tab Otorisasi Email** — toggle email otor (§5) |
+| Tab lain | Menyusul |
 
 
 #### Tab Collector — tiga blok setting (terpisah)
@@ -1190,17 +1193,19 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 
 Yang tidak lolos filter **pool** **tidak** muncul di cari Collector (meski punya titik Denah). Filter Setoran/NPL **hanya** memengaruhi list **Pantau**, bukan pool cari.
 
-### 4.4 Menu Edge dari Core
+### 4.4 Menu Core / Menu Edge dari Pengaturan user
 
 
 | Item             | Keputusan                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
-| Tempat atur      | **Pengaturan user** — section **Menu Edge**                                                                  |
-| Kode arah        | `EDGE_ABSENSI` · `EDGE_BAP` · `EDGE_COLLECTOR`                                                               |
-| Default          | **OFF** (grant eksplisit)                                                                                    |
-| Syarat Collector | `Akses Edge ON` + `EDGE_COLLECTOR` + face unlock sesi OK                                                     |
+| Tempat atur      | **Pengaturan user** — **2 tab**: **Menu Core** \| **Menu Edge**                                              |
+| Menu Core        | Semua hak menu aplikasi Core (pola existing)                                                                 |
+| Kode Menu Edge   | `EDGE_ABSENSI` · `EDGE_BAP` · `EDGE_COLLECTOR` · `EDGE_OTORISASI` (+ modul Edge lain nanti)                 |
+| Default Edge     | **OFF** (grant eksplisit)                                                                                    |
+| Syarat Collector | `Akses Edge ON` + `EDGE_COLLECTOR` + face unlock sesi OK; data pool/Pantau **bersama** (tanpa assign petugas) |
+| Syarat Otorisasi Edge | `Akses Edge ON` + `EDGE_OTORISASI` + face unlock; tanpa grant → tab ada/tidak menurut grant; email Edge auto off — §5 |
 | Push             | Ikut **Push User** (`edge_menu_codes`); ubah grant → segera                                                  |
-| Catatan          | Detail UX assign tab (BAP / Collector / …) dibahas setelah paket Slice 1; aturan di atas sudah arah terkunci |
+| Catatan          | **Tidak** ada finalisasi UX “assign Collector per user” — satu pool sharing untuk semua ber-menu Collector   |
 
 
 ### 4.5 Slice 1 — feedback per CIF (terkunci)
@@ -1503,29 +1508,157 @@ Pola Excel mengikuti laporan Core lain (header/filter-aware).
 
 ### 4.9 Open / blocker sisa (pasca Slice 1–3)
 
-1. ~~Angsuran Edge~~ — **terkunci v0.13** §4.7.
-2. ~~Bell / Pantau ambang & audience~~ — **terkunci v0.14** §4.8 (+ Master Lainnya §4.3).
-3. ~~Gmap~~ — **terkunci v0.12** §4.5 G.
-4. Field filter exact Laporan Collector (selain “ada filter”) saat implementasi.
-5. Finalisasi UX assign Menu Edge (tab BAP / Collector / Pantau / …) — aturan grant sudah §4.4.
-6. Kode menu pasti `MASTER_LAINNYA` + path UI saat implementasi.
+1. ~~Angsuran / Pantau / Gmap~~ — terkunci §4.5 G / §4.7 / §4.8.
+2. Field filter exact Laporan Collector (saat implementasi).
+3. Kode menu pasti `MASTER_LAINNYA` + path UI saat implementasi.
+4. ~~UX assign Menu Collector per petugas~~ — **dibuang**; pool bersama (§4.3 / §4.4).
 
 ---
 
-## 5. Otorisasi Web
+## 5. Otorisasi Web (terkunci)
 
-*(Detail menyusul — bedakan dari otorisasi Core di meja; ini jalur remote lewat Edge.)*
+> Jalur remote lewat **Edge** untuk memutus otorisasi yang sama dengan Core. **Bukan** mengganti otorisasi meja Core — menambah saluran: tukang otor boleh putus di **Core atau Edge**. History penuh **hanya di Core**.
+
+### 5.1 Tujuan & zona
+
+
+| Aktor | Zona | Peran |
+| ----- | ---- | ----- |
+| Pengaju | Core | Minta otor + pilih tukang otor (aturan HAK/limit **sama** Core existing) |
+| Tukang otor | Core **atau** Edge | Setuju / Tolak / Revisi (+ password + keterangan) — form sama Core |
+| Pengaju | Core saja | **Cabut Permintaan** (tidak di Edge) |
+| Sistem | Core | Push/pull sync otor, SMTP email, race Core-wins |
+
+
+Jenis otor MVP Edge: **semua** jenis aktif Core (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`, `OTOR_PELUNASAN_DIPERCEPAT`, … yang ada di Core).
+
+### 5.2 Menu Edge & gate wajah
+
+
+| Item | Keputusan |
+| ---- | --------- |
+| Kode menu | `EDGE_OTORISASI` di tab **Menu Edge** Pengaturan user |
+| Tab UI | **Otorisasi** — **selalu** tampil jika di-grant; **kosong** jika tidak ada antrian |
+| Isi Edge | Hanya **pending** milik user sebagai assignee — **bukan** inbox/outbox history |
+| Syarat putus | Sesi login Edge OK **dan** **verifikasi wajah** sesi hari itu OK (gate §0.2) — **tidak** boleh loncat langsung ke form otor tanpa wajah |
+| Tanpa `EDGE_OTORISASI` | Tab tidak dipakai; jalur Edge untuk user itu **nonaktif**; email Edge terkait **auto off** |
+
+
+### 5.3 Alur end-to-end
+
+```text
+[Core] Pengaju minta otor → pilih tukang otor (HAK/limit sama Core)
+        │
+        ├─ Push pending → Edge (jika jalur Edge aktif untuk assignee)
+        ├─ Email tukang otor (SMTP Core; toggle Otorisasi Email)
+        │     deep link = URL Edge → **gate verifikasi wajah**
+        │     (bukan langsung form otor; login cache permanen → wajib wajah dulu)
+        │     setelah wajah OK → buka tab Otorisasi (+ popup putusan)
+        │
+        ▼
+Tukang otor putus di Core ATAU Edge (satu kali sukses)
+        │
+        ├─ Core dulu  → terapkan putusan → push hapus pending Edge
+        │                → push konfirmasi sinkron Edge → email status
+        ├─ Edge dulu  → catat putusan di Edge → Core cek (~10 dtk)
+        │                → terapkan di Core + catatan “via Edge”
+        │                → push konfirmasi Sukses/Gagal ke Edge (loading di Edge)
+        │                → email status
+        └─ Race: Core sudah final saat hasil Edge datang → utamakan Core;
+                  Edge disregard → push “Otorisasi Gagal” (+ email: sudah di Core)
+```
+
+### 5.4 UI Edge — antrian & putusan
+
+
+| Item | Keputusan |
+| ---- | --------- |
+| List | Pending assignee (setara roh **Otorisasi Pending** Core, tanpa history) |
+| Masuk tab + ada antrian | **Popup putusan satu per satu**; boleh **(X)** tunda → tetap di list, bisa buka yang lain |
+| Tombol putusan | Sama Core: **Setuju** · **Tolak** · **Revisi** |
+| Password | Wajib (password login Edge = hash sama Core) |
+| Keterangan | Opsional Setuju; **wajib** Tolak & Revisi |
+| Setelah tekan putusan | **Loading bar** di Edge sampai Core selesai cek (~10 dtk + travel) + push konfirmasi |
+| Cabut | **Tidak** di Edge — hanya pengaju di Core |
+
+
+### 5.5 Sinkronisasi & queue (penting)
+
+| Item | Keputusan |
+| ---- | --------- |
+| Queue | **Async terpisah** dari worker serial Jadwal Otomatisasi (BAP/Absensi/Collector/…) — **tidak** saling blokir |
+| Bukan Jadwal Otomatisasi | **Tidak** ada job “Tarik sekarang otor” di Jadwal Otomatisasi |
+| Kapan loop ~10 dtk | Hanya jika ada request otor **pending belum final/cancel** **dan** konfigurasi/jalur mengharuskan push ke Edge (assignee punya Edge otor + toggle relevan) |
+| Loop mati | Saat otor **final** (Setuju/Tolak/Revisi) atau **Cabut** di Core |
+
+#### Step tiap request
+
+1. **(a)** Sinkronkan otor Core → Edge (push pending).  
+2. **(b)** Pastikan request ada di Edge.  
+3. **(c)** Selama belum final: Core **cek tiap ~10 detik** (status / putusan Edge).  
+4. **(d)** Setelah final → **sinkronisasi akhir** 1× (Edge & Core selaras).
+
+#### Putusan di Core (meski sudah push Edge)
+
+1. Push #1 ke Edge → **hapus** pending di Edge.  
+2. Push #2 ke Edge → **konfirmasi sinkron**.  
+3. Gagal koneksi → **retry sampai sukses**.  
+4. Jika sampai EOD / hari berikutnya masih gagal → pada **request otor berikutnya** ke Edge: **reconcile dulu** sisa nyangkut, **baru** push request baru.
+
+#### Putusan di Edge
+
+- Core (via cek 10 dtk) ambil keputusan → terapkan + meta **via Edge** (perlu delta kecil di model/UI otor Core).  
+- Core tidak bisa putus lagi untuk request itu.  
+- Push konfirmasi ke Edge; UI Edge lepas loading.
+
+#### Race Core vs Edge
+
+- Setelah pull/cek Edge = OK, jika Core **sudah** final → **utamakan Core**; hasil Edge diabaikan; push gagal ke Edge + email jelaskan sudah di Core.
+
+### 5.6 Email (SMTP) & Otorisasi Email
+
+
+| Item | Keputusan |
+| ---- | --------- |
+| Pengirim | **Core** (SMTP) |
+| Penerima | **Tukang otor saja** (email dari **profil user**) |
+| Deep link | Base **URL Edge** (Pengaturan sync yang sama dipakai pull) → masuk alur **verifikasi wajah / gate** dulu, lalu tab **Otorisasi** (bukan deep-link form otor mentah) |
+| SMTP teknis | **Pengaturan → SMTP** (host/port/kredensial — implementasi) |
+| Bisnis on/off | **Master → Master Lainnya → Otorisasi Email** |
+
+
+#### Toggle Otorisasi Email
+
+
+| Toggle | Efek |
+| ------ | ---- |
+| **Master ON/OFF** | Off → **semua** email otor mati (4 child ikut off) |
+| Request otorisasi **Core** | Email saat minta otor (jalur meja/Core) |
+| Request otorisasi **Edge** | Email saat pending di-push ke Edge |
+| Status otorisasi **Core** | Email hasil putusan di Core |
+| Status otorisasi **Edge** | Email hasil / konfirmasi jalur Edge |
+
+Tanpa grant **Menu Edge** / `EDGE_OTORISASI` pada assignee → request & status **Edge** **auto off** (tidak kirim email Edge).
+
+Isi email status: hasil + jam Core + ringkas request; jika gagal karena race Core: jelaskan otor sudah di Core.
+
+### 5.7 Open Otorisasi Web (implementasi / non-blocker)
+
+1. Nama field meta “via Edge” di entity/UI otor Core.  
+2. Path deep-link gate wajah + query return ke Otorisasi (konvensi URL).  
+3. Detail template HTML email.  
+4. Kode menu `EDGE_OTORISASI` + tab Otorisasi Email di Master Lainnya (SQL/seed).
 
 ---
 
 ## 99. Catatan open / belum dikunci
 
-- Kode menu **Master Pengajuan Kr** + **Master Lainnya** + **Pengaturan Model AI** + **Akses Edge** + **Menu Edge** (`EDGE_`*) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + **Laporan Collector** + SA reset wajah (implementasi).
-- Interval default job **Push User** / **Push Denah Lokasi** / **Push Pool Collector** / **Push Snapshot Angsuran Collector** / **Push Snapshot Pantau Collector** / **Tarik Feedback Collector** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
-- Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
-- Domain Cloudflare untuk Edge.
-- Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9**. Open Absensi: **§2.13**. Open Denah: **§3.10**. Open Collector sisa tipis: **§4.9**. **§5 Otorisasi Web** belum didraft.
+- Kode menu **Master Pengajuan Kr** + **Master Lainnya** + **Otorisasi Email** + **Pengaturan Model AI** + **Akses Edge** + tab **Menu Core \| Menu Edge** (`EDGE_*` termasuk `EDGE_OTORISASI`) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + **Laporan Collector** + **SMTP** + SA reset wajah (implementasi).
+- Interval default job sync non-otor (usul 5 menit); loop otor ~10 dtk hanya saat pending (§5) — **bukan** di Jadwal Otomatisasi.
+- **Testing tanpa Cloudflare** dulu (URL Edge langsung) → lalu Cloudflare → implementasi runtime.
+- Vendor VPS + ukuran mesin Edge; domain Cloudflare.
+- SPA Edge: deploy terpisah (boleh monorepo kode) — belum dikunci keras.
+- Open tipis: §1.9 · §2.13 · §3.10 · §4.9 · §5.7.
 
 ---
 
@@ -1549,5 +1682,6 @@ Pola Excel mengikuti laporan Core lain (header/filter-aware).
 | 0.12     | 2026-11-17 | Kunci **§4.5 G Gmap** di detail Collector: tombol **Gmap**; list titik Denah aktif ber-lat/lng (+ foto opsional ≤25 KB dari push); tap label → pin Maps; tap gambar → popup ~80%; tanpa PNG Static / API Google di Edge; empty = disabled + pesan ID; tutup open Maps timing |
 | 0.13     | 2026-11-17 | Kunci **§4.7 Angsuran** Edge: tombol **Angsuran**; header Nama/HP/Alamat (DOMISILI→KTP); scroll section per **norek pool**; tabel kolom **JTO** Core; **snapshot push**; read-only; job Push Snapshot Angsuran; tutup open snapshot/unit |
 | 0.14     | 2026-11-17 | Kunci **§4.8 Pantau** + pindah setting Collector ke **Master → Master Lainnya → tab Collector** (pool / Cek Setoran / Cek NPL terpisah); Edge **Pantau** `AlertOutlined` tanpa badge; radio Cek NPL\|Cek Setoran; default radio NPL; kedua OFF → hilang; snapshot push; Slice 3 Collector selesai |
+| 0.15     | 2026-11-17 | Kunci **§5 Otorisasi Web**: dual Core/Edge; queue otor async terpisah; poll ~10 dtk saat pending; race Core-wins; email SMTP + **Otorisasi Email** Master Lainnya; deep link → **gate wajah** dulu; Menu user **Menu Core\|Menu Edge** + `EDGE_OTORISASI`; Cabut hanya pengaju Core; buang UX assign Collector |
 
 
