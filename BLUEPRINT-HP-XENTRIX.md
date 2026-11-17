@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.10** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 16 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + **Debt Collector MVP (pool + feedback + norek + angsuran + bell — draft slice-by-slice)**  
+> **Status:** Draft **v0.11** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 17 November 2026  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + **Debt Collector MVP (Slice 1 feedback per CIF + Laporan Collector terkunci; angsuran + bell draft)**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -49,11 +49,12 @@
 | 31a | User Edge — menu per modul | Hak menu Edge (**Absensi**, **BAP**, **Collector**, …) diatur di **Core → Pengaturan user** (sama pola menu Core). Login Edge saja **tidak** membuka semua tab; hanya menu yang di-grant. Push bersama user |
 | 32 | User Edge — push kapan | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, **ubah menu Edge**, user nonaktif/aktif |
 | 57 | DC — assignment | **Tidak ada** assign per petugas. Pool bersama: siapa pun ber-menu **Collector** di Edge melihat **semua yang lolos filter Master Collector** (yang di-push) |
-| 58 | DC — sumber pool | Filter di **Master → Pengajuan Kr → tab Collector**: `hari tunggak tampil di Aplikasi Web >= X` + checkbox KOL **L / DPK / KL / D / M**. Core hitung & **push** daftar eligible (+ titik Denah aktif) ke Edge |
-| 59 | DC — MVP scope | Semua ada di MVP, dikunci **slice-by-slice**: (1) cari/pilih **norek** + feedback kunjungan/telp + **riwayat feedback** · (2) **Laporan angsuran** per norek · (3) **Bell** setoran masuk + mendekati NPL |
-| 60 | DC — unit kerja | **Per norek/kontrak** (1 CIF boleh banyak norek). UI cari: nama / norek → pilih satu norek → aksi (feedback / laporan angsuran) |
-| 61 | DC — feedback | Jenis arah: **Kunjungan** / **Telepon** (+ **SP** masih open). Online-only; tidak edit setelah kirim; Core pull; riwayat sebelumnya **wajib tampil** di Edge agar konteks sambung |
-| 62 | DC — bell (arah) | Notifikasi Edge: **status setoran masuk** + debitur/kontrak **mendekati NPL** (dalam Y hari). Detail ambang & audience = open §4.7 |
+| 58 | DC — sumber pool | Filter di **Master → Pengajuan Kr → tab Collector**: `hari tunggak >= X` + checkbox KOL **L / DPK / KL / D / M**. Default install: **X=1**, KOL **DPK · KL · D · M** (tanpa L). CIF masuk pool jika **≥1 norek** lolos filter. Core **push** daftar eligible ke Edge |
+| 59 | DC — MVP scope | Semua ada di MVP, dikunci **slice-by-slice**: (1) **feedback per CIF** + foto opsional + Laporan Collector Core · (2) **Laporan angsuran** · (3) **Bell** setoran / NPL |
+| 60 | DC — unit kerja | **Per CIF / nasabah** (bukan per norek). Label pilih: `Nama - NOREK1 NOREK2…` = semua norek **aktif** (belum lunas / belum tutup). Cari by nama / potongan norek |
+| 61 | DC — feedback | Jenis: **Telepon · Kunjungan · SP** (SP = flag/hitung saja, tanpa nomor surat). Keterangan **wajib** max **500**; tanggal = **auto submit** (jam Edge); **tanpa** janji bayar. Foto **opsional 1× ≤100 KB** (satu paket dengan feedback). Online-only; tidak edit setelah kirim; Core pull. Edge setelah pull: hapus synced, **retain latest** saja (+ fotonya jika ada) |
+| 62 | DC — Laporan Collector | **Pelaporan → Laporan Collector**: list 1 row/CIF (≥1 feedback); kolom count Telepon/Kunjungan/SP; filter; double-click → semua feedback CIF **sort descending**. Excel list (ikut filter); PDF list = semua feedback row-per-row (ikut filter); PDF detail = semua feedback CIF itu. Immutable setelah pull |
+| 63 | DC — bell (arah) | Notifikasi Edge: **status setoran masuk** + debitur/kontrak **mendekati NPL** (dalam Y hari). Detail ambang & audience = open §4.8 |
 | 33 | Edge — login | **Sekali per HP/browser**; cache kredensial/sesi login **permanen** sampai logout / clear data / kill-switch |
 | 34 | Edge — gate fitur | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock menu yang **di-grant** di Core (`EDGE_*`); tanpa grant = tab tidak muncul |
 | 35 | Edge — wajah | Embedding & verify di **VPS Edge**; stack MVP **face-api.js** (threshold longgar); enroll jika belum; **re-enroll hanya reset SA di Core** |
@@ -470,7 +471,7 @@ Masih open:
 | Lokasi | Child di bawah **Master** (bukan di bawah Pengajuan Kredit) |
 | Pola UI | **Tabs** seperti Master Pembukuan; **tab 1 = Laporan BAP**; **tab Collector** = filter pool Edge (§4) |
 | Isi tab Laporan BAP | CRUD **grup mapping cetak** (multi-cabang siap) |
-| Isi tab Collector | Ambang **hari tunggak** + checkbox KOL yang tampil di Aplikasi Web Edge — detail **§4.2** |
+| Isi tab Collector | Ambang **hari tunggak** + checkbox KOL yang tampil di Aplikasi Web Edge — detail **§4.3** |
 
 ##### Grup mapping (MECE)
 
@@ -1028,39 +1029,41 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 
 ---
 
-## 4. Debt Collector *(MVP — draft slice-by-slice)*
+## 4. Debt Collector *(MVP — Slice 1 terkunci; 2–3 draft)*
 
-> **Status bagian:** Fondasi pool + menu Edge **terarah**; **scope MVP penuh** sudah disepakati arahnya; detail per slice dikunci bertahap.  
-> **Urutan draft (arah):** (1) cari/pilih norek + feedback + riwayat → (2) laporan angsuran → (3) bell.  
-> **Bekal terkunci:** user + face gate + Menu Edge (§0.2), titik Denah aktif di Edge (§3).
+> **Status bagian:** **Slice 1** (feedback per CIF + pull + Laporan Collector) **terkunci**. Slice 2–3 masih arah.  
+> **Urutan draft:** (1) feedback + Laporan Collector → (2) laporan angsuran → (3) bell.  
+> **Bekal terkunci:** user + face gate + Menu Edge (§0.2), titik Denah aktif di Edge (§3).  
+> **Ditunda diskusi detail:** grant tab menu Edge per user (pola sudah §0.2 / §4.4) — finalisasi UX assign setelah Slice 1 selesai dibahas.
 
 ### 4.1 Tujuan & zona
 
-**Collector (Edge)** = modul lapangan untuk pool kredit eligible (filter Core), **pilih norek**, catat **feedback** (kunjungan/telepon) dengan **riwayat sebelumnya terlihat**, buka **laporan angsuran**, dan terima **bell** (setoran / mendekati NPL). Hasil feedback di-**pull** ke Core.
+**Collector (Edge)** = modul lapangan untuk pool debitur eligible (filter Core), **pilih CIF**, catat **feedback** (**Telepon / Kunjungan / SP**) dengan **latest** sebagai konteks di Edge, buka **laporan angsuran** (slice 2), dan terima **bell** (slice 3). Hasil feedback di-**pull** ke Core → **Pelaporan → Laporan Collector**.
 
 | Aktor | Zona | Peran |
 |-------|------|--------|
-| Petugas ber-menu `EDGE_COLLECTOR` | Edge | Face unlock → Collector → cari/pilih norek → feedback / angsuran / bell |
-| Operator / SA | Core | Grant Menu Edge; filter Master Collector; jadwal push pool + tarik feedback; (nanti) baca riwayat |
+| Petugas ber-menu `EDGE_COLLECTOR` | Edge | Face unlock → Collector → cari/pilih CIF → feedback / angsuran / bell |
+| Operator / SA | Core | Grant Menu Edge; filter Master Collector; jadwal push pool + tarik feedback; baca **Laporan Collector** |
 | Tanpa grant Collector | Edge | Tab Collector **tidak** muncul |
 
 ### 4.2 Scope MVP (semua ada; dikunci bertahap)
 
-| # | Slice | Isi MVP |
-|---|--------|---------|
-| 1 | **Norek + feedback + riwayat** | Pool push → input cari (`Nama` / norek; 1 CIF banyak norek) → pilih **satu norek** → form feedback (kunjungan/telp) → kirim → Core pull; **riwayat feedback** norek/CIF itu tampil agar petugas bisa sambung |
-| 2 | **Laporan angsuran** | Setelah norek terpilih → buka isi **Laporan Angsuran** (kurang-lebih setara pantauan Core; field exact menyusul) |
-| 3 | **Bell** | Notif **setoran masuk** + kontrak **mendekati NPL** (dalam Y hari) |
+| # | Slice | Status | Isi MVP |
+|---|--------|--------|---------|
+| 1 | **Feedback + Laporan Collector** | **Terkunci** | Pool push → cari/pilih **CIF** → latest + form feedback → kirim → Core pull → Laporan Collector (list/detail/export) |
+| 2 | **Laporan angsuran** | Draft | Setelah CIF terpilih → buka pantauan angsuran (field exact menyusul) |
+| 3 | **Bell** | Draft | Notif **setoran masuk** + kontrak **mendekati NPL** (dalam Y hari) |
 
-Foto kunjungan, Maps/Denah di detail, role AO view-only = boleh menyusul setelah 1–3 jika masih MVP atau post-MVP — lihat §4.6.
+Maps/Denah di detail Collector = menyusul / open §4.8.
 
-### 4.3 Tidak ada assignment — pool bersama
+### 4.3 Tidak ada assignment — pool bersama + Master filter
 
 | Item | Keputusan |
 |------|-----------|
 | Assign per petugas | **Tidak ada** |
-| Siapa melihat | Semua user Edge ber-menu **Collector** melihat **pool yang sama** (semua yang di-push / lolos filter) |
-| Filter pool | Hanya **Core → Master → Pengajuan Kr → tab Collector** |
+| Siapa melihat | Semua user Edge ber-menu **Collector** melihat **pool yang sama** |
+| Filter pool | Hanya **Core → Master → Pengajuan Kr → tab Collector** (wajib ada agar user Core atur debitur mana yang tampil di Edge) |
+| Unit pool | **Per CIF**: CIF masuk jika **≥1 norek** lolos filter hari tunggak + KOL |
 
 #### Tab Master Collector (setting pool)
 
@@ -1070,6 +1073,7 @@ Foto kunjungan, Maps/Denah di detail, role AO view-only = boleh menyusul setelah
 | **Kol yang tampil di Aplikasi Web** | Checkbox multi: **L · DPK · KL · D · M** |
 | Mapping KOL | **L**=1 · **DPK**=2 · **KL**=3 · **D**=4 · **M**=5 (engine Core) |
 | Minimal checkbox | ≥ 1 KOL (tolak simpan jika kosong) |
+| **Default install** | **X = 1**; KOL **DPK · KL · D · M** tercentang (**L** tidak) |
 | Efek simpan | Job **Push Pool Collector** (jadwal + segera saat ubah) → upsert/reconcile Edge |
 
 Yang tidak lolos filter **tidak** muncul di Edge (meski punya titik Denah).
@@ -1083,73 +1087,138 @@ Yang tidak lolos filter **tidak** muncul di Edge (meski punya titik Denah).
 | Default | **OFF** (grant eksplisit) |
 | Syarat Collector | `Akses Edge ON` + `EDGE_COLLECTOR` + face unlock sesi OK |
 | Push | Ikut **Push User** (`edge_menu_codes`); ubah grant → segera |
+| Catatan | Detail UX assign tab (BAP / Collector / …) dibahas setelah paket Slice 1; aturan di atas sudah arah terkunci |
 
-### 4.5 Slice 1 — cari norek, feedback, riwayat (arah terkunci)
+### 4.5 Slice 1 — feedback per CIF (terkunci)
 
-#### A. Cari & pilih norek
+#### A. Cari & pilih debitur (CIF)
 
 | Item | Keputusan |
 |------|-----------|
-| Unit aksi | **Per norek/kontrak** (bukan hanya CIF) |
-| Multi-norek | Satu CIF (mis. Alfredo) boleh banyak norek → UI tampilkan opsi per norek |
-| Input cari | Kotak pencarian: ketik nama dan/atau norek; contoh tampilan opsi: `Alfredo - 1231312` |
-| Setelah pilih | Petugas bisa **feedback** dan/atau buka **laporan angsuran** (slice 2) pada norek itu |
+| Unit aksi | **Per CIF / nasabah** (bukan per norek) |
+| Multi-norek | Banyak norek digabung jadi **satu** debitur di UI & Laporan |
+| Input cari | Kotak: ketik **nama** dan/atau potongan **norek** (collector tidak hafal CIF) |
+| Tampilan opsi | `Nama - NOREK1 NOREK2 NOREK3…` |
+| Norek di label | Hanya norek **aktif** = kredit **belum lunas / belum tutup** (bukan hanya yang lolos filter pool) |
+| Setelah pilih | Bisa isi **feedback**; nanti juga pintu **laporan angsuran** (slice 2) |
 
 #### B. Prinsip feedback (selaras BAP)
 
 | Item | Keputusan |
 |------|-----------|
 | Zona isi | Hanya **Edge** |
-| Channel | **Kunjungan** dan **Telepon** (wajib ada di MVP); **SP** = open apakah ikut |
+| Channel / jenis | **Telepon · Kunjungan · SP** (wajib pilih satu) |
+| SP | Hanya **flag** untuk menghitung jumlah SP ke debitur; **tanpa** nomor SP / alur surat |
 | Online | **Online-only**; tidak ada DRAFT |
-| Edit setelah kirim | **Tidak** — koreksi = feedback **baru** |
-| Riwayat | **Wajib** tampil di Edge (feedback sebelumnya untuk norek/CIF terkait) agar DC bisa sambung konteks |
-| Timestamp | Jam **server Edge** |
+| Edit setelah kirim | **Tidak** di Edge maupun Core — koreksi = feedback **baru** |
+| Konteks di Edge | Tampilkan **latest feedback** saja (bukan riwayat penuh); riwayat penuh di Core |
+| Timestamp / tanggal | **Auto** = jam **server Edge** saat submit (tidak ada field tanggal manual) |
+| Janji bayar | **Tidak ada** field terpisah — tulis di keterangan jika perlu |
 | Transfer | Core **pull** (jadwal + Tarik sekarang); worker serial; API key bridge sama |
 
 ```text
 [HP] Face unlock → Collector
-        → Cari / pilih norek dari pool
-        → Lihat riwayat feedback sebelumnya
-        → Isi feedback (Kunjungan | Telepon [± SP]) → Kirim
-        → Edge staging → Core Tarik Feedback Collector
+        → Cari / pilih CIF dari pool (label Nama + norek aktif)
+        → Lihat latest feedback (+ foto latest jika ada)
+        → Isi: Telepon | Kunjungan | SP + keterangan [+ foto opsional]
+        → Kirim → Edge staging
+        → Core Tarik Feedback Collector
+        → Edge: hapus yang sudah di-pull; retain latest (+ fotonya)
 ```
 
-#### C. Payload feedback minimal (field final menyusul)
+#### C. Payload feedback
 
 | Field | Wajib? | Catatan |
 |-------|--------|---------|
-| Ref debitur / CIF | Ya | Dari pool |
-| **`norek` / kontrak** | **Ya** | Unit kerja |
-| Jenis | Ya | Kunjungan / Telepon (+ SP jika dikunci) |
-| Keterangan | Ya | Teks bebas |
-| Janji bayar | Tidak | Tanggal opsional |
-| Foto / GPS / Denah | Belum di slice 1 | §4.6 |
-| Submitter / `submitted_at` | Auto | Sesi Edge + jam server Edge |
+| Ref debitur / **CIF** | Ya | Unit kerja |
+| Jenis | Ya | Telepon / Kunjungan / SP |
+| Keterangan | Ya | Teks bebas, **max 500** karakter |
+| Foto | Tidak | Opsional; **max 1** file; hard max **100 KB** setelah normalize (arah JPEG); satu kesatuan dengan baris feedback |
+| Tanggal kejadian | Auto | = `submitted_at` (jam server Edge) |
+| Submitter | Auto | User sesi Edge |
+| Id Edge idempoten | Auto | Untuk pull aman / anti-duplikat |
 
-#### D. Push pool Core → Edge (minimal slice 1)
+**Foto + latest:** foto adalah bagian paket feedback. Jika latest **tanpa** foto → Edge tidak menampilkan foto. Jika latest **dengan** foto → tampil bersama latest.
+
+#### D. Staging Edge & retain setelah pull
+
+| Kondisi | Perilaku |
+|---------|----------|
+| Baru dikirim | Masuk antrian staging (belum di-pull); bisa >1 baris menunggu jika Core belum tarik |
+| Core pull sukses | Semua baris antrian + file foto terkait masuk Core |
+| Setelah pull | Edge **hapus** feedback (dan foto) yang sudah ter-pull **kecuali latest** per CIF |
+| Latest di Edge | 1 feedback terbaru per CIF (+ fotonya **hanya jika** feedback itu punya foto); read-only konteks |
+| Multi-submit sebelum pull | Semua masuk Core; setelah sync Edge hanya keep yang paling baru |
+
+#### E. Push pool Core → Edge (minimal Slice 1)
 
 | Field | Catatan |
 |-------|---------|
-| Id debitur + CIF + nama | Wajib |
-| Daftar **norek** eligible (+ meta ringkas: hari tunggak, KOL) | Wajib untuk multi-norek |
+| Id debitur + **CIF** + nama | Wajib |
+| Daftar **norek aktif** (belum lunas/tutup) untuk label | Wajib |
+| Meta ringkas norek yang lolos filter (hari tunggak, KOL) | Opsional berguna; tidak pecah unit aksi per norek |
 | Titik Denah | Job Denah terpisah; belum wajib untuk kirim feedback |
 
-Reconcile: keluar filter → hilang dari pool; feedback yang sudah terkirim tetap di riwayat setelah pull.
+Reconcile: keluar filter → hilang dari pool; feedback yang sudah di-pull **tetap** di Core / Laporan Collector.
 
-#### E. Core setelah pull
+#### F. Core setelah pull
 
-- Simpan baris feedback (CIF, **norek**, submitter, jenis, keterangan, janji, waktu Edge, id Edge idempoten).
-- Menu list Core untuk baca feedback = **open** (§4.7).
+- Simpan baris feedback: CIF, submitter, jenis, keterangan, foto (jika ada), waktu Edge, id Edge idempoten.
+- **Immutable**: tidak edit / tidak hapus setelah tersimpan.
 - Tidak auto-ubah KOL / jadwal / teller di slice ini.
+- Baca & export lewat **§4.6 Laporan Collector**.
 
-### 4.6 Slice 2 & 3 — arah (belum detail field)
+### 4.6 Laporan Collector (Core) — terkunci
+
+| Item | Keputusan |
+|------|-----------|
+| Lokasi menu | **Pelaporan → Laporan Collector** |
+| Agregasi list | **1 row per CIF** yang sudah punya **≥1** feedback |
+| CIF di UI | Boleh tampil di Core (operator); Edge tidak menonjolkan CIF di label utama |
+
+#### A. List (record row debitur)
+
+Kolom arah (boleh disesuaikan tipis saat UI):
+
+| Kolom | Catatan |
+|-------|---------|
+| Nama nasabah | |
+| CIF | Tampil di Core |
+| **Telepon (n)** | Count jenis Telepon |
+| **Kunjungan (n)** | Count jenis Kunjungan |
+| **SP (n)** | Count jenis SP |
+| Feedback terakhir | Ringkas jenis / cuplikan |
+| Tgl terakhir | Dari `submitted_at` latest |
+| Submitter terakhir | User Edge yang submit latest |
+
+- Filter di dalam list (periode, nama/CIF, submitter, dll. — detail field menyusul implementasi).
+- **Double-click** row → detail feedback CIF itu.
+
+#### B. Detail (satu CIF)
+
+| Item | Keputusan |
+|------|-----------|
+| Isi | **Semua** feedback CIF itu dalam satu layar (timeline) |
+| Sort | **Descending** — latest paling atas |
+| Foto | Inline per baris feedback jika ada |
+| Submitter / jenis / waktu / keterangan | Tampil per baris |
+
+#### C. Export
+
+| Level | Excel | PDF |
+|-------|-------|-----|
+| **List** | Export **record row list debitur** — **hanya setelah filter** dipakai (ikut hasil filter aktif) | Export **semua feedback** row-per-row untuk CIF yang lolos filter list (bukan hanya ringkas list) |
+| **Detail** | — (tidak wajib MVP) | Export **semua feedback CIF itu saja** (satu orang) |
+
+Pola Excel mengikuti laporan Core lain (header/filter-aware).
+
+### 4.7 Slice 2 & 3 — arah (belum detail field)
 
 #### Slice 2 — Laporan angsuran
 
-- Pintu: norek sudah terpilih → aksi **Laporan Angsuran**.
-- Isi: pantauan status angsuran / kolektibilitas setara kebutuhan DC (mapping kolom ke Laporan Angsuran Core — detail menyusul).
-- Mode data: **open** — snapshot push vs fetch online saat buka (§4.7).
+- Pintu: CIF sudah terpilih → aksi **Laporan Angsuran** (apakah per CIF atau drill norek = open §4.8).
+- Isi: pantauan status angsuran / kolektibilitas setara kebutuhan DC (mapping ke Laporan Angsuran Core — detail menyusul).
+- Mode data: **open** — snapshot push vs fetch online saat buka (§4.8).
 
 #### Slice 3 — Bell
 
@@ -1158,16 +1227,15 @@ Reconcile: keluar filter → hilang dari pool; feedback yang sudah terkirim teta
 | **Setoran masuk** | Status setoran terkait pool/kontrak yang relevan |
 | **Mendekati NPL** | Kontrak yang dalam **Y hari** akan/menuju NPL (definisi NPL & Y = open) |
 
-Audience bell (semua Collector vs subset) = open §4.7.
+Audience bell (semua Collector vs subset) = open §4.8.
 
-### 4.7 Open / blocker sebelum kunci penuh tiap slice
+### 4.8 Open / blocker sisa (bukan Slice 1)
 
-1. Default install: **X** hari tunggak & checkbox KOL (usul: X=1; **DPK KL D M** tanpa L)?  
-2. Jenis feedback: **Kunjungan + Telepon** saja, atau + **SP**?  
-3. Laporan angsuran Edge: **snapshot push** vs **online fetch** saat buka?  
-4. Bell: nilai **Y** hari NPL digeser di mana; notif ke **semua** petugas Collector atau aturan lain?  
-5. Menu Core untuk list feedback hasil pull (induk mana)?  
-6. Foto kunjungan / Maps Denah di detail — masuk MVP setelah slice 1–3 atau post-MVP?
+1. Laporan angsuran Edge: **snapshot push** vs **online fetch** saat buka? Unit pantauan: CIF vs norek?  
+2. Bell: nilai **Y** hari NPL digeser di mana; notif ke **semua** petugas Collector atau aturan lain?  
+3. Maps / Denah di detail Collector — masuk MVP setelah slice 2–3 atau post-MVP?  
+4. Field filter exact Laporan Collector (selain “ada filter”) saat implementasi.  
+5. Finalisasi UX assign Menu Edge (tab BAP / Collector / …) — aturan grant sudah §4.4.
 
 ---
 
@@ -1179,12 +1247,12 @@ Audience bell (semua Collector vs subset) = open §4.7.
 
 ## 99. Catatan open / belum dikunci
 
-- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Menu Edge** (`EDGE_*`) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + SA reset wajah (implementasi).
+- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Menu Edge** (`EDGE_*`) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + **Laporan Collector** + SA reset wajah (implementasi).
 - Interval default job **Push User** / **Push Denah Lokasi** / **Push Pool Collector** / **Tarik Feedback Collector** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
 - Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**. Open Denah: lihat **§3.10**. Open Collector: lihat **§4.7**.
+- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**. Open Denah: lihat **§3.10**. Open Collector sisa (slice 2–3 / Denah / UX menu): lihat **§4.8**.
 
 ---
 
@@ -1203,3 +1271,4 @@ Audience bell (semua Collector vs subset) = open §4.7.
 | 0.9 | 2026-11-16 | Kunci §3 Denah Lokasi: menu Pengajuan Kredit, tabel utilitas + overlay 3 slot Nasabah, alamat tambahan teks bebas, Generate Map (Routes+Static) Origin=Kehadiran, Print PDF vertikal, push Edge tanpa PNG (foto ≤25 KB), delta Nasabah lat/lng+foto ≤250 KB |
 | 0.10-pre | 2026-11-16 | Predraft §4 Collector: no-assignment pool bersama; Menu Edge di Pengaturan user; filter Master tab Collector (hari tgk ≥ X + KOL L/DPK/KL/D/M); slice pilih debitur → feedback Edge → Core pull; open §4.6 |
 | 0.10 | 2026-11-16 | Perluas §4 MVP: unit per-norek + cari multi-norek, feedback kunjungan/telp + riwayat wajib, slice laporan angsuran & bell (setoran/NPL); urutan draft 1→2→3; open §4.7 |
+| 0.11 | 2026-11-17 | Kunci §4 Slice 1: unit per-CIF; jenis Telepon/Kunjungan/SP; keterangan max 500; foto opsional 1×≤100KB; Edge retain latest saja setelah pull; Master default X=1 + DPK/KL/D/M; **Pelaporan → Laporan Collector** (list count + detail desc + Excel/PDF filter-aware); open sisa §4.8 |
