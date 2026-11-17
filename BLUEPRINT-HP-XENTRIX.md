@@ -1,8 +1,8 @@
 # Blueprint MVP — Modul HP Xentrix (MotoKredit)
 
-> **Status:** Draft **v0.11** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.12** — sumber kebenaran modul tambahan HP Xentrix (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 17 November 2026  
-> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + **Debt Collector MVP (Slice 1 feedback per CIF + Laporan Collector terkunci; angsuran + bell draft)**  
+> **Kedalaman:** Blueprint ringkas + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + User Edge / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + **Debt Collector MVP (Slice 1 feedback + Laporan Collector + Gmap di detail CIF terkunci; angsuran + bell draft)**  
 > **Referensi:** Companion dari `BLUEPRINT-SISTEM-KREDIT.md` (sistem induk MotoKredit / **Core**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
 > **Brand UI:** **MotoKredit**  
@@ -13,72 +13,75 @@
 
 ## 0. Keputusan yang sudah dikunci
 
-| No | Topik | Keputusan |
-|----|--------|-----------|
-| 1 | Hubungan ke sistem induk | **Satu ekosistem, dua zona:** **Core** (kantor, offline) + **Edge** (lapangan, online). Bukan “satu DB publik” |
-| 2 | Bahasa dokumen & UI | **Bahasa Indonesia penuh** |
-| 3 | Kedalaman dokumen | **Blueprint ringkas** — detail per modul dibahas satu per satu |
-| 4 | Stack (arah) | Mengikuti induk di masing-masing zona: **Backend** Java + Spring Boot (Maven) · **DB** PostgreSQL · **UI** React + Vite + Ant Design · **Auth** session cookie **per zona** (akun Edge ≠ otomatis = sesi Core) |
-| 5 | Bentuk dokumen | **Satu file blueprint ini** (tersegmentasi) |
-| 6 | Sumber kebenaran modul HP Xentrix | **Dokumen ini (versi header)** · bentrok dengan chat lama = diabaikan |
-| 7 | Topologi deploy | **Core** = PC server kantor (**tidak** diekspos ke internet publik). **Edge** = **VPS terpisah** (budget; beban ringan, concurrent ≈ **≤ 5** user). **Cloudflare** = pintu depan Edge (DNS / HTTPS / WAF / rate limit) — **bukan** cPanel shared hosting |
-| 8 | Hosting Edge | **VPS** (Docker atau proses app langsung). Stack Spring/React/Postgres **tidak** mengandalkan cPanel |
-| 9 | Sync Core ↔ Edge | Data lapangan (mis. BAP + foto) masuk **Edge dulu**, lalu **Core pull** terjadwal / manual. Core **tidak** membuka port publik ke internet |
-| 10 | Keamanan zona | Edge hanya menyimpan **data staging / field** yang diperlukan. Core tetap sumber kebenaran kredit, teller, GL, nasabah penuh |
-| 11 | Urutan draft modul | Domain BAP sudah terkunci. **Implementasi runtime Edge:** User/login/push → Absensi (wajah) → BAP Edge → pull Core → … Denah / DC / Otorisasi Web |
-| 12 | Skala Edge MVP | Optimasi untuk concurrent rendah (≤ 5). Jangan over-engineer cluster / microservices |
-| 13 | BAP — zona isi | Isi & upload hanya di **Edge**; paket **independen** (tidak wajib link kredit/agunan di MVP) |
-| 14 | BAP — submit Edge | **Online-only**; **tidak ada DRAFT**; setelah post **tidak bisa edit** di Edge (koreksi = BAP baru / **nonaktif** di Core) |
-| 15 | BAP — validasi Edge | Hanya **Nama Debitur** wajib; field lain & foto boleh kosong |
-| 16 | BAP — foto Edge | Satu batch multi-upload; hard max **250 KB**/file setelah normalize **JPEG**; jumlah file **tidak dibatasi**; HEIC ditolak atau dikonversi (lihat §1.6) |
-| 17 | BAP — jam Edge | Timestamp = **jam server Edge**; target zona tampilan **WIB**; VPS wajib NTP (lihat §1.3.1) |
-| 18 | BAP — transfer | **Core pull** outbound HTTPS ke Edge (inbound Core tetap tertutup); firewall allowlist domain Edge |
-| 19 | BAP — jadwal pull | Default **setiap 5 menit** + **Tarik sekarang** di **Pengaturan → Jadwal Otomatisasi** (user yang punya menu) |
-| 20 | BAP — antrian sync | **Satu worker serial** — job selesai dulu baru job berikut (BAP + job sync lain nanti) |
-| 21 | BAP — retry | Auto-retry gagal **maks 2×**; lalu tunggu **Tarik sekarang**; tetap `IMPORT_FAILED` sampai sukses |
-| 22 | BAP — gagal file | **Gagal satu = gagal seluruh batch**; retry mengulang **semua** file |
-| 23 | BAP — auth pull MVP | **API key** + URL Edge di Pengaturan Core; mTLS opsional nanti |
-| 24 | BAP — menu Core | **Pengajuan Kredit → BAP** (`PENGAJUAN_BAP`, `/pengajuan/bap`); tab **Laporan BAP** \| **Foto Agunan** (pola Master Pembukuan) |
-| 25 | Foto Agunan — AI | Model di **Pengaturan → Model AI → tab Foto Agunan**; training hanya hari bisnis **CLOSED** (setelah EOD, sebelum SOD) |
-| 26 | Foto Agunan — cek ulang | Jadwal **Cek Ulang Model AI Foto Agunan**: default tiap **10 menit**, jendela **Y = 3 hari kerja**; max **3** upaya lalu **FINAL** |
-| 27 | Laporan BAP — Core | Tab teks saja (§1.5 tanpa Taksasi Bank); create/edit; **tanpa delete** → **nonaktif** (cascade Foto Agunan); PDF + nomor saat cetak pertama — detail **§1.10** |
-| 28 | Master Pengajuan Kr | Child **Master** (tabs ala Master Pembukuan); tab 1 = setting cetak Laporan BAP (grup mapping MECE + kota + Disetujui); **tab Collector** = filter pool debitur Edge (§4) |
-| 29 | User Edge — sumber | User dibuat/dikelola di **Core** (Pengaturan user); Edge **tidak** create user sendiri |
-| 30 | User Edge — kredensial | Username + **password hash sama Core**; Core **push** ke Edge (bukan Edge pull ke Core) |
-| 31 | User Edge — Akses Edge | Toggle per user di Core, **default ON**; OFF = kill-switch (HP hilang / cabut akses) → Edge tolak login |
-| 31a | User Edge — menu per modul | Hak menu Edge (**Absensi**, **BAP**, **Collector**, …) diatur di **Core → Pengaturan user** (sama pola menu Core). Login Edge saja **tidak** membuka semua tab; hanya menu yang di-grant. Push bersama user |
-| 32 | User Edge — push kapan | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, **ubah menu Edge**, user nonaktif/aktif |
-| 57 | DC — assignment | **Tidak ada** assign per petugas. Pool bersama: siapa pun ber-menu **Collector** di Edge melihat **semua yang lolos filter Master Collector** (yang di-push) |
-| 58 | DC — sumber pool | Filter di **Master → Pengajuan Kr → tab Collector**: `hari tunggak >= X` + checkbox KOL **L / DPK / KL / D / M**. Default install: **X=1**, KOL **DPK · KL · D · M** (tanpa L). CIF masuk pool jika **≥1 norek** lolos filter. Core **push** daftar eligible ke Edge |
-| 59 | DC — MVP scope | Semua ada di MVP, dikunci **slice-by-slice**: (1) **feedback per CIF** + foto opsional + Laporan Collector Core · (2) **Laporan angsuran** · (3) **Bell** setoran / NPL |
-| 60 | DC — unit kerja | **Per CIF / nasabah** (bukan per norek). Label pilih: `Nama - NOREK1 NOREK2…` = semua norek **aktif** (belum lunas / belum tutup). Cari by nama / potongan norek |
-| 61 | DC — feedback | Jenis: **Telepon · Kunjungan · SP** (SP = flag/hitung saja, tanpa nomor surat). Keterangan **wajib** max **500**; tanggal = **auto submit** (jam Edge); **tanpa** janji bayar. Foto **opsional 1× ≤100 KB** (satu paket dengan feedback). Online-only; tidak edit setelah kirim; Core pull. Edge setelah pull: hapus synced, **retain latest** saja (+ fotonya jika ada) |
-| 62 | DC — Laporan Collector | **Pelaporan → Laporan Collector**: list 1 row/CIF (≥1 feedback); kolom count Telepon/Kunjungan/SP; filter; double-click → semua feedback CIF **sort descending**. Excel list (ikut filter); PDF list = semua feedback row-per-row (ikut filter); PDF detail = semua feedback CIF itu. Immutable setelah pull |
-| 63 | DC — bell (arah) | Notifikasi Edge: **status setoran masuk** + debitur/kontrak **mendekati NPL** (dalam Y hari). Detail ambang & audience = open §4.8 |
-| 33 | Edge — login | **Sekali per HP/browser**; cache kredensial/sesi login **permanen** sampai logout / clear data / kill-switch |
-| 34 | Edge — gate fitur | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock menu yang **di-grant** di Core (`EDGE_*`); tanpa grant = tab tidak muncul |
-| 35 | Edge — wajah | Embedding & verify di **VPS Edge**; stack MVP **face-api.js** (threshold longgar); enroll jika belum; **re-enroll hanya reset SA di Core** |
-| 36 | Edge — batas hari | Kalender **WIB**; lewat **00:00** = hari baru (absensi & wajib verifikasi wajah ulang jika sesi UI masih terbuka) |
-| 37 | Absensi — gate vs aksi | Verify wajah unlock menu; **Absen masuk/pulang** = aksi terpisah setelah unlock |
-| 38 | Absensi — masuk/pulang | Masuk **sekali**/hari; lalu tombol jadi Pulang; pulang **boleh berkali** (replace jam); wajib punya keduanya untuk “lengkap” |
-| 39 | Absensi — lokasi | Hanya saat masuk/pulang (bukan BAP): GPS dalam **radius** titik kantor dari Core; Leaflet; 1 kantor MVP |
-| 40 | Absensi — syarat record | Face verify sesi OK **dan** lokasi dalam radius → baru catat timestamp (jam server Edge) |
-| 41 | Core — Master Kehadiran | **Master → Master Operasional → Kehadiran**: Jam Kerja default **08:00–17:00** + titik + radius default **100 m**; push ke Edge saat berubah |
-| 42 | Core — kalender dashboard | User hanya lihat **milik sendiri**; tampil `HH:mm - HH:mm`; warna hanya **hari kerja lewat** (skip **hari ini**); libur tanpa warna |
-| 43 | Core — warna kehadiran | Hijau = OK · Merah = bermasalah tanpa appeal · Kuning = bermasalah + ada appeal |
-| 44 | Core — appeal | Hanya double-click sel **merah** milik sendiri; teks saja (tidak ubah jam); notes pribadi tetap terpisah |
-| 45 | Core — Laporan Kehadiran | **Pelaporan → Laporan Kehadiran**; row-by-row; filter default **hari kerja** (+ opsi hari kalender); Excel sesuai filter; kolom keterangan OK / appeal / BERMASALAH |
-| 46 | Nasabah — lat/lng + foto lokasi | Master Nasabah: tiap alamat KTP / domisili / kantor boleh punya **lat,lng** + **foto lokasi**; upload Core hard max **250 KB**/foto. Edit alamat teks/koordinat/foto **hanya di Nasabah** |
-| 47 | Denah — menu Core | **Pengajuan Kredit → Denah Lokasi** (`PENGAJUAN_DENAH`, `/pengajuan/denah`). **Tidak** ada UI Denah di Edge |
-| 48 | Denah — data | Tabel utilitas **terpisah** dari form alamat Nasabah. List nasabah → double-click → detail denah debitur |
-| 49 | Denah — slot tetap | Overlay read-only dari Nasabah: **DOMISILI** · **TEMPAT TINGGAL** (= alamat KTP) · **TEMPAT KERJA** (= `alamatKantor`). Teks/lat/lng/foto tidak diedit di Denah |
-| 50 | Denah — alamat tambahan | Nama **teks bebas**; tambah / edit / **nonaktif** (bukan hapus keras); jumlah tidak dibatasi — untuk DC |
-| 51 | Denah — aktif/nonaktif | Flag aktif hanya di Denah (termasuk 3 slot tetap). Nonaktif → skip PDF & skip push Edge/DC. **Tidak** mengubah master Nasabah |
-| 52 | Denah — Origin A | Titik kantor **Master Operasional → Kehadiran** (lat/lng Leaflet; 1 kantor MVP). Belum diisi → Generate Map ditolak + pesan isi koordinat di situ dulu |
-| 53 | Denah — Google API | Hanya di **Core** (outbound HTTPS): **Routes API** (polyline) + **Maps Static API** (PNG). Bukan Maps JS / Geocoding / Places di browser. Key milik perusahaan di **Pengaturan** |
-| 54 | Denah — Generate Map | Per nasabah; butuh lat/lng titik + Origin A; skip yang sudah punya map; [x] buang map; lat/lng berubah → **auto-clear** map |
-| 55 | Denah — Print PDF | Multipage; 1 halaman/alamat **aktif** yang punya **foto atau map**; vertikal foto atas + map bawah; kop branding jika aktif; judul **DENAH LOKASI DEB A/N …** |
-| 56 | Denah — push Edge | Core → Edge: label + lat/lng + foto lokasi; foto di-compress ≤ **25 KB** saat push; **PNG Google tidak** di-push; nonaktif tidak ikut |
+
+| No  | Topik                             | Keputusan                                                                                                                                                                                                                                                                                                                                                                |
+| --- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Hubungan ke sistem induk          | **Satu ekosistem, dua zona:** **Core** (kantor, offline) + **Edge** (lapangan, online). Bukan “satu DB publik”                                                                                                                                                                                                                                                           |
+| 2   | Bahasa dokumen & UI               | **Bahasa Indonesia penuh**                                                                                                                                                                                                                                                                                                                                               |
+| 3   | Kedalaman dokumen                 | **Blueprint ringkas** — detail per modul dibahas satu per satu                                                                                                                                                                                                                                                                                                           |
+| 4   | Stack (arah)                      | Mengikuti induk di masing-masing zona: **Backend** Java + Spring Boot (Maven) · **DB** PostgreSQL · **UI** React + Vite + Ant Design · **Auth** session cookie **per zona** (akun Edge ≠ otomatis = sesi Core)                                                                                                                                                           |
+| 5   | Bentuk dokumen                    | **Satu file blueprint ini** (tersegmentasi)                                                                                                                                                                                                                                                                                                                              |
+| 6   | Sumber kebenaran modul HP Xentrix | **Dokumen ini (versi header)** · bentrok dengan chat lama = diabaikan                                                                                                                                                                                                                                                                                                    |
+| 7   | Topologi deploy                   | **Core** = PC server kantor (**tidak** diekspos ke internet publik). **Edge** = **VPS terpisah** (budget; beban ringan, concurrent ≈ **≤ 5** user). **Cloudflare** = pintu depan Edge (DNS / HTTPS / WAF / rate limit) — **bukan** cPanel shared hosting                                                                                                                 |
+| 8   | Hosting Edge                      | **VPS** (Docker atau proses app langsung). Stack Spring/React/Postgres **tidak** mengandalkan cPanel                                                                                                                                                                                                                                                                     |
+| 9   | Sync Core ↔ Edge                  | Data lapangan (mis. BAP + foto) masuk **Edge dulu**, lalu **Core pull** terjadwal / manual. Core **tidak** membuka port publik ke internet                                                                                                                                                                                                                               |
+| 10  | Keamanan zona                     | Edge hanya menyimpan **data staging / field** yang diperlukan. Core tetap sumber kebenaran kredit, teller, GL, nasabah penuh                                                                                                                                                                                                                                             |
+| 11  | Urutan draft modul                | Domain BAP sudah terkunci. **Implementasi runtime Edge:** User/login/push → Absensi (wajah) → BAP Edge → pull Core → … Denah / DC / Otorisasi Web                                                                                                                                                                                                                        |
+| 12  | Skala Edge MVP                    | Optimasi untuk concurrent rendah (≤ 5). Jangan over-engineer cluster / microservices                                                                                                                                                                                                                                                                                     |
+| 13  | BAP — zona isi                    | Isi & upload hanya di **Edge**; paket **independen** (tidak wajib link kredit/agunan di MVP)                                                                                                                                                                                                                                                                             |
+| 14  | BAP — submit Edge                 | **Online-only**; **tidak ada DRAFT**; setelah post **tidak bisa edit** di Edge (koreksi = BAP baru / **nonaktif** di Core)                                                                                                                                                                                                                                               |
+| 15  | BAP — validasi Edge               | Hanya **Nama Debitur** wajib; field lain & foto boleh kosong                                                                                                                                                                                                                                                                                                             |
+| 16  | BAP — foto Edge                   | Satu batch multi-upload; hard max **250 KB**/file setelah normalize **JPEG**; jumlah file **tidak dibatasi**; HEIC ditolak atau dikonversi (lihat §1.6)                                                                                                                                                                                                                  |
+| 17  | BAP — jam Edge                    | Timestamp = **jam server Edge**; target zona tampilan **WIB**; VPS wajib NTP (lihat §1.3.1)                                                                                                                                                                                                                                                                              |
+| 18  | BAP — transfer                    | **Core pull** outbound HTTPS ke Edge (inbound Core tetap tertutup); firewall allowlist domain Edge                                                                                                                                                                                                                                                                       |
+| 19  | BAP — jadwal pull                 | Default **setiap 5 menit** + **Tarik sekarang** di **Pengaturan → Jadwal Otomatisasi** (user yang punya menu)                                                                                                                                                                                                                                                            |
+| 20  | BAP — antrian sync                | **Satu worker serial** — job selesai dulu baru job berikut (BAP + job sync lain nanti)                                                                                                                                                                                                                                                                                   |
+| 21  | BAP — retry                       | Auto-retry gagal **maks 2×**; lalu tunggu **Tarik sekarang**; tetap `IMPORT_FAILED` sampai sukses                                                                                                                                                                                                                                                                        |
+| 22  | BAP — gagal file                  | **Gagal satu = gagal seluruh batch**; retry mengulang **semua** file                                                                                                                                                                                                                                                                                                     |
+| 23  | BAP — auth pull MVP               | **API key** + URL Edge di Pengaturan Core; mTLS opsional nanti                                                                                                                                                                                                                                                                                                           |
+| 24  | BAP — menu Core                   | **Pengajuan Kredit → BAP** (`PENGAJUAN_BAP`, `/pengajuan/bap`); tab **Laporan BAP** | **Foto Agunan** (pola Master Pembukuan)                                                                                                                                                                                                                                            |
+| 25  | Foto Agunan — AI                  | Model di **Pengaturan → Model AI → tab Foto Agunan**; training hanya hari bisnis **CLOSED** (setelah EOD, sebelum SOD)                                                                                                                                                                                                                                                   |
+| 26  | Foto Agunan — cek ulang           | Jadwal **Cek Ulang Model AI Foto Agunan**: default tiap **10 menit**, jendela **Y = 3 hari kerja**; max **3** upaya lalu **FINAL**                                                                                                                                                                                                                                       |
+| 27  | Laporan BAP — Core                | Tab teks saja (§1.5 tanpa Taksasi Bank); create/edit; **tanpa delete** → **nonaktif** (cascade Foto Agunan); PDF + nomor saat cetak pertama — detail **§1.10**                                                                                                                                                                                                           |
+| 28  | Master Pengajuan Kr               | Child **Master** (tabs ala Master Pembukuan); tab 1 = setting cetak Laporan BAP (grup mapping MECE + kota + Disetujui); **tab Collector** = filter pool debitur Edge (§4)                                                                                                                                                                                                |
+| 29  | User Edge — sumber                | User dibuat/dikelola di **Core** (Pengaturan user); Edge **tidak** create user sendiri                                                                                                                                                                                                                                                                                   |
+| 30  | User Edge — kredensial            | Username + **password hash sama Core**; Core **push** ke Edge (bukan Edge pull ke Core)                                                                                                                                                                                                                                                                                  |
+| 31  | User Edge — Akses Edge            | Toggle per user di Core, **default ON**; OFF = kill-switch (HP hilang / cabut akses) → Edge tolak login                                                                                                                                                                                                                                                                  |
+| 31a | User Edge — menu per modul        | Hak menu Edge (**Absensi**, **BAP**, **Collector**, …) diatur di **Core → Pengaturan user** (sama pola menu Core). Login Edge saja **tidak** membuka semua tab; hanya menu yang di-grant. Push bersama user                                                                                                                                                              |
+| 32  | User Edge — push kapan            | **Jadwal** + **manual run** di Jadwal Otomatisasi; **segera** saat ganti/reset password, toggle Akses Edge, **ubah menu Edge**, user nonaktif/aktif                                                                                                                                                                                                                      |
+| 57  | DC — assignment                   | **Tidak ada** assign per petugas. Pool bersama: siapa pun ber-menu **Collector** di Edge melihat **semua yang lolos filter Master Collector** (yang di-push)                                                                                                                                                                                                             |
+| 58  | DC — sumber pool                  | Filter di **Master → Pengajuan Kr → tab Collector**: `hari tunggak >= X` + checkbox KOL **L / DPK / KL / D / M**. Default install: **X=1**, KOL **DPK · KL · D · M** (tanpa L). CIF masuk pool jika **≥1 norek** lolos filter. Core **push** daftar eligible ke Edge                                                                                                     |
+| 59  | DC — MVP scope                    | Semua ada di MVP, dikunci **slice-by-slice**: (1) **feedback per CIF** + foto opsional + Laporan Collector Core · (2) **Laporan angsuran** · (3) **Bell** setoran / NPL                                                                                                                                                                                                  |
+| 60  | DC — unit kerja                   | **Per CIF / nasabah** (bukan per norek). Label pilih: `Nama - NOREK1 NOREK2…` = semua norek **aktif** (belum lunas / belum tutup). Cari by nama / potongan norek                                                                                                                                                                                                         |
+| 61  | DC — feedback                     | Jenis: **Telepon · Kunjungan · SP** (SP = flag/hitung saja, tanpa nomor surat). Keterangan **wajib** max **500**; tanggal = **auto submit** (jam Edge); **tanpa** janji bayar. Foto **opsional 1× ≤100 KB** (satu paket dengan feedback). Online-only; tidak edit setelah kirim; Core pull. Edge setelah pull: hapus synced, **retain latest** saja (+ fotonya jika ada) |
+| 62  | DC — Laporan Collector            | **Pelaporan → Laporan Collector**: list 1 row/CIF (≥1 feedback); kolom count Telepon/Kunjungan/SP; filter; double-click → semua feedback CIF **sort descending**. Excel list (ikut filter); PDF list = semua feedback row-per-row (ikut filter); PDF detail = semua feedback CIF itu. Immutable setelah pull                                                             |
+| 63  | DC — bell (arah)                  | Notifikasi Edge: **status setoran masuk** + debitur/kontrak **mendekati NPL** (dalam Y hari). Detail ambang & audience = open §4.8                                                                                                                                                                                                                                       |
+| 64  | DC — Gmap di Edge                 | Setelah CIF dipilih: tombol **Gmap** (+ icon pin jika ada). Dropdown titik Denah **aktif** yang punya **lat/lng** (DOMISILI · TEMPAT TINGGAL · TEMPAT KERJA · tambahan). Foto opsional (push ≤25 KB). Tap **label** → pin Google Maps; tap **gambar** → popup ~80% layar (tanpa zoom). Tanpa lat/lng → abaikan baris. Tanpa PNG Static / tanpa Google API di Edge — §4.5 G |
+| 33  | Edge — login                      | **Sekali per HP/browser**; cache kredensial/sesi login **permanen** sampai logout / clear data / kill-switch                                                                                                                                                                                                                                                             |
+| 34  | Edge — gate fitur                 | Bukan absen masuk. Tiap **buka aplikasi**: **verifikasi wajah sukses sekali** → unlock menu yang **di-grant** di Core (`EDGE_`*); tanpa grant = tab tidak muncul                                                                                                                                                                                                         |
+| 35  | Edge — wajah                      | Embedding & verify di **VPS Edge**; stack MVP **face-api.js** (threshold longgar); enroll jika belum; **re-enroll hanya reset SA di Core**                                                                                                                                                                                                                               |
+| 36  | Edge — batas hari                 | Kalender **WIB**; lewat **00:00** = hari baru (absensi & wajib verifikasi wajah ulang jika sesi UI masih terbuka)                                                                                                                                                                                                                                                        |
+| 37  | Absensi — gate vs aksi            | Verify wajah unlock menu; **Absen masuk/pulang** = aksi terpisah setelah unlock                                                                                                                                                                                                                                                                                          |
+| 38  | Absensi — masuk/pulang            | Masuk **sekali**/hari; lalu tombol jadi Pulang; pulang **boleh berkali** (replace jam); wajib punya keduanya untuk “lengkap”                                                                                                                                                                                                                                             |
+| 39  | Absensi — lokasi                  | Hanya saat masuk/pulang (bukan BAP): GPS dalam **radius** titik kantor dari Core; Leaflet; 1 kantor MVP                                                                                                                                                                                                                                                                  |
+| 40  | Absensi — syarat record           | Face verify sesi OK **dan** lokasi dalam radius → baru catat timestamp (jam server Edge)                                                                                                                                                                                                                                                                                 |
+| 41  | Core — Master Kehadiran           | **Master → Master Operasional → Kehadiran**: Jam Kerja default **08:00–17:00** + titik + radius default **100 m**; push ke Edge saat berubah                                                                                                                                                                                                                             |
+| 42  | Core — kalender dashboard         | User hanya lihat **milik sendiri**; tampil `HH:mm - HH:mm`; warna hanya **hari kerja lewat** (skip **hari ini**); libur tanpa warna                                                                                                                                                                                                                                      |
+| 43  | Core — warna kehadiran            | Hijau = OK · Merah = bermasalah tanpa appeal · Kuning = bermasalah + ada appeal                                                                                                                                                                                                                                                                                          |
+| 44  | Core — appeal                     | Hanya double-click sel **merah** milik sendiri; teks saja (tidak ubah jam); notes pribadi tetap terpisah                                                                                                                                                                                                                                                                 |
+| 45  | Core — Laporan Kehadiran          | **Pelaporan → Laporan Kehadiran**; row-by-row; filter default **hari kerja** (+ opsi hari kalender); Excel sesuai filter; kolom keterangan OK / appeal / BERMASALAH                                                                                                                                                                                                      |
+| 46  | Nasabah — lat/lng + foto lokasi   | Master Nasabah: tiap alamat KTP / domisili / kantor boleh punya **lat,lng** + **foto lokasi**; upload Core hard max **250 KB**/foto. Edit alamat teks/koordinat/foto **hanya di Nasabah**                                                                                                                                                                                |
+| 47  | Denah — menu Core                 | **Pengajuan Kredit → Denah Lokasi** (`PENGAJUAN_DENAH`, `/pengajuan/denah`). **Tidak** ada UI Denah di Edge                                                                                                                                                                                                                                                              |
+| 48  | Denah — data                      | Tabel utilitas **terpisah** dari form alamat Nasabah. List nasabah → double-click → detail denah debitur                                                                                                                                                                                                                                                                 |
+| 49  | Denah — slot tetap                | Overlay read-only dari Nasabah: **DOMISILI** · **TEMPAT TINGGAL** (= alamat KTP) · **TEMPAT KERJA** (= `alamatKantor`). Teks/lat/lng/foto tidak diedit di Denah                                                                                                                                                                                                          |
+| 50  | Denah — alamat tambahan           | Nama **teks bebas**; tambah / edit / **nonaktif** (bukan hapus keras); jumlah tidak dibatasi — untuk DC                                                                                                                                                                                                                                                                  |
+| 51  | Denah — aktif/nonaktif            | Flag aktif hanya di Denah (termasuk 3 slot tetap). Nonaktif → skip PDF & skip push Edge/DC. **Tidak** mengubah master Nasabah                                                                                                                                                                                                                                            |
+| 52  | Denah — Origin A                  | Titik kantor **Master Operasional → Kehadiran** (lat/lng Leaflet; 1 kantor MVP). Belum diisi → Generate Map ditolak + pesan isi koordinat di situ dulu                                                                                                                                                                                                                   |
+| 53  | Denah — Google API                | Hanya di **Core** (outbound HTTPS): **Routes API** (polyline) + **Maps Static API** (PNG). Bukan Maps JS / Geocoding / Places di browser. Key milik perusahaan di **Pengaturan**                                                                                                                                                                                         |
+| 54  | Denah — Generate Map              | Per nasabah; butuh lat/lng titik + Origin A; skip yang sudah punya map; [x] buang map; lat/lng berubah → **auto-clear** map                                                                                                                                                                                                                                              |
+| 55  | Denah — Print PDF                 | Multipage; 1 halaman/alamat **aktif** yang punya **foto atau map**; vertikal foto atas + map bawah; kop branding jika aktif; judul **DENAH LOKASI DEB A/N …**                                                                                                                                                                                                            |
+| 56  | Denah — push Edge                 | Core → Edge: label + lat/lng + foto lokasi; foto di-compress ≤ **25 KB** saat push; **PNG Google tidak** di-push; nonaktif tidak ikut                                                                                                                                                                                                                                    |
+
 
 ---
 
@@ -122,10 +125,12 @@ HP / laptop petugas
 
 ### D. Bridge / sync (terkunci — detail §1.7)
 
-| Arah | Isi | Catatan |
-|------|-----|---------|
-| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, **kode menu Edge**, …) — §0.2; setting Kehadiran; **titik Denah Lokasi** aktif (label + lat/lng + foto ≤25 KB) — §3; **pool debitur Collector** (filter Master) — §4 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP |
-| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); absensi; **feedback Collector** | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
+
+| Arah            | Isi                                                                                                                                                                                                                  | Catatan                                                                       |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, **kode menu Edge**, …) — §0.2; setting Kehadiran; **titik Denah Lokasi** aktif (label + lat/lng + foto ≤25 KB) — §3; **pool debitur Collector** (filter Master) — §4 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP                 |
+| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); absensi; **feedback Collector**                                                                                                                                   | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
+
 
 Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Core benar-benar tanpa internet → model pull ini tidak berlaku (perlu jembatan lain).
 
@@ -143,15 +148,17 @@ Fondasi semua modul lapangan (Absensi, BAP, …). **Sesi Core ≠ sesi Edge** (k
 
 ### A. Sumber kebenaran & flag
 
-| Item | Keputusan |
-|------|-----------|
-| Create / edit user | Hanya di **Core** (Pengaturan user yang sudah ada) |
-| Flag **Akses Edge** | Per user; **default ON** |
-| Kill-switch | Set **Akses Edge = OFF** (mis. HP hilang dilaporkan) → push segera → Edge **tolak login** + invalidasi sesi Edge user itu |
-| User nonaktif di Core | Setara cabut akses Edge → push segera |
-| Password | Sama dengan Core; Edge menyimpan **hash yang sama** (encoder kompatibel, arah: BCrypt seperti Core) |
-| Edge create user? | **Tidak** — hanya upsert dari push Core |
+
+| Item                   | Keputusan                                                                                                                                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Create / edit user     | Hanya di **Core** (Pengaturan user yang sudah ada)                                                                                                                                                                                                 |
+| Flag **Akses Edge**    | Per user; **default ON**                                                                                                                                                                                                                           |
+| Kill-switch            | Set **Akses Edge = OFF** (mis. HP hilang dilaporkan) → push segera → Edge **tolak login** + invalidasi sesi Edge user itu                                                                                                                          |
+| User nonaktif di Core  | Setara cabut akses Edge → push segera                                                                                                                                                                                                              |
+| Password               | Sama dengan Core; Edge menyimpan **hash yang sama** (encoder kompatibel, arah: BCrypt seperti Core)                                                                                                                                                |
+| Edge create user?      | **Tidak** — hanya upsert dari push Core                                                                                                                                                                                                            |
 | **Menu Edge per user** | Diatur di **Core → Pengaturan user** (boleh panel/section “Menu Edge” di samping menu Core). Contoh kode arah: `EDGE_ABSENSI`, `EDGE_BAP`, `EDGE_COLLECTOR`, … — **default OFF** kecuali di-grant. Tanpa grant → tab tidak tampil / API Edge tolak |
+
 
 ### B. Push User Core → Edge
 
@@ -170,26 +177,30 @@ Edge: **upsert** by `core_user_id`. Jika `edge_access=false` atau nonaktif → j
 
 #### Pemicu push
 
-| Pemicu | Perilaku |
-|--------|----------|
-| **Jadwal** | Job **Push User ke Edge** di **Pengaturan → Jadwal Otomatisasi** (interval editable) — reconcile semua user eligible / delta |
-| **Manual run** | Tombol jalankan **sekali** pada job yang sama di Jadwal Otomatisasi (pola identik “Tarik sekarang” BAP — **bukan** menu Master terpisah) |
-| **Event — segera** | Ganti password / reset password sementara; toggle **Akses Edge**; **ubah menu Edge**; user nonaktif / aktifkan kembali |
-| Create user baru (Akses Edge ON) | Cukup tertangkap jadwal **atau** ikut push segera (implementasi: boleh segera agar tidak menunggu interval) |
+
+| Pemicu                           | Perilaku                                                                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Jadwal**                       | Job **Push User ke Edge** di **Pengaturan → Jadwal Otomatisasi** (interval editable) — reconcile semua user eligible / delta             |
+| **Manual run**                   | Tombol jalankan **sekali** pada job yang sama di Jadwal Otomatisasi (pola identik “Tarik sekarang” BAP — **bukan** menu Master terpisah) |
+| **Event — segera**               | Ganti password / reset password sementara; toggle **Akses Edge**; **ubah menu Edge**; user nonaktif / aktifkan kembali                   |
+| Create user baru (Akses Edge ON) | Cukup tertangkap jadwal **atau** ikut push segera (implementasi: boleh segera agar tidak menunggu interval)                              |
+
 
 Antrian: masuk **worker serial** global yang sama (§0 no.20) bersama pull BAP / import absensi / job sync lain.
 
 #### Job terkait di Jadwal Otomatisasi (arah daftar)
 
-| Job | Arah | Keterangan |
-|-----|------|------------|
-| Push User ke Edge | Core → Edge | Akun + hash + flag akses + **menu Edge** |
-| Tarik BAP | Core ← Edge | Sudah §1.7 |
-| Import Absensi | Core ← Edge | §2 — default interval **5 menit** + manual run |
-| Push Denah Lokasi ke Edge | Core → Edge | Titik aktif (label + lat/lng + foto compress ≤25 KB) — §3 |
-| Push Pool Collector ke Edge | Core → Edge | Debitur lolos filter Master Collector (+ meta ringkas) — §4 |
-| Tarik Feedback Collector | Core ← Edge | Hasil kunjungan / feedback dari Edge — §4 |
-| Cek Ulang Model AI Foto Agunan | internal Core | Sudah §1.11 |
+
+| Job                            | Arah          | Keterangan                                                  |
+| ------------------------------ | ------------- | ----------------------------------------------------------- |
+| Push User ke Edge              | Core → Edge   | Akun + hash + flag akses + **menu Edge**                    |
+| Tarik BAP                      | Core ← Edge   | Sudah §1.7                                                  |
+| Import Absensi                 | Core ← Edge   | §2 — default interval **5 menit** + manual run              |
+| Push Denah Lokasi ke Edge      | Core → Edge   | Titik aktif (label + lat/lng + foto compress ≤25 KB) — §3   |
+| Push Pool Collector ke Edge    | Core → Edge   | Debitur lolos filter Master Collector (+ meta ringkas) — §4 |
+| Tarik Feedback Collector       | Core ← Edge   | Hasil kunjungan / feedback dari Edge — §4                   |
+| Cek Ulang Model AI Foto Agunan | internal Core | Sudah §1.11                                                 |
+
 
 Setiap job punya **interval** + **jalankan sekarang**.
 
@@ -203,13 +214,15 @@ Setiap job punya **interval** + **jalankan sekarang**.
         → SELANJUTNYA: tidak minta login lagi (permanen)
 ```
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Frekuensi login | **Sekali** per HP/browser (selama cache belum hilang) |
-| Cache login | **Permanen** — bukan reset 00:00 |
+
+| Aturan                         | Keputusan                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Frekuensi login                | **Sekali** per HP/browser (selama cache belum hilang)                                                         |
+| Cache login                    | **Permanen** — bukan reset 00:00                                                                              |
 | Hapus cache / wajib login lagi | Logout eksplisit · clear data browser · **kill-switch** (Akses Edge OFF) · user dihapus/nonaktif setelah push |
-| Login “non-blocking / easy” | Hanya pintu masuk identitas; **bukan** yang membuka menu BAP |
-| Online | Login butuh Edge online (validasi ke VPS) |
+| Login “non-blocking / easy”    | Hanya pintu masuk identitas; **bukan** yang membuka menu BAP                                                  |
+| Online                         | Login butuh Edge online (validasi ke VPS)                                                                     |
+
 
 ### D. Gate fitur = verifikasi wajah (bukan absen masuk)
 
@@ -229,14 +242,16 @@ Verifikasi SUKSES (sekali di sesi buka app ini)
         └─ Gagal / batal → menu selain alur wajah tetap terkunci
 ```
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Di mana embedding | **VPS Edge** (enroll + verify server-side) |
-| Kapan verifikasi | Setiap **buka aplikasi** (cold start / buka ulang) — **satu kali sukses** cukup untuk sesi itu |
-| Absen masuk/pulang | Hanya boleh setelah verifikasi wajah sesi ini sukses (alur detail §2) |
-| BAP & menu lain | Sama — terkunci sampai verifikasi wajah sesi sukses |
-| Lewat **00:00 WIB** | Hari kalender baru: jika app masih terbuka → **wajib verifikasi ulang**; siklus absensi hari baru (detail §2) |
-| Absen masuk ≠ unlock | Absensi adalah **fitur** setelah gate wajah; bukan gerbang menu |
+
+| Aturan               | Keputusan                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Di mana embedding    | **VPS Edge** (enroll + verify server-side)                                                                    |
+| Kapan verifikasi     | Setiap **buka aplikasi** (cold start / buka ulang) — **satu kali sukses** cukup untuk sesi itu                |
+| Absen masuk/pulang   | Hanya boleh setelah verifikasi wajah sesi ini sukses (alur detail §2)                                         |
+| BAP & menu lain      | Sama — terkunci sampai verifikasi wajah sesi sukses                                                           |
+| Lewat **00:00 WIB**  | Hari kalender baru: jika app masih terbuka → **wajib verifikasi ulang**; siklus absensi hari baru (detail §2) |
+| Absen masuk ≠ unlock | Absensi adalah **fitur** setelah gate wajah; bukan gerbang menu                                               |
+
 
 ### E. Ringkas
 
@@ -251,8 +266,8 @@ CORE Akses Edge OFF → push segera → Edge matiin login user itu
 
 ### F. Open terkait User/Login (implementasi)
 
-1. Interval default job Push User (usul: **5 menit**, bisa diubah).  
-2. Kode menu / field UI toggle **Akses Edge** + UI SA **reset wajah** (implementasi).  
+1. Interval default job Push User (usul: **5 menit**, bisa diubah).
+2. Kode menu / field UI toggle **Akses Edge** + UI SA **reset wajah** (implementasi).
 3. Re-enroll = **hanya reset dari Core/SA** — terkunci (§2 / §0 no.35).
 
 ---
@@ -270,20 +285,24 @@ Paket BAP **tidak memblokir** proses kredit/agunan lain di Core (tidak wajib att
 
 ### 1.2 Aktor
 
-| Aktor | Zona | Peran |
-|-------|------|--------|
-| Petugas lapangan | Edge | Login sekali → tiap buka app verifikasi wajah → (opsional) absen → isi BAP → unggah foto → kirim → daftar **milik sendiri** |
-| Operator / admin kantor | Core | User + Akses Edge; jadwal push/pull; edit BAP; unduh; (nanti) training model AI |
-| SA | Core (+ ops Edge) | Parameter, kill-switch, monitor sync, jam/NTP VPS |
+
+| Aktor                   | Zona              | Peran                                                                                                                       |
+| ----------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Petugas lapangan        | Edge              | Login sekali → tiap buka app verifikasi wajah → (opsional) absen → isi BAP → unggah foto → kirim → daftar **milik sendiri** |
+| Operator / admin kantor | Core              | User + Akses Edge; jadwal push/pull; edit BAP; unduh; (nanti) training model AI                                             |
+| SA                      | Core (+ ops Edge) | Parameter, kill-switch, monitor sync, jam/NTP VPS                                                                           |
+
 
 Akun Edge = **mirror push dari Core** — lihat **§0.2** (terkunci).
 
 ### 1.3 Prinsip data (Edge terkunci)
 
-| Zona | Menyimpan (BAP MVP) | Tidak menyimpan (MVP) |
-|------|---------------------|------------------------|
+
+| Zona     | Menyimpan (BAP MVP)                                                                                           | Tidak menyimpan (MVP)                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | **Edge** | Header BAP + field form, file foto batch, status batch/sync, user pengirim; riwayat baris untuk “daftar saya” | Link wajib ke kredit/agunan; teller; GL; master nasabah penuh |
-| **Core** | Salinan BAP + file setelah pull + checksum match; hasil edit kantor; output unduhan | — (Core = sumber kebenaran setelah import) |
+| **Core** | Salinan BAP + file setelah pull + checksum match; hasil edit kantor; output unduhan                           | — (Core = sumber kebenaran setelah import)                    |
+
 
 **Kardinalitas:** satu petugas boleh banyak BAP. Satu BAP = **satu batch** (satu Nama Debitur + satu timestamp submit). Tidak ada link kredit/agunan di Edge.
 
@@ -334,12 +353,14 @@ Akun Edge = **mirror push dari Core** — lihat **§0.2** (terkunci).
 
 #### Status batch Edge (terkunci)
 
-| Status | Arti |
-|--------|------|
-| *(in-progress upload)* | Belum complete — **tidak** boleh di-pull Core |
-| `SUBMITTED` | Batch complete; menunggu / siap di-pull |
-| `IMPORTED` | Sudah masuk Core; file Edge dihapus setelah checksum match |
-| `IMPORT_FAILED` | Gagal sync setelah upaya; file Edge **tetap**; auto-retry ≤ 2× lalu tunggu **Tarik sekarang** |
+
+| Status                 | Arti                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------- |
+| *(in-progress upload)* | Belum complete — **tidak** boleh di-pull Core                                                 |
+| `SUBMITTED`            | Batch complete; menunggu / siap di-pull                                                       |
+| `IMPORTED`             | Sudah masuk Core; file Edge dihapus setelah checksum match                                    |
+| `IMPORT_FAILED`        | Gagal sync setelah upaya; file Edge **tetap**; auto-retry ≤ 2× lalu tunggu **Tarik sekarang** |
+
 
 Tidak ada `DRAFT`. `DITOLAK_KANTOR` tidak dipakai di Edge MVP (kantor edit / nonaktif di Core).
 
@@ -347,29 +368,33 @@ Tidak ada `DRAFT`. `DITOLAK_KANTOR` tidak dipakai di Edge MVP (kantor edit / non
 
 Hanya **Nama Debitur** wajib. Lainnya boleh kosong (`''` / null) — petugas boleh lanjut isi di kantor setelah pull.
 
-| Kelompok | Field |
-|----------|--------|
-| Identitas | **Nama Debitur** *(wajib)* |
-| Unit | Jenis Kendaraan, Merk, Type, Tahun Pembuatan, Nomor Polisi, Nomor Mesin, Nomor Rangka, Warna |
-| STNK | Nomor STNK, Tanggal Berlaku STNK **mulai**, Tanggal Berlaku STNK **akhir** |
-| BPKB | BPKB Atas Nama, BPKB Nomor, BPKB Tanggal Dikeluarkan, Pemilik |
-| Taksasi | Nilai Taksasi Harga Pasar, Nilai Taksasi Internet, Nilai Taksasi Showroom, Nama Showroom, Nilai Taksasi Penjual *(nilai = angka Rp)*. **Tidak ada** field / hitungan **Taksasi Bank** (×90% dll.) di Edge, Core, maupun PDF |
-| Lain | Keterangan Lainnya |
-| Meta sistem | Id BAP Edge, `submitted_at` (jam Edge), `submitted_by` (user Edge) — bukan input form |
+
+| Kelompok    | Field                                                                                                                                                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identitas   | **Nama Debitur** *(wajib)*                                                                                                                                                                                                  |
+| Unit        | Jenis Kendaraan, Merk, Type, Tahun Pembuatan, Nomor Polisi, Nomor Mesin, Nomor Rangka, Warna                                                                                                                                |
+| STNK        | Nomor STNK, Tanggal Berlaku STNK **mulai**, Tanggal Berlaku STNK **akhir**                                                                                                                                                  |
+| BPKB        | BPKB Atas Nama, BPKB Nomor, BPKB Tanggal Dikeluarkan, Pemilik                                                                                                                                                               |
+| Taksasi     | Nilai Taksasi Harga Pasar, Nilai Taksasi Internet, Nilai Taksasi Showroom, Nama Showroom, Nilai Taksasi Penjual *(nilai = angka Rp)*. **Tidak ada** field / hitungan **Taksasi Bank** (×90% dll.) di Edge, Core, maupun PDF |
+| Lain        | Keterangan Lainnya                                                                                                                                                                                                          |
+| Meta sistem | Id BAP Edge, `submitted_at` (jam Edge), `submitted_by` (user Edge) — bukan input form                                                                                                                                       |
+
 
 ### 1.6 Foto / dokumen Edge (terkunci)
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Bentuk | **Satu pool** foto per BAP (satu batch). Tidak ada slot terpisah motor/BPKB/STNK di Edge — klasifikasi di Core (ML / manual) |
-| Wajib? | **Opsional** (0 foto boleh Submit) |
-| Jumlah | **Tidak dibatasi** (UI boleh tampilkan jumlah + total MB sebagai info) |
-| Tipe terima | Gambar saja. Praktis HP: JPEG; iPhone gallery sering **HEIC** |
-| Normalize | Client: resize + encode **JPEG**; **hard max 250 KB**/file. Tolak file yang tidak bisa ≤ 250 KB |
-| HEIC | Konversi client bila memungkinkan; jika tidak → pesan ID: minta ambil dari kamera / ubah ke JPG |
-| PDF / video | Ditolak di Edge BAP MVP |
-| Batal mid-upload | **Discard** batch tidak complete — tidak pullable |
-| Storage | Di luar path publik; unduh hanya terautentikasi; catat **sha256** + ukuran per file di SQL (`bap_id` ↔ files) |
+
+| Aturan           | Keputusan                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Bentuk           | **Satu pool** foto per BAP (satu batch). Tidak ada slot terpisah motor/BPKB/STNK di Edge — klasifikasi di Core (ML / manual) |
+| Wajib?           | **Opsional** (0 foto boleh Submit)                                                                                           |
+| Jumlah           | **Tidak dibatasi** (UI boleh tampilkan jumlah + total MB sebagai info)                                                       |
+| Tipe terima      | Gambar saja. Praktis HP: JPEG; iPhone gallery sering **HEIC**                                                                |
+| Normalize        | Client: resize + encode **JPEG**; **hard max 250 KB**/file. Tolak file yang tidak bisa ≤ 250 KB                              |
+| HEIC             | Konversi client bila memungkinkan; jika tidak → pesan ID: minta ambil dari kamera / ubah ke JPG                              |
+| PDF / video      | Ditolak di Edge BAP MVP                                                                                                      |
+| Batal mid-upload | **Discard** batch tidak complete — tidak pullable                                                                            |
+| Storage          | Di luar path publik; unduh hanya terautentikasi; catat **sha256** + ukuran per file di SQL (`bap_id` ↔ files)                |
+
 
 ### 1.7 Sync / transfer Edge → Core (terkunci)
 
@@ -381,12 +406,14 @@ Hanya **Nama Debitur** wajib. Lainnya boleh kosong (`''` / null) — petugas bol
 
 #### Pemicu
 
-| Pemicu | Aturan |
-|--------|--------|
-| Terjadwal | Default **setiap 5 menit** (nilai X bisa diubah di UI) |
-| Manual | Tombol **Tarik sekarang** di **Pengaturan → Jadwal Otomatisasi** |
-| Akses tombol | User Core yang punya menu Jadwal Otomatisasi |
-| Antrian | **Satu worker serial** global untuk job sync: jangan overlap; antre sampai job aktif selesai lalu proses berikutnya |
+
+| Pemicu       | Aturan                                                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Terjadwal    | Default **setiap 5 menit** (nilai X bisa diubah di UI)                                                              |
+| Manual       | Tombol **Tarik sekarang** di **Pengaturan → Jadwal Otomatisasi**                                                    |
+| Akses tombol | User Core yang punya menu Jadwal Otomatisasi                                                                        |
+| Antrian      | **Satu worker serial** global untuk job sync: jangan overlap; antre sampai job aktif selesai lalu proses berikutnya |
+
 
 #### Isi paket pull (per batch)
 
@@ -395,25 +422,27 @@ Hanya **Nama Debitur** wajib. Lainnya boleh kosong (`''` / null) — petugas bol
 - `sha256` + ukuran per file  
 - `bap_edge_id`  
 - Petugas Edge (`submitted_by`)  
-- `submitted_at` (jam Edge)  
+- `submitted_at` (jam Edge)
 
 Urutan tarik batch: **FIFO** by `submitted_at`.  
 Hanya status Edge `SUBMITTED` (batch complete).
 
 #### Verifikasi & retensi file Edge
 
-1. Core simpan salinan file.  
-2. Bandingkan **sha256** Edge ↔ Core per file.  
-3. Jika **semua** file match → Edge hapus file fisik; status Edge → `IMPORTED`; **baris DB** daftar saya tetap.  
+1. Core simpan salinan file.
+2. Bandingkan **sha256** Edge ↔ Core per file.
+3. Jika **semua** file match → Edge hapus file fisik; status Edge → `IMPORTED`; **baris DB** daftar saya tetap.
 4. Jika **satu file pun** gagal → **gagal seluruh batch** (tidak partial commit); tidak hapus file Edge; status/`IMPORT_FAILED` + retry.
 
 #### Retry
 
-| Tahap | Aturan |
-|-------|--------|
-| Otomatis | Maks **2** percobaan ulang setelah gagal pertama (total upaya mengikuti implementasi job; intinya cap **2 retry**) |
-| Manual | **Tarik sekarang** boleh mencoba lagi setelah cap auto habis |
-| Setelah tetap gagal | Biarkan `IMPORT_FAILED` (tidak dihapus diam-diam); operator tindak lanjut / coba lagi nanti |
+
+| Tahap               | Aturan                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Otomatis            | Maks **2** percobaan ulang setelah gagal pertama (total upaya mengikuti implementasi job; intinya cap **2 retry**) |
+| Manual              | **Tarik sekarang** boleh mencoba lagi setelah cap auto habis                                                       |
+| Setelah tetap gagal | Biarkan `IMPORT_FAILED` (tidak dihapus diam-diam); operator tindak lanjut / coba lagi nanti                        |
+
 
 #### Idempotensi & identitas di Core
 
@@ -446,106 +475,118 @@ Hanya status Edge `SUBMITTED` (batch complete).
 
 Masih open:
 
-1. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.  
+1. **Visibility daftar Edge** — MVP milik sendiri; SA/lihat semua = nanti.
 2. Kode menu **Master Pengajuan Kr** / **Model AI** / field **Akses Edge** di UI user Core (menyusul implementasi).
 
 ### 1.10 Core — Laporan BAP & Master Pengajuan Kr (terkunci)
 
 #### A. Menu operasional BAP
 
-| Item | Keputusan |
-|------|-----------|
-| Parent sidebar | **Pengajuan Kredit** *(label tetap — jangan rename ke “Pengajuan Kr”)* |
-| Menu / route | **BAP** · `PENGAJUAN_BAP` · `/pengajuan/bap` |
-| Tabs (pola Master Pembukuan) | **Laporan BAP** \| **Foto Agunan** |
-| Identitas paket | Satu **ID Core bersama** untuk pasangan **Laporan BAP + Foto Agunan** (pull Edge membuat keduanya; create Core membuat shell Foto Agunan kosong dengan ID sama) |
-| Laporan BAP | **Teks saja** — katalog field **sama §1.5** (tanpa Taksasi Bank); **bukan** tempat kelola foto |
-| Foto Agunan | Kelola foto / AI / PDF foto — **§1.11** |
-| Visibility list | Semua user ber-menu BAP melihat semua record (aktif); tampilkan submitter Edge atau user Core |
-| Link kredit/agunan | Tidak wajib MVP |
+
+| Item                         | Keputusan                                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parent sidebar               | **Pengajuan Kredit** *(label tetap — jangan rename ke “Pengajuan Kr”)*                                                                                          |
+| Menu / route                 | **BAP** · `PENGAJUAN_BAP` · `/pengajuan/bap`                                                                                                                    |
+| Tabs (pola Master Pembukuan) | **Laporan BAP** | **Foto Agunan**                                                                                                                               |
+| Identitas paket              | Satu **ID Core bersama** untuk pasangan **Laporan BAP + Foto Agunan** (pull Edge membuat keduanya; create Core membuat shell Foto Agunan kosong dengan ID sama) |
+| Laporan BAP                  | **Teks saja** — katalog field **sama §1.5** (tanpa Taksasi Bank); **bukan** tempat kelola foto                                                                  |
+| Foto Agunan                  | Kelola foto / AI / PDF foto — **§1.11**                                                                                                                         |
+| Visibility list              | Semua user ber-menu BAP melihat semua record (aktif); tampilkan submitter Edge atau user Core                                                                   |
+| Link kredit/agunan           | Tidak wajib MVP                                                                                                                                                 |
+
 
 #### B. Master → Pengajuan Kr
 
-| Item | Keputusan |
-|------|-----------|
-| Lokasi | Child di bawah **Master** (bukan di bawah Pengajuan Kredit) |
-| Pola UI | **Tabs** seperti Master Pembukuan; **tab 1 = Laporan BAP**; **tab Collector** = filter pool Edge (§4) |
-| Isi tab Laporan BAP | CRUD **grup mapping cetak** (multi-cabang siap) |
-| Isi tab Collector | Ambang **hari tunggak** + checkbox KOL yang tampil di Aplikasi Web Edge — detail **§4.3** |
+
+| Item                | Keputusan                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| Lokasi              | Child di bawah **Master** (bukan di bawah Pengajuan Kredit)                                           |
+| Pola UI             | **Tabs** seperti Master Pembukuan; **tab 1 = Laporan BAP**; **tab Collector** = filter pool Edge (§4) |
+| Isi tab Laporan BAP | CRUD **grup mapping cetak** (multi-cabang siap)                                                       |
+| Isi tab Collector   | Ambang **hari tunggak** + checkbox KOL yang tampil di Aplikasi Web Edge — detail **§4.3**             |
+
 
 ##### Grup mapping (MECE)
 
 Satu grup berisi:
 
-| Field | Aturan |
-|-------|--------|
-| Nama grup | Free text |
-| **Kota** | Satu string per grup (untuk baris `{Kota}, {tanggal}` di PDF) |
-| Anggota user | Multi-select user Core; **MECE** — satu user **hanya** boleh satu grup (enforce FE+BE) |
-| Disetujui kiri | Satu user terpilih |
-| Disetujui kanan | Satu user terpilih |
+
+| Field           | Aturan                                                                                 |
+| --------------- | -------------------------------------------------------------------------------------- |
+| Nama grup       | Free text                                                                              |
+| **Kota**        | Satu string per grup (untuk baris `{Kota}, {tanggal}` di PDF)                          |
+| Anggota user    | Multi-select user Core; **MECE** — satu user **hanya** boleh satu grup (enforce FE+BE) |
+| Disetujui kiri  | Satu user terpilih                                                                     |
+| Disetujui kanan | Satu user terpilih                                                                     |
+
 
 Saat cetak PDF Laporan BAP:
 
 - Cari grup yang berisi **user login** → isi Disetujui kiri/kanan + kota otomatis (**tanpa** modal override).  
 - User login **tidak** di grup mana pun → Disetujui kiri/kanan **kosong**; kota **kosong**.  
 - **Petugas Pemeriksa** = selalu **user yang login** saat menekan Cetak (nama + jabatan; jika jabatan kosong → `roleLabel`).  
-- Label di bawah nama Disetujui: **jabatan dulu**, fallback **`roleLabel`**.
+- Label di bawah nama Disetujui: **jabatan dulu**, fallback `**roleLabel`**.
 
 #### C. Tab Laporan BAP — list & detail
 
 ##### List (keseluruhan)
 
-| Aspek | Keputusan |
-|-------|-----------|
-| 1 baris | 1 paket BAP (ID bersama) |
-| Kolom | Nomor BAP · Nama Debitur · Waktu submit · Submitter · No. Polisi · Merk/Type · Aksi (Detail) |
-| Nomor BAP di list | Ada **hanya setelah cetak PDF pertama**; sebelum itu teks **`Belum dicetak`** (boleh difilter) |
-| Filter | Cari (nama / nomor BAP / nopol) · rentang tanggal · submitter · status aktif/nonaktif · (opsional) filter nomor / “Belum dicetak” |
-| Nonaktif | Default **disembunyikan**; filter **Tampilkan nonaktif** untuk show |
-| Pagination | Default **20**; `showSizeChanger` **10/20/50/100**; `showTotal` `{a}–{b} dari {total} data` (sama untuk tab Foto Agunan) |
-| Export di list | **Excel saja** — isi baris list yang tampil/terfilter; **bukan** PDF Laporan BAP / PDF Foto Agunan |
-| Navigasi | Tombol/link **Detail** + **double-click** baris → halaman detail (pola Nominatif) |
+
+| Aspek             | Keputusan                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1 baris           | 1 paket BAP (ID bersama)                                                                                                          |
+| Kolom             | Nomor BAP · Nama Debitur · Waktu submit · Submitter · No. Polisi · Merk/Type · Aksi (Detail)                                      |
+| Nomor BAP di list | Ada **hanya setelah cetak PDF pertama**; sebelum itu teks `**Belum dicetak`** (boleh difilter)                                    |
+| Filter            | Cari (nama / nomor BAP / nopol) · rentang tanggal · submitter · status aktif/nonaktif · (opsional) filter nomor / “Belum dicetak” |
+| Nonaktif          | Default **disembunyikan**; filter **Tampilkan nonaktif** untuk show                                                               |
+| Pagination        | Default **20**; `showSizeChanger` **10/20/50/100**; `showTotal` `{a}–{b} dari {total} data` (sama untuk tab Foto Agunan)          |
+| Export di list    | **Excel saja** — isi baris list yang tampil/terfilter; **bukan** PDF Laporan BAP / PDF Foto Agunan                                |
+| Navigasi          | Tombol/link **Detail** + **double-click** baris → halaman detail (pola Nominatif)                                                 |
+
 
 ##### Detail (halaman)
 
 - Edit semua field teks §1.5 (+ meta read-only).  
 - **Cetak PDF Laporan BAP** hanya dari sini.  
 - Create di Core: Nama Debitur wajib; buat shell **Foto Agunan kosong** ID sama.  
-- **Tidak ada delete** — hanya **nonaktif / aktifkan kembali** (toggle hide/show).  
+- **Tidak ada delete** — hanya **nonaktif / aktifkan kembali** (toggle hide/show).
 
 ##### Nonaktif
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Cascade | Nonaktif Laporan BAP → Foto Agunan pasangan **ikut nonaktif** (ID sama) |
-| Blok | **Tidak boleh** nonaktif jika **sudah pernah cetak PDF Laporan BAP** (nomor sudah terbit — jaga agar nomor tidak “hilang” lewat nonaktif) |
-| Tujuan | Koreksi kesalahan / data ganda **sebelum** cetak |
-| Aktifkan lagi | **Boleh** — sekadar show kembali; nomor (jika ada) tetap |
+
+| Aturan        | Keputusan                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Cascade       | Nonaktif Laporan BAP → Foto Agunan pasangan **ikut nonaktif** (ID sama)                                                                   |
+| Blok          | **Tidak boleh** nonaktif jika **sudah pernah cetak PDF Laporan BAP** (nomor sudah terbit — jaga agar nomor tidak “hilang” lewat nonaktif) |
+| Tujuan        | Koreksi kesalahan / data ganda **sebelum** cetak                                                                                          |
+| Aktifkan lagi | **Boleh** — sekadar show kembali; nomor (jika ada) tetap                                                                                  |
+
 
 #### D. Penomoran BAP
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Format | `XXXX/BAP/YYYY` (XXXX = 4 digit zero-pad) |
-| Kapan terbit | **Saat cetak PDF Laporan BAP pertama kali** pada record itu |
-| Reprint | Pakai **nomor yang sama**; field boleh diedit dulu → PDF terbaru |
-| Counter | **Global Core** (satu urutan untuk semua) |
-| Tahun | `YYYY` = tahun kalender **cetak pertama** |
-| Ganti tahun | Counter **reset** (`XXXX` mulai lagi dari awal); nomor pertama tahun baru = `0001/BAP/{tahunBaru}` |
+
+| Aturan            | Keputusan                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Format            | `XXXX/BAP/YYYY` (XXXX = 4 digit zero-pad)                                                                                           |
+| Kapan terbit      | **Saat cetak PDF Laporan BAP pertama kali** pada record itu                                                                         |
+| Reprint           | Pakai **nomor yang sama**; field boleh diedit dulu → PDF terbaru                                                                    |
+| Counter           | **Global Core** (satu urutan untuk semua)                                                                                           |
+| Tahun             | `YYYY` = tahun kalender **cetak pertama**                                                                                           |
+| Ganti tahun       | Counter **reset** (`XXXX` mulai lagi dari awal); nomor pertama tahun baru = `0001/BAP/{tahunBaru}`                                  |
 | Pengunci nonaktif | Hanya cetak **PDF Laporan BAP** yang mengunci nonaktif — cetak **PDF Foto Agunan** **tidak** menerbitkan nomor / **tidak** mengunci |
+
 
 #### E. PDF Laporan BAP (layout)
 
 Urutan halaman (A4):
 
-1. **KOP surat** dari Pengaturan Sistem jika `kopSuratAktif` — **bukan** logo contoh pihak ketiga. Jika kop nonaktif → tanpa kop.  
-2. Judul **`BERITA ACARA PENELITIAN KENDARAAN`** + **nomor BAP** (terbit di langkah cetak ini jika belum ada).  
-3. **`Nama Debitur : …`**  
-4. Teks intro (template): *YANG BERTANDATANGAN DI BAWAH INI, PETUGAS BAS YANG MELAKUKAN PEMERIKSAAN KENDARAAN DENGAN HASIL-HASIL PENELITIAN SEBAGAI BERIKUT:*  
-5. Blok field mengikuti contoh: **I. DATA PEMOHON** + **II. URAIAN JAMINAN** bernomor (atau layout rapi setara jika teknis menyulitkan). **Tanpa** baris Taksasi Bank.  
-6. Penutup: *Demikianlah hasil penilaian kami sebagai berita acara penilaian barang agunan.*  
-7. **`{Kota}, {tanggal cetak}`** — kota dari mapping; tanggal = **tanggal cetak** (bukan submit Edge).  
+1. **KOP surat** dari Pengaturan Sistem jika `kopSuratAktif` — **bukan** logo contoh pihak ketiga. Jika kop nonaktif → tanpa kop.
+2. Judul `**BERITA ACARA PENELITIAN KENDARAAN**` + **nomor BAP** (terbit di langkah cetak ini jika belum ada).
+3. `**Nama Debitur : …**`
+4. Teks intro (template): *YANG BERTANDATANGAN DI BAWAH INI, PETUGAS BAS YANG MELAKUKAN PEMERIKSAAN KENDARAAN DENGAN HASIL-HASIL PENELITIAN SEBAGAI BERIKUT:*
+5. Blok field mengikuti contoh: **I. DATA PEMOHON** + **II. URAIAN JAMINAN** bernomor (atau layout rapi setara jika teknis menyulitkan). **Tanpa** baris Taksasi Bank.
+6. Penutup: *Demikianlah hasil penilaian kami sebagai berita acara penilaian barang agunan.*
+7. `**{Kota}, {tanggal cetak}**` — kota dari mapping; tanggal = **tanggal cetak** (bukan submit Edge).
 8. Tanda tangan dua kolom: **Petugas Pemeriksa** (kiri) · **Disetujui,** (kanan) — nama + jabatan/`roleLabel` di bawah.
 
 #### F. Ringkas alur Laporan BAP
@@ -573,31 +614,33 @@ Produk **Foto Agunan** berdiri sendiri di dalam menu BAP (tab), meskipun foto da
 
 Pola tab grup seperti Master Pembukuan (COA / Inventaris / …).
 
-| Fitur | Aturan |
-|-------|--------|
-| Label / folder | User **Tambah** folder; nama bebas (contoh: Tampak Depan, Tampak Belakang, Mesin dan Rangka, Docs) |
-| Data latih di Model AI | Per folder: unggah banyak gambar training (disimpan di Core) |
-| Ubah struktur folder tanpa Train | Model **lama tetap dipakai**; folder baru di setting belum berlaku ke klasifikasi sampai Train sukses |
-| Setelah Train sukses | Model **baru mengganti** model lama; pull/cek ulang berikutnya memakai model baru |
-| Folder mana yang ikut **Cetak PDF** | Di setting Model AI: pilih folder yang ditampilkan di PDF (mis. exclude Docs) |
-| Split train/test | **80/20** hardcoded |
-| Akses menu | Pengaturan Model AI (menu terpisah dari `PENGAJUAN_BAP` — kode menu menyusul implementasi) |
+
+| Fitur                               | Aturan                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Label / folder                      | User **Tambah** folder; nama bebas (contoh: Tampak Depan, Tampak Belakang, Mesin dan Rangka, Docs)    |
+| Data latih di Model AI              | Per folder: unggah banyak gambar training (disimpan di Core)                                          |
+| Ubah struktur folder tanpa Train    | Model **lama tetap dipakai**; folder baru di setting belum berlaku ke klasifikasi sampai Train sukses |
+| Setelah Train sukses                | Model **baru mengganti** model lama; pull/cek ulang berikutnya memakai model baru                     |
+| Folder mana yang ikut **Cetak PDF** | Di setting Model AI: pilih folder yang ditampilkan di PDF (mis. exclude Docs)                         |
+| Split train/test                    | **80/20** hardcoded                                                                                   |
+| Akses menu                          | Pengaturan Model AI (menu terpisah dari `PENGAJUAN_BAP` — kode menu menyusul implementasi)            |
+
 
 ##### Tombol Training Model — sumber data
 
 Saat Train ditekan, pilih salah satu:
 
-1. **Train dengan data di folder Model AI dan Foto Agunan**  
-2. **Train dengan data di folder Model AI saja**  
+1. **Train dengan data di folder Model AI dan Foto Agunan**
+2. **Train dengan data di folder Model AI saja**
 3. **Train dengan data di folder Foto Agunan saja**
 
 Jika opsi melibatkan **Foto Agunan**, UI minta **Z = lookback data latih (hari kerja)** — **berbeda** dari **Y** di Jadwal Otomatisasi.
 
 Sampling dari Foto Agunan per folder label:
 
-1. Ambil gambar dalam **Z hari kerja** ke belakang (kalender **Master Operasional → Hari Libur**).  
-2. **Exclude** gambar ber-flag hard-override (bisa merusak latih).  
-3. Cap **maks 500** gambar terbaru per folder (jika &lt; 500, pakai semua yang ada).
+1. Ambil gambar dalam **Z hari kerja** ke belakang (kalender **Master Operasional → Hari Libur**).
+2. **Exclude** gambar ber-flag hard-override (bisa merusak latih).
+3. Cap **maks 500** gambar terbaru per folder (jika < 500, pakai semua yang ada).
 
 ##### Gate waktu training (wajib FE + BE)
 
@@ -614,24 +657,26 @@ Sampling dari Foto Agunan per folder label:
 
 #### B. Tab BAP → Foto Agunan (UI operasional)
 
-1. **Daftar baris** per paket (ID sama dengan Laporan BAP): Nama Debitur + waktu, dll. Filter + pagination **sama pola** §1.10.C (default 20; sembunyikan nonaktif).  
-2. Status nonaktif mengikuti pasangan Laporan BAP (§1.10) — tidak ada delete terpisah di sini untuk “buang paket”.  
-3. Klik / Detail baris → isi folder foto:  
-   - **Ada model aktif:** folder hasil klasifikasi model (tanpa tampilan raw berdampingan).  
-   - **Belum ada model:** satu folder datar **Mentah**.  
-4. Pull baru / create dari Laporan BAP: jika model ada → klasifikasi otomatis ke folder; jika tidak → **Mentah**. Create Core tanpa foto = shell kosong.  
-5. **Hard override:** pindahkan gambar ke folder lain → gambar tidak diubah AI lagi; **seluruh batch debitur → FINAL** (user sudah mengedit).  
-6. CRUD foto di tab ini: tambah / hapus / pindah **file** (fleksibel) — beda dari nonaktif **paket**.  
-7. Batch yang sudah diklasifikasi model lama **tidak** di-mass-reclassify saat model baru (hindari beban server). Hanya **Mentah** + backlog jendela training yang diproses model baru.  
+1. **Daftar baris** per paket (ID sama dengan Laporan BAP): Nama Debitur + waktu, dll. Filter + pagination **sama pola** §1.10.C (default 20; sembunyikan nonaktif).
+2. Status nonaktif mengikuti pasangan Laporan BAP (§1.10) — tidak ada delete terpisah di sini untuk “buang paket”.
+3. Klik / Detail baris → isi folder foto:
+  - **Ada model aktif:** folder hasil klasifikasi model (tanpa tampilan raw berdampingan).  
+  - **Belum ada model:** satu folder datar **Mentah**.
+4. Pull baru / create dari Laporan BAP: jika model ada → klasifikasi otomatis ke folder; jika tidak → **Mentah**. Create Core tanpa foto = shell kosong.
+5. **Hard override:** pindahkan gambar ke folder lain → gambar tidak diubah AI lagi; **seluruh batch debitur → FINAL** (user sudah mengedit).
+6. CRUD foto di tab ini: tambah / hapus / pindah **file** (fleksibel) — beda dari nonaktif **paket**.
+7. Batch yang sudah diklasifikasi model lama **tidak** di-mass-reclassify saat model baru (hindari beban server). Hanya **Mentah** + backlog jendela training yang diproses model baru.
 8. **Cetak PDF Foto Agunan** dari detail — **tidak** menerbitkan nomor BAP / **tidak** mengunci nonaktif.
 
 ##### Status klasifikasi batch (Foto Agunan)
 
-| Status / konsep | Arti |
-|-----------------|------|
-| `MENTAH` | Belum terklasifikasi (atau tidak ada model) |
-| Upaya cek ulang | 0…3 — tiap job cek ulang yang menyentuh batch Mentah menaikkan counter |
-| `FINAL` | Stop selamanya: sukses klasifikasi **atau** upaya ≥ **3** masih Mentah **atau** ada **hard override** pada batch |
+
+| Status / konsep | Arti                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `MENTAH`        | Belum terklasifikasi (atau tidak ada model)                                                                      |
+| Upaya cek ulang | 0…3 — tiap job cek ulang yang menyentuh batch Mentah menaikkan counter                                           |
+| `FINAL`         | Stop selamanya: sukses klasifikasi **atau** upaya ≥ **3** masih Mentah **atau** ada **hard override** pada batch |
+
 
 State machine (terkunci):
 
@@ -647,10 +692,12 @@ Sudah terklasifikasi model lama: **tidak** dijalankan ulang oleh cek ulang / mod
 
 #### C. Jadwal Otomatisasi — Cek Ulang Model AI Foto Agunan
 
-| Parameter | Default | Arti |
-|-----------|---------|------|
-| Interval **X** menit | **10** | Seberapa sering job jalan |
-| Jendela **Y** hari kerja | **3** | Hanya batch Mentah (belum FINAL) dalam Y hari kerja ke belakang |
+
+| Parameter                | Default | Arti                                                            |
+| ------------------------ | ------- | --------------------------------------------------------------- |
+| Interval **X** menit     | **10**  | Seberapa sering job jalan                                       |
+| Jendela **Y** hari kerja | **3**   | Hanya batch Mentah (belum FINAL) dalam Y hari kerja ke belakang |
+
 
 - Hitung hari kerja via **Master Operasional → Hari Libur**.  
 - Target: batch **Mentah** / belum FINAL dalam jendela Y — **bukan** reclassify folder yang sudah FINAL.  
@@ -659,10 +706,12 @@ Sudah terklasifikasi model lama: **tidak** dijalankan ulang oleh cek ulang / mod
 
 #### D. Cetak PDF Foto Agunan
 
-| Kondisi | Isi PDF |
-|---------|---------|
-| Ada model / folder | Kop surat (mengikuti setting kop / tanpa kop) → judul `FOTO AGUNAN DEB A/N {Nama Debitur}` → garis → per folder (yang diizinkan di Model AI): heading nama folder → grid gambar **3 kolom** |
-| Mentah (tanpa model) | Kop + judul sama → **tanpa** heading folder → semua gambar di grid 3 kolom |
+
+| Kondisi              | Isi PDF                                                                                                                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ada model / folder   | Kop surat (mengikuti setting kop / tanpa kop) → judul `FOTO AGUNAN DEB A/N {Nama Debitur}` → garis → per folder (yang diizinkan di Model AI): heading nama folder → grid gambar **3 kolom** |
+| Mentah (tanpa model) | Kop + judul sama → **tanpa** heading folder → semua gambar di grid 3 kolom                                                                                                                  |
+
 
 Ini **bukan** PDF Laporan BAP (field teks) — produk cetak terpisah.
 
@@ -696,17 +745,19 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 
 ### 2.2 Shell Edge & Face ID multi-fungsi
 
-| Item | Keputusan |
-|------|-----------|
-| Tab default / home | **Absensi** |
-| Tab lain (BAP, …) | Muncul di shell; **disabled** sampai verifikasi wajah sesi sukses |
-| Face stack MVP | **face-api.js** (gratis, self-host); threshold **longgar** agar absen tidak frustrasi; UI profesional saat implementasi |
-| Embedding | Disimpan & diverifikasi di **VPS Edge** |
-| Enroll | Jika belum terdaftar → daftar wajah dulu, lalu verify |
-| Re-enroll / reset wajah | **Hanya SA di Core** (bukan user self-service) |
-| Verify gagal | Pesan coba lagi — **tanpa** lock sementara |
-| Verify sukses (1× / buka app) | Unlock **semua** fitur: aksi absen + BAP + menu lain |
-| Lewat 00:00 WIB | Hari baru → wajib verify ulang jika app masih terbuka |
+
+| Item                          | Keputusan                                                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Tab default / home            | **Absensi**                                                                                                             |
+| Tab lain (BAP, …)             | Muncul di shell; **disabled** sampai verifikasi wajah sesi sukses                                                       |
+| Face stack MVP                | **face-api.js** (gratis, self-host); threshold **longgar** agar absen tidak frustrasi; UI profesional saat implementasi |
+| Embedding                     | Disimpan & diverifikasi di **VPS Edge**                                                                                 |
+| Enroll                        | Jika belum terdaftar → daftar wajah dulu, lalu verify                                                                   |
+| Re-enroll / reset wajah       | **Hanya SA di Core** (bukan user self-service)                                                                          |
+| Verify gagal                  | Pesan coba lagi — **tanpa** lock sementara                                                                              |
+| Verify sukses (1× / buka app) | Unlock **semua** fitur: aksi absen + BAP + menu lain                                                                    |
+| Lewat 00:00 WIB               | Hari baru → wajib verify ulang jika app masih terbuka                                                                   |
+
 
 ```text
 [Buka app] login cache?
@@ -722,36 +773,42 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 
 ### 2.3 Absen masuk / pulang (Edge)
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Online | Wajib online ke Edge |
-| Syarat record | (1) `session_face_ok` **dan** (2) **lokasi dalam radius** kantor |
-| BAP / tab lain | **Tidak** cek lokasi |
-| Timestamp | Jam **server Edge** (WIB tampilan); setelah sukses **baca ulang dari SQL** → tampil di UI |
-| Masuk | **Sekali** per tanggal WIB; tidak replace |
-| Setelah masuk | Tombol **Absen masuk** → **Absen pulang** |
-| Pulang | Boleh **berkali-kali** — setiap sukses **replace** `pulang_at` (mis. batal pulang) |
-| Hari baru (00:00) | Siklus baru; butuh masuk lagi |
-| GPS mati / izin ditolak / di luar radius | Absen **ditolak**; pesan error ID yang sesuai |
-| Peta UI | Peta **kecil** (Leaflet) di layar absen: titik kantor + posisi user |
+
+| Aturan                                   | Keputusan                                                                                 |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Online                                   | Wajib online ke Edge                                                                      |
+| Syarat record                            | (1) `session_face_ok` **dan** (2) **lokasi dalam radius** kantor                          |
+| BAP / tab lain                           | **Tidak** cek lokasi                                                                      |
+| Timestamp                                | Jam **server Edge** (WIB tampilan); setelah sukses **baca ulang dari SQL** → tampil di UI |
+| Masuk                                    | **Sekali** per tanggal WIB; tidak replace                                                 |
+| Setelah masuk                            | Tombol **Absen masuk** → **Absen pulang**                                                 |
+| Pulang                                   | Boleh **berkali-kali** — setiap sukses **replace** `pulang_at` (mis. batal pulang)        |
+| Hari baru (00:00)                        | Siklus baru; butuh masuk lagi                                                             |
+| GPS mati / izin ditolak / di luar radius | Absen **ditolak**; pesan error ID yang sesuai                                             |
+| Peta UI                                  | Peta **kecil** (Leaflet) di layar absen: titik kantor + posisi user                       |
+
 
 #### State UI per hari (setelah face unlock)
 
-| State | Tombol | Tampilan jam (contoh) |
-|-------|--------|------------------------|
-| Belum masuk | Absen masuk | `- -` |
-| Sudah masuk, belum pulang | Absen pulang | `08:00 - -` |
-| Sudah pulang | Absen pulang (replace) | `08:00 - 17:00` |
+
+| State                     | Tombol                 | Tampilan jam (contoh) |
+| ------------------------- | ---------------------- | --------------------- |
+| Belum masuk               | Absen masuk            | `- -`                 |
+| Sudah masuk, belum pulang | Absen pulang           | `08:00 - -`           |
+| Sudah pulang              | Absen pulang (replace) | `08:00 - 17:00`       |
+
 
 ### 2.4 Cek lokasi (hanya absen)
 
-| Item | Keputusan |
-|------|-----------|
-| Peta | **Leaflet** (OSM / tile gratis) — bukan Google Maps berbayar |
+
+| Item           | Keputusan                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| Peta           | **Leaflet** (OSM / tile gratis) — bukan Google Maps berbayar                                        |
 | Sumber setting | Core **Master Operasional → Kehadiran** → push ke Edge saat berubah (+ boleh ikut reconcile jadwal) |
-| MVP kantor | **Satu** titik (lat/lng) + **radius** meter; multi-kantor nanti |
-| Default | Jam kerja **08:00–17:00**; radius **100 m** (editable) |
-| Absen sukses | Face OK **dan** jarak ≤ radius → catat |
+| MVP kantor     | **Satu** titik (lat/lng) + **radius** meter; multi-kantor nanti                                     |
+| Default        | Jam kerja **08:00–17:00**; radius **100 m** (editable)                                              |
+| Absen sukses   | Face OK **dan** jarak ≤ radius → catat                                                              |
+
 
 ### 2.5 Data Edge (staging) — minimal
 
@@ -766,22 +823,26 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 
 ### 2.6 Transfer → Core
 
-| Item | Keputusan |
-|------|-----------|
-| Job | **Import Absensi** di Jadwal Otomatisasi |
-| Default interval | **5 menit** + **jalankan sekarang** |
-| Antrian | Worker **serial** global (§0 no.20) |
-| Arah | Core pull outbound HTTPS + API key (sama kanal Edge) |
+
+| Item             | Keputusan                                            |
+| ---------------- | ---------------------------------------------------- |
+| Job              | **Import Absensi** di Jadwal Otomatisasi             |
+| Default interval | **5 menit** + **jalankan sekarang**                  |
+| Antrian          | Worker **serial** global (§0 no.20)                  |
+| Arah             | Core pull outbound HTTPS + API key (sama kanal Edge) |
+
 
 ### 2.7 Core — Master Operasional → Kehadiran
 
 Tab/grup di bawah **Master Operasional** (setara Hari Libur):
 
-| Setting | Isi |
-|---------|-----|
-| **Jam Kerja** | Global semua user: jam masuk – jam pulang (default 08:00–17:00) |
-| **Lokasi kantor** | Koordinat (UI peta Leaflet) + radius (default 100 m) |
-| Push | Setiap perubahan setting lokasi/jam yang dibutuhkan Edge → push ke Edge |
+
+| Setting           | Isi                                                                     |
+| ----------------- | ----------------------------------------------------------------------- |
+| **Jam Kerja**     | Global semua user: jam masuk – jam pulang (default 08:00–17:00)         |
+| **Lokasi kantor** | Koordinat (UI peta Leaflet) + radius (default 100 m)                    |
+| Push              | Setiap perubahan setting lokasi/jam yang dibutuhkan Edge → push ke Edge |
+
 
 Kode menu tepat = menyusul implementasi.
 
@@ -789,45 +850,51 @@ Kode menu tepat = menyusul implementasi.
 
 Perluasan kalender notes yang sudah ada:
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Visibility | Setiap user **hanya** absensi **milik sendiri** |
-| Sel tanggal | Diperbesar; cantumkan jam `HH:mm - HH:mm` (atau `- -` / `HH:mm - -`) |
-| Hari libur | **Tanpa** warna kehadiran (absen tetap boleh terjadi & tetap masuk laporan) |
-| **Hari ini** | **Selalu skip warna** (hindari merah otomatis sebelum pulang) |
-| Hari kerja **sudah lewat** | Warna menurut status (§2.9) |
-| Double-click **bukan merah** | Hanya **Notes** pribadi (perilaku existing) |
-| Double-click **merah** | Dua opsi: **Notes** · **Appeal absensi** (input keterangan saja) |
-| Notes vs Appeal | **Terpisah**; notes tidak masuk kolom keterangan Laporan Kehadiran |
+
+| Aturan                       | Keputusan                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| Visibility                   | Setiap user **hanya** absensi **milik sendiri**                             |
+| Sel tanggal                  | Diperbesar; cantumkan jam `HH:mm - HH:mm` (atau `- -` / `HH:mm - -`)        |
+| Hari libur                   | **Tanpa** warna kehadiran (absen tetap boleh terjadi & tetap masuk laporan) |
+| **Hari ini**                 | **Selalu skip warna** (hindari merah otomatis sebelum pulang)               |
+| Hari kerja **sudah lewat**   | Warna menurut status (§2.9)                                                 |
+| Double-click **bukan merah** | Hanya **Notes** pribadi (perilaku existing)                                 |
+| Double-click **merah**       | Dua opsi: **Notes** · **Appeal absensi** (input keterangan saja)            |
+| Notes vs Appeal              | **Terpisah**; notes tidak masuk kolom keterangan Laporan Kehadiran          |
+
 
 ### 2.9 Status kepatuhan & warna (hari kerja, bukan hari ini)
 
 Bandingkan ke **Jam Kerja** Master Kehadiran:
 
-| Kondisi | Status | Warna kalender | Keterangan di Laporan |
-|---------|--------|----------------|------------------------|
-| Masuk ≤ jam masuk **dan** pulang ≥ jam pulang | OK | **Hijau** | **OK** (hijau bold) |
-| Datang setelah jam masuk | Bermasalah | Merah / Kuning* | appeal atau **BERMASALAH** |
-| Pulang sebelum jam pulang | Bermasalah | Merah / Kuning* | sama |
-| Pulang setelah jam pulang (lembur) | Tetap **OK** | Hijau | OK |
-| Sudah masuk, belum pulang | Bermasalah | Merah / Kuning* | tampil `HH:mm - -` |
-| Tidak absen sama sekali | Bermasalah | Merah / Kuning* | tampil `- -` |
-| Ada **appeal** | Masih bermasalah secara jam | **Kuning** (bukan merah) | **teks appeal** (bukan kata BERMASALAH) |
-| Bermasalah tanpa appeal | — | **Merah** | **BERMASALAH** (merah bold) |
 
-\*Merah jika belum appeal; kuning setelah user mengisi appeal dari kalender sendiri.
+| Kondisi                                       | Status                      | Warna kalender           | Keterangan di Laporan                   |
+| --------------------------------------------- | --------------------------- | ------------------------ | --------------------------------------- |
+| Masuk ≤ jam masuk **dan** pulang ≥ jam pulang | OK                          | **Hijau**                | **OK** (hijau bold)                     |
+| Datang setelah jam masuk                      | Bermasalah                  | Merah / Kuning*          | appeal atau **BERMASALAH**              |
+| Pulang sebelum jam pulang                     | Bermasalah                  | Merah / Kuning*          | sama                                    |
+| Pulang setelah jam pulang (lembur)            | Tetap **OK**                | Hijau                    | OK                                      |
+| Sudah masuk, belum pulang                     | Bermasalah                  | Merah / Kuning*          | tampil `HH:mm - -`                      |
+| Tidak absen sama sekali                       | Bermasalah                  | Merah / Kuning*          | tampil `- -`                            |
+| Ada **appeal**                                | Masih bermasalah secara jam | **Kuning** (bukan merah) | **teks appeal** (bukan kata BERMASALAH) |
+| Bermasalah tanpa appeal                       | —                           | **Merah**                | **BERMASALAH** (merah bold)             |
+
+
+Merah jika belum appeal; kuning setelah user mengisi appeal dari kalender sendiri.
 
 ### 2.10 Core — Pelaporan → Laporan Kehadiran
 
-| Item | Keputusan |
-|------|-----------|
-| Siapa lihat semua | User yang punya menu **Laporan Kehadiran** (bukan lewat kalender orang lain) |
-| Bentuk | Rekapan **row-by-row** (user × tanggal + jam + keterangan + …) |
+
+| Item                | Keputusan                                                                      |
+| ------------------- | ------------------------------------------------------------------------------ |
+| Siapa lihat semua   | User yang punya menu **Laporan Kehadiran** (bukan lewat kalender orang lain)   |
+| Bentuk              | Rekapan **row-by-row** (user × tanggal + jam + keterangan + …)                 |
 | Filter mode tanggal | Default **hari kerja**; opsi **hari kalender** (semua tanggal, termasuk libur) |
-| Filter lain | (arah) rentang tanggal, user, status keterangan — detail UI implementasi |
-| Export | **Excel** sesuai filter aktif (pola export laporan lain) |
-| Kolom keterangan | OK hijau bold · teks appeal · BERMASALAH merah bold |
-| Hari ini di laporan | Boleh tampil apa adanya (pewarnaan skip hanya di kalender) |
+| Filter lain         | (arah) rentang tanggal, user, status keterangan — detail UI implementasi       |
+| Export              | **Excel** sesuai filter aktif (pola export laporan lain)                       |
+| Kolom keterangan    | OK hijau bold · teks appeal · BERMASALAH merah bold                            |
+| Hari ini di laporan | Boleh tampil apa adanya (pewarnaan skip hanya di kalender)                     |
+
 
 ### 2.11 Ringkas alur
 
@@ -849,12 +916,12 @@ SA: reset wajah user bila perlu
 - Self re-enroll wajah  
 - Appeal mengubah jam absen  
 - Koreksi jam di Edge setelah tercatat (kecuali replace pulang)  
-- Google Maps berbayar  
+- Google Maps berbayar
 
 ### 2.13 Open Absensi (implementasi / non-blocker)
 
-1. Kode menu **Kehadiran**, **Laporan Kehadiran**, UI SA reset wajah.  
-2. Nilai numerik threshold face-api.js (kunci “longgar” di uji lapangan).  
+1. Kode menu **Kehadiran**, **Laporan Kehadiran**, UI SA reset wajah.
+2. Nilai numerik threshold face-api.js (kunci “longgar” di uji lapangan).
 3. Provider tile Leaflet pasti (arah OSM).
 
 ---
@@ -865,10 +932,12 @@ SA: reset wajah user bila perlu
 
 **Denah Lokasi** = utilitas Core untuk kelola **titik alamat per nasabah** (koordinat + foto + peta arah dari kantor), **cetak PDF**, dan **push titik aktif ke Edge** untuk Debt Collector.
 
-| Zona | Peran |
-|------|--------|
-| **Core** | UI Denah + Generate Map (Google) + Print PDF + simpan artefak map + push ke Edge |
+
+| Zona     | Peran                                                                                                              |
+| -------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Core** | UI Denah + Generate Map (Google) + Print PDF + simpan artefak map + push ke Edge                                   |
 | **Edge** | **Tidak** ada menu Denah. Menerima push: label + lat/lng + foto lokasi (compress). Dipakai DC / kunjungan lapangan |
+
 
 Titik absensi kantor (§2.4 / Master Kehadiran) = **Origin A** route — **bukan** alamat nasabah. Multi-kantor = nanti (MVP **1** titik).
 
@@ -876,30 +945,36 @@ Titik absensi kantor (§2.4 / Master Kehadiran) = **Origin A** route — **bukan
 
 Form Nasabah (existing) ditambah per alamat relevan:
 
-| Alamat Nasabah | Field baru (arah) |
-|----------------|-------------------|
-| KTP | `ktp_lat`, `ktp_lng`, foto lokasi KTP (opsional) |
-| Domisili | `dom_lat`, `dom_lng`, foto lokasi domisili (opsional) |
-| Kantor | `kantor_lat`, `kantor_lng`, foto lokasi kantor (opsional) |
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Format koordinat | Lat/lng desimal (contoh placeholder UI: `-6.200000, 106.816666`). **Jangan** simpan `0,0` sebagai kosong — pakai **null** |
-| Upload foto di Core | Hard max **250 KB**/file (JPEG/PNG; arah normalisasi mirip BAP) |
-| Edit teks / lat/lng / foto | **Hanya di menu Nasabah** |
-| Denah | Hanya **menampilkan** salinan untuk 3 slot tetap — tidak edit di sini |
+| Alamat Nasabah | Field baru (arah)                                         |
+| -------------- | --------------------------------------------------------- |
+| KTP            | `ktp_lat`, `ktp_lng`, foto lokasi KTP (opsional)          |
+| Domisili       | `dom_lat`, `dom_lng`, foto lokasi domisili (opsional)     |
+| Kantor         | `kantor_lat`, `kantor_lng`, foto lokasi kantor (opsional) |
+
+
+
+| Aturan                     | Keputusan                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Format koordinat           | Lat/lng desimal (contoh placeholder UI: `-6.200000, 106.816666`). **Jangan** simpan `0,0` sebagai kosong — pakai **null** |
+| Upload foto di Core        | Hard max **250 KB**/file (JPEG/PNG; arah normalisasi mirip BAP)                                                           |
+| Edit teks / lat/lng / foto | **Hanya di menu Nasabah**                                                                                                 |
+| Denah                      | Hanya **menampilkan** salinan untuk 3 slot tetap — tidak edit di sini                                                     |
+
 
 Alamat “ortu / lain-lain” **tidak** ditambah di master Nasabah — hanya lewat **alamat tambahan** di Denah (§3.4).
 
 ### 3.3 Menu & alur UI Core
 
-| Item | Keputusan |
-|------|-----------|
-| Parent | **Pengajuan Kredit** |
-| Menu | **Denah Lokasi** · `PENGAJUAN_DENAH` · `/pengajuan/denah` |
-| List | Row per **nasabah** (bukan per alamat) |
-| Masuk detail | **Double-click** baris nasabah |
-| Edge | Tidak ada layar setara |
+
+| Item         | Keputusan                                                 |
+| ------------ | --------------------------------------------------------- |
+| Parent       | **Pengajuan Kredit**                                      |
+| Menu         | **Denah Lokasi** · `PENGAJUAN_DENAH` · `/pengajuan/denah` |
+| List         | Row per **nasabah** (bukan per alamat)                    |
+| Masuk detail | **Double-click** baris nasabah                            |
+| Edge         | Tidak ada layar setara                                    |
+
 
 ```text
 [Core] Pengajuan Kredit → Denah Lokasi
@@ -917,25 +992,29 @@ Tabel sendiri (nama arah: `denah_lokasi_titik` / setara) — **bukan** mengganti
 
 #### A. Slot tetap (sumber Nasabah)
 
-| Label tampilan / PDF | Sumber master Nasabah | Catatan |
-|----------------------|----------------------|---------|
-| **DOMISILI** | Alamat + lat/lng + foto **domisili** | Show-only di Denah |
-| **TEMPAT TINGGAL** | Alamat + lat/lng + foto **KTP** | Show-only di Denah |
-| **TEMPAT KERJA** | `alamatKantor` + lat/lng + foto kantor | Show-only di Denah |
+
+| Label tampilan / PDF | Sumber master Nasabah                  | Catatan            |
+| -------------------- | -------------------------------------- | ------------------ |
+| **DOMISILI**         | Alamat + lat/lng + foto **domisili**   | Show-only di Denah |
+| **TEMPAT TINGGAL**   | Alamat + lat/lng + foto **KTP**        | Show-only di Denah |
+| **TEMPAT KERJA**     | `alamatKantor` + lat/lng + foto kantor | Show-only di Denah |
+
 
 Di Denah, tiap slot tetap punya **overlay** per debitur: `aktif` (default ON), artefak map (jika ada), `map_generated_at`. Nonaktif di sini **tidak** mengubah data Nasabah.
 
 #### B. Alamat tambahan
 
-| Field (arah) | Keputusan |
-|--------------|-----------|
-| Nama / label | **Teks bebas** (mis. “Rumah orang tua”) |
-| Alamat teks | Opsional (untuk tampilan/PDF) |
-| `lat`, `lng` | Wajib untuk Generate Map |
-| Foto lokasi | Opsional; upload Core ≤ 250 KB |
-| `aktif` | Default ON; nonaktif = soft (bukan delete) |
-| Edit | Boleh setelah create |
-| Hapus keras | **Tidak** — pakai nonaktif |
+
+| Field (arah) | Keputusan                                  |
+| ------------ | ------------------------------------------ |
+| Nama / label | **Teks bebas** (mis. “Rumah orang tua”)    |
+| Alamat teks  | Opsional (untuk tampilan/PDF)              |
+| `lat`, `lng` | Wajib untuk Generate Map                   |
+| Foto lokasi  | Opsional; upload Core ≤ 250 KB             |
+| `aktif`      | Default ON; nonaktif = soft (bukan delete) |
+| Edit         | Boleh setelah create                       |
+| Hapus keras  | **Tidak** — pakai nonaktif                 |
+
 
 Jumlah tambahan: **tidak dibatasi**.
 
@@ -948,50 +1027,56 @@ Jumlah tambahan: **tidak dibatasi**.
 
 ### 3.5 Origin A & Google Cloud (Core)
 
-| Item | Keputusan |
-|------|-----------|
-| Origin A | Lat/lng **Master Operasional → Kehadiran** (titik yang sama untuk radius absensi Leaflet) |
-| Belum di-set | Tombol **Generate Map** ditolak; pesan ID: *Silakan isi koordinat perusahaan di Master Operasional → Kehadiran terlebih dahulu.* |
-| Destination B | Lat/lng titik denah yang digenerate |
-| Siapa punya GCP | **Perusahaan** (project + billing sendiri) |
-| Config | API key di **Pengaturan** Core (Maps Static + Routes; boleh satu key multi-API atau key terpisah) |
-| Jaringan | Core **outbound HTTPS** ke Google — **bukan** buka inbound Core ke publik |
-| Produk Google | **Routes API** (`computeRoutes`, DRIVE) + **Maps Static API** — roh sama referensi PoC lama |
-| Tidak dipakai | Maps JavaScript SDK di browser · Places · Geocoding · Street View untuk cetak |
+
+| Item            | Keputusan                                                                                                                        |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Origin A        | Lat/lng **Master Operasional → Kehadiran** (titik yang sama untuk radius absensi Leaflet)                                        |
+| Belum di-set    | Tombol **Generate Map** ditolak; pesan ID: *Silakan isi koordinat perusahaan di Master Operasional → Kehadiran terlebih dahulu.* |
+| Destination B   | Lat/lng titik denah yang digenerate                                                                                              |
+| Siapa punya GCP | **Perusahaan** (project + billing sendiri)                                                                                       |
+| Config          | API key di **Pengaturan** Core (Maps Static + Routes; boleh satu key multi-API atau key terpisah)                                |
+| Jaringan        | Core **outbound HTTPS** ke Google — **bukan** buka inbound Core ke publik                                                        |
+| Produk Google   | **Routes API** (`computeRoutes`, DRIVE) + **Maps Static API** — roh sama referensi PoC lama                                      |
+| Tidak dipakai   | Maps JavaScript SDK di browser · Places · Geocoding · Street View untuk cetak                                                    |
+
 
 #### Generate Map (per nasabah)
 
-1. Cek Origin A Kehadiran → jika kosong, tolak + pesan.  
-2. Untuk tiap titik **aktif** debitur itu yang punya **lat/lng** dan **belum** punya map → panggil Routes (polyline; gagal → garis lurus A→B) → Static Map PNG (marker A hijau, B merah, path biru; center B; arah zoom 16, size ~640×400) → simpan.  
-3. Titik yang sudah punya map → **skip**.  
+1. Cek Origin A Kehadiran → jika kosong, tolak + pesan.
+2. Untuk tiap titik **aktif** debitur itu yang punya **lat/lng** dan **belum** punya map → panggil Routes (polyline; gagal → garis lurus A→B) → Static Map PNG (marker A hijau, B merah, path biru; center B; arah zoom 16, size ~640×400) → simpan.
+3. Titik yang sudah punya map → **skip**.
 4. Titik tanpa lat/lng → skip (tidak error keras seluruh batch; boleh ringkas di hasil).
 
 Generate **tidak** mensyaratkan foto. Foto dan map **independen**.
 
 ### 3.6 Print Denah Lokasi (PDF)
 
-| Aturan | Keputusan |
-|--------|-----------|
-| Pemicu | Tombol **Print Denah Lokasi** di detail nasabah (Core) |
-| Syarat halaman | Titik **aktif** **dan** punya **minimal salah satu**: foto lokasi **atau** map PNG |
-| Nonaktif | Tidak masuk PDF (dan tidak push Edge) |
-| Urutan halaman | (1) DOMISILI (2) TEMPAT TINGGAL (3) TEMPAT KERJA — jika lolos syarat — lalu alamat tambahan aktif (arah: urutan buat / id) |
-| Kop surat | Ikuti branding perusahaan jika kop aktif |
-| Judul | **DENAH LOKASI DEB A/N {nama}** (+ label jenis alamat per halaman) |
-| Layout isi | **Vertikal**: foto lokasi **atas**, Google map **bawah**; dua gambar sebesar mungkin **satu halaman** (jangan overflow ke halaman berikutnya) |
-| Missing | Foto kosong → area foto kosong; map belum digenerate → area map kosong; tetap cetak halaman jika syarat § di atas terpenuhi |
-| Google saat print | Ideal: pakai PNG yang **sudah** digenerate; tidak wajib panggil Google lagi saat print |
+
+| Aturan            | Keputusan                                                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pemicu            | Tombol **Print Denah Lokasi** di detail nasabah (Core)                                                                                        |
+| Syarat halaman    | Titik **aktif** **dan** punya **minimal salah satu**: foto lokasi **atau** map PNG                                                            |
+| Nonaktif          | Tidak masuk PDF (dan tidak push Edge)                                                                                                         |
+| Urutan halaman    | (1) DOMISILI (2) TEMPAT TINGGAL (3) TEMPAT KERJA — jika lolos syarat — lalu alamat tambahan aktif (arah: urutan buat / id)                    |
+| Kop surat         | Ikuti branding perusahaan jika kop aktif                                                                                                      |
+| Judul             | **DENAH LOKASI DEB A/N {nama}** (+ label jenis alamat per halaman)                                                                            |
+| Layout isi        | **Vertikal**: foto lokasi **atas**, Google map **bawah**; dua gambar sebesar mungkin **satu halaman** (jangan overflow ke halaman berikutnya) |
+| Missing           | Foto kosong → area foto kosong; map belum digenerate → area map kosong; tetap cetak halaman jika syarat § di atas terpenuhi                   |
+| Google saat print | Ideal: pakai PNG yang **sudah** digenerate; tidak wajib panggil Google lagi saat print                                                        |
+
 
 ### 3.7 Push ke Edge
 
-| Item | Keputusan |
-|------|-----------|
-| Job | **Push Denah Lokasi ke Edge** di Jadwal Otomatisasi (interval + jalankan sekarang); masuk worker **serial** global |
-| Isi | Per titik **aktif**: label, lat/lng, foto lokasi (jika ada), id/ref debitur |
-| Foto | Core simpan sampai **250 KB**; saat push ke Edge **compress ≤ 25 KB**/foto (kualitas rendah OK asal lokasi masih kelihatan) |
-| Tidak dikirim | PNG hasil Google Static Map |
-| Nonaktif | Tidak ikut push |
-| UI Edge | Tidak ada Denah; data dipakai modul **Debt Collector** (§4) |
+
+| Item          | Keputusan                                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Job           | **Push Denah Lokasi ke Edge** di Jadwal Otomatisasi (interval + jalankan sekarang); masuk worker **serial** global          |
+| Isi           | Per titik **aktif**: label, lat/lng, foto lokasi (jika ada), id/ref debitur                                                 |
+| Foto          | Core simpan sampai **250 KB**; saat push ke Edge **compress ≤ 25 KB**/foto (kualitas rendah OK asal lokasi masih kelihatan) |
+| Tidak dikirim | PNG hasil Google Static Map                                                                                                 |
+| Nonaktif      | Tidak ikut push                                                                                                             |
+| UI Edge       | Tidak ada menu Denah; data dipakai **Collector → Gmap** (§4.5 G)                                                            |
+
 
 ### 3.8 Ringkas alur
 
@@ -1018,108 +1103,121 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 - Geocoding otomatis dari teks alamat (tanpa lat/lng)  
 - Maps JavaScript interaktif untuk cetak  
 - Hapus keras alamat tambahan  
-- Push PNG Google ke Edge  
+- Push PNG Google ke Edge
 
 ### 3.10 Open Denah (implementasi / non-blocker)
 
-1. Kode menu `PENGAJUAN_DENAH` + field lat/lng/foto di form Nasabah (implementasi).  
-2. Interval default job **Push Denah Lokasi** (usul selaras 5 menit).  
-3. Detail pixel layout PDF / stempel koordinat di PNG — **file contoh** boleh menyusul.  
+1. Kode menu `PENGAJUAN_DENAH` + field lat/lng/foto di form Nasabah (implementasi).
+2. Interval default job **Push Denah Lokasi** (usul selaras 5 menit).
+3. Detail pixel layout PDF / stempel koordinat di PNG — **file contoh** boleh menyusul.
 4. Nama tabel/kolom SQL pasti saat implementasi.
 
 ---
 
-## 4. Debt Collector *(MVP — Slice 1 terkunci; 2–3 draft)*
+## 4. Debt Collector *(MVP — Slice 1 + Gmap terkunci; 2–3 draft)*
 
-> **Status bagian:** **Slice 1** (feedback per CIF + pull + Laporan Collector) **terkunci**. Slice 2–3 masih arah.  
-> **Urutan draft:** (1) feedback + Laporan Collector → (2) laporan angsuran → (3) bell.  
-> **Bekal terkunci:** user + face gate + Menu Edge (§0.2), titik Denah aktif di Edge (§3).  
+> **Status bagian:** **Slice 1** (feedback per CIF + pull + Laporan Collector) **dan Gmap di detail CIF** **terkunci**. Slice 2–3 masih arah.  
+> **Urutan draft:** (1) feedback + Laporan Collector → **Gmap (selesai v0.12)** → (2) laporan angsuran → (3) bell.  
+> **Bekal terkunci:** user + face gate + Menu Edge (§0.2), titik Denah aktif di Edge (§3) → dipakai **§4.5 G**.  
 > **Ditunda diskusi detail:** grant tab menu Edge per user (pola sudah §0.2 / §4.4) — finalisasi UX assign setelah Slice 1 selesai dibahas.
 
 ### 4.1 Tujuan & zona
 
-**Collector (Edge)** = modul lapangan untuk pool debitur eligible (filter Core), **pilih CIF**, catat **feedback** (**Telepon / Kunjungan / SP**) dengan **latest** sebagai konteks di Edge, buka **laporan angsuran** (slice 2), dan terima **bell** (slice 3). Hasil feedback di-**pull** ke Core → **Pelaporan → Laporan Collector**.
+**Collector (Edge)** = modul lapangan untuk pool debitur eligible (filter Core), **pilih CIF**, catat **feedback** (**Telepon / Kunjungan / SP**) dengan **latest** sebagai konteks di Edge, buka **Gmap** (titik Denah), buka **laporan angsuran** (slice 2), dan terima **bell** (slice 3). Hasil feedback di-**pull** ke Core → **Pelaporan → Laporan Collector**.
 
-| Aktor | Zona | Peran |
-|-------|------|--------|
-| Petugas ber-menu `EDGE_COLLECTOR` | Edge | Face unlock → Collector → cari/pilih CIF → feedback / angsuran / bell |
-| Operator / SA | Core | Grant Menu Edge; filter Master Collector; jadwal push pool + tarik feedback; baca **Laporan Collector** |
-| Tanpa grant Collector | Edge | Tab Collector **tidak** muncul |
+
+| Aktor                             | Zona | Peran                                                                                                            |
+| --------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------- |
+| Petugas ber-menu `EDGE_COLLECTOR` | Edge | Face unlock → Collector → cari/pilih CIF → feedback / **Gmap** / angsuran / bell                                 |
+| Operator / SA                     | Core | Grant Menu Edge; filter Master Collector; jadwal push pool + tarik feedback + push Denah; baca **Laporan Collector** |
+| Tanpa grant Collector             | Edge | Tab Collector **tidak** muncul                                                                                   |
+
 
 ### 4.2 Scope MVP (semua ada; dikunci bertahap)
 
-| # | Slice | Status | Isi MVP |
-|---|--------|--------|---------|
-| 1 | **Feedback + Laporan Collector** | **Terkunci** | Pool push → cari/pilih **CIF** → latest + form feedback → kirim → Core pull → Laporan Collector (list/detail/export) |
-| 2 | **Laporan angsuran** | Draft | Setelah CIF terpilih → buka pantauan angsuran (field exact menyusul) |
-| 3 | **Bell** | Draft | Notif **setoran masuk** + kontrak **mendekati NPL** (dalam Y hari) |
 
-Maps/Denah di detail Collector = menyusul / open §4.8.
+| #   | Slice                            | Status       | Isi MVP                                                                                                              |
+| --- | -------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Feedback + Laporan Collector** | **Terkunci** | Pool push → cari/pilih **CIF** → latest + form feedback → kirim → Core pull → Laporan Collector (list/detail/export) |
+| 1b  | **Gmap (titik Denah)**           | **Terkunci** | Setelah CIF terpilih → **Gmap** → list titik aktif ber-lat/lng (+ foto opsional) → pin Maps / popup foto — §4.5 G   |
+| 2   | **Laporan angsuran**             | Draft        | Setelah CIF terpilih → buka pantauan angsuran (field exact menyusul)                                                 |
+| 3   | **Bell**                         | Draft        | Notif **setoran masuk** + kontrak **mendekati NPL** (dalam Y hari)                                                   |
 
 ### 4.3 Tidak ada assignment — pool bersama + Master filter
 
-| Item | Keputusan |
-|------|-----------|
-| Assign per petugas | **Tidak ada** |
-| Siapa melihat | Semua user Edge ber-menu **Collector** melihat **pool yang sama** |
-| Filter pool | Hanya **Core → Master → Pengajuan Kr → tab Collector** (wajib ada agar user Core atur debitur mana yang tampil di Edge) |
-| Unit pool | **Per CIF**: CIF masuk jika **≥1 norek** lolos filter hari tunggak + KOL |
+
+| Item               | Keputusan                                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Assign per petugas | **Tidak ada**                                                                                                           |
+| Siapa melihat      | Semua user Edge ber-menu **Collector** melihat **pool yang sama**                                                       |
+| Filter pool        | Hanya **Core → Master → Pengajuan Kr → tab Collector** (wajib ada agar user Core atur debitur mana yang tampil di Edge) |
+| Unit pool          | **Per CIF**: CIF masuk jika **≥1 norek** lolos filter hari tunggak + KOL                                                |
+
 
 #### Tab Master Collector (setting pool)
 
-| Field UI | Keputusan |
-|----------|-----------|
+
+| Field UI                                       | Keputusan                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
 | **Hari tunggak tampil di Aplikasi Web >= (X)** | Integer ≥ 0; kontrak dengan `hari_tunggak` **≥ X** eligible (mapping EOD menyusul) |
-| **Kol yang tampil di Aplikasi Web** | Checkbox multi: **L · DPK · KL · D · M** |
-| Mapping KOL | **L**=1 · **DPK**=2 · **KL**=3 · **D**=4 · **M**=5 (engine Core) |
-| Minimal checkbox | ≥ 1 KOL (tolak simpan jika kosong) |
-| **Default install** | **X = 1**; KOL **DPK · KL · D · M** tercentang (**L** tidak) |
-| Efek simpan | Job **Push Pool Collector** (jadwal + segera saat ubah) → upsert/reconcile Edge |
+| **Kol yang tampil di Aplikasi Web**            | Checkbox multi: **L · DPK · KL · D · M**                                           |
+| Mapping KOL                                    | **L**=1 · **DPK**=2 · **KL**=3 · **D**=4 · **M**=5 (engine Core)                   |
+| Minimal checkbox                               | ≥ 1 KOL (tolak simpan jika kosong)                                                 |
+| **Default install**                            | **X = 1**; KOL **DPK · KL · D · M** tercentang (**L** tidak)                       |
+| Efek simpan                                    | Job **Push Pool Collector** (jadwal + segera saat ubah) → upsert/reconcile Edge    |
+
 
 Yang tidak lolos filter **tidak** muncul di Edge (meski punya titik Denah).
 
 ### 4.4 Menu Edge dari Core
 
-| Item | Keputusan |
-|------|-----------|
-| Tempat atur | **Pengaturan user** — section **Menu Edge** |
-| Kode arah | `EDGE_ABSENSI` · `EDGE_BAP` · `EDGE_COLLECTOR` |
-| Default | **OFF** (grant eksplisit) |
-| Syarat Collector | `Akses Edge ON` + `EDGE_COLLECTOR` + face unlock sesi OK |
-| Push | Ikut **Push User** (`edge_menu_codes`); ubah grant → segera |
-| Catatan | Detail UX assign tab (BAP / Collector / …) dibahas setelah paket Slice 1; aturan di atas sudah arah terkunci |
+
+| Item             | Keputusan                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| Tempat atur      | **Pengaturan user** — section **Menu Edge**                                                                  |
+| Kode arah        | `EDGE_ABSENSI` · `EDGE_BAP` · `EDGE_COLLECTOR`                                                               |
+| Default          | **OFF** (grant eksplisit)                                                                                    |
+| Syarat Collector | `Akses Edge ON` + `EDGE_COLLECTOR` + face unlock sesi OK                                                     |
+| Push             | Ikut **Push User** (`edge_menu_codes`); ubah grant → segera                                                  |
+| Catatan          | Detail UX assign tab (BAP / Collector / …) dibahas setelah paket Slice 1; aturan di atas sudah arah terkunci |
+
 
 ### 4.5 Slice 1 — feedback per CIF (terkunci)
 
 #### A. Cari & pilih debitur (CIF)
 
-| Item | Keputusan |
-|------|-----------|
-| Unit aksi | **Per CIF / nasabah** (bukan per norek) |
-| Multi-norek | Banyak norek digabung jadi **satu** debitur di UI & Laporan |
-| Input cari | Kotak: ketik **nama** dan/atau potongan **norek** (collector tidak hafal CIF) |
-| Tampilan opsi | `Nama - NOREK1 NOREK2 NOREK3…` |
+
+| Item           | Keputusan                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Unit aksi      | **Per CIF / nasabah** (bukan per norek)                                                           |
+| Multi-norek    | Banyak norek digabung jadi **satu** debitur di UI & Laporan                                       |
+| Input cari     | Kotak: ketik **nama** dan/atau potongan **norek** (collector tidak hafal CIF)                     |
+| Tampilan opsi  | `Nama - NOREK1 NOREK2 NOREK3…`                                                                    |
 | Norek di label | Hanya norek **aktif** = kredit **belum lunas / belum tutup** (bukan hanya yang lolos filter pool) |
-| Setelah pilih | Bisa isi **feedback**; nanti juga pintu **laporan angsuran** (slice 2) |
+| Setelah pilih  | Bisa isi **feedback**; buka **Gmap** (§4.5 G); nanti juga pintu **laporan angsuran** (slice 2)    |
+
 
 #### B. Prinsip feedback (selaras BAP)
 
-| Item | Keputusan |
-|------|-----------|
-| Zona isi | Hanya **Edge** |
-| Channel / jenis | **Telepon · Kunjungan · SP** (wajib pilih satu) |
-| SP | Hanya **flag** untuk menghitung jumlah SP ke debitur; **tanpa** nomor SP / alur surat |
-| Online | **Online-only**; tidak ada DRAFT |
-| Edit setelah kirim | **Tidak** di Edge maupun Core — koreksi = feedback **baru** |
-| Konteks di Edge | Tampilkan **latest feedback** saja (bukan riwayat penuh); riwayat penuh di Core |
-| Timestamp / tanggal | **Auto** = jam **server Edge** saat submit (tidak ada field tanggal manual) |
-| Janji bayar | **Tidak ada** field terpisah — tulis di keterangan jika perlu |
-| Transfer | Core **pull** (jadwal + Tarik sekarang); worker serial; API key bridge sama |
+
+| Item                | Keputusan                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| Zona isi            | Hanya **Edge**                                                                        |
+| Channel / jenis     | **Telepon · Kunjungan · SP** (wajib pilih satu)                                       |
+| SP                  | Hanya **flag** untuk menghitung jumlah SP ke debitur; **tanpa** nomor SP / alur surat |
+| Online              | **Online-only**; tidak ada DRAFT                                                      |
+| Edit setelah kirim  | **Tidak** di Edge maupun Core — koreksi = feedback **baru**                           |
+| Konteks di Edge     | Tampilkan **latest feedback** saja (bukan riwayat penuh); riwayat penuh di Core       |
+| Timestamp / tanggal | **Auto** = jam **server Edge** saat submit (tidak ada field tanggal manual)           |
+| Janji bayar         | **Tidak ada** field terpisah — tulis di keterangan jika perlu                         |
+| Transfer            | Core **pull** (jadwal + Tarik sekarang); worker serial; API key bridge sama           |
+
 
 ```text
 [HP] Face unlock → Collector
         → Cari / pilih CIF dari pool (label Nama + norek aktif)
         → Lihat latest feedback (+ foto latest jika ada)
+        → (opsional) Gmap → list titik lat/lng → pin Maps / popup foto (§4.5 G)
         → Isi: Telepon | Kunjungan | SP + keterangan [+ foto opsional]
         → Kirim → Edge staging
         → Core Tarik Feedback Collector
@@ -1128,36 +1226,42 @@ Yang tidak lolos filter **tidak** muncul di Edge (meski punya titik Denah).
 
 #### C. Payload feedback
 
-| Field | Wajib? | Catatan |
-|-------|--------|---------|
-| Ref debitur / **CIF** | Ya | Unit kerja |
-| Jenis | Ya | Telepon / Kunjungan / SP |
-| Keterangan | Ya | Teks bebas, **max 500** karakter |
-| Foto | Tidak | Opsional; **max 1** file; hard max **100 KB** setelah normalize (arah JPEG); satu kesatuan dengan baris feedback |
-| Tanggal kejadian | Auto | = `submitted_at` (jam server Edge) |
-| Submitter | Auto | User sesi Edge |
-| Id Edge idempoten | Auto | Untuk pull aman / anti-duplikat |
+
+| Field                 | Wajib? | Catatan                                                                                                          |
+| --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------- |
+| Ref debitur / **CIF** | Ya     | Unit kerja                                                                                                       |
+| Jenis                 | Ya     | Telepon / Kunjungan / SP                                                                                         |
+| Keterangan            | Ya     | Teks bebas, **max 500** karakter                                                                                 |
+| Foto                  | Tidak  | Opsional; **max 1** file; hard max **100 KB** setelah normalize (arah JPEG); satu kesatuan dengan baris feedback |
+| Tanggal kejadian      | Auto   | = `submitted_at` (jam server Edge)                                                                               |
+| Submitter             | Auto   | User sesi Edge                                                                                                   |
+| Id Edge idempoten     | Auto   | Untuk pull aman / anti-duplikat                                                                                  |
+
 
 **Foto + latest:** foto adalah bagian paket feedback. Jika latest **tanpa** foto → Edge tidak menampilkan foto. Jika latest **dengan** foto → tampil bersama latest.
 
 #### D. Staging Edge & retain setelah pull
 
-| Kondisi | Perilaku |
-|---------|----------|
-| Baru dikirim | Masuk antrian staging (belum di-pull); bisa >1 baris menunggu jika Core belum tarik |
-| Core pull sukses | Semua baris antrian + file foto terkait masuk Core |
-| Setelah pull | Edge **hapus** feedback (dan foto) yang sudah ter-pull **kecuali latest** per CIF |
-| Latest di Edge | 1 feedback terbaru per CIF (+ fotonya **hanya jika** feedback itu punya foto); read-only konteks |
-| Multi-submit sebelum pull | Semua masuk Core; setelah sync Edge hanya keep yang paling baru |
+
+| Kondisi                   | Perilaku                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| Baru dikirim              | Masuk antrian staging (belum di-pull); bisa >1 baris menunggu jika Core belum tarik              |
+| Core pull sukses          | Semua baris antrian + file foto terkait masuk Core                                               |
+| Setelah pull              | Edge **hapus** feedback (dan foto) yang sudah ter-pull **kecuali latest** per CIF                |
+| Latest di Edge            | 1 feedback terbaru per CIF (+ fotonya **hanya jika** feedback itu punya foto); read-only konteks |
+| Multi-submit sebelum pull | Semua masuk Core; setelah sync Edge hanya keep yang paling baru                                  |
+
 
 #### E. Push pool Core → Edge (minimal Slice 1)
 
-| Field | Catatan |
-|-------|---------|
-| Id debitur + **CIF** + nama | Wajib |
-| Daftar **norek aktif** (belum lunas/tutup) untuk label | Wajib |
-| Meta ringkas norek yang lolos filter (hari tunggak, KOL) | Opsional berguna; tidak pecah unit aksi per norek |
-| Titik Denah | Job Denah terpisah; belum wajib untuk kirim feedback |
+
+| Field                                                    | Catatan                                              |
+| -------------------------------------------------------- | ---------------------------------------------------- |
+| Id debitur + **CIF** + nama                              | Wajib                                                |
+| Daftar **norek aktif** (belum lunas/tutup) untuk label   | Wajib                                                |
+| Meta ringkas norek yang lolos filter (hari tunggak, KOL) | Opsional berguna; tidak pecah unit aksi per norek    |
+| Titik Denah                                              | Job Denah terpisah (§3.7); **wajib** untuk **Gmap** (§4.5 G); **tidak** wajib untuk kirim feedback |
+
 
 Reconcile: keluar filter → hilang dari pool; feedback yang sudah di-pull **tetap** di Core / Laporan Collector.
 
@@ -1168,47 +1272,90 @@ Reconcile: keluar filter → hilang dari pool; feedback yang sudah di-pull **tet
 - Tidak auto-ubah KOL / jadwal / teller di slice ini.
 - Baca & export lewat **§4.6 Laporan Collector**.
 
-### 4.6 Laporan Collector (Core) — terkunci
+#### G. Gmap / titik Denah di detail CIF (terkunci)
+
+> **Zona:** hanya **Edge Collector** setelah CIF dipilih. **Bukan** menu Denah. Data dari **Push Denah Lokasi** (§3.7). PNG Google Static **tidak** pernah di Edge.
+
+```text
+[HP] Collector → pilih CIF
+        → Tombol Gmap (+ icon pin jika ada)
+        → Dropdown / sheet: titik aktif yang punya lat/lng
+             (DOMISILI · TEMPAT TINGGAL · TEMPAT KERJA · alamat tambahan)
+             + thumbnail foto jika ada (compress push ≤ 25 KB)
+        → Tap label  → buka Google Maps pin (q=lat,lng) — navigasi lanjut di GMaps
+        → Tap gambar → popup foto ~80% layar (tanpa zoom)
+```
+
 
 | Item | Keputusan |
-|------|-----------|
-| Lokasi menu | **Pelaporan → Laporan Collector** |
-| Agregasi list | **1 row per CIF** yang sudah punya **≥1** feedback |
-| CIF di UI | Boleh tampil di Core (operator); Edge tidak menonjolkan CIF di label utama |
+| ---- | --------- |
+| Pintu UI | Tombol **Gmap** (+ icon pinpoint jika tersedia; jika tidak → teks **Gmap** saja) di detail CIF |
+| Sumber data | Job **Push Denah Lokasi** (§3.7): label, lat, lng, foto lokasi opsional, id/ref debitur·CIF |
+| Relasi pool | Hanya CIF yang sedang dibuka di Collector; titik **bukan** dari filter KOL — dari push Denah |
+| Syarat baris tampil | Titik **aktif** **dan** punya **lat/lng** valid (bukan null / jangan anggap `0,0` sebagai titik) |
+| Foto tanpa lat/lng | **Abaikan** — tidak masuk dropdown (inti fitur = koordinat Maps) |
+| Lat/lng tanpa foto | **Tampil** — label saja, tanpa thumbnail |
+| Slot / label | Semua yang lolos syarat: **DOMISILI** · **TEMPAT TINGGAL** · **TEMPAT KERJA** · **alamat tambahan** (label teks bebas) |
+| Urutan list | Sama arah PDF Denah: (1) DOMISILI (2) TEMPAT TINGGAL (3) TEMPAT KERJA lalu tambahan (urutan buat / id) |
+| Hit target | **Label / teks** → Maps; **thumbnail** → popup foto; area lain row = no-op (jangan campur) |
+| URL Maps | Pin saja: `https://www.google.com/maps?q={lat},{lng}` (tab/window baru). **Bukan** Directions dari GPS petugas |
+| Google di Edge | **Tidak** — tanpa Routes / Static / Maps JS / Places / API key di Edge |
+| Popup foto | Modal ~**80%** viewport; tutup X / tap luar; **tanpa** pinch-zoom MVP |
+| Foto rusak / missing file | Label + Maps tetap; tanpa thumbnail |
+| Empty state | Tidak ada titik lolos syarat → tombol **Gmap** **disabled** + pesan ID singkat (mis. *Belum ada lokasi dengan koordinat*) |
+| Edit di Edge | **Tidak** — lat/lng/foto/aktif hanya Core (Nasabah / Denah) |
+| Di luar lingkup | Menu Denah di Edge; kirim PNG Static Google; geocoding di Edge |
+
+
+### 4.6 Laporan Collector (Core) — terkunci
+
+
+| Item          | Keputusan                                                                  |
+| ------------- | -------------------------------------------------------------------------- |
+| Lokasi menu   | **Pelaporan → Laporan Collector**                                          |
+| Agregasi list | **1 row per CIF** yang sudah punya **≥1** feedback                         |
+| CIF di UI     | Boleh tampil di Core (operator); Edge tidak menonjolkan CIF di label utama |
+
 
 #### A. List (record row debitur)
 
 Kolom arah (boleh disesuaikan tipis saat UI):
 
-| Kolom | Catatan |
-|-------|---------|
-| Nama nasabah | |
-| CIF | Tampil di Core |
-| **Telepon (n)** | Count jenis Telepon |
-| **Kunjungan (n)** | Count jenis Kunjungan |
-| **SP (n)** | Count jenis SP |
-| Feedback terakhir | Ringkas jenis / cuplikan |
-| Tgl terakhir | Dari `submitted_at` latest |
+
+| Kolom              | Catatan                      |
+| ------------------ | ---------------------------- |
+| Nama nasabah       |                              |
+| CIF                | Tampil di Core               |
+| **Telepon (n)**    | Count jenis Telepon          |
+| **Kunjungan (n)**  | Count jenis Kunjungan        |
+| **SP (n)**         | Count jenis SP               |
+| Feedback terakhir  | Ringkas jenis / cuplikan     |
+| Tgl terakhir       | Dari `submitted_at` latest   |
 | Submitter terakhir | User Edge yang submit latest |
+
 
 - Filter di dalam list (periode, nama/CIF, submitter, dll. — detail field menyusul implementasi).
 - **Double-click** row → detail feedback CIF itu.
 
 #### B. Detail (satu CIF)
 
-| Item | Keputusan |
-|------|-----------|
-| Isi | **Semua** feedback CIF itu dalam satu layar (timeline) |
-| Sort | **Descending** — latest paling atas |
-| Foto | Inline per baris feedback jika ada |
-| Submitter / jenis / waktu / keterangan | Tampil per baris |
+
+| Item                                   | Keputusan                                              |
+| -------------------------------------- | ------------------------------------------------------ |
+| Isi                                    | **Semua** feedback CIF itu dalam satu layar (timeline) |
+| Sort                                   | **Descending** — latest paling atas                    |
+| Foto                                   | Inline per baris feedback jika ada                     |
+| Submitter / jenis / waktu / keterangan | Tampil per baris                                       |
+
 
 #### C. Export
 
-| Level | Excel | PDF |
-|-------|-------|-----|
-| **List** | Export **record row list debitur** — **hanya setelah filter** dipakai (ikut hasil filter aktif) | Export **semua feedback** row-per-row untuk CIF yang lolos filter list (bukan hanya ringkas list) |
-| **Detail** | — (tidak wajib MVP) | Export **semua feedback CIF itu saja** (satu orang) |
+
+| Level      | Excel                                                                                           | PDF                                                                                               |
+| ---------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **List**   | Export **record row list debitur** — **hanya setelah filter** dipakai (ikut hasil filter aktif) | Export **semua feedback** row-per-row untuk CIF yang lolos filter list (bukan hanya ringkas list) |
+| **Detail** | — (tidak wajib MVP)                                                                             | Export **semua feedback CIF itu saja** (satu orang)                                               |
+
 
 Pola Excel mengikuti laporan Core lain (header/filter-aware).
 
@@ -1222,19 +1369,21 @@ Pola Excel mengikuti laporan Core lain (header/filter-aware).
 
 #### Slice 3 — Bell
 
-| Jenis notif | Arah |
-|-------------|------|
-| **Setoran masuk** | Status setoran terkait pool/kontrak yang relevan |
+
+| Jenis notif       | Arah                                                                    |
+| ----------------- | ----------------------------------------------------------------------- |
+| **Setoran masuk** | Status setoran terkait pool/kontrak yang relevan                        |
 | **Mendekati NPL** | Kontrak yang dalam **Y hari** akan/menuju NPL (definisi NPL & Y = open) |
+
 
 Audience bell (semua Collector vs subset) = open §4.8.
 
-### 4.8 Open / blocker sisa (bukan Slice 1)
+### 4.8 Open / blocker sisa (bukan Slice 1 / Gmap)
 
-1. Laporan angsuran Edge: **snapshot push** vs **online fetch** saat buka? Unit pantauan: CIF vs norek?  
-2. Bell: nilai **Y** hari NPL digeser di mana; notif ke **semua** petugas Collector atau aturan lain?  
-3. Maps / Denah di detail Collector — masuk MVP setelah slice 2–3 atau post-MVP?  
-4. Field filter exact Laporan Collector (selain “ada filter”) saat implementasi.  
+1. Laporan angsuran Edge: **snapshot push** vs **online fetch** saat buka? Unit pantauan: CIF vs norek?
+2. Bell: nilai **Y** hari NPL digeser di mana; notif ke **semua** petugas Collector atau aturan lain?
+3. ~~Maps / Denah di detail Collector~~ — **terkunci v0.12** sebagai **§4.5 G** (MVP sekarang, tidak menunggu slice 2–3).
+4. Field filter exact Laporan Collector (selain “ada filter”) saat implementasi.
 5. Finalisasi UX assign Menu Edge (tab BAP / Collector / …) — aturan grant sudah §4.4.
 
 ---
@@ -1247,28 +1396,32 @@ Audience bell (semua Collector vs subset) = open §4.8.
 
 ## 99. Catatan open / belum dikunci
 
-- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Menu Edge** (`EDGE_*`) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + **Laporan Collector** + SA reset wajah (implementasi).
+- Kode menu **Master Pengajuan Kr** + **Pengaturan Model AI** + **Akses Edge** + **Menu Edge** (`EDGE_`*) + **Kehadiran** + **Laporan Kehadiran** + **Denah Lokasi** + **Laporan Collector** + SA reset wajah (implementasi).
 - Interval default job **Push User** / **Push Denah Lokasi** / **Push Pool Collector** / **Tarik Feedback Collector** (usul 5 menit; Import Absensi default 5 menit sudah §2.6).
 - Vendor VPS + ukuran mesin Edge (cukup kecil selama concurrent ≤ 5).
 - Domain Cloudflare untuk Edge.
 - Apakah menu Edge satu SPA terpisah atau path terpisah dari monorepo Core (arah: **deploy terpisah**, boleh satu monorepo kode — belum dikunci).
-- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**. Open Denah: lihat **§3.10**. Open Collector sisa (slice 2–3 / Denah / UX menu): lihat **§4.8**.
+- Open BAP sisa: lihat **§1.9**. Open Absensi implementasi: lihat **§2.13**. Open Denah: lihat **§3.10**. Open Collector sisa (slice 2–3 / UX menu; **Gmap sudah §4.5 G**): lihat **§4.8**.
 
 ---
 
 ## 100. Riwayat versi
 
-| Ver | Tanggal | Ringkas |
-|-----|---------|---------|
-| 0.1 | 2026-11-16 | Outline modul besar saja |
-| 0.2 | 2026-11-16 | Kunci topologi Core / Edge VPS / Cloudflare; draft alur BAP end-to-end + status + open field |
-| 0.3 | 2026-11-16 | Kunci sisi Edge BAP: form field, batch foto ≤250KB JPEG, online-only, daftar milik sendiri, tanpa link kredit; arah Core-pull + hapus file setelah checksum match; jam = server Edge (target WIB/NTP) |
-| 0.4 | 2026-11-16 | Kunci transfer: Core pull outbound 5 menit + Tarik sekarang, antrian serial, retry 2×, gagal batch utuh, API key, checksum lalu hapus file Edge; draft §1.10 Core |
-| 0.5 | 2026-11-16 | Kunci Core Foto Agunan / Model AI: tab BAP, train CLOSED-only, sumber latih + Z lookback, cek ulang X/Y max 3→FINAL, override→FINAL, PDF grid, backlog post-train; Laporan BAP masih open |
-| 0.6 | 2026-11-16 | Kunci Laporan BAP + Master Pengajuan Kr: list/detail/Excel, nonaktif cascade, nomor `XXXX/BAP/YYYY` saat cetak pertama (counter global, reset per tahun), PDF KOP+TTD mapping MECE, tanpa Taksasi Bank; create Core → shell Foto Agunan |
-| 0.7 | 2026-11-16 | Kunci §0.2 User Edge: push user (jadwal/manual/event), kill-switch segera, login sekali cache permanen, gate fitur = verifikasi wajah per buka app (bukan absen masuk), embedding VPS, 00:00 WIB hari baru; stub §2 + job Import Absensi |
-| 0.8 | 2026-11-16 | Kunci §2 Absensi: face-api.js + lokasi Leaflet, masuk sekali/pulang replace, Master Kehadiran, kalender H/M/K (skip hari ini), appeal, Laporan Kehadiran + Excel, Import Absensi 5 menit |
-| 0.9 | 2026-11-16 | Kunci §3 Denah Lokasi: menu Pengajuan Kredit, tabel utilitas + overlay 3 slot Nasabah, alamat tambahan teks bebas, Generate Map (Routes+Static) Origin=Kehadiran, Print PDF vertikal, push Edge tanpa PNG (foto ≤25 KB), delta Nasabah lat/lng+foto ≤250 KB |
-| 0.10-pre | 2026-11-16 | Predraft §4 Collector: no-assignment pool bersama; Menu Edge di Pengaturan user; filter Master tab Collector (hari tgk ≥ X + KOL L/DPK/KL/D/M); slice pilih debitur → feedback Edge → Core pull; open §4.6 |
-| 0.10 | 2026-11-16 | Perluas §4 MVP: unit per-norek + cari multi-norek, feedback kunjungan/telp + riwayat wajib, slice laporan angsuran & bell (setoran/NPL); urutan draft 1→2→3; open §4.7 |
-| 0.11 | 2026-11-17 | Kunci §4 Slice 1: unit per-CIF; jenis Telepon/Kunjungan/SP; keterangan max 500; foto opsional 1×≤100KB; Edge retain latest saja setelah pull; Master default X=1 + DPK/KL/D/M; **Pelaporan → Laporan Collector** (list count + detail desc + Excel/PDF filter-aware); open sisa §4.8 |
+
+| Ver      | Tanggal    | Ringkas                                                                                                                                                                                                                                                                              |
+| -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.1      | 2026-11-16 | Outline modul besar saja                                                                                                                                                                                                                                                             |
+| 0.2      | 2026-11-16 | Kunci topologi Core / Edge VPS / Cloudflare; draft alur BAP end-to-end + status + open field                                                                                                                                                                                         |
+| 0.3      | 2026-11-16 | Kunci sisi Edge BAP: form field, batch foto ≤250KB JPEG, online-only, daftar milik sendiri, tanpa link kredit; arah Core-pull + hapus file setelah checksum match; jam = server Edge (target WIB/NTP)                                                                                |
+| 0.4      | 2026-11-16 | Kunci transfer: Core pull outbound 5 menit + Tarik sekarang, antrian serial, retry 2×, gagal batch utuh, API key, checksum lalu hapus file Edge; draft §1.10 Core                                                                                                                    |
+| 0.5      | 2026-11-16 | Kunci Core Foto Agunan / Model AI: tab BAP, train CLOSED-only, sumber latih + Z lookback, cek ulang X/Y max 3→FINAL, override→FINAL, PDF grid, backlog post-train; Laporan BAP masih open                                                                                            |
+| 0.6      | 2026-11-16 | Kunci Laporan BAP + Master Pengajuan Kr: list/detail/Excel, nonaktif cascade, nomor `XXXX/BAP/YYYY` saat cetak pertama (counter global, reset per tahun), PDF KOP+TTD mapping MECE, tanpa Taksasi Bank; create Core → shell Foto Agunan                                              |
+| 0.7      | 2026-11-16 | Kunci §0.2 User Edge: push user (jadwal/manual/event), kill-switch segera, login sekali cache permanen, gate fitur = verifikasi wajah per buka app (bukan absen masuk), embedding VPS, 00:00 WIB hari baru; stub §2 + job Import Absensi                                             |
+| 0.8      | 2026-11-16 | Kunci §2 Absensi: face-api.js + lokasi Leaflet, masuk sekali/pulang replace, Master Kehadiran, kalender H/M/K (skip hari ini), appeal, Laporan Kehadiran + Excel, Import Absensi 5 menit                                                                                             |
+| 0.9      | 2026-11-16 | Kunci §3 Denah Lokasi: menu Pengajuan Kredit, tabel utilitas + overlay 3 slot Nasabah, alamat tambahan teks bebas, Generate Map (Routes+Static) Origin=Kehadiran, Print PDF vertikal, push Edge tanpa PNG (foto ≤25 KB), delta Nasabah lat/lng+foto ≤250 KB                          |
+| 0.10-pre | 2026-11-16 | Predraft §4 Collector: no-assignment pool bersama; Menu Edge di Pengaturan user; filter Master tab Collector (hari tgk ≥ X + KOL L/DPK/KL/D/M); slice pilih debitur → feedback Edge → Core pull; open §4.6                                                                           |
+| 0.10     | 2026-11-16 | Perluas §4 MVP: unit per-norek + cari multi-norek, feedback kunjungan/telp + riwayat wajib, slice laporan angsuran & bell (setoran/NPL); urutan draft 1→2→3; open §4.7                                                                                                               |
+| 0.11     | 2026-11-17 | Kunci §4 Slice 1: unit per-CIF; jenis Telepon/Kunjungan/SP; keterangan max 500; foto opsional 1×≤100KB; Edge retain latest saja setelah pull; Master default X=1 + DPK/KL/D/M; **Pelaporan → Laporan Collector** (list count + detail desc + Excel/PDF filter-aware); open sisa §4.8 |
+| 0.12     | 2026-11-17 | Kunci **§4.5 G Gmap** di detail Collector: tombol **Gmap**; list titik Denah aktif ber-lat/lng (+ foto opsional ≤25 KB dari push); tap label → pin Maps; tap gambar → popup ~80%; tanpa PNG Static / API Google di Edge; empty = disabled + pesan ID; tutup open §4.8 poin 3 |
+
+
