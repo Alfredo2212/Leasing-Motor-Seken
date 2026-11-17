@@ -2,7 +2,12 @@
 
 Update rutin memakai **`Xentrix-update.bat`**, bukan `Xentrix-init.bat`.
 
-Loncat versi (mis. 1.0.4 → 1.0.6) = **paket penuh** + init. Patch di folder ini hanya **satu langkah** (`from` → `to`).
+Patch di folder ini = **satu langkah** (`from` → `to`). Tiap naik versi **wajib** buat patch baru **dan simpan arsip** patch lama.
+
+- Buyer stuck di `1.0.4` yang mau ke `1.0.6` → kirim rantai zip **`1.0.5` lalu `1.0.6`** (jalankan update berurutan).
+- Alternatif loncat tanpa rantai = **paket penuh** + `Xentrix-init.bat`.
+
+Notes untuk Cursor / checklist bump: **`NOTES-FOR-CURSOR.md`**.
 
 ## Struktur zip yang dikirim ke buyer
 
@@ -51,15 +56,23 @@ Skrip update **menolak** menimpa `.env` dan `installers\` meski ada di payload.
 
 ## Membuat patch (manual / HQ)
 
-1. Salin `_template/` → `updates-staging/1.0.6/` (atau nama `to`).
+1. Salin `_template/` → `staging/1.0.6/` (atau nama `to`).
 2. Edit `manifest.json` (`from` / `to`).
 3. Masukkan **hanya file yang berubah** ke `payload/` dengan path relatif sama seperti di `C:\Xentrix\` (contoh `payload/backend/src/...`).
-4. Sertakan `Xentrix-update.bat` + `scripts/Update-Server.ps1` dari kerangka `Xentrix/` di repo.
+4. Sertakan `Xentrix-update.bat` + `scripts/Update-Server.ps1` dari kerangka `Xentrix/` di repo (sudah ada di `_template/`).
 5. Zip **isi** folder (hindari `__MACOSX` / `.DS_Store` di Mac).
+6. Simpan zip ke arsip HQ (jangan buang patch versi sebelumnya).
 
 Contoh zip di macOS:
 
 ```bash
-cd updates-staging/1.0.6
-zip -r ../../Xentrix-update-1.0.6.zip . -x "*.DS_Store" -x "**/.DS_Store" -x "__MACOSX/*"
+cd staging/1.0.6
+zip -r ../../archive/Xentrix-update-1.0.6.zip . -x "*.DS_Store" -x "**/.DS_Store" -x "__MACOSX/*"
 ```
+
+## Rantai untuk buyer stuck
+
+| Buyer sekarang | Target | Kirim |
+| --- | --- | --- |
+| 1.0.5 | 1.0.6 | `Xentrix-update-1.0.6.zip` |
+| 1.0.4 | 1.0.6 | `…-1.0.5.zip` lalu `…-1.0.6.zip` (berurutan) |

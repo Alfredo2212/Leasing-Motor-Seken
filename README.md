@@ -166,7 +166,7 @@ Run pertama membuat `Xentrix/.env` dari `.env.example`: password database acak d
 
 Kalau port 80 sudah terpakai, alamatnya menjadi `http://localhost:8080/`. Dari PC lain: `http://IP-PC-server/` (tambah `:8080` bila port bergeser).
 
-Pembaruan **berurutan** (disarankan): siapkan zip patch di `releases/patches/` (lihat README di situ), extract ke `C:\Xentrix\updates\<versi>\`, lalu klik **`Xentrix-update.bat`** — bukan init, bukan ikon Desktop. `.env` / `installers` / volume data tidak ditimpa. Folder patch dihapus otomatis jika sukses.
+Pembaruan **berurutan** (disarankan): siapkan zip patch di `releases/patches/` (lihat README + `NOTES-FOR-CURSOR.md` di situ). Tiap naik versi buat patch `prev→new` dan **simpan arsip** agar buyer yang stuck bisa naik bertahap (mis. `.04` → kasih `.05` lalu `.06`). Extract ke `C:\Xentrix\updates\<versi>\`, lalu klik **`Xentrix-update.bat`** — bukan init, bukan ikon Desktop. `.env` / `installers` / volume data tidak ditimpa. Folder patch dihapus otomatis jika sukses.
 
 Pembaruan **loncat versi** atau pasang ulang: di mesin penyiapan jalankan `./scripts/package-prod.sh`, salin folder `Xentrix` ke `C:\Xentrix` (biarkan `.env` dan `installers` bila data tetap), lalu klik `Xentrix-init.bat`. Foto nasabah, agunan, logo, dan audit ada di volume Docker, bukan di folder yang disalin.
 

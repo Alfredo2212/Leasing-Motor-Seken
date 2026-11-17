@@ -1,0 +1,24 @@
+---
+description: Saat naik versi Xentrix, wajib buat patch berurutan + jaga rantai untuk buyer yang stuck
+globs: VERSION,backend/src/main/resources/app.version,releases/patches/**/*,Xentrix/Xentrix-update.bat,Xentrix/scripts/Update-Server.ps1,scripts/package-prod.sh
+alwaysApply: false
+---
+
+# Xentrix version bump & patches
+
+Detail checklist: `releases/patches/NOTES-FOR-CURSOR.md`.
+
+## Wajib saat naik versi (mis. 1.0.5 → 1.0.6)
+
+1. Update **`VERSION`** (root) dan `backend/src/main/resources/app.version` (sama string, tanpa `v`).
+2. Buat **patch berurutan** `from: [prev]` → `to: [new]` dari `releases/patches/_template/`.
+3. Isi `payload/` hanya file yang berubah; jangan `.env` / `installers/`.
+4. Sertakan `Xentrix-update.bat` + `scripts/Update-Server.ps1` di zip patch.
+5. **Jangan hapus** patch lama di arsip HQ (`1.0.4→1.0.5`, `1.0.5→1.0.6`, …) — buyer stuck di `.04` dapat rantai `.05` lalu `.06`.
+6. Update rutin buyer = **`Xentrix-update.bat`**, bukan `Xentrix-init.bat`. Init = pasang baru / loncat besar / reset.
+
+## Jangan
+
+- Anggap ganti nomor versi = patch otomatis (belum ada generator).
+- Hanya simpan patch terakhir (putus rantai).
+- Menimpa `.env` di payload.
