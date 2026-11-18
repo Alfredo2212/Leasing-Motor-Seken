@@ -1,7 +1,7 @@
 # Blueprint MVP — Xentrix CORE
 
-> **Status:** Draft **v0.29** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 17 November 2026 (rename produk; isi domain kredit tetap dari v0.28 / 25 September 2026)  
+> **Status:** Draft **v0.39** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 18 November 2026 (pointer Cabang v0.14 + wipe Manual Debet + EOD closeout / PAID_OFF titipan; domain kredit inti dari v0.28)  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff + **catatan keluarga produk / lisensi**  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
@@ -65,7 +65,7 @@
 | 33 | Admin / provisi | Field form tetap ada; **tidak mengubah** rumus angsuran flat §13 (biaya terpisah dari angsuran) |
 | 34 | Accounting `LOAN_DISBURSED` | Arah **Phase 6** saja. Phase 3/4: opsional stub/catatan event — **jangan** bangun GL penuh |
 | 35 | Validasi field (wajib/opsional) | **Untuk sekarang: jangan hard-wajibkan field** di form (nasabah / kredit / agunan / dll.). Fokus UI & alur dulu; **aturan validasi wajib** = fase setelah UI selesai |
-| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.10**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.7** s/d Reversal terkunci. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
+| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.14**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.11** (s/d Kas Kasanah + EOD closeout / PAID_OFF titipan); Manual Debet **wipe**. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
 | 37 | Foto agunan | Upload gambar biasa (jenis/slot bebas — admin yang input). **Tanpa GPS**. Jumlah/slot wajib = menyusul bersama paket validasi (§0 no.35) |
 | 38 | Brand & shell UI | Nama produk default **Xentrix CORE**. Login + shell mengikuti **mockup** (Ant Design). Setelah login: **Dashboard notebook kosong** (welcome banner saja; **tanpa** KPI/chart/tabel). Pengaturan “menu awal favorit” = menyusul. Nama perusahaan buyer = Pengaturan Sistem |
 | 39 | Seed SA (dev) | Username **`admin`** / password **`Admin@123`** (ganti di production). SA = semua menu assignable; tidak bisa nonaktif/hapus |
@@ -78,8 +78,11 @@
 | 42d | Reversal setoran | **Hanya** batalkan setoran `POSTED`. List = setoran **milik user login**, `tanggal_setor` = **tanggal sistem** hari ini, belum pernah `REVERSED`. Reverse **penuh** saja; **alasan wajib**. Dalam `limit_reversal` → langsung; overlimit/limit kosong → window otor (`OTOR_REVERSAL`) — pola Setuju/Tolak/Revisi sama overlimit. Satu setoran **sekali** reverse. Saldo titipan boleh **negatif**. Tidak diblok meski dana sudah terpakai auto debet. Katalog → **§5.8 C + §12.8 E** |
 | 42e | COA teller | Mapping Debet/Kredit = **Master Teller** (**per user**). Jenis fix: **Setoran TUNAI**, **Setoran TRANSFER**, **Pelunasan** (Pokok / Bunga / Penalty / Denda — masing-masing pasangan Dr/Cr). **Reversal = mirror otomatis** (tukar Dr↔Cr) dari mapping Setoran sesuai metode asal (`TUNAI`\|`TRANSFER`) — **tanpa** baris setting terpisah. Hanya leaf. Belum lengkap → blok **"COA Belum diatur"**. Katalog → **§12.14** |
 | 42f | Pelunasan dipercepat | **Terkunci rumus v0.24** — menu **Teller → Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`). Mode bunga (3 opsi) + **penalty %** default di **Master → Parameter** (**global**, kontrak lama & baru ikut setting aktif). UI: lookup norek → jadwal penuh → hitung otomatis → tombol Lunaskan → **selalu** window otor (`OTOR_PELUNASAN_DIPERCEPAT`, tanpa limit). Setuju → potong titipan **langsung**, semua baris belum `PAID` → `PAID`, kontrak → `PAID_OFF` (**tanpa** tunggu EOD) + **sesuaikan/muntahkan PPKA segera** (§5.11 / §13.6). **Tidak ada** reversal pelunasan. Katalog → **§5.8 D + §12.8 F + §13.5** |
-| 42g | Pelunasan — rumus ringkas | **Angsuran** = pokok + bunga (tanpa denda). **Dasar penalty** = Σ sisa angsuran terhitung (pokok+bunga per mode). **Total bayar** = `dasar + penalty + Σ denda` (`penalty = round(dasar × pct/100)`). Label UI: **penalty**. Default **1%**; di layar **boleh diubah** → auto-recalc. Mode 3: `n = max(0, tgl_sistem − tgl_jto_cutoff − 1)` (contoh 15→26 = **10**); `N = tgl_jto_berikutnya − tgl_jto_cutoff`; bunga periode = `round(bunga × n/N)`. Syarat: `saldo_titipan ≥ total`. Sisa titipan setelah lunas **tetap di rekening** (note nanti). Setelah `PAID_OFF`: setoran/reversal → **“Kredit sudah lunas”** |
+| 42g | Pelunasan — rumus ringkas | **Angsuran** = pokok + bunga (tanpa denda). **Dasar penalty** = Σ sisa angsuran terhitung (pokok+bunga per mode). **Total bayar** = `dasar + penalty + Σ denda` (`penalty = round(dasar × pct/100)`). Label UI: **penalty**. Default **1%**; di layar **boleh diubah** → auto-recalc. Mode 3: `n = max(0, tgl_sistem − tgl_jto_cutoff − 1)` (contoh 15→26 = **10**); `N = tgl_jto_berikutnya − tgl_jto_cutoff`; bunga periode = `round(bunga × n/N)`. Syarat: `saldo_titipan ≥ total`. Sisa titipan setelah lunas **tetap di rekening**. Setelah `PAID_OFF`: **tolak semua uang masuk** ke titipan; **izinkan semua uang keluar** (§0 no.42i / Cabang §13.11) |
+| 42h | Manual Debet Angsuran | **WIPE (direncanakan)** — menu/API/kode `MANUAL_DEBET_ANGSURAN` **dihapus** dari produk. Potong angsuran JTO = **hanya** Auto Debet di EOD. Lunas penuh natural = closeout EOD (§0 no.43a). Early = Pelunasan dipercepat. Histori alokasi `sumber=MANUAL_DEBET` **tetap** dilabel di laporan (data lama). Coding wipe **setelah** EDGE / bersama langkah EOD 1b — **jangan bump `app.version` hanya karena spek** |
+| 42i | `PAID_OFF` + titipan | Setelah kontrak `PAID_OFF`: **larang semua arus yang menaikkan** `saldo_titipan` norek itu (Setoran; PB sebagai **tujuan**; channel lain uang masuk). **Izinkan semua arus yang menurunkan** titipan (Penarikan; PB sebagai **sumber**; Biaya/Pendapatan TITIPAN yang memotong; dll.). `saldo_berjalan` = baki pokok (bukan titipan) → 0 saat closeout. Detail → Cabang §13.11; sync §5.8 B2/D |
 | 43 | Tanggal sistem & EOD | Operasional memakai **tanggal sistem** (bisnis). **EOD selalu manual**. Satu proses EOD = tutup **satu** tanggal sistem; sukses → `D+1`. Gagal → tanggal tetap. Multi-close boleh (contoh Jumat tutup beruntun). **Note UI (bahas sesi EOD):** satu klik EOD di Jumat bisa **auto jalankan beruntun** Jumat–Sabtu–Minggu dengan progress **satu hari per satu hari** + rinci jelas — **belum** dikunci detail UI. Aturan **hari libur + hari tunggak + mode JTO** = **§5.8 B / §12.11** (Phase 4B). Auto debet = langkah di dalam EOD |
+| 43a | EOD — closeout lunas alami | Setelah auto debet: jika **semua** baris jadwal `PAID` → `PAID_OFF` + `saldo_berjalan=0` + muntah PPKA + Pair 2 sisa amor (**tanpa** penalty). **Titipan boleh sisa**. Urutan: `(1) auto debet` → **`(1b) closeout`** → `(2) amortisasi…`. Menggantikan peran closeout yang tadinya hanya di Manual Debet. Cabang: tag closeout = cabang kontrak (Cabang §13.11); spek tag EOD penuh menyusul |
 | 44 | Pengaturan Auto Debet (SA) | Menu **Master → Parameter → Pengaturan Auto Debet**. Global untuk kontrak **baru**: (1) `% thresh_denda`, (2) mode denda (3 opsi). **Urutan P/B/D pindah ke master kolek** (§0 no.47) — **bukan** lagi di sini. Saat **Setuju**: **freeze/snapshot** hanya `%` + mode ke rekening/kontrak. Ubah thresh/mode Master **tidak** mengubah kontrak lama. Katalog → **§12.10** |
 | 45 | Pengaturan JTO (SA) | Menu **Master → Parameter → Pengaturan JTO**. **Global** (nasabah lama & baru ikut setting aktif). Dua mode saling eksklusif: **`HITUNG_LIBUR_NORMAL`** vs **`WADAH_TUNGGAK_LIBUR`**. Ganti mode **diblok** jika masih ada baris `hari_tunggak_libur > 0` (pesan §12.11). Katalog → **§12.11** |
 | 46 | Master hari libur (SA) | Tiga lapisan: (1) **libur fix** mingguan (mis. Sabtu+Minggu / Sabtu saja / Jumat+Sabtu+Minggu); (2) **libur tambahan** per tanggal kalender; (3) **hari masuk override** (tanggal yang biasanya libur fix jadi hari kerja). Dipakai untuk mode JTO + accrue. Katalog → **§12.11** |
@@ -543,6 +546,11 @@ EOD tutup tanggal D:
         — urutan P/B/D = master kolek untuk **KOL kontrak saat ini**
           (KOL dari MAX hari_tunggak **sebelum** langkah 2; belum pour/accrue hari ini)
         — memakai denda **yang sudah ada** di baris
+  (1b) CLOSEOUT LUNAS ALAMI — §0 no.43a / Cabang §13.11
+        — per kontrak ACTIVE: jika **semua** baris jadwal = `PAID`
+            → `PAID_OFF` + `saldo_berjalan=0` + muntah PPKA + Pair 2 sisa amor
+        — **tidak** syaratkan / nolkan `saldo_titipan` (sisa boleh ditarik kemudian)
+        — **bukan** early payoff (tanpa penalty); early = menu Pelunasan
   (2) AMORTISASI BIAYA KREDIT — §5.12 / §13.7
         — **tidak** tergantung pembayaran / bakidebet / status PAID baris
         — untuk tiap kontrak ACTIVE + jenis biaya mode amor dengan sisa > 0:
@@ -552,17 +560,21 @@ EOD tutup tanggal D:
               → jurnal **sisa sekaligus** (penutup) agar total = nominal_awal
         — JTO jatuh hari libur: jurnal tetap bertanggal **D = tgl_jto**
           (multi-close Jumat+Sabtu+Minggu: EOD Sabtu tetap buat jurnal tanggal Sabtu)
+        — kontrak yang baru `PAID_OFF` di (1b): sisa amor sudah diakui di (1b) → skip di sini
   (3) HARI TUNGGAK + DENDA
         — per baris (row-by-row): +1 tunggak / +1 tunggak libur / pour + accrue
           menurut mode JTO + apakah D hari libur — §5.8 B5 / §13.2
         — jika baris jadi PAID di (1) dan masih di wadah libur → skip pour;
           reset hari_tunggak_libur=0; hari_tunggak tetap 0; denda tidak realisasi
+        — kontrak `PAID_OFF` di (1b): skip (tidak ada baris belum lunas)
   (4) UPDATE STATUS WAKTU + KOL KONTRAK
         — BEFOREDUE / DUE / OVERDUE (§5.8 B6)
         — KOL kontrak = band MECE dari MAX(hari_tunggak) antar baris belum lunas
+        — kontrak `PAID_OFF`: refresh KOL CIF seperti setelah keluar ACTIVE
   (5) PPKA (pencadangan) — §5.11 / §13.6
         — hitung target vs saldo_ppka_tercatat per kontrak ACTIVE
         — jurnal AUTO hanya jika |delta| > 0 (setelah round half-up)
+        — kontrak sudah muntah PPKA di (1b): tidak ikut hitung ACTIVE
         — gate: mapping 3 leaf PPKA kosong → EOD **gagal** (“COA Belum diatur”)
         — gate: KOL 3–5 tanpa Σ nilai taksasi → EOD **gagal**
           (**“Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan”**)
@@ -573,7 +585,7 @@ EOD tutup tanggal D:
 
 **Contoh JTO 28 Feb 2026 (hari kerja, mode apa pun):**  
 - Siang 28 Feb: `hari_tunggak = 0`; denda = **0**; status waktu `DUE`; auto debet **boleh**.  
-- EOD tutup 28 Feb: (1) auto debet → (2) amortisasi biaya bila JTO baris = 28 Feb → (3) `hari_tunggak = 1` + accrue **1×** delta → (4) `OVERDUE` + KOL → (5) PPKA → (6) snapshot → (7) sistem = 1 Mar.
+- EOD tutup 28 Feb: (1) auto debet → (1b) closeout bila semua PAID → (2) amortisasi biaya bila JTO baris = 28 Feb → (3) `hari_tunggak = 1` + accrue **1×** delta → (4) `OVERDUE` + KOL → (5) PPKA → (6) snapshot → (7) sistem = 1 Mar.
 
 ##### B3. Aturan auto debet
 
@@ -694,7 +706,7 @@ Menu **Teller → Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`) — not
 - Setuju → **langsung** (tanpa EOD): potong titipan = total; semua baris eligible → `PAID`; kontrak → `PAID_OFF`; **PPKA**: target = 0 → muntahkan sisa `saldo_ppka_tercatat` segera (jurnal pemulihan jika > 0) — §5.11.  
 - Sisa titipan (jika lebih) **tetap di rekening** — **NOTE** penanganan/refund nanti.  
 - **Tidak ada** reversal pelunasan dipercepat.  
-- Setelah `PAID_OFF`: setoran / reversal / pelunasan ulang pada norek itu **ditolak** — pesan: **“Kredit sudah lunas”**. Request otor setoran/reversal yang masih `MENUNGGU` di norek sama **boleh ada sebelum** pelunasan; setelah lunas, interaksi titipan baru gagal.
+- Setelah `PAID_OFF`: **uang masuk** ke titipan (Setoran; PB tujuan; pelunasan ulang; dll.) **ditolak** — pesan arah: **“Kredit sudah lunas”**. **Uang keluar** dari titipan (Penarikan; PB sumber; dll.) **diizinkan** (§0 no.42i). Request otor setoran yang masih `MENUNGGU` di norek sama **boleh ada sebelum** pelunasan.
 
 **Rumus / mode → §13.5.** Katalog UI → **§12.8 F**.
 
@@ -705,7 +717,7 @@ Menu **Teller → Pelunasan Dipercepat** (`TELLER_PELUNASAN_DIPERCEPAT`) — not
 - **UI** EOD multi-close beruntun (1 klik + progress per hari) — note sesi EOD (§0 no.43); **aturan** hari libur/tunggak sudah di §5.8 B5.  
 - Histori Pengaturan — note terakhir (§0 no.49).  
 - Peringatan nasabah bermasalah — nanti.  
-- Penanganan sisa titipan setelah `PAID_OFF` (refund / jurnal) — **NOTE** (§5.8 D).  
+- Sisa titipan setelah `PAID_OFF`: **boleh ditarik / dipindah keluar** (§0 no.42i); bukan refund otomatis.  
 - Pixel UI pelunasan (layout jadwal / breakdown) — diperjelas kemudian.  
 - Reversal pelunasan dipercepat — **tidak ada**.
 
@@ -1166,17 +1178,18 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Maker–checker / larangan self-authorize (self-authorize **tetap boleh** di MVP)  
 - Detail pixel panel 3-tombol di login tukang otor (data transaksi **wajib jelas** — §0 no.11i; diperjelas kemudian)  
 - Payment langsung alokasi ke jadwal tanpa saldo titipan (model usang)  
-- Auto debet lepas EOD / manual (ditolak v0.20)  
+- Auto debet lepas EOD / jam otomatis (ditolak v0.20). **Manual Debet Angsuran = wipe** (§0 no.42h)  
 - **UI** EOD multi-close beruntun + progress per hari (aturan libur/tunggak sudah v0.22; UI note §0 no.43)  
 - Histori Pengaturan (§0 no.49)  
 - Mapping jurnal `AUTO_DEBIT` penuh + sumber dana dropping / piutang hybrid (§0 no.52d)  
 - Validasi keras / slip print teller  
 - Detail flow UI layar Collection JTO (Phase 5 — menyusul)  
-- Multi-cabang & nomor kontrak per cabang  
+- Multi-cabang & nomor kontrak per cabang (domain Cabang v0.14; coding setelah EDGE)  
 - Pengaturan “menu awal favorit” per user  
 - Peringatan nasabah bermasalah (fitur tambahan)  
-- Penanganan **sisa titipan** setelah `PAID_OFF` (refund / jurnal) — note §5.8 D  
 - Pixel UI breakdown pelunasan (layout jadwal) — diperjelas kemudian  
+
+**Terkunci v0.39 (18 Nov 2026):** **Wipe Manual Debet** (§0 no.42h); **EOD closeout lunas alami** (§0 no.43a / B2 langkah 1b); **`PAID_OFF` titipan** — tolak uang masuk / izinkan uang keluar (§0 no.42i). Companion: Cabang **v0.14** §13.11.
 
 **Sudah dikunci v0.28:** **Amortisasi biaya kredit** — mode dari flag COA saja; Pair 1 (drop) + Pair 2 (per JTO); max 1 tingkat (boleh ulang leaf amor Y: X–Y / Y–Z); trigger = tanggal JTO di EOD (**bukan** lunas bayar); libur tetap jurnal bertanggal JTO; mulai amor bulan depan; half-up + step terakhir = sisa; mapping **live**; stop amor / pelunasan → akui sisa; gate titipan. Katalog §5.12 / §12.15 H / §13.7.
 
@@ -1942,7 +1955,7 @@ Tanggal pelunasan = **tanggal sistem** (read-only).
 | Syarat saldo | `saldo_titipan ≥ total_pelunasan` | `TERKUNCI` |
 | Efek Setuju | Potong titipan **sekarang**; baris → `PAID`; kontrak → `PAID_OFF`; **PPKA muntahkan segera** (target 0); **tidak** tunggu EOD | `TERKUNCI` |
 | Sisa titipan | Biarkan di rekening — **NOTE** refund/jurnal nanti | `NOTE` |
-| Setelah lunas | Setoran / reversal / pelunasan ulang → gagal: **“Kredit sudah lunas”** | `TERKUNCI` |
+| Setelah lunas | Uang **masuk** titipan → gagal (**“Kredit sudah lunas”**); uang **keluar** titipan → **boleh** (§0 no.42i) | `TERKUNCI` v0.39 |
 | Otor lain MENUNGGU | Boleh ada sebelum pelunasan; setelah lunas interaksi titipan baru gagal | `TERKUNCI` |
 | Reversal pelunasan | **Tidak ada** | `TERKUNCI` |
 | Rumus | §13.5 (`n`/`N` terkunci v0.24) | `TERKUNCI` |
@@ -1951,7 +1964,7 @@ Tanggal pelunasan = **tanggal sistem** (read-only).
 
 - Saldo kurang: “Saldo titipan tidak mencukupi untuk pelunasan dipercepat.”  
 - Sukses: “Pelunasan dipercepat berhasil. Kredit lunas.”  
-- Setelah lunas (setoran/reversal): **“Kredit sudah lunas”**  
+- Setelah lunas (uang masuk / pelunasan ulang): **“Kredit sudah lunas”**; uang keluar titipan tetap boleh (§0 no.42i)  
 - Belum pilih otor / tanpa kandidat: “Pilih tukang otor pelunasan dipercepat.” / “Tidak ada tukang otor dengan hak pelunasan dipercepat.”
 
 ---
@@ -2802,3 +2815,4 @@ SA login → Setting Penomoran + Master Parameter
 | 0.36 | 2026-11-18 | **Pointer Cabang v0.8:** §0 no.36 — §13.4 Pendapatan + §13.5 Biaya (rezim tunai/home vs titipan seperti PB) |
 | 0.37 | 2026-11-18 | **Pointer Cabang v0.9:** §0 no.36 — §13.6 Ledger Lokal (M:M + RAK auto net-per-cabang) |
 | 0.38 | 2026-11-18 | **Pointer Cabang v0.10:** §0 no.36 — §13.7 Reversal (mirror penuh tag+RAK; pengaju asal; semua jenis) |
+| 0.39 | 2026-11-18 | **Wipe Manual Debet** (§0 no.42h) + **EOD closeout lunas alami** (§0 no.43a / B2 `1b`) + **PAID_OFF titipan** masuk tolak / keluar boleh (§0 no.42i). Pointer Cabang **v0.14** §13.11. **Versi app tidak di-bump** |

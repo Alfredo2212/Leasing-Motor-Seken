@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.13** — §13.1–§13.10 (s/d Kas Kasanah) + Hak/Limit otor × cabang terkunci; COA satu pohon + tag `kode_cabang`; coding **setelah** EDGE  
+> **Status:** Domain **v0.14** — §13.1–§13.11 (s/d EOD closeout lunas alami + policy PAID_OFF) + Kas Kasanah; Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
 > **Tanggal:** 18 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
@@ -286,7 +286,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | --- | --- | --- | --- | --- |
 | Setoran / penarikan / pendapatan / biaya | Titipan + kas global | Leaf mapping + tag `kode_cabang`; gate RAK | Must (fondasi) | Gate §3; resolve → **§13** |
 | Pemindahbukuan | Same COA titipan | Lintas cabang → pola §3.2 + tag | Must | Resolve → **§13** |
-| Reversal / pelunasan / manual debet | Lookup norek global | Tag dari konteks trx/kontrak | Must | §13.7 / **§13.9**; manual debet → antrian |
+| Reversal / pelunasan / manual debet | Lookup norek global | Tag dari konteks trx/kontrak | Must | §13.7 / **§13.9**; Manual Debet **wipe** (CORE) |
 | Kas Kasanah / ledger lokal | Leaf user | SA mapping leaf; tag home/konteks | Must | **§13.10** + §13.6 |
 | Absen user lintas kantor | — | Absen boleh (§7); trx vs RAK per menu | — | §7 + §13 |
 
@@ -384,9 +384,10 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 **Tertutup v0.5:** teknik COA (satu pohon + tag `kode_cabang`; bukan gandakan leaf).  
 **Tertutup v0.11:** seq `XXXX`/`YYYYY` **global**; Dropping §13.8; Hak/Limit otor × cabang §14.  
 **Tertutup v0.12:** Pelunasan dipercepat §13.9 (tag cabang kontrak; tanpa RAK; tidak bisa reverse).  
-**Tertutup v0.13:** Kas Kasanah §13.10 (tag home teller; tanpa RAK; saldo UI net leaf global).
+**Tertutup v0.13:** Kas Kasanah §13.10 (tag home teller; tanpa RAK; saldo UI net leaf global).  
+**Tertutup v0.14:** EOD closeout lunas alami §13.11 + policy `PAID_OFF` titipan (uang masuk tolak / uang keluar boleh); **Manual Debet di-wipe** (lihat CORE) — tidak spek Cabang menu itu.
 
-**Antrian spek aktif (§13):** Manual Debet → EOD (+ policy CIF/isolasi/closing) → … Coding runtime tetap setelah EDGE.
+**Antrian spek aktif (§13):** sisa EOD (tag jurnal / amor / PPKA harian) + policy CIF / isolasi / closing L/R → … Coding runtime tetap setelah EDGE.
 
 ---
 
@@ -409,7 +410,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / hak-limit otor — Cabang **v0.13** (§13.1–13.10 + §14) |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD closeout / hak-limit otor — Cabang **v0.14** (§13.1–13.11 + §14); Manual Debet wipe → CORE |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -418,7 +419,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.13 — §13.1–§13.10 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
+> **Status:** v0.14 — §13.1–§13.11 terkunci (Kas Kasanah + EOD closeout / PAID_OFF). Tag EOD penuh + CIF/isolasi/closing masih open. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
@@ -441,6 +442,9 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - **Dropping Setuju:** cabang kontrak = **home pengaju**; semua jurnal aktivasi tag cabang itu; **tanpa RAK**; nomor §5 saat Setuju.
 - **Pelunasan dipercepat:** channel TITIPAN; semua jurnal tag **cabang kontrak**; tanpa RAK; perilaku bisnis = runtime; otor §14 home pengaju; **tidak** bisa reverse.
 - **Kas Kasanah:** kedua sisi kas tag **home teller**; selalu same-home **tanpa RAK**; saldo UI/gate tetap **net leaf global**; otor §14 + limit `KAS_KASANAH`.
+- **EOD closeout lunas alami:** setelah auto debet, jika **semua** baris jadwal `PAID` → `PAID_OFF` + `saldo_berjalan=0` + PPKA muntah + Pair 2; **titipan boleh sisa** (§13.11).
+- **`PAID_OFF` + titipan:** **tolak semua uang masuk** ke titipan norek itu; **boleh semua uang keluar** (Penarikan, PB sebagai sumber, dll.) (§13.11).
+- **Manual Debet:** **wipe** (CORE) — bukan jalur produksi; lunas alami = EOD.
 - **Hak/Limit otor:** dimensi per `kode_cabang`; cek runtime = **home pengaju** (§14). `000` konsol = UI fast-input saja.
 
 **Urutan bahas:**
@@ -457,9 +461,10 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 8 | **Admin Kredit → Dropping → Setuju** (+ PPKA / Pair 1) | **Terkunci** §13.8 |
 | 9 | Admin Kredit → **Pelunasan dipercepat** | **Terkunci** §13.9 |
 | 10 | Transaksi → **Kas Kasanah** | **Terkunci** §13.10 |
-| 11 | Admin Kredit → **Manual Debet** | **Berikutnya** |
-| 12 | EOD: auto debet / amortisasi / PPKA (+ policy CIF/isolasi/closing) | Open |
-| 13 | Menu lain / sesi laporan | Open |
+| 11 | EOD — **closeout lunas alami** + policy `PAID_OFF` titipan | **Terkunci** §13.11 |
+| 12 | Admin Kredit → **Manual Debet** | **Wipe** (CORE) — tidak spek Cabang |
+| 13 | EOD sisa: tag jurnal / amor / PPKA harian (+ CIF/isolasi/closing) | **Berikutnya** |
+| 14 | Sesi laporan | Open |
 
 **Template isi per menu:** sumber `kode_cabang` tiap baris · leaf Dr/Cr dari mapping mana · kapan RAK ikut · gate / blok · efek nonaktif cabang · catatan UI ID.
 
@@ -823,6 +828,41 @@ Cr  Kas Teller (leaf user)     nominal   tag 002
 
 (+ header: `created_by` = teller home `002`; `authorized_by` bila otor)
 
+### 13.11 EOD — closeout lunas alami + policy `PAID_OFF` titipan — terkunci v0.14
+
+> Melengkapi CORE §5.8 B (auto debet di EOD). **Bukan** spek penuh tag cabang EOD (masih open). **Manual Debet Angsuran di-wipe** — lihat `BLUEPRINT-CORE-XENTRIX.md`.
+
+#### A. Closeout lunas alami (di dalam EOD)
+
+| Topik | Keputusan |
+| --- | --- |
+| Kapan | Setelah langkah **auto debet** pada tanggal `D`, per kontrak yang masih `ACTIVE` |
+| Trigger | **Semua** baris jadwal kontrak berstatus **`PAID`** (bukan syarat titipan = 0) |
+| Bukan trigger | `saldo_titipan` — **boleh sisa** setelah lunas angsuran |
+| `saldo_berjalan` | = **baki debet / sisa pokok outstanding** (bukan titipan). Saat closeout → **di-nolkan** (safety; sudah turun tiap potong pokok) |
+| Efek | Status → **`PAID_OFF`**; `saldo_berjalan = 0`; muntah PPKA (jika saldo PPKA > 0) + Pair 2 sisa amor — mirror closeout Manual Debet / Pelunasan **tanpa** penalty / `EARLY_PAYOFF_*` |
+| Urutan EOD | `(1) auto debet` → **`(1b) closeout lunas alami`** → `(2) amortisasi…` → seterusnya (CORE §5.8 B2) |
+| Early payoff | Tetap menu **Pelunasan dipercepat** (bukan EOD) |
+| Manual Debet | **Dihapus** dari produk — lunas penuh natural **hanya** lewat EOD (atau Pelunasan early) |
+
+#### B. Policy titipan setelah `PAID_OFF`
+
+| Arah | Keputusan | Contoh |
+| --- | --- | --- |
+| **Uang masuk** ke titipan norek `PAID_OFF` | **Tolak semua** (cara apa pun) | Setoran; PB **tujuan** = norek lunas; channel lain yang **menaikkan** titipan norek itu |
+| **Uang keluar** dari titipan norek `PAID_OFF` | **Boleh semua** (cara apa pun) | Penarikan; PB **sumber** = norek lunas; Biaya/Pendapatan channel TITIPAN yang **memotong** titipan; dll. |
+| Saldo titipan saat closeout | **Tidak diubah** oleh closeout EOD / Pelunasan (sisa boleh ditarik / dipindah kemudian) | — |
+
+> Runtime hari ini menolak Penarikan/PB pada `PAID_OFF` (“Kredit sudah lunas”) — **diubah** mengikuti tabel B saat coding (bersama wipe Manual Debet + langkah EOD 1b).
+
+#### C. Cabang (akomodasi; detail tag EOD menyusul)
+
+| Topik | Arah v0.14 |
+| --- | --- |
+| Tag jurnal closeout (PPKA / Pair 2) | Ikut **cabang kontrak** (selaras §13.9) — dikunci penuh bersama spek tag EOD berikutnya |
+| RAK di dokumen closeout | **Tidak** (tag seragam cabang kontrak) |
+| Gate | Cabang kontrak aktif + RAK §3.1 + COA PPKA/Pair 2 (seperti runtime) |
+
 ---
 
 ## 14. Hak & Limit otorisasi × cabang — terkunci v0.11
@@ -919,18 +959,19 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 | Agunan | Ya (ikut kontrak) | Implied | Filter laporan nanti |
 | Jadwal | Lemah | — | Ikut kontrak; filter nanti |
 | **Pelunasan dipercepat** | Ya | **§13.9 terkunci** | Tag cabang kontrak; tanpa RAK; tidak bisa reverse |
-| Manual Debet | Ya | Open §13 | **Berikutnya** (sebelum EOD) |
+| Manual Debet | — | **Wipe** (CORE) | Tidak spek Cabang; histori `MANUAL_DEBET` tetap dilabel di laporan |
+| EOD closeout lunas | Ya | **§13.11 terkunci** | Semua jadwal PAID → PAID_OFF; titipan boleh sisa |
 | Otorisasi (inbox) | Ya | §14 | Filter kandidat; inbox tanpa filter cabang |
 
 ### 15.4 Sengaja ditunda (bukan blocking master sekarang)
 
 - **Sesi laporan** (Neraca sudah §4; LR/BB/jurnal/nominatif/… filter) — setelah antrian §13 + policy CIF/isolasi di bawah
-- **Manual Debet** — **§13 berikutnya** (sebelum EOD)
-- **EOD** auto debet / amor / PPKA muntah harian (+ closing L/R) — setelah Manual Debet
+- **EOD sisa** (tag jurnal auto debet / amor / PPKA harian) — **§13 berikutnya**
 - **Isolasi lihat data** ketat home vs lintas — open policy (sebaiknya sebelum laporan)
 - **CIF/nasabah** company vs per cabang — open policy (sebaiknya sebelum laporan)
 - **Closing L/R EOD** per cabang vs konsolidasi — open policy (ikut EOD / laporan)
 - **Migrasi sistem** nomor lama → `001`
+- **Wipe Manual Debet** (kode/menu) — dijadwalkan CORE; bukan spek Cabang menu
 
 ---
 
@@ -951,3 +992,4 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 | 0.11 | 2026-11-18 | **§13.8 Dropping**: cabang kontrak=home pengaju; nomor+tag saat Setuju; tanpa RAK. **§5** seq `XXXX`/`YYYYY` **global**. **§14** Hak/Limit otor per cabang (`000`=fast-input; cek=home pengaju). **§15** inventaris Pengaturan/Master/Admin Kredit sebelum laporan. Antrian berikutnya = Pelunasan dipercepat |
 | 0.12 | 2026-11-18 | **§13.9 Pelunasan dipercepat**: tag semua jurnal = cabang kontrak; tanpa RAK; channel TITIPAN; PPKA+Pair2 tetap di alur; otor §14 home pengaju; lookup global; **tidak dapat reverse** (pengecualian §13.7). Antrian berikutnya = EOD |
 | 0.13 | 2026-11-18 | **§13.10 Kas Kasanah**: tag kedua sisi = home teller; tanpa RAK / tanpa lintas; saldo UI & gate tetap net leaf global; otor §14 + limit `KAS_KASANAH`; reverse mirror §13.7. Antrian berikutnya = Manual Debet → EOD |
+| 0.14 | 2026-11-18 | **§13.11** EOD closeout lunas alami (semua jadwal PAID → PAID_OFF; `saldo_berjalan=0`; titipan boleh sisa; PPKA+Pair2). Policy `PAID_OFF`: tolak uang masuk / izinkan uang keluar titipan. **Manual Debet = wipe** (CORE). Antrian berikutnya = tag EOD sisa + CIF/isolasi/closing |
