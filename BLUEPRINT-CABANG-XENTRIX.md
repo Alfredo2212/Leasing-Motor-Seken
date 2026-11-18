@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.8** — §13.1–§13.5 Setoran / Penarikan / PB / Pendapatan / Biaya terkunci; COA satu pohon + tag `kode_cabang`; Master Transaksi; coding **setelah** EDGE  
+> **Status:** Domain **v0.9** — §13.1–§13.6 (s/d Ledger Lokal) terkunci; COA satu pohon + tag `kode_cabang`; Master Transaksi; coding **setelah** EDGE  
 > **Tanggal:** 18 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
@@ -405,7 +405,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran — Cabang **v0.8** (§13.1–13.5) |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran — Cabang **v0.9** (§13.1–13.6) |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -414,7 +414,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.8 — §13.1–§13.5 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
+> **Status:** v0.9 — §13.1–§13.6 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
@@ -432,6 +432,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - Tampilan neraca RAK no-minus / hide-own / eliminasi = §4 (bukan cara simpan jurnal).
 - Gate RAK lengkap (§3.1) sebelum trx/EOD yang butuh posting.
 - Copy Bantuan (bukan label form panjang) menyusul untuk menjelaskan rezim cabang.
+- **Ledger Lokal:** M:M bebas — tiap baris leaf + dropdown cabang; RAK **auto net-per-cabang** (bukan pairwise); tidak mengubah saldo titipan norek.
 
 **Urutan bahas:**
 
@@ -442,8 +443,8 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 3 | Transaksi → **Pemindahbukuan** titipan | **Terkunci** §13.3 |
 | 4 | Transaksi → **Pendapatan** | **Terkunci** §13.4 |
 | 5 | Transaksi → **Biaya** | **Terkunci** §13.5 |
-| 6 | Transaksi → **Ledger Lokal** (mutasi ledger) | **Berikutnya** |
-| 7 | Teller → Reversal | Open |
+| 6 | Transaksi → **Ledger Lokal** (mutasi ledger) | **Terkunci** §13.6 |
+| 7 | Teller / Transaksi → **Reversal** | **Berikutnya** |
 | 8 | Teller → Pelunasan dipercepat | Open |
 | 9 | Dropping → Setuju (+ biaya / Pair 1) | Open |
 | 10 | EOD: auto debet / amortisasi / PPKA | Open |
@@ -630,6 +631,55 @@ Dr  RAK (1xxxxx unit 001)              nominal   tag 001
 Cr  Titipan Nasabah                    nominal   tag 001
 ```
 
+### 13.6 Ledger Lokal (mutasi ledger) — terkunci v0.9
+
+| Topik | Keputusan |
+| --- | --- |
+| Peran menu | Pembukuan / koreksi / transaksi non-standar teller; **bukan** pengganti Setoran/PB bertitipan |
+| Bentuk | **M:M** — ≥1 baris Debet + ≥1 baris Kredit; Σ Dr = Σ Cr (baris user) dan > 0 |
+| Tag cabang | **Setiap baris** leaf + **dropdown `kode_cabang`** (unit aktif). Tag = cabang yang dipilih di baris itu |
+| Default dropdown | **Home** user login (boleh diganti) |
+| Siapa posting | `created_by` = user login; **home tidak memaksa** tag baris |
+| Titipan Nasabah | **Tetap dilarang** di picker (seperti runtime). Efek saldo norek **tidak** ada di LL |
+| Leaf RAK (flag RAK di COA) | **Tidak boleh** dipilih sebagai baris manual — hanya hasil **auto** |
+| RAK lintas | Jika setelah baris user ada **>1** `kode_cabang` atau imbalance per cabang: sistem **auto sisip** RAK **net-per-cabang** (bukan pairwise antar pasangan unit). Per cabang: `neto = ΣDr − ΣCr` (non-RAK) → neto>0 → **Cr RAK passiva**; neto<0 → **Dr RAK aktiva**; |neto|. Σ RAK Dr = Σ RAK Cr secara dokumen |
+| Satu cabang semua baris | Tidak ada baris RAK auto |
+| Edit RAK | User **tidak** menambah/ubah/hapus baris RAK |
+| Preview | **Wajib** sebelum simpan / kirim otor: tampil baris user + baris RAK auto |
+| Gate | Cabang nonaktif di baris → tolak; gate RAK §3.1 jika ada unit bertag yang butuh pasangan; exclude leaf lain mengikuti runtime (Laba/Rugi berjalan, dll.) |
+| Otor | Limit `LEDGER` / `OTOR_TRANSAKSI` seperti sekarang (nominal = total Dr) |
+| vs menu 1:1 | Aturan tag/RAK **keluarga sama** untuk kaki murni GL; beda = M:M + bebas leaf (non-titipan) + tanpa side-effect norek |
+
+**Algoritma RAK auto (ringkas):**
+
+1. Validasi Σ Dr_user = Σ Cr_user.  
+2. Kelompokkan baris user per `kode_cabang`.  
+3. Hitung neto per cabang; sisip RAK pada unit itu sampai tiap slice cabang seimbang.  
+4. Pastikan Σ semua RAK Dr = Σ semua RAK Cr (identitas: total imbalance lintas cabang = 0).
+
+**Contoh same (semua tag `001`) — tanpa RAK:**
+
+```text
+Dr  Biaya AT          100.000   tag 001
+Cr  Kas Teller         100.000   tag 001
+```
+
+**Contoh M:M 5 cabang (baris user + RAK auto):**
+
+```text
+Dr  Perlengkapan       100   tag 001
+Dr  Biaya AT          200   tag 002
+Dr  Bank BCA           150   tag 003
+Cr  Kas Teller         180   tag 004
+Cr  Hutang Usaha       270   tag 005
+— auto —
+Cr  RAK 001 (2xxxxx)   100   tag 001
+Cr  RAK 002 (2xxxxx)   200   tag 002
+Cr  RAK 003 (2xxxxx)   150   tag 003
+Dr  RAK 004 (1xxxxx)   180   tag 004
+Dr  RAK 005 (1xxxxx)   270   tag 005
+```
+
 ---
 
 ## 100. Riwayat versi
@@ -644,3 +694,4 @@ Cr  Titipan Nasabah                    nominal   tag 001
 | 0.6 | 2026-11-18 | **§13.1 Setoran** + **§13.2 Penarikan** terkunci (home × norek; 2/4 baris + konvensi RAK); rename spek **Master Transaksi** (runtime `MASTER_TRANSAKSI`; “Master Teller” usang); antrian berikutnya = Pemindahbukuan |
 | 0.7 | 2026-11-18 | **§13.3 Pemindahbukuan** terkunci (tag norek sumber×tujuan; home teller hanya di `created_by`; 2/4 baris + RAK); prinsip header user posting; antrian berikutnya = Pendapatan + Biaya |
 | 0.8 | 2026-11-18 | **§13.4 Pendapatan** + **§13.5 Biaya**: rezim TUNAI/TRANSFER (uang=home) vs TITIPAN (tag norek bebas seperti PB; home=`created_by`); P/L = leaf + dropdown cabang; analogi PB untuk channel titipan; antrian berikutnya = Ledger Lokal |
+| 0.9 | 2026-11-18 | **§13.6 Ledger Lokal**: M:M leaf+dropdown cabang; RAK auto net-per-cabang; larang Titipan & leaf RAK manual; default cabang=home; preview wajib; antrian berikutnya = Reversal |
