@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.9** — §13.1–§13.6 (s/d Ledger Lokal) terkunci; COA satu pohon + tag `kode_cabang`; Master Transaksi; coding **setelah** EDGE  
+> **Status:** Domain **v0.10** — §13.1–§13.7 (s/d Reversal) terkunci; COA satu pohon + tag `kode_cabang`; Master Transaksi; coding **setelah** EDGE  
 > **Tanggal:** 18 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
@@ -405,7 +405,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran — Cabang **v0.9** (§13.1–13.6) |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran — Cabang **v0.10** (§13.1–13.7) |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -414,7 +414,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.9 — §13.1–§13.6 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
+> **Status:** v0.10 — §13.1–§13.7 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
@@ -433,6 +433,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - Gate RAK lengkap (§3.1) sebelum trx/EOD yang butuh posting.
 - Copy Bantuan (bukan label form panjang) menyusul untuk menjelaskan rezim cabang.
 - **Ledger Lokal:** M:M bebas — tiap baris leaf + dropdown cabang; RAK **auto net-per-cabang** (bukan pairwise); tidak mengubah saldo titipan norek.
+- **Reversal:** mirror penuh jurnal asal (termasuk tag + RAK); UI tetap input kode; cabang **tidak** dipilih ulang.
 
 **Urutan bahas:**
 
@@ -444,8 +445,8 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 4 | Transaksi → **Pendapatan** | **Terkunci** §13.4 |
 | 5 | Transaksi → **Biaya** | **Terkunci** §13.5 |
 | 6 | Transaksi → **Ledger Lokal** (mutasi ledger) | **Terkunci** §13.6 |
-| 7 | Teller / Transaksi → **Reversal** | **Berikutnya** |
-| 8 | Teller → Pelunasan dipercepat | Open |
+| 7 | Transaksi → **Reversal** | **Terkunci** §13.7 |
+| 8 | Teller → Pelunasan dipercepat | **Berikutnya** |
 | 9 | Dropping → Setuju (+ biaya / Pair 1) | Open |
 | 10 | EOD: auto debet / amortisasi / PPKA | Open |
 | 11 | Menu lain (kas khasanah, …) | Open |
@@ -680,6 +681,30 @@ Dr  RAK 004 (1xxxxx)   180   tag 004
 Dr  RAK 005 (1xxxxx)   270   tag 005
 ```
 
+### 13.7 Reversal — terkunci v0.10
+
+| Topik | Keputusan |
+| --- | --- |
+| UX | Tetap **input kode transaksi** → reverse (fungsi existing). **Tidak** ada picker cabang ulang di form reverse |
+| Cakupan | **Semua** jenis transaksi yang punya jalur reverse (Setoran, Penarikan, PB, Pendapatan, Biaya, Ledger Lokal, dan jenis lain yang sudah/akan support reverse di runtime) |
+| Jurnal | **Mirror penuh** jurnal asal: tiap baris tukar Dr↔Cr, **nominal sama**, **tag `kode_cabang` sama**, baris **RAK ikut** mirror |
+| Mapping | **Tidak** hitung ulang dari Master Transaksi / dropdown — ikut jejak jurnal dokumen asal |
+| Siapa | **Hanya pengaju asal** (user yang memposting transaksi sumber) |
+| Side-effect | Balik efek bisnis sesuai jenis sumber (saldo titipan, status dokumen, dll.) — sama spek menu asal, arah berlawanan |
+| Cabang nonaktif | Reverse tetap mengacu tag jurnal asal; blok tambahan mengikuti aturan operasional existing + §1 bila relevan (tidak mengubah tag) |
+| Otor | Mengikuti limit/hak reverse jenis terkait (seperti runtime) |
+
+**Contoh — reverse Setoran lintas** (asal: Dr Kas `001` / Cr RAK `001` / Dr RAK `002` / Cr Titipan `002`):
+
+```text
+Dr  Titipan Nasabah                    nominal   tag 002
+Cr  RAK (unit 002)                     nominal   tag 002
+Dr  RAK (unit 001)                     nominal   tag 001
+Cr  Kas Teller / Bank                  nominal   tag 001
+```
+
+**Contoh — reverse Ledger Lokal M:M:** mirror **semua** baris user + baris RAK auto dari jurnal asal (Dr↔Cr, tag tetap).
+
 ---
 
 ## 100. Riwayat versi
@@ -695,3 +720,4 @@ Dr  RAK 005 (1xxxxx)   270   tag 005
 | 0.7 | 2026-11-18 | **§13.3 Pemindahbukuan** terkunci (tag norek sumber×tujuan; home teller hanya di `created_by`; 2/4 baris + RAK); prinsip header user posting; antrian berikutnya = Pendapatan + Biaya |
 | 0.8 | 2026-11-18 | **§13.4 Pendapatan** + **§13.5 Biaya**: rezim TUNAI/TRANSFER (uang=home) vs TITIPAN (tag norek bebas seperti PB; home=`created_by`); P/L = leaf + dropdown cabang; analogi PB untuk channel titipan; antrian berikutnya = Ledger Lokal |
 | 0.9 | 2026-11-18 | **§13.6 Ledger Lokal**: M:M leaf+dropdown cabang; RAK auto net-per-cabang; larang Titipan & leaf RAK manual; default cabang=home; preview wajib; antrian berikutnya = Reversal |
+| 0.10 | 2026-11-18 | **§13.7 Reversal**: mirror penuh (tag+RAK); hanya pengaju asal; semua jenis via input kode; cabang tidak dipilih ulang; antrian berikutnya = Pelunasan dipercepat |
