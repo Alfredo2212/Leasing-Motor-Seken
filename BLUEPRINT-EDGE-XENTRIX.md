@@ -77,9 +77,9 @@
 | 36  | Edge — batas hari                 | Kalender **WIB**; lewat **00:00** = hari baru (absensi & wajib verifikasi wajah ulang jika sesi UI masih terbuka)                                                                                                                                                                                                                                                        |
 | 37  | Absensi — gate vs aksi            | Verify wajah unlock menu; **Absen masuk/pulang** = aksi terpisah setelah unlock                                                                                                                                                                                                                                                                                          |
 | 38  | Absensi — masuk/pulang            | Masuk **sekali**/hari; lalu tombol jadi Pulang; pulang **boleh berkali** (replace jam); wajib punya keduanya untuk “lengkap”                                                                                                                                                                                                                                             |
-| 39  | Absensi — lokasi                  | Hanya saat masuk/pulang (bukan BAP): GPS dalam **radius** titik kantor dari Core; Leaflet; 1 kantor MVP                                                                                                                                                                                                                                                                  |
+| 39  | Absensi — lokasi                  | Hanya saat masuk/pulang (bukan BAP): GPS dalam **radius** titik Kehadiran dari Core; Leaflet. **Multi-cabang (Cabang v0.3):** boleh di **titik mana pun** dalam radius; catat cabang titik match; jam kepatuhan = jam titik absen. Override “1 kantor MVP” → `BLUEPRINT-CABANG-XENTRIX.md` §7                                                                                                                                                                                                  |
 | 40  | Absensi — syarat record           | Face verify sesi OK **dan** lokasi dalam radius → baru catat timestamp (jam server Edge)                                                                                                                                                                                                                                                                                 |
-| 41  | Core — Master Kehadiran           | **Master → Master Operasional → Kehadiran**: Jam Kerja default **08:00–17:00** + titik + radius default **100 m**; push ke Edge saat berubah                                                                                                                                                                                                                             |
+| 41  | Core — Master Kehadiran           | **Master → Master Operasional → Kehadiran**: default jam **08:00–17:00** + titik + radius **100 m**. **Multi-cabang (Cabang v0.3):** setting **per cabang** (jam+lat/lng+radius); push **semua** titik ke Edge. Detail → `BLUEPRINT-CABANG-XENTRIX.md` §7                                                                                                                                                                                                                             |
 | 42  | Core — kalender dashboard         | User hanya lihat **milik sendiri**; tampil `HH:mm - HH:mm`; warna hanya **hari kerja lewat** (skip **hari ini**); libur tanpa warna                                                                                                                                                                                                                                      |
 | 43  | Core — warna kehadiran            | Hijau = OK · Merah = bermasalah tanpa appeal · Kuning = bermasalah + ada appeal                                                                                                                                                                                                                                                                                          |
 | 44  | Core — appeal                     | Hanya double-click sel **merah** milik sendiri; teks saja (tidak ubah jam); notes pribadi tetap terpisah                                                                                                                                                                                                                                                                 |
@@ -90,7 +90,7 @@
 | 49  | Denah — slot tetap                | Overlay read-only dari Nasabah: **DOMISILI** · **TEMPAT TINGGAL** (= alamat KTP) · **TEMPAT KERJA** (= `alamatKantor`). Teks/lat/lng/foto tidak diedit di Denah                                                                                                                                                                                                          |
 | 50  | Denah — alamat tambahan           | Nama **teks bebas**; tambah / edit / **nonaktif** (bukan hapus keras); jumlah tidak dibatasi — untuk DC                                                                                                                                                                                                                                                                  |
 | 51  | Denah — aktif/nonaktif            | Flag aktif hanya di Denah (termasuk 3 slot tetap). Nonaktif → skip PDF & skip push Edge/DC. **Tidak** mengubah master Nasabah                                                                                                                                                                                                                                            |
-| 52  | Denah — Origin A                  | Titik kantor **Master Operasional → Kehadiran** (lat/lng Leaflet; 1 kantor MVP). Belum diisi → Generate Map ditolak + pesan isi koordinat di situ dulu                                                                                                                                                                                                                   |
+| 52  | Denah — Origin A                  | Titik dari **Master Operasional → Kehadiran**. **Multi-cabang (Cabang v0.3):** Origin = titik Kehadiran **terdekat** ke destination (tie-break kode cabang lebih kecil). Belum ada koordinat sama sekali → Generate Map ditolak. Detail → `BLUEPRINT-CABANG-XENTRIX.md` §8                                                                                                                                                                                                                   |
 | 53  | Denah — Google API                | Hanya di **Core** (outbound HTTPS): **Routes API** (polyline) + **Maps Static API** (PNG). Bukan Maps JS / Geocoding / Places di browser. Key milik perusahaan di **Pengaturan**                                                                                                                                                                                         |
 | 54  | Denah — Generate Map              | Per nasabah; butuh lat/lng titik + Origin A; skip yang sudah punya map; [x] buang map; lat/lng berubah → **auto-clear** map                                                                                                                                                                                                                                              |
 | 55  | Denah — Print PDF                 | Multipage; 1 halaman/alamat **aktif** yang punya **foto atau map**; vertikal foto atas + map bawah; kop branding jika aktif; judul **DENAH LOKASI DEB A/N …**                                                                                                                                                                                                            |
@@ -897,9 +897,9 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 | -------------- | --------------------------------------------------------------------------------------------------- |
 | Peta           | **Leaflet** (OSM / tile gratis) — bukan Google Maps berbayar                                        |
 | Sumber setting | Core **Master Operasional → Kehadiran** → push ke Edge saat berubah (+ boleh ikut reconcile jadwal) |
-| MVP kantor     | **Satu** titik (lat/lng) + **radius** meter; multi-kantor nanti                                     |
-| Default        | Jam kerja **08:00–17:00**; radius **100 m** (editable)                                              |
-| Absen sukses   | Face OK **dan** jarak ≤ radius → catat                                                              |
+| MVP kantor     | Awal: **satu** titik. **Multi-cabang:** titik **per cabang** — lihat `BLUEPRINT-CABANG-XENTRIX.md` §7 |
+| Default        | Jam kerja **08:00–17:00**; radius **100 m** (editable **per cabang** saat multi-cabang)             |
+| Absen sukses   | Face OK **dan** jarak ≤ radius **salah satu** titik Kehadiran → catat (+ cabang titik match)          |
 
 
 ### 2.5 Data Edge (staging) — minimal
@@ -932,8 +932,8 @@ Tab/grup di bawah **Master Operasional** (setara Hari Libur):
 | Setting           | Isi                                                                     |
 | ----------------- | ----------------------------------------------------------------------- |
 | **Jam Kerja**     | Global semua user: jam masuk – jam pulang (default 08:00–17:00)         |
-| **Lokasi kantor** | Koordinat (UI peta Leaflet) + radius (default 100 m)                    |
-| Push              | Setiap perubahan setting lokasi/jam yang dibutuhkan Edge → push ke Edge |
+| **Lokasi kantor** | Koordinat (UI peta Leaflet) + radius (default 100 m). Multi-cabang: **per cabang** (§ Cabang v0.3) |
+| Push              | Setiap perubahan → push ke Edge; multi-cabang: push **semua** titik aktif |
 
 
 Kode menu tepat = menyusul implementasi.
@@ -1003,12 +1003,12 @@ SA: reset wajah user bila perlu
 
 ### 2.12 Di luar lingkup MVP Absensi
 
-- Multi-kantor / multi-shift per user  
+- Multi-shift per user (multi-kantor Kehadiran = Cabang v0.3, bukan di sini)  
 - GPS wajib untuk BAP  
 - Self re-enroll wajah  
 - Appeal mengubah jam absen  
 - Koreksi jam di Edge setelah tercatat (kecuali replace pulang)  
-- Google Maps berbayar
+- Google Maps berbayar di Edge
 
 ### 2.13 Open Absensi (implementasi / non-blocker)
 
@@ -1031,7 +1031,7 @@ SA: reset wajah user bila perlu
 | **Edge** | **Tidak** ada menu Denah. Menerima push: label + lat/lng + foto lokasi (compress). Dipakai DC / kunjungan lapangan |
 
 
-Titik absensi kantor (§2.4 / Master Kehadiran) = **Origin A** route — **bukan** alamat nasabah. Multi-kantor = nanti (MVP **1** titik).
+Titik absensi kantor (§2.4 / Master Kehadiran) = kandidat **Origin A** route — **bukan** alamat nasabah. Multi-cabang: Origin = titik Kehadiran **terdekat** ke destination (`BLUEPRINT-CABANG-XENTRIX.md` §8).
 
 ### 3.2 Delta Master Nasabah (prasyarat data)
 
@@ -1122,7 +1122,7 @@ Jumlah tambahan: **tidak dibatasi**.
 
 | Item            | Keputusan                                                                                                                        |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Origin A        | Lat/lng **Master Operasional → Kehadiran** (titik yang sama untuk radius absensi Leaflet)                                        |
+| Origin A        | Lat/lng **Master Operasional → Kehadiran**. Multi-cabang: **nearest** ke destination (tie-break kode cabang lebih kecil) — Cabang §8 |
 | Belum di-set    | Tombol **Generate Map** ditolak; pesan ID: *Silakan isi koordinat perusahaan di Master Operasional → Kehadiran terlebih dahulu.* |
 | Destination B   | Lat/lng titik denah yang digenerate                                                                                              |
 | Siapa punya GCP | **Perusahaan** (project + billing sendiri)                                                                                       |
@@ -1190,8 +1190,8 @@ Denah Lokasi (Core): show 3 slot + kelola tambahan + aktif/nonaktif
 
 ### 3.9 Di luar lingkup MVP Denah
 
-- Multi-kantor / multi-cabang sebagai Origin A  
-- UI Denah / Generate Map / Print di Edge  
+- Multi-cabang Origin A → sudah dikunci di `BLUEPRINT-CABANG-XENTRIX.md` §8 (nearest + tie-break)
+- UI Denah / Generate Map / Print di Edge
 - Geocoding otomatis dari teks alamat (tanpa lat/lng)  
 - Maps JavaScript interaktif untuk cetak  
 - Hapus keras alamat tambahan  
@@ -1857,6 +1857,7 @@ Fase 1–2 **wajib dulu** sebelum bayar/operasi VPS & Cloudflare. Fase 5 **paral
 
 | Ver      | Tanggal    | Ringkas                                                                                                                                                                                                                                                                              |
 | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.18     | 2026-11-18 | **Pointer Cabang v0.3:** §0 no.39/41/52 — Kehadiran per cabang, absen any-office, Denah Origin = nearest; detail di `BLUEPRINT-CABANG-XENTRIX.md` §7–§8 |
 | 0.17     | 2026-11-17 | **Rename** HP Xentrix → **Xentrix EDGE**; file `BLUEPRINT-EDGE-XENTRIX.md`. Kunci keluarga produk CORE/EDGE/cabang/HQ; **Lisensi EDGE** tanpa trial; menu Lisensi tab CORE\|EDGE\|BRANCH; gate **hide+API tolak**; Checklist/Scoring tetap CORE; 1 CORE↔1 Edge; §0.0 |
 | 0.1      | 2026-11-16 | Outline modul besar saja                                                                                                                                                                                                                                                             |
 | 0.2      | 2026-11-16 | Kunci topologi Core / Edge VPS / Cloudflare; draft alur BAP end-to-end + status + open field                                                                                                                                                                                         |
