@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.6** — §13.1 Setoran + §13.2 Penarikan terkunci (home × norek; 2/4 baris + RAK); COA satu pohon + tag `kode_cabang`; Master Transaksi (bukan “Master Teller”); coding **setelah** EDGE  
+> **Status:** Domain **v0.7** — §13.1–§13.3 Setoran / Penarikan / Pemindahbukuan terkunci; COA satu pohon + tag `kode_cabang`; Master Transaksi; coding **setelah** EDGE  
 > **Tanggal:** 18 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
@@ -405,7 +405,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran — Cabang **v0.6** (§13.1–13.2) |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran — Cabang **v0.7** (§13.1–13.3) |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -414,15 +414,18 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.6 — §13.1–§13.2 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
+> **Status:** v0.7 — §13.1–§13.3 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
 - Leaf dari **satu** pohon; mapping lewat **Master Transaksi** / Master Kredit (bukan pasangan Dr/Cr “Master Teller” lama).
 - Setiap baris jurnal wajib tag **`kode_cabang`**.
-- Patokan Setoran/Penarikan: **home cabang user yang posting** × **cabang norek** tujuan.
+- **Siapa yang posting** = header jurnal `created_by_user_id` ( + `authorized_by_user_id` bila otor) — **bukan** diganti/digabung ke tag `kode_cabang`.
+- Patokan Setoran/Penarikan: **home cabang user yang posting** × **cabang norek** (kas/bank vs titipan).
+- Patokan PB: **cabang norek sumber** × **cabang norek tujuan** saja (home teller **tidak** menambah baris/tag).
 - Same-office → **2 baris**, tanpa RAK. Lintas → **4 baris** + pasangan RAK fisik unit terkait.
 - Konvensi RAK Setoran lintas: kantor **kas/bank** = **Cr RAK passiva (2xxxxx)** unit home; kantor **norek** = **Dr RAK aktiva (1xxxxx)** unit norek. Penarikan = **kebalikan** Dr↔Cr RAK + tukar peran kas↔titipan.
+- Konvensi RAK PB lintas: unit **sumber** = **Cr RAK passiva (2xxxxx)**; unit **tujuan** = **Dr RAK aktiva (1xxxxx)** (pola §3.2).
 - Tampilan neraca RAK no-minus / hide-own / eliminasi = §4 (bukan cara simpan jurnal).
 - Gate RAK lengkap (§3.1) sebelum trx/EOD yang butuh posting.
 
@@ -432,12 +435,13 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | --- | --- | --- |
 | 1 | **Teller / Transaksi → Setoran** (TUNAI / TRANSFER) | **Terkunci** §13.1 |
 | 2 | **Teller / Transaksi → Penarikan** (TUNAI / TRANSFER) | **Terkunci** §13.2 |
-| 3 | Teller → Reversal (setoran / penarikan) | Open — berikutnya setelah PB bila urutan diubah user |
-| 4 | Transaksi → **Pemindahbukuan** titipan | **Berikutnya** |
-| 5 | Teller → Pelunasan dipercepat | Open |
-| 6 | Dropping → Setuju (+ biaya / Pair 1) | Open |
-| 7 | EOD: auto debet / amortisasi / PPKA | Open |
-| 8 | Menu transaksi lain (pendapatan, biaya, kas khasanah, …) | Open |
+| 3 | Transaksi → **Pemindahbukuan** titipan | **Terkunci** §13.3 |
+| 4 | Transaksi → **Pendapatan** + **Biaya** | **Berikutnya** |
+| 5 | Teller → Reversal | Open |
+| 6 | Teller → Pelunasan dipercepat | Open |
+| 7 | Dropping → Setuju (+ biaya / Pair 1) | Open |
+| 8 | EOD: auto debet / amortisasi / PPKA | Open |
+| 9 | Menu lain (kas khasanah, …) | Open |
 
 **Template isi per menu:** sumber `kode_cabang` tiap baris · leaf Dr/Cr dari mapping mana · kapan RAK ikut · gate / blok · efek nonaktif cabang · catatan UI ID.
 
@@ -502,6 +506,38 @@ Dr  RAK Pusat (2xxxxx unit 001)        nominal   tag 001
 Cr  Kas Teller / Bank                  nominal   tag 001
 ```
 
+### 13.3 Pemindahbukuan titipan — terkunci v0.7
+
+| Topik | Keputusan |
+| --- | --- |
+| Patokan tag | **Cabang norek sumber** × **cabang norek tujuan** saja. Home user posting **tidak** menambah baris/tag |
+| Siapa posting | Header jurnal `created_by_user_id` (+ `authorized_by_user_id` bila otor) |
+| Leaf operasional | **Hanya** Titipan Nasabah (Master Transaksi global) — **tanpa** kas/bank |
+| Same-office (sumber.cab = tujuan.cab) | **2 baris**, tanpa RAK |
+| Lintas (sumber.cab ≠ tujuan.cab) | **4 baris** + RAK (pola §3.2) |
+| Arah lintas | Semua kombinasi cabang **aktif** boleh (`001↔002`, `002→003`, …) |
+| Konvensi RAK | Unit **sumber**: **Cr RAK passiva (2xxxxx)**; unit **tujuan**: **Dr RAK aktiva (1xxxxx)** |
+| Gate | Titipan belum diatur → gate COA Titipan; gate RAK §3.1 |
+| Nonaktif | Cabang sumber atau tujuan nonaktif → PB ditolak (§1 no.19) |
+| UI ID (arah) | Exact string menyusul |
+
+**Same-office — contoh `001` → `001`:**
+
+```text
+Dr  Titipan Nasabah                    nominal   tag 001
+Cr  Titipan Nasabah                    nominal   tag 001
+```
+(+ header: `created_by` = user posting)
+
+**Lintas — contoh norek `002` → `003` (teller home boleh `001`; tidak mengubah tag):**
+
+```text
+Dr  Titipan Nasabah                    nominal   tag 002
+Cr  RAK Cab1  (2xxxxx unit 002)        nominal   tag 002
+Dr  RAK Cab2  (1xxxxx unit 003)        nominal   tag 003
+Cr  Titipan Nasabah                    nominal   tag 003
+```
+
 ---
 
 ## 100. Riwayat versi
@@ -514,3 +550,4 @@ Cr  Kas Teller / Bank                  nominal   tag 001
 | 0.4 | 2026-11-18 | Pisah concern: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang** untuk nama/aktif/nonaktif; redeem → +slot kode auto NONAKTIF nama kosong; aktif hanya jika ber-nama; rename boleh sampai ada jurnal lalu terkunci; nonaktif blok jurnal+absen; aktifkan lagi boleh; `001` tidak boleh nonaktif; user home di cabang nonaktif → login ditolak; kontrak existing read-only |
 | 0.5 | 2026-11-18 | **COA model:** satu pohon + tag jurnal **`kode_cabang`** (bukan gandakan leaf / bukan UUID unit); cabang baru aktif = wajib RAK saja; Master Teller = semua leaf; rename kunci by jurnal bertag; backfill nomor arah `001` (migrasi sistem = sesi lain); kerangka **§13** resolve transaksi per menu; isolasi+laporan digabung nanti |
 | 0.6 | 2026-11-18 | **§13.1 Setoran** + **§13.2 Penarikan** terkunci (home × norek; 2/4 baris + konvensi RAK); rename spek **Master Transaksi** (runtime `MASTER_TRANSAKSI`; “Master Teller” usang); antrian berikutnya = Pemindahbukuan |
+| 0.7 | 2026-11-18 | **§13.3 Pemindahbukuan** terkunci (tag norek sumber×tujuan; home teller hanya di `created_by`; 2/4 baris + RAK); prinsip header user posting; antrian berikutnya = Pendapatan + Biaya |
