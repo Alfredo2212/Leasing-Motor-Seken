@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.11** — §13.1–§13.8 (s/d Dropping) + Hak/Limit otor × cabang terkunci; COA satu pohon + tag `kode_cabang`; coding **setelah** EDGE  
+> **Status:** Domain **v0.12** — §13.1–§13.9 (s/d Pelunasan dipercepat) + Hak/Limit otor × cabang terkunci; COA satu pohon + tag `kode_cabang`; coding **setelah** EDGE  
 > **Tanggal:** 18 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
@@ -252,7 +252,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | COA | Global, tanpa RAK/unit | **Satu pohon**; flag RAK + dropdown unit; jurnal tag `kode_cabang` | Must | §2–§3 **v0.5 terkunci** |
 | Master Transaksi (Titipan / Non Tunai) | Singleton global | Mapping leaf (pohon tunggal); tag cabang saat posting | Must | Resolve per menu §13 |
 | Kas Teller / Kas Kasanah | Per-user → leaf global | SA pilih leaf kas; tag `kode_cabang` di jurnal | Must | §2 no.24; detail §13 |
-| Master Kredit (produk/biaya/PPKA COA) | Global | Leaf dari pohon tunggal; tag dari cabang kontrak | Must | §13.8 (+ pelunasan/EOD menyusul) |
+| Master Kredit (produk/biaya/PPKA COA) | Global | Leaf dari pohon tunggal; tag dari cabang kontrak | Must | §13.8 + **§13.9**; EOD menyusul |
 | Master Pembukuan Inventaris/BDD | Global | Leaf pohon tunggal + tag cabang | Later/Must | Ikuti §2 |
 | Hari Libur | Global | Tetap global (default) | Later | Default stay global |
 | **Kehadiran** | Belum di kode; EDGE = 1 kantor | **Per cabang** jam+lat/lng+radius | EDGE/Must | §7 terkunci |
@@ -286,7 +286,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | --- | --- | --- | --- | --- |
 | Setoran / penarikan / pendapatan / biaya | Titipan + kas global | Leaf mapping + tag `kode_cabang`; gate RAK | Must (fondasi) | Gate §3; resolve → **§13** |
 | Pemindahbukuan | Same COA titipan | Lintas cabang → pola §3.2 + tag | Must | Resolve → **§13** |
-| Reversal / pelunasan / manual debet | Lookup norek global | Tag dari konteks trx/kontrak | Must | Resolve → **§13** |
+| Reversal / pelunasan / manual debet | Lookup norek global | Tag dari konteks trx/kontrak | Must | §13.7 / **§13.9**; manual debet → antrian |
 | Kas Kasanah / ledger lokal | Leaf user | SA mapping leaf; tag home/konteks | Must | §2 no.24 + §13 |
 | Absen user lintas kantor | — | Absen boleh (§7); trx vs RAK per menu | — | §7 + §13 |
 
@@ -382,9 +382,10 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - Inventaris sisa **Pengaturan / Master / Admin Kredit** sebelum spek laporan — lihat **§15**
 
 **Tertutup v0.5:** teknik COA (satu pohon + tag `kode_cabang`; bukan gandakan leaf).  
-**Tertutup v0.11:** seq `XXXX`/`YYYYY` **global**; Dropping §13.8; Hak/Limit otor × cabang §14.
+**Tertutup v0.11:** seq `XXXX`/`YYYYY` **global**; Dropping §13.8; Hak/Limit otor × cabang §14.  
+**Tertutup v0.12:** Pelunasan dipercepat §13.9 (tag cabang kontrak; tanpa RAK; tidak bisa reverse).
 
-**Antrian spek aktif (§13):** resolve tiap menu transaksi → jurnal + pengaruh cabang/RAK (satu per satu). Coding runtime tetap setelah EDGE.
+**Antrian spek aktif (§13):** EOD → kas khasanah → manual debet → … Coding runtime tetap setelah EDGE.
 
 ---
 
@@ -407,7 +408,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / hak-limit otor — Cabang **v0.11** (§13.1–13.8 + §14) |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / hak-limit otor — Cabang **v0.12** (§13.1–13.9 + §14) |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -416,7 +417,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.11 — §13.1–§13.8 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
+> **Status:** v0.12 — §13.1–§13.9 terkunci. Isi menu lain **satu per sesi**. Jangan coding runtime Cabang sampai spek menu terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
@@ -435,8 +436,9 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - Gate RAK lengkap (§3.1) sebelum trx/EOD yang butuh posting.
 - Copy Bantuan (bukan label form panjang) menyusul untuk menjelaskan rezim cabang.
 - **Ledger Lokal:** M:M bebas — tiap baris leaf + dropdown cabang; RAK **auto net-per-cabang** (bukan pairwise); tidak mengubah saldo titipan norek.
-- **Reversal:** mirror penuh jurnal asal (termasuk tag + RAK); UI tetap input kode; cabang **tidak** dipilih ulang.
+- **Reversal:** mirror penuh jurnal asal (termasuk tag + RAK); UI tetap input kode; cabang **tidak** dipilih ulang. **Pengecualian:** Pelunasan dipercepat **tidak** dapat di-reversal (§13.9).
 - **Dropping Setuju:** cabang kontrak = **home pengaju**; semua jurnal aktivasi tag cabang itu; **tanpa RAK**; nomor §5 saat Setuju.
+- **Pelunasan dipercepat:** channel TITIPAN; semua jurnal tag **cabang kontrak**; tanpa RAK; perilaku bisnis = runtime; otor §14 home pengaju; **tidak** bisa reverse.
 - **Hak/Limit otor:** dimensi per `kode_cabang`; cek runtime = **home pengaju** (§14). `000` konsol = UI fast-input saja.
 
 **Urutan bahas:**
@@ -451,8 +453,8 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 6 | Transaksi → **Ledger Lokal** (mutasi ledger) | **Terkunci** §13.6 |
 | 7 | Transaksi → **Reversal** | **Terkunci** §13.7 |
 | 8 | **Admin Kredit → Dropping → Setuju** (+ PPKA / Pair 1) | **Terkunci** §13.8 |
-| 9 | Admin Kredit → Pelunasan dipercepat | **Berikutnya** |
-| 10 | EOD: auto debet / amortisasi / PPKA | Open |
+| 9 | Admin Kredit → **Pelunasan dipercepat** | **Terkunci** §13.9 |
+| 10 | EOD: auto debet / amortisasi / PPKA | **Berikutnya** |
 | 11 | Menu lain (kas khasanah, manual debet, …) | Open |
 
 **Template isi per menu:** sumber `kode_cabang` tiap baris · leaf Dr/Cr dari mapping mana · kapan RAK ikut · gate / blok · efek nonaktif cabang · catatan UI ID.
@@ -690,7 +692,8 @@ Dr  RAK 005 (1xxxxx)   270   tag 005
 | Topik | Keputusan |
 | --- | --- |
 | UX | Tetap **input kode transaksi** → reverse (fungsi existing). **Tidak** ada picker cabang ulang di form reverse |
-| Cakupan | **Semua** jenis transaksi yang punya jalur reverse (Setoran, Penarikan, PB, Pendapatan, Biaya, Ledger Lokal, dan jenis lain yang sudah/akan support reverse di runtime) |
+| Cakupan | Jenis transaksi yang punya jalur reverse di runtime (Setoran, Penarikan, PB, Pendapatan, Biaya, Ledger Lokal, dan jenis lain yang support reverse) |
+| **Pengecualian** | **Pelunasan dipercepat tidak dapat di-reversal** (§13.9) — khusus menu ini; di luar cakupan reverse |
 | Jurnal | **Mirror penuh** jurnal asal: tiap baris tukar Dr↔Cr, **nominal sama**, **tag `kode_cabang` sama**, baris **RAK ikut** mirror |
 | Mapping | **Tidak** hitung ulang dari Master Transaksi / dropdown — ikut jejak jurnal dokumen asal |
 | Siapa | **Hanya pengaju asal** (user yang memposting transaksi sumber) |
@@ -742,6 +745,45 @@ Cr  Lawan Pair 1 (leaf jenis)          nominal   tag 002
 ```
 
 (+ header: `created_by` = pengaju home `002`; `authorized_by` = tukang otor)
+
+### 13.9 Pelunasan dipercepat — terkunci v0.12
+
+Menu: **Admin Kredit → Pelunasan Dipercepat** (`/proses/pelunasan`).
+
+| Topik | Keputusan |
+| --- | --- |
+| Channel | **TITIPAN saja** — tidak ada TUNAI/TRANSFER di menu ini (sama runtime) |
+| Perilaku bisnis | **Tidak diubah** — hanya akomodasi tag `kode_cabang` + gate cabang agar multi-cabang tidak merusak flow |
+| Tag jurnal | **Semua** baris (4 komponen pokok/bunga/penalty/denda + PPKA muntah + Pair 2 sisa amor) = **`kode_cabang` kontrak** |
+| Home pengaju | Hanya di `created_by` (+ patokan otor §14); **bukan** sumber tag. Boleh ≠ cabang kontrak |
+| RAK di dokumen | **Tidak ada** — tag seragam = cabang kontrak (same-cabang) |
+| Lookup norek | **Global** (bukan filter home login) |
+| Pengaju lintas | **Boleh** — user home lain boleh ajukan pelunasan kontrak cabang mana pun |
+| Leaf | Mapping **produk** (pokok = reverse drop; bunga/denda/penalty arah bayar) + mapping PPKA + Pair 2 jenis biaya — pohon tunggal. **Bukan** Master Transaksi; **tanpa** dropdown cabang di UI |
+| PPKA / Pair 2 | **Tetap** di alur Setuju pelunasan (bukan ditunda EOD) — ikut tag cabang kontrak |
+| Otor | Selalu `OTOR_PELUNASAN_DIPERCEPAT` (tanpa limit nominal). Kandidat = hak di **home pengaju** (§14). Inbox tanpa filter cabang |
+| Gate | COA produk pelunasan lengkap (runtime) + cabang kontrak **aktif** + gate RAK §3.1 |
+| Nonaktif | Cabang kontrak nonaktif → ajukan/Setuju ditolak (§1 no.19) |
+| **Reversal** | **Tidak dapat di-reversal** — pengecualian khusus dari §13.7 |
+| UI ID (arah) | Exact string menyusul; arah: cabang nonaktif / RAK belum lengkap / COA belum diatur / saldo titipan kurang |
+
+**Contoh — kontrak `002`, pengaju home `001`, Setuju:**
+
+```text
+— Komponen (nominal > 0; leaf dari mapping produk) —
+Dr  Debet mapping (biasanya Titipan)   nominal   tag 002
+Cr  Lawan pokok|bunga|penalty|denda    nominal   tag 002
+
+— PPKA muntah (jika saldo PPKA > 0) —
+Dr  Aset pencadangan                   saldo     tag 002
+Cr  Pendapatan pemulihan               saldo     tag 002
+
+— Pair 2 sisa amortisasi (jika ada) —
+… pasangan jenis biaya …               …         tag 002
+
+(+ header: created_by = pengaju home 001; authorized_by = tukang otor)
+RAK: tidak ada
+```
 
 ---
 
@@ -823,10 +865,10 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 | Pembukuan → COA (+ RAK) | Ya | §2–§3 terkunci | Flag RAK + bind unit; pohon tunggal |
 | Pembukuan → Inventaris / BDD mapping | Ya (tag saat trx) | Later/Must | Leaf global; tag di transaksi pembukuan |
 | Transaksi → Titipan / Kas / Non Tunai | Ya | §2 no.24 + §13 | Mapping leaf; tag saat posting |
-| Kredit → Produk (COA pokok/bunga/…) | Ya (tag) | §13.8 + pelunasan berikutnya | Leaf global; tag dari cabang kontrak |
-| Kredit → Jenis biaya Pair 1/2 | Ya (tag) | §13.8 (+ EOD Pair 2) | Tag cabang kontrak saat drop/EOD |
-| Kredit → Kolektibilitas / PPKA COA | Ya (tag) | §13.8 + EOD | Tag cabang kontrak |
-| Kredit → Auto debet / jadwal / peringatan / pelunasan param | Lemah | Open detail EOD / pelunasan | Param global; efek tag di pipeline |
+| Kredit → Produk (COA pokok/bunga/…) | Ya (tag) | §13.8 + **§13.9** | Leaf global; tag dari cabang kontrak |
+| Kredit → Jenis biaya Pair 1/2 | Ya (tag) | §13.8 + **§13.9** (+ EOD Pair 2 harian) | Tag cabang kontrak saat drop/pelunasan/EOD |
+| Kredit → Kolektibilitas / PPKA COA | Ya (tag) | §13.8 + **§13.9** + EOD | Tag cabang kontrak |
+| Kredit → Auto debet / jadwal / peringatan / pelunasan param | Lemah | Param global; tag di **§13.9** / EOD | Efek tag pipeline EOD masih open |
 | COA Warna | Tidak | — | Tampilan |
 
 ### 15.3 Admin Kredit (`/proses`)
@@ -838,15 +880,18 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 | **Dropping** | Ya | **§13.8 terkunci** | Nomor + jurnal + otor §14 |
 | Agunan | Ya (ikut kontrak) | Implied | Filter laporan nanti |
 | Jadwal | Lemah | — | Ikut kontrak; filter nanti |
-| **Pelunasan dipercepat** | Ya | **Berikutnya** §13 | Antrian setelah Dropping |
-| Manual debet | Ya | Open §13 | Antrian menu lain |
+| **Pelunasan dipercepat** | Ya | **§13.9 terkunci** | Tag cabang kontrak; tanpa RAK; tidak bisa reverse |
+| Manual debet | Ya | Open §13 | Antrian setelah EOD / kas khasanah |
 | Otorisasi (inbox) | Ya | §14 | Filter kandidat; inbox tanpa filter cabang |
 
 ### 15.4 Sengaja ditunda (bukan blocking master sekarang)
 
-- **Sesi laporan** (Neraca sudah §4; LR/BB/jurnal/nominatif/… filter) — setelah inventaris ini
-- **EOD** auto debet / amor / PPKA muntah harian — §13 antrian
-- **Isolasi lihat data** ketat home vs lintas — open policy
+- **Sesi laporan** (Neraca sudah §4; LR/BB/jurnal/nominatif/… filter) — setelah antrian §13 + policy CIF/isolasi di bawah
+- **EOD** auto debet / amor / PPKA muntah harian — **§13 berikutnya**
+- **Kas khasanah** / **manual debet** (+ menu transaksi sisa) — §13 antrian setelah EOD
+- **Isolasi lihat data** ketat home vs lintas — open policy (sebaiknya sebelum laporan)
+- **CIF/nasabah** company vs per cabang — open policy (sebaiknya sebelum laporan)
+- **Closing L/R EOD** per cabang vs konsolidasi — open policy (ikut EOD / laporan)
 - **Migrasi sistem** nomor lama → `001`
 
 ---
@@ -866,3 +911,4 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 | 0.9 | 2026-11-18 | **§13.6 Ledger Lokal**: M:M leaf+dropdown cabang; RAK auto net-per-cabang; larang Titipan & leaf RAK manual; default cabang=home; preview wajib; antrian berikutnya = Reversal |
 | 0.10 | 2026-11-18 | **§13.7 Reversal**: mirror penuh (tag+RAK); hanya pengaju asal; semua jenis via input kode; cabang tidak dipilih ulang; antrian berikutnya = Pelunasan dipercepat |
 | 0.11 | 2026-11-18 | **§13.8 Dropping**: cabang kontrak=home pengaju; nomor+tag saat Setuju; tanpa RAK. **§5** seq `XXXX`/`YYYYY` **global**. **§14** Hak/Limit otor per cabang (`000`=fast-input; cek=home pengaju). **§15** inventaris Pengaturan/Master/Admin Kredit sebelum laporan. Antrian berikutnya = Pelunasan dipercepat |
+| 0.12 | 2026-11-18 | **§13.9 Pelunasan dipercepat**: tag semua jurnal = cabang kontrak; tanpa RAK; channel TITIPAN; PPKA+Pair2 tetap di alur; otor §14 home pengaju; lookup global; **tidak dapat reverse** (pengecualian §13.7). Antrian berikutnya = EOD |
