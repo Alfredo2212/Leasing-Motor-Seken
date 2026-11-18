@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.3** — lisensi + COA/RAK + penomoran + **user home cabang** + **Kehadiran multi-titik** + **Denah nearest origin** terkunci; inventaris dampak CORE lengkap; **engine jurnal transaksi/RAK detail ditunda**; coding **setelah** EDGE  
+> **Status:** Domain **v0.4** — lisensi BRANCH murni + **Master Operasional → Cabang** (nama/aktif/nonaktif) + COA/RAK + penomoran + user home + Kehadiran/Denah terkunci; inventaris dampak CORE lengkap; **engine jurnal transaksi/RAK detail ditunda**; coding **setelah** EDGE  
 > **Tanggal:** 18 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
@@ -17,23 +17,43 @@
 | 4 | Nama kode | **Lisensi tambah cabang**; prefix token **`BRANCH-`** |
 | 5 | Sekali pakai | Satu kode = **+1 cabang** saja. Butuh 4 cabang tambahan = **4 kode** |
 | 6 | Terikat mesin | Kode terikat **MID CORE** yang sama (PC kantor yang sudah UNLOCKED) |
-| 7 | Nonaktif cabang | Slot / kode **tidak** bisa dipakai ulang (bukan refund) |
-| 8 | Input di mana | **Pengaturan → Lisensi → tab BRANCH** (tab nampak; isi hanya jika CORE UNLOCKED) |
+| 7 | Slot lisensi | Kode BRANCH yang sudah di-redeem **tidak** bisa dipakai ulang (bukan refund), meski cabang kemudian di-nonaktifkan |
+| 8 | Input di mana | **Pengaturan → Lisensi → tab BRANCH** — **murni redeem kode** saja (tanpa form nama/aktif). Tab nampak; input **disabled** sampai CORE **UNLOCKED** |
 | 9 | Trial | **Tidak ada** trial untuk penambahan cabang |
 | 10 | Urutan kerja | Coding Cabang **setelah** coding+uji EDGE |
+| 10a | Setelah redeem sukses | Sistem **langsung** menambah **1 slot** di **Master → Master Operasional → Cabang** dengan `kode_cabang` auto berikutnya; **nama kosong**; status **NONAKTIF**. SA dilanjutkan ke master itu untuk menamai & mengaktifkan |
 
 ---
 
-## 1. Keputusan terkunci — master cabang & kode cabang
+## 1. Keputusan terkunci — Master Operasional → Cabang
+
+Menu: **Master → Master Operasional → Cabang** (bukan di tab Lisensi).
 
 | No | Topik | Keputusan |
 | --- | --- | --- |
-| 11 | Saat redeem `BRANCH-…` | User **wajib isi nama cabang** (label bebas). **Kode cabang digenerate otomatis** — bukan input manual |
-| 12 | Format kode cabang | **3 digit numerik**, zero-padded |
-| 13 | Pusat | Kode cabang pusat **selalu `001`** (seed bersama Lisensi CORE / MVP) |
-| 14 | Cabang tambahan | Penomoran otomatis berikutnya: `002`, `003`, … per slot lisensi yang berhasil di-redeem |
-| 15 | Yang boleh diubah | **Nama/label** cabang (setelah dibuat). **Kode cabang tidak berubah** setelah terbit |
-| 16 | Urutan di UI lisensi | Input kode lisensi `BRANCH-…` → isi **nama cabang** → sistem assign `kode_cabang` otomatis → cabang aktif |
+| 11 | Isi menu | Daftar unit: kode, nama, status aktif/nonaktif; edit nama; aktifkan/nonaktifkan |
+| 12 | Format kode cabang | **3 digit numerik**, zero-padded — **bukan** input manual |
+| 13 | Pusat | Kode **`001`** seed bersama Lisensi CORE / MVP. Nama pusat boleh diisi/diubah sesuai aturan rename di bawah. **`001` tidak boleh di-nonaktifkan** |
+| 14 | Cabang tambahan | Saat redeem BRANCH sukses → slot baru `002`, `003`, … **langsung** (urutan penomoran otomatis) |
+| 15 | Status awal slot baru | **NONAKTIF**, nama **kosong** |
+| 16 | Aktifkan | Hanya boleh jika **sudah diberi nama**. Tanpa nama → tombol/aksi aktif ditolak |
+| 17 | Rename (nama) | **Boleh** selama cabang itu **belum pernah punya jurnal** di leaf COA yang terikat cabang tersebut |
+| 18 | Kunci nama | Setelah **pernah ada ≥1 jurnal** di leaf cabang itu → **nama tidak bisa diganti** lagi |
+| 19 | Nonaktifkan | Boleh (kecuali `001`). Efek: **tidak boleh jurnal baru** di cabang itu; **absensi** di titik Kehadiran cabang itu **ditolak**; kontrak/rekening existing = **read-only / laporan OK**, transaksi baru ditolak |
+| 19a | Aktifkan lagi | **Boleh** setelah nonaktif (syarat tetap: sudah ber-nama) |
+| 19b | User home di cabang nonaktif | **Login ditolak** (SA harus pindahkan home cabang user dulu, atau aktifkan lagi cabangnya) |
+| 19c | Kode cabang | **Tidak berubah** setelah terbit (termasuk setelah nonaktif) |
+| 19d | Lisensi vs master | Lisensi = **kuota/slot**. Master Cabang = **nama + aktif/nonaktif + operasional** |
+
+```text
+Pengaturan → Lisensi → BRANCH   (redeem BRANCH-… saja)
+        ↓
+Master Operasional → Cabang     (+1 slot, kode auto, NONAKTIF, nama kosong)
+        ↓
+SA isi nama → aktifkan
+        ↓
+Siap dipakai (user home, COA/RAK, kehadiran, penomoran, …)
+```
 
 ---
 
@@ -159,7 +179,7 @@ Mengganti / memperluas CORE §0 no.22–22b **saat multi-cabang aktif**. Pusat `
 
 | No | Topik | Keputusan |
 | --- | --- | --- |
-| 62 | Kode cabang | **Bukan** di Setting → Penomoran. Terbit otomatis saat **tambah cabang di tab Lisensi BRANCH** |
+| 62 | Kode cabang | **Bukan** di Setting → Penomoran. Terbit otomatis saat redeem BRANCH → slot Master Cabang |
 | 63 | Setting Penomoran | Tetap: (1) kode tengah kontrak; (2) prefix rekening (opsional/boleh kosong). Preview harus menampilkan slot `{KODE_CABANG}` |
 
 ---
@@ -169,11 +189,12 @@ Mengganti / memperluas CORE §0 no.22–22b **saat multi-cabang aktif**. Pusat `
 | No | Topik | Keputusan |
 | --- | --- | --- |
 | 70 | Binding | **1 user = tepat 1 home cabang** (wajib saat create user) |
-| 71 | UI create/edit user | Dropdown **Pusat / Cabang X** (daftar unit aktif) |
-| 72 | SA reassign | SA **boleh memindahkan** user ke cabang lain setelah create |
+| 71 | UI create/edit user | Dropdown cabang — untuk assign baru: **hanya unit AKTIF** yang sudah ber-nama |
+| 72 | SA reassign | SA **boleh memindahkan** user ke cabang **aktif** lain setelah create |
 | 73 | Migrasi | Semua user existing + seed SA/`admin` → home cabang **`001`** |
-| 74 | Absensi vs home | Home cabang = identitas organisasi user. **Absen tidak terbatas** hanya di home (lihat §7) |
+| 74 | Absensi vs home | Home cabang = identitas organisasi user. **Absen tidak terbatas** hanya di home (lihat §7); titik cabang **nonaktif** tidak menerima absen |
 | 75 | Transaksi vs home | Home cabang dipakai sebagai konteks user; **aturan jurnal lintas cabang / RAK = ditunda** (bahas terpisah) |
+| 76 | Login | Jika home cabang user **NONAKTIF** → **login ditolak** |
 
 ---
 
@@ -201,7 +222,7 @@ Mengganti asumsi EDGE MVP “1 kantor” untuk Kehadiran.
 | No | Topik | Keputusan |
 | --- | --- | --- |
 | 90 | Destination B | Lat/lng alamat di Denah (slot Nasabah / tambahan) — tidak berubah |
-| 91 | Origin A | **Bukan** 1 kantor hardcoded. Pilih titik Kehadiran **terdekat** ke destination B (haversine) |
+| 91 | Origin A | **Bukan** 1 kantor hardcoded. Pilih titik Kehadiran **terdekat** ke destination B (haversine) — hanya cabang **AKTIF** yang punya koordinat |
 | 92 | Tie-break | Jika jarak sama → **kode cabang lebih kecil** |
 | 93 | Generate Map | Tetap di Core: Routes API (polyline; gagal → garis lurus) + Maps Static PNG |
 | 94 | Tanpa titik | Jika belum ada satupun Kehadiran ber-koordinat → Generate Map ditolak (pesan isi Master Kehadiran) |
@@ -219,8 +240,8 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 | Area | Sekarang | Penyesuaian cabang | Prioritas | Status spek |
 | --- | --- | --- | --- | --- |
-| Master cabang | Tidak ada (menu pusat redirect) | Tabel unit `001+`; rename label | Must | §1 terkunci |
-| Lisensi BRANCH | Blueprint; UI tab belum | Redeem + nama → kode auto | Must | §0 terkunci |
+| Master Operasional → Cabang | Tidak ada (menu pusat redirect) | List unit; nama; aktif/nonaktif; kunci nama setelah jurnal | Must | §1 v0.4 terkunci |
+| Lisensi BRANCH | Blueprint; UI tab belum | **Murni redeem** → +1 slot Master Cabang (kode auto, NONAKTIF) | Must | §0 v0.4 terkunci |
 | COA | Global, tanpa RAK/unit | Leaf per cabang; flag RAK + dropdown | Must | §2–§3 terkunci; teknik gandakan **open** |
 | Master Transaksi (Titipan / Non Tunai) | Singleton global | Mapping leaf per cabang | Must | Implied §2; resolve teknis open |
 | Kas Teller / Kas Kasanah | Per-user → leaf global | Leaf harus cabang-aware | Must | Open implikasi |
@@ -316,7 +337,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Backup/restore | Full instance | Tetap full (cabang ikut dump) | Later | — |
 | Factory wipe | Keep users/COA | Jangan hapus master cabang/RAK tak sengaja | Must | Open detail |
 | Bantuan catalog | 55 guides | Update penomoran, COA/RAK, kehadiran, lisensi | Later | Open |
-| Nonaktif cabang | — | Syarat RAK nol? | Later | **Open** |
+| Nonaktif cabang | — | Aturan §1 no.19–19b (bukan syarat RAK=0) | Must | §1 v0.4 terkunci |
 | Audit log | Company | Tag `kode_cabang` opsional | Later | Open |
 
 ### 9.11 Route FE yang paling sensitif cabang
@@ -325,7 +346,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | --- | --- |
 | `/setting/users`, `/setting/lisensi` (baru), `/setting/penomoran` | Ya |
 | `/master/pembukuan/coa`, `/master/transaksi/*`, `/master/kredit/*` | Ya |
-| `/master/operasional/kehadiran` (baru) | Ya |
+| `/master/operasional/cabang` (baru), `/master/operasional/kehadiran` (baru) | Ya |
 | `/pengajuan/denah` (baru) | Ya |
 | `/proses/nasabah\|kredit\|dropping\|…` | Ya |
 | `/transaksi/*`, `/otorisasi/*` | Ya (trx detail Deferred) |
@@ -350,8 +371,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - Sequence rekening/kontrak: tegas **per cabang** vs global
 - CIF/nasabah: company-wide vs per cabang
 - Closing laba/rugi EOD: per cabang vs hanya konsolidasi
-- Nonaktif cabang: syarat saldo RAK = 0?
-- Pesan UI exact string (BRANCH invalid / RAK belum lengkap / Kehadiran kosong)
+- Pesan UI exact string (BRANCH invalid / RAK belum lengkap / Kehadiran kosong / cabang nonaktif)
 - Interaksi cabang × multi-Edge (default tetap 1 Edge)
 - Detail migrasi nomor rekening/kontrak lama → sisip `001`
 
@@ -364,14 +384,15 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 11. Urutan kerja disarankan (setelah EDGE)
 
-1. Master cabang + lisensi BRANCH + seed `001`
-2. `users.home_branch` + migrasi `001` + UI create/edit/reassign
+1. Lisensi BRANCH (redeem murni) + **Master Operasional → Cabang** + seed `001` (nama/aktif/nonaktif §1)
+2. `users.home_branch` + migrasi `001` + UI create/edit/reassign + tolak login jika cabang nonaktif
 3. Penomoran format baru + preview + (backfill)
-4. COA bind cabang + RAK + gate
-5. Master Kehadiran per cabang + push all points + absensi any-office
-6. Denah Origin = nearest (+ tie-break)
+4. COA bind cabang + RAK + gate (+ kunci rename cabang setelah jurnal)
+5. Master Kehadiran per cabang + push all points + absensi any-office (skip titik nonaktif)
+6. Denah Origin = nearest (+ tie-break; skip cabang nonaktif / tanpa koordinat)
 7. Neraca filter / eliminasi RAK
-8. **Baru kemudian:** sesi transaksi + jurnal RAK detail
+8. Mapping COA master transaksi/kredit/EOD + filter laporan
+9. **Nanti:** sesi transaksi + jurnal RAK detail
 
 ---
 
@@ -393,3 +414,4 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 0.1 | 2026-11-17 | Stub: kunci lisensi tambah cabang sekali pakai + lokasi di CORE |
 | 0.2 | 2026-11-17 | Kunci domain: kode cabang auto `001+`; COA per cabang; RAK leaf+dropdown+pasangan 1xxxxx/2xxxxx; gate RAK → blok transaksi & EOD; neraca no-minus + filter cabang/konsolidasi + eliminasi; rekening `{CAB}{PREFIX}{YYYYY}`; kontrak `XXXX/KODE/CAB/YYYY`; prefix boleh kosong & sama semua cabang |
 | 0.3 | 2026-11-18 | User home cabang (1:1, SA reassign, migrasi `001`); Kehadiran per cabang (jam+lat/lng+radius); absen any-office + catat titik match + jam dari titik absen; overlap → nearest / kode kecil; Denah Origin = nearest Kehadiran (tie-break kode kecil); push semua titik ke Edge; inventaris dampak full CORE (§9); transaksi/jurnal RAK detail **ditunda** |
+| 0.4 | 2026-11-18 | Pisah concern: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang** untuk nama/aktif/nonaktif; redeem → +slot kode auto NONAKTIF nama kosong; aktif hanya jika ber-nama; rename boleh sampai ada jurnal lalu terkunci; nonaktif blok jurnal+absen; aktifkan lagi boleh; `001` tidak boleh nonaktif; user home di cabang nonaktif → login ditolak; kontrak existing read-only |
