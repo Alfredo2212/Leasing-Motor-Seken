@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.17** — §13–§17 + **§18 kerangka filter UI** (cabang / Keseluruhan); Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
+> **Status:** Domain **v0.18** — §13–§18 + **§19.1 pixel Laporan Jurnal**; Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
 > **Tanggal:** 19 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
@@ -323,7 +323,8 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Area | Sekarang | Penyesuaian | Prioritas | Status spek |
 | --- | --- | --- | --- | --- |
 | Neraca | Tanpa filter cabang | §4 + scope ML + kerangka filter §18 | Must | **§17–§18**; pixel layar menyusul |
-| LR / BB / Jurnal | Tanpa filter | Cabang \| Keseluruhan (§18); RAK bila tampil = §4 | Must | **§17–§18** |
+| LR / BB | Tanpa filter | Cabang \| Keseluruhan (§18); RAK bila tampil = §4 | Must | **§17–§18**; pixel menyusul |
+| Jurnal | Tanpa filter | Cabang \| Keseluruhan (§18) + **pixel §19.1** | Must | **§17–§19.1** |
 | Nominatif / agunan / angsuran / transaksi / inventaris / BDD | Tanpa filter | TERBATAS ML + §18 | Later/Must | **§17–§18** |
 | Laporan nasabah | Tanpa filter | **BEBAS** — semua CIF (§16–§17) | Must | **§17** (tanpa kontrol cabang) |
 | Laporan Kehadiran | Belum di kode | TERBATAS ML; titik absen; §18 | EDGE/Must | **§17–§18** (+ sync EDGE) |
@@ -374,7 +375,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 **Policy / spek masih open:**
 
-- **Pixel per layar laporan** — field filter existing + copy header per menu (kerangka cabang sudah **§18**)
+- **Pixel per layar laporan** — sisa: Neraca / LR / BB (+ laporan operasional lain); **Jurnal = §19.1 terkunci**
 - Pesan UI exact string (BRANCH invalid / RAK belum lengkap / Kehadiran kosong / cabang nonaktif) — selain Gate A §13.12 + pesan scope kosong §18
 - Interaksi cabang × multi-Edge (default tetap 1 Edge)
 - Prosedur **migrasi sistem** nomor lama (di luar spek Cabang; arah Cabang = set/`001` dulu)
@@ -389,9 +390,10 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 **Tertutup v0.14:** EOD closeout lunas alami §13.11 + policy `PAID_OFF` titipan (uang masuk tolak / uang keluar boleh); **Manual Debet di-wipe** (lihat CORE) — tidak spek Cabang menu itu.  
 **Tertutup v0.15:** **§13.12** tag EOD + Gate A (null tag di mana pun) → B (neraca per cabang) → C (konsolidasi); SOD pour per tag; header SISTEM; trx tidak diblok karena tag kosong.  
 **Tertutup v0.16:** **§16 CIF** (company-wide) + **§17 Master Laporan** (scope + filter operasional/laporan TERBATAS).  
-**Tertutup v0.17:** **§18** kerangka filter UI cabang / Keseluruhan (satu-atau-semua; `000` atas; RAK eliminasi bila tampil; URL sync).
+**Tertutup v0.17:** **§18** kerangka filter UI cabang / Keseluruhan (satu-atau-semua; `000` atas; RAK eliminasi bila tampil; URL sync).  
+**Tertutup v0.18:** **§19.1** pixel Laporan Jurnal (slot Cabang, Reset, URL, export meta, filename).
 
-**Antrian spek aktif:** pixel per layar laporan **atau** sync EDGE Kehadiran. Coding runtime tetap setelah EDGE.
+**Antrian spek aktif:** pixel Neraca / LR / BB **atau** sync EDGE Kehadiran. Coding runtime tetap setelah EDGE.
 
 ---
 
@@ -405,7 +407,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 6. Master Kehadiran per cabang + push all points + absensi any-office (skip titik nonaktif)
 7. Denah Origin = nearest (+ tie-break; skip cabang nonaktif / tanpa koordinat)
 8. Resolve transaksi/Dropping per menu (§13) → coding engine sesuai spek terkunci
-9. Scope ML + kerangka filter (§16–§18) → coding engine; pixel per layar laporan menyusul
+9. Scope ML + kerangka filter (§16–§18) → coding engine; pixel per layar (§19; Jurnal §19.1 terkunci) menyusul
 
 ---
 
@@ -414,7 +416,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD / CIF / Master Laporan / kerangka filter UI — Cabang **v0.17** (§13–§18); Manual Debet wipe → CORE |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD / CIF / Master Laporan / kerangka filter UI / pixel Jurnal — Cabang **v0.18** (§13–§19.1); Manual Debet wipe → CORE |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -424,7 +426,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.17 — §13.1–§13.12 terkunci. CIF/ML/filter UI = **§16–§18**. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
+> **Status:** v0.18 — §13.1–§13.12 terkunci. CIF/ML/filter UI = **§16–§18**. Pixel Jurnal = **§19.1**. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
@@ -471,7 +473,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 13 | EOD — **tag jurnal + gate A/B/C** (neraca per cabang / konsolidasi) | **Terkunci** §13.12 |
 | 14 | CIF/nasabah + **Master Laporan** | **Terkunci** §16–§17 |
 | 15 | Kerangka filter UI cabang / Keseluruhan | **Terkunci** §18 |
-| 16 | Pixel per layar laporan | Open (kerangka §18) |
+| 16 | Pixel per layar laporan | **Jurnal §19.1 terkunci**; Neraca / LR / BB open |
 
 **Template isi per menu:** sumber `kode_cabang` tiap baris · leaf Dr/Cr dari mapping mana · kapan RAK ikut · gate / blok · efek nonaktif cabang · catatan UI ID.
 
@@ -1056,7 +1058,7 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 
 ### 15.4 Sengaja ditunda (bukan blocking master sekarang)
 
-- **Pixel per layar laporan** (field non-cabang / copy header per menu) — kerangka cabang sudah **§18**
+- **Pixel per layar laporan** — Neraca / LR / BB (+ operasional lain); **Jurnal = §19.1**
 - **Tool perbaikan tag jurnal kosong** — detektor = Gate A §13.12
 - **Migrasi sistem** nomor lama → `001`
 - **Wipe Manual Debet** (kode/menu) — dijadwalkan CORE; bukan spek Cabang menu
@@ -1215,9 +1217,48 @@ Kerangka **bersama** untuk laporan TERBATAS + list operasional ber-cabang. Filte
 
 ### 18.5 Di luar spek ini
 
-- Susunan field filter **non-cabang** per layar (sudah benar di runtime → tetap; hanya ditambah slot cabang).
-- Copy pixel unik per laporan selain pesan scope kosong di atas.
+- Susunan field filter **non-cabang** + copy pixel unik per laporan → **§19** (Jurnal = §19.1; yang lain menyusul).
 - Sync EDGE Laporan Kehadiran (pointer §17.6).
+
+---
+
+## 19. Pixel per layar laporan — cabang di filter / export
+
+Kerangka kontrol = **§18**. Bagian ini mengunci **tata letak + copy + Reset + URL + meta export + filename** per menu. **Tidak** mengubah rumus §4 / scope §17 / kerangka §18.
+
+Interpretasi §18.4 untuk pixel laporan di bawah: **header layar** = kontrol filter **Cabang** (dan meta export). **Tidak** menambah subtitle halaman / Alert info khusus cabang.
+
+### 19.1 Laporan Jurnal (`/pelaporan/jurnal`) — terkunci v0.18
+
+Runtime sekarang: `Range tanggal | Muat` (+ Export kanan atas). Pixel menambah Cabang + Reset + URL + meta/filename.
+
+| Topik | Keputusan |
+| --- | --- |
+| Route / menu | `/pelaporan/jurnal` · `LAPORAN_JURNAL` |
+| Urutan filter | **Cabang** → **Range tanggal** → **Muat** → **Reset** |
+| Label Cabang | `Cabang` |
+| Opsi Cabang | §18.1 (`001`… / `Keseluruhan` bila `000`; hide bila scope tunggal) |
+| Range tanggal | Tetap seperti runtime: RangePicker `DD/MM/YYYY`, `allowClear=false`; default tgl sistem–tgl sistem |
+| Tombol aksi | **Muat** (primary) + **Reset** |
+| Subtitle / Alert | **Tidak** menambah teks cabang (filter sudah cukup). Alert info runtime tentang jurnal otomatis **tetap**. |
+| Default Cabang | Home user (§18.2); home di luar scope → kode ter-scope terkecil |
+| Reset | Cabang → **home** (atau fallback §18.2); range → **tgl sistem – tgl sistem**; lalu **Muat** ulang |
+| Pola load | Default terisi di kontrol; data jalan setelah **Muat** (sama semangat §18.2 / pola Neraca) |
+| URL sync | Ya — `cabang=001` \| `cabang=KESELURUHAN` + `from=YYYY-MM-DD` + `to=YYYY-MM-DD` |
+| Dimensi data | Slice baris jurnal by tag `kode_cabang` (§17.3). **Keseluruhan** = semua cabang dalam scope ML; baris RAK **boleh tampil** → ikut §18.3 (eliminasi §4 bila berlaku pada mode itu) |
+| Scope kosong | Data kosong + pesan §18.2 |
+| Export Excel / PDF | Meta filter **kiri atas** (setelah letterhead): `Cabang: 001` \| `Cabang: Keseluruhan` + `Periode: {from} – {to}` (+ meta baris yang sudah ada). Scope tunggal (kontrol hide) tetap cantumkan kode cabang itu di meta. |
+| Filename | `laporan-jurnal-{from}_{to}-{001\|KESELURUHAN}.{xlsx\|pdf}` |
+| Di luar §19.1 | Kolom tabel / prefs Kolom Laporan / mapping jurnal — tidak diubah |
+
+### 19.2 Antrian pixel berikutnya
+
+| Layar | Status |
+| --- | --- |
+| Neraca (+ detail) | Open (diskusi sesi; belum ditulis) |
+| Laba Rugi (+ detail) | Open |
+| Buku Besar | Open |
+| Laporan operasional lain (nominatif, dll.) | Later |
 
 ---
 
@@ -1242,3 +1283,4 @@ Kerangka **bersama** untuk laporan TERBATAS + list operasional ber-cabang. Filte
 | 0.15 | 2026-11-19 | **§13.12** EOD tag + gate: pra = RAK/COA lalu Gate A (null/blank tag di mana pun; pesan N + earliest `business_date`); pasca pipeline = Gate B neraca per cabang + Gate C konsolidasi; matriks tag (kontrak / home pengaju / §13.x); SOD pour per tag; header SISTEM; trx tidak diblok karena tag kosong. Antrian berikutnya = CIF + Master Laporan |
 | 0.16 | 2026-11-19 | **§16 CIF** company-wide (list semua; tambah/edit bebas; kredit/norek = home; KOL CIF agregat tanpa ubah rumus). **§17 Master Laporan** (`MASTER_LAPORAN`, SA only; `000`/persistensi = §14; default/migrasi HOME; SA innate `000` + auto cabang baru). Scope satu untuk list operasional + laporan TERBATAS; BEBAS = nasabah saja; Kehadiran = titik absen; filter default home / fallback kode terkecil; scope kosong = kosong. Antrian berikutnya = pixel UI filter laporan + sync EDGE Kehadiran |
 | 0.17 | 2026-11-19 | **§18** kerangka filter UI: dropdown satu `00X` atau Keseluruhan/Semua Cabang (hanya jika `000`); tanpa gabungan parsial; `000`/Keseluruhan paling atas; label angka saja; default home; load = pola Neraca; URL `cabang=`; RAK eliminasi §4 pada Keseluruhan bila laporan menampilkan RAK; pesan scope kosong; header+export+list operasional ikut. Sync urutan `000` atas di §14/§17. Antrian berikutnya = pixel per layar atau sync EDGE Kehadiran |
+| 0.18 | 2026-11-19 | **§19.1** pixel Laporan Jurnal: filter `Cabang \| Range \| Muat \| Reset`; label `Cabang`; tanpa subtitle/Alert cabang; Reset → home + range tgl sistem; URL `cabang`+`from`+`to`; export meta kiri atas `Cabang:` + Periode; filename `laporan-jurnal-{from}_{to}-{001\|KESELURUHAN}.{ext}`. Antrian berikutnya = pixel Neraca / LR / BB atau sync EDGE Kehadiran |
