@@ -1,7 +1,7 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.14** — §13.1–§13.11 (s/d EOD closeout lunas alami + policy PAID_OFF) + Kas Kasanah; Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
-> **Tanggal:** 18 November 2026  
+> **Status:** Domain **v0.15** — §13.1–§13.12 (s/d EOD tag jurnal + gate neraca per cabang) + Kas Kasanah; Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
+> **Tanggal:** 19 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
 
@@ -274,7 +274,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 | Area | Sekarang | Penyesuaian | Prioritas | Status spek |
 | --- | --- | --- | --- | --- |
-| Debitur/CIF | Seq global | CIF company vs per cabang? | Policy Must | **Open** |
+| Debitur/CIF | Seq global | Company-wide (arah diskusi; spek § berikutnya) | Policy Must | **Berikutnya** |
 | `loan_contracts` | Tanpa cabang kontrak | Simpan `kode_cabang` kontrak = home pengaju saat Setuju | Must | **§13.8** + §5 |
 | Dropping / Setuju | Penomoran + jurnal global | Nomor §5; semua jurnal tag cabang kontrak; gate RAK | Must | **§13.8 terkunci** |
 | Agunan | Via kontrak | Ikut cabang kontrak; filter laporan | Must (filter) | Implied §13.8; filter → sesi laporan |
@@ -297,7 +297,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Journal / GL balances | Tanpa dimensi cabang | Tag **`kode_cabang`** per baris jurnal | Must (model) | §2 **v0.5 terkunci** |
 | Neraca | Agregat semua | Filter cabang \| konsolidasi; RAK no-minus; hide own; eliminasi | Must | §4 terkunci |
 | Laba rugi / buku besar / jurnal | Company-wide | Filter cabang \| konsolidasi | Must | Implied; detail open |
-| Closing L/R EOD | Global | Per cabang vs konsolidasi? | Must policy | **Open** |
+| Closing L/R EOD | Global (modal efektif + pour SOD 1 Jan) | **Tanpa** closing harian baru; cek neraca **per cabang + konsolidasi**; pour SOD 1 Jan **per tag** | Must | **§13.12** |
 
 ### 9.6 Penomoran
 
@@ -314,9 +314,9 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Area | Sekarang | Penyesuaian | Prioritas | Status spek |
 | --- | --- | --- | --- | --- |
 | Tanggal sistem | 1 singleton | Tetap **satu** untuk semua cabang | Keep | — |
-| Pipeline EOD | Semua kontrak | Gate RAK; posting + tag cabang kontrak | Must | Gate §3; posting → §13 |
-| Auto debet / amor / PPKA | COA global | Leaf pohon tunggal + tag | Must | → §13 |
-| Neraca akhir EOD | `requireBalanced` | + RAK gate / konsolidasi | Must | §3–§4 |
+| Pipeline EOD | Semua kontrak | Gate RAK/COA → Gate A tag → pipeline → neraca B/C | Must | **§13.12** + Gate §3 |
+| Auto debet / amor / PPKA | COA global | Leaf pohon tunggal + tag (kontrak / home pengaju) | Must | **§13.12** |
+| Neraca akhir EOD | `requireBalanced` global | Per cabang + konsolidasi (+ eliminasi RAK) | Must | **§13.12** + §4 |
 
 ### 9.8 Pelaporan operasional
 
@@ -373,21 +373,22 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 **Policy / spek masih open:**
 
-- Isolasi data + filter laporan: digabung sesi terpisah (lihat lintas vs ketat home; LR/BB/jurnal/nominatif/…)
-- CIF/nasabah: company-wide vs per cabang
-- Closing laba/rugi EOD: per cabang vs hanya konsolidasi
-- Pesan UI exact string (BRANCH invalid / RAK belum lengkap / Kehadiran kosong / cabang nonaktif)
+- **CIF/nasabah** + **Master Laporan** (scope filter cabang per user) — antrian berikutnya
+- Isolasi list operasional vs scope Master Laporan (detail UI laporan)
+- Pesan UI exact string (BRANCH invalid / RAK belum lengkap / Kehadiran kosong / cabang nonaktif) — selain Gate A §13.12
 - Interaksi cabang × multi-Edge (default tetap 1 Edge)
 - Prosedur **migrasi sistem** nomor lama (di luar spek Cabang; arah Cabang = set/`001` dulu)
+- Tool/prosedur **perbaikan tag jurnal kosong** (detektor = Gate A; UI fix menyusul)
 - Inventaris sisa **Pengaturan / Master / Admin Kredit** sebelum spek laporan — lihat **§15**
 
 **Tertutup v0.5:** teknik COA (satu pohon + tag `kode_cabang`; bukan gandakan leaf).  
 **Tertutup v0.11:** seq `XXXX`/`YYYYY` **global**; Dropping §13.8; Hak/Limit otor × cabang §14.  
 **Tertutup v0.12:** Pelunasan dipercepat §13.9 (tag cabang kontrak; tanpa RAK; tidak bisa reverse).  
 **Tertutup v0.13:** Kas Kasanah §13.10 (tag home teller; tanpa RAK; saldo UI net leaf global).  
-**Tertutup v0.14:** EOD closeout lunas alami §13.11 + policy `PAID_OFF` titipan (uang masuk tolak / uang keluar boleh); **Manual Debet di-wipe** (lihat CORE) — tidak spek Cabang menu itu.
+**Tertutup v0.14:** EOD closeout lunas alami §13.11 + policy `PAID_OFF` titipan (uang masuk tolak / uang keluar boleh); **Manual Debet di-wipe** (lihat CORE) — tidak spek Cabang menu itu.  
+**Tertutup v0.15:** **§13.12** tag EOD + Gate A (null tag di mana pun) → B (neraca per cabang) → C (konsolidasi); SOD pour per tag; header SISTEM; trx tidak diblok karena tag kosong.
 
-**Antrian spek aktif (§13):** sisa EOD (tag jurnal / amor / PPKA harian) + policy CIF / isolasi / closing L/R → … Coding runtime tetap setelah EDGE.
+**Antrian spek aktif:** CIF/nasabah + Master Laporan → sesi filter laporan. Coding runtime tetap setelah EDGE.
 
 ---
 
@@ -410,7 +411,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD closeout / hak-limit otor — Cabang **v0.14** (§13.1–13.11 + §14); Manual Debet wipe → CORE |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD closeout+tag gate / hak-limit otor — Cabang **v0.15** (§13.1–13.12 + §14); Manual Debet wipe → CORE |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -419,13 +420,13 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.14 — §13.1–§13.11 terkunci (Kas Kasanah + EOD closeout / PAID_OFF). Tag EOD penuh + CIF/isolasi/closing masih open. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
+> **Status:** v0.15 — §13.1–§13.12 terkunci (s/d EOD tag + gate neraca per cabang). CIF + Master Laporan menyusul. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
 - Leaf dari **satu** pohon; mapping lewat **Master Transaksi** / Master Kredit (bukan pasangan Dr/Cr “Master Teller” lama).
-- Setiap baris jurnal wajib tag **`kode_cabang`**.
-- **Siapa yang posting** = header jurnal `created_by_user_id` ( + `authorized_by_user_id` bila otor) — **bukan** diganti/digabung ke tag `kode_cabang`.
+- Setiap jalur posting **wajib mengisi** tag **`kode_cabang`** di baris jurnal. Tag kosong **boleh tersimpan** (jangan gagalkan trx); EOD **Gate A** menolak sampai bersih (§13.12).
+- **Siapa yang posting** = header jurnal `created_by_user_id` ( + `authorized_by_user_id` bila otor) — **bukan** diganti/digabung ke tag `kode_cabang`. Jurnal EOD: `created_by` null → tampil **SISTEM**; otor **-**.
 - Patokan Setoran/Penarikan: **home cabang user yang posting** × **cabang norek** (kas/bank vs titipan).
 - Patokan PB: **cabang norek sumber** × **cabang norek tujuan** saja (home teller **tidak** menambah baris/tag).
 - **Dua rezim uang** (Pendapatan/Biaya): (1) **TUNAI/TRANSFER** — sisi kas/bank = **home** poster; (2) **TITIPAN** — tag titipan = **cabang norek** (bebas seperti PB); home hanya di `created_by`.
@@ -463,8 +464,9 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 10 | Transaksi → **Kas Kasanah** | **Terkunci** §13.10 |
 | 11 | EOD — **closeout lunas alami** + policy `PAID_OFF` titipan | **Terkunci** §13.11 |
 | 12 | Admin Kredit → **Manual Debet** | **Wipe** (CORE) — tidak spek Cabang |
-| 13 | EOD sisa: tag jurnal / amor / PPKA harian (+ CIF/isolasi/closing) | **Berikutnya** |
-| 14 | Sesi laporan | Open |
+| 13 | EOD — **tag jurnal + gate A/B/C** (neraca per cabang / konsolidasi) | **Terkunci** §13.12 |
+| 14 | CIF/nasabah + **Master Laporan** | **Berikutnya** |
+| 15 | Sesi filter laporan (detail UI) | Open |
 
 **Template isi per menu:** sumber `kode_cabang` tiap baris · leaf Dr/Cr dari mapping mana · kapan RAK ikut · gate / blok · efek nonaktif cabang · catatan UI ID.
 
@@ -830,7 +832,7 @@ Cr  Kas Teller (leaf user)     nominal   tag 002
 
 ### 13.11 EOD — closeout lunas alami + policy `PAID_OFF` titipan — terkunci v0.14
 
-> Melengkapi CORE §5.8 B (auto debet di EOD). **Bukan** spek penuh tag cabang EOD (masih open). **Manual Debet Angsuran di-wipe** — lihat `BLUEPRINT-CORE-XENTRIX.md`.
+> Melengkapi CORE §5.8 B (auto debet di EOD). Tag EOD penuh → **§13.12**. **Manual Debet Angsuran di-wipe** — lihat `BLUEPRINT-CORE-XENTRIX.md`.
 
 #### A. Closeout lunas alami (di dalam EOD)
 
@@ -855,13 +857,92 @@ Cr  Kas Teller (leaf user)     nominal   tag 002
 
 > Runtime hari ini menolak Penarikan/PB pada `PAID_OFF` (“Kredit sudah lunas”) — **diubah** mengikuti tabel B saat coding (bersama wipe Manual Debet + langkah EOD 1b).
 
-#### C. Cabang (akomodasi; detail tag EOD menyusul)
+#### C. Cabang
 
-| Topik | Arah v0.14 |
+| Topik | Keputusan |
 | --- | --- |
-| Tag jurnal closeout (PPKA / Pair 2) | Ikut **cabang kontrak** (selaras §13.9) — dikunci penuh bersama spek tag EOD berikutnya |
+| Tag jurnal closeout (PPKA / Pair 2) | **Cabang kontrak** (selaras §13.9 / §13.12) |
 | RAK di dokumen closeout | **Tidak** (tag seragam cabang kontrak) |
-| Gate | Cabang kontrak aktif + RAK §3.1 + COA PPKA/Pair 2 (seperti runtime) |
+| Gate | Cabang kontrak aktif + RAK §3.1 + COA PPKA/Pair 2 + gate EOD §13.12 |
+
+### 13.12 EOD — tag jurnal + gate neraca per cabang — terkunci v0.15
+
+> Melengkapi §13.11 + CORE §5.8 B2. **Tidak** menambah closing L/R harian. Coding runtime Cabang **setelah** EDGE. **Jangan** bump `app.version` hanya karena spek.
+
+#### A. Kebijakan tag di semua jurnal
+
+| Topik | Keputusan |
+| --- | --- |
+| Dimensi | Tag **`kode_cabang`** di **baris** jurnal (bukan di leaf COA) |
+| Kewajiban coding | Setiap jalur `postPair` / `postMulti` **wajib mengisi** tag sesuai matriks di bawah |
+| Trx tanpa tag | **Jangan** gagalkan transaksi / tolak simpan jurnal hanya karena tag kosong — hindari silent fail (trx OK, jurnal hilang) |
+| Tag kosong | Boleh tersimpan (`null` / blank) → terdeteksi **Gate A** EOD |
+| Histori | Tidak seed/auto-isi massal di spek ini; perbaikan tag kosong = **prosedur/tool menyusul**; sampai bersih EOD gagal Gate A |
+| Kartu Inv/BDD | **Tidak** wajib kolom cabang di master aset — cukup tag di jurnal |
+
+#### B. Matriks sumber tag
+
+| Keluarga jurnal | Tag `kode_cabang` | RAK |
+| --- | --- | --- |
+| §13.1–§13.10 (Setoran…Kas Kasanah, LL, Reversal) | Aturan menu masing-masing (sudah terkunci) | Sesuai menu |
+| Dropping Setuju / Pelunasan dipercepat | **Cabang kontrak** | Tidak |
+| EOD (1) Auto debet P/B/D | **Cabang kontrak** | Tidak |
+| EOD (1b) Closeout (PPKA muntah + Pair 2 sisa) | **Cabang kontrak** | Tidak |
+| EOD (2) Amor biaya kredit Pair 2 | **Cabang kontrak** | Tidak |
+| EOD (5) PPKA harian | **Cabang kontrak** | Tidak |
+| Inventaris / BDD (trx + settle) | **Home pengaju** | Sesuai pola menu (bila lintas) |
+| EOD amor Inventaris / BDD Pair 2 | **Home pengaju** (dokumen asal) | Tidak (tag seragam) |
+| SOD 1 Jan pour L/R → Tahun Lalu | **Dipecah per** `kode_cabang` (P/B tag X ↔ Tahun Lalu tag X) | Tidak |
+| Manual Debet (histori; menu wipe) | Harus bertag agar lolos Gate A | — |
+
+Langkah non-jurnal EOD `(3)(4)(6)(7)` — **tidak** membentuk jurnal; tidak relevan tag.
+
+#### C. Header jurnal EOD / sistem
+
+| Topik | Keputusan |
+| --- | --- |
+| `created_by_user_id` | **`null`** → tampilan **SISTEM** (selaras runtime) |
+| `authorized_by_user_id` | **`null`** → tampilan **-** |
+| Pemicu EOD | Tetap di `eod_run.triggered_by_user_id` — **bukan** diganti ke header jurnal |
+| Bentuk dokumen | Tetap pola runtime (`postPair` / `postMulti` per event) — **jangan** diganti-ganti |
+
+#### D. Urutan gate & pipeline satu EOD (tanggal `D`)
+
+```text
+Pra-pipeline (gagal → tanggal tetap; jangan masuk langkah (1)):
+  (0a) Gate konfigurasi — RAK §3.1 lengkap + COA PPKA / mapping terkait (seperti sekarang)
+  (0b) Gate A — tag: ada baris jurnal (SEMUA tanggal) tanpa kode_cabang (null/blank)?
+        → FAIL segera; pesan UI ID (arah):
+        "Terdapat N jurnal tanpa kode cabang dari tanggal {earliest}. Lengkapi tag sebelum EOD."
+        {earliest} = business_date paling awal di antara baris tanpa tag
+
+Pipeline bisnis (CORE §5.8 B2; tidak diubah urutan):
+  (1) Auto debet → (1b) Closeout → (2) Amor biaya (+ Inv/BDD Pair2 runtime)
+  → (3)(4) Tunggak/denda/KOL → (5) PPKA → (6) Snapshot
+
+Pasca-pipeline (sebelum D+1):
+  (0c) Gate B — neraca PER kode_cabang (slice tag; termasuk unit nonaktif bila masih ada saldo)
+        rumus sama: A = K + (M + P − B); baris RAK ikut persamaan slice
+        (hide-own / no-minus §4 = aturan TAMPILAN laporan, bukan rumus gate)
+        gagal → sebut cabang + selisih (cukup untuk cek layar Neraca; jangan dump semua jurnal)
+  (0d) Gate C — neraca KONSOLIDASI (+ eliminasi RAK §4); gagal → selisih konsolidasi
+  (7) Maju tanggal sistem D → D+1
+```
+
+Satu kontrak / satu gate gagal → **seluruh** EOD gagal (tanggal tidak maju).
+
+#### E. “Closing” — apa yang dimaksud (dan apa yang tidak)
+
+| Topik | Keputusan |
+| --- | --- |
+| Closing L/R **harian** di EOD | **Tidak ada** (tetap modal efektif seperti runtime `NeracaService`) |
+| Cek klop | **Per cabang (Gate B)** dan **konsolidasi (Gate C)** |
+| Pour SOD 1 Jan | Tetap di **Start of Day** 1 Januari; jurnal **dipecah per tag** cabang |
+
+#### F. Catatan model coding (bukan bump version)
+
+- GL / saldo turun dari jurnal bertag → dimensi efektif `(coa_id, kode_cabang)`.
+- Query Gate A = hitung baris tanpa tag + `MIN(business_date)` — diharapkan murah.
 
 ---
 
@@ -953,7 +1034,7 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 
 | Area | Perlu sesuaikan? | Status spek | Catatan |
 | --- | --- | --- | --- |
-| Nasabah / CIF | Policy | **Open** | Company vs per cabang — kunci sebelum isolasi/laporan |
+| Nasabah / CIF | Policy | **Berikutnya** | Arah: company-wide — kunci spek berikutnya |
 | Kredit (input draft) | Ya | Implied §13.8 | Simpan/ikat cabang saat Setuju; list filter = sesi isolasi/laporan |
 | **Dropping** | Ya | **§13.8 terkunci** | Nomor + jurnal + otor §14 |
 | Agunan | Ya (ikut kontrak) | Implied | Filter laporan nanti |
@@ -961,15 +1042,14 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 | **Pelunasan dipercepat** | Ya | **§13.9 terkunci** | Tag cabang kontrak; tanpa RAK; tidak bisa reverse |
 | Manual Debet | — | **Wipe** (CORE) | Tidak spek Cabang; histori `MANUAL_DEBET` tetap dilabel di laporan |
 | EOD closeout lunas | Ya | **§13.11 terkunci** | Semua jadwal PAID → PAID_OFF; titipan boleh sisa |
+| EOD tag + gate neraca | Ya | **§13.12 terkunci** | Gate A/B/C; tag kontrak / home pengaju; SOD pour per tag |
 | Otorisasi (inbox) | Ya | §14 | Filter kandidat; inbox tanpa filter cabang |
 
 ### 15.4 Sengaja ditunda (bukan blocking master sekarang)
 
-- **Sesi laporan** (Neraca sudah §4; LR/BB/jurnal/nominatif/… filter) — setelah antrian §13 + policy CIF/isolasi di bawah
-- **EOD sisa** (tag jurnal auto debet / amor / PPKA harian) — **§13 berikutnya**
-- **Isolasi lihat data** ketat home vs lintas — open policy (sebaiknya sebelum laporan)
-- **CIF/nasabah** company vs per cabang — open policy (sebaiknya sebelum laporan)
-- **Closing L/R EOD** per cabang vs konsolidasi — open policy (ikut EOD / laporan)
+- **CIF/nasabah** + **Master Laporan** — antrian spek berikutnya
+- **Sesi filter laporan** detail UI (Neraca sudah §4) — setelah Master Laporan
+- **Tool perbaikan tag jurnal kosong** — detektor = Gate A §13.12
 - **Migrasi sistem** nomor lama → `001`
 - **Wipe Manual Debet** (kode/menu) — dijadwalkan CORE; bukan spek Cabang menu
 
@@ -993,3 +1073,4 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 | 0.12 | 2026-11-18 | **§13.9 Pelunasan dipercepat**: tag semua jurnal = cabang kontrak; tanpa RAK; channel TITIPAN; PPKA+Pair2 tetap di alur; otor §14 home pengaju; lookup global; **tidak dapat reverse** (pengecualian §13.7). Antrian berikutnya = EOD |
 | 0.13 | 2026-11-18 | **§13.10 Kas Kasanah**: tag kedua sisi = home teller; tanpa RAK / tanpa lintas; saldo UI & gate tetap net leaf global; otor §14 + limit `KAS_KASANAH`; reverse mirror §13.7. Antrian berikutnya = Manual Debet → EOD |
 | 0.14 | 2026-11-18 | **§13.11** EOD closeout lunas alami (semua jadwal PAID → PAID_OFF; `saldo_berjalan=0`; titipan boleh sisa; PPKA+Pair2). Policy `PAID_OFF`: tolak uang masuk / izinkan uang keluar titipan. **Manual Debet = wipe** (CORE). Antrian berikutnya = tag EOD sisa + CIF/isolasi/closing |
+| 0.15 | 2026-11-19 | **§13.12** EOD tag + gate: pra = RAK/COA lalu Gate A (null/blank tag di mana pun; pesan N + earliest `business_date`); pasca pipeline = Gate B neraca per cabang + Gate C konsolidasi; matriks tag (kontrak / home pengaju / §13.x); SOD pour per tag; header SISTEM; trx tidak diblok karena tag kosong. Antrian berikutnya = CIF + Master Laporan |

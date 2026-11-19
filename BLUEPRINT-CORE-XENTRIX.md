@@ -1,7 +1,7 @@
 # Blueprint MVP — Xentrix CORE
 
-> **Status:** Draft **v0.39** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 18 November 2026 (pointer Cabang v0.14 + wipe Manual Debet + EOD closeout / PAID_OFF titipan; domain kredit inti dari v0.28)  
+> **Status:** Draft **v0.40** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 19 November 2026 (pointer Cabang v0.15 EOD tag + gate neraca per cabang; domain kredit inti dari v0.28)  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff + **catatan keluarga produk / lisensi**  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
@@ -65,7 +65,7 @@
 | 33 | Admin / provisi | Field form tetap ada; **tidak mengubah** rumus angsuran flat §13 (biaya terpisah dari angsuran) |
 | 34 | Accounting `LOAN_DISBURSED` | Arah **Phase 6** saja. Phase 3/4: opsional stub/catatan event — **jangan** bangun GL penuh |
 | 35 | Validasi field (wajib/opsional) | **Untuk sekarang: jangan hard-wajibkan field** di form (nasabah / kredit / agunan / dll.). Fokus UI & alur dulu; **aturan validasi wajib** = fase setelah UI selesai |
-| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.14**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.11** (s/d Kas Kasanah + EOD closeout / PAID_OFF titipan); Manual Debet **wipe**. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
+| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.15**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.12** (s/d Kas Kasanah + EOD closeout / PAID_OFF + tag EOD + gate neraca per cabang/konsolidasi); Manual Debet **wipe**. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
 | 37 | Foto agunan | Upload gambar biasa (jenis/slot bebas — admin yang input). **Tanpa GPS**. Jumlah/slot wajib = menyusul bersama paket validasi (§0 no.35) |
 | 38 | Brand & shell UI | Nama produk default **Xentrix CORE**. Login + shell mengikuti **mockup** (Ant Design). Setelah login: **Dashboard notebook kosong** (welcome banner saja; **tanpa** KPI/chart/tabel). Pengaturan “menu awal favorit” = menyusul. Nama perusahaan buyer = Pengaturan Sistem |
 | 39 | Seed SA (dev) | Username **`admin`** / password **`Admin@123`** (ganti di production). SA = semua menu assignable; tidak bisa nonaktif/hapus |
@@ -82,7 +82,8 @@
 | 42h | Manual Debet Angsuran | **WIPE (direncanakan)** — menu/API/kode `MANUAL_DEBET_ANGSURAN` **dihapus** dari produk. Potong angsuran JTO = **hanya** Auto Debet di EOD. Lunas penuh natural = closeout EOD (§0 no.43a). Early = Pelunasan dipercepat. Histori alokasi `sumber=MANUAL_DEBET` **tetap** dilabel di laporan (data lama). Coding wipe **setelah** EDGE / bersama langkah EOD 1b — **jangan bump `app.version` hanya karena spek** |
 | 42i | `PAID_OFF` + titipan | Setelah kontrak `PAID_OFF`: **larang semua arus yang menaikkan** `saldo_titipan` norek itu (Setoran; PB sebagai **tujuan**; channel lain uang masuk). **Izinkan semua arus yang menurunkan** titipan (Penarikan; PB sebagai **sumber**; Biaya/Pendapatan TITIPAN yang memotong; dll.). `saldo_berjalan` = baki pokok (bukan titipan) → 0 saat closeout. Detail → Cabang §13.11; sync §5.8 B2/D |
 | 43 | Tanggal sistem & EOD | Operasional memakai **tanggal sistem** (bisnis). **EOD selalu manual**. Satu proses EOD = tutup **satu** tanggal sistem; sukses → `D+1`. Gagal → tanggal tetap. Multi-close boleh (contoh Jumat tutup beruntun). **Note UI (bahas sesi EOD):** satu klik EOD di Jumat bisa **auto jalankan beruntun** Jumat–Sabtu–Minggu dengan progress **satu hari per satu hari** + rinci jelas — **belum** dikunci detail UI. Aturan **hari libur + hari tunggak + mode JTO** = **§5.8 B / §12.11** (Phase 4B). Auto debet = langkah di dalam EOD |
-| 43a | EOD — closeout lunas alami | Setelah auto debet: jika **semua** baris jadwal `PAID` → `PAID_OFF` + `saldo_berjalan=0` + muntah PPKA + Pair 2 sisa amor (**tanpa** penalty). **Titipan boleh sisa**. Urutan: `(1) auto debet` → **`(1b) closeout`** → `(2) amortisasi…`. Menggantikan peran closeout yang tadinya hanya di Manual Debet. Cabang: tag closeout = cabang kontrak (Cabang §13.11); spek tag EOD penuh menyusul |
+| 43a | EOD — closeout lunas alami | Setelah auto debet: jika **semua** baris jadwal `PAID` → `PAID_OFF` + `saldo_berjalan=0` + muntah PPKA + Pair 2 sisa amor (**tanpa** penalty). **Titipan boleh sisa**. Urutan: `(1) auto debet` → **`(1b) closeout`** → `(2) amortisasi…`. Menggantikan peran closeout yang tadinya hanya di Manual Debet. Cabang: tag closeout = cabang kontrak; gate tag + neraca per cabang/konsolidasi → Cabang **§13.11–§13.12** |
+| 43b | EOD — tag cabang + gate neraca | Coding Cabang: tiap jurnal EOD/loan bertag **cabang kontrak**; Inv/BDD bertag **home pengaju**. Pra-pipeline: RAK/COA lalu **Gate A** (ada baris jurnal tanpa tag di mana pun → gagal; pesan N + earliest `business_date`). Pasca-pipeline: **Gate B** neraca per cabang + **Gate C** konsolidasi (+ eliminasi RAK). Trx **tidak** diblok hanya karena tag kosong. SOD 1 Jan pour L/R **per tag**. Detail → Cabang §13.12. **Jangan** bump `app.version` hanya karena spek |
 | 44 | Pengaturan Auto Debet (SA) | Menu **Master → Parameter → Pengaturan Auto Debet**. Global untuk kontrak **baru**: (1) `% thresh_denda`, (2) mode denda (3 opsi). **Urutan P/B/D pindah ke master kolek** (§0 no.47) — **bukan** lagi di sini. Saat **Setuju**: **freeze/snapshot** hanya `%` + mode ke rekening/kontrak. Ubah thresh/mode Master **tidak** mengubah kontrak lama. Katalog → **§12.10** |
 | 45 | Pengaturan JTO (SA) | Menu **Master → Parameter → Pengaturan JTO**. **Global** (nasabah lama & baru ikut setting aktif). Dua mode saling eksklusif: **`HITUNG_LIBUR_NORMAL`** vs **`WADAH_TUNGGAK_LIBUR`**. Ganti mode **diblok** jika masih ada baris `hari_tunggak_libur > 0` (pesan §12.11). Katalog → **§12.11** |
 | 46 | Master hari libur (SA) | Tiga lapisan: (1) **libur fix** mingguan (mis. Sabtu+Minggu / Sabtu saja / Jumat+Sabtu+Minggu); (2) **libur tambahan** per tanggal kalender; (3) **hari masuk override** (tanggal yang biasanya libur fix jadi hari kerja). Dipakai untuk mode JTO + accrue. Katalog → **§12.11** |
@@ -541,16 +542,21 @@ Pemisahan tegas:
 
 ```
 EOD tutup tanggal D:
+  (0a) GATE konfigurasi — RAK lengkap + COA PPKA/mapping (Cabang §3.1 / runtime)
+  (0b) GATE A tag — ada baris jurnal tanpa kode_cabang (semua tanggal)? → gagal segera
+        (Cabang §13.12 / §0 no.43b); pesan: N + earliest business_date
   (1) AUTO DEBET
         — potong saldo titipan → baris eligible
         — urutan P/B/D = master kolek untuk **KOL kontrak saat ini**
           (KOL dari MAX hari_tunggak **sebelum** langkah 2; belum pour/accrue hari ini)
         — memakai denda **yang sudah ada** di baris
+        — Cabang: jurnal tag **cabang kontrak**
   (1b) CLOSEOUT LUNAS ALAMI — §0 no.43a / Cabang §13.11
         — per kontrak ACTIVE: jika **semua** baris jadwal = `PAID`
             → `PAID_OFF` + `saldo_berjalan=0` + muntah PPKA + Pair 2 sisa amor
         — **tidak** syaratkan / nolkan `saldo_titipan` (sisa boleh ditarik kemudian)
         — **bukan** early payoff (tanpa penalty); early = menu Pelunasan
+        — Cabang: jurnal tag **cabang kontrak**
   (2) AMORTISASI BIAYA KREDIT — §5.12 / §13.7
         — **tidak** tergantung pembayaran / bakidebet / status PAID baris
         — untuk tiap kontrak ACTIVE + jenis biaya mode amor dengan sisa > 0:
@@ -561,6 +567,7 @@ EOD tutup tanggal D:
         — JTO jatuh hari libur: jurnal tetap bertanggal **D = tgl_jto**
           (multi-close Jumat+Sabtu+Minggu: EOD Sabtu tetap buat jurnal tanggal Sabtu)
         — kontrak yang baru `PAID_OFF` di (1b): sisa amor sudah diakui di (1b) → skip di sini
+        — Cabang: jurnal tag **cabang kontrak**; Inv/BDD Pair2 = **home pengaju**
   (3) HARI TUNGGAK + DENDA
         — per baris (row-by-row): +1 tunggak / +1 tunggak libur / pour + accrue
           menurut mode JTO + apakah D hari libur — §5.8 B5 / §13.2
@@ -579,7 +586,10 @@ EOD tutup tanggal D:
         — gate: KOL 3–5 tanpa Σ nilai taksasi → EOD **gagal**
           (**“Tidak dapat generate PPKA, harga taksasi kendaraan tidak ditemukan”**)
         — satu kontrak gagal → **seluruh EOD gagal**; tanggal sistem **tidak** maju
+        — Cabang: jurnal tag **cabang kontrak**
   (6) SNAPSHOT ANGSURAN  — state tiap baris setelah (1)…(5) (§13.2 E)
+  (0c) GATE B — neraca per kode_cabang (Cabang §13.12)
+  (0d) GATE C — neraca konsolidasi + eliminasi RAK
   (7) MAJU TANGGAL SISTEM — D → D+1
 ```
 
@@ -1184,10 +1194,12 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Mapping jurnal `AUTO_DEBIT` penuh + sumber dana dropping / piutang hybrid (§0 no.52d)  
 - Validasi keras / slip print teller  
 - Detail flow UI layar Collection JTO (Phase 5 — menyusul)  
-- Multi-cabang & nomor kontrak per cabang (domain Cabang v0.14; coding setelah EDGE)  
+- Multi-cabang & nomor kontrak per cabang (domain Cabang v0.15; coding setelah EDGE)  
 - Pengaturan “menu awal favorit” per user  
 - Peringatan nasabah bermasalah (fitur tambahan)  
 - Pixel UI breakdown pelunasan (layout jadwal) — diperjelas kemudian  
+
+**Terkunci v0.40 (19 Nov 2026):** Pointer Cabang **v0.15** §13.12 — EOD Gate A (tag) / B (neraca per cabang) / C (konsolidasi); tag jurnal EOD; SOD pour per tag (§0 no.43b; B2). **Versi app tidak di-bump.**
 
 **Terkunci v0.39 (18 Nov 2026):** **Wipe Manual Debet** (§0 no.42h); **EOD closeout lunas alami** (§0 no.43a / B2 langkah 1b); **`PAID_OFF` titipan** — tolak uang masuk / izinkan uang keluar (§0 no.42i). Companion: Cabang **v0.14** §13.11.
 
@@ -2816,3 +2828,4 @@ SA login → Setting Penomoran + Master Parameter
 | 0.37 | 2026-11-18 | **Pointer Cabang v0.9:** §0 no.36 — §13.6 Ledger Lokal (M:M + RAK auto net-per-cabang) |
 | 0.38 | 2026-11-18 | **Pointer Cabang v0.10:** §0 no.36 — §13.7 Reversal (mirror penuh tag+RAK; pengaju asal; semua jenis) |
 | 0.39 | 2026-11-18 | **Wipe Manual Debet** (§0 no.42h) + **EOD closeout lunas alami** (§0 no.43a / B2 `1b`) + **PAID_OFF titipan** masuk tolak / keluar boleh (§0 no.42i). Pointer Cabang **v0.14** §13.11. **Versi app tidak di-bump** |
+| 0.40 | 2026-11-19 | **Pointer Cabang v0.15** §13.12 + §0 no.43b + B2 gate A/B/C: tag EOD wajib diisi coding; Gate A null tag di mana pun; neraca per cabang + konsolidasi; SOD pour per tag. **Versi app tidak di-bump** |
