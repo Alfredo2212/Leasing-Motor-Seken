@@ -129,7 +129,8 @@ public class MasterCabangService {
   }
 
   /**
-   * Tolak posting jurnal baru ke cabang NONAKTIF. Hook absensi / RAK menyusul Section 12–16.
+   * Tolak posting jurnal baru ke cabang NONAKTIF. Gate RAK lengkap = {@link RakGateService}
+   * (PHASE 12.1).
    */
   @Transactional(readOnly = true)
   public void assertAktifUntukJurnal(String kodeCabang) {

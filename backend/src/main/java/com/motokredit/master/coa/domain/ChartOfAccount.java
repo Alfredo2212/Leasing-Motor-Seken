@@ -49,6 +49,14 @@ public class ChartOfAccount {
   @Column(name = "is_coa_laba_rugi_tahun_lalu", nullable = false)
   private boolean coaLabaRugiTahunLalu = false;
 
+  /** Leaf-only: Rekening Antar Kantor (Cabang §3). Tidak mewarisi. */
+  @Column(name = "is_rak", nullable = false)
+  private boolean rak = false;
+
+  /** Unit yang di-bind ke leaf RAK ini (`001`, `002`, …). Null jika bukan RAK. */
+  @Column(name = "rak_kode_cabang", length = 3)
+  private String rakKodeCabang;
+
   @Column(name = "used_flag", nullable = false)
   private boolean usedFlag = false;
 
@@ -135,6 +143,22 @@ public class ChartOfAccount {
 
   public void setCoaLabaRugiTahunLalu(boolean coaLabaRugiTahunLalu) {
     this.coaLabaRugiTahunLalu = coaLabaRugiTahunLalu;
+  }
+
+  public boolean isRak() {
+    return rak;
+  }
+
+  public void setRak(boolean rak) {
+    this.rak = rak;
+  }
+
+  public String getRakKodeCabang() {
+    return rakKodeCabang;
+  }
+
+  public void setRakKodeCabang(String rakKodeCabang) {
+    this.rakKodeCabang = rakKodeCabang;
   }
 
   public boolean isUsedFlag() {

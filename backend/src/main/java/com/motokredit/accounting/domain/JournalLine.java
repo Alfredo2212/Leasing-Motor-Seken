@@ -43,6 +43,10 @@ public class JournalLine {
   @Column(name = "keterangan_user", length = 1000)
   private String keteranganUser;
 
+  /** Tag cabang baris jurnal (Cabang §2 no.21). Nullable sampai Gate A EOD (PHASE 12.3). */
+  @Column(name = "kode_cabang", length = 3)
+  private String kodeCabang;
+
   public Long getId() {
     return id;
   }
@@ -101,5 +105,13 @@ public class JournalLine {
 
   public void setKeteranganUser(String keteranganUser) {
     this.keteranganUser = keteranganUser;
+  }
+
+  public String getKodeCabang() {
+    return kodeCabang;
+  }
+
+  public void setKodeCabang(String kodeCabang) {
+    this.kodeCabang = kodeCabang;
   }
 }

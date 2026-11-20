@@ -1,5 +1,6 @@
 package com.motokredit.master.coa.service;
 
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
@@ -15,12 +16,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Phase 6.1.1 — CRUD pohon COA 5 level (blueprint §12.13). Leaf postable = level 5 saja.
+ * PHASE 12.1 — flag RAK leaf + binding {@code rak_kode_cabang} (Cabang §3).
  */
 @Service
 public class CoaService {
@@ -29,9 +32,19 @@ public class CoaService {
   public static final short LEVEL_PARENT_PICKER = 4;
 
   private final ChartOfAccountRepository repository;
+  private final MasterCabangService masterCabangService;
 
+  @Autowired
+  public CoaService(
+      ChartOfAccountRepository repository, MasterCabangService masterCabangService) {
+    this.repository = repository;
+    this.masterCabangService = masterCabangService;
+  }
+
+  /** Tes tanpa Spring — RAK binding unit tidak divalidasi ke Master Cabang. */
   public CoaService(ChartOfAccountRepository repository) {
     this.repository = repository;
+    this.masterCabangService = null;
   }
 
   @Transactional(readOnly = true)
@@ -202,6 +215,10 @@ public class CoaService {
             HttpStatus.BAD_REQUEST,
             "Root COA tidak dapat dicentang Laba / Rugi Tahun Lalu.");
       }
+      if (request.rak() != null && request.rak()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang RAK.");
+      }
       if (request.aktif() != null && !request.aktif()) {
         throw new ApiException(
             HttpStatus.BAD_REQUEST, "Root COA selalu aktif dan tidak dapat dinonaktifkan.");
@@ -230,6 +247,7 @@ public class CoaService {
       }
 
       applyLabaRugiFlagsFromRequest(coa, request);
+      applyRakFlagsFromRequest(coa, request);
 
       if (request.aktif() != null) {
         applyAktif(coa, request.aktif());
@@ -540,6 +558,63 @@ public class CoaService {
     coa.setCoaLabaRugiTahunLalu(next);
   }
 
+  private void applyRakFlagsFromRequest(ChartOfAccount coa, UpdateCoaRequest request) {
+    if (request.rak() == null && request.rakKodeCabang() == null) {
+      return;
+    }
+    boolean nextRak = request.rak() != null ? request.rak() : coa.isRak();
+    String nextUnit =
+        request.rakKodeCabang() != null
+            ? blankToNull(request.rakKodeCabang())
+            : coa.getRakKodeCabang();
+    applyRak(coa, nextRak, nextUnit);
+  }
+
+  private void applyRak(ChartOfAccount coa, boolean nextRak, String nextUnitRaw) {
+    if (coa.getLevel() != LEVEL_LEAF) {
+      if (nextRak) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Flag RAK hanya untuk leaf (level 5).");
+      }
+      return;
+    }
+    if (!nextRak) {
+      coa.setRak(false);
+      coa.setRakKodeCabang(null);
+      return;
+    }
+    String sisi = coa.getKode() == null || coa.getKode().isEmpty() ? "" : coa.getKode().substring(0, 1);
+    if (!"1".equals(sisi) && !"2".equals(sisi)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "RAK hanya boleh di leaf kelompok aktiva (1xxxxx) atau kewajiban (2xxxxx).");
+    }
+    if (nextUnitRaw == null || nextUnitRaw.isBlank()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Centang RAK wajib memilih unit Pusat/Cabang.");
+    }
+    String unit = nextUnitRaw.trim();
+    if (!unit.matches("^[0-9]{3}$")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kode cabang RAK harus 3 digit numerik.");
+    }
+    if (masterCabangService != null) {
+      masterCabangService.require(unit);
+    }
+    if (repository.existsByRakTrueAndRakKodeCabangAndKodeStartingWithAndIdNot(
+        unit, sisi, coa.getId())) {
+      String sisiLabel = "1".equals(sisi) ? "aktiva (1xxxxx)" : "passiva (2xxxxx)";
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Sudah ada leaf RAK "
+              + sisiLabel
+              + " untuk cabang "
+              + unit
+              + ". Hapus/ubah binding yang ada terlebih dahulu (MECE).");
+    }
+    coa.setRak(true);
+    coa.setRakKodeCabang(unit);
+  }
+
   private void assertNotLabaRugiExcluded(ChartOfAccount coa, String label) {
     if (coa.isCoaLabaRugi()) {
       throw new ApiException(
@@ -684,6 +759,8 @@ public class CoaService {
         c.isAmortisasi(),
         c.isCoaLabaRugi(),
         c.isCoaLabaRugiTahunLalu(),
+        c.isRak(),
+        c.getRakKodeCabang(),
         c.isUsedFlag(),
         c.isAktif());
   }

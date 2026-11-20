@@ -256,12 +256,13 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     Long titipanCoaId = masterTransaksiService.requireTitipanNasabahCoaId();
 
     // 3.3.1 / PHASE 11.1 — nomor + rekening (+ {KODE_CABANG} home pengaju) + jadwal + ACTIVE
-    // Persist loan_contracts.kode_cabang = PHASE 13.8 (playbook 2A).
+    // PHASE 12.2 — persist loan_contracts.kode_cabang (matriks tag §13.8 siap).
     String kodeCabangKontrak = resolveCabangKontrak(otorisasiRequestId);
     String nomorKontrak = penomoranService.generateNomorKontrak(kodeCabangKontrak);
     String nomorRekening = penomoranService.generateNomorRekening(kodeCabangKontrak);
     loan.setNomorKontrak(nomorKontrak);
     loan.setNomorRekeningKredit(nomorRekening);
+    loan.setKodeCabang(kodeCabangKontrak);
 
     LocalDate tanggalSistem = systemDateService.current();
     List<InstallmentSchedule> jadwal =

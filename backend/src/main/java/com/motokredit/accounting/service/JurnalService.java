@@ -6,6 +6,8 @@ import com.motokredit.accounting.domain.JournalLine;
 import com.motokredit.accounting.repo.GlBalanceRepository;
 import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.accounting.repo.JournalLineRepository;
+import com.motokredit.cabang.service.MasterCabangService;
+import com.motokredit.cabang.service.RakGateService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.service.CoaService;
@@ -16,6 +18,7 @@ import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,7 +41,25 @@ public class JurnalService {
   private final GlBalanceRepository glRepository;
   private final CoaService coaService;
   private final RincianAbaService rincianAbaService;
+  private final RakGateService rakGateService;
 
+  @Autowired
+  public JurnalService(
+      JournalEntryRepository entryRepository,
+      JournalLineRepository lineRepository,
+      GlBalanceRepository glRepository,
+      CoaService coaService,
+      RincianAbaService rincianAbaService,
+      RakGateService rakGateService) {
+    this.entryRepository = entryRepository;
+    this.lineRepository = lineRepository;
+    this.glRepository = glRepository;
+    this.coaService = coaService;
+    this.rincianAbaService = rincianAbaService;
+    this.rakGateService = rakGateService;
+  }
+
+  /** Tes / wiring lama tanpa gate RAK. */
   public JurnalService(
       JournalEntryRepository entryRepository,
       JournalLineRepository lineRepository,
@@ -50,6 +71,7 @@ public class JurnalService {
     this.glRepository = glRepository;
     this.coaService = coaService;
     this.rincianAbaService = rincianAbaService;
+    this.rakGateService = null;
   }
 
   /**
@@ -151,7 +173,7 @@ public class JurnalService {
 
   /**
    * Overload penuh: {@code createdByUserId} (pengolah) + {@code authorizedByUserId} (otor, null
-   * jika tanpa otorisasi) + opsi COA Dr/Cr sama.
+   * jika tanpa otorisasi) + opsi COA Dr/Cr sama. Tag default pusat ({@code 001}) — PHASE 12.2.
    */
   @Transactional
   public JournalEntry postPair(
@@ -169,6 +191,45 @@ public class JurnalService {
       Long createdByUserId,
       Long authorizedByUserId,
       boolean allowSameCoa) {
+    return postPair(
+        businessDate,
+        eventType,
+        keteranganSistem,
+        keteranganUser,
+        coaDebetId,
+        coaKreditId,
+        nominal,
+        sourceType,
+        sourceId,
+        loanContractId,
+        eodRunId,
+        createdByUserId,
+        authorizedByUserId,
+        allowSameCoa,
+        MasterCabangService.KODE_PUSAT);
+  }
+
+  /**
+   * Overload penuh + tag {@code kodeCabang} pada kedua baris (Cabang §13). Tag null/blank
+   * <strong>tidak</strong> menggagalkan trx — Gate A EOD yang menolak (PHASE 12.3).
+   */
+  @Transactional
+  public JournalEntry postPair(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganUser,
+      Long coaDebetId,
+      Long coaKreditId,
+      BigDecimal nominal,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId,
+      Long createdByUserId,
+      Long authorizedByUserId,
+      boolean allowSameCoa,
+      String kodeCabang) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return null;
     }
@@ -176,6 +237,7 @@ public class JurnalService {
     if (amt.compareTo(BigDecimal.ZERO) <= 0) {
       return null;
     }
+    requireRakGate();
     if (coaDebetId == null || coaKreditId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA Belum diatur");
     }
@@ -194,6 +256,7 @@ public class JurnalService {
         coaDebetId.equals(coaKreditId)
             ? debet
             : coaService.requireLeaf(coaKreditId, "COA Kredit");
+    String tag = normalizeTag(kodeCabang);
 
     JournalEntry entry = new JournalEntry();
     entry.setBusinessDate(businessDate);
@@ -216,6 +279,7 @@ public class JurnalService {
     lineD.setNominal(amt);
     lineD.setKeteranganSistem(keteranganSistem);
     lineD.setKeteranganUser(keteranganUser);
+    lineD.setKodeCabang(tag);
     lineRepository.save(lineD);
 
     JournalLine lineC = new JournalLine();
@@ -226,6 +290,7 @@ public class JurnalService {
     lineC.setNominal(amt);
     lineC.setKeteranganSistem(keteranganSistem);
     lineC.setKeteranganUser(keteranganUser);
+    lineC.setKodeCabang(tag);
     lineRepository.save(lineC);
 
     applyGl(debet.getId(), JournalLine.SIDE_DEBET, amt);
@@ -311,7 +376,8 @@ public class JurnalService {
 
   /**
    * Overload penuh multi-line: {@code createdByUserId} + {@code authorizedByUserId} (null jika
-   * tanpa otorisasi) + opsi leaf nonaktif.
+   * tanpa otorisasi) + opsi leaf nonaktif. Tag default per baris = {@link MultiLineSpec#kodeCabang}
+   * atau pusat {@code 001}.
    *
    * @param allowInactiveLeaf jika true, COA leaf boleh nonaktif (tetap harus level 5)
    */
@@ -329,6 +395,41 @@ public class JurnalService {
       Long createdByUserId,
       Long authorizedByUserId,
       boolean allowInactiveLeaf) {
+    return postMulti(
+        businessDate,
+        eventType,
+        keteranganSistem,
+        keteranganUser,
+        lines,
+        sourceType,
+        sourceId,
+        loanContractId,
+        eodRunId,
+        createdByUserId,
+        authorizedByUserId,
+        allowInactiveLeaf,
+        MasterCabangService.KODE_PUSAT);
+  }
+
+  /**
+   * Multi-line + default tag cabang. Per baris: {@link MultiLineSpec#kodeCabang} menang; jika null
+   * → {@code defaultKodeCabang}. Tag kosong tidak menggagalkan trx.
+   */
+  @Transactional
+  public JournalEntry postMulti(
+      LocalDate businessDate,
+      String eventType,
+      String keteranganSistem,
+      String keteranganUser,
+      List<MultiLineSpec> lines,
+      String sourceType,
+      Long sourceId,
+      Long loanContractId,
+      Long eodRunId,
+      Long createdByUserId,
+      Long authorizedByUserId,
+      boolean allowInactiveLeaf,
+      String defaultKodeCabang) {
     if (lines == null || lines.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MULTI_EMPTY);
     }
@@ -336,6 +437,7 @@ public class JurnalService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Jumlah baris jurnal melebihi batas yang diizinkan.");
     }
+    requireRakGate();
     if (businessDate == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tanggal bisnis jurnal wajib.");
     }
@@ -379,6 +481,7 @@ public class JurnalService {
     entry.setAuthorizedByUserId(authorizedByUserId);
     JournalEntry saved = entryRepository.save(entry);
 
+    String fallbackTag = normalizeTag(defaultKodeCabang);
     Set<Long> marked = new HashSet<>();
     short lineNo = 1;
     for (MultiLineSpec spec : lines) {
@@ -388,6 +491,10 @@ public class JurnalService {
           allowInactiveLeaf
               ? coaService.requireLeafAllowInactive(spec.coaId(), "COA")
               : coaService.requireLeaf(spec.coaId(), "COA");
+      String tag =
+          spec.kodeCabang() != null && !spec.kodeCabang().isBlank()
+              ? normalizeTag(spec.kodeCabang())
+              : fallbackTag;
 
       JournalLine line = new JournalLine();
       line.setJournalEntryId(saved.getId());
@@ -398,6 +505,7 @@ public class JurnalService {
       line.setKeteranganSistem(
           spec.keteranganSistem() != null ? spec.keteranganSistem() : keteranganSistem);
       line.setKeteranganUser(spec.keteranganUser());
+      line.setKodeCabang(tag);
       lineRepository.save(line);
 
       applyGl(coa.getId(), side, amt);
@@ -416,13 +524,38 @@ public class JurnalService {
       String side,
       BigDecimal nominal,
       String keteranganSistem,
-      String keteranganUser) {}
+      String keteranganUser,
+      String kodeCabang) {
+
+    /** Kompatibel caller lama — tag diisi default di {@code postMulti}. */
+    public MultiLineSpec(
+        Long coaId,
+        String side,
+        BigDecimal nominal,
+        String keteranganSistem,
+        String keteranganUser) {
+      this(coaId, side, nominal, keteranganSistem, keteranganUser, null);
+    }
+  }
+
+  private static String normalizeTag(String kodeCabang) {
+    if (kodeCabang == null || kodeCabang.isBlank()) {
+      return null;
+    }
+    return kodeCabang.trim();
+  }
 
   /**
    * Sinkron nominal Rincian ABA demand-deposit AKTIF (Tabungan | Giro) ke saldo COA setelah GL
    * berubah. Deposito tidak disentuh ({@code syncNominalFromCoaSaldo} no-op untuk DEPOSITO).
    * shared by Tabungan & Giro.
    */
+  private void requireRakGate() {
+    if (rakGateService != null) {
+      rakGateService.requireSemuaUnitAktifLengkap();
+    }
+  }
+
   private void syncRincianAbaNominal(Set<Long> coaIds) {
     if (coaIds == null || coaIds.isEmpty()) {
       return;

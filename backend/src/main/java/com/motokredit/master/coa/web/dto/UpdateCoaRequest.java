@@ -14,4 +14,8 @@ public record UpdateCoaRequest(
     Boolean coaLabaRugi,
     /** Laba / Rugi Tahun Lalu — leaf level 5; singleton; mutually exclusive dengan Tahun Berjalan. */
     Boolean coaLabaRugiTahunLalu,
+    /** RAK — leaf level 5 saja; wajib {@code rakKodeCabang} jika true (Cabang §3). */
+    Boolean rak,
+    /** Unit RAK (`001`…); null/blank saat {@code rak=false}. */
+    @Size(max = 3, message = "Kode cabang RAK maksimal 3 karakter") String rakKodeCabang,
     Boolean aktif) {}

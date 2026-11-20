@@ -38,8 +38,15 @@ import {
   coaWarnaKey,
   type CoaNode,
 } from '../api/coa'
+import { listMasterCabang, type MasterCabang } from '../api/masterCabang'
 import { exportCoaExcel, exportCoaPdf } from '../utils/coaExport'
 import styles from './CoaPage.module.css'
+
+function canBeRakLeaf(n: CoaNode | null | undefined): boolean {
+  if (!n || n.level !== 5 || !n.kode) return false
+  const sisi = n.kode.charAt(0)
+  return sisi === '1' || sisi === '2'
+}
 
 const { Text } = Typography
 
@@ -159,10 +166,22 @@ export function CoaPage() {
   const [addChildSuggestedKode, setAddChildSuggestedKode] = useState('')
   const [addChildNama, setAddChildNama] = useState('')
   const [warnaMap, setWarnaMap] = useState<Map<string, string>>(new Map())
+  const [cabangList, setCabangList] = useState<MasterCabang[]>([])
 
   const selected = useMemo(
     () => nodes.find((n) => n.id === selectedId) ?? null,
     [nodes, selectedId],
+  )
+
+  const cabangOptions = useMemo(
+    () =>
+      cabangList
+        .filter((c) => c.aktif)
+        .map((c) => ({
+          value: c.kodeCabang,
+          label: c.nama ? `${c.kodeCabang} — ${c.nama}` : c.kodeCabang,
+        })),
+    [cabangList],
   )
 
   const colorForNode = (node: CoaNode): string | undefined => {
@@ -173,8 +192,13 @@ export function CoaPage() {
   const load = async (keepSelection = true) => {
     setLoading(true)
     try {
-      const [data, warna] = await Promise.all([listCoaTree(), getCoaWarna()])
+      const [data, warna, cabang] = await Promise.all([
+        listCoaTree(),
+        getCoaWarna(),
+        listMasterCabang().catch(() => [] as MasterCabang[]),
+      ])
       setNodes(data)
+      setCabangList(cabang)
       setWarnaMap(
         new Map(
           (warna.items ?? []).map((item) => [
@@ -218,6 +242,8 @@ export function CoaPage() {
       amortisasi: selected.amortisasi,
       coaLabaRugi: selected.coaLabaRugi,
       coaLabaRugiTahunLalu: selected.coaLabaRugiTahunLalu,
+      rak: selected.rak,
+      rakKodeCabang: selected.rakKodeCabang ?? undefined,
       aktif: selected.aktif,
     })
   }, [selected, form, nodes])
@@ -269,6 +295,12 @@ export function CoaPage() {
           selected.level === 5 ? Boolean(values.coaLabaRugi) : undefined,
         coaLabaRugiTahunLalu:
           selected.level === 5 ? Boolean(values.coaLabaRugiTahunLalu) : undefined,
+        rak: canBeRakLeaf(selected) ? Boolean(values.rak) : undefined,
+        rakKodeCabang: canBeRakLeaf(selected)
+          ? values.rak
+            ? (values.rakKodeCabang as string | undefined) ?? null
+            : null
+          : undefined,
         aktif: selected.rootLocked ? true : Boolean(values.aktif),
       })
       message.success(res.message)
@@ -439,6 +471,13 @@ export function CoaPage() {
   }
   if (selected?.coaLabaRugiTahunLalu) {
     badges.push(<Tag key="laba-lalu" color="cyan">Laba / Rugi Tahun Lalu</Tag>)
+  }
+  if (selected?.rak) {
+    badges.push(
+      <Tag key="rak" color="geekblue">
+        RAK{selected.rakKodeCabang ? ` ${selected.rakKodeCabang}` : ''}
+      </Tag>,
+    )
   }
 
   const labaRugiBerjalanTakenByOther = nodes.some(
@@ -726,6 +765,48 @@ export function CoaPage() {
                       </Checkbox>
                     </Form.Item>
                   ) : null}
+                  {canBeRakLeaf(selected) ? (
+                    <>
+                      <Form.Item name="rak" valuePropName="checked">
+                        <Checkbox
+                          onChange={(e) => {
+                            if (!e.target.checked) {
+                              form.setFieldValue('rakKodeCabang', undefined)
+                            }
+                          }}
+                        >
+                          RAK (Rekening Antar Kantor)
+                        </Checkbox>
+                      </Form.Item>
+                      <Form.Item
+                        noStyle
+                        shouldUpdate={(prev, next) => prev.rak !== next.rak}
+                      >
+                        {() =>
+                          form.getFieldValue('rak') ? (
+                            <Form.Item
+                              label="Unit RAK"
+                              name="rakKodeCabang"
+                              rules={[
+                                {
+                                  required: true,
+                                  message: 'Pilih unit Pusat/Cabang untuk RAK',
+                                },
+                              ]}
+                            >
+                              <Select
+                                allowClear
+                                placeholder="Pilih unit aktif"
+                                options={cabangOptions}
+                                showSearch
+                                optionFilterProp="label"
+                              />
+                            </Form.Item>
+                          ) : null
+                        }
+                      </Form.Item>
+                    </>
+                  ) : null}
                 </Form>
               </div>
               <div className={styles.detailFooter}>
@@ -758,6 +839,8 @@ export function CoaPage() {
                       amortisasi: selected.amortisasi,
                       coaLabaRugi: selected.coaLabaRugi,
                       coaLabaRugiTahunLalu: selected.coaLabaRugiTahunLalu,
+                      rak: selected.rak,
+                      rakKodeCabang: selected.rakKodeCabang ?? undefined,
                       aktif: selected.aktif,
                     })
                   }}

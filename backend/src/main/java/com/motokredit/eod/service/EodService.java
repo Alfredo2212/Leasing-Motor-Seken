@@ -4,6 +4,7 @@ import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.accounting.web.dto.NeracaCheckResponse;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.backup.service.AutoDatabaseBackupService;
+import com.motokredit.cabang.service.RakGateService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.EodRun;
 import com.motokredit.eod.repo.EodRunRepository;
@@ -14,12 +15,15 @@ import com.motokredit.master.parameter.service.ParameterService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI biaya kredit + Inventaris/BDD +
@@ -54,8 +58,50 @@ public class EodService {
   private final LabaRugiPenutupanService labaRugiPenutupanService;
   private final LicenseService licenseService;
   private final AutoDatabaseBackupService autoDatabaseBackupService;
+  private final RakGateService rakGateService;
+  private final EodCabangGateService eodCabangGateService;
   private final TransactionTemplate requiresNewTx;
 
+  @Autowired
+  public EodService(
+      SystemDateService systemDateService,
+      EodRunRepository eodRunRepository,
+      AutoDebetService autoDebetService,
+      AmortisasiBiayaService amortisasiBiayaService,
+      AmortisasiInventarisBddService amortisasiInventarisBddService,
+      TunggakDendaKolService tunggakDendaKolService,
+      PpkaEodService ppkaEodService,
+      SnapshotAngsuranService snapshotAngsuranService,
+      EodFailureRecorder failureRecorder,
+      NeracaService neracaService,
+      ParameterService parameterService,
+      LabaRugiPenutupanService labaRugiPenutupanService,
+      LicenseService licenseService,
+      AutoDatabaseBackupService autoDatabaseBackupService,
+      RakGateService rakGateService,
+      EodCabangGateService eodCabangGateService,
+      PlatformTransactionManager transactionManager) {
+    this.systemDateService = systemDateService;
+    this.eodRunRepository = eodRunRepository;
+    this.autoDebetService = autoDebetService;
+    this.amortisasiBiayaService = amortisasiBiayaService;
+    this.amortisasiInventarisBddService = amortisasiInventarisBddService;
+    this.tunggakDendaKolService = tunggakDendaKolService;
+    this.ppkaEodService = ppkaEodService;
+    this.snapshotAngsuranService = snapshotAngsuranService;
+    this.failureRecorder = failureRecorder;
+    this.neracaService = neracaService;
+    this.parameterService = parameterService;
+    this.labaRugiPenutupanService = labaRugiPenutupanService;
+    this.licenseService = licenseService;
+    this.autoDatabaseBackupService = autoDatabaseBackupService;
+    this.rakGateService = rakGateService;
+    this.eodCabangGateService = eodCabangGateService;
+    this.requiresNewTx = new TransactionTemplate(transactionManager);
+    this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+  }
+
+  /** Tes tanpa gate RAK / Gate A–C. */
   public EodService(
       SystemDateService systemDateService,
       EodRunRepository eodRunRepository,
@@ -72,22 +118,24 @@ public class EodService {
       LicenseService licenseService,
       AutoDatabaseBackupService autoDatabaseBackupService,
       PlatformTransactionManager transactionManager) {
-    this.systemDateService = systemDateService;
-    this.eodRunRepository = eodRunRepository;
-    this.autoDebetService = autoDebetService;
-    this.amortisasiBiayaService = amortisasiBiayaService;
-    this.amortisasiInventarisBddService = amortisasiInventarisBddService;
-    this.tunggakDendaKolService = tunggakDendaKolService;
-    this.ppkaEodService = ppkaEodService;
-    this.snapshotAngsuranService = snapshotAngsuranService;
-    this.failureRecorder = failureRecorder;
-    this.neracaService = neracaService;
-    this.parameterService = parameterService;
-    this.labaRugiPenutupanService = labaRugiPenutupanService;
-    this.licenseService = licenseService;
-    this.autoDatabaseBackupService = autoDatabaseBackupService;
-    this.requiresNewTx = new TransactionTemplate(transactionManager);
-    this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    this(
+        systemDateService,
+        eodRunRepository,
+        autoDebetService,
+        amortisasiBiayaService,
+        amortisasiInventarisBddService,
+        tunggakDendaKolService,
+        ppkaEodService,
+        snapshotAngsuranService,
+        failureRecorder,
+        neracaService,
+        parameterService,
+        labaRugiPenutupanService,
+        licenseService,
+        autoDatabaseBackupService,
+        null,
+        null,
+        transactionManager);
   }
 
   @Transactional(readOnly = true)
@@ -164,6 +212,14 @@ public class EodService {
       throw new ApiException(
           HttpStatus.CONFLICT,
           "Tanggal sistem " + d + " sudah ditutup EOD. Tidak dapat dijalankan ulang.");
+    }
+
+    // PHASE 12.1 / 12.3 — Gate RAK + Gate A (tag) sebelum backup / pipeline (Cabang §3.1 / §13.12)
+    if (rakGateService != null) {
+      rakGateService.requireSemuaUnitAktifLengkap();
+    }
+    if (eodCabangGateService != null) {
+      eodCabangGateService.requireGateA();
     }
 
     try {
@@ -248,62 +304,85 @@ public class EodService {
    * rollback pekerjaan hari ini; bukti FAILED tetap tersimpan via {@link EodFailureRecorder}.
    */
   private DayOutcome runOneDayInNewTx(LocalDate d, Long userId) {
-    return requiresNewTx.execute(
-        status -> {
-          try {
-            // (1) AUTO DEBET — 4B.2
-            AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
-            // (2a) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
-            AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
-            // (2b) AMORTISASI Inventaris/BDD Pair 2 — JT = D (akhir bulan)
-            AmortisasiInventarisBddService.Result amorInvBddResult =
-                amortisasiInventarisBddService.run(d);
-            // (3)+(4) TUNGGAK / DENDA / KOL — 4B.4
-            TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
-            // (5) PPKA — 4B.5 + jurnal GL
-            PpkaEodService.Result ppkaResult = ppkaEodService.run(d);
-            // (6) SNAPSHOT — 4B.5
-            SnapshotAngsuranService.Result snapResult = snapshotAngsuranService.run(d);
+    AtomicReference<DayOutcome> captured = new AtomicReference<>();
+    try {
+      requiresNewTx.execute(
+          status -> {
+            try {
+              // (1) AUTO DEBET — 4B.2
+              AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
+              // (2a) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
+              AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
+              // (2b) AMORTISASI Inventaris/BDD Pair 2 — JT = D (akhir bulan)
+              AmortisasiInventarisBddService.Result amorInvBddResult =
+                  amortisasiInventarisBddService.run(d);
+              // (3)+(4) TUNGGAK / DENDA / KOL — 4B.4
+              TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
+              // (5) PPKA — 4B.5 + jurnal GL
+              PpkaEodService.Result ppkaResult = ppkaEodService.run(d);
+              // (6) SNAPSHOT — 4B.5
+              SnapshotAngsuranService.Result snapResult = snapshotAngsuranService.run(d);
 
-            // (7) Cek neraca A = K + M (Modal efektif) — gagal → tanggal tidak maju
-            NeracaCheckResponse neraca = neracaService.requireBalanced();
+              // (7) Gate B + Gate C (PHASE 12.3) + neraca GL — gagal → tanggal tidak maju
+              if (eodCabangGateService != null) {
+                eodCabangGateService.requireGateB();
+                eodCabangGateService.requireGateC();
+              }
+              NeracaCheckResponse neraca = neracaService.requireBalanced();
 
-            LocalDate next = systemDateService.advanceOneDayAndClose();
-            EodRun run = new EodRun();
-            run.setBusinessDate(d);
-            run.setStartedAt(Instant.now());
-            run.setTriggeredByUserId(userId);
-            run.setStatus(EodRun.STATUS_SUCCESS);
-            run.setFinishedAt(Instant.now());
-            run.setStepsSummary(
-                autoDebetResult.stepsToken()
-                    + ";"
-                    + amorResult.stepsToken()
-                    + ";"
-                    + amorInvBddResult.stepsToken()
-                    + ";"
-                    + tunggakResult.stepsToken()
-                    + ";"
-                    + ppkaResult.stepsToken()
-                    + ";"
-                    + snapResult.stepsToken()
-                    + ";NERACA=OK;ADVANCE=OK;DAY=CLOSED");
-            eodRunRepository.save(run);
-            autoDebetService.persistAllocations(run.getId(), autoDebetResult);
-            amortisasiBiayaService.persistSteps(run.getId(), amorResult);
-            amortisasiInventarisBddService.persistPosted(run.getId(), amorInvBddResult);
-            ppkaEodService.persistJournals(run.getId(), ppkaResult);
-            snapshotAngsuranService.persist(run.getId(), snapResult);
-            // Dual-lock trial: hitung saja. Lock dibaca dari status; data tidak dihapus.
-            licenseService.recordSuccessfulEod();
+              LocalDate next = systemDateService.advanceOneDayAndClose();
+              EodRun run = new EodRun();
+              run.setBusinessDate(d);
+              run.setStartedAt(Instant.now());
+              run.setTriggeredByUserId(userId);
+              run.setStatus(EodRun.STATUS_SUCCESS);
+              run.setFinishedAt(Instant.now());
+              run.setStepsSummary(
+                  autoDebetResult.stepsToken()
+                      + ";"
+                      + amorResult.stepsToken()
+                      + ";"
+                      + amorInvBddResult.stepsToken()
+                      + ";"
+                      + tunggakResult.stepsToken()
+                      + ";"
+                      + ppkaResult.stepsToken()
+                      + ";"
+                      + snapResult.stepsToken()
+                      + ";GATE_B=OK;GATE_C=OK;NERACA=OK;ADVANCE=OK;DAY=CLOSED");
+              eodRunRepository.save(run);
+              autoDebetService.persistAllocations(run.getId(), autoDebetResult);
+              amortisasiBiayaService.persistSteps(run.getId(), amorResult);
+              amortisasiInventarisBddService.persistPosted(run.getId(), amorInvBddResult);
+              ppkaEodService.persistJournals(run.getId(), ppkaResult);
+              snapshotAngsuranService.persist(run.getId(), snapResult);
+              licenseService.recordSuccessfulEod();
 
-            return DayOutcome.ok(d, next, run.getId(), neraca);
-          } catch (ApiException ex) {
-            status.setRollbackOnly();
-            EodRun failed = failureRecorder.recordFailed(d, userId, ex.getMessage());
-            return DayOutcome.fail(d, failed.getId(), ex.getMessage());
-          }
-        });
+              DayOutcome ok = DayOutcome.ok(d, next, run.getId(), neraca);
+              captured.set(ok);
+              return ok;
+            } catch (ApiException ex) {
+              status.setRollbackOnly();
+              EodRun failed = failureRecorder.recordFailed(d, userId, ex.getMessage());
+              DayOutcome fail = DayOutcome.fail(d, failed.getId(), ex.getMessage());
+              captured.set(fail);
+              return fail;
+            }
+          });
+    } catch (UnexpectedRollbackException ex) {
+      // Nested @Transactional yang throw ApiException menandai global rollback-only;
+      // commit template lalu melempar ini meski callback sudah return DayOutcome.fail.
+      DayOutcome fail = captured.get();
+      if (fail != null) {
+        return fail;
+      }
+      throw ex;
+    }
+    DayOutcome result = captured.get();
+    if (result == null) {
+      throw new IllegalStateException("EOD one-day tidak menghasilkan outcome.");
+    }
+    return result;
   }
 
   private record DayOutcome(

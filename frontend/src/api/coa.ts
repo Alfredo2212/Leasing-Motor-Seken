@@ -11,6 +11,10 @@ export type CoaNode = {
   coaLabaRugi: boolean
   /** Laba / Rugi Tahun Lalu */
   coaLabaRugiTahunLalu: boolean
+  /** RAK leaf (Cabang §3) */
+  rak: boolean
+  /** Unit yang di-bind ke leaf RAK */
+  rakKodeCabang: string | null
   usedFlag: boolean
   aktif: boolean
 }
@@ -249,6 +253,8 @@ export async function updateCoa(
     amortisasi?: boolean
     coaLabaRugi?: boolean
     coaLabaRugiTahunLalu?: boolean
+    rak?: boolean
+    rakKodeCabang?: string | null
     aktif?: boolean
   },
 ): Promise<{ message: string; coa: CoaNode }> {

@@ -73,6 +73,10 @@ public class LoanContract {
   @Column(name = "nomor_rekening_kredit", unique = true, length = 64)
   private String nomorRekeningKredit;
 
+  /** Cabang kontrak = home pengaju saat Setuju (Cabang §13.8 / PHASE 12.2). */
+  @Column(name = "kode_cabang", length = 3)
+  private String kodeCabang;
+
   /** KOL kontrak — di-set 1 saat Setuju; update di EOD (Module 4B). */
   @Column(name = "kol_saat_ini")
   private Short kolSaatIni;
@@ -240,6 +244,14 @@ public class LoanContract {
 
   public void setNomorRekeningKredit(String nomorRekeningKredit) {
     this.nomorRekeningKredit = nomorRekeningKredit;
+  }
+
+  public String getKodeCabang() {
+    return kodeCabang;
+  }
+
+  public void setKodeCabang(String kodeCabang) {
+    this.kodeCabang = kodeCabang;
   }
 
   public Short getKolSaatIni() {

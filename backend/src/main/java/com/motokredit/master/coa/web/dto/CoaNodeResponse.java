@@ -11,5 +11,7 @@ public record CoaNodeResponse(
     boolean amortisasi,
     boolean coaLabaRugi,
     boolean coaLabaRugiTahunLalu,
+    boolean rak,
+    String rakKodeCabang,
     boolean usedFlag,
     boolean aktif) {}

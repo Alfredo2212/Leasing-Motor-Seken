@@ -28,4 +28,11 @@ public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, 
   Optional<ChartOfAccount> findFirstByCoaLabaRugiTahunLaluTrueAndAktifTrue();
 
   boolean existsByCoaLabaRugiTahunLaluTrueAndIdNot(Long id);
+
+  java.util.Optional<ChartOfAccount>
+      findFirstByRakTrueAndRakKodeCabangAndAktifTrueAndKodeStartingWith(
+          String rakKodeCabang, String kodePrefix);
+
+  boolean existsByRakTrueAndRakKodeCabangAndKodeStartingWithAndIdNot(
+      String rakKodeCabang, String kodePrefix, Long id);
 }
