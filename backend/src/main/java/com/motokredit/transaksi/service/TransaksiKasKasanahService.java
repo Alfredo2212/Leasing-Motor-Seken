@@ -8,6 +8,7 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -47,6 +48,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Mutasi Kas Kasanah ↔ Kas Teller. Overlimit → OTOR_TRANSAKSI + limitJenis=KAS_KASANAH.
  * PENERIMAAN dicek saldo Kas Kasanah; PENGEMBALIAN dicek saldo Kas Teller (create/Setuju).
+ *
+ * <p>PHASE 13.10 — kedua sisi kas tag home teller; 2 baris tanpa RAK (Cabang §13.10).
  */
 @Service
 public class TransaksiKasKasanahService {
@@ -64,6 +67,7 @@ public class TransaksiKasKasanahService {
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   public TransaksiKasKasanahService(
       TransaksiKasKasanahRepository repository,
@@ -78,7 +82,8 @@ public class TransaksiKasKasanahService {
       SystemDateService systemDateService,
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.repository = repository;
     this.masterTransaksiService = masterTransaksiService;
     this.hakLimitService = hakLimitService;
@@ -92,6 +97,7 @@ public class TransaksiKasKasanahService {
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.authorizedByResolver = authorizedByResolver;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   @Transactional(readOnly = true)
@@ -297,6 +303,16 @@ public class TransaksiKasKasanahService {
             txnCode, saved.getCreatedAt(), saved.getId(), repository::existsByKodeTransaksi));
     saved = repository.save(saved);
 
+    UserAccount teller =
+        userAccountRepository
+            .findById(userTransaksiId)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.BAD_REQUEST, "User transaksi Kas Kasanah tidak ditemukan."));
+    String homeCabang = cabangTrxJurnalService.resolveHomePoster(teller);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(homeCabang);
+
     String ketSistem = TransaksiTxnCodes.labelOf(txnCode);
     jurnalService.postPair(
         systemDate(),
@@ -312,7 +328,8 @@ public class TransaksiKasKasanahService {
         null,
         userTransaksiId,
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-        false);
+        false,
+        homeCabang);
 
     return toResponse(saved);
   }

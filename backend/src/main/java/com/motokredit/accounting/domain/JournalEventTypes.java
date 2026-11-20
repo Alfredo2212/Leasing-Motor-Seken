@@ -66,6 +66,8 @@ public final class JournalEventTypes {
   public static final String SRC_LOAN_ACTIVATION = "LOAN_ACTIVATION";
   public static final String SRC_LOAN_FEE_AMORT_STEP = "LOAN_FEE_AMORT_STEP";
   public static final String SRC_EOD_PPKA = "EOD_PPKA";
+  /** EOD (1b) closeout lunas alami — PPKA muntah + penutup Pair 2. */
+  public static final String SRC_EOD_CLOSEOUT = "EOD_CLOSEOUT";
   public static final String SRC_AUTO_DEBET = "AUTO_DEBET";
   public static final String SRC_SOD_LABA_RUGI = "SOD_LABA_RUGI";
 

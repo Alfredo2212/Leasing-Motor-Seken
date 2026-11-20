@@ -8,8 +8,10 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
+import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -78,6 +80,7 @@ public class TransaksiLedgerLokalService {
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
   private final JurnalService jurnalService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final RincianAbaService rincianAbaService;
   private final MasterTransaksiService masterTransaksiService;
@@ -96,6 +99,7 @@ public class TransaksiLedgerLokalService {
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
       JurnalService jurnalService,
+      CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       RincianAbaService rincianAbaService,
       MasterTransaksiService masterTransaksiService,
@@ -112,6 +116,7 @@ public class TransaksiLedgerLokalService {
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
     this.jurnalService = jurnalService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.rincianAbaService = rincianAbaService;
     this.masterTransaksiService = masterTransaksiService;
@@ -290,15 +295,12 @@ public class TransaksiLedgerLokalService {
       txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
     }
     String ketSistem = TransaksiTxnCodes.labelOf(txnCode);
-    List<JurnalService.MultiLineSpec> specs =
-        lines.stream()
-            .map(
-                l ->
-                    new JurnalService.MultiLineSpec(
-                        l.coaId(), l.side(), l.nominal(), ketSistem, l.keterangan()))
-            .toList();
+    List<JurnalService.MultiLineSpec> specs = toJournalUserSpecs(lines, ketSistem);
+    List<JurnalService.MultiLineSpec> augmented =
+        cabangTrxJurnalService.augmentWithNetRakPerCabang(specs);
     return new ArrayList<>(
-        jurnalPreviewHelper.fromMulti(specs, JournalEventTypes.TRANSAKSI_LEDGER_LOKAL, "LEDGER"));
+        jurnalPreviewHelper.fromMulti(
+            augmented, JournalEventTypes.TRANSAKSI_LEDGER_LOKAL, "LEDGER"));
   }
 
   @Transactional(readOnly = true)
@@ -350,18 +352,8 @@ public class TransaksiLedgerLokalService {
     }
 
     String ketSistem = TransaksiTxnCodes.labelOf(txnCode);
-    List<JurnalService.MultiLineSpec> journalLines =
-        savedLines.stream()
-            .map(
-                l ->
-                    new JurnalService.MultiLineSpec(
-                        l.getCoaId(),
-                        l.getSide(),
-                        l.getNominal(),
-                        ketSistem,
-                        l.getKeterangan()))
-            .toList();
-    jurnalService.postMulti(
+    List<JurnalService.MultiLineSpec> journalLines = toJournalUserSpecs(lines, ketSistem);
+    cabangTrxJurnalService.postLedgerLokal(
         systemDate(),
         JournalEventTypes.TRANSAKSI_LEDGER_LOKAL,
         ketSistem,
@@ -370,10 +362,8 @@ public class TransaksiLedgerLokalService {
         JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL,
         saved.getId(),
         null,
-        null,
         userTransaksiId,
-        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-        false);
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
     applyRincianAbaDemand(lines, saved.getId(), userTransaksiId);
     applyRincianAbaDeposito(lines, saved.getId(), userTransaksiId);
@@ -439,6 +429,12 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Jumlah baris jurnal melebihi batas yang diizinkan.");
     }
+    UserAccount teller =
+        userAccountRepository
+            .findById(tellerUserId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.BAD_REQUEST, "User teller tidak ditemukan."));
+    String homeCabang = cabangTrxJurnalService.resolveHomePoster(teller);
     List<NormalizedLine> out = new ArrayList<>();
     BigDecimal sumDebet = BigDecimal.ZERO;
     BigDecimal sumKredit = BigDecimal.ZERO;
@@ -471,6 +467,11 @@ public class TransaksiLedgerLokalService {
               ? "COA Debet baris ke-" + idx
               : "COA Kredit baris ke-" + idx;
       Long coaId = requireLeafId(tellerUserId, r.coaId(), label);
+      String kodeCabang =
+          r.kodeCabang() == null || r.kodeCabang().isBlank()
+              ? homeCabang
+              : r.kodeCabang().trim();
+      cabangTrxJurnalService.assertCabangSiapUntukTag(kodeCabang);
       boolean penutupan = Boolean.TRUE.equals(r.penutupanRekening());
       String norek = r.nomorRekening() == null ? null : r.nomorRekening().trim();
       if (norek != null && norek.isEmpty()) {
@@ -482,6 +483,7 @@ public class TransaksiLedgerLokalService {
               coaId,
               nominal,
               ket,
+              kodeCabang,
               norek,
               r.bungaPa(),
               penutupan,
@@ -655,6 +657,7 @@ public class TransaksiLedgerLokalService {
               l.coaId(),
               l.nominal(),
               l.keterangan(),
+              l.kodeCabang(),
               norek,
               bunga,
               penutupan,
@@ -800,6 +803,7 @@ public class TransaksiLedgerLokalService {
               l.coaId(),
               l.nominal(),
               l.keterangan(),
+              l.kodeCabang(),
               norek,
               bunga,
               l.penutupanRekening(),
@@ -841,6 +845,7 @@ public class TransaksiLedgerLokalService {
       Integer jangkaWaktuBulan = optionalIntegerVal(map, "jangkaWaktuBulan");
       LocalDate tanggalBuka = optionalLocalDateVal(map, "tanggalBuka");
       Long rincianAbaId = optionalLongVal(map, "rincianAbaId");
+      String kodeCabang = stringVal(map, "kodeCabang");
       requests.add(
           new LedgerLokalLineRequest(
               side,
@@ -852,7 +857,8 @@ public class TransaksiLedgerLokalService {
               penutupan,
               jangkaWaktuBulan,
               tanggalBuka,
-              rincianAbaId));
+              rincianAbaId,
+              kodeCabang));
     }
     return normalizeAndValidateLines(tellerUserId, requests);
   }
@@ -861,10 +867,30 @@ public class TransaksiLedgerLokalService {
     if (coaId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, label + " wajib dipilih.");
     }
-    Long leafId = coaService.requireLeafForTransaksi(coaId, label).getId();
+    ChartOfAccount leaf = coaService.requireLeafForTransaksi(coaId, label);
+    if (leaf.isRak()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Leaf RAK tidak boleh dipilih manual di Ledger Lokal.");
+    }
+    Long leafId = leaf.getId();
     masterTransaksiService.requireKasTellerLeafAllowedForUser(tellerUserId, leafId);
     masterTransaksiService.requireTitipanNasabahLeafNotForLedgerLokal(leafId);
     return leafId;
+  }
+
+  private static List<JurnalService.MultiLineSpec> toJournalUserSpecs(
+      List<NormalizedLine> lines, String ketSistem) {
+    return lines.stream()
+        .map(
+            l ->
+                new JurnalService.MultiLineSpec(
+                    l.coaId(),
+                    l.side(),
+                    l.nominal(),
+                    ketSistem,
+                    l.keterangan(),
+                    l.kodeCabang()))
+        .toList();
   }
 
   private OtorisasiRequest createRequest(
@@ -919,6 +945,7 @@ public class TransaksiLedgerLokalService {
       lm.put("coaId", l.coaId());
       lm.put("nominal", l.nominal());
       lm.put("keterangan", l.keterangan());
+      lm.put("kodeCabang", l.kodeCabang());
       if (l.pembukaanRekening()) {
         lm.put("pembukaanRekening", true);
         lm.put("nomorRekening", l.nomorRekening());
@@ -1154,6 +1181,7 @@ public class TransaksiLedgerLokalService {
       Long coaId,
       BigDecimal nominal,
       String keterangan,
+      String kodeCabang,
       String nomorRekening,
       BigDecimal bungaPa,
       boolean penutupanRekening,

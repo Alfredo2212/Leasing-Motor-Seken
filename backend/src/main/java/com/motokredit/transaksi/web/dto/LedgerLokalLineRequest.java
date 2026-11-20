@@ -35,4 +35,5 @@ public record LedgerLokalLineRequest(
     Boolean penutupanRekening,
     Integer jangkaWaktuBulan,
     LocalDate tanggalBuka,
-    Long rincianAbaId) {}
+    Long rincianAbaId,
+    @Size(max = 3, message = "Kode cabang maksimal 3 karakter") String kodeCabang) {}

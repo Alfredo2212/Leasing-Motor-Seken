@@ -394,6 +394,7 @@ export async function createPendapatan(payload: {
   nomorRekeningKredit?: string | null
   coaBankLeafId?: number | null
   coaPenempatanId: number
+  kodeCabang?: string | null
   nominal: number
   keterangan: string
   assigneeUserId?: number
@@ -489,6 +490,7 @@ export async function createBiaya(payload: {
   nomorRekeningKredit?: string | null
   coaBankLeafId?: number | null
   coaSumberId: number
+  kodeCabang?: string | null
   nominal: number
   keterangan: string
   assigneeUserId?: number
@@ -687,6 +689,8 @@ export type LedgerLokalLinePayload = {
   coaId: number
   nominal: number
   keterangan: string
+  /** Tag cabang baris; default home teller bila kosong. */
+  kodeCabang?: string | null
   nomorRekening?: string | null
   bungaPa?: number | null
   penutupanRekening?: boolean | null

@@ -8,9 +8,9 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
-import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -58,6 +58,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Penarikan TUNAI/NON_TUNAI → potong saldo titipan; overlimit → OTOR_TRANSAKSI + limitJenis=PENARIKAN.
  * Model: request-only sampai Setuju (tidak ada draft withdrawal). Tanggal = tanggal sistem.
+ * PHASE 13.2 — kebalikan Setoran (tag + RAK) via {@link CabangTrxJurnalService}.
  */
 @Service
 public class TransaksiPenarikanService {
@@ -75,7 +76,7 @@ public class TransaksiPenarikanService {
   private final PasswordAuthGuard passwordAuthGuard;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
-  private final JurnalService jurnalService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
@@ -94,7 +95,7 @@ public class TransaksiPenarikanService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService,
+      CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
       OtorisasiAuthorizedByResolver authorizedByResolver) {
@@ -111,7 +112,7 @@ public class TransaksiPenarikanService {
     this.passwordAuthGuard = passwordAuthGuard;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
-    this.jurnalService = jurnalService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.authorizedByResolver = authorizedByResolver;
@@ -175,6 +176,10 @@ public class TransaksiPenarikanService {
 
     BigDecimal nominal = normalizeNominal(request.nominal());
     LoanContract loan = requireActiveByNorek(request.nomorRekeningKredit());
+    // PHASE 13.2 — gate cabang home × norek sebelum mapping/otor
+    cabangTrxJurnalService.assertCabangSiapUntukTag(
+        cabangTrxJurnalService.resolveHomePoster(teller),
+        cabangTrxJurnalService.resolveKodeCabangNorek(loan));
     requireSaldoCukup(loan.getId(), nominal);
     if (TransaksiWithdrawal.METODE_TUNAI.equals(metode)) {
       masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
@@ -327,16 +332,26 @@ public class TransaksiPenarikanService {
     long[] pair =
         masterTransaksiService.resolvePenarikanPostingPair(pengajuId, metode, coaBankLeafId);
     String txnCode = txnCodeOfPenarikan(metode);
+    UserAccount pengaju =
+        userAccountRepository
+            .findById(pengajuId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.CONFLICT, "Pengaju penarikan tidak ditemukan."));
+    String home = cabangTrxJurnalService.resolveHomePoster(pengaju);
+    String norekCabang = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+    // pair penarikan: [titipan, kas/bank]
     return new ArrayList<>(
-        jurnalPreviewHelper.fromPair(
-            pair[0],
-            pair[1],
-            normalizeNominal(nominal),
-            keteranganSistem(txnCode, loan),
-            keterangan.trim(),
+        jurnalPreviewHelper.fromMulti(
+            cabangTrxJurnalService.buildPenarikanLines(
+                home,
+                norekCabang,
+                pair[1],
+                pair[0],
+                normalizeNominal(nominal),
+                keteranganSistem(txnCode, loan),
+                keterangan.trim()),
             JournalEventTypes.TRANSAKSI_WITHDRAWAL,
-            "PENARIKAN",
-            false));
+            "PENARIKAN"));
   }
 
   /** Limit kosong/NULL ATAU nominal > limit → wajib otor. */
@@ -386,21 +401,31 @@ public class TransaksiPenarikanService {
             txnCode, saved.getCreatedAt(), saved.getId(), withdrawalRepository::existsByKodeTransaksi));
     saved = withdrawalRepository.save(saved);
 
-    jurnalService.postPair(
+    UserAccount poster =
+        userAccountRepository
+            .findById(userTransaksiId)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.CONFLICT, "User transaksi penarikan tidak ditemukan."));
+    String home = cabangTrxJurnalService.resolveHomePoster(poster);
+    String norekCabang = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+    // coaDebitId=titipan, coaCreditId=kas/bank — service cabang pakai (kas, titipan)
+    cabangTrxJurnalService.postPenarikan(
         systemDate(),
         JournalEventTypes.TRANSAKSI_WITHDRAWAL,
         keteranganSistem(txnCode, loan),
         keterangan,
-        coaDebitId,
+        home,
+        norekCabang,
         coaCreditId,
+        coaDebitId,
         nominal,
         JournalEventTypes.SRC_TRANSAKSI_WITHDRAWAL,
         saved.getId(),
         loan.getId(),
-        null,
         userTransaksiId,
-        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-        false);
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
     return toResponse(saved, balance.getSaldoTitipan());
   }
@@ -598,17 +623,7 @@ public class TransaksiPenarikanService {
                         HttpStatus.NOT_FOUND,
                         "Nomor rekening kredit tidak ditemukan atau belum aktif."));
 
-    if (LoanContractStatus.PAID_OFF.equals(loan.getStatus())) {
-      throw new ApiException(HttpStatus.CONFLICT, "Kredit sudah lunas");
-    }
-    if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
-    }
-    if (loan.getNomorRekeningKredit() == null || loan.getNomorRekeningKredit().isBlank()) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
-    }
+    com.motokredit.loan.policy.LoanTitipanPolicy.assertTitipanKeluarDiizinkan(loan);
     return loan;
   }
 

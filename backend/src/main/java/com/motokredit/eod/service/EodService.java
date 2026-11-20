@@ -26,7 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (2) AMORTISASI biaya kredit + Inventaris/BDD +
+ * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (1b) CLOSEOUT lunas alami + (2) AMORTISASI biaya
+ * kredit + Inventaris/BDD +
  * (3)(4) TUNGGAK/DENDA/KOL + (5) PPKA + (6) SNAPSHOT → cek neraca → D+1.
  *
  * <p>Cascade libur: setelah EOD sukses, jika tanggal sistem berikutnya libur → SOD + EOD otomatis
@@ -47,6 +48,7 @@ public class EodService {
   private final SystemDateService systemDateService;
   private final EodRunRepository eodRunRepository;
   private final AutoDebetService autoDebetService;
+  private final EodCloseoutService eodCloseoutService;
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final AmortisasiInventarisBddService amortisasiInventarisBddService;
   private final TunggakDendaKolService tunggakDendaKolService;
@@ -67,6 +69,7 @@ public class EodService {
       SystemDateService systemDateService,
       EodRunRepository eodRunRepository,
       AutoDebetService autoDebetService,
+      EodCloseoutService eodCloseoutService,
       AmortisasiBiayaService amortisasiBiayaService,
       AmortisasiInventarisBddService amortisasiInventarisBddService,
       TunggakDendaKolService tunggakDendaKolService,
@@ -84,6 +87,7 @@ public class EodService {
     this.systemDateService = systemDateService;
     this.eodRunRepository = eodRunRepository;
     this.autoDebetService = autoDebetService;
+    this.eodCloseoutService = eodCloseoutService;
     this.amortisasiBiayaService = amortisasiBiayaService;
     this.amortisasiInventarisBddService = amortisasiInventarisBddService;
     this.tunggakDendaKolService = tunggakDendaKolService;
@@ -106,6 +110,7 @@ public class EodService {
       SystemDateService systemDateService,
       EodRunRepository eodRunRepository,
       AutoDebetService autoDebetService,
+      EodCloseoutService eodCloseoutService,
       AmortisasiBiayaService amortisasiBiayaService,
       AmortisasiInventarisBddService amortisasiInventarisBddService,
       TunggakDendaKolService tunggakDendaKolService,
@@ -122,6 +127,7 @@ public class EodService {
         systemDateService,
         eodRunRepository,
         autoDebetService,
+        eodCloseoutService,
         amortisasiBiayaService,
         amortisasiInventarisBddService,
         tunggakDendaKolService,
@@ -311,6 +317,8 @@ public class EodService {
             try {
               // (1) AUTO DEBET — 4B.2
               AutoDebetService.Result autoDebetResult = autoDebetService.run(d);
+              // (1b) CLOSEOUT lunas alami — Cabang §13.11
+              EodCloseoutService.Result closeoutResult = eodCloseoutService.run(d);
               // (2a) AMORTISASI BIAYA — 4B.3 + jurnal Pair 2
               AmortisasiBiayaService.Result amorResult = amortisasiBiayaService.run(d);
               // (2b) AMORTISASI Inventaris/BDD Pair 2 — JT = D (akhir bulan)
@@ -339,6 +347,8 @@ public class EodService {
               run.setFinishedAt(Instant.now());
               run.setStepsSummary(
                   autoDebetResult.stepsToken()
+                      + ";"
+                      + closeoutResult.stepsToken()
                       + ";"
                       + amorResult.stepsToken()
                       + ";"

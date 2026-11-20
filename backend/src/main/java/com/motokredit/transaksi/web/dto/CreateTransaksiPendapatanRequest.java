@@ -14,6 +14,8 @@ public record CreateTransaksiPendapatanRequest(
     @Size(max = 32, message = "Nomor rekening maksimal 32 karakter") String nomorRekeningKredit,
     Long coaBankLeafId,
     @NotNull(message = "COA penempatan dana wajib dipilih") Long coaPenempatanId,
+    /** Tag cabang sisi pendapatan (dropdown). Kosong → default home poster (PHASE 13.4). */
+    @Size(max = 3, message = "Kode cabang maksimal 3 karakter") String kodeCabang,
     @NotNull(message = "Nominal wajib diisi")
         @DecimalMin(value = "0.01", message = "Nominal harus lebih dari 0")
         BigDecimal nominal,

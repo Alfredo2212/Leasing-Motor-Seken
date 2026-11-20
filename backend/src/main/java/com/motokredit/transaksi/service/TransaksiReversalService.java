@@ -5,7 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
+import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.domain.JournalLine;
+import com.motokredit.accounting.repo.JournalEntryRepository;
+import com.motokredit.accounting.repo.JournalLineRepository;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -60,6 +65,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import com.motokredit.auth.password.PasswordAuthGuard;
@@ -72,6 +78,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class TransaksiReversalService {
+
+  private static final String MSG_PELUNASAN_NO_REVERSE =
+      "Pelunasan dipercepat tidak dapat di-reversal.";
 
   private static final Set<String> BLOCKING_REV_STATUS =
       Set.of(TransaksiReversal.STATUS_MENUNGGU_OTOR, TransaksiReversal.STATUS_POSTED);
@@ -96,7 +105,9 @@ public class TransaksiReversalService {
   private final PasswordAuthGuard passwordAuthGuard;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
-  private final JurnalService jurnalService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
+  private final JournalEntryRepository journalEntryRepository;
+  private final JournalLineRepository journalLineRepository;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
 
@@ -121,7 +132,9 @@ public class TransaksiReversalService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService,
+      CabangTrxJurnalService cabangTrxJurnalService,
+      JournalEntryRepository journalEntryRepository,
+      JournalLineRepository journalLineRepository,
       JurnalPreviewHelper jurnalPreviewHelper,
       OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.depositRepository = depositRepository;
@@ -144,7 +157,9 @@ public class TransaksiReversalService {
     this.passwordAuthGuard = passwordAuthGuard;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
-    this.jurnalService = jurnalService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
+    this.journalEntryRepository = journalEntryRepository;
+    this.journalLineRepository = journalLineRepository;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.authorizedByResolver = authorizedByResolver;
   }
@@ -293,36 +308,12 @@ public class TransaksiReversalService {
             + " ("
             + src.kodeTransaksi()
             + ")";
-    boolean ledgerMulti = TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable());
-    if (ledgerMulti) {
-      if (src.lines() == null || src.lines().isEmpty()) {
-        throw new ApiException(
-            HttpStatus.CONFLICT, "Baris Ledger Lokal sumber kosong; tidak bisa mirror jurnal.");
-      }
-      List<JurnalService.MultiLineSpec> reverseLines = new ArrayList<>();
-      for (SourceLine line : src.lines()) {
-        reverseLines.add(
-            new JurnalService.MultiLineSpec(
-                line.coaId(), flipSide(line.side()), line.nominal(), ketSistem, alasan));
-      }
-      return new ArrayList<>(
-          jurnalPreviewHelper.fromMulti(
-              reverseLines, JournalEventTypes.TRANSAKSI_REVERSAL, "REVERSAL"));
-    }
-    Long mirrorDebit = src.coaCreditId();
-    Long mirrorCredit = src.coaDebitId();
-    boolean sameCoa =
-        mirrorDebit != null && mirrorCredit != null && mirrorDebit.equals(mirrorCredit);
+    List<JurnalService.MultiLineSpec> original = loadOriginalJournalLines(src);
+    List<JurnalService.MultiLineSpec> mirror =
+        cabangTrxJurnalService.buildReversalMirrorLines(original, ketSistem, alasan);
     return new ArrayList<>(
-        jurnalPreviewHelper.fromPair(
-            mirrorDebit,
-            mirrorCredit,
-            src.nominal(),
-            ketSistem,
-            alasan,
-            JournalEventTypes.TRANSAKSI_REVERSAL,
-            "REVERSAL",
-            sameCoa));
+        jurnalPreviewHelper.fromMulti(
+            mirror, JournalEventTypes.TRANSAKSI_REVERSAL, "REVERSAL"));
   }
 
   @Transactional
@@ -372,11 +363,6 @@ public class TransaksiReversalService {
     boolean ledgerMulti = TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable());
     Long mirrorDebit = ledgerMulti ? null : src.coaCreditId();
     Long mirrorCredit = ledgerMulti ? null : src.coaDebitId();
-    boolean sameCoa =
-        !ledgerMulti
-            && mirrorDebit != null
-            && mirrorCredit != null
-            && mirrorDebit.equals(mirrorCredit);
 
     TransaksiReversal rev;
     if (existingPending != null) {
@@ -427,49 +413,50 @@ public class TransaksiReversalService {
             + " ("
             + src.kodeTransaksi()
             + ")";
-    if (ledgerMulti) {
-      if (src.lines() == null || src.lines().isEmpty()) {
-        throw new ApiException(
-            HttpStatus.CONFLICT, "Baris Ledger Lokal sumber kosong; tidak bisa mirror jurnal.");
-      }
-      List<JurnalService.MultiLineSpec> reverseLines = new ArrayList<>();
-      for (SourceLine line : src.lines()) {
-        reverseLines.add(
-            new JurnalService.MultiLineSpec(
-                line.coaId(), flipSide(line.side()), line.nominal(), ketSistem, alasan));
-      }
-      jurnalService.postMulti(
-          systemDate(),
-          JournalEventTypes.TRANSAKSI_REVERSAL,
-          ketSistem,
-          alasan,
-          reverseLines,
-          JournalEventTypes.SRC_TRANSAKSI_REVERSAL,
-          saved.getId(),
-          src.loanContractId(),
-          null,
-          pengajuId,
-          authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-          false);
-    } else {
-      jurnalService.postPair(
-          systemDate(),
-          JournalEventTypes.TRANSAKSI_REVERSAL,
-          ketSistem,
-          alasan,
-          mirrorDebit,
-          mirrorCredit,
-          src.nominal(),
-          JournalEventTypes.SRC_TRANSAKSI_REVERSAL,
-          saved.getId(),
-          src.loanContractId(),
-          null,
-          pengajuId,
-          authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-          sameCoa);
-    }
+    List<JurnalService.MultiLineSpec> original = loadOriginalJournalLines(src);
+    cabangTrxJurnalService.postReversalMirror(
+        systemDate(),
+        JournalEventTypes.TRANSAKSI_REVERSAL,
+        ketSistem,
+        alasan,
+        original,
+        JournalEventTypes.SRC_TRANSAKSI_REVERSAL,
+        saved.getId(),
+        src.loanContractId(),
+        pengajuId,
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
     return toResponse(saved);
+  }
+
+  /** Baris jurnal posted transaksi sumber (termasuk RAK & tag cabang). */
+  private List<JurnalService.MultiLineSpec> loadOriginalJournalLines(SourceCtx src) {
+    JournalEntry entry =
+        journalEntryRepository
+            .findFirstBySourceTypeAndSourceIdOrderByIdAsc(src.sourceTable(), src.sourceId())
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.CONFLICT,
+                        "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal."));
+    List<JournalLine> lines =
+        journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId());
+    if (lines.isEmpty()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Baris jurnal sumber kosong; tidak bisa mirror reversal.");
+    }
+    List<JurnalService.MultiLineSpec> specs = new ArrayList<>(lines.size());
+    for (JournalLine line : lines) {
+      specs.add(
+          new JurnalService.MultiLineSpec(
+              line.getCoaId(),
+              line.getSide(),
+              line.getNominal(),
+              line.getKeteranganSistem(),
+              line.getKeteranganUser(),
+              line.getKodeCabang()));
+    }
+    return specs;
   }
 
   private static String flipSide(String side) {
@@ -639,6 +626,11 @@ public class TransaksiReversalService {
     var parsed = TransaksiTxnKodeHelper.parse(kodeRaw);
     String kode = parsed.full();
 
+    if (kode != null
+        && kode.trim().toUpperCase(Locale.ROOT).startsWith("PELUNASAN")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_PELUNASAN_NO_REVERSE);
+    }
+
     if (TransaksiTxnCodes.REVERSAL.equals(parsed.xx())) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Transaksi Reversal (kode 14) tidak dapat di-reversal lagi.");
@@ -676,9 +668,13 @@ public class TransaksiReversalService {
       } else if (!linesBalanced(found.lines())) {
         reason =
             "Baris Ledger Lokal sumber tidak seimbang (Σ Debet ≠ Σ Kredit); tidak bisa mirror jurnal.";
+      } else if (!hasSourceJournal(found)) {
+        reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
       }
     } else if (found.coaDebitId() == null || found.coaCreditId() == null) {
       reason = "Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.";
+    } else if (!hasSourceJournal(found)) {
+      reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
     }
 
     if (reason != null) {
@@ -689,6 +685,12 @@ public class TransaksiReversalService {
       return found.withIneligible(reason);
     }
     return found.withEligible();
+  }
+
+  private boolean hasSourceJournal(SourceCtx found) {
+    return journalEntryRepository
+        .findFirstBySourceTypeAndSourceIdOrderByIdAsc(found.sourceTable(), found.sourceId())
+        .isPresent();
   }
 
   private SourceCtx findByKode(String kode) {

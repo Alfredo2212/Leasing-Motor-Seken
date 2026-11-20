@@ -9,6 +9,7 @@ import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -58,6 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Transaksi BDD — create/otorisasi + Pair 1 jurnal (tanpa nomor). Pair 2 via EOD (phase berikutnya).
+ *
+ * <p>PHASE 13.12 — tag {@code kode_cabang} = home pengaju via {@link CabangTrxJurnalService}.
  */
 @Service
 public class TransaksiBddService {
@@ -79,6 +82,7 @@ public class TransaksiBddService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   public TransaksiBddService(
       AmorFlatTransaksiSupport amorSupport,
@@ -95,7 +99,8 @@ public class TransaksiBddService {
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       MasterTransaksiService masterTransaksiService,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.amorSupport = amorSupport;
     this.bddRepository = bddRepository;
     this.amorLineRepository = amorLineRepository;
@@ -111,6 +116,7 @@ public class TransaksiBddService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.masterTransaksiService = masterTransaksiService;
     this.authorizedByResolver = authorizedByResolver;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   @Transactional(readOnly = true)
@@ -294,6 +300,7 @@ public class TransaksiBddService {
       amorLineRepository.save(amor);
     }
 
+    String homeCabang = resolveHomeCabangByUserId(userTransaksiId);
     JournalEntry entry =
         jurnalService.postPair(
             tanggalSet,
@@ -309,7 +316,8 @@ public class TransaksiBddService {
             null,
             userTransaksiId,
             authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-            false);
+            false,
+            homeCabang);
     if (entry == null || entry.getId() == null) {
       throw new ApiException(HttpStatus.CONFLICT, "Gagal posting jurnal Pair 1 BDD.");
     }
@@ -325,6 +333,20 @@ public class TransaksiBddService {
         userId, plan.coaPair1DebetId(), plan.nominal(), BigDecimal.ZERO);
     masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
         userId, plan.coaPair1KreditId(), BigDecimal.ZERO, plan.nominal());
+  }
+
+  private String resolveHomeCabang(UserAccount poster) {
+    String home = cabangTrxJurnalService.resolveHomePoster(poster);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(home);
+    return home;
+  }
+
+  private String resolveHomeCabangByUserId(Long userTransaksiId) {
+    UserAccount poster =
+        userTransaksiId == null
+            ? null
+            : userAccountRepository.findById(userTransaksiId).orElse(null);
+    return resolveHomeCabang(poster);
   }
 
   private OtorisasiRequest createRequest(

@@ -47,6 +47,7 @@ class EodServiceAutoBackupHookTest {
   @Mock SystemDateService systemDateService;
   @Mock EodRunRepository eodRunRepository;
   @Mock AutoDebetService autoDebetService;
+  @Mock EodCloseoutService eodCloseoutService;
   @Mock AmortisasiBiayaService amortisasiBiayaService;
   @Mock AmortisasiInventarisBddService amortisasiInventarisBddService;
   @Mock TunggakDendaKolService tunggakDendaKolService;
@@ -73,6 +74,7 @@ class EodServiceAutoBackupHookTest {
             systemDateService,
             eodRunRepository,
             autoDebetService,
+            eodCloseoutService,
             amortisasiBiayaService,
             amortisasiInventarisBddService,
             tunggakDendaKolService,

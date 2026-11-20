@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   App,
@@ -32,6 +32,7 @@ import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip
 import { wouldGoNegative } from '../utils/coaSaldoNature'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { formatRp } from '../utils/formatMoney'
+import { listMasterCabang, type MasterCabang } from '../api/masterCabang'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -39,6 +40,7 @@ type FormValues = {
   nomorRekeningKredit?: string
   coaBankLeafId?: number | null
   coaPenempatanId?: number
+  kodeCabang?: string
   nominal: number
   keterangan: string
 }
@@ -105,6 +107,25 @@ export function TransaksiPendapatanPage() {
   const [namaGiro, setNamaGiro] = useState<string | null>(null)
   const [kodeGiro, setKodeGiro] = useState<string | null>(null)
   const [loadingGiro, setLoadingGiro] = useState(false)
+  const [cabangList, setCabangList] = useState<MasterCabang[]>([])
+
+  const defaultKodeCabang = (user?.homeBranch?.trim() || '001') as string
+  const cabangPendapatanOptions = useMemo(() => {
+    const aktif = cabangList.filter((c) => c.aktif)
+    const current = form.getFieldValue('kodeCabang') as string | undefined
+    const opts = aktif.map((c) => ({
+      value: c.kodeCabang,
+      label: c.nama?.trim() ? `${c.kodeCabang} — ${c.nama}` : c.kodeCabang,
+    }))
+    if (current && !opts.some((o) => o.value === current)) {
+      const row = cabangList.find((c) => c.kodeCabang === current)
+      opts.unshift({
+        value: current,
+        label: `${current} — ${row?.nama?.trim() || '(nonaktif)'}`,
+      })
+    }
+    return opts
+  }, [cabangList, form])
 
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
   const norekWatch = Form.useWatch('nomorRekeningKredit', form)
@@ -200,6 +221,10 @@ export function TransaksiPendapatanPage() {
       }
     })()
     void reloadHistori(null)
+    void listMasterCabang()
+      .then(setCabangList)
+      .catch(() => undefined)
+    form.setFieldsValue({ kodeCabang: defaultKodeCabang })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
   }, [reloadHistori])
 
@@ -319,10 +344,12 @@ export function TransaksiPendapatanPage() {
     if (!values.coaPenempatanId) {
       throw new Error('COA penempatan dana wajib dipilih')
     }
+    const kodeCabang = values.kodeCabang?.trim() || defaultKodeCabang
     return {
       nomorRekeningKredit: ch === 'TITIPAN' ? lookup!.nomorRekeningKredit : null,
       coaBankLeafId: ch === 'NON_TUNAI' ? values.coaBankLeafId : null,
       coaPenempatanId: values.coaPenempatanId,
+      kodeCabang,
       nominal: values.nominal,
       keterangan: values.keterangan.trim(),
     }
@@ -572,6 +599,22 @@ export function TransaksiPendapatanPage() {
         />
 
         <Divider orientation="left">Penempatan dana</Divider>
+
+        <Form.Item
+          name="kodeCabang"
+          label="Cabang pendapatan"
+          rules={[{ required: true, message: 'Cabang pendapatan wajib dipilih' }]}
+          extra="Tag cabang sisi kredit (COA pendapatan). Default = cabang home Anda."
+          initialValue={defaultKodeCabang}
+        >
+          <LongLabelSelect
+            showSearch
+            optionFilterProp="label"
+            options={cabangPendapatanOptions}
+            placeholder={cabangPendapatanOptions.length === 0 ? 'Memuat cabang…' : 'Pilih cabang'}
+            disabled={cabangPendapatanOptions.length === 0}
+          />
+        </Form.Item>
 
         <Form.Item
           name="coaPenempatanId"

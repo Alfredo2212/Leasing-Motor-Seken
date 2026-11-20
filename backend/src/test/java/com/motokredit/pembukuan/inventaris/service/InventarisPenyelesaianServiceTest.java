@@ -112,7 +112,25 @@ class InventarisPenyelesaianServiceTest {
             null,
             new StubMasterTransaksi(),
             null,
-            null);
+            null,
+            new StubCabangTrxJurnal());
+  }
+
+  private static final class StubCabangTrxJurnal
+      extends com.motokredit.accounting.service.CabangTrxJurnalService {
+    StubCabangTrxJurnal() {
+      super(null, null, null);
+    }
+
+    @Override
+    public String resolveHomePoster(com.motokredit.auth.domain.UserAccount poster) {
+      return "001";
+    }
+
+    @Override
+    public void assertCabangSiapUntukTag(String... kodeCabang) {
+      // no-op for unit test
+    }
   }
 
   @Test

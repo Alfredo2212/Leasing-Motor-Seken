@@ -258,6 +258,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     // 3.3.1 / PHASE 11.1 — nomor + rekening (+ {KODE_CABANG} home pengaju) + jadwal + ACTIVE
     // PHASE 12.2 — persist loan_contracts.kode_cabang (matriks tag §13.8 siap).
     String kodeCabangKontrak = resolveCabangKontrak(otorisasiRequestId);
+    masterCabangService.assertAktifUntukJurnal(kodeCabangKontrak);
     String nomorKontrak = penomoranService.generateNomorKontrak(kodeCabangKontrak);
     String nomorRekening = penomoranService.generateNomorRekening(kodeCabangKontrak);
     loan.setNomorKontrak(nomorKontrak);
@@ -294,15 +295,31 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId);
 
     writeLoanDisbursedStub(
-        loan, product, otorisasiRequestId, createdByUserId, authorizedByUserId);
+        loan,
+        product,
+        otorisasiRequestId,
+        createdByUserId,
+        authorizedByUserId,
+        kodeCabangKontrak);
 
     BigDecimal targetPpka = hitungPpkaAwal(loan.getPlafon());
     writePpkaAwalStub(
-        loan, otorisasiRequestId, targetPpka, createdByUserId, authorizedByUserId);
+        loan,
+        otorisasiRequestId,
+        targetPpka,
+        createdByUserId,
+        authorizedByUserId,
+        kodeCabangKontrak);
     loan.setSaldoPpkaTercatat(targetPpka);
 
     writePair1StubJournals(
-        loan, otorisasiRequestId, balance, titipanCoaId, createdByUserId, authorizedByUserId);
+        loan,
+        otorisasiRequestId,
+        balance,
+        titipanCoaId,
+        createdByUserId,
+        authorizedByUserId,
+        kodeCabangKontrak);
 
     // 4B.3 — seed amortisasi state (semua biaya stub; filter mode COA = Module 6)
     List<LoanContractBiaya> biayaList =
@@ -430,7 +447,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       Product product,
       Long otorisasiRequestId,
       Long createdByUserId,
-      Long authorizedByUserId) {
+      Long authorizedByUserId,
+      String kodeCabangKontrak) {
     BigDecimal plafon = loan.getPlafon();
     Long coaDebetId = product.getPokokCoaDebitId();
     Long coaKreditId = product.getPokokCoaCreditId();
@@ -466,7 +484,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         null,
         createdByUserId,
         authorizedByUserId,
-        false);
+        false,
+        kodeCabangKontrak);
   }
 
   /** Contoh: Pencairan dropping plafon kredit a/n BUDI SANTOSO (00001) */
@@ -490,7 +509,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       Long otorisasiRequestId,
       BigDecimal target,
       Long createdByUserId,
-      Long authorizedByUserId) {
+      Long authorizedByUserId,
+      String kodeCabangKontrak) {
     if (target.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
@@ -529,7 +549,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         null,
         createdByUserId,
         authorizedByUserId,
-        false);
+        false,
+        kodeCabangKontrak);
   }
 
   private void writePair1StubJournals(
@@ -538,7 +559,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       ContractBalance balance,
       Long titipanCoaId,
       Long createdByUserId,
-      Long authorizedByUserId) {
+      Long authorizedByUserId,
+      String kodeCabangKontrak) {
     List<LoanContractBiaya> biayaList =
         biayaRepository.findByLoanContractIdOrderByUrutanAscIdAsc(loan.getId());
     LocalDate tgl = systemDateService.current();
@@ -588,7 +610,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
             null,
             createdByUserId,
             authorizedByUserId,
-            false);
+            false,
+            kodeCabangKontrak);
         // Pair 1 Debet ke leaf titipan = potong nominatif rekening kredit
         if (titipanCoaId != null
             && Objects.equals(jenis.getPair1CoaDebitId(), titipanCoaId)) {
@@ -611,10 +634,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         .orElse(null);
   }
 
-  /**
-   * Cabang kontrak = home pengaju Dropping (Cabang §5 / §13.8). Dipakai penomoran; kolom DB menyusul
-   * PHASE 13.8.
-   */
+  /** Cabang kontrak = home pengaju Dropping (Cabang §5 / §13.8). Tag semua jurnal aktivasi. */
   private String resolveCabangKontrak(Long otorisasiRequestId) {
     Long pengajuId = resolveDroppingCreatedByUserId(otorisasiRequestId);
     if (pengajuId == null) {

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
@@ -74,6 +75,7 @@ import org.springframework.transaction.annotation.Transactional;
  * potong titipan + {@code saldo_berjalan=0} + PAID_OFF + muntahkan PPKA (saldo=0).
  * Section 4B.3 — akui sisa amortisasi biaya sekaligus.
  * Phase 6.3.1 — jurnal AUTO 4 komponen + PPKA muntah + Pair 2 penutup.
+ * PHASE 13.9 — semua jurnal tag {@code loan_contracts.kode_cabang}; channel TITIPAN; tanpa RAK.
  *
  * <p>Nominatif jadwal berjalan: saat Setuju, tulis satu {@link AutoDebetAllocation} per angsuran
  * belum PAID ({@code sumber=PELUNASAN_DIPERCEPAT}, {@code eod_run_id=null}) sebelum sisa di-nolkan.
@@ -104,6 +106,7 @@ public class TransaksiPelunasanService {
   private final SystemDateService systemDateService;
   private final AmortisasiBiayaService amortisasiBiayaService;
   private final JurnalService jurnalService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final KolektibilitasPpkaCoaRepository ppkaCoaRepository;
@@ -130,6 +133,7 @@ public class TransaksiPelunasanService {
       SystemDateService systemDateService,
       AmortisasiBiayaService amortisasiBiayaService,
       JurnalService jurnalService,
+      CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
       KolektibilitasPpkaCoaRepository ppkaCoaRepository,
@@ -154,6 +158,7 @@ public class TransaksiPelunasanService {
     this.systemDateService = systemDateService;
     this.amortisasiBiayaService = amortisasiBiayaService;
     this.jurnalService = jurnalService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.ppkaCoaRepository = ppkaCoaRepository;
@@ -518,6 +523,9 @@ public class TransaksiPelunasanService {
     Long authorizedByUserId =
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId);
     // Muntahkan PPKA: target=0 → jurnal pemulihan jika saldo > 0, lalu saldo=0
+    String kodeCabangKontrak = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(kodeCabangKontrak);
+
     BigDecimal ppkaSebelum =
         loan.getSaldoPpkaTercatat() == null ? BigDecimal.ZERO : loan.getSaldoPpkaTercatat();
     if (ppkaSebelum.compareTo(BigDecimal.ZERO) > 0) {
@@ -542,7 +550,8 @@ public class TransaksiPelunasanService {
           null,
           createdByUserId,
           authorizedByUserId,
-          false);
+          false,
+          kodeCabangKontrak);
     }
     loan.setSaldoPpkaTercatat(BigDecimal.ZERO);
     // 4B.3 + 6.3.1: akui sisa amortisasi sekaligus + jurnal Pair 2
@@ -584,7 +593,8 @@ public class TransaksiPelunasanService {
         saved.getId(),
         loan,
         createdByUserId,
-        authorizedByUserId);
+        authorizedByUserId,
+        kodeCabangKontrak);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_BUNGA,
@@ -594,7 +604,8 @@ public class TransaksiPelunasanService {
         saved.getId(),
         loan,
         createdByUserId,
-        authorizedByUserId);
+        authorizedByUserId,
+        kodeCabangKontrak);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_PENALTY,
@@ -604,7 +615,8 @@ public class TransaksiPelunasanService {
         saved.getId(),
         loan,
         createdByUserId,
-        authorizedByUserId);
+        authorizedByUserId,
+        kodeCabangKontrak);
     postKomponenPelunasan(
         tgl,
         JournalEventTypes.EARLY_PAYOFF_DENDA,
@@ -614,7 +626,8 @@ public class TransaksiPelunasanService {
         saved.getId(),
         loan,
         createdByUserId,
-        authorizedByUserId);
+        authorizedByUserId,
+        kodeCabangKontrak);
 
     return toResponse(saved, balance.getSaldoTitipan());
   }
@@ -628,7 +641,8 @@ public class TransaksiPelunasanService {
       Long sourceId,
       LoanContract loan,
       Long createdByUserId,
-      Long authorizedByUserId) {
+      Long authorizedByUserId,
+      String kodeCabangKontrak) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
@@ -646,7 +660,8 @@ public class TransaksiPelunasanService {
         null,
         createdByUserId,
         authorizedByUserId,
-        false);
+        false,
+        kodeCabangKontrak);
   }
 
   /**

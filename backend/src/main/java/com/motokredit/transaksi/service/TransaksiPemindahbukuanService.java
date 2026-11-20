@@ -8,9 +8,9 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
-import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -53,7 +53,11 @@ import com.motokredit.auth.password.PasswordAuthGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Pemindahbukuan saldo titipan antar rekening ACTIVE. Gate: Titipan Nasabah global. */
+/**
+ * Pemindahbukuan saldo titipan antar rekening ACTIVE. Gate: Titipan Nasabah global.
+ * PHASE 13.3 — tag sumber×tujuan saja (home teller tidak menambah tag) via {@link
+ * CabangTrxJurnalService}.
+ */
 @Service
 public class TransaksiPemindahbukuanService {
 
@@ -70,7 +74,7 @@ public class TransaksiPemindahbukuanService {
   private final PasswordAuthGuard passwordAuthGuard;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
-  private final JurnalService jurnalService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
@@ -89,7 +93,7 @@ public class TransaksiPemindahbukuanService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService,
+      CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
       OtorisasiAuthorizedByResolver authorizedByResolver) {
@@ -106,7 +110,7 @@ public class TransaksiPemindahbukuanService {
     this.passwordAuthGuard = passwordAuthGuard;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
-    this.jurnalService = jurnalService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.authorizedByResolver = authorizedByResolver;
@@ -114,7 +118,7 @@ public class TransaksiPemindahbukuanService {
 
   @Transactional(readOnly = true)
   public TransaksiRekeningLookupResponse lookupByNorek(String norek) {
-    LoanContract loan = requireActiveByNorek(norek);
+    LoanContract loan = requireByNorekForTitipanKeluar(norek);
     ContractBalance balance = requireBalance(loan.getId());
     Debitur d = debiturRepository.findById(loan.getDebtorId()).orElse(null);
     return new TransaksiRekeningLookupResponse(
@@ -151,12 +155,16 @@ public class TransaksiPemindahbukuanService {
     }
 
     BigDecimal nominal = normalizeNominal(request.nominal());
-    LoanContract sumber = requireActiveByNorek(request.nomorRekeningSumber());
-    LoanContract tujuan = requireActiveByNorek(request.nomorRekeningTujuan());
+    LoanContract sumber = requireByNorekForTitipanKeluar(request.nomorRekeningSumber());
+    LoanContract tujuan = requireByNorekForTitipanMasuk(request.nomorRekeningTujuan());
     if (sumber.getId().equals(tujuan.getId())) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Rekening sumber dan tujuan harus berbeda.");
     }
+    // PHASE 13.3 — gate cabang sumber × tujuan (home teller tidak menambah tag)
+    cabangTrxJurnalService.assertCabangSiapUntukTag(
+        cabangTrxJurnalService.resolveKodeCabangNorek(sumber),
+        cabangTrxJurnalService.resolveKodeCabangNorek(tujuan));
 
     Long coaTitipanId = masterTransaksiService.requireTitipanNasabahCoaId();
     requireSaldoCukup(sumber.getId(), nominal);
@@ -231,8 +239,8 @@ public class TransaksiPemindahbukuanService {
     }
 
     Long pengajuId = req.getUserPengajuId();
-    LoanContract sumber = requireActiveByNorek(norekSumber);
-    LoanContract tujuan = requireActiveByNorek(norekTujuan);
+    LoanContract sumber = requireByNorekForTitipanKeluar(norekSumber);
+    LoanContract tujuan = requireByNorekForTitipanMasuk(norekTujuan);
     if (sumber.getId().equals(tujuan.getId())) {
       throw new ApiException(
           HttpStatus.CONFLICT, "Snapshot pemindahbukuan: rekening sumber dan tujuan sama.");
@@ -261,23 +269,26 @@ public class TransaksiPemindahbukuanService {
       throw new ApiException(
           HttpStatus.CONFLICT, "Snapshot pemindahbukuan tidak punya keterangan.");
     }
-    LoanContract sumber = requireActiveByNorek(norekSumber);
-    LoanContract tujuan = requireActiveByNorek(norekTujuan);
+    LoanContract sumber = requireByNorekForTitipanKeluar(norekSumber);
+    LoanContract tujuan = requireByNorekForTitipanMasuk(norekTujuan);
     if (sumber.getId().equals(tujuan.getId())) {
       throw new ApiException(
           HttpStatus.CONFLICT, "Snapshot pemindahbukuan: rekening sumber dan tujuan sama.");
     }
     Long coaTitipanId = masterTransaksiService.requireTitipanNasabahCoaId();
+    String sumberCabang = cabangTrxJurnalService.resolveKodeCabangNorek(sumber);
+    String tujuanCabang = cabangTrxJurnalService.resolveKodeCabangNorek(tujuan);
     return new ArrayList<>(
-        jurnalPreviewHelper.fromPair(
-            coaTitipanId,
-            coaTitipanId,
-            normalizeNominal(nominal),
-            keteranganSistemPemindahbukuan(sumber, tujuan),
-            keterangan.trim(),
+        jurnalPreviewHelper.fromMulti(
+            cabangTrxJurnalService.buildPemindahbukuanLines(
+                sumberCabang,
+                tujuanCabang,
+                coaTitipanId,
+                normalizeNominal(nominal),
+                keteranganSistemPemindahbukuan(sumber, tujuan),
+                keterangan.trim()),
             JournalEventTypes.TRANSAKSI_TRANSFER,
-            "PEMINDAHBUKUAN",
-            true));
+            "PEMINDAHBUKUAN"));
   }
 
   @Transactional(readOnly = true)
@@ -330,21 +341,22 @@ public class TransaksiPemindahbukuanService {
             txnCode, saved.getCreatedAt(), saved.getId(), transferRepository::existsByKodeTransaksi));
     saved = transferRepository.save(saved);
 
-    jurnalService.postPair(
+    String sumberCabang = cabangTrxJurnalService.resolveKodeCabangNorek(sumber);
+    String tujuanCabang = cabangTrxJurnalService.resolveKodeCabangNorek(tujuan);
+    cabangTrxJurnalService.postPemindahbukuan(
         systemDate(),
         JournalEventTypes.TRANSAKSI_TRANSFER,
         keteranganSistemPemindahbukuan(sumber, tujuan),
         keterangan,
-        coaTitipanId,
+        sumberCabang,
+        tujuanCabang,
         coaTitipanId,
         nominal,
         JournalEventTypes.SRC_TRANSAKSI_TRANSFER,
         saved.getId(),
         sumber.getId(),
-        null,
         userTransaksiId,
-        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-        true);
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
     return toResponse(saved, balSumber.getSaldoTitipan(), balTujuan.getSaldoTitipan());
   }
@@ -517,24 +529,30 @@ public class TransaksiPemindahbukuanService {
     return j;
   }
 
-  private LoanContract requireActiveByNorek(String norekRaw) {
+  private LoanContract loadLoanByNorek(String norekRaw) {
     if (norekRaw == null || norekRaw.isBlank()) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
     }
     String norek = norekRaw.trim();
-    LoanContract loan =
-        loanContractRepository
-            .findByNomorRekeningKredit(norek)
-            .orElseThrow(
-                () ->
-                    new ApiException(
-                        HttpStatus.NOT_FOUND,
-                        "Nomor rekening kredit tidak ditemukan atau belum aktif."));
+    return loanContractRepository
+        .findByNomorRekeningKredit(norek)
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.NOT_FOUND,
+                    "Nomor rekening kredit tidak ditemukan atau belum aktif."));
+  }
 
-    if (LoanContractStatus.PAID_OFF.equals(loan.getStatus())) {
-      throw new ApiException(HttpStatus.CONFLICT, "Kredit sudah lunas");
-    }
+  private LoanContract requireByNorekForTitipanKeluar(String norekRaw) {
+    LoanContract loan = loadLoanByNorek(norekRaw);
+    com.motokredit.loan.policy.LoanTitipanPolicy.assertTitipanKeluarDiizinkan(loan);
+    return loan;
+  }
+
+  private LoanContract requireByNorekForTitipanMasuk(String norekRaw) {
+    LoanContract loan = loadLoanByNorek(norekRaw);
+    com.motokredit.loan.policy.LoanTitipanPolicy.assertUangMasukTitipanDiizinkan(loan);
     if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");

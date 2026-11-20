@@ -9,6 +9,7 @@ import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
@@ -70,6 +71,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Transaksi Inventaris — create/otorisasi + Pair 1 jurnal + nomor INV; Pair 2 via EOD; penyelesaian
  * langsung (tanpa otor) → SELESAI.
+ *
+ * <p>PHASE 13.12 — tag {@code kode_cabang} = home pengaju via {@link CabangTrxJurnalService}.
  */
 @Service
 public class TransaksiInventarisService {
@@ -94,6 +97,7 @@ public class TransaksiInventarisService {
   private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
   private final ChartOfAccountRepository coaRepository;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   @PersistenceContext private EntityManager entityManager;
 
@@ -113,7 +117,8 @@ public class TransaksiInventarisService {
       JurnalPreviewHelper jurnalPreviewHelper,
       MasterTransaksiService masterTransaksiService,
       OtorisasiAuthorizedByResolver authorizedByResolver,
-      ChartOfAccountRepository coaRepository) {
+      ChartOfAccountRepository coaRepository,
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.amorSupport = amorSupport;
     this.inventarisRepository = inventarisRepository;
     this.amorLineRepository = amorLineRepository;
@@ -130,6 +135,7 @@ public class TransaksiInventarisService {
     this.masterTransaksiService = masterTransaksiService;
     this.authorizedByResolver = authorizedByResolver;
     this.coaRepository = coaRepository;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   @Transactional(readOnly = true)
@@ -433,6 +439,7 @@ public class TransaksiInventarisService {
     Long pair2Cr = header.getCoaPair2KreditId();
     Long pair1Dr = header.getCoaPair1DebetId();
     Long userId = teller.getId();
+    String homeCabang = resolveHomeCabang(teller);
 
     Long settlePair2JournalId = null;
     if (pair2Amount.compareTo(BigDecimal.ZERO) > 0) {
@@ -452,7 +459,8 @@ public class TransaksiInventarisService {
               null,
               userId,
               null,
-              false);
+              false,
+              homeCabang);
       if (pair2Entry == null || pair2Entry.getId() == null) {
         throw new ApiException(
             HttpStatus.CONFLICT,
@@ -478,7 +486,8 @@ public class TransaksiInventarisService {
             null,
             userId,
             null,
-            false);
+            false,
+            homeCabang);
     if (specialEntry == null || specialEntry.getId() == null) {
       throw new ApiException(
           HttpStatus.CONFLICT,
@@ -554,6 +563,20 @@ public class TransaksiInventarisService {
         userId, coaDebetId, amount, BigDecimal.ZERO);
     masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
         userId, coaKreditId, BigDecimal.ZERO, amount);
+  }
+
+  private String resolveHomeCabang(UserAccount poster) {
+    String home = cabangTrxJurnalService.resolveHomePoster(poster);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(home);
+    return home;
+  }
+
+  private String resolveHomeCabangByUserId(Long userTransaksiId) {
+    UserAccount poster =
+        userTransaksiId == null
+            ? null
+            : userAccountRepository.findById(userTransaksiId).orElse(null);
+    return resolveHomeCabang(poster);
   }
 
   @Transactional
@@ -729,6 +752,7 @@ public class TransaksiInventarisService {
       amorLineRepository.save(amor);
     }
 
+    String homeCabang = resolveHomeCabangByUserId(userTransaksiId);
     JournalEntry entry =
         jurnalService.postPair(
             tanggalSet,
@@ -744,7 +768,8 @@ public class TransaksiInventarisService {
             null,
             userTransaksiId,
             authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-            false);
+            false,
+            homeCabang);
     if (entry == null || entry.getId() == null) {
       throw new ApiException(HttpStatus.CONFLICT, "Gagal posting jurnal Pair 1 Inventaris.");
     }

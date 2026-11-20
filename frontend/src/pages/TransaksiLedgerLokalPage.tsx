@@ -37,6 +37,7 @@ import {
   type TransaksiLedgerLokal,
   type TransaksiLedgerLokalLine,
 } from '../api/transaksi'
+import { listMasterCabang, type MasterCabang } from '../api/masterCabang'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 import { wouldGoNegative } from '../utils/coaSaldoNature'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
@@ -46,6 +47,7 @@ const { Title, Paragraph, Text } = Typography
 
 type LineForm = {
   coaId?: number
+  kodeCabang?: string
   nominal?: number
   keterangan?: string
   nomorRekening?: string
@@ -71,9 +73,10 @@ type PendingPayload = {
   total: number
 }
 
-function emptyLine(): LineForm {
+function emptyLine(defaultKodeCabang: string): LineForm {
   return {
     coaId: undefined,
+    kodeCabang: defaultKodeCabang,
     nominal: undefined,
     keterangan: undefined,
     nomorRekening: undefined,
@@ -274,6 +277,7 @@ function toLinesPayload(
       coaId,
       nominal: money(r.nominal as number),
       keterangan: (r.keterangan as string).trim(),
+      kodeCabang: (r.kodeCabang as string | undefined)?.trim() || undefined,
     }
     if (isPenempatanDeposito(depositoHints[coaId], 'D')) {
       base.nomorRekening = (r.nomorRekening as string).trim()
@@ -296,6 +300,7 @@ function toLinesPayload(
       coaId,
       nominal,
       keterangan: (r.keterangan as string).trim(),
+      kodeCabang: (r.kodeCabang as string | undefined)?.trim() || undefined,
     }
     if (isPencairanDeposito(depositoHints[coaId], 'C')) {
       base.rincianAbaId = r.rincianAbaId as number
@@ -339,7 +344,16 @@ export function TransaksiLedgerLokalPage() {
   const [hasKasTeller, setHasKasTeller] = useState(true)
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
+  const [cabangList, setCabangList] = useState<MasterCabang[]>([])
   const limitLedger = user?.limits?.limitLedger ?? null
+  const defaultKodeCabang = (user?.homeBranch?.trim() || '001') as string
+  const cabangLineOptions = useMemo(() => {
+    const aktif = cabangList.filter((c) => c.aktif)
+    return aktif.map((c) => ({
+      value: c.kodeCabang,
+      label: c.nama?.trim() ? `${c.kodeCabang} — ${c.nama}` : c.kodeCabang,
+    }))
+  }, [cabangList])
 
   const watchedDebet = Form.useWatch('debet', form) as LineForm[] | undefined
   const watchedKredit = Form.useWatch('kredit', form) as LineForm[] | undefined
@@ -482,6 +496,12 @@ export function TransaksiLedgerLokalPage() {
   )
 
   useEffect(() => {
+    void listMasterCabang()
+      .then(setCabangList)
+      .catch(() => setCabangList([]))
+  }, [])
+
+  useEffect(() => {
     void (async () => {
       try {
         setLeaves(await listLedgerLokalCoaLeaves())
@@ -549,8 +569,8 @@ export function TransaksiLedgerLokalPage() {
 
   const resetForm = () => {
     form.setFieldsValue({
-      debet: [emptyLine()],
-      kredit: [emptyLine()],
+      debet: [emptyLine(defaultKodeCabang)],
+      kredit: [emptyLine(defaultKodeCabang)],
     })
   }
 
@@ -737,6 +757,19 @@ export function TransaksiLedgerLokalPage() {
                           onChange={(v) =>
                             onCoaChange(name, field.name, typeof v === 'number' ? v : null)
                           }
+                        />
+                      </Form.Item>
+                      <Form.Item
+                        {...field}
+                        name={[field.name, 'kodeCabang']}
+                        rules={[{ required: true, message: 'Cabang wajib dipilih' }]}
+                        style={{ marginBottom: 0, width: 150 }}
+                      >
+                        <Select
+                          showSearch
+                          optionFilterProp="label"
+                          options={cabangLineOptions}
+                          placeholder="Cabang"
                         />
                       </Form.Item>
                       <Form.Item
@@ -1056,7 +1089,11 @@ export function TransaksiLedgerLokalPage() {
                   </div>
                 )
               })}
-              <Button type="dashed" onClick={() => add(emptyLine())} icon={<PlusOutlined />}>
+              <Button
+                type="dashed"
+                onClick={() => add(emptyLine(defaultKodeCabang))}
+                icon={<PlusOutlined />}
+              >
                 Tambah baris {title}
               </Button>
             </>
@@ -1182,7 +1219,10 @@ export function TransaksiLedgerLokalPage() {
         form={form}
         layout="vertical"
         style={{ maxWidth: 840 }}
-        initialValues={{ debet: [emptyLine()], kredit: [emptyLine()] }}
+        initialValues={{
+          debet: [emptyLine(defaultKodeCabang)],
+          kredit: [emptyLine(defaultKodeCabang)],
+        }}
       >
         {renderLineBlock('debet', 'Debet')}
         {renderLineBlock('kredit', 'Kredit')}

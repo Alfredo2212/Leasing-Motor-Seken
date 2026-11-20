@@ -18,6 +18,7 @@ public class LoanFeeAmortStep {
   public static final String JENIS_JTO_STEP = "JTO_STEP";
   public static final String JENIS_PENUTUP_STOP_AMOR = "PENUTUP_STOP_AMOR";
   public static final String JENIS_PENUTUP_PELUNASAN = "PENUTUP_PELUNASAN";
+  public static final String JENIS_PENUTUP_EOD_CLOSEOUT = "PENUTUP_EOD_CLOSEOUT";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

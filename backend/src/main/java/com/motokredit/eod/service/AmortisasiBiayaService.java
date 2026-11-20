@@ -294,13 +294,71 @@ public class AmortisasiBiayaService {
     return n;
   }
 
+  /**
+   * EOD closeout lunas alami (1b): akui sisa Pair 2 + tag cabang kontrak (Cabang §13.11).
+   */
+  public int acknowledgeRemainingOnEodCloseout(
+      Long loanContractId, LocalDate businessDate, String kodeCabang) {
+    List<LoanFeeAmortState> states =
+        stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
+            loanContractId, BigDecimal.ZERO);
+    int n = 0;
+    List<LoanFeeAmortStep> steps = new ArrayList<>();
+    for (LoanFeeAmortState state : states) {
+      LoanFeeAmortStep step =
+          applyPenutup(
+              state, businessDate, null, LoanFeeAmortStep.JENIS_PENUTUP_EOD_CLOSEOUT);
+      steps.add(step);
+      n++;
+    }
+    if (!steps.isEmpty()) {
+      stepRepository.saveAll(steps);
+      for (LoanFeeAmortStep step : steps) {
+        postPair2(step, null, null, kodeCabang);
+      }
+    }
+    return n;
+  }
+
   private void postPair2(LoanFeeAmortStep step, Long eodRunId) {
     postPair2(step, eodRunId, null);
   }
 
   private void postPair2(LoanFeeAmortStep step, Long eodRunId, Long createdByUserId) {
+    postPair2(step, eodRunId, createdByUserId, null);
+  }
+
+  private void postPair2(
+      LoanFeeAmortStep step, Long eodRunId, Long createdByUserId, String kodeCabang) {
     MasterKreditJenisBiaya jenis =
         jenisBiayaService.requirePair2ForBiayaId(step.getLoanContractBiayaId());
+    String sourceType =
+        LoanFeeAmortStep.JENIS_PENUTUP_EOD_CLOSEOUT.equals(step.getJenis())
+            ? JournalEventTypes.SRC_EOD_CLOSEOUT
+            : JournalEventTypes.SRC_LOAN_FEE_AMORT_STEP;
+    if (kodeCabang != null && !kodeCabang.isBlank()) {
+      jurnalService.postPair(
+          step.getBusinessDate(),
+          JournalEventTypes.LOAN_FEE_AMORT,
+          amortisasiPair2Keterangan(
+              step.getJenis(),
+              step.getLoanContractBiayaId(),
+              step.getNoAngsuran(),
+              step.getLoanContractId()),
+          null,
+          jenis.getPair2CoaDebitId(),
+          jenis.getPair2CoaCreditId(),
+          step.getStepNominal(),
+          sourceType,
+          step.getId(),
+          step.getLoanContractId(),
+          eodRunId,
+          createdByUserId,
+          null,
+          false,
+          kodeCabang.trim());
+      return;
+    }
     jurnalService.postPair(
         step.getBusinessDate(),
         JournalEventTypes.LOAN_FEE_AMORT,
@@ -313,7 +371,7 @@ public class AmortisasiBiayaService {
         jenis.getPair2CoaDebitId(),
         jenis.getPair2CoaCreditId(),
         step.getStepNominal(),
-        JournalEventTypes.SRC_LOAN_FEE_AMORT_STEP,
+        sourceType,
         step.getId(),
         step.getLoanContractId(),
         eodRunId,

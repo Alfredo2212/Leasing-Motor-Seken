@@ -2,9 +2,9 @@ package com.motokredit.pembukuan.persediaan.service;
 
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
-import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
@@ -38,11 +38,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * PHASE 13.12 — tag {@code kode_cabang} = home pengaju via {@link CabangTrxJurnalService}.
+ */
 @Service
 public class TransaksiPersediaanService {
 
   private static final String KET_SISTEM = "Persediaan — create Dr/Cr";
-  private static final String DEFAULT_KODE_CABANG = "001";
   private static final int MAX_FOTO = 12;
 
   private final TransaksiPersediaanRepository persediaanRepository;
@@ -55,7 +57,7 @@ public class TransaksiPersediaanService {
   private final JurnalService jurnalService;
   private final PersediaanFileStorageService fileStorage;
   private final OtorisasiPersediaanService otorisasiPersediaanService;
-  private final MasterCabangService masterCabangService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   public TransaksiPersediaanService(
       TransaksiPersediaanRepository persediaanRepository,
@@ -68,7 +70,7 @@ public class TransaksiPersediaanService {
       JurnalService jurnalService,
       PersediaanFileStorageService fileStorage,
       OtorisasiPersediaanService otorisasiPersediaanService,
-      MasterCabangService masterCabangService) {
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.persediaanRepository = persediaanRepository;
     this.fotoRepository = fotoRepository;
     this.amorSupport = amorSupport;
@@ -79,7 +81,7 @@ public class TransaksiPersediaanService {
     this.jurnalService = jurnalService;
     this.fileStorage = fileStorage;
     this.otorisasiPersediaanService = otorisasiPersediaanService;
-    this.masterCabangService = masterCabangService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   @Transactional(readOnly = true)
@@ -154,13 +156,14 @@ public class TransaksiPersediaanService {
     }
 
     gateSaldo(teller.getId(), debet.getId(), kredit.getId(), harga);
-    masterCabangService.assertAktifUntukJurnal(DEFAULT_KODE_CABANG);
+    String homeCabang = cabangTrxJurnalService.resolveHomePoster(teller);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(homeCabang);
 
     TransaksiPersediaan row = new TransaksiPersediaan();
     row.setJenis(jenis.name());
     row.setStatus(PersediaanStatus.AKTIF);
     row.setUserTransaksiId(teller.getId());
-    row.setKodeCabang(DEFAULT_KODE_CABANG);
+    row.setKodeCabang(homeCabang);
     row.setHarga(harga);
     row.setCoaDebetId(debet.getId());
     row.setCoaKreditId(kredit.getId());
@@ -214,7 +217,8 @@ public class TransaksiPersediaanService {
             null,
             teller.getId(),
             null,
-            false);
+            false,
+            homeCabang);
     if (entry == null) {
       throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal posting jurnal Persediaan.");
     }

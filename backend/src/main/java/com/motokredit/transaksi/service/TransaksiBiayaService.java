@@ -8,9 +8,9 @@ import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
-import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -57,6 +57,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Biaya: penempatan channel TITIPAN / TUNAI / NON_TUNAI (Kredit) + sumber leaf bebas (Debet).
  * Overlimit → OTOR_TRANSAKSI + limitJenis=BIAYA.
+ * PHASE 13.5 — tag {@code kode_cabang} + RAK lintas via {@link CabangTrxJurnalService}.
  */
 @Service
 public class TransaksiBiayaService {
@@ -74,7 +75,7 @@ public class TransaksiBiayaService {
   private final PasswordAuthGuard passwordAuthGuard;
   private final ObjectMapper objectMapper;
   private final SystemDateService systemDateService;
-  private final JurnalService jurnalService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
@@ -93,7 +94,7 @@ public class TransaksiBiayaService {
       PasswordAuthGuard passwordAuthGuard,
       ObjectMapper objectMapper,
       SystemDateService systemDateService,
-      JurnalService jurnalService,
+      CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
       OtorisasiAuthorizedByResolver authorizedByResolver) {
@@ -110,7 +111,7 @@ public class TransaksiBiayaService {
     this.passwordAuthGuard = passwordAuthGuard;
     this.objectMapper = objectMapper;
     this.systemDateService = systemDateService;
-    this.jurnalService = jurnalService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.authorizedByResolver = authorizedByResolver;
@@ -139,7 +140,7 @@ public class TransaksiBiayaService {
 
   @Transactional(readOnly = true)
   public TransaksiRekeningLookupResponse lookupByNorek(String norek) {
-    LoanContract loan = requireActiveByNorek(norek);
+    LoanContract loan = requireByNorekForTitipanKeluar(norek);
     ContractBalance balance = requireBalance(loan.getId());
     Debitur d = debiturRepository.findById(loan.getDebtorId()).orElse(null);
     return new TransaksiRekeningLookupResponse(
@@ -191,7 +192,7 @@ public class TransaksiBiayaService {
     BigDecimal nominal = normalizeNominal(request.nominal());
     LoanContract loan = null;
     if (TransaksiExpense.CHANNEL_TITIPAN.equals(channel)) {
-      loan = requireActiveByNorek(request.nomorRekeningKredit());
+      loan = requireByNorekForTitipanKeluar(request.nomorRekeningKredit());
       requireSaldoCukup(loan.getId(), nominal);
     }
     if (TransaksiExpense.CHANNEL_TUNAI.equals(channel)) {
@@ -199,6 +200,10 @@ public class TransaksiBiayaService {
     } else if (TransaksiExpense.CHANNEL_NON_TUNAI.equals(channel)) {
       masterTransaksiService.requireSaldoGiroCukup(request.coaBankLeafId(), nominal);
     }
+
+    String uangCabang = resolveUangCabang(teller, loan, channel);
+    String bebanCabang = resolveBebanCabang(teller, request.kodeCabang());
+    cabangTrxJurnalService.assertCabangSiapUntukTag(uangCabang, bebanCabang);
 
     masterTransaksiService.requireCompleteForBiaya(teller.getId(), channel);
     Long coaChannelId =
@@ -225,6 +230,7 @@ public class TransaksiBiayaService {
               keterangan,
               coaDebitId,
               coaCreditId,
+              bebanCabang,
               null);
       return TransaksiBiayaMutationResponse.posted("Biaya berhasil dicatat.", expense);
     }
@@ -250,6 +256,7 @@ public class TransaksiBiayaService {
               keterangan,
               request.coaBankLeafId(),
               request.coaSumberId(),
+              bebanCabang,
               null);
       return TransaksiBiayaMutationResponse.menunggu(
           "Permintaan otorisasi biaya berhasil dikirim.", toRequestResponse(saved));
@@ -269,6 +276,7 @@ public class TransaksiBiayaService {
             keterangan,
             request.coaBankLeafId(),
             request.coaSumberId(),
+            bebanCabang,
             now);
     writeSnapshot(saved, OtorisasiKeputusan.SETUJU, teller.getId(), assignee.getId(), null);
 
@@ -281,6 +289,7 @@ public class TransaksiBiayaService {
             keterangan,
             coaDebitId,
             coaCreditId,
+            bebanCabang,
             saved.getId());
     return TransaksiBiayaMutationResponse.posted(
         "Otorisasi langsung berhasil (Setuju). Biaya POSTED.", expense);
@@ -303,11 +312,17 @@ public class TransaksiBiayaService {
     if (coaSumberId == null) {
       throw new ApiException(HttpStatus.CONFLICT, "Snapshot biaya tidak punya COA sumber.");
     }
+    String bebanCabang = stringVal(payload, "kodeCabang");
 
     Long pengajuId = req.getUserPengajuId();
+    UserAccount pengaju =
+        userAccountRepository
+            .findById(pengajuId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.CONFLICT, "Pengaju biaya tidak ditemukan."));
     LoanContract loan = null;
     if (TransaksiExpense.CHANNEL_TITIPAN.equals(channel)) {
-      loan = requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
+      loan = requireByNorekForTitipanKeluar(stringVal(payload, "nomorRekeningKredit"));
       requireSaldoCukup(loan.getId(), nominal);
     }
     if (TransaksiExpense.CHANNEL_TUNAI.equals(channel)) {
@@ -315,6 +330,12 @@ public class TransaksiBiayaService {
     } else if (TransaksiExpense.CHANNEL_NON_TUNAI.equals(channel)) {
       masterTransaksiService.requireSaldoGiroCukup(coaBankLeafId, nominal);
     }
+
+    String uangCabang = resolveUangCabang(pengaju, loan, channel);
+    if (bebanCabang == null || bebanCabang.isBlank()) {
+      bebanCabang = resolveBebanCabang(pengaju, null);
+    }
+    cabangTrxJurnalService.assertCabangSiapUntukTag(uangCabang, bebanCabang);
 
     masterTransaksiService.requireCompleteForBiaya(pengajuId, channel);
     Long coaChannelId =
@@ -333,6 +354,7 @@ public class TransaksiBiayaService {
         keterangan.trim(),
         coaDebitId,
         coaCreditId,
+        bebanCabang,
         req.getId());
   }
 
@@ -354,10 +376,20 @@ public class TransaksiBiayaService {
     if (coaSumberId == null) {
       throw new ApiException(HttpStatus.CONFLICT, "Snapshot biaya tidak punya COA sumber.");
     }
+    String bebanCabang = stringVal(payload, "kodeCabang");
     Long pengajuId = req.getUserPengajuId();
+    UserAccount pengaju =
+        userAccountRepository
+            .findById(pengajuId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.CONFLICT, "Pengaju biaya tidak ditemukan."));
     LoanContract loan = null;
     if (TransaksiExpense.CHANNEL_TITIPAN.equals(channel)) {
-      loan = requireActiveByNorek(stringVal(payload, "nomorRekeningKredit"));
+      loan = requireByNorekForTitipanKeluar(stringVal(payload, "nomorRekeningKredit"));
+    }
+    String uangCabang = resolveUangCabang(pengaju, loan, channel);
+    if (bebanCabang == null || bebanCabang.isBlank()) {
+      bebanCabang = resolveBebanCabang(pengaju, null);
     }
     masterTransaksiService.requireCompleteForBiaya(pengajuId, channel);
     Long coaChannelId =
@@ -367,15 +399,17 @@ public class TransaksiBiayaService {
     Long coaCreditId = coaChannelId;
     String txnCode = txnCodeOfBiaya(channel);
     return new ArrayList<>(
-        jurnalPreviewHelper.fromPair(
-            coaDebitId,
-            coaCreditId,
-            nominal,
-            keteranganSistem(txnCode, loan),
-            keterangan.trim(),
+        jurnalPreviewHelper.fromMulti(
+            cabangTrxJurnalService.buildBiayaLines(
+                uangCabang,
+                bebanCabang,
+                coaCreditId,
+                coaDebitId,
+                normalizeNominal(nominal),
+                keteranganSistem(txnCode, loan),
+                keterangan.trim()),
             JournalEventTypes.TRANSAKSI_EXPENSE,
-            "BIAYA",
-            false));
+            "BIAYA"));
   }
 
   @Transactional(readOnly = true)
@@ -396,7 +430,18 @@ public class TransaksiBiayaService {
       String keterangan,
       Long coaDebitId,
       Long coaCreditId,
+      String bebanCabang,
       Long otorisasiRequestId) {
+    UserAccount poster =
+        userAccountRepository
+            .findById(userTransaksiId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.CONFLICT, "User transaksi biaya tidak ditemukan."));
+    String uangCabang = resolveUangCabang(poster, loan, channel);
+    if (bebanCabang == null || bebanCabang.isBlank()) {
+      bebanCabang = resolveBebanCabang(poster, null);
+    }
+
     BigDecimal saldoTitipan = null;
     if (loan != null && TransaksiExpense.CHANNEL_TITIPAN.equals(channel)) {
       ContractBalance balance = requireBalance(loan.getId());
@@ -430,23 +475,37 @@ public class TransaksiBiayaService {
             txnCode, saved.getCreatedAt(), saved.getId(), expenseRepository::existsByKodeTransaksi));
     saved = expenseRepository.save(saved);
 
-    jurnalService.postPair(
+    cabangTrxJurnalService.postBiaya(
         systemDate(),
         JournalEventTypes.TRANSAKSI_EXPENSE,
         keteranganSistem(txnCode, loan),
         keterangan,
-        coaDebitId,
+        uangCabang,
+        bebanCabang,
         coaCreditId,
+        coaDebitId,
         nominal,
         JournalEventTypes.SRC_TRANSAKSI_EXPENSE,
         saved.getId(),
         loan != null ? loan.getId() : null,
-        null,
         userTransaksiId,
-        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
-        false);
+        authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
     return toResponse(saved, saldoTitipan);
+  }
+
+  private String resolveUangCabang(UserAccount poster, LoanContract loan, String channel) {
+    if (TransaksiExpense.CHANNEL_TITIPAN.equals(channel)) {
+      return cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+    }
+    return cabangTrxJurnalService.resolveHomePoster(poster);
+  }
+
+  private String resolveBebanCabang(UserAccount poster, String kodeCabangRaw) {
+    if (kodeCabangRaw != null && !kodeCabangRaw.isBlank()) {
+      return kodeCabangRaw.trim();
+    }
+    return cabangTrxJurnalService.resolveHomePoster(poster);
   }
 
   private static String txnCodeOfBiaya(String channel) {
@@ -495,6 +554,7 @@ public class TransaksiBiayaService {
       String keterangan,
       Long coaBankLeafId,
       Long coaSumberId,
+      String kodeCabangBiaya,
       Instant decidedAt) {
     OtorisasiRequest req = new OtorisasiRequest();
     req.setJenis(HakOtorisasiCodes.OTOR_TRANSAKSI);
@@ -512,7 +572,8 @@ public class TransaksiBiayaService {
             channel,
             keterangan,
             coaBankLeafId,
-            coaSumberId));
+            coaSumberId,
+            kodeCabangBiaya));
     if (decidedAt != null) {
       req.setDecidedAt(decidedAt);
     }
@@ -539,7 +600,8 @@ public class TransaksiBiayaService {
       String channel,
       String keterangan,
       Long coaBankLeafId,
-      Long coaSumberId) {
+      Long coaSumberId,
+      String kodeCabangBiaya) {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("jenis", HakOtorisasiCodes.OTOR_TRANSAKSI);
     map.put("limitJenis", LimitJenisCodes.BIAYA);
@@ -547,6 +609,9 @@ public class TransaksiBiayaService {
     map.put("nominal", nominal);
     map.put("keterangan", keterangan);
     map.put("coaSumberId", coaSumberId);
+    if (kodeCabangBiaya != null && !kodeCabangBiaya.isBlank()) {
+      map.put("kodeCabang", kodeCabangBiaya.trim());
+    }
     map.put("tanggalSistem", systemDate().toString());
     if (coaBankLeafId != null) {
       map.put("coaBankLeafId", coaBankLeafId);
@@ -655,7 +720,7 @@ public class TransaksiBiayaService {
     }
   }
 
-  private LoanContract requireActiveByNorek(String norekRaw) {
+  private LoanContract requireByNorekForTitipanKeluar(String norekRaw) {
     if (norekRaw == null || norekRaw.isBlank()) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
@@ -669,18 +734,7 @@ public class TransaksiBiayaService {
                     new ApiException(
                         HttpStatus.NOT_FOUND,
                         "Nomor rekening kredit tidak ditemukan atau belum aktif."));
-
-    if (LoanContractStatus.PAID_OFF.equals(loan.getStatus())) {
-      throw new ApiException(HttpStatus.CONFLICT, "Kredit sudah lunas");
-    }
-    if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
-    }
-    if (loan.getNomorRekeningKredit() == null || loan.getNomorRekeningKredit().isBlank()) {
-      throw new ApiException(
-          HttpStatus.BAD_REQUEST, "Nomor rekening kredit tidak ditemukan atau belum aktif.");
-    }
+    com.motokredit.loan.policy.LoanTitipanPolicy.assertTitipanKeluarDiizinkan(loan);
     return loan;
   }
 
