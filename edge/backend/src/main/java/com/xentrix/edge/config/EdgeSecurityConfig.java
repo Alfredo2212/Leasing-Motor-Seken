@@ -38,8 +38,8 @@ public class EdgeSecurityConfig {
                     .permitAll() // diautentikasi oleh EdgeApiKeyFilter
                     .requestMatchers("/api/auth/**")
                     .permitAll()
-                    // Face cek HttpSession di service (login cookie permanen)
-                    .requestMatchers("/api/face/**")
+                    // Face / Absensi cek HttpSession di service (login cookie permanen)
+                    .requestMatchers("/api/face/**", "/api/absensi/**")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

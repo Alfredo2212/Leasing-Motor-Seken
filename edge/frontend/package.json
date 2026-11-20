@@ -10,7 +10,9 @@
     "download-face-models": "node scripts/download-face-models.mjs"
   },
   "dependencies": {
+    "@types/leaflet": "^1.9.22",
     "face-api.js": "^0.22.2",
+    "leaflet": "^1.9.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

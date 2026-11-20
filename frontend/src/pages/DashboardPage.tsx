@@ -5,11 +5,16 @@ import {
   ThunderboltOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { App, Avatar, Button, Calendar, DatePicker, Form, Input, Spin, Typography, Upload } from 'antd'
+import { App, Avatar, Button, Calendar, DatePicker, Form, Input, Modal, Spin, Typography, Upload } from 'antd'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  getCalendarAbsensi,
+  saveAbsensiAppeal,
+  type CalendarAbsensiDay,
+} from '../api/absensi'
 import { fetchMeAvatarBlob, updateOwnProfile, uploadOwnAvatar } from '../api/auth'
 import { getDashboardStats, type DashboardStatBlock } from '../api/dashboardStats'
 import {
@@ -57,7 +62,7 @@ function accountStatusLabel(status?: string | null): string {
 }
 
 export function DashboardPage() {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const { user, avatarRevision, applyUser } = useAuth()
   const [form] = Form.useForm<ProfileFormValues>()
   const [saving, setSaving] = useState(false)
@@ -71,8 +76,13 @@ export function DashboardPage() {
   const [dayNoteDirty, setDayNoteDirty] = useState(false)
   const [dayNoteSaving, setDayNoteSaving] = useState(false)
   const [notesByDate, setNotesByDate] = useState<Record<string, string>>({})
+  const [absensiByDate, setAbsensiByDate] = useState<Record<string, CalendarAbsensiDay>>({})
   const [calendarMeta, setCalendarMeta] = useState<CalendarMeta | null>(null)
   const [notesLoading, setNotesLoading] = useState(false)
+  const [appealOpen, setAppealOpen] = useState(false)
+  const [appealText, setAppealText] = useState('')
+  const [appealSaving, setAppealSaving] = useState(false)
+  const lastClickRef = useRef<{ key: string; at: number } | null>(null)
 
   const [statsMonth, setStatsMonth] = useState<Dayjs>(() => dayjs())
   const [statsBlocks, setStatsBlocks] = useState<DashboardStatBlock[]>([])
@@ -154,19 +164,32 @@ export function DashboardPage() {
     ;(async () => {
       setNotesLoading(true)
       try {
-        const notes = await getCalendarNotes(from, to)
+        const [notes, absensi] = await Promise.all([
+          getCalendarNotes(from, to),
+          getCalendarAbsensi(from, to),
+        ])
         if (cancelled) return
         const map: Record<string, string> = {}
         for (const n of notes) {
           if (n.content?.trim()) map[n.date] = n.content
         }
         setNotesByDate((prev) => {
-          // Keep notes outside current month panel so day-switch doesn't flash empty
           const next: Record<string, string> = {}
           for (const [k, v] of Object.entries(prev)) {
             if (k < from || k > to) next[k] = v
           }
           return { ...next, ...map }
+        })
+        const aMap: Record<string, CalendarAbsensiDay> = {}
+        for (const d of absensi) {
+          aMap[d.date] = d
+        }
+        setAbsensiByDate((prev) => {
+          const next: Record<string, CalendarAbsensiDay> = {}
+          for (const [k, v] of Object.entries(prev)) {
+            if (k < from || k > to) next[k] = v
+          }
+          return { ...next, ...aMap }
         })
       } catch (err) {
         if (!cancelled) {
@@ -283,14 +306,76 @@ export function DashboardPage() {
     }
   }
 
+  const openAppealModal = (key: string) => {
+    const day = absensiByDate[key]
+    setSelectedDate(dayjs(key))
+    setAppealText(day?.appealText ?? '')
+    setAppealOpen(true)
+  }
+
+  const onCalendarSelect = (date: Dayjs) => {
+    const key = date.format('YYYY-MM-DD')
+    const now = Date.now()
+    const prev = lastClickRef.current
+    const isDouble = prev && prev.key === key && now - prev.at < 450
+    lastClickRef.current = { key, at: now }
+    setSelectedDate(date)
+    if (!date.isSame(calendarPanel, 'month')) {
+      setCalendarPanel(date)
+    }
+    if (!isDouble) return
+    const abs = absensiByDate[key]
+    if (abs?.color === 'RED') {
+      modal.confirm({
+        title: 'Sel tanggal merah',
+        content: 'Pilih aksi untuk tanggal ini.',
+        okText: 'Appeal absensi',
+        cancelText: 'Catatan saja',
+        onOk: () => {
+          openAppealModal(key)
+        },
+      })
+    }
+  }
+
+  const onSaveAppeal = async () => {
+    const key = selectedDate.format('YYYY-MM-DD')
+    if (!appealText.trim()) {
+      message.error('Teks appeal wajib diisi')
+      return
+    }
+    setAppealSaving(true)
+    try {
+      const result = await saveAbsensiAppeal(key, appealText.trim())
+      setAbsensiByDate((prev) => ({ ...prev, [key]: result.data }))
+      message.success(result.message)
+      setAppealOpen(false)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan appeal')
+    } finally {
+      setAppealSaving(false)
+    }
+  }
+
   const cellRender = (current: Dayjs, info: { type?: string }) => {
     if (info.type !== 'date') return null
     const key = current.format('YYYY-MM-DD')
     const libur = isLiburDay(current, calendarMeta)
     const hasNote = Boolean(notesByDate[key]?.trim())
-    if (!libur && !hasNote) return null
+    const abs = absensiByDate[key]
+    const jam = abs?.jamDisplay && abs.jamDisplay !== '- -' ? abs.jamDisplay : null
     return (
-      <span className={styles.calMarks} aria-hidden={!libur && !hasNote}>
+      <span
+        className={[
+          styles.calMarks,
+          abs?.color === 'GREEN' ? styles.calCellGreen : '',
+          abs?.color === 'RED' ? styles.calCellRed : '',
+          abs?.color === 'YELLOW' ? styles.calCellYellow : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        {jam ? <span className={styles.calAbsensiJam}>{jam}</span> : null}
         {libur ? <span className={styles.calDotLibur} title="Hari libur" /> : null}
         {hasNote ? <span className={styles.calDotNote} title="Ada catatan" /> : null}
       </span>
@@ -444,16 +529,12 @@ export function DashboardPage() {
               <span>
                 <i className={styles.calDotNote} /> Ada catatan
               </span>
+              <span>Hijau OK · Merah bermasalah · Kuning appeal</span>
             </div>
             <Calendar
               fullscreen={false}
               value={selectedDate}
-              onSelect={(date) => {
-                setSelectedDate(date)
-                if (!date.isSame(calendarPanel, 'month')) {
-                  setCalendarPanel(date)
-                }
-              }}
+              onSelect={onCalendarSelect}
               onPanelChange={(date) => {
                 setCalendarPanel(date)
               }}
@@ -486,11 +567,31 @@ export function DashboardPage() {
               </Button>
             </div>
             <p className={styles.notesHint}>
-              Mengosongkan isi lalu menyimpan akan menghapus catatan tanggal tersebut.
+              Mengosongkan isi lalu menyimpan akan menghapus catatan tanggal tersebut. Double-klik
+              sel merah untuk appeal absensi (tidak mengubah jam).
             </p>
           </div>
         </div>
       </section>
+
+      <Modal
+        title={`Appeal absensi — ${selectedDate.format('D MMMM YYYY')}`}
+        open={appealOpen}
+        onCancel={() => setAppealOpen(false)}
+        onOk={() => void onSaveAppeal()}
+        okText="Simpan appeal"
+        cancelText="Batal"
+        confirmLoading={appealSaving}
+        destroyOnClose
+      >
+        <Input.TextArea
+          value={appealText}
+          onChange={(e) => setAppealText(e.target.value)}
+          placeholder="Keterangan appeal (tidak mengubah jam absensi)…"
+          autoSize={{ minRows: 4, maxRows: 8 }}
+          maxLength={2000}
+        />
+      </Modal>
 
       {/* Slot C — Phase 3: monthly menu / otorisasi stats */}
       <section className={styles.statsSection} data-dashboard-slot="C" aria-label="Statistik bulanan">

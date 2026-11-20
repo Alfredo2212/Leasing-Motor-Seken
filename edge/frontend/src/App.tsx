@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { AbsensiPanel } from './absensi/AbsensiPanel'
 import { FaceGate } from './face/FaceGate'
 
 type EdgeSession = {
@@ -242,13 +243,7 @@ export function App() {
                     }}
                   />
                 ) : (
-                  <>
-                    <strong>Absensi</strong>
-                    <p>
-                      Gate wajah OK. Aksi absen masuk/pulang (GPS) menyusul Section 3. Tab lain sudah
-                      terbuka sesuai grant.
-                    </p>
-                  </>
+                  <AbsensiPanel />
                 )}
               </section>
             ) : (

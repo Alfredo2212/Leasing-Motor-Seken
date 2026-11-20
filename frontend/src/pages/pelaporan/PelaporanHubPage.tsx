@@ -124,6 +124,15 @@ export function PelaporanHubPage() {
           tone: 'blue' as const,
           visible: can('LAPORAN_BDD'),
         },
+        {
+          key: 'kehadiran',
+          path: '/pelaporan/kehadiran',
+          title: 'Laporan Kehadiran',
+          description: 'Rekapan absensi masuk/pulang per user dan tanggal (lisensi EDGE).',
+          icon: <TeamOutlined />,
+          tone: 'teal' as const,
+          visible: can('LAPORAN_KEHADIRAN'),
+        },
       ]
         .filter((c) => c.visible)
         .map(({ visible: _v, ...card }) => card),

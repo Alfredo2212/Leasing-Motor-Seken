@@ -30,6 +30,8 @@ import { MasterHubPage } from './pages/master/MasterHubPage'
 import { AutoDebetPage } from './pages/master/AutoDebetPage'
 import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
 import { HariLiburPage } from './pages/master/HariLiburPage'
+import { KehadiranPage } from './pages/master/KehadiranPage'
+import { LaporanKehadiranPage } from './pages/pelaporan/LaporanKehadiranPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
 import { PelunasanPage } from './pages/master/PelunasanPage'
 import { PeringatanKreditPage } from './pages/master/PeringatanKreditPage'
@@ -259,6 +261,7 @@ function App() {
               >
                 <Route index element={<Navigate to="hari-libur" replace />} />
                 <Route path="hari-libur" element={<HariLiburPage />} />
+                <Route path="kehadiran" element={<KehadiranPage />} />
               </Route>
               <Route
                 path="/master/pembukuan"
@@ -400,14 +403,6 @@ function App() {
                 }
               />
               <Route
-                path="/master/operasional/kehadiran"
-                element={
-                  <RequireMenu>
-                    <MenuPlaceholderPage title="Kehadiran" message="Dalam Pengembangan" />
-                  </RequireMenu>
-                }
-              />
-              <Route
                 path="/master/pengajuan-kredit"
                 element={
                   <RequireMenu>
@@ -430,7 +425,7 @@ function App() {
                 path="/pelaporan/kehadiran"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="Laporan Kehadiran" message="Dalam Pengembangan" />
+                    <LaporanKehadiranPage />
                   </RequireMenu>
                 }
               />

@@ -5,6 +5,9 @@ import {
   CalendarOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
+import { hasMenu } from '../../access/menuCatalog'
+import { useAuth } from '../../auth/AuthContext'
+import { useBranding } from '../../branding/BrandingContext'
 import { MasterGroupLayout, type MasterGroupTab } from './MasterGroupLayout'
 
 function GroupShell({
@@ -24,12 +27,24 @@ function GroupShell({
 }
 
 export function MasterOperasionalLayout() {
+  const { user } = useAuth()
+  const { edgeLicensed } = useBranding()
+  const tabs: MasterGroupTab[] = [
+    { key: 'hari-libur', path: '/master/operasional/hari-libur', label: 'Hari Libur' },
+  ]
+  if (edgeLicensed && hasMenu(user?.menus, 'MASTER_OPERASIONAL_KEHADIRAN', user?.sa)) {
+    tabs.push({
+      key: 'kehadiran',
+      path: '/master/operasional/kehadiran',
+      label: 'Kehadiran',
+    })
+  }
   return (
     <GroupShell
       title="Master Operasional"
       description="Kalender operasional dan parameter hari kerja"
       icon={<CalendarOutlined />}
-      tabs={[{ key: 'hari-libur', path: '/master/operasional/hari-libur', label: 'Hari Libur' }]}
+      tabs={tabs}
     />
   )
 }

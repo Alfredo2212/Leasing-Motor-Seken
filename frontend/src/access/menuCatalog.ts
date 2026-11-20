@@ -807,6 +807,10 @@ export function hasMenu(menus: string[] | undefined, code: string, sa?: boolean)
   if (code === 'DASHBOARD' || code === 'BANTUAN') {
     return true
   }
+  // Menu EDGE: hormati strip BE (resolveMenus) meskipun SA — tanpa lisensi tidak di daftar.
+  if ((EDGE_LICENSED_MENU_CODES as string[]).includes(code)) {
+    return (menus ?? []).includes(code)
+  }
   if (sa) {
     return true
   }

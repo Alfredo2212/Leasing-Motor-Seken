@@ -18,8 +18,8 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 /**
- * Satu worker serial untuk Push User / BAP / Absensi / Denah / Collector. PHASE 2.4: PUSH_USER
- * HTTP nyata; slot lain masih stub. Tanpa lisensi EDGE job tidak dijalankan.
+ * Satu worker serial untuk Push User / Push Kehadiran / BAP / Absensi / Denah / Collector. Tanpa
+ * lisensi EDGE job tidak dijalankan.
  */
 @Service
 public class EdgeSyncWorker {
@@ -31,6 +31,8 @@ public class EdgeSyncWorker {
   private final EdgeConnectionSettingsRepository settingsRepository;
   private final EdgeConnectionService connectionService;
   private final EdgePushUserService pushUserService;
+  private final EdgePushKehadiranService pushKehadiranService;
+  private final EdgeAbsensiImportService absensiImportService;
 
   private final LinkedBlockingQueue<EdgeSyncJobType> queue =
       new LinkedBlockingQueue<>(QUEUE_CAPACITY);
@@ -43,11 +45,15 @@ public class EdgeSyncWorker {
       EdgeFeatureGate edgeFeatureGate,
       EdgeConnectionSettingsRepository settingsRepository,
       @Lazy EdgeConnectionService connectionService,
-      @Lazy EdgePushUserService pushUserService) {
+      @Lazy EdgePushUserService pushUserService,
+      @Lazy EdgePushKehadiranService pushKehadiranService,
+      @Lazy EdgeAbsensiImportService absensiImportService) {
     this.edgeFeatureGate = edgeFeatureGate;
     this.settingsRepository = settingsRepository;
     this.connectionService = connectionService;
     this.pushUserService = pushUserService;
+    this.pushKehadiranService = pushKehadiranService;
+    this.absensiImportService = absensiImportService;
   }
 
   @PostConstruct
@@ -96,6 +102,18 @@ public class EdgeSyncWorker {
       return true;
     }
     return queue.offer(EdgeSyncJobType.PUSH_USER);
+  }
+
+  /** Enqueue push titik Kehadiran segera (event: simpan Master Kehadiran). */
+  public boolean enqueuePushKehadiran() {
+    if (!edgeFeatureGate.isEdgeLicensed()) {
+      return false;
+    }
+    if (queue.contains(EdgeSyncJobType.PUSH_KEHADIRAN)
+        || queue.contains(EdgeSyncJobType.FULL_CYCLE)) {
+      return true;
+    }
+    return queue.offer(EdgeSyncJobType.PUSH_KEHADIRAN);
   }
 
   private void loop() {
@@ -153,22 +171,30 @@ public class EdgeSyncWorker {
     if (job == EdgeSyncJobType.FULL_CYCLE) {
       StringBuilder summary = new StringBuilder();
       try {
-        String pushMsg = pushUserService.pushAll(settings);
-        summary.append(pushMsg);
+        summary.append(pushUserService.pushAll(settings));
       } catch (Exception ex) {
         connectionService.recordRunResult("ERROR", "Push user: " + ex.getMessage());
         return;
       }
+      try {
+        summary.append(' ').append(pushKehadiranService.pushAll(settings));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push kehadiran: " + ex.getMessage());
+        return;
+      }
+      try {
+        summary.append(' ').append(absensiImportService.importPending(settings));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Import absensi: " + ex.getMessage());
+        return;
+      }
       for (EdgeSyncJobType step :
           new EdgeSyncJobType[] {
-            EdgeSyncJobType.BAP,
-            EdgeSyncJobType.ABSENSI,
-            EdgeSyncJobType.DENAH,
-            EdgeSyncJobType.COLLECTOR
+            EdgeSyncJobType.BAP, EdgeSyncJobType.DENAH, EdgeSyncJobType.COLLECTOR
           }) {
         log.debug("Edge sync stub: {}", step);
       }
-      summary.append(" Slot BAP/Absensi/Denah/Collector masih stub.");
+      summary.append(" Slot BAP/Denah/Collector masih stub.");
       connectionService.recordRunResult("OK", summary.toString());
       return;
     }
@@ -179,6 +205,26 @@ public class EdgeSyncWorker {
         connectionService.recordRunResult("OK", msg);
       } catch (Exception ex) {
         connectionService.recordRunResult("ERROR", "Push user: " + ex.getMessage());
+      }
+      return;
+    }
+
+    if (job == EdgeSyncJobType.PUSH_KEHADIRAN) {
+      try {
+        String msg = pushKehadiranService.pushAll(settings);
+        connectionService.recordRunResult("OK", msg);
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push kehadiran: " + ex.getMessage());
+      }
+      return;
+    }
+
+    if (job == EdgeSyncJobType.ABSENSI) {
+      try {
+        String msg = absensiImportService.importPending(settings);
+        connectionService.recordRunResult("OK", msg);
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Import absensi: " + ex.getMessage());
       }
       return;
     }

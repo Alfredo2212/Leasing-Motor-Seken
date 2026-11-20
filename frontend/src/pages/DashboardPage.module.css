@@ -287,6 +287,33 @@
   background: var(--mk-primary, #1967d2);
 }
 
+.calAbsensiJam {
+  display: block;
+  font-size: 9px;
+  line-height: 1.1;
+  color: var(--mk-text-secondary);
+  margin-top: 1px;
+  white-space: nowrap;
+}
+
+.calCellGreen {
+  background: rgba(34, 197, 94, 0.22);
+  border-radius: 4px;
+  padding: 1px 2px;
+}
+
+.calCellRed {
+  background: rgba(239, 68, 68, 0.24);
+  border-radius: 4px;
+  padding: 1px 2px;
+}
+
+.calCellYellow {
+  background: rgba(234, 179, 8, 0.28);
+  border-radius: 4px;
+  padding: 1px 2px;
+}
+
 @media (max-width: 720px) {
   .notesGrid {
     grid-template-columns: 1fr;
