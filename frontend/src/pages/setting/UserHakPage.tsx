@@ -19,6 +19,7 @@ const DEFAULT_HAK = [
   { code: 'OTOR_REVERSAL', label: 'Otorisasi Reversal' },
   { code: 'OTOR_PELUNASAN_DIPERCEPAT', label: 'Otorisasi Pelunasan Dipercepat' },
   { code: 'PENGKINIAN_DATA', label: 'Pengkinian Data' },
+  { code: 'OTOR_PERSEDIAAN', label: 'Otorisasi Persediaan' },
 ]
 
 export function UserHakPage() {

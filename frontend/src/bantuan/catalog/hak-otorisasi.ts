@@ -93,6 +93,11 @@ export const HAK_OTORISASI_GUIDE: HelpGuide = {
               'Pengkinian Data',
               'Memutus pengajuan pengkinian data (misalnya data debitur atau agunan).',
             ],
+            [
+              'OTOR_PERSEDIAAN',
+              'Otorisasi Persediaan',
+              'Memutus pengkinian Persediaan dan convert Kendaraan menjadi Agunan.',
+            ],
           ],
         },
       ],

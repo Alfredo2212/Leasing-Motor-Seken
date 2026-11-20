@@ -903,6 +903,96 @@ export const REPORT_COLUMN_CATALOG: Record<LaporanReportKey, ReportColumnDef[]> 
       positionHint: 'alwaysLast',
     },
   ]),
+  PERSEDIAAN: withOrders([
+    {
+      key: 'no',
+      label: 'No',
+      defaultVisible: true,
+      locked: true,
+      exportable: true,
+      positionHint: 'alwaysFirst',
+    },
+    {
+      key: 'id',
+      label: 'ID',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'tanggalSet',
+      label: 'Tanggal Set',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'ringkasan',
+      label: 'Ringkasan',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'harga',
+      label: 'Harga',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'coaDebet',
+      label: 'COA Debet',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'coaKredit',
+      label: 'COA Kredit',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'kodeCabang',
+      label: 'Cabang',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'user',
+      label: 'User',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'jumlahFoto',
+      label: 'Foto',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+  ]),
 }
 
 export const LAPORAN_REPORT_KEYS: LaporanReportKey[] = [
@@ -915,6 +1005,7 @@ export const LAPORAN_REPORT_KEYS: LaporanReportKey[] = [
   'TRANSAKSI',
   'INVENTARIS',
   'BDD',
+  'PERSEDIAAN',
 ]
 
 /** Indonesian labels for Setting UI report picker. */
@@ -928,6 +1019,7 @@ export const LAPORAN_REPORT_LABELS: Record<LaporanReportKey, string> = {
   TRANSAKSI: 'Laporan Transaksi',
   INVENTARIS: 'Laporan Inventaris',
   BDD: 'Laporan BDD',
+  PERSEDIAAN: 'Laporan Persediaan',
 }
 
 export function getReportColumnCatalog(reportKey: LaporanReportKey): ReportColumnDef[] {

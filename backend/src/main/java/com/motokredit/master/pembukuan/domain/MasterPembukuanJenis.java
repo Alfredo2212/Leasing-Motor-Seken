@@ -1,10 +1,12 @@
 package com.motokredit.master.pembukuan.domain;
 
-/** Jenis mapping induk Master Pembukuan Inventaris / BDD. */
+/** Jenis mapping induk Master Pembukuan Inventaris / BDD / Persediaan. */
 public enum MasterPembukuanJenis {
   INVENTARIS_BERWUJUD,
   INVENTARIS_TIDAK_BERWUJUD,
-  BDD;
+  BDD,
+  PERSEDIAAN_KENDARAAN,
+  PERSEDIAAN_LAINNYA;
 
   public static MasterPembukuanJenis fromCode(String raw) {
     if (raw == null || raw.isBlank()) {

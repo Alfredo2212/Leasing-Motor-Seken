@@ -9,8 +9,10 @@ import com.motokredit.master.pembukuan.domain.MasterPembukuanJenis;
 import com.motokredit.master.pembukuan.repo.MasterPembukuanGlobalRepository;
 import com.motokredit.master.pembukuan.web.dto.MasterPembukuanBddResponse;
 import com.motokredit.master.pembukuan.web.dto.MasterPembukuanInventarisResponse;
+import com.motokredit.master.pembukuan.web.dto.MasterPembukuanPersediaanResponse;
 import com.motokredit.master.pembukuan.web.dto.UpdateMasterPembukuanBddRequest;
 import com.motokredit.master.pembukuan.web.dto.UpdateMasterPembukuanInventarisRequest;
+import com.motokredit.master.pembukuan.web.dto.UpdateMasterPembukuanPersediaanRequest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -20,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Master Pembukuan — induk COA L2–L4 untuk Inventaris (Berwujud / Tidak Berwujud) dan BDD.
+ * Master Pembukuan — induk COA L2–L4 untuk Inventaris, BDD, dan Persediaan.
  */
 @Service
 public class MasterPembukuanService {
@@ -29,6 +31,9 @@ public class MasterPembukuanService {
 
   public static final String MSG_INVENTARIS_OVERLAP =
       "COA Inventaris Berwujud dan Tidak Berwujud tidak boleh overlap.";
+
+  public static final String MSG_PERSEDIAAN_OVERLAP =
+      "COA Persediaan Kendaraan dan Lainnya tidak boleh overlap.";
 
   private final MasterPembukuanGlobalRepository globalRepository;
   private final ChartOfAccountRepository coaRepository;
@@ -87,12 +92,39 @@ public class MasterPembukuanService {
   }
 
   @Transactional(readOnly = true)
+  public MasterPembukuanPersediaanResponse getPersediaan() {
+    return toPersediaanResponse(requireGlobal());
+  }
+
+  @Transactional
+  public MasterPembukuanPersediaanResponse updatePersediaan(
+      Long actorUserId, UpdateMasterPembukuanPersediaanRequest request) {
+    MasterPembukuanGlobal row = requireGlobal();
+    Long kendaraanId =
+        resolveParentOrNull(
+            request == null ? null : request.kendaraanCoaId(), "Persediaan Kendaraan");
+    Long lainnyaId =
+        resolveParentOrNull(request == null ? null : request.lainnyaCoaId(), "Persediaan Lainnya");
+    assertNoOverlap(kendaraanId, lainnyaId, MSG_PERSEDIAAN_OVERLAP);
+    row.setPersediaanKendaraanCoaId(kendaraanId);
+    row.setPersediaanLainnyaCoaId(lainnyaId);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    globalRepository.save(row);
+    coaService.markUsed(kendaraanId);
+    coaService.markUsed(lainnyaId);
+    return toPersediaanResponse(row);
+  }
+
+  @Transactional(readOnly = true)
   public boolean isLengkap(MasterPembukuanJenis jenis) {
     MasterPembukuanGlobal row = requireGlobal();
     return switch (jenis) {
       case INVENTARIS_BERWUJUD -> row.isInventarisBerwujudLengkap();
       case INVENTARIS_TIDAK_BERWUJUD -> row.isInventarisTidakBerwujudLengkap();
       case BDD -> row.isBddLengkap();
+      case PERSEDIAAN_KENDARAAN -> row.isPersediaanKendaraanLengkap();
+      case PERSEDIAAN_LAINNYA -> row.isPersediaanLainnyaLengkap();
     };
   }
 
@@ -112,6 +144,8 @@ public class MasterPembukuanService {
       case INVENTARIS_BERWUJUD -> row.getInventarisBerwujudCoaId();
       case INVENTARIS_TIDAK_BERWUJUD -> row.getInventarisTidakBerwujudCoaId();
       case BDD -> row.getBddCoaId();
+      case PERSEDIAAN_KENDARAAN -> row.getPersediaanKendaraanCoaId();
+      case PERSEDIAAN_LAINNYA -> row.getPersediaanLainnyaCoaId();
     };
   }
 
@@ -128,6 +162,16 @@ public class MasterPembukuanService {
   @Transactional(readOnly = true)
   public boolean isBddLengkap() {
     return isLengkap(MasterPembukuanJenis.BDD);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isPersediaanKendaraanLengkap() {
+    return isLengkap(MasterPembukuanJenis.PERSEDIAAN_KENDARAAN);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isPersediaanLainnyaLengkap() {
+    return isLengkap(MasterPembukuanJenis.PERSEDIAAN_LAINNYA);
   }
 
   private Long resolveParentOrNull(Long coaId, String label) {
@@ -200,6 +244,17 @@ public class MasterPembukuanService {
         row.getBddCoaId(),
         labelOf(row.getBddCoaId()),
         row.isBddLengkap(),
+        row.getUpdatedAt());
+  }
+
+  private MasterPembukuanPersediaanResponse toPersediaanResponse(MasterPembukuanGlobal row) {
+    return new MasterPembukuanPersediaanResponse(
+        row.getPersediaanKendaraanCoaId(),
+        labelOf(row.getPersediaanKendaraanCoaId()),
+        row.getPersediaanLainnyaCoaId(),
+        labelOf(row.getPersediaanLainnyaCoaId()),
+        row.isPersediaanKendaraanLengkap(),
+        row.isPersediaanLainnyaLengkap(),
         row.getUpdatedAt());
   }
 

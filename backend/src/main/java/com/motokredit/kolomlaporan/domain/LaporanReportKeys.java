@@ -14,6 +14,7 @@ public final class LaporanReportKeys {
   public static final String TRANSAKSI = "TRANSAKSI";
   public static final String INVENTARIS = "INVENTARIS";
   public static final String BDD = "BDD";
+  public static final String PERSEDIAAN = "PERSEDIAAN";
 
   public static final Set<String> ALL =
       Set.of(
@@ -25,7 +26,8 @@ public final class LaporanReportKeys {
           AGUNAN,
           TRANSAKSI,
           INVENTARIS,
-          BDD);
+          BDD,
+          PERSEDIAAN);
 
   private LaporanReportKeys() {}
 

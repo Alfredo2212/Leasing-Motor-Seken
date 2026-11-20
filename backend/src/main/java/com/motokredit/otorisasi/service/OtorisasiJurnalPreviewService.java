@@ -109,6 +109,10 @@ public class OtorisasiJurnalPreviewService {
     if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
       return OtorisasiJurnalBlockResponse.none("Pengkinian data tidak menghasilkan jurnal.");
     }
+    if (HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(req.getJenis())
+        && OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
+      return previewPersediaanAdjust(req);
+    }
     if (!OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
       return jurnalActualService.buildForDetail(req);
     }
@@ -144,9 +148,54 @@ public class OtorisasiJurnalPreviewService {
     }
   }
 
+  private OtorisasiJurnalBlockResponse previewPersediaanAdjust(OtorisasiRequest req) {
+    try {
+      Map<String, Object> map =
+          objectMapper.readValue(req.getSnapshotRingkas(), new TypeReference<>() {});
+      Object subjek = map.get("subjek");
+      if ("PERSEDIAAN_CONVERT".equals(subjek == null ? null : String.valueOf(subjek))) {
+        BigDecimal harga = toBd(map.get("harga"));
+        String hargaTxt = harga == null ? "harga stok" : "Rp " + harga.toPlainString();
+        return OtorisasiJurnalBlockResponse.none(
+            "Setelah Setuju akan diposting jurnal PERSEDIAAN_CONVERT: Dr COA keluar / Cr leaf"
+                + " Persediaan ("
+                + hargaTxt
+                + "), lalu buat Agunan COMPLETE.");
+      }
+      BigDecimal lama = toBd(map.get("hargaLama"));
+      BigDecimal baru = toBd(map.get("hargaBaru"));
+      if (lama == null || baru == null || lama.compareTo(baru) == 0) {
+        return OtorisasiJurnalBlockResponse.none(
+            "Pengkinian Persediaan tanpa perubahan harga — tidak ada jurnal Δ.");
+      }
+      BigDecimal delta = baru.subtract(lama);
+      String arah =
+          delta.compareTo(BigDecimal.ZERO) > 0
+              ? "naik Rp " + delta.toPlainString() + " (Dr leaf Persediaan / Cr leaf Kredit create)"
+              : "turun Rp " + delta.abs().toPlainString() + " (Cr leaf Persediaan / Dr leaf Kredit create)";
+      return OtorisasiJurnalBlockResponse.none(
+          "Setelah Setuju akan diposting jurnal PERSEDIAAN_ADJUST: harga " + arah + ".");
+    } catch (Exception e) {
+      return OtorisasiJurnalBlockResponse.none(
+          "Pengkinian Persediaan — jurnal Δ harga diposting saat Setuju bila harga berubah.");
+    }
+  }
+
+  private static BigDecimal toBd(Object v) {
+    if (v == null) {
+      return null;
+    }
+    try {
+      return new BigDecimal(String.valueOf(v));
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
   private List<JurnalPreviewHelper.PreviewLine> buildPreviewLines(OtorisasiRequest req) {
     String jenis = req.getJenis() == null ? "" : req.getJenis().trim();
-    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(jenis)) {
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(jenis)
+        || HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(jenis)) {
       return List.of();
     }
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(jenis)) {

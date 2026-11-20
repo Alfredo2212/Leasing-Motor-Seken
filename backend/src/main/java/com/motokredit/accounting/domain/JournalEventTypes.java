@@ -13,6 +13,12 @@ public final class JournalEventTypes {
   public static final String TRANSAKSI_LEDGER_LOKAL = "TRANSAKSI_LEDGER_LOKAL";
   public static final String TRANSAKSI_INVENTARIS = "TRANSAKSI_INVENTARIS";
   public static final String TRANSAKSI_BDD = "TRANSAKSI_BDD";
+  /** Create Persediaan — Pair Dr/Cr = harga. */
+  public static final String TRANSAKSI_PERSEDIAAN = "TRANSAKSI_PERSEDIAAN";
+  /** Pengkinian Δ harga Persediaan (PHASE 9.3). */
+  public static final String PERSEDIAAN_ADJUST = "PERSEDIAAN_ADJUST";
+  /** Convert Persediaan Kendaraan → Agunan (PHASE 9.4). */
+  public static final String PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
   /** EOD Pair 2 — amortisasi flat Inventaris (per baris jadwal JT). */
   public static final String INVENTARIS_AMORT = "INVENTARIS_AMORT";
   /** Penyelesaian Inventaris — catch-up / residual Pair 2 (bukan EOD). */
@@ -46,6 +52,9 @@ public final class JournalEventTypes {
   public static final String SRC_TRANSAKSI_LEDGER_LOKAL = "TRANSAKSI_LEDGER_LOKAL";
   public static final String SRC_TRANSAKSI_INVENTARIS = "TRANSAKSI_INVENTARIS";
   public static final String SRC_TRANSAKSI_BDD = "TRANSAKSI_BDD";
+  public static final String SRC_TRANSAKSI_PERSEDIAAN = "TRANSAKSI_PERSEDIAAN";
+  public static final String SRC_PERSEDIAAN_ADJUST = "PERSEDIAAN_ADJUST";
+  public static final String SRC_PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
   public static final String SRC_INVENTARIS_AMOR_LINE = "INVENTARIS_AMOR_LINE";
   /** Source = transaksi_inventaris.id — penyelesaian (Pair 2 catch-up / residual). */
   public static final String SRC_INVENTARIS_SETTLE_PAIR2 = "INVENTARIS_SETTLE_PAIR2";

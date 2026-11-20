@@ -47,6 +47,10 @@ const MONEY_KEYS = new Set([
   'dendaComponent',
   'total',
   'totalJadwal',
+  'harga',
+  'hargaLama',
+  'hargaBaru',
+  'nilaiTaksasi',
 ])
 
 const SNAPSHOT_LABELS: Record<string, string> = {
@@ -105,6 +109,14 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   jtPertama: 'JT pertama',
   jtTerakhir: 'JT terakhir',
   totalJadwal: 'Total jadwal amor',
+  persediaanId: 'ID Persediaan',
+  hargaLama: 'Harga lama',
+  hargaBaru: 'Harga baru',
+  nilaiTaksasi: 'Nilai taksasi',
+  coaDebetKeluarId: 'COA Debet keluar',
+  coaKreditPersediaanId: 'COA Kredit Persediaan',
+  label: 'Label',
+  subjek: 'Subjek',
 }
 
 function labelFor(key: string) {

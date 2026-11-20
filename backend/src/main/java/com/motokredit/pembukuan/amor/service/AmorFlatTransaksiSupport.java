@@ -220,7 +220,7 @@ public class AmorFlatTransaksiSupport {
     return jangkaWaktuBulan;
   }
 
-  private ChartOfAccount requireLeafUnderParent(Long parentId, Long leafId, String label) {
+  public ChartOfAccount requireLeafUnderParent(Long parentId, Long leafId, String label) {
     if (leafId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA " + label + " wajib dipilih.");
     }
@@ -235,7 +235,7 @@ public class AmorFlatTransaksiSupport {
   }
 
   /** Leaf postable bebas — tolak COA reserved Master Transaksi. */
-  private ChartOfAccount requireFreeLeaf(Long leafId, String label) {
+  public ChartOfAccount requireFreeLeaf(Long leafId, String label) {
     if (leafId == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "COA " + label + " wajib dipilih.");
     }

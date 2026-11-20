@@ -34,6 +34,9 @@ public class OtorisasiRequest {
   @Column(name = "agunan_id")
   private Long agunanId;
 
+  @Column(name = "persediaan_id")
+  private Long persediaanId;
+
   @Column(name = "user_pengaju_id", nullable = false)
   private Long userPengajuId;
 
@@ -109,6 +112,14 @@ public class OtorisasiRequest {
 
   public void setAgunanId(Long agunanId) {
     this.agunanId = agunanId;
+  }
+
+  public Long getPersediaanId() {
+    return persediaanId;
+  }
+
+  public void setPersediaanId(Long persediaanId) {
+    this.persediaanId = persediaanId;
   }
 
   public Long getUserPengajuId() {

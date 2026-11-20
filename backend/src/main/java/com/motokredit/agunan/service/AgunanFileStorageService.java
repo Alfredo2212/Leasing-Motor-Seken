@@ -172,6 +172,30 @@ public class AgunanFileStorageService {
     }
   }
 
+  /** Salin berkas eksternal (mis. foto Persediaan) ke folder agunan live. */
+  public String copyFromExternalFile(Long agunanId, Path source, String originalFilename) {
+    if (agunanId == null || agunanId <= 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Agunan tidak valid untuk salin foto.");
+    }
+    if (source == null || !Files.isRegularFile(source)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Berkas sumber foto tidak valid.");
+    }
+    String ext = extensionOf(originalFilename != null ? originalFilename : source.getFileName().toString());
+    Path dir = root.resolve(String.valueOf(agunanId));
+    try {
+      Files.createDirectories(dir);
+      String filename = "foto_" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
+      Path target = dir.resolve(filename).normalize();
+      if (!target.startsWith(root)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Path berkas tidak valid.");
+      }
+      Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+      return root.relativize(target).toString().replace('\\', '/');
+    } catch (IOException e) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal menyalin foto ke Agunan.");
+    }
+  }
+
   public void deleteFotoFile(String relativePath) {
     if (relativePath == null || relativePath.isBlank() || relativePath.contains("..")) {
       return;

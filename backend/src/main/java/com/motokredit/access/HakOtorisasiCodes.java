@@ -11,13 +11,16 @@ public final class HakOtorisasiCodes {
   public static final String OTOR_REVERSAL = "OTOR_REVERSAL";
   public static final String OTOR_PELUNASAN_DIPERCEPAT = "OTOR_PELUNASAN_DIPERCEPAT";
   public static final String PENGKINIAN_DATA = "PENGKINIAN_DATA";
+  /** Pengkinian Persediaan + convert Kendaraan → Agunan. */
+  public static final String OTOR_PERSEDIAAN = "OTOR_PERSEDIAAN";
 
   public static final List<String> ALL = List.of(
       DROPPING_KREDIT,
       OTOR_TRANSAKSI,
       OTOR_REVERSAL,
       OTOR_PELUNASAN_DIPERCEPAT,
-      PENGKINIAN_DATA);
+      PENGKINIAN_DATA,
+      OTOR_PERSEDIAAN);
 
   public static final Set<String> ALL_SET = Set.copyOf(ALL);
 
@@ -39,6 +42,7 @@ public final class HakOtorisasiCodes {
       case OTOR_PELUNASAN_DIPERCEPAT -> "Otorisasi Pelunasan Dipercepat";
       case DROPPING_KREDIT -> "Otorisasi Dropping Kredit";
       case PENGKINIAN_DATA -> "Pengkinian Data";
+      case OTOR_PERSEDIAAN -> "Otorisasi Persediaan";
       default -> jenis;
     };
   }

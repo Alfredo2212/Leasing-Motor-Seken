@@ -95,6 +95,34 @@ function readPengkinianRows(snap: Record<string, unknown> | null): {
       })
     }
   }
+  // Persediaan: hapusFotoIds + fotoStaged (bukan array `foto` Agunan/Nasabah).
+  if (Array.isArray(snap.hapusFotoIds)) {
+    for (const id of snap.hapusFotoIds) {
+      if (id == null) continue
+      foto.push({ slot: `hapus${id}`, aksi: 'HAPUS', namaFile: '' })
+    }
+  }
+  if (Array.isArray(snap.fotoStaged)) {
+    let i = 0
+    for (const row of snap.fotoStaged) {
+      i += 1
+      let path = ''
+      let original = ''
+      if (typeof row === 'string') {
+        path = row
+      } else if (row && typeof row === 'object') {
+        const item = row as Record<string, unknown>
+        path = item.path == null ? '' : String(item.path)
+        original = item.originalFilename == null ? '' : String(item.originalFilename)
+      }
+      const fromPath = path.includes('/') ? path.slice(path.lastIndexOf('/') + 1) : path
+      foto.push({
+        slot: `baru${i}`,
+        aksi: 'GANTI',
+        namaFile: original || fromPath || `foto baru ${i}`,
+      })
+    }
+  }
   return { perubahan, foto }
 }
 
@@ -109,9 +137,15 @@ function fotoBerkasLabel(slot: string, namaFile: string) {
 
 function PengkinianNasabahPanel({ snap }: { snap: Record<string, unknown> | null }) {
   const { perubahan, foto } = readPengkinianRows(snap)
-  const agunan = snap?.subjek === 'AGUNAN'
+  const subjek = typeof snap?.subjek === 'string' ? snap.subjek : ''
+  const agunan = subjek === 'AGUNAN'
+  const persediaan = subjek === 'PERSEDIAAN'
   const cif = snap?.cif == null || String(snap.cif).trim() === '' ? '—' : String(snap.cif)
   const label = snap?.label == null || String(snap.label).trim() === '' ? '—' : String(snap.label)
+  const persediaanId =
+    snap?.persediaanId == null || String(snap.persediaanId).trim() === ''
+      ? '—'
+      : String(snap.persediaanId)
   const columns: ColumnsType<PengkinianPerubahan> = [
     { title: 'Field', dataIndex: 'label', width: 220 },
     {
@@ -135,21 +169,33 @@ function PengkinianNasabahPanel({ snap }: { snap: Record<string, unknown> | null
       title: 'Aksi',
       dataIndex: 'aksi',
       width: 140,
-      render: (v: string) => FOTO_AKSI_LABEL[v] ?? v,
+      render: (v: string) =>
+        persediaan && v === 'GANTI' ? 'Ditambah' : (FOTO_AKSI_LABEL[v] ?? v),
     },
   ]
   return (
     <>
       <p className={styles.hint}>
-        Pengkinian data tidak memposting jurnal. Data hidup berubah hanya setelah Setuju.
+        {persediaan
+          ? 'Data hidup berubah hanya setelah Setuju. Jika harga berubah, jurnal PERSEDIAAN_ADJUST diposting ke leaf create yang sama (lihat panel Jurnal).'
+          : 'Pengkinian data tidak memposting jurnal. Data hidup berubah hanya setelah Setuju.'}
       </p>
       <div className={styles.kvGrid}>
+        {persediaan ? (
+          <div>
+            <span className={styles.kvLabel}>ID Persediaan</span>
+            <div className={styles.kvValue}>{persediaanId}</div>
+          </div>
+        ) : (
+          <div>
+            <span className={styles.kvLabel}>CIF</span>
+            <div className={styles.kvValue}>{cif}</div>
+          </div>
+        )}
         <div>
-          <span className={styles.kvLabel}>CIF</span>
-          <div className={styles.kvValue}>{cif}</div>
-        </div>
-        <div>
-          <span className={styles.kvLabel}>{agunan ? 'Agunan' : 'Nama'}</span>
+          <span className={styles.kvLabel}>
+            {persediaan ? 'Persediaan' : agunan ? 'Agunan' : 'Nama'}
+          </span>
           <div className={styles.kvValue}>{label}</div>
         </div>
       </div>
@@ -383,9 +429,15 @@ export function OtorisasiDetailSections({
   const extras = buildOtorisasiSnapshotExtras(detail, snap)
   const jurnal = detail.jurnal
   const jurnalTitle = journalSectionTitle(jurnal)
-  const isPengkinian = detail.jenis === 'PENGKINIAN_DATA'
+  const isPengkinian =
+    detail.jenis === 'PENGKINIAN_DATA' || detail.jenis === 'OTOR_PERSEDIAAN'
   const subjek = typeof snap?.subjek === 'string' ? snap.subjek : ''
-  const isPengkinianPanel = isPengkinian && (subjek === 'NASABAH' || subjek === 'AGUNAN')
+  const isConvertPersediaan = subjek === 'PERSEDIAAN_CONVERT'
+  const isPengkinianPanel =
+    isPengkinian &&
+    !isConvertPersediaan &&
+    (subjek === 'NASABAH' || subjek === 'AGUNAN' || subjek === 'PERSEDIAAN')
+  const isPengkinianPersediaan = isPengkinianPanel && subjek === 'PERSEDIAAN'
 
   const transaksiItem = {
     key: OTORISASI_DETAIL_SECTION_KEYS.transaksi,
@@ -443,24 +495,34 @@ export function OtorisasiDetailSections({
     ),
   }
 
-  const items = isPengkinianPanel
-    ? [
-        {
-          key: 'perubahan',
-          label: 'Perubahan Data',
-          children: <PengkinianNasabahPanel snap={snap} />,
-        },
-      ]
-    : isPengkinian
-      ? [transaksiItem, snapshotItem]
-      : [transaksiItem, jurnalItem, snapshotItem]
+  const perubahanItem = {
+    key: 'perubahan',
+    label: 'Perubahan Data',
+    children: <PengkinianNasabahPanel snap={snap} />,
+  }
+
+  const items = isPengkinianPersediaan
+    ? [perubahanItem, jurnalItem]
+    : isPengkinianPanel
+      ? [perubahanItem]
+      : isConvertPersediaan
+        ? [transaksiItem, jurnalItem, snapshotItem]
+        : isPengkinian
+          ? [transaksiItem, snapshotItem]
+          : [transaksiItem, jurnalItem, snapshotItem]
 
   return (
     <div className={[styles.root, className].filter(Boolean).join(' ')}>
       <Collapse
         size="small"
         bordered={false}
-        defaultActiveKey={isPengkinianPanel ? ['perubahan'] : defaultActiveKeys}
+        defaultActiveKey={
+          isPengkinianPersediaan
+            ? ['perubahan', OTORISASI_DETAIL_SECTION_KEYS.jurnal]
+            : isPengkinianPanel
+              ? ['perubahan']
+              : defaultActiveKeys
+        }
         items={items}
       />
     </div>

@@ -51,7 +51,7 @@ export const OTORISASI_PENDING_GUIDE: HelpGuide = {
             ],
             [
               'Jenis',
-              'Placeholder Semua jenis. DROPPING_KREDIT = Dropping Kredit. OTOR_TRANSAKSI = Otorisasi Transaksi. OTOR_REVERSAL = Otorisasi Reversal. OTOR_PELUNASAN_DIPERCEPAT = Pelunasan Dipercepat. PENGKINIAN_DATA = Pengkinian Data.',
+              'Placeholder Semua jenis. DROPPING_KREDIT = Dropping Kredit. OTOR_TRANSAKSI = Otorisasi Transaksi. OTOR_REVERSAL = Otorisasi Reversal. OTOR_PELUNASAN_DIPERCEPAT = Pelunasan Dipercepat. PENGKINIAN_DATA = Pengkinian Data. OTOR_PERSEDIAAN = Otorisasi Persediaan.',
             ],
             ['Jalur', 'Placeholder Semua jalur. REMOTE = Remote. MEJA = Meja. Jalur tidak tampil sebagai kolom tabel.'],
             [

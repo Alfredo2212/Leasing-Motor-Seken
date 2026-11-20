@@ -1,0 +1,405 @@
+package com.motokredit.pembukuan.persediaan.service;
+
+import com.motokredit.accounting.domain.JournalEntry;
+import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.JurnalService;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.common.web.ApiException;
+import com.motokredit.master.coa.domain.ChartOfAccount;
+import com.motokredit.master.coa.repo.ChartOfAccountRepository;
+import com.motokredit.master.coa.web.dto.CoaNodeResponse;
+import com.motokredit.master.pembukuan.domain.MasterPembukuanJenis;
+import com.motokredit.master.pembukuan.service.MasterPembukuanService;
+import com.motokredit.master.transaksi.service.MasterTransaksiService;
+import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.pembukuan.amor.service.AmorFlatTransaksiSupport;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanJenis;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanStatus;
+import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
+import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaanFoto;
+import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanFotoRepository;
+import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
+import com.motokredit.otorisasi.service.OtorisasiPersediaanService;
+import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
+import com.motokredit.pembukuan.persediaan.web.dto.CreatePersediaanRequest;
+import com.motokredit.pembukuan.persediaan.web.dto.PersediaanFotoItem;
+import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
+import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
+import com.motokredit.pembukuan.persediaan.web.dto.TransaksiPersediaanResponse;
+import com.motokredit.pembukuan.persediaan.web.dto.UpdatePersediaanRequest;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+@Service
+public class TransaksiPersediaanService {
+
+  private static final String KET_SISTEM = "Persediaan — create Dr/Cr";
+  private static final String DEFAULT_KODE_CABANG = "001";
+  private static final int MAX_FOTO = 12;
+
+  private final TransaksiPersediaanRepository persediaanRepository;
+  private final TransaksiPersediaanFotoRepository fotoRepository;
+  private final AmorFlatTransaksiSupport amorSupport;
+  private final MasterPembukuanService masterPembukuanService;
+  private final MasterTransaksiService masterTransaksiService;
+  private final ChartOfAccountRepository coaRepository;
+  private final SystemDateService systemDateService;
+  private final JurnalService jurnalService;
+  private final PersediaanFileStorageService fileStorage;
+  private final OtorisasiPersediaanService otorisasiPersediaanService;
+
+  public TransaksiPersediaanService(
+      TransaksiPersediaanRepository persediaanRepository,
+      TransaksiPersediaanFotoRepository fotoRepository,
+      AmorFlatTransaksiSupport amorSupport,
+      MasterPembukuanService masterPembukuanService,
+      MasterTransaksiService masterTransaksiService,
+      ChartOfAccountRepository coaRepository,
+      SystemDateService systemDateService,
+      JurnalService jurnalService,
+      PersediaanFileStorageService fileStorage,
+      OtorisasiPersediaanService otorisasiPersediaanService) {
+    this.persediaanRepository = persediaanRepository;
+    this.fotoRepository = fotoRepository;
+    this.amorSupport = amorSupport;
+    this.masterPembukuanService = masterPembukuanService;
+    this.masterTransaksiService = masterTransaksiService;
+    this.coaRepository = coaRepository;
+    this.systemDateService = systemDateService;
+    this.jurnalService = jurnalService;
+    this.fileStorage = fileStorage;
+    this.otorisasiPersediaanService = otorisasiPersediaanService;
+  }
+
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listDebetOptions(String jenisRaw) {
+    PersediaanJenis jenis = PersediaanJenis.fromCode(jenisRaw);
+    return amorSupport.listPair1DebetOptions(jenis.toMasterJenis());
+  }
+
+  @Transactional(readOnly = true)
+  public List<CoaNodeResponse> listKreditOptions() {
+    return amorSupport.listFreeLeafOptions();
+  }
+
+  @Transactional(readOnly = true)
+  public List<PersediaanListItemResponse> list(String jenisRaw, String statusRaw) {
+    String status =
+        statusRaw == null || statusRaw.isBlank() ? PersediaanStatus.AKTIF : statusRaw.trim();
+    List<TransaksiPersediaan> rows;
+    if (jenisRaw == null || jenisRaw.isBlank()) {
+      rows = persediaanRepository.findByStatusOrderByIdDesc(status);
+    } else {
+      PersediaanJenis jenis = PersediaanJenis.fromCode(jenisRaw);
+      rows = persediaanRepository.findByJenisAndStatusOrderByIdDesc(jenis.name(), status);
+    }
+    List<PersediaanListItemResponse> out = new ArrayList<>(rows.size());
+    for (TransaksiPersediaan row : rows) {
+      int fotoCount = (int) fotoRepository.countByPersediaanId(row.getId());
+      out.add(
+          new PersediaanListItemResponse(
+              row.getId(),
+              row.getJenis(),
+              row.getStatus(),
+              row.getHarga(),
+              row.getTanggalSet(),
+              ringkasan(row),
+              row.getKodeCabang(),
+              fotoCount));
+    }
+    return out;
+  }
+
+  @Transactional(readOnly = true)
+  public TransaksiPersediaanResponse get(Long id) {
+    TransaksiPersediaan row =
+        persediaanRepository
+            .findById(id)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Persediaan tidak ditemukan."));
+    return toResponse(row);
+  }
+
+  @Transactional
+  public PersediaanMutationResponse create(UserAccount teller, CreatePersediaanRequest request) {
+    return create(teller, request, null);
+  }
+
+  @Transactional
+  public PersediaanMutationResponse create(
+      UserAccount teller, CreatePersediaanRequest request, MultipartFile[] fotos) {
+    if (request == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request Persediaan wajib diisi.");
+    }
+    PersediaanJenis jenis = PersediaanJenis.fromCode(request.jenis());
+    MasterPembukuanJenis masterJenis = jenis.toMasterJenis();
+    Long parentId = masterPembukuanService.requireParentCoaId(masterJenis);
+    BigDecimal harga = AmorFlatTransaksiSupport.requireIntegerRupiah(request.harga());
+    ChartOfAccount debet =
+        amorSupport.requireLeafUnderParent(parentId, request.coaDebetId(), "Debet");
+    ChartOfAccount kredit = amorSupport.requireFreeLeaf(request.coaKreditId(), "Kredit");
+    if (Objects.equals(debet.getId(), kredit.getId())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA Debet dan Kredit tidak boleh sama.");
+    }
+
+    gateSaldo(teller.getId(), debet.getId(), kredit.getId(), harga);
+
+    TransaksiPersediaan row = new TransaksiPersediaan();
+    row.setJenis(jenis.name());
+    row.setStatus(PersediaanStatus.AKTIF);
+    row.setUserTransaksiId(teller.getId());
+    row.setKodeCabang(DEFAULT_KODE_CABANG);
+    row.setHarga(harga);
+    row.setCoaDebetId(debet.getId());
+    row.setCoaKreditId(kredit.getId());
+    row.setMasterParentCoaId(parentId);
+    row.setTanggalSet(systemDateService.current());
+
+    if (jenis == PersediaanJenis.KENDARAAN) {
+      applyKendaraanFields(row, request);
+    } else {
+      applyLainnyaFields(row, request);
+    }
+
+    TransaksiPersediaan saved = persediaanRepository.save(row);
+
+    if (fotos != null) {
+      if (fotos.length > MAX_FOTO) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Maksimal " + MAX_FOTO + " foto.");
+      }
+      int urutan = 0;
+      for (MultipartFile file : fotos) {
+        if (file == null || file.isEmpty()) {
+          continue;
+        }
+        fileStorage.assertUploadableImage(file);
+        String path = fileStorage.storeFoto(saved.getId(), file);
+        if (path == null) {
+          continue;
+        }
+        TransaksiPersediaanFoto foto = new TransaksiPersediaanFoto();
+        foto.setPersediaanId(saved.getId());
+        foto.setFilePath(path);
+        foto.setOriginalFilename(file.getOriginalFilename());
+        foto.setUrutan(urutan++);
+        fotoRepository.save(foto);
+      }
+    }
+
+    String ketUser = buildKeteranganUser(saved);
+    JournalEntry entry =
+        jurnalService.postPair(
+            saved.getTanggalSet(),
+            JournalEventTypes.TRANSAKSI_PERSEDIAAN,
+            KET_SISTEM,
+            ketUser,
+            saved.getCoaDebetId(),
+            saved.getCoaKreditId(),
+            saved.getHarga(),
+            JournalEventTypes.SRC_TRANSAKSI_PERSEDIAAN,
+            saved.getId(),
+            null,
+            null,
+            teller.getId(),
+            null,
+            false);
+    if (entry == null) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal posting jurnal Persediaan.");
+    }
+    saved.setJournalEntryId(entry.getId());
+    saved.touchUpdatedAt();
+    persediaanRepository.save(saved);
+
+    return new PersediaanMutationResponse("Persediaan berhasil dicatat.", toResponse(saved));
+  }
+
+  @Transactional
+  public PersediaanMutationResponse update(
+      UserAccount pengaju,
+      Long id,
+      UpdatePersediaanRequest request,
+      MultipartFile[] fotosBaru) {
+    TransaksiPersediaan live =
+        persediaanRepository
+            .findById(id)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Persediaan tidak ditemukan."));
+    if (!PersediaanStatus.AKTIF.equals(live.getStatus())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Hanya Persediaan AKTIF yang dapat dikinikan.");
+    }
+    OtorisasiPersediaanService.AjukanResult result =
+        otorisasiPersediaanService.ajukan(live, request, fotosBaru, pengaju);
+    TransaksiPersediaan refreshed =
+        persediaanRepository.findById(id).orElse(live);
+    return new PersediaanMutationResponse(result.message(), toResponse(refreshed));
+  }
+
+  @Transactional
+  public PersediaanMutationResponse convert(
+      UserAccount pengaju, Long id, ConvertPersediaanRequest request) {
+    TransaksiPersediaan live =
+        persediaanRepository
+            .findById(id)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Persediaan tidak ditemukan."));
+    OtorisasiPersediaanService.AjukanResult result =
+        otorisasiPersediaanService.ajukanConvert(live, request, pengaju);
+    TransaksiPersediaan refreshed = persediaanRepository.findById(id).orElse(live);
+    return new PersediaanMutationResponse(result.message(), toResponse(refreshed));
+  }
+
+  @Transactional(readOnly = true)
+  public Resource loadFoto(Long persediaanId, Long fotoId) {
+    TransaksiPersediaanFoto foto =
+        fotoRepository
+            .findById(fotoId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan."));
+    if (!Objects.equals(foto.getPersediaanId(), persediaanId)) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
+    }
+    return fileStorage.loadFoto(foto.getFilePath());
+  }
+
+  private void applyKendaraanFields(TransaksiPersediaan row, CreatePersediaanRequest request) {
+    row.setJenisKendaraan(trimToNull(request.jenisKendaraan()));
+    row.setMerk(trimToNull(request.merk()));
+    row.setTipe(trimToNull(request.tipe()));
+    row.setTahunPembuatan(request.tahunPembuatan());
+    row.setNomorPolisi(trimToNull(request.nomorPolisi()));
+    row.setNomorMesin(trimToNull(request.nomorMesin()));
+    row.setNomorRangka(trimToNull(request.nomorRangka()));
+    row.setWarna(trimToNull(request.warna()));
+    row.setStnkNomor(trimToNull(request.stnkNomor()));
+    row.setStnkBerlakuMulai(request.stnkBerlakuMulai());
+    row.setStnkBerlakuSampai(request.stnkBerlakuSampai());
+    row.setBpkbAtasNama(trimToNull(request.bpkbAtasNama()));
+    row.setBpkbNomor(trimToNull(request.bpkbNomor()));
+    row.setBpkbTanggalDikeluarkan(request.bpkbTanggalDikeluarkan());
+    row.setBpkbPemilik(trimToNull(request.bpkbPemilik()));
+    row.setKeterangan(trimToNull(request.keterangan()));
+    row.setNama(null);
+    row.setKuantitas(null);
+  }
+
+  private void applyLainnyaFields(TransaksiPersediaan row, CreatePersediaanRequest request) {
+    String nama = trimToNull(request.nama());
+    if (nama == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nama wajib diisi.");
+    }
+    if (request.kuantitas() == null || request.kuantitas() < 1) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kuantitas wajib diisi (minimal 1).");
+    }
+    row.setNama(nama);
+    row.setKuantitas(request.kuantitas());
+    row.setKeterangan(trimToNull(request.keterangan()));
+  }
+
+  private void gateSaldo(Long userId, Long debetId, Long kreditId, BigDecimal harga) {
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        userId, debetId, harga, BigDecimal.ZERO);
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        userId, kreditId, BigDecimal.ZERO, harga);
+  }
+
+  private TransaksiPersediaanResponse toResponse(TransaksiPersediaan row) {
+    List<PersediaanFotoItem> foto =
+        fotoRepository.findByPersediaanIdOrderByUrutanAscIdAsc(row.getId()).stream()
+            .map(f -> new PersediaanFotoItem(f.getId(), f.getOriginalFilename(), f.getUrutan()))
+            .toList();
+    return new TransaksiPersediaanResponse(
+        row.getId(),
+        row.getJenis(),
+        row.getStatus(),
+        row.getUserTransaksiId(),
+        row.getKodeCabang(),
+        row.getHarga(),
+        row.getCoaDebetId(),
+        labelOf(row.getCoaDebetId()),
+        row.getCoaKreditId(),
+        labelOf(row.getCoaKreditId()),
+        row.getMasterParentCoaId(),
+        row.getJournalEntryId(),
+        row.getTanggalSet(),
+        row.getJenisKendaraan(),
+        row.getMerk(),
+        row.getTipe(),
+        row.getTahunPembuatan(),
+        row.getNomorPolisi(),
+        row.getNomorMesin(),
+        row.getNomorRangka(),
+        row.getWarna(),
+        row.getStnkNomor(),
+        row.getStnkBerlakuMulai(),
+        row.getStnkBerlakuSampai(),
+        row.getBpkbAtasNama(),
+        row.getBpkbNomor(),
+        row.getBpkbTanggalDikeluarkan(),
+        row.getBpkbPemilik(),
+        row.getKeterangan(),
+        row.getNama(),
+        row.getKuantitas(),
+        foto,
+        otorisasiPersediaanService.isMenunggu(row.getId()),
+        row.getCreatedAt(),
+        row.getUpdatedAt());
+  }
+
+  private String labelOf(Long coaId) {
+    if (coaId == null) {
+      return null;
+    }
+    return coaRepository
+        .findById(coaId)
+        .map(c -> c.getKode() + " — " + c.getNama())
+        .orElse(null);
+  }
+
+  private static String ringkasan(TransaksiPersediaan row) {
+    if (PersediaanJenis.LAINNYA.name().equals(row.getJenis())) {
+      return row.getNama() == null ? "—" : row.getNama();
+    }
+    String joined =
+        String.join(
+            " ",
+            nullToEmpty(row.getJenisKendaraan()),
+            nullToEmpty(row.getMerk()),
+            nullToEmpty(row.getTipe()),
+            nullToEmpty(row.getNomorPolisi()));
+    String trimmed = joined.trim();
+    return trimmed.isEmpty() ? "Kendaraan #" + row.getId() : trimmed;
+  }
+
+  private static String buildKeteranganUser(TransaksiPersediaan row) {
+    if (PersediaanJenis.LAINNYA.name().equals(row.getJenis())) {
+      String base = "Persediaan Lainnya: " + row.getNama() + " (qty " + row.getKuantitas() + ")";
+      if (row.getKeterangan() != null && !row.getKeterangan().isBlank()) {
+        return base + " — " + row.getKeterangan().trim();
+      }
+      return base;
+    }
+    String ringkas = ringkasan(row);
+    if (row.getKeterangan() != null && !row.getKeterangan().isBlank()) {
+      return "Persediaan Kendaraan: " + ringkas + " — " + row.getKeterangan().trim();
+    }
+    return "Persediaan Kendaraan: " + ringkas;
+  }
+
+  private static String trimToNull(String value) {
+    if (value == null) {
+      return null;
+    }
+    String t = value.trim();
+    return t.isEmpty() ? null : t;
+  }
+
+  private static String nullToEmpty(String value) {
+    return value == null ? "" : value.trim();
+  }
+}

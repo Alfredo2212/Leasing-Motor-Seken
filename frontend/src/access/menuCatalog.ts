@@ -50,12 +50,14 @@ export type MenuCode =
   | 'LAPORAN_LABA_RUGI'
   | 'LAPORAN_INVENTARIS'
   | 'LAPORAN_BDD'
+  | 'LAPORAN_PERSEDIAAN'
   | 'LAPORAN_KEHADIRAN'
   | 'LAPORAN_COLLECTOR'
   | 'EOD'
   | 'PEMBUKUAN_RINCIAN_ABA'
   | 'PEMBUKUAN_INVENTARIS'
   | 'PEMBUKUAN_BDD'
+  | 'PEMBUKUAN_PERSEDIAAN'
   | 'BACKUP_DATABASE'
   | 'BACKUP_RESTORE_DATABASE'
   | 'BACKUP_UPLOADS'
@@ -213,6 +215,11 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'LAPORAN_BDD', path: '/pelaporan/bdd', label: 'Pelaporan / Laporan BDD' },
   {
+    code: 'LAPORAN_PERSEDIAAN',
+    path: '/pelaporan/persediaan',
+    label: 'Pelaporan / Laporan Persediaan',
+  },
+  {
     code: 'LAPORAN_KEHADIRAN',
     path: '/pelaporan/kehadiran',
     label: 'Pelaporan / Laporan Kehadiran',
@@ -237,6 +244,11 @@ export const MENU_CATALOG: MenuDef[] = [
     code: 'PEMBUKUAN_BDD',
     path: '/pembukuan/bdd',
     label: 'Pembukuan / BDD',
+  },
+  {
+    code: 'PEMBUKUAN_PERSEDIAAN',
+    path: '/pembukuan/persediaan',
+    label: 'Pembukuan / Persediaan',
   },
   {
     code: 'BACKUP_DATABASE',
@@ -384,6 +396,7 @@ const PELAPORAN_MENU_CODES: MenuCode[] = [
   'LAPORAN_LABA_RUGI',
   'LAPORAN_INVENTARIS',
   'LAPORAN_BDD',
+  'LAPORAN_PERSEDIAAN',
   'LAPORAN_KEHADIRAN',
   'LAPORAN_COLLECTOR',
 ]
@@ -398,6 +411,7 @@ const PEMBUKUAN_MENU_CODES: MenuCode[] = [
   'PEMBUKUAN_RINCIAN_ABA',
   'PEMBUKUAN_INVENTARIS',
   'PEMBUKUAN_BDD',
+  'PEMBUKUAN_PERSEDIAAN',
 ]
 
 const BACKUP_MENU_CODES: MenuCode[] = [
@@ -656,6 +670,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   if (pathname === '/pembukuan/bdd' || pathname.startsWith('/pembukuan/bdd/')) {
     return 'PEMBUKUAN_BDD'
   }
+  if (pathname === '/pembukuan/persediaan' || pathname.startsWith('/pembukuan/persediaan/')) {
+    return 'PEMBUKUAN_PERSEDIAAN'
+  }
   if (pathname === '/pembukuan/coa' || pathname.startsWith('/pembukuan/coa/')) {
     return 'MASTER_PEMBUKUAN'
   }
@@ -714,6 +731,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/pelaporan/bdd' || pathname.startsWith('/pelaporan/bdd/')) {
     return 'LAPORAN_BDD'
+  }
+  if (pathname === '/pelaporan/persediaan' || pathname.startsWith('/pelaporan/persediaan/')) {
+    return 'LAPORAN_PERSEDIAAN'
   }
   if (pathname === '/pelaporan/kehadiran' || pathname.startsWith('/pelaporan/kehadiran/')) {
     return 'LAPORAN_KEHADIRAN'

@@ -55,7 +55,7 @@ export function MasterPembukuanLayout() {
   return (
     <GroupShell
       title="Master Pembukuan"
-      description="Struktur akun buku besar, warna COA, dan mapping induk Inventaris / BDD"
+      description="Struktur akun buku besar, warna COA, dan mapping induk Inventaris / BDD / Persediaan"
       icon={<BankOutlined />}
       tabs={[
         {
@@ -77,6 +77,11 @@ export function MasterPembukuanLayout() {
           key: 'bdd',
           path: '/master/pembukuan/bdd',
           label: 'BDD',
+        },
+        {
+          key: 'persediaan',
+          path: '/master/pembukuan/persediaan',
+          label: 'Persediaan',
         },
       ]}
     />

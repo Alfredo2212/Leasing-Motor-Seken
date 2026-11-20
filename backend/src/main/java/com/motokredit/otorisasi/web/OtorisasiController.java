@@ -195,6 +195,10 @@ public class OtorisasiController {
           principal.getUser(), MenuCodes.NASABAH, MenuCodes.AGUNAN);
       return;
     }
+    if (HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(normalized)) {
+      menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_PERSEDIAAN);
+      return;
+    }
     menuAccessService.requireAnyMenu(
         principal.getUser(),
         MenuCodes.KREDIT,

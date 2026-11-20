@@ -10,6 +10,7 @@ import { CoaPage } from './pages/CoaPage'
 import { CoaWarnaPage } from './pages/master/CoaWarnaPage'
 import { MasterPembukuanInventarisPage } from './pages/master/MasterPembukuanInventarisPage'
 import { MasterPembukuanBddPage } from './pages/master/MasterPembukuanBddPage'
+import { MasterPembukuanPersediaanPage } from './pages/master/MasterPembukuanPersediaanPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
@@ -102,6 +103,7 @@ import { NominatifKreditDetailPage } from './pages/pelaporan/NominatifKreditDeta
 import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 import { LaporanInventarisPage } from './pages/pelaporan/LaporanInventarisPage'
 import { LaporanBddPage } from './pages/pelaporan/LaporanBddPage'
+import { LaporanPersediaanPage } from './pages/pelaporan/LaporanPersediaanPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { BackupDatabasePage } from './pages/backup/BackupDatabasePage'
@@ -114,6 +116,7 @@ import { PengajuanHubPage } from './pages/pengajuan/PengajuanHubPage'
 import { RincianAbaPage } from './pages/pembukuan/RincianAbaPage'
 import { TransaksiInventarisPage } from './pages/pembukuan/TransaksiInventarisPage'
 import { TransaksiBddPage } from './pages/pembukuan/TransaksiBddPage'
+import { TransaksiPersediaanPage } from './pages/pembukuan/TransaksiPersediaanPage'
 import { BantuanHubPage } from './pages/bantuan/BantuanHubPage'
 import { BantuanGuidePage } from './pages/bantuan/BantuanGuidePage'
 
@@ -291,6 +294,7 @@ function App() {
                 <Route path="warna-coa" element={<CoaWarnaPage />} />
                 <Route path="inventaris" element={<MasterPembukuanInventarisPage />} />
                 <Route path="bdd" element={<MasterPembukuanBddPage />} />
+                <Route path="persediaan" element={<MasterPembukuanPersediaanPage />} />
               </Route>
               <Route
                 path="/master/transaksi"
@@ -507,6 +511,14 @@ function App() {
                   </RequireMenu>
                 }
               />
+              <Route
+                path="/pembukuan/persediaan"
+                element={
+                  <RequireMenu>
+                    <TransaksiPersediaanPage />
+                  </RequireMenu>
+                }
+              />
               <Route path="/pembukuan/eod" element={<Navigate to="/eod" replace />} />
               <Route path="/pembukuan/jurnal" element={<Navigate to="/pelaporan/jurnal" replace />} />
               <Route path="/pembukuan/gl" element={<Navigate to="/pelaporan/buku-besar" replace />} />
@@ -674,6 +686,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <LaporanBddPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/persediaan"
+                element={
+                  <RequireMenu>
+                    <LaporanPersediaanPage />
                   </RequireMenu>
                 }
               />

@@ -104,6 +104,8 @@ public final class MenuCodes {
   public static final String LAPORAN_LABA_RUGI = "LAPORAN_LABA_RUGI";
   public static final String LAPORAN_INVENTARIS = "LAPORAN_INVENTARIS";
   public static final String LAPORAN_BDD = "LAPORAN_BDD";
+  /** Pelaporan / Laporan Persediaan. */
+  public static final String LAPORAN_PERSEDIAAN = "LAPORAN_PERSEDIAAN";
   /** Laporan Kehadiran — gate EDGE. */
   public static final String LAPORAN_KEHADIRAN = "LAPORAN_KEHADIRAN";
   /** Laporan Collector — gate EDGE. */
@@ -154,6 +156,9 @@ public final class MenuCodes {
 
   /** Pembukuan / Transaksi BDD. */
   public static final String PEMBUKUAN_BDD = "PEMBUKUAN_BDD";
+
+  /** Pembukuan / Persediaan (Kendaraan | Lainnya). */
+  public static final String PEMBUKUAN_PERSEDIAAN = "PEMBUKUAN_PERSEDIAAN";
 
   /** @deprecated diganti LAPORAN_* / EOD — masih dibaca untuk migrasi. */
   @Deprecated
@@ -252,12 +257,14 @@ public final class MenuCodes {
       LAPORAN_LABA_RUGI,
       LAPORAN_INVENTARIS,
       LAPORAN_BDD,
+      LAPORAN_PERSEDIAAN,
       LAPORAN_KEHADIRAN,
       LAPORAN_COLLECTOR,
       EOD,
       PEMBUKUAN_RINCIAN_ABA,
       PEMBUKUAN_INVENTARIS,
       PEMBUKUAN_BDD,
+      PEMBUKUAN_PERSEDIAAN,
       BACKUP_DATABASE,
       BACKUP_RESTORE_DATABASE,
       BACKUP_UPLOADS,

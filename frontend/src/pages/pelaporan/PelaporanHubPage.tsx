@@ -125,6 +125,15 @@ export function PelaporanHubPage() {
           visible: can('LAPORAN_BDD'),
         },
         {
+          key: 'persediaan',
+          path: '/pelaporan/persediaan',
+          title: 'Laporan Persediaan',
+          description: 'Daftar stok Persediaan Kendaraan dan Lainnya.',
+          icon: <CarOutlined />,
+          tone: 'slate' as const,
+          visible: can('LAPORAN_PERSEDIAAN'),
+        },
+        {
           key: 'kehadiran',
           path: '/pelaporan/kehadiran',
           title: 'Laporan Kehadiran',

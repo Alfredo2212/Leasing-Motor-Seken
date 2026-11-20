@@ -53,7 +53,8 @@ public class OtorisasiKandidatService {
 
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(normalized)
         || HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(normalized)
-        || HakOtorisasiCodes.PENGKINIAN_DATA.equals(normalized)) {
+        || HakOtorisasiCodes.PENGKINIAN_DATA.equals(normalized)
+        || HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(normalized)) {
       return mapOnline(userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized));
     }
 

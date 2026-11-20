@@ -56,7 +56,7 @@ export const OTORISASI_OUTBOX_GUIDE: HelpGuide = {
             ],
             [
               'Jenis',
-              'DROPPING_KREDIT = Dropping Kredit. OTOR_TRANSAKSI = Otorisasi Transaksi. OTOR_REVERSAL = Otorisasi Reversal. OTOR_PELUNASAN_DIPERCEPAT = Pelunasan Dipercepat. PENGKINIAN_DATA = Pengkinian Data. Placeholder Semua jenis.',
+              'DROPPING_KREDIT = Dropping Kredit. OTOR_TRANSAKSI = Otorisasi Transaksi. OTOR_REVERSAL = Otorisasi Reversal. OTOR_PELUNASAN_DIPERCEPAT = Pelunasan Dipercepat. PENGKINIAN_DATA = Pengkinian Data. OTOR_PERSEDIAAN = Otorisasi Persediaan. Placeholder Semua jenis.',
             ],
             ['Jalur', 'REMOTE = Remote. MEJA = Meja. Placeholder Semua jalur.'],
             [

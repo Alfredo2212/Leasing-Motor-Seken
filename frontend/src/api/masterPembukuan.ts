@@ -18,6 +18,16 @@ export type MasterPembukuanBdd = {
   updatedAt: string
 }
 
+export type MasterPembukuanPersediaan = {
+  kendaraanCoaId: number | null
+  kendaraanCoaLabel: string | null
+  lainnyaCoaId: number | null
+  lainnyaCoaLabel: string | null
+  kendaraanLengkap: boolean
+  lainnyaLengkap: boolean
+  updatedAt: string
+}
+
 export { listCoaParentsL2L4 }
 export type { CoaNode }
 
@@ -54,4 +64,22 @@ export async function updateMasterPembukuanBdd(payload: {
     body: JSON.stringify(payload),
   })
   return readJsonOrThrow(response, 'Gagal menyimpan Master BDD')
+}
+
+export async function getMasterPembukuanPersediaan(): Promise<MasterPembukuanPersediaan> {
+  const response = await fetch('/api/master/pembukuan/persediaan', { credentials: 'include' })
+  return readJsonOrThrow<MasterPembukuanPersediaan>(response, 'Gagal memuat Master Persediaan')
+}
+
+export async function updateMasterPembukuanPersediaan(payload: {
+  kendaraanCoaId: number | null
+  lainnyaCoaId: number | null
+}): Promise<{ message: string; persediaan: MasterPembukuanPersediaan }> {
+  const response = await fetch('/api/master/pembukuan/persediaan', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return readJsonOrThrow(response, 'Gagal menyimpan Master Persediaan')
 }

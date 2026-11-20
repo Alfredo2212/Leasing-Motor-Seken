@@ -13,6 +13,8 @@ export function jenisOtorisasiLabel(jenis: string) {
       return 'Pelunasan Dipercepat'
     case 'PENGKINIAN_DATA':
       return 'Pengkinian Data'
+    case 'OTOR_PERSEDIAAN':
+      return 'Otorisasi Persediaan'
     default:
       return jenis
   }

@@ -25,6 +25,12 @@ public class MasterPembukuanGlobal {
   @Column(name = "bdd_coa_id")
   private Long bddCoaId;
 
+  @Column(name = "persediaan_kendaraan_coa_id")
+  private Long persediaanKendaraanCoaId;
+
+  @Column(name = "persediaan_lainnya_coa_id")
+  private Long persediaanLainnyaCoaId;
+
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
 
@@ -63,6 +69,22 @@ public class MasterPembukuanGlobal {
     this.bddCoaId = bddCoaId;
   }
 
+  public Long getPersediaanKendaraanCoaId() {
+    return persediaanKendaraanCoaId;
+  }
+
+  public void setPersediaanKendaraanCoaId(Long persediaanKendaraanCoaId) {
+    this.persediaanKendaraanCoaId = persediaanKendaraanCoaId;
+  }
+
+  public Long getPersediaanLainnyaCoaId() {
+    return persediaanLainnyaCoaId;
+  }
+
+  public void setPersediaanLainnyaCoaId(Long persediaanLainnyaCoaId) {
+    this.persediaanLainnyaCoaId = persediaanLainnyaCoaId;
+  }
+
   public Instant getUpdatedAt() {
     return updatedAt;
   }
@@ -89,5 +111,13 @@ public class MasterPembukuanGlobal {
 
   public boolean isBddLengkap() {
     return bddCoaId != null;
+  }
+
+  public boolean isPersediaanKendaraanLengkap() {
+    return persediaanKendaraanCoaId != null;
+  }
+
+  public boolean isPersediaanLainnyaLengkap() {
+    return persediaanLainnyaCoaId != null;
   }
 }

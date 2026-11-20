@@ -54,6 +54,7 @@ app:
   file-storage-path-bap: ${FILE_STORAGE_PATH_BAP:./data/uploads/bap}
   file-storage-path-denah: ${FILE_STORAGE_PATH_DENAH:./data/uploads/denah}
   file-storage-path-collector: ${FILE_STORAGE_PATH_COLLECTOR:./data/uploads/collector}
+  file-storage-path-persediaan: ${FILE_STORAGE_PATH_PERSEDIAAN:./data/uploads/persediaan}
   foto-model-python: ${FOTO_MODEL_PYTHON:python}
   foto-model-script: ${FOTO_MODEL_SCRIPT:}
   # Auto SQL backup (SOD/EOD) — hanya saat lisensi UNLOCKED. Unduhan manual tidak memakai slot retensi.

@@ -224,6 +224,9 @@ function buildPrimaryMenu(
   if (can('PEMBUKUAN_BDD')) {
     pembukuanChildren.push({ key: '/pembukuan/bdd', label: 'BDD' })
   }
+  if (can('PEMBUKUAN_PERSEDIAAN')) {
+    pembukuanChildren.push({ key: '/pembukuan/persediaan', label: 'Persediaan' })
+  }
 
   const pelaporanChildren: MenuItem[] = []
   if (can('LAPORAN_JURNAL')) {
@@ -258,6 +261,9 @@ function buildPrimaryMenu(
   }
   if (can('LAPORAN_BDD')) {
     pelaporanChildren.push({ key: '/pelaporan/bdd', label: 'Laporan BDD' })
+  }
+  if (can('LAPORAN_PERSEDIAAN')) {
+    pelaporanChildren.push({ key: '/pelaporan/persediaan', label: 'Laporan Persediaan' })
   }
   if (can('LAPORAN_KEHADIRAN')) {
     pelaporanChildren.push({ key: '/pelaporan/kehadiran', label: 'Laporan Kehadiran' })
@@ -592,6 +598,9 @@ function AppShellInner() {
     if (path.startsWith('/pembukuan/bdd')) {
       return '/pembukuan/bdd'
     }
+    if (path.startsWith('/pembukuan/persediaan')) {
+      return '/pembukuan/persediaan'
+    }
     if (path.startsWith('/audit/interface')) {
       return '/audit/interface'
     }
@@ -617,6 +626,7 @@ function AppShellInner() {
     if (location.pathname.startsWith('/pembukuan/rincian-aba')) return ['pembukuan']
     if (location.pathname.startsWith('/pembukuan/inventaris')) return ['pembukuan']
     if (location.pathname.startsWith('/pembukuan/bdd')) return ['pembukuan']
+    if (location.pathname.startsWith('/pembukuan/persediaan')) return ['pembukuan']
     if (location.pathname.startsWith('/pelaporan')) return ['pelaporan']
     if (location.pathname.startsWith('/backup')) return ['backup']
     if (location.pathname.startsWith('/audit')) return ['audit']
