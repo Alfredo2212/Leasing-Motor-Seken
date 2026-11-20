@@ -80,6 +80,14 @@ public class UserAccount {
   @Column(name = "avatar_path", length = 512)
   private String avatarPath;
 
+  /** Akses Edge (default ON). OFF = kill-switch login Edge setelah push. */
+  @Column(name = "akses_edge", nullable = false)
+  private boolean aksesEdge = true;
+
+  /** Naikkan saat SA reset wajah → Edge hapus embedding & wajib enroll ulang. */
+  @Column(name = "face_reset_token", nullable = false)
+  private long faceResetToken = 0L;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -249,6 +257,22 @@ public class UserAccount {
 
   public void setAvatarPath(String avatarPath) {
     this.avatarPath = avatarPath;
+  }
+
+  public boolean isAksesEdge() {
+    return aksesEdge;
+  }
+
+  public void setAksesEdge(boolean aksesEdge) {
+    this.aksesEdge = aksesEdge;
+  }
+
+  public long getFaceResetToken() {
+    return faceResetToken;
+  }
+
+  public void setFaceResetToken(long faceResetToken) {
+    this.faceResetToken = Math.max(0L, faceResetToken);
   }
 
   public Instant getCreatedAt() {

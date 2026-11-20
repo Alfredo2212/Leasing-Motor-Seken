@@ -108,6 +108,9 @@ public class MenuAccessService {
     } else {
       for (UserMenu row : userMenuRepository.findByUserId(user.getId())) {
         String code = row.getMenuCode();
+        if (MenuCodes.isEdgeAssignable(code)) {
+          continue; // Menu Edge bukan shell CORE
+        }
         if (MenuCodes.OTORISASI.equals(code)) {
           codes.add(MenuCodes.OTORISASI_PENDING);
           codes.add(MenuCodes.OTORISASI_INBOX);
@@ -128,6 +131,19 @@ public class MenuAccessService {
     return codes.stream().sorted().toList();
   }
 
+  /** Grant Menu Edge (EDGE_*) — default kosong / OFF. */
+  @Transactional(readOnly = true)
+  public List<String> resolveEdgeMenus(UserAccount user) {
+    if (user == null) {
+      return List.of();
+    }
+    return userMenuRepository.findByUserId(user.getId()).stream()
+        .map(UserMenu::getMenuCode)
+        .filter(MenuCodes::isEdgeAssignable)
+        .sorted()
+        .toList();
+  }
+
   @Transactional
   public List<String> replaceMenus(Long userId, List<String> menuCodes) {
     Set<String> unique = new LinkedHashSet<>();
@@ -139,6 +155,11 @@ public class MenuAccessService {
         String normalized = code.trim();
         if (MenuCodes.DASHBOARD.equals(normalized)) {
           continue;
+        }
+        if (MenuCodes.isEdgeAssignable(normalized)) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Kode Menu Edge harus lewat endpoint Menu Edge: " + normalized);
         }
         // Legacy → expand
         if (MenuCodes.OTORISASI.equals(normalized)) {
@@ -164,14 +185,63 @@ public class MenuAccessService {
       unique.remove(MenuCodes.OTORISASI_PENDING);
     }
 
+    List<String> preservedEdge = resolveEdgeMenuCodesRaw(userId);
     userMenuRepository.deleteByUserId(userId);
     userMenuRepository.flush();
     List<UserMenu> rows = new ArrayList<>();
     for (String code : unique) {
       rows.add(new UserMenu(userId, code));
     }
+    for (String code : preservedEdge) {
+      rows.add(new UserMenu(userId, code));
+    }
     userMenuRepository.saveAll(rows);
     return List.copyOf(unique);
+  }
+
+  @Transactional
+  public List<String> replaceEdgeMenus(Long userId, List<String> menuCodes) {
+    Set<String> unique = new LinkedHashSet<>();
+    if (menuCodes != null) {
+      for (String code : menuCodes) {
+        if (code == null || code.isBlank()) {
+          continue;
+        }
+        String normalized = code.trim();
+        if (!MenuCodes.isEdgeAssignable(normalized)) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Kode Menu Edge tidak dikenal: " + normalized);
+        }
+        unique.add(normalized);
+      }
+    }
+
+    List<String> preservedCore = resolveCoreMenuCodesRaw(userId);
+    userMenuRepository.deleteByUserId(userId);
+    userMenuRepository.flush();
+    List<UserMenu> rows = new ArrayList<>();
+    for (String code : preservedCore) {
+      rows.add(new UserMenu(userId, code));
+    }
+    for (String code : unique) {
+      rows.add(new UserMenu(userId, code));
+    }
+    userMenuRepository.saveAll(rows);
+    return unique.stream().sorted().toList();
+  }
+
+  private List<String> resolveEdgeMenuCodesRaw(Long userId) {
+    return userMenuRepository.findByUserId(userId).stream()
+        .map(UserMenu::getMenuCode)
+        .filter(MenuCodes::isEdgeAssignable)
+        .toList();
+  }
+
+  private List<String> resolveCoreMenuCodesRaw(Long userId) {
+    return userMenuRepository.findByUserId(userId).stream()
+        .map(UserMenu::getMenuCode)
+        .filter(code -> !MenuCodes.isEdgeAssignable(code))
+        .toList();
   }
 
   private static boolean isOtorisasiFamily(String menuCode) {

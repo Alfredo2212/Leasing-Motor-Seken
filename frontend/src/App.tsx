@@ -44,6 +44,7 @@ import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
 import { PengaturanSistemPage } from './pages/setting/PengaturanSistemPage'
 import { LisensiPage } from './pages/setting/LisensiPage'
 import { JadwalOtomatisasiPage } from './pages/setting/JadwalOtomatisasiPage'
+import { SmtpSettingsPage } from './pages/setting/SmtpSettingsPage'
 import { KolomLaporanPage } from './pages/setting/KolomLaporanPage'
 import { SessionIdlePage } from './pages/setting/SessionIdlePage'
 import { UserHakPage } from './pages/setting/UserHakPage'
@@ -394,7 +395,7 @@ function App() {
                 path="/setting/smtp"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="SMTP" message="Dalam Pengembangan" />
+                    <SmtpSettingsPage />
                   </RequireMenu>
                 }
               />

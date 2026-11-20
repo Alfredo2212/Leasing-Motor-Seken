@@ -40,6 +40,9 @@ public record UpdateUserRequest(
     LocalDate accessStartAt,
     LocalDate accessEndAt,
 
-    String notes
+    String notes,
+
+    /** Null = tidak diubah. */
+    Boolean aksesEdge
 ) {
 }

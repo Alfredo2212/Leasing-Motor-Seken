@@ -36,6 +36,7 @@ import {
   createUser,
   exportUsers,
   listUsers,
+  resetUserFace,
   resetUserPassword,
   unlockUser,
   updateUser,
@@ -45,6 +46,8 @@ import {
   type AccountStatus,
   type UserDetail,
 } from '../../api/users'
+import { useAuth } from '../../auth/AuthContext'
+import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from './SettingPageLayout'
 import styles from './PenggunaAksesPage.module.css'
 
@@ -130,6 +133,8 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export function PenggunaAksesPage() {
   const { message, modal } = App.useApp()
+  const { user: me } = useAuth()
+  const { edgeLicensed } = useBranding()
   const [users, setUsers] = useState<UserDetail[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -329,6 +334,25 @@ export function PenggunaAksesPage() {
     })
   }
 
+  const confirmResetFace = (row: UserDetail) => {
+    modal.confirm({
+      title: 'Reset Wajah Edge?',
+      content: `Embedding wajah ${row.username} akan dihapus di Edge setelah push. User harus enroll ulang saat buka aplikasi Edge.`,
+      okText: 'Reset Wajah',
+      cancelText: 'Batal',
+      onOk: async () => {
+        try {
+          const result = await resetUserFace(row.id)
+          message.success(result.message)
+          await load()
+        } catch (err) {
+          message.error(err instanceof Error ? err.message : 'Gagal mereset wajah')
+          throw err
+        }
+      },
+    })
+  }
+
   const confirmUnlock = (row: UserDetail) => {
     modal.confirm({
       title: 'Buka Kunci Akun?',
@@ -428,6 +452,16 @@ export function PenggunaAksesPage() {
         window.setTimeout(() => confirmResetPassword(row), 0)
       },
     })
+
+    if (edgeLicensed && me?.sa) {
+      items.push({
+        key: 'reset-face',
+        label: 'Reset Wajah Edge',
+        onClick: () => {
+          window.setTimeout(() => confirmResetFace(row), 0)
+        },
+      })
+    }
 
     return items
   }

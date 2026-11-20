@@ -72,6 +72,17 @@ public class UserAdminController {
     return ResponseEntity.ok(items);
   }
 
+  @GetMapping("/menus/edge-catalog")
+  public ResponseEntity<List<MenuCatalogItem>> edgeCatalog(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireUserAdmin(principal.getUser());
+    List<MenuCatalogItem> items =
+        MenuCodes.EDGE_ASSIGNABLE.stream()
+            .map(code -> new MenuCatalogItem(code, MenuLabels.labelOf(code)))
+            .toList();
+    return ResponseEntity.ok(items);
+  }
+
   @GetMapping("/users")
   public ResponseEntity<List<UserDetailResponse>> list(
       @AuthenticationPrincipal AppUserDetails principal,
@@ -168,6 +179,17 @@ public class UserAdminController {
         updated));
   }
 
+  @PostMapping("/users/{id}/reset-face")
+  public ResponseEntity<UserMutationResponse> resetFace(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    menuAccessService.requireUserAdmin(principal.getUser());
+    UserDetailResponse updated = userAdminService.resetFace(id, principal.getUser());
+    return ResponseEntity.ok(
+        new UserMutationResponse(
+            "Reset wajah dijadwalkan. Setelah push, user harus enroll wajah ulang di Edge.",
+            updated));
+  }
+
   @PostMapping("/users/{id}/avatar")
   public ResponseEntity<UserMutationResponse> uploadAvatar(
       @AuthenticationPrincipal AppUserDetails principal,
@@ -206,6 +228,18 @@ public class UserAdminController {
     UserDetailResponse updated = userAdminService.replaceMenus(id,
         request == null ? List.of() : request.menuCodes());
     return ResponseEntity.ok(new UserMutationResponse("Menu user berhasil diperbarui", updated));
+  }
+
+  @PutMapping("/users/{id}/edge-menus")
+  public ResponseEntity<UserMutationResponse> replaceEdgeMenus(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestBody ReplaceMenusRequest request) {
+    menuAccessService.requireUserAdmin(principal.getUser());
+    UserDetailResponse updated =
+        userAdminService.replaceEdgeMenus(id, request == null ? List.of() : request.menuCodes());
+    return ResponseEntity.ok(
+        new UserMutationResponse("Menu Edge user berhasil diperbarui", updated));
   }
 
   @GetMapping("/hak-otorisasi/catalog")

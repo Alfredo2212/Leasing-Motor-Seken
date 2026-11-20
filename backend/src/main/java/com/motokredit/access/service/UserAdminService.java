@@ -13,6 +13,7 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.session.UserSessionTracker;
 import com.motokredit.auth.web.dto.UpdateOwnProfileRequest;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.edge.sync.EdgeUserPushNotifier;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +33,7 @@ public class UserAdminService {
   private final SecurityAuditService securityAuditService;
   private final UserAvatarStorageService avatarStorageService;
   private final UserSessionTracker userSessionTracker;
+  private final EdgeUserPushNotifier edgeUserPushTrigger;
 
   public UserAdminService(
       UserAccountRepository userAccountRepository,
@@ -40,7 +42,8 @@ public class UserAdminService {
       PasswordCredentialService passwordCredentialService,
       SecurityAuditService securityAuditService,
       UserAvatarStorageService avatarStorageService,
-      UserSessionTracker userSessionTracker) {
+      UserSessionTracker userSessionTracker,
+      EdgeUserPushNotifier edgeUserPushTrigger) {
     this.userAccountRepository = userAccountRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
@@ -48,6 +51,7 @@ public class UserAdminService {
     this.securityAuditService = securityAuditService;
     this.avatarStorageService = avatarStorageService;
     this.userSessionTracker = userSessionTracker;
+    this.edgeUserPushTrigger = edgeUserPushTrigger;
   }
 
   @Transactional(readOnly = true)
@@ -93,6 +97,7 @@ public class UserAdminService {
     user.setUsername(username);
     user.setFullName(request.fullName().trim());
     user.setSa(false);
+    user.setAksesEdge(request.aksesEdge() == null || request.aksesEdge());
     // Password kustom diabaikan — selalu password sementara = username.
     passwordCredentialService.applyTemporaryUsernamePassword(user);
     applyProfileFields(user, request.nik(), request.email(), request.phone(), request.jabatan(),
@@ -111,6 +116,7 @@ public class UserAdminService {
         saved,
         actor,
         "Pengguna dibuat dengan password sementara (= username)");
+    edgeUserPushTrigger.requestPushSoon();
     return toDetail(saved);
   }
 
@@ -136,6 +142,13 @@ public class UserAdminService {
       ensureNikUnique(nik, id);
     }
 
+    boolean aksesChanged = false;
+    if (request.aksesEdge() != null && request.aksesEdge() != user.isAksesEdge()) {
+      user.setAksesEdge(request.aksesEdge());
+      aksesChanged = true;
+    }
+
+    AccountStatus previousStatus = user.getAccountStatus();
     user.setUsername(username);
     user.setFullName(request.fullName().trim());
     // Password kustom lewat update diabaikan — gunakan Reset Password / Buka Kunci.
@@ -144,13 +157,21 @@ public class UserAdminService {
         request.accessEndAt(), request.notes());
     user.touchUpdatedAt();
 
-    return toDetail(userAccountRepository.save(user));
+    UserAccount saved = userAccountRepository.save(user);
+    boolean statusChanged = previousStatus != saved.getAccountStatus();
+    if (aksesChanged || statusChanged) {
+      edgeUserPushTrigger.requestPushSoon();
+    }
+    return toDetail(saved);
   }
 
   @Transactional
   public UserDetailResponse resetPassword(Long id, UserAccount actor) {
     UserAccount user = findUser(id);
-    return toDetail(passwordCredentialService.resetToTemporaryPassword(user, actor));
+    UserDetailResponse detail =
+        toDetail(passwordCredentialService.resetToTemporaryPassword(user, actor));
+    edgeUserPushTrigger.requestPushSoon();
+    return detail;
   }
 
   @Transactional
@@ -159,7 +180,10 @@ public class UserAdminService {
     if (user.getAccountStatus() != AccountStatus.LOCKED) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Akun tidak dalam status terkunci");
     }
-    return toDetail(passwordCredentialService.unlockWithTemporaryPassword(user, actor));
+    UserDetailResponse detail =
+        toDetail(passwordCredentialService.unlockWithTemporaryPassword(user, actor));
+    edgeUserPushTrigger.requestPushSoon();
+    return detail;
   }
 
   @Transactional
@@ -183,6 +207,7 @@ public class UserAdminService {
       // Manual lock from admin UI — kick sessions (fail-closed); password package only on auto-lock.
       userSessionTracker.invalidateAllForUser(saved.getId());
     }
+    edgeUserPushTrigger.requestPushSoon();
     return toDetail(saved);
   }
 
@@ -241,6 +266,28 @@ public class UserAdminService {
   }
 
   @Transactional
+  public UserDetailResponse replaceEdgeMenus(Long id, List<String> menuCodes) {
+    UserAccount user = findUser(id);
+    menuAccessService.replaceEdgeMenus(user.getId(), menuCodes);
+    edgeUserPushTrigger.requestPushSoon();
+    return toDetail(user);
+  }
+
+  /** SA: reset wajah Edge — naikkan token + push segera (enroll ulang di Edge). */
+  @Transactional
+  public UserDetailResponse resetFace(Long id, UserAccount actor) {
+    UserAccount user = findUser(id);
+    if (!actor.isSa()) {
+      throw new ApiException(HttpStatus.FORBIDDEN, "Hanya Security Administrator yang boleh reset wajah.");
+    }
+    user.setFaceResetToken(user.getFaceResetToken() + 1L);
+    user.touchUpdatedAt();
+    UserAccount saved = userAccountRepository.save(user);
+    edgeUserPushTrigger.requestPushSoon();
+    return toDetail(saved);
+  }
+
+  @Transactional
   public UserDetailResponse replaceHak(Long id, List<String> hakCodes) {
     UserAccount user = findUser(id);
     if (user.isSa() && (hakCodes == null || hakCodes.isEmpty())) {
@@ -281,7 +328,9 @@ public class UserAdminService {
         user.getLastLoginAt(),
         user.getNotes(),
         user.getAvatarPath() != null && !user.getAvatarPath().isBlank(),
+        user.isAksesEdge(),
         menuAccessService.resolveMenus(user),
+        menuAccessService.resolveEdgeMenus(user),
         hakLimitService.resolveHak(user),
         hakLimitService.resolveLimits(user.getId()));
   }

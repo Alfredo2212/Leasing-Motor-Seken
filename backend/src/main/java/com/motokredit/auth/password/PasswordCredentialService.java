@@ -6,6 +6,7 @@ import com.motokredit.auth.domain.AccountStatus;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.edge.sync.EdgeUserPushNotifier;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import org.springframework.http.HttpStatus;
@@ -25,14 +26,17 @@ public class PasswordCredentialService {
   private final PasswordEncoder passwordEncoder;
   private final UserAccountRepository userAccountRepository;
   private final SecurityAuditService securityAuditService;
+  private final EdgeUserPushNotifier edgeUserPushTrigger;
 
   public PasswordCredentialService(
       PasswordEncoder passwordEncoder,
       UserAccountRepository userAccountRepository,
-      SecurityAuditService securityAuditService) {
+      SecurityAuditService securityAuditService,
+      EdgeUserPushNotifier edgeUserPushTrigger) {
     this.passwordEncoder = passwordEncoder;
     this.userAccountRepository = userAccountRepository;
     this.securityAuditService = securityAuditService;
+    this.edgeUserPushTrigger = edgeUserPushTrigger;
   }
 
   /**
@@ -111,6 +115,7 @@ public class PasswordCredentialService {
     UserAccount saved = userAccountRepository.save(user);
     securityAuditService.record(
         SecurityAuditEventTypes.CHANGE_PASSWORD, saved, saved, "Ganti password mandiri");
+    edgeUserPushTrigger.requestPushSoon();
     return saved;
   }
 

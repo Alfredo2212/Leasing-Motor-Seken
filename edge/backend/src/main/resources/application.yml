@@ -2,11 +2,16 @@ server:
   port: ${EDGE_PORT:8090}
   servlet:
     session:
+      # Login cache permanen (logout / clear / kill-switch menghapus)
+      timeout: 365d
       cookie:
         name: XENTRIX_EDGE_SESSION
         http-only: true
         same-site: lax
         path: /
+        max-age: 31536000
+        # Produksi HTTPS: set EDGE_COOKIE_SECURE=true
+        secure: ${EDGE_COOKIE_SECURE:false}
 
 spring:
   application:

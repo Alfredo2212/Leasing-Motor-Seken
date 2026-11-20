@@ -76,7 +76,15 @@ class MeNotificationsServiceTest {
                 (m, a) -> {
                   throw unsupported(m.getName());
                 }),
-            securityAuditService);
+            securityAuditService,
+            proxy(
+                com.motokredit.edge.sync.EdgeUserPushNotifier.class,
+                (m, a) -> {
+                  if ("requestPushSoon".equals(m.getName())) {
+                    return null;
+                  }
+                  throw unsupported(m.getName());
+                }));
 
     com.motokredit.edge.EdgeLicenseCheck edgeLicenseCheck =
         proxy(

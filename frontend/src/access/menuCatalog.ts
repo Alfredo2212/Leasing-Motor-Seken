@@ -327,6 +327,13 @@ export const EDGE_MENU_CODES: EdgeMenuCode[] = [
   'EDGE_OTORISASI',
 ]
 
+export const EDGE_MENU_LABELS: Record<EdgeMenuCode, string> = {
+  EDGE_ABSENSI: 'Absensi',
+  EDGE_BAP: 'BAP',
+  EDGE_COLLECTOR: 'Collector',
+  EDGE_OTORISASI: 'Otorisasi',
+}
+
 /** Menu CORE yang butuh lisensi EDGE (hide tanpa entitlement). Checklist/Scoring tidak termasuk. */
 export const EDGE_LICENSED_MENU_CODES: MenuCode[] = [
   'PENGAJUAN_BAP',

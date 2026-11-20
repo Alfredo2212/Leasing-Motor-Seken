@@ -4,6 +4,7 @@ import { ArrowLeftOutlined, TeamOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { createUser, getUser, updateUser, type UserDetail } from '../../api/users'
 import { useAuth } from '../../auth/AuthContext'
+import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from './SettingPageLayout'
 import styles from './SettingPage.module.css'
 
@@ -14,6 +15,7 @@ type FormValues = {
   fullName: string
   password?: string
   active: boolean
+  aksesEdge: boolean
 }
 
 export function UserProfilPage() {
@@ -23,6 +25,7 @@ export function UserProfilPage() {
   const userId = !isCreate ? Number(id) : null
   const navigate = useNavigate()
   const { user: me, refresh } = useAuth()
+  const { edgeLicensed } = useBranding()
   const [form] = Form.useForm<FormValues>()
   const [loading, setLoading] = useState(!isCreate)
   const [saving, setSaving] = useState(false)
@@ -30,7 +33,7 @@ export function UserProfilPage() {
 
   useEffect(() => {
     if (isCreate || userId == null || Number.isNaN(userId)) {
-      form.setFieldsValue({ active: true })
+      form.setFieldsValue({ active: true, aksesEdge: true })
       return
     }
     let cancelled = false
@@ -45,6 +48,7 @@ export function UserProfilPage() {
           fullName: detail.fullName,
           password: undefined,
           active: detail.active,
+          aksesEdge: detail.aksesEdge !== false,
         })
       } catch (err) {
         if (!cancelled) {
@@ -59,7 +63,7 @@ export function UserProfilPage() {
     return () => {
       cancelled = true
     }
-  }, [form, isCreate, navigate, userId])
+  }, [form, isCreate, message, navigate, userId])
 
   const onSave = async () => {
     try {
@@ -74,6 +78,7 @@ export function UserProfilPage() {
           username: values.username,
           fullName: values.fullName,
           accountStatus: values.active ? 'ACTIVE' : 'INACTIVE',
+          aksesEdge: edgeLicensed ? values.aksesEdge : undefined,
         })
         message.success(result.message)
         setEditing(result.user)
@@ -85,6 +90,7 @@ export function UserProfilPage() {
           username: values.username,
           fullName: values.fullName,
           accountStatus: values.active ? 'ACTIVE' : 'INACTIVE',
+          aksesEdge: edgeLicensed ? values.aksesEdge : true,
         })
         message.success(result.message)
         navigate(`/setting/users/${result.user.id}`, { replace: true })
@@ -129,7 +135,12 @@ export function UserProfilPage() {
           </div>
         ) : null}
 
-        <Form form={form} layout="vertical" initialValues={{ active: true }} disabled={loading}>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{ active: true, aksesEdge: true }}
+          disabled={loading}
+        >
           <Form.Item
             name="username"
             label="Username"
@@ -165,6 +176,16 @@ export function UserProfilPage() {
             <Text type="secondary" className={styles.hint}>
               User SA tidak boleh dinonaktifkan / dihapus.
             </Text>
+          ) : null}
+          {edgeLicensed ? (
+            <>
+              <Form.Item name="aksesEdge" label="Akses Edge" valuePropName="checked">
+                <Switch checkedChildren="ON" unCheckedChildren="OFF" />
+              </Form.Item>
+              <Text type="secondary" className={styles.hint}>
+                OFF = kill-switch: setelah push, login Edge ditolak (mis. HP hilang).
+              </Text>
+            </>
           ) : null}
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
             <Button type="primary" loading={saving} onClick={() => void onSave()}>

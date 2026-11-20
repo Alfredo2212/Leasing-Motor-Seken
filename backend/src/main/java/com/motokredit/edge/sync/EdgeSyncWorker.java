@@ -18,8 +18,8 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 /**
- * Satu worker serial untuk Push User / BAP / Absensi / Denah / Collector. PHASE 2.2: stub no-op;
- * tanpa lisensi EDGE job tidak dijalankan.
+ * Satu worker serial untuk Push User / BAP / Absensi / Denah / Collector. PHASE 2.4: PUSH_USER
+ * HTTP nyata; slot lain masih stub. Tanpa lisensi EDGE job tidak dijalankan.
  */
 @Service
 public class EdgeSyncWorker {
@@ -30,6 +30,7 @@ public class EdgeSyncWorker {
   private final EdgeFeatureGate edgeFeatureGate;
   private final EdgeConnectionSettingsRepository settingsRepository;
   private final EdgeConnectionService connectionService;
+  private final EdgePushUserService pushUserService;
 
   private final LinkedBlockingQueue<EdgeSyncJobType> queue =
       new LinkedBlockingQueue<>(QUEUE_CAPACITY);
@@ -41,10 +42,12 @@ public class EdgeSyncWorker {
   public EdgeSyncWorker(
       EdgeFeatureGate edgeFeatureGate,
       EdgeConnectionSettingsRepository settingsRepository,
-      @Lazy EdgeConnectionService connectionService) {
+      @Lazy EdgeConnectionService connectionService,
+      @Lazy EdgePushUserService pushUserService) {
     this.edgeFeatureGate = edgeFeatureGate;
     this.settingsRepository = settingsRepository;
     this.connectionService = connectionService;
+    this.pushUserService = pushUserService;
   }
 
   @PostConstruct
@@ -81,6 +84,18 @@ public class EdgeSyncWorker {
       return false;
     }
     return queue.offer(EdgeSyncJobType.FULL_CYCLE);
+  }
+
+  /** Enqueue push user segera (event: password / akses / menu / status). */
+  public boolean enqueuePushUser() {
+    if (!edgeFeatureGate.isEdgeLicensed()) {
+      return false;
+    }
+    // Hindari duplikat antrian push jika sudah ada FULL_CYCLE atau PUSH_USER menunggu
+    if (queue.contains(EdgeSyncJobType.PUSH_USER) || queue.contains(EdgeSyncJobType.FULL_CYCLE)) {
+      return true;
+    }
+    return queue.offer(EdgeSyncJobType.PUSH_USER);
   }
 
   private void loop() {
@@ -135,11 +150,17 @@ public class EdgeSyncWorker {
       return;
     }
 
-    // Stub serial: jalankan slot tanpa payload bisnis.
     if (job == EdgeSyncJobType.FULL_CYCLE) {
+      StringBuilder summary = new StringBuilder();
+      try {
+        String pushMsg = pushUserService.pushAll(settings);
+        summary.append(pushMsg);
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push user: " + ex.getMessage());
+        return;
+      }
       for (EdgeSyncJobType step :
           new EdgeSyncJobType[] {
-            EdgeSyncJobType.PUSH_USER,
             EdgeSyncJobType.BAP,
             EdgeSyncJobType.ABSENSI,
             EdgeSyncJobType.DENAH,
@@ -147,10 +168,21 @@ public class EdgeSyncWorker {
           }) {
         log.debug("Edge sync stub: {}", step);
       }
-      connectionService.recordRunResult(
-          "OK", "Siklus sync Edge (stub) selesai — belum ada payload bisnis.");
+      summary.append(" Slot BAP/Absensi/Denah/Collector masih stub.");
+      connectionService.recordRunResult("OK", summary.toString());
       return;
     }
+
+    if (job == EdgeSyncJobType.PUSH_USER) {
+      try {
+        String msg = pushUserService.pushAll(settings);
+        connectionService.recordRunResult("OK", msg);
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push user: " + ex.getMessage());
+      }
+      return;
+    }
+
     log.debug("Edge sync stub: {}", job);
     connectionService.recordRunResult("OK", "Job " + job + " (stub) selesai.");
   }

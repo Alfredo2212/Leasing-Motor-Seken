@@ -1,21 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
-import { App, Button, Checkbox } from 'antd'
+import { App, Button, Checkbox, Tabs } from 'antd'
 import { ArrowLeftOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
+  EDGE_MENU_CODES,
+  EDGE_MENU_LABELS,
   MENU_ASSIGNMENT_GROUPS,
   MENU_ASSIGNMENT_STANDALONE,
   MENU_CATALOG,
   menuChildLabel,
+  type EdgeMenuCode,
 } from '../../access/menuCatalog'
 import {
+  fetchEdgeMenuCatalog,
   fetchMenuCatalog,
   getUser,
+  replaceUserEdgeMenus,
   replaceUserMenus,
   type MenuCatalogItem,
   type UserDetail,
 } from '../../api/users'
 import { useAuth } from '../../auth/AuthContext'
+import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from './SettingPageLayout'
 import styles from './SettingPage.module.css'
 
@@ -34,11 +40,15 @@ export function UserMenuPage() {
   const userId = Number(id)
   const navigate = useNavigate()
   const { user: me, refresh } = useAuth()
+  const { edgeLicensed } = useBranding()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [savingEdge, setSavingEdge] = useState(false)
   const [editing, setEditing] = useState<UserDetail | null>(null)
   const [catalog, setCatalog] = useState<MenuCatalogItem[]>([])
+  const [edgeCatalog, setEdgeCatalog] = useState<MenuCatalogItem[]>([])
   const [selectedMenus, setSelectedMenus] = useState<string[]>([])
+  const [selectedEdgeMenus, setSelectedEdgeMenus] = useState<string[]>([])
 
   useEffect(() => {
     if (Number.isNaN(userId)) {
@@ -49,15 +59,24 @@ export function UserMenuPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const [detail, cat] = await Promise.all([getUser(userId), fetchMenuCatalog()])
+        const [detail, cat, edgeCat] = await Promise.all([
+          getUser(userId),
+          fetchMenuCatalog(),
+          edgeLicensed ? fetchEdgeMenuCatalog() : Promise.resolve([] as MenuCatalogItem[]),
+        ])
         if (cancelled) return
         setEditing(detail)
-        // Pending di-inject otomatis di backend — jangan tampil di checklist
         setSelectedMenus((detail.menus ?? []).filter((c) => c !== 'OTORISASI_PENDING'))
+        setSelectedEdgeMenus(detail.edgeMenus ?? [])
         setCatalog(
           (cat.length > 0 ? cat : MENU_CATALOG.map((m) => ({ code: m.code, label: m.label }))).filter(
             (c) => c.code !== 'OTORISASI_PENDING',
           ),
+        )
+        setEdgeCatalog(
+          edgeCat.length > 0
+            ? edgeCat
+            : EDGE_MENU_CODES.map((code) => ({ code, label: EDGE_MENU_LABELS[code] })),
         )
       } catch (err) {
         if (cancelled) return
@@ -71,7 +90,7 @@ export function UserMenuPage() {
     return () => {
       cancelled = true
     }
-  }, [navigate, userId])
+  }, [edgeLicensed, message, navigate, userId])
 
   const labelByCode = useMemo(() => {
     const map = new Map<string, string>()
@@ -96,8 +115,9 @@ export function UserMenuPage() {
   )
 
   const selectedSet = useMemo(() => new Set(selectedMenus), [selectedMenus])
+  const selectedEdgeSet = useMemo(() => new Set(selectedEdgeMenus), [selectedEdgeMenus])
 
-  const onSave = async () => {
+  const onSaveCore = async () => {
     if (!editing) return
     try {
       setSaving(true)
@@ -105,6 +125,7 @@ export function UserMenuPage() {
       message.success(result.message)
       setEditing(result.user)
       setSelectedMenus((result.user.menus ?? []).filter((c) => c !== 'OTORISASI_PENDING'))
+      setSelectedEdgeMenus(result.user.edgeMenus ?? [])
       if (me?.id === editing.id) {
         await refresh()
       }
@@ -115,6 +136,142 @@ export function UserMenuPage() {
     }
   }
 
+  const onSaveEdge = async () => {
+    if (!editing) return
+    try {
+      setSavingEdge(true)
+      const result = await replaceUserEdgeMenus(editing.id, selectedEdgeMenus)
+      message.success(result.message)
+      setEditing(result.user)
+      setSelectedEdgeMenus(result.user.edgeMenus ?? [])
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan Menu Edge')
+    } finally {
+      setSavingEdge(false)
+    }
+  }
+
+  const coreTab = (
+    <>
+      <p className={styles.hint}>
+        Centang parent (mis. Transaksi) untuk mengaktifkan semua child sekaligus. Child tetap bisa
+        dipilih satu per satu. Untuk Otorisasi, centang Inbox dan/atau Outbox — menu Otorisasi
+        Pending ditambahkan otomatis.
+      </p>
+      <div className={styles.checkboxScroll}>
+        <div className={styles.menuTree} aria-busy={loading}>
+          {groups.map((group) => {
+            const checkedCount = group.childCodes.filter((c) => selectedSet.has(c)).length
+            const allChecked = checkedCount === group.childCodes.length && group.childCodes.length > 0
+            const indeterminate = checkedCount > 0 && !allChecked
+            return (
+              <div key={group.key} className={styles.menuGroup}>
+                <Checkbox
+                  disabled={loading}
+                  checked={allChecked}
+                  indeterminate={indeterminate}
+                  onChange={(e) =>
+                    setSelectedMenus((prev) => toggleCodes(prev, group.childCodes, e.target.checked))
+                  }
+                >
+                  <span className={styles.menuParentLabel}>{group.label}</span>
+                </Checkbox>
+                <div className={styles.menuChildren}>
+                  {group.childCodes.map((code) => (
+                    <Checkbox
+                      key={code}
+                      disabled={loading}
+                      checked={selectedSet.has(code)}
+                      onChange={(e) =>
+                        setSelectedMenus((prev) => toggleCodes(prev, [code], e.target.checked))
+                      }
+                    >
+                      {menuChildLabel(labelByCode.get(code) ?? code)}
+                    </Checkbox>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+          {standalone.length > 0 ? (
+            <div className={styles.menuGroup}>
+              <div className={styles.menuStandaloneLabel}>Lainnya</div>
+              <div className={styles.menuStandalone}>
+                {standalone.map((code) => (
+                  <Checkbox
+                    key={code}
+                    disabled={loading}
+                    checked={selectedSet.has(code)}
+                    onChange={(e) =>
+                      setSelectedMenus((prev) => toggleCodes(prev, [code], e.target.checked))
+                    }
+                  >
+                    {labelByCode.get(code) ?? code}
+                  </Checkbox>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Button type="primary" loading={saving} disabled={loading} onClick={() => void onSaveCore()}>
+          Simpan Menu Core
+        </Button>
+        <Button onClick={() => navigate('/setting/menu')}>Batal</Button>
+      </div>
+    </>
+  )
+
+  const edgeTab = (
+    <>
+      <p className={styles.hint}>
+        Grant modul aplikasi Edge (default OFF). Tanpa grant, tab terkait tidak tampil di Edge setelah
+        login. Perubahan akan di-push ke Edge.
+      </p>
+      <div className={styles.checkboxScroll}>
+        <div className={styles.menuTree} aria-busy={loading}>
+          <div className={styles.menuGroup}>
+            <div className={styles.menuStandalone}>
+              {(edgeCatalog.length > 0
+                ? edgeCatalog.map((c) => c.code)
+                : EDGE_MENU_CODES
+              ).map((code) => {
+                const label =
+                  edgeCatalog.find((c) => c.code === code)?.label ??
+                  EDGE_MENU_LABELS[code as EdgeMenuCode] ??
+                  code
+                return (
+                  <Checkbox
+                    key={code}
+                    disabled={loading}
+                    checked={selectedEdgeSet.has(code)}
+                    onChange={(e) =>
+                      setSelectedEdgeMenus((prev) => toggleCodes(prev, [code], e.target.checked))
+                    }
+                  >
+                    {label}
+                  </Checkbox>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Button
+          type="primary"
+          loading={savingEdge}
+          disabled={loading}
+          onClick={() => void onSaveEdge()}
+        >
+          Simpan Menu Edge
+        </Button>
+        <Button onClick={() => navigate('/setting/menu')}>Batal</Button>
+      </div>
+    </>
+  )
+
   return (
     <SettingPageLayout
       crumbs={[
@@ -124,7 +281,7 @@ export function UserMenuPage() {
         { label: editing?.username ?? '…' },
       ]}
       title={editing ? `Aktifkan Menu — ${editing.username}` : 'Aktifkan Menu'}
-      description="DASHBOARD selalu tersedia. Menu ≠ HAK ≠ Limit (tiga sumbu terpisah)."
+      description="DASHBOARD selalu tersedia. Menu Core ≠ Menu Edge ≠ HAK ≠ Limit."
       icon={<UnorderedListOutlined />}
       actions={
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/setting/menu')}>
@@ -138,73 +295,16 @@ export function UserMenuPage() {
             {editing.fullName} (@{editing.username})
           </div>
         ) : null}
-        <p className={styles.hint}>
-          Centang parent (mis. Transaksi) untuk mengaktifkan semua child sekaligus. Child tetap bisa
-          dipilih satu per satu. Untuk Otorisasi, centang Inbox dan/atau Outbox — menu Otorisasi
-          Pending ditambahkan otomatis.
-        </p>
-        <div className={styles.checkboxScroll}>
-          <div className={styles.menuTree} aria-busy={loading}>
-            {groups.map((group) => {
-              const checkedCount = group.childCodes.filter((c) => selectedSet.has(c)).length
-              const allChecked = checkedCount === group.childCodes.length && group.childCodes.length > 0
-              const indeterminate = checkedCount > 0 && !allChecked
-              return (
-                <div key={group.key} className={styles.menuGroup}>
-                  <Checkbox
-                    disabled={loading}
-                    checked={allChecked}
-                    indeterminate={indeterminate}
-                    onChange={(e) =>
-                      setSelectedMenus((prev) => toggleCodes(prev, group.childCodes, e.target.checked))
-                    }
-                  >
-                    <span className={styles.menuParentLabel}>{group.label}</span>
-                  </Checkbox>
-                  <div className={styles.menuChildren}>
-                    {group.childCodes.map((code) => (
-                      <Checkbox
-                        key={code}
-                        disabled={loading}
-                        checked={selectedSet.has(code)}
-                        onChange={(e) =>
-                          setSelectedMenus((prev) => toggleCodes(prev, [code], e.target.checked))
-                        }
-                      >
-                        {menuChildLabel(labelByCode.get(code) ?? code)}
-                      </Checkbox>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-            {standalone.length > 0 ? (
-              <div className={styles.menuGroup}>
-                <div className={styles.menuStandaloneLabel}>Lainnya</div>
-                <div className={styles.menuStandalone}>
-                  {standalone.map((code) => (
-                    <Checkbox
-                      key={code}
-                      disabled={loading}
-                      checked={selectedSet.has(code)}
-                      onChange={(e) =>
-                        setSelectedMenus((prev) => toggleCodes(prev, [code], e.target.checked))
-                      }
-                    >
-                      {labelByCode.get(code) ?? code}
-                    </Checkbox>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button type="primary" loading={saving} disabled={loading} onClick={() => void onSave()}>
-            Simpan Menu
-          </Button>
-          <Button onClick={() => navigate('/setting/menu')}>Batal</Button>
-        </div>
+        {edgeLicensed ? (
+          <Tabs
+            items={[
+              { key: 'core', label: 'Menu Core', children: coreTab },
+              { key: 'edge', label: 'Menu Edge', children: edgeTab },
+            ]}
+          />
+        ) : (
+          coreTab
+        )}
       </div>
     </SettingPageLayout>
   )

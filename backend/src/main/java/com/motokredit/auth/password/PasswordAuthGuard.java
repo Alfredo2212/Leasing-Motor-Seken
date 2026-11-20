@@ -7,6 +7,7 @@ import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.session.UserSessionTracker;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.edge.sync.EdgeUserPushNotifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -27,18 +28,21 @@ public class PasswordAuthGuard {
   private final PasswordCredentialService passwordCredentialService;
   private final UserSessionTracker userSessionTracker;
   private final SecurityAuditService securityAuditService;
+  private final EdgeUserPushNotifier edgeUserPushTrigger;
 
   public PasswordAuthGuard(
       PasswordEncoder passwordEncoder,
       UserAccountRepository userAccountRepository,
       PasswordCredentialService passwordCredentialService,
       UserSessionTracker userSessionTracker,
-      SecurityAuditService securityAuditService) {
+      SecurityAuditService securityAuditService,
+      EdgeUserPushNotifier edgeUserPushTrigger) {
     this.passwordEncoder = passwordEncoder;
     this.userAccountRepository = userAccountRepository;
     this.passwordCredentialService = passwordCredentialService;
     this.userSessionTracker = userSessionTracker;
     this.securityAuditService = securityAuditService;
+    this.edgeUserPushTrigger = edgeUserPushTrigger;
   }
 
   /**
@@ -156,5 +160,6 @@ public class PasswordAuthGuard {
         "Akun dikunci setelah " + MAX_FAILED_ATTEMPTS + " kali gagal password");
 
     userSessionTracker.invalidateAllForUser(user.getId());
+    edgeUserPushTrigger.requestPushSoon();
   }
 }

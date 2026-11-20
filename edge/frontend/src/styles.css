@@ -80,3 +80,163 @@ body {
   font-size: 0.85rem;
   color: rgba(15, 28, 46, 0.55);
 }
+
+.shellWide {
+  place-items: start center;
+  padding-top: 2.5rem;
+}
+
+.panelWide {
+  width: min(720px, 100%);
+}
+
+.brandCompact {
+  font-size: 1.6rem;
+  margin-bottom: 0.15rem;
+}
+
+.topBar {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.userLine {
+  margin: 0;
+  font-size: 0.95rem;
+  color: rgba(15, 28, 46, 0.7);
+}
+
+.loginForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.loginForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.loginForm input {
+  font: inherit;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--edge-line);
+  background: #fff;
+}
+
+.loginForm button,
+.ghostBtn,
+.tab {
+  font: inherit;
+  cursor: pointer;
+}
+
+.loginForm button {
+  margin-top: 0.35rem;
+  padding: 0.7rem 1rem;
+  border: 0;
+  background: var(--edge-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.loginForm button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.formError {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.9rem;
+}
+
+.ghostBtn {
+  border: 1px solid var(--edge-line);
+  background: transparent;
+  padding: 0.45rem 0.8rem;
+}
+
+.tabBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.tab {
+  border: 1px solid var(--edge-line);
+  background: #fff;
+  padding: 0.45rem 0.85rem;
+}
+
+.tab.active {
+  border-color: var(--edge-accent);
+  background: var(--edge-mist);
+  font-weight: 600;
+}
+
+.tabBody {
+  padding: 1rem;
+  background: var(--edge-mist);
+  border-left: 3px solid var(--edge-accent);
+}
+
+.tabBody p {
+  margin: 0.5rem 0 0;
+  color: rgba(15, 28, 46, 0.72);
+  line-height: 1.45;
+}
+
+.tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.faceGate h2 {
+  font-family: Outfit, sans-serif;
+  margin: 0 0 0.35rem;
+  font-size: 1.25rem;
+}
+
+.faceHint {
+  margin: 0 0 0.85rem;
+  color: rgba(15, 28, 46, 0.7);
+  font-size: 0.95rem;
+}
+
+.videoWrap {
+  background: #0f1c2e;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 0.85rem;
+}
+
+.faceVideo {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.faceGate button {
+  border: 0;
+  background: var(--edge-accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.7rem 1rem;
+  cursor: pointer;
+}
+
+.faceGate button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

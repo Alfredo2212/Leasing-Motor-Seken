@@ -34,7 +34,9 @@ export type UserDetail = {
   lastLoginAt: string | null
   notes: string | null
   hasAvatar: boolean
+  aksesEdge: boolean
   menus: string[]
+  edgeMenus: string[]
   hakOtorisasi: string[]
   limits: UserLimits
 }
@@ -53,6 +55,7 @@ export type UserProfilePayload = {
   accessStartAt?: string | null
   accessEndAt?: string | null
   notes?: string | null
+  aksesEdge?: boolean
 }
 
 export type UserListFilters = {
@@ -121,6 +124,10 @@ export async function resetUserPassword(id: number): Promise<{ message: string; 
   return api(`/api/users/${id}/reset-password`, { method: 'POST', body: '{}' })
 }
 
+export async function resetUserFace(id: number): Promise<{ message: string; user: UserDetail }> {
+  return api(`/api/users/${id}/reset-face`, { method: 'POST', body: '{}' })
+}
+
 export async function unlockUser(id: number): Promise<{ message: string; user: UserDetail }> {
   return api(`/api/users/${id}/unlock`, { method: 'POST', body: '{}' })
 }
@@ -168,6 +175,16 @@ export async function replaceUserMenus(
   })
 }
 
+export async function replaceUserEdgeMenus(
+  id: number,
+  menuCodes: string[],
+): Promise<{ message: string; user: UserDetail }> {
+  return api(`/api/users/${id}/edge-menus`, {
+    method: 'PUT',
+    body: JSON.stringify({ menuCodes }),
+  })
+}
+
 export async function replaceUserHak(
   id: number,
   hakCodes: string[],
@@ -191,6 +208,11 @@ export async function updateUserLimits(
 export async function fetchMenuCatalog(): Promise<MenuCatalogItem[]> {
   const response = await fetch('/api/menus/catalog', { credentials: 'include' })
   return readJsonOrThrow(response, 'Gagal memuat katalog menu')
+}
+
+export async function fetchEdgeMenuCatalog(): Promise<MenuCatalogItem[]> {
+  const response = await fetch('/api/menus/edge-catalog', { credentials: 'include' })
+  return readJsonOrThrow(response, 'Gagal memuat katalog Menu Edge')
 }
 
 export async function fetchHakCatalog(): Promise<MenuCatalogItem[]> {

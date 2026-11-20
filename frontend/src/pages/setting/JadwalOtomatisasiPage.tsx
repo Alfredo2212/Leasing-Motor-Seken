@@ -117,7 +117,7 @@ export function JadwalOtomatisasiPage() {
         { label: 'Jadwal Otomatisasi' },
       ]}
       title="Jadwal Otomatisasi"
-      description="URL Edge, API key, dan jadwal sync serial (default 5 menit)."
+      description="URL Edge, API key, dan jadwal sync serial (Push User + slot lain). Default 5 menit."
       icon={<CloudSyncOutlined />}
     >
       <Paragraph type="secondary">

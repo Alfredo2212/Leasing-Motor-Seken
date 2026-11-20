@@ -17,5 +17,11 @@ public final class EdgeSettingKeys {
   /** SMTP — selaras menu {@code SETTING_SMTP}. */
   public static final String SETTING_SMTP = "SETTING_SMTP";
 
+  /**
+   * Google API key Core outbound (Routes + Maps Static) — jangan expose ke Edge. Disimpan di
+   * {@code integration_settings}.
+   */
+  public static final String SETTING_GOOGLE_API_KEY = "SETTING_GOOGLE_API_KEY";
+
   private EdgeSettingKeys() {}
 }

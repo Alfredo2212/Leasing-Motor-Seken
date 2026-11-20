@@ -22,7 +22,9 @@ public record UserDetailResponse(
     Instant lastLoginAt,
     String notes,
     boolean hasAvatar,
+    boolean aksesEdge,
     List<String> menus,
+    List<String> edgeMenus,
     List<String> hakOtorisasi,
     UserLimitsDto limits
 ) {

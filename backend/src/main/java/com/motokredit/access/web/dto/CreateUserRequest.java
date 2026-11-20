@@ -46,6 +46,9 @@ public record CreateUserRequest(
 
     String notes,
 
-    List<String> menuCodes
+    List<String> menuCodes,
+
+    /** Default true jika null. */
+    Boolean aksesEdge
 ) {
 }
