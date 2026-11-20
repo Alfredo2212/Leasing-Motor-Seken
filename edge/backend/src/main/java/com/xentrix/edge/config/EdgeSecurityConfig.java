@@ -17,7 +17,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 @Configuration
 @EnableWebSecurity
-@EnableConfigurationProperties(EdgeApiKeyProperties.class)
+@EnableConfigurationProperties({EdgeApiKeyProperties.class, EdgeBapProperties.class})
 public class EdgeSecurityConfig {
 
   @Bean
@@ -39,7 +39,7 @@ public class EdgeSecurityConfig {
                     .requestMatchers("/api/auth/**")
                     .permitAll()
                     // Face / Absensi cek HttpSession di service (login cookie permanen)
-                    .requestMatchers("/api/face/**", "/api/absensi/**")
+                    .requestMatchers("/api/face/**", "/api/absensi/**", "/api/bap/**")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

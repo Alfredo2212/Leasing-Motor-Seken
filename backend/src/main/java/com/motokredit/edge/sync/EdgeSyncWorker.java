@@ -3,6 +3,7 @@ package com.motokredit.edge.sync;
 import com.motokredit.edge.EdgeFeatureGate;
 import com.motokredit.edge.domain.EdgeConnectionSettings;
 import com.motokredit.edge.repo.EdgeConnectionSettingsRepository;
+import com.motokredit.bap.service.FotoModelService;
 import com.motokredit.edge.service.EdgeConnectionService;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -33,9 +34,10 @@ public class EdgeSyncWorker {
   private final EdgePushUserService pushUserService;
   private final EdgePushKehadiranService pushKehadiranService;
   private final EdgeAbsensiImportService absensiImportService;
+  private final EdgeBapImportService bapImportService;
+  private final FotoModelService fotoModelService;
 
-  private final LinkedBlockingQueue<EdgeSyncJobType> queue =
-      new LinkedBlockingQueue<>(QUEUE_CAPACITY);
+  private final LinkedBlockingQueue<QueuedJob> queue = new LinkedBlockingQueue<>(QUEUE_CAPACITY);
   private final AtomicBoolean running = new AtomicBoolean(false);
   private final AtomicInteger intervalMinutes = new AtomicInteger(5);
   private Thread worker;
@@ -47,14 +49,20 @@ public class EdgeSyncWorker {
       @Lazy EdgeConnectionService connectionService,
       @Lazy EdgePushUserService pushUserService,
       @Lazy EdgePushKehadiranService pushKehadiranService,
-      @Lazy EdgeAbsensiImportService absensiImportService) {
+      @Lazy EdgeAbsensiImportService absensiImportService,
+      @Lazy EdgeBapImportService bapImportService,
+      @Lazy FotoModelService fotoModelService) {
     this.edgeFeatureGate = edgeFeatureGate;
     this.settingsRepository = settingsRepository;
     this.connectionService = connectionService;
     this.pushUserService = pushUserService;
     this.pushKehadiranService = pushKehadiranService;
     this.absensiImportService = absensiImportService;
+    this.bapImportService = bapImportService;
+    this.fotoModelService = fotoModelService;
   }
+
+  private record QueuedJob(EdgeSyncJobType type, boolean manual) {}
 
   @PostConstruct
   void start() {
@@ -89,7 +97,7 @@ public class EdgeSyncWorker {
     if (!edgeFeatureGate.isEdgeLicensed()) {
       return false;
     }
-    return queue.offer(EdgeSyncJobType.FULL_CYCLE);
+    return queue.offer(new QueuedJob(EdgeSyncJobType.FULL_CYCLE, true));
   }
 
   /** Enqueue push user segera (event: password / akses / menu / status). */
@@ -98,10 +106,10 @@ public class EdgeSyncWorker {
       return false;
     }
     // Hindari duplikat antrian push jika sudah ada FULL_CYCLE atau PUSH_USER menunggu
-    if (queue.contains(EdgeSyncJobType.PUSH_USER) || queue.contains(EdgeSyncJobType.FULL_CYCLE)) {
+    if (queued(EdgeSyncJobType.PUSH_USER) || queued(EdgeSyncJobType.FULL_CYCLE)) {
       return true;
     }
-    return queue.offer(EdgeSyncJobType.PUSH_USER);
+    return queue.offer(new QueuedJob(EdgeSyncJobType.PUSH_USER, false));
   }
 
   /** Enqueue push titik Kehadiran segera (event: simpan Master Kehadiran). */
@@ -109,18 +117,18 @@ public class EdgeSyncWorker {
     if (!edgeFeatureGate.isEdgeLicensed()) {
       return false;
     }
-    if (queue.contains(EdgeSyncJobType.PUSH_KEHADIRAN)
-        || queue.contains(EdgeSyncJobType.FULL_CYCLE)) {
+    if (queued(EdgeSyncJobType.PUSH_KEHADIRAN) || queued(EdgeSyncJobType.FULL_CYCLE)) {
       return true;
     }
-    return queue.offer(EdgeSyncJobType.PUSH_KEHADIRAN);
+    return queue.offer(new QueuedJob(EdgeSyncJobType.PUSH_KEHADIRAN, false));
   }
 
   private void loop() {
     while (running.get()) {
       try {
         maybeEnqueueScheduled();
-        EdgeSyncJobType job = queue.poll(2, TimeUnit.SECONDS);
+        maybeEnqueueCekUlang();
+        QueuedJob job = queue.poll(2, TimeUnit.SECONDS);
         if (job == null) {
           continue;
         }
@@ -147,12 +155,64 @@ public class EdgeSyncWorker {
     if (now.isBefore(nextScheduledAt)) {
       return;
     }
-    if (queue.offer(EdgeSyncJobType.FULL_CYCLE)) {
+    if (queue.offer(new QueuedJob(EdgeSyncJobType.FULL_CYCLE, false))) {
       nextScheduledAt = now.plus(Duration.ofMinutes(intervalMinutes.get()));
     }
   }
 
-  private void runJob(EdgeSyncJobType job) {
+  public boolean enqueueFoto(EdgeSyncJobType type) {
+    if (!edgeFeatureGate.isEdgeLicensed()) {
+      return false;
+    }
+    if (queued(type)) {
+      return true;
+    }
+    return queue.offer(new QueuedJob(type, true));
+  }
+
+  private void maybeEnqueueCekUlang() {
+    if (!edgeFeatureGate.isEdgeLicensed() || queued(EdgeSyncJobType.FOTO_CEK_ULANG)) {
+      return;
+    }
+    try {
+      if (fotoModelService.cekUlangDue() && queue.offer(new QueuedJob(EdgeSyncJobType.FOTO_CEK_ULANG, false))) {
+        return;
+      }
+    } catch (RuntimeException ex) {
+      log.debug("Jadwal cek ulang belum siap: {}", ex.getMessage());
+    }
+  }
+
+  private boolean queued(EdgeSyncJobType type) {
+    for (QueuedJob job : queue) {
+      if (job.type() == type) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void runJob(QueuedJob queuedJob) {
+    EdgeSyncJobType job = queuedJob.type();
+    if (job == EdgeSyncJobType.FOTO_TRAIN
+        || job == EdgeSyncJobType.FOTO_BACKLOG
+        || job == EdgeSyncJobType.FOTO_CEK_ULANG) {
+      if (!edgeFeatureGate.isEdgeLicensed()) {
+        return;
+      }
+      try {
+        if (job == EdgeSyncJobType.FOTO_TRAIN) {
+          fotoModelService.runTrainJob();
+        } else if (job == EdgeSyncJobType.FOTO_BACKLOG) {
+          fotoModelService.runBacklogJob();
+        } else {
+          fotoModelService.runCekUlangJob();
+        }
+      } catch (Exception ex) {
+        log.warn("Job foto {} gagal: {}", job, ex.getMessage());
+      }
+      return;
+    }
     if (!edgeFeatureGate.isEdgeLicensed()) {
       connectionService.recordRunResult("SKIPPED", "Lisensi EDGE belum aktif.");
       return;
@@ -188,13 +248,17 @@ public class EdgeSyncWorker {
         connectionService.recordRunResult("ERROR", "Import absensi: " + ex.getMessage());
         return;
       }
+      try {
+        summary.append(' ').append(bapImportService.importPending(settings, queuedJob.manual()));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Import BAP: " + ex.getMessage());
+        return;
+      }
       for (EdgeSyncJobType step :
-          new EdgeSyncJobType[] {
-            EdgeSyncJobType.BAP, EdgeSyncJobType.DENAH, EdgeSyncJobType.COLLECTOR
-          }) {
+          new EdgeSyncJobType[] {EdgeSyncJobType.DENAH, EdgeSyncJobType.COLLECTOR}) {
         log.debug("Edge sync stub: {}", step);
       }
-      summary.append(" Slot BAP/Denah/Collector masih stub.");
+      summary.append(" Slot Denah/Collector masih stub.");
       connectionService.recordRunResult("OK", summary.toString());
       return;
     }

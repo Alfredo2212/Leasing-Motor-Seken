@@ -1,0 +1,25 @@
+package com.motokredit.bap.web.dto;
+
+public record BapFormRequest(
+    String namaDebitur,
+    String jenisKendaraan,
+    String merk,
+    String type,
+    String tahunPembuatan,
+    String nomorPolisi,
+    String nomorMesin,
+    String nomorRangka,
+    String warna,
+    String nomorStnk,
+    String tanggalBerlakuStnkMulai,
+    String tanggalBerlakuStnkAkhir,
+    String bpkbAtasNama,
+    String bpkbNomor,
+    String bpkbTanggalDikeluarkan,
+    String pemilik,
+    String nilaiTaksasiHargaPasar,
+    String nilaiTaksasiInternet,
+    String nilaiTaksasiShowroom,
+    String namaShowroom,
+    String nilaiTaksasiPenjual,
+    String keteranganLainnya) {}

@@ -740,7 +740,7 @@ Sampling dari Foto Agunan per folder label:
 ##### Gate waktu training (wajib FE + BE)
 
 - Training **hanya** boleh saat status hari bisnis Core = **CLOSED** (setelah **EOD**, sebelum **SOD**).  
-- Blok saat `OPEN` atau selama EOD busy — TensorFlow sangat membebani server.  
+- Blok saat `OPEN` atau selama EOD busy — latih PyTorch membebani server. Engine: PyTorch CPU di image Docker Core; Java memanggil skrip di mesin yang sama. Bukan di Edge dan bukan di Xentrix HQ.  
 - Pesan ID (arah): *Training Model AI hanya boleh setelah EOD dan sebelum SOD (hari CLOSED).*
 
 ##### Saat training berjalan

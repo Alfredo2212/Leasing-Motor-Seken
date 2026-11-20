@@ -35,9 +35,11 @@ export function MasterGroupLayout({
   const navigate = useNavigate()
 
   const activeKey =
-    tabs.find(
-      (t) => location.pathname === t.path || location.pathname.startsWith(`${t.path}/`),
-    )?.key ?? tabs[0]?.key
+    tabs
+      .filter(
+        (t) => location.pathname === t.path || location.pathname.startsWith(`${t.path}/`),
+      )
+      .sort((a, b) => b.path.length - a.path.length)[0]?.key ?? tabs[0]?.key
 
   const resolvedCrumbs =
     crumbs ??

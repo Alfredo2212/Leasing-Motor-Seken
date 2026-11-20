@@ -3,6 +3,7 @@ import {
   ApartmentOutlined,
   BankOutlined,
   CalendarOutlined,
+  FileDoneOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
 import { hasMenu } from '../../access/menuCatalog'
@@ -121,6 +122,23 @@ export function MasterKreditLayout() {
           key: 'peringatan-kredit',
           path: '/master/kredit/peringatan-kredit',
           label: 'Peringatan Kredit',
+        },
+      ]}
+    />
+  )
+}
+
+export function MasterPengajuanLayout() {
+  return (
+    <GroupShell
+      title="Master Pengajuan Kredit"
+      description="Pengaturan cetak Laporan BAP. Bukan pengaturan Collector."
+      icon={<FileDoneOutlined />}
+      tabs={[
+        {
+          key: 'laporan-bap',
+          path: '/master/pengajuan-kredit/laporan-bap',
+          label: 'Laporan BAP',
         },
       ]}
     />

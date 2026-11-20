@@ -10,5 +10,8 @@ public enum EdgeSyncJobType {
   DENAH,
   COLLECTOR,
   /** Manual “Jalankan sekarang” — menjalankan semua slot berurutan. */
-  FULL_CYCLE
+  FULL_CYCLE,
+  FOTO_TRAIN,
+  FOTO_BACKLOG,
+  FOTO_CEK_ULANG
 }

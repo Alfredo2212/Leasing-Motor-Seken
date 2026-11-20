@@ -50,6 +50,7 @@ data/**
 
 # Runtime lokal backend (audit log, upload nasabah, dll.)
 backend/data/
+edge/backend/data/
 
 # Derived uncompressed CSV regenerable from .gz (commit .gz only)
 backend/src/main/resources/wilayah/wilayah_master.csv

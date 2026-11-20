@@ -7,6 +7,7 @@ import {
   updateEdgeConnection,
   type EdgeConnectionSettings,
 } from '../../api/edgeConnection'
+import { getCekUlang, saveCekUlang } from '../../api/modelAi'
 import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from './SettingPageLayout'
 
@@ -26,12 +27,19 @@ export function JadwalOtomatisasiPage() {
   const [saving, setSaving] = useState(false)
   const [running, setRunning] = useState(false)
   const [settings, setSettings] = useState<EdgeConnectionSettings | null>(null)
+  const [cekMenit, setCekMenit] = useState(10)
+  const [cekHari, setCekHari] = useState(3)
 
   const load = async () => {
     setLoading(true)
     try {
       const next = await getEdgeConnection()
       setSettings(next)
+      const model = await getCekUlang().catch(() => null)
+      if (model) {
+        setCekMenit(model.intervalMenit)
+        setCekHari(model.hariKerja)
+      }
       form.setFieldsValue({
         baseUrl: next.baseUrl ?? '',
         apiKey: '',
@@ -169,7 +177,7 @@ export function JadwalOtomatisasiPage() {
         </Form.Item>
         <Form.Item
           name="intervalMinutes"
-          label="Interval otomatis (menit)"
+          label="Interval tarik Edge (menit)"
           rules={[{ required: true, message: 'Interval wajib diisi.' }]}
         >
           <InputNumber min={1} max={1440} style={{ width: 160 }} />
@@ -182,6 +190,25 @@ export function JadwalOtomatisasiPage() {
             Jalankan sekarang
           </Button>
         </Space>
+      </Form>
+      <Form
+        layout="inline"
+        style={{ marginTop: 24 }}
+        onFinish={() =>
+          void saveCekUlang(cekMenit, cekHari)
+            .then(() => message.success('Jadwal cek ulang Model AI disimpan.'))
+            .catch((err: unknown) =>
+              message.error(err instanceof Error ? err.message : 'Gagal menyimpan jadwal cek ulang.'),
+            )
+        }
+      >
+        <Form.Item label="Cek ulang tiap X menit">
+          <InputNumber min={1} max={1440} value={cekMenit} onChange={(value) => setCekMenit(value ?? 10)} />
+        </Form.Item>
+        <Form.Item label="Jendela Y hari kerja">
+          <InputNumber min={1} max={30} value={cekHari} onChange={(value) => setCekHari(value ?? 3)} />
+        </Form.Item>
+        <Button htmlType="submit">Simpan cek ulang</Button>
       </Form>
     </SettingPageLayout>
   )

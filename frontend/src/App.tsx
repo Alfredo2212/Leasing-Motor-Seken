@@ -32,12 +32,19 @@ import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
 import { HariLiburPage } from './pages/master/HariLiburPage'
 import { KehadiranPage } from './pages/master/KehadiranPage'
 import { LaporanKehadiranPage } from './pages/pelaporan/LaporanKehadiranPage'
+import { BapLayout } from './pages/pengajuan/BapLayout'
+import { FotoAgunanDetailPage } from './pages/pengajuan/FotoAgunanDetailPage'
+import { FotoAgunanListPage } from './pages/pengajuan/FotoAgunanListPage'
+import { LaporanBapDetailPage } from './pages/pengajuan/LaporanBapDetailPage'
+import { LaporanBapListPage } from './pages/pengajuan/LaporanBapListPage'
+import { MasterPengajuanBapPage } from './pages/master/MasterPengajuanBapPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
 import { PelunasanPage } from './pages/master/PelunasanPage'
 import { PeringatanKreditPage } from './pages/master/PeringatanKreditPage'
 import {
   MasterKreditLayout,
   MasterOperasionalLayout,
+  MasterPengajuanLayout,
   MasterPembukuanLayout,
   MasterTransaksiLayout,
 } from './pages/master/MasterGroupPages'
@@ -46,6 +53,7 @@ import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
 import { PengaturanSistemPage } from './pages/setting/PengaturanSistemPage'
 import { LisensiPage } from './pages/setting/LisensiPage'
 import { JadwalOtomatisasiPage } from './pages/setting/JadwalOtomatisasiPage'
+import { ModelAiFotoPage } from './pages/setting/ModelAiFotoPage'
 import { SmtpSettingsPage } from './pages/setting/SmtpSettingsPage'
 import { KolomLaporanPage } from './pages/setting/KolomLaporanPage'
 import { SessionIdlePage } from './pages/setting/SessionIdlePage'
@@ -339,10 +347,16 @@ function App() {
                 path="/pengajuan/bap"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="BAP" message="Dalam Pengembangan" />
+                    <BapLayout />
                   </RequireMenu>
                 }
-              />
+              >
+                <Route index element={<LaporanBapListPage />} />
+                <Route path="foto" element={<FotoAgunanListPage />} />
+                <Route path="foto/:id" element={<FotoAgunanDetailPage />} />
+                <Route path="baru" element={<LaporanBapDetailPage />} />
+                <Route path=":id" element={<LaporanBapDetailPage />} />
+              </Route>
               <Route
                 path="/pengajuan/denah"
                 element={
@@ -387,10 +401,7 @@ function App() {
                 path="/setting/model-ai-foto-agunan"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage
-                      title="Model AI Foto Agunan"
-                      message="Dalam Pengembangan"
-                    />
+                    <ModelAiFotoPage />
                   </RequireMenu>
                 }
               />
@@ -406,13 +417,13 @@ function App() {
                 path="/master/pengajuan-kredit"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage
-                      title="Master Pengajuan Kredit"
-                      message="Dalam Pengembangan"
-                    />
+                    <MasterPengajuanLayout />
                   </RequireMenu>
                 }
-              />
+              >
+                <Route index element={<Navigate to="/master/pengajuan-kredit/laporan-bap" replace />} />
+                <Route path="laporan-bap" element={<MasterPengajuanBapPage />} />
+              </Route>
               <Route
                 path="/master/lainnya"
                 element={

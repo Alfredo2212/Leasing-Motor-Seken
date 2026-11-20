@@ -275,3 +275,80 @@ body {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+.bapPanel h2 {
+  font-family: Outfit, sans-serif;
+  font-size: 1.2rem;
+  margin: 0.4rem 0 0.35rem;
+}
+
+.bapForm,
+.bapGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.bapForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.92rem;
+}
+
+.bapForm input,
+.bapForm textarea {
+  font: inherit;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--edge-line);
+  background: #fff;
+}
+
+.bapPhotos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.bapPhotoMeta {
+  margin: 0;
+  font-size: 0.9rem;
+  color: rgba(15, 28, 46, 0.7);
+}
+
+.bapPhotoList,
+.bapMine {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.bapPhotoList li,
+.bapMine li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  background: #fff;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--edge-line);
+}
+
+.bapMine li {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.bapMine span {
+  color: rgba(15, 28, 46, 0.7);
+  font-size: 0.9rem;
+}
+
+.bapInfo {
+  margin: 0;
+  color: #0f766e;
+  font-size: 0.92rem;
+}

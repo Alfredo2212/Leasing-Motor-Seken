@@ -510,19 +510,21 @@ Cek balik MD: EDGE §1.11 B+D
 PHASE 5.2 — Pengaturan Model AI + job cek ulang
 Sources: EDGE §1.11 A+C+E; §0 no.25–26
 Prasyarat: 5.1
+Engine (terkunci): **PyTorch CPU** di image Docker backend Core (`Xentrix/backend/Dockerfile`: Python + wheel CPU). Skrip di `backend/src/main/resources/model-ai/`. Java memanggil proses lokal (pola pg_dump), satu mesin dengan Core. Bukan TensorFlow, bukan di dalam JVM, bukan di Edge, bukan di Xentrix HQ. Model baru ditulis ke file sementara lalu mengganti model lama hanya jika proses keluar kode 0.
 In scope:
-  - Pengaturan → Model AI → tab Foto Agunan (gate EDGE; menu terpisah dari PENGAJUAN_BAP)
+  - Pengaturan → Model AI Foto Agunan (gate EDGE; menu `SETTING_MODEL_AI_FOTO_AGUNAN`, terpisah dari PENGAJUAN_BAP)
   - Folder label bebas (Tambah); data latih per folder; ubah folder tanpa Train → model lama tetap; Train sukses → model baru mengganti
-  - Folder mana ikut Cetak PDF (boleh exclude Docs)
-  - Split train/test **80/20** hardcoded
-  - Tombol Train: 3 sumber (folder Model AI ± Foto Agunan). Jika melibatkan Foto Agunan → minta **Z = lookback hari kerja** (≠ **Y** cek ulang); exclude hard-override; cap 500 gambar terbaru/folder; hari kerja via Master Hari Libur
-  - Training **hanya** CLOSED (setelah EOD, sebelum SOD); blok OPEN/EOD busy; pesan ID sesuai spek
-  - Selama train: pull/batch baru **biarkan Mentah** (jangan klasifikasi); catat train_start/finish; setelah selesai antre backlog [start..finish] model baru
-  - Job train + backlog + pull + cek ulang = **worker serial yang sama**
+  - Folder mana ikut Cetak PDF (boleh exclude Docs); centang ini berlaku saat cetak, tanpa Train
+  - PDF saat ada model aktif: hanya folder yang ikut cetak, dengan heading. Tanpa model, atau semua foto masih Mentah: grid datar tanpa heading
+  - Split train/test **80/20** hardcoded di skrip. Minimal 2 folder dan 5 gambar per folder yang ikut latih; jika tidak, Train ditolak (pesan ID)
+  - Ambang klasifikasi **0,55**: di bawah itu foto tetap di Mentah (upaya cek ulang naik). Di atas atau sama, foto pindah ke folder model
+  - Tombol Train: 3 sumber (folder Model AI ± Foto Agunan). Jika melibatkan Foto Agunan → minta **Z = lookback hari kerja** (≠ **Y** cek ulang); buang folder Mentah dan hard-override; cap 500 gambar terbaru/folder; hari kerja via Master Hari Libur
+  - Training **hanya** CLOSED (setelah EOD, sebelum SOD); blok OPEN/EOD busy; pesan: *Training Model AI hanya boleh setelah EOD dan sebelum SOD (hari CLOSED).*
+  - Selama train: pull/batch baru **biarkan Mentah** (jangan klasifikasi); catat train_start/finish; setelah selesai antre backlog [start..finish] model baru, satu per satu
+  - Job train + backlog + pull + cek ulang = **worker serial yang sama** (`EdgeSyncWorker`)
   - Job Cek Ulang: interval X default **10** menit; jendela **Y=3** hari kerja; hanya Mentah belum FINAL; max **3** upaya → FINAL; **bukan** reclassify yang sudah FINAL / model lama
-Out of scope: mass reclassify seluruh history
+Out of scope: mass reclassify seluruh history; GPU; layanan Python terpisah di mesin lain
 DoD: train ditolak jika hari OPEN; Z≠Y; override tidak ikut latih; cek ulang max 3; backlog post-train terklasifikasi
-Stop & tanya jika: dependency ML/TensorFlow stack belum dipilih — jangan pasang cloud berat tanpa keputusan
 Cek balik MD: EDGE §1.11 A+C+E
 ```
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { AbsensiPanel } from './absensi/AbsensiPanel'
+import { BapPanel } from './bap/BapPanel'
 import { FaceGate } from './face/FaceGate'
 
 type EdgeSession = {
@@ -245,6 +246,10 @@ export function App() {
                 ) : (
                   <AbsensiPanel />
                 )}
+              </section>
+            ) : activeTab === 'EDGE_BAP' ? (
+              <section className="tabBody">
+                <BapPanel />
               </section>
             ) : (
               <section className="tabBody">
