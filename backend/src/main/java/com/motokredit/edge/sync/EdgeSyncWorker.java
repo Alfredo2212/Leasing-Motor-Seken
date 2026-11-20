@@ -36,6 +36,10 @@ public class EdgeSyncWorker {
   private final EdgeAbsensiImportService absensiImportService;
   private final EdgeBapImportService bapImportService;
   private final EdgePushDenahService pushDenahService;
+  private final EdgePushCollectorPoolService pushCollectorPoolService;
+  private final EdgePushCollectorAngsuranService pushCollectorAngsuranService;
+  private final EdgePushCollectorPantauService pushCollectorPantauService;
+  private final EdgeCollectorFeedbackImportService collectorFeedbackImportService;
   private final FotoModelService fotoModelService;
 
   private final LinkedBlockingQueue<QueuedJob> queue = new LinkedBlockingQueue<>(QUEUE_CAPACITY);
@@ -53,6 +57,10 @@ public class EdgeSyncWorker {
       @Lazy EdgeAbsensiImportService absensiImportService,
       @Lazy EdgeBapImportService bapImportService,
       @Lazy EdgePushDenahService pushDenahService,
+      @Lazy EdgePushCollectorPoolService pushCollectorPoolService,
+      @Lazy EdgePushCollectorAngsuranService pushCollectorAngsuranService,
+      @Lazy EdgePushCollectorPantauService pushCollectorPantauService,
+      @Lazy EdgeCollectorFeedbackImportService collectorFeedbackImportService,
       @Lazy FotoModelService fotoModelService) {
     this.edgeFeatureGate = edgeFeatureGate;
     this.settingsRepository = settingsRepository;
@@ -62,6 +70,10 @@ public class EdgeSyncWorker {
     this.absensiImportService = absensiImportService;
     this.bapImportService = bapImportService;
     this.pushDenahService = pushDenahService;
+    this.pushCollectorPoolService = pushCollectorPoolService;
+    this.pushCollectorAngsuranService = pushCollectorAngsuranService;
+    this.pushCollectorPantauService = pushCollectorPantauService;
+    this.collectorFeedbackImportService = collectorFeedbackImportService;
     this.fotoModelService = fotoModelService;
   }
 
@@ -124,6 +136,36 @@ public class EdgeSyncWorker {
       return true;
     }
     return queue.offer(new QueuedJob(EdgeSyncJobType.PUSH_KEHADIRAN, false));
+  }
+
+  /** Enqueue push pool Collector segera (event: simpan filter Pool). */
+  public boolean enqueueCollectorPool() {
+    return enqueueCollector(EdgeSyncJobType.COLLECTOR_POOL);
+  }
+
+  /** Enqueue tarik feedback Collector. */
+  public boolean enqueueCollectorFeedback() {
+    return enqueueCollector(EdgeSyncJobType.COLLECTOR_FEEDBACK);
+  }
+
+  /** Enqueue push snapshot angsuran Collector (ikut ubah filter Pool). */
+  public boolean enqueueCollectorAngsuran() {
+    return enqueueCollector(EdgeSyncJobType.COLLECTOR_ANGSURAN);
+  }
+
+  /** Enqueue push snapshot Pantau segera (event: simpan filter B/C). */
+  public boolean enqueueCollectorPantau() {
+    return enqueueCollector(EdgeSyncJobType.COLLECTOR_PANTAU);
+  }
+
+  private boolean enqueueCollector(EdgeSyncJobType type) {
+    if (!edgeFeatureGate.isEdgeLicensed()) {
+      return false;
+    }
+    if (queued(type) || queued(EdgeSyncJobType.FULL_CYCLE)) {
+      return true;
+    }
+    return queue.offer(new QueuedJob(type, false));
   }
 
   private void loop() {
@@ -263,8 +305,30 @@ public class EdgeSyncWorker {
         connectionService.recordRunResult("ERROR", "Push denah: " + ex.getMessage());
         return;
       }
-      log.debug("Edge sync stub: {}", EdgeSyncJobType.COLLECTOR);
-      summary.append(" Slot Collector masih stub.");
+      try {
+        summary.append(' ').append(runCollectorSlot(EdgeSyncJobType.COLLECTOR_POOL, settings));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push pool Collector: " + ex.getMessage());
+        return;
+      }
+      try {
+        summary.append(' ').append(runCollectorSlot(EdgeSyncJobType.COLLECTOR_ANGSURAN, settings));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push angsuran Collector: " + ex.getMessage());
+        return;
+      }
+      try {
+        summary.append(' ').append(runCollectorSlot(EdgeSyncJobType.COLLECTOR_PANTAU, settings));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push Pantau Collector: " + ex.getMessage());
+        return;
+      }
+      try {
+        summary.append(' ').append(runCollectorSlot(EdgeSyncJobType.COLLECTOR_FEEDBACK, settings));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Tarik feedback Collector: " + ex.getMessage());
+        return;
+      }
       connectionService.recordRunResult("OK", summary.toString());
       return;
     }
@@ -309,7 +373,31 @@ public class EdgeSyncWorker {
       return;
     }
 
+    if (job == EdgeSyncJobType.COLLECTOR_POOL
+        || job == EdgeSyncJobType.COLLECTOR_ANGSURAN
+        || job == EdgeSyncJobType.COLLECTOR_PANTAU
+        || job == EdgeSyncJobType.COLLECTOR_FEEDBACK) {
+      try {
+        String msg = runCollectorSlot(job, settings);
+        connectionService.recordRunResult("OK", msg);
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", job + ": " + ex.getMessage());
+      }
+      return;
+    }
+
     log.debug("Edge sync stub: {}", job);
     connectionService.recordRunResult("OK", "Job " + job + " (stub) selesai.");
+  }
+
+  private String runCollectorSlot(EdgeSyncJobType job, EdgeConnectionSettings settings)
+      throws Exception {
+    return switch (job) {
+      case COLLECTOR_POOL -> pushCollectorPoolService.pushAll(settings);
+      case COLLECTOR_ANGSURAN -> pushCollectorAngsuranService.pushAll(settings);
+      case COLLECTOR_PANTAU -> pushCollectorPantauService.pushAll(settings);
+      case COLLECTOR_FEEDBACK -> collectorFeedbackImportService.importPending(settings);
+      default -> "Job " + job + " (stub) selesai.";
+    };
   }
 }

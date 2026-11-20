@@ -32,6 +32,8 @@ import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
 import { HariLiburPage } from './pages/master/HariLiburPage'
 import { KehadiranPage } from './pages/master/KehadiranPage'
 import { LaporanKehadiranPage } from './pages/pelaporan/LaporanKehadiranPage'
+import { LaporanCollectorDetailPage } from './pages/pelaporan/LaporanCollectorDetailPage'
+import { LaporanCollectorListPage } from './pages/pelaporan/LaporanCollectorListPage'
 import { BapLayout } from './pages/pengajuan/BapLayout'
 import { FotoAgunanDetailPage } from './pages/pengajuan/FotoAgunanDetailPage'
 import { FotoAgunanListPage } from './pages/pengajuan/FotoAgunanListPage'
@@ -45,11 +47,14 @@ import { PelunasanPage } from './pages/master/PelunasanPage'
 import { PeringatanKreditPage } from './pages/master/PeringatanKreditPage'
 import {
   MasterKreditLayout,
+  MasterLainnyaLayout,
   MasterOperasionalLayout,
   MasterPengajuanLayout,
   MasterPembukuanLayout,
   MasterTransaksiLayout,
 } from './pages/master/MasterGroupPages'
+import { MasterLainnyaCollectorPage } from './pages/master/MasterLainnyaCollectorPage'
+import { MasterLainnyaOtorisasiEmailPage } from './pages/master/MasterLainnyaOtorisasiEmailPage'
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
 import { PengaturanSistemPage } from './pages/setting/PengaturanSistemPage'
@@ -438,10 +443,14 @@ function App() {
                 path="/master/lainnya"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="Master Lainnya" message="Dalam Pengembangan" />
+                    <MasterLainnyaLayout />
                   </RequireMenu>
                 }
-              />
+              >
+                <Route index element={<Navigate to="collector" replace />} />
+                <Route path="collector" element={<MasterLainnyaCollectorPage />} />
+                <Route path="otorisasi-email" element={<MasterLainnyaOtorisasiEmailPage />} />
+              </Route>
               <Route
                 path="/pelaporan/kehadiran"
                 element={
@@ -454,7 +463,15 @@ function App() {
                 path="/pelaporan/collector"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="Laporan Collector" message="Dalam Pengembangan" />
+                    <LaporanCollectorListPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/collector/:cif"
+                element={
+                  <RequireMenu>
+                    <LaporanCollectorDetailPage />
                   </RequireMenu>
                 }
               />

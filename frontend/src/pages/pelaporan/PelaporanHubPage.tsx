@@ -133,6 +133,15 @@ export function PelaporanHubPage() {
           tone: 'teal' as const,
           visible: can('LAPORAN_KEHADIRAN'),
         },
+        {
+          key: 'collector',
+          path: '/pelaporan/collector',
+          title: 'Laporan Collector',
+          description: 'Rekapan feedback Telepon / Kunjungan / SP dari Edge (lisensi EDGE).',
+          icon: <SolutionOutlined />,
+          tone: 'amber' as const,
+          visible: can('LAPORAN_COLLECTOR'),
+        },
       ]
         .filter((c) => c.visible)
         .map(({ visible: _v, ...card }) => card),

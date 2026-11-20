@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   ApartmentOutlined,
+  AppstoreOutlined,
   BankOutlined,
   CalendarOutlined,
   FileDoneOutlined,
@@ -139,6 +140,24 @@ export function MasterPengajuanLayout() {
           key: 'laporan-bap',
           path: '/master/pengajuan-kredit/laporan-bap',
           label: 'Laporan BAP',
+        },
+      ]}
+    />
+  )
+}
+
+export function MasterLainnyaLayout() {
+  return (
+    <GroupShell
+      title="Master Lainnya"
+      description="Pengaturan Collector dan Otorisasi Email Edge"
+      icon={<AppstoreOutlined />}
+      tabs={[
+        { key: 'collector', path: '/master/lainnya/collector', label: 'Collector' },
+        {
+          key: 'otorisasi-email',
+          path: '/master/lainnya/otorisasi-email',
+          label: 'Otorisasi Email',
         },
       ]}
     />

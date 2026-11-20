@@ -8,7 +8,14 @@ public enum EdgeSyncJobType {
   /** Import Absensi Core←Edge (PHASE 3.3). */
   ABSENSI,
   DENAH,
-  COLLECTOR,
+  /** Push pool Collector Core→Edge (PHASE 7.2). */
+  COLLECTOR_POOL,
+  /** Tarik feedback Collector Core←Edge (PHASE 7.3). */
+  COLLECTOR_FEEDBACK,
+  /** Push snapshot angsuran JTO Collector (PHASE 7.5). */
+  COLLECTOR_ANGSURAN,
+  /** Push snapshot Pantau Collector (PHASE 7.6). */
+  COLLECTOR_PANTAU,
   /** Manual “Jalankan sekarang” — menjalankan semua slot berurutan. */
   FULL_CYCLE,
   FOTO_TRAIN,

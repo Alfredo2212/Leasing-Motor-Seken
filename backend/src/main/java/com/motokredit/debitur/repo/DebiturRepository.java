@@ -11,6 +11,8 @@ public interface DebiturRepository extends JpaRepository<Debitur, Long> {
 
   Optional<Debitur> findByNik(String nik);
 
+  Optional<Debitur> findByCif(String cif);
+
   boolean existsByNik(String nik);
 
   Optional<Debitur> findByNikAndIdNot(String nik, Long id);

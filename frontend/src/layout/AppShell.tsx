@@ -562,6 +562,15 @@ function AppShellInner() {
     if (path.startsWith('/master/kredit')) {
       return '/master/kredit'
     }
+    if (path.startsWith('/master/pengajuan-kredit')) {
+      return '/master/pengajuan-kredit'
+    }
+    if (path.startsWith('/master/lainnya')) {
+      return '/master/lainnya'
+    }
+    if (path.startsWith('/pelaporan/collector')) {
+      return '/pelaporan/collector'
+    }
     if (path.startsWith('/otorisasi/pending')) {
       return '/otorisasi/pending'
     }

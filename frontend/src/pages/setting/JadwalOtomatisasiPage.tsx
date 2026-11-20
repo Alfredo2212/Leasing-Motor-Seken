@@ -129,8 +129,8 @@ export function JadwalOtomatisasiPage() {
       icon={<CloudSyncOutlined />}
     >
       <Paragraph type="secondary">
-        Satu CORE terhubung ke satu URL Edge. Worker sync berjalan serial (Push User, BAP, Absensi,
-        Denah, Collector). Payload bisnis menyusul phase berikutnya.
+        Satu CORE terhubung ke satu URL Edge. Worker sync berjalan serial (Push User, Kehadiran, BAP,
+        Absensi, Denah, Collector pool/angsuran/Pantau, tarik feedback).
       </Paragraph>
 
       {settings?.lastStatus ? (
