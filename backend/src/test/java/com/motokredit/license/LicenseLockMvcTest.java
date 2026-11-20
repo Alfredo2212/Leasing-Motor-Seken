@@ -31,6 +31,7 @@ import com.motokredit.auth.security.LicenseLockFilter;
 import com.motokredit.auth.security.SecuritySettingService;
 import com.motokredit.auth.session.UserSessionTracker;
 import com.motokredit.auth.web.AuthController;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.license.service.LicenseService;
 import com.motokredit.license.web.PublicLicenseController;
 import com.motokredit.license.web.dto.LicenseLockedResponse;
@@ -91,6 +92,7 @@ class LicenseLockMvcTest {
     user.setPasswordHash("hash");
     user.setFullName("Admin");
     user.setAccountStatus(AccountStatus.ACTIVE);
+    user.setHomeBranch("001");
     AppUserDetails principal = new AppUserDetails(user);
     authentication =
         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
@@ -108,6 +110,13 @@ class LicenseLockMvcTest {
     lenient().when(userAccountRepository.findById(1L)).thenReturn(Optional.of(user));
     lenient().when(authenticationManager.authenticate(any())).thenReturn(authentication);
 
+    MasterCabangService masterCabangService =
+        new MasterCabangService(null) {
+          @Override
+          public void assertHomeBranchAllowsLogin(String homeBranch) {
+            // no-op untuk tes gate lisensi
+          }
+        };
     AuthController authController =
         new AuthController(
             authenticationManager,
@@ -123,7 +132,8 @@ class LicenseLockMvcTest {
             loginIpThrottle,
             userSessionTracker,
             securitySettingService,
-            licenseService);
+            licenseService,
+            masterCabangService);
     LicenseLockFilter filter = new LicenseLockFilter(licenseService, new ObjectMapper());
     mockMvc =
         MockMvcBuilders.standaloneSetup(authController, new PublicLicenseController(licenseService))

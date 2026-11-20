@@ -4,6 +4,7 @@ import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
@@ -54,6 +55,7 @@ public class TransaksiPersediaanService {
   private final JurnalService jurnalService;
   private final PersediaanFileStorageService fileStorage;
   private final OtorisasiPersediaanService otorisasiPersediaanService;
+  private final MasterCabangService masterCabangService;
 
   public TransaksiPersediaanService(
       TransaksiPersediaanRepository persediaanRepository,
@@ -65,7 +67,8 @@ public class TransaksiPersediaanService {
       SystemDateService systemDateService,
       JurnalService jurnalService,
       PersediaanFileStorageService fileStorage,
-      OtorisasiPersediaanService otorisasiPersediaanService) {
+      OtorisasiPersediaanService otorisasiPersediaanService,
+      MasterCabangService masterCabangService) {
     this.persediaanRepository = persediaanRepository;
     this.fotoRepository = fotoRepository;
     this.amorSupport = amorSupport;
@@ -76,6 +79,7 @@ public class TransaksiPersediaanService {
     this.jurnalService = jurnalService;
     this.fileStorage = fileStorage;
     this.otorisasiPersediaanService = otorisasiPersediaanService;
+    this.masterCabangService = masterCabangService;
   }
 
   @Transactional(readOnly = true)
@@ -150,6 +154,7 @@ public class TransaksiPersediaanService {
     }
 
     gateSaldo(teller.getId(), debet.getId(), kredit.getId(), harga);
+    masterCabangService.assertAktifUntukJurnal(DEFAULT_KODE_CABANG);
 
     TransaksiPersediaan row = new TransaksiPersediaan();
     row.setJenis(jenis.name());

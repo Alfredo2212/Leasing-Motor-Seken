@@ -43,6 +43,13 @@ public record UpdateUserRequest(
     String notes,
 
     /** Null = tidak diubah. */
-    Boolean aksesEdge
+    Boolean aksesEdge,
+
+    /**
+     * Home cabang. Null = tidak diubah. Mengubah nilai hanya boleh oleh SA; target harus AKTIF
+     * ber-nama.
+     */
+    @Size(max = 3, message = "Kode home cabang maksimal 3 karakter")
+    String homeBranch
 ) {
 }

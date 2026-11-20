@@ -80,6 +80,10 @@ public class UserAccount {
   @Column(name = "avatar_path", length = 512)
   private String avatarPath;
 
+  /** Home cabang (kode 3 digit). Wajib; migrasi V128 backfill {@code 001}. */
+  @Column(name = "home_branch", nullable = false, length = 3)
+  private String homeBranch = "001";
+
   /** Akses Edge (default ON). OFF = kill-switch login Edge setelah push. */
   @Column(name = "akses_edge", nullable = false)
   private boolean aksesEdge = true;
@@ -257,6 +261,14 @@ public class UserAccount {
 
   public void setAvatarPath(String avatarPath) {
     this.avatarPath = avatarPath;
+  }
+
+  public String getHomeBranch() {
+    return homeBranch;
+  }
+
+  public void setHomeBranch(String homeBranch) {
+    this.homeBranch = homeBranch;
   }
 
   public boolean isAksesEdge() {

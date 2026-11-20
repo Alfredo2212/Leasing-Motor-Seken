@@ -36,8 +36,12 @@ type BrandingContextValue = {
   loginBlocked: boolean
   /** True jika entitlement EDGE aktif. */
   edgeLicensed: boolean
-  /** Stub BRANCH. */
+  /** True jika sudah ada ≥1 slot cabang tambahan (hasil redeem BRANCH). */
   branchLicensed: boolean
+  /** Jumlah slot Master Cabang (termasuk 001); 0 bila status belum termuat. */
+  branchSlotCount: number
+  /** Seat BRANCH berikutnya; 2 bila status belum termuat. */
+  nextBranchSeat: number
   /** Kode permintaan bertanda pisah, null bila status belum termuat. */
   requestCode: string | null
   /** Muat ulang status lisensi tanpa mengubah branding. */
@@ -148,6 +152,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   const loginBlocked = license?.loginBlocked === true
   const edgeLicensed = license?.edgeLicensed === true
   const branchLicensed = license?.branchLicensed === true
+  const branchSlotCount = license?.branchSlotCount ?? 0
+  const nextBranchSeat = license?.nextBranchSeat ?? 2
   const requestCode = license?.requestCode ?? null
   const tagline = resolveTagline(branding?.tagline)
   const colorPrimary = resolveColorPrimary(branding?.colorPrimary)
@@ -175,6 +181,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       loginBlocked,
       edgeLicensed,
       branchLicensed,
+      branchSlotCount,
+      nextBranchSeat,
       requestCode,
       refreshLicense,
       applyLicense,
@@ -197,6 +205,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       loginBlocked,
       edgeLicensed,
       branchLicensed,
+      branchSlotCount,
+      nextBranchSeat,
       requestCode,
       refreshLicense,
       applyLicense,

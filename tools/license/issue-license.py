@@ -102,13 +102,24 @@ def new_nonce() -> str:
 
 
 def build_payload(
-    canonical: str, kind: str = "CORE", now: datetime | None = None
+    canonical: str,
+    kind: str = "CORE",
+    seat: int | None = None,
+    now: datetime | None = None,
 ) -> bytes:
     not_before, expires = jakarta_bounds(now)
     nonce = new_nonce()
     kind_norm = kind.strip().upper()
     if kind_norm not in ("CORE", "EDGE", "BRANCH"):
         raise SignError
+    if kind_norm == "BRANCH":
+        if seat is None or seat < 2:
+            raise SignError
+        seat_json = ',"seat":' + str(seat)
+    else:
+        if seat is not None:
+            raise SignError
+        seat_json = ""
     # kind selalu diikutsertakan agar redeem EDGE/BRANCH jelas; CORE eksplisit.
     payload = (
         '{"v":2,"nbf":"'
@@ -121,7 +132,9 @@ def build_payload(
         + canonical
         + '","kind":"'
         + kind_norm
-        + '"}'
+        + '"'
+        + seat_json
+        + "}"
     )
     return payload.encode("utf-8")
 
@@ -145,9 +158,13 @@ def openssl_sign(key_path: Path, payload: bytes) -> bytes:
 
 
 def create_token(
-    key_path: Path, canonical: str, kind: str = "CORE", now: datetime | None = None
+    key_path: Path,
+    canonical: str,
+    kind: str = "CORE",
+    seat: int | None = None,
+    now: datetime | None = None,
 ) -> str:
-    payload = build_payload(canonical, kind, now)
+    payload = build_payload(canonical, kind, seat, now)
     signature = openssl_sign(key_path, payload)
     return b64url(payload) + "." + b64url(signature)
 
@@ -232,20 +249,51 @@ def fail(message: str) -> int:
 
 
 def run(argv: list[str]) -> int:
-    # Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] "<MID>"
+    # Pemakaian:
+    #   issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"
+    # BRANCH wajib --seat ≥ 2 (contoh: --kind BRANCH --seat 2 "<MID>").
     args = list(argv[1:])
     kind = "CORE"
-    if args and args[0] == "--kind":
-        if len(args) < 3:
-            return fail("Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] \"<MID>\"")
-        kind = args[1]
-        mid_raw = args[2]
-    elif len(args) == 1:
-        mid_raw = args[0]
-    else:
+    seat: int | None = None
+    mid_raw: str | None = None
+    i = 0
+    while i < len(args):
+        if args[i] == "--kind":
+            if i + 1 >= len(args):
+                return fail(
+                    'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
+                )
+            kind = args[i + 1]
+            i += 2
+            continue
+        if args[i] == "--seat":
+            if i + 1 >= len(args):
+                return fail(
+                    'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
+                )
+            try:
+                seat = int(args[i + 1])
+            except ValueError:
+                return fail("Nilai --seat harus bilangan bulat ≥ 2.")
+            i += 2
+            continue
+        if mid_raw is None:
+            mid_raw = args[i]
+            i += 1
+            continue
         return fail(
-            "Permintaan kode lisensi tidak valid. Gunakan 25 karakter, dengan atau tanpa tanda minus."
+            'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
         )
+    if mid_raw is None:
+        return fail(
+            'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
+        )
+    kind_norm = kind.strip().upper()
+    if kind_norm == "BRANCH":
+        if seat is None or seat < 2:
+            return fail("Lisensi BRANCH wajib --seat ≥ 2 (contoh: --seat 2).")
+    elif seat is not None:
+        return fail("--seat hanya untuk --kind BRANCH.")
     canonical = canonical_request_code(mid_raw)
     if canonical is None:
         return fail(
@@ -256,10 +304,10 @@ def run(argv: list[str]) -> int:
         return fail(f"Kunci privat tidak ditemukan: {key_path}")
     ledger = ledger_path()
     try:
-        if contains_code(read_ledger_text(ledger), canonical) and kind.upper() == "CORE":
+        if contains_code(read_ledger_text(ledger), canonical) and kind_norm == "CORE":
             raise AlreadyIssued
-        token = create_token(key_path, canonical, kind)
-        if kind.upper() == "CORE":
+        token = create_token(key_path, canonical, kind_norm, seat)
+        if kind_norm == "CORE":
             reserve_code(ledger, canonical)
     except AlreadyIssued:
         return fail("Permintaan kode lisensi ini sudah pernah diterbitkan. Token tidak dibuat.")

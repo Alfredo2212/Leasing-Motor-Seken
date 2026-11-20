@@ -12,6 +12,7 @@ import com.motokredit.auth.password.PasswordCredentialService;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.session.UserSessionTracker;
 import com.motokredit.auth.web.dto.UpdateOwnProfileRequest;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.edge.sync.EdgeUserPushNotifier;
 import java.time.LocalDate;
@@ -34,6 +35,7 @@ public class UserAdminService {
   private final UserAvatarStorageService avatarStorageService;
   private final UserSessionTracker userSessionTracker;
   private final EdgeUserPushNotifier edgeUserPushTrigger;
+  private final MasterCabangService masterCabangService;
 
   public UserAdminService(
       UserAccountRepository userAccountRepository,
@@ -43,7 +45,8 @@ public class UserAdminService {
       SecurityAuditService securityAuditService,
       UserAvatarStorageService avatarStorageService,
       UserSessionTracker userSessionTracker,
-      EdgeUserPushNotifier edgeUserPushTrigger) {
+      EdgeUserPushNotifier edgeUserPushTrigger,
+      MasterCabangService masterCabangService) {
     this.userAccountRepository = userAccountRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
@@ -52,6 +55,7 @@ public class UserAdminService {
     this.avatarStorageService = avatarStorageService;
     this.userSessionTracker = userSessionTracker;
     this.edgeUserPushTrigger = edgeUserPushTrigger;
+    this.masterCabangService = masterCabangService;
   }
 
   @Transactional(readOnly = true)
@@ -98,6 +102,7 @@ public class UserAdminService {
     user.setFullName(request.fullName().trim());
     user.setSa(false);
     user.setAksesEdge(request.aksesEdge() == null || request.aksesEdge());
+    user.setHomeBranch(resolveHomeBranchForCreate(request.homeBranch()));
     // Password kustom diabaikan — selalu password sementara = username.
     passwordCredentialService.applyTemporaryUsernamePassword(user);
     applyProfileFields(user, request.nik(), request.email(), request.phone(), request.jabatan(),
@@ -121,7 +126,7 @@ public class UserAdminService {
   }
 
   @Transactional
-  public UserDetailResponse updateUser(Long id, UpdateUserRequest request) {
+  public UserDetailResponse updateUser(Long id, UpdateUserRequest request, UserAccount actor) {
     UserAccount user = findUser(id);
     AccountStatus nextStatus = resolveStatus(request.accountStatus(), user);
 
@@ -148,6 +153,8 @@ public class UserAdminService {
       aksesChanged = true;
     }
 
+    boolean homeChanged = applyHomeBranchOnUpdate(user, request.homeBranch(), actor);
+
     AccountStatus previousStatus = user.getAccountStatus();
     user.setUsername(username);
     user.setFullName(request.fullName().trim());
@@ -159,7 +166,7 @@ public class UserAdminService {
 
     UserAccount saved = userAccountRepository.save(user);
     boolean statusChanged = previousStatus != saved.getAccountStatus();
-    if (aksesChanged || statusChanged) {
+    if (aksesChanged || statusChanged || homeChanged) {
       edgeUserPushTrigger.requestPushSoon();
     }
     return toDetail(saved);
@@ -329,10 +336,35 @@ public class UserAdminService {
         user.getNotes(),
         user.getAvatarPath() != null && !user.getAvatarPath().isBlank(),
         user.isAksesEdge(),
+        user.getHomeBranch(),
         menuAccessService.resolveMenus(user),
         menuAccessService.resolveEdgeMenus(user),
         hakLimitService.resolveHak(user),
         hakLimitService.resolveLimits(user.getId()));
+  }
+
+  private String resolveHomeBranchForCreate(String raw) {
+    String kode =
+        raw == null || raw.isBlank() ? MasterCabangService.KODE_PUSAT : raw.trim();
+    return masterCabangService.requireAktifBerNama(kode).getKodeCabang();
+  }
+
+  private boolean applyHomeBranchOnUpdate(UserAccount user, String raw, UserAccount actor) {
+    if (raw == null || raw.isBlank()) {
+      return false;
+    }
+    String next = raw.trim();
+    String current = user.getHomeBranch();
+    if (next.equals(current)) {
+      return false;
+    }
+    if (actor == null || !actor.isSa()) {
+      throw new ApiException(
+          HttpStatus.FORBIDDEN,
+          "Hanya Security Administrator yang boleh memindahkan home cabang pengguna.");
+    }
+    user.setHomeBranch(masterCabangService.requireAktifBerNama(next).getKodeCabang());
+    return true;
   }
 
   private void applyProfileFields(

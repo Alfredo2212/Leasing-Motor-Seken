@@ -1,5 +1,7 @@
 package com.motokredit.license.service;
 
+import com.motokredit.cabang.domain.MasterCabang;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.license.LicenseKind;
@@ -8,7 +10,9 @@ import com.motokredit.license.LicenseRequestCode;
 import com.motokredit.license.LicenseTokenClaims;
 import com.motokredit.license.LicenseTokenException;
 import com.motokredit.license.LicenseTokenVerifier;
+import com.motokredit.license.domain.LicenseBranchRedeem;
 import com.motokredit.license.domain.LicenseState;
+import com.motokredit.license.repo.LicenseBranchRedeemRepository;
 import com.motokredit.license.repo.LicenseStateRepository;
 import com.motokredit.license.web.dto.LicenseStatusResponse;
 import java.time.Clock;
@@ -21,9 +25,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Status lisensi trial offline + entitlement modul EDGE. Dual lock (OR): 7 Tutup Hari sukses, atau
- * kalender server Asia/Jakarta mencapai hari ke-4 sejak first login. EDGE tanpa trial; ikat MID
- * sama dengan CORE. Jendela token memakai jam dinding server lewat {@link LicenseTokenVerifier}.
+ * Status lisensi trial offline + entitlement modul EDGE + redeem BRANCH (seat → slot Master
+ * Cabang). Dual lock (OR): 7 Tutup Hari sukses, atau kalender server Asia/Jakarta mencapai hari
+ * ke-4 sejak first login. EDGE tanpa trial; ikat MID sama dengan CORE. BRANCH: seat ketat = next
+ * slot; nonaktif ≠ refund seat.
  */
 @Service
 public class LicenseService {
@@ -38,6 +43,8 @@ public class LicenseService {
   public static final int TRIAL_CALENDAR_DAYS = 3;
 
   private final LicenseStateRepository repository;
+  private final LicenseBranchRedeemRepository branchRedeemRepository;
+  private final MasterCabangService masterCabangService;
   private final SystemDateService systemDateService;
   private final LicenseTokenVerifier verifier;
   private final LicenseRequestCode requestCode;
@@ -47,22 +54,36 @@ public class LicenseService {
   @Autowired
   public LicenseService(
       LicenseStateRepository repository,
+      LicenseBranchRedeemRepository branchRedeemRepository,
+      MasterCabangService masterCabangService,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
       FactoryWipeService factoryWipeService) {
-    this(repository, systemDateService, verifier, requestCode, factoryWipeService, Clock.system(ZONE));
+    this(
+        repository,
+        branchRedeemRepository,
+        masterCabangService,
+        systemDateService,
+        verifier,
+        requestCode,
+        factoryWipeService,
+        Clock.system(ZONE));
   }
 
   /** Constructor uji: jam dinding kalender bisa diganti. */
   public LicenseService(
       LicenseStateRepository repository,
+      LicenseBranchRedeemRepository branchRedeemRepository,
+      MasterCabangService masterCabangService,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
       FactoryWipeService factoryWipeService,
       Clock clock) {
     this.repository = repository;
+    this.branchRedeemRepository = branchRedeemRepository;
+    this.masterCabangService = masterCabangService;
     this.systemDateService = systemDateService;
     this.verifier = verifier;
     this.requestCode = requestCode;
@@ -121,8 +142,8 @@ public class LicenseService {
   }
 
   /**
-   * Redeem token sesuai {@code kind}. CORE: unlock + factory wipe (perilaku lama). EDGE: hanya
-   * entitlement (tanpa trial, tanpa wipe). BRANCH: belum didukung.
+   * Redeem token sesuai {@code kind}. CORE: unlock + factory wipe. EDGE: entitlement. BRANCH: +1
+   * slot Master Cabang (seat = next).
    */
   @Transactional
   public LicenseStatusResponse unlock(String token) {
@@ -135,9 +156,7 @@ public class LicenseService {
     return switch (claims.kind()) {
       case CORE -> unlockCore(claims, localCode);
       case EDGE -> unlockEdge(claims, localCode);
-      case BRANCH ->
-          throw new ApiException(
-              HttpStatus.BAD_REQUEST, "Redeem lisensi Cabang (BRANCH) belum tersedia.");
+      case BRANCH -> unlockBranch(claims, localCode);
     };
   }
 
@@ -146,7 +165,7 @@ public class LicenseService {
     if (state.getUnlockedAt() != null && localCode.equals(state.getBoundMachineCode())) {
       return toStatus(state);
     }
-    if (claims.nonce().equals(state.getRedeemedNonce())) {
+    if (nonceAlreadyUsed(claims.nonce(), state)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi sudah pernah digunakan.");
     }
     state.setUnlockedAt(Instant.now(clock));
@@ -171,14 +190,67 @@ public class LicenseService {
       // Sudah aktif → no-op sukses (HQ §2.3)
       return toStatus(state);
     }
-    if (claims.nonce().equals(state.getEdgeRedeemedNonce())
-        || claims.nonce().equals(state.getRedeemedNonce())) {
+    if (nonceAlreadyUsed(claims.nonce(), state)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi sudah pernah digunakan.");
     }
     state.setEdgeUnlockedAt(Instant.now(clock));
     state.setEdgeRedeemedNonce(claims.nonce());
     repository.save(state);
     return toStatus(state);
+  }
+
+  private LicenseStatusResponse unlockBranch(LicenseTokenClaims claims, String localCode) {
+    LicenseState state = requireRow();
+    if (phase(state) != LicensePhase.UNLOCKED) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Aktifkan lisensi CORE terlebih dahulu sebelum redeem lisensi Cabang (BRANCH).");
+    }
+    if (!localCode.equals(state.getBoundMachineCode())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi tidak untuk komputer ini.");
+    }
+    Integer seatObj = claims.seat();
+    if (seatObj == null || seatObj < 2) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Nomor seat cabang pada token tidak valid.");
+    }
+    int seat = seatObj;
+    int expected = masterCabangService.nextSeat();
+    if (seat != expected) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Seat token harus "
+              + MasterCabangService.formatSeat(expected)
+              + " (slot berikutnya). Seat token: "
+              + MasterCabangService.formatSeat(seat)
+              + ".");
+    }
+    if (nonceAlreadyUsed(claims.nonce(), state)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi sudah pernah digunakan.");
+    }
+    if (branchRedeemRepository.existsBySeat(seat)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Seat "
+              + MasterCabangService.formatSeat(seat)
+              + " sudah pernah di-redeem. Nonaktif cabang tidak mengembalikan seat.");
+    }
+
+    MasterCabang slot = masterCabangService.createInactiveSlot(seat);
+    branchRedeemRepository.save(
+        new LicenseBranchRedeem(seat, claims.nonce(), slot.getKodeCabang(), Instant.now(clock)));
+
+    // TODO(PHASE 14/15): side-effect redeem — hak otor user biasa: uncentang `000` bila perlu +
+    // `00X` baru kosong; ML user biasa kosong untuk `00X`; SA auto-centang `00X` baru (+ `000`
+    // innate). Stub OK sampai Section 14/15 hidup.
+
+    return toStatus(state);
+  }
+
+  private boolean nonceAlreadyUsed(String nonce, LicenseState state) {
+    if (nonce.equals(state.getRedeemedNonce()) || nonce.equals(state.getEdgeRedeemedNonce())) {
+      return true;
+    }
+    return branchRedeemRepository.existsByNonce(nonce);
   }
 
   private LicenseTokenClaims verify(String token) {
@@ -190,7 +262,21 @@ public class LicenseService {
   }
 
   private LicenseStatusResponse toStatus(LicenseState state) {
-    return LicenseStatusResponse.of(phase(state), requestCode.display(), edgeLicensed(state));
+    long slots = masterCabangService.slotCount();
+    int slotCount = slots > Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) slots;
+    // Seed 001 wajib ada setelah V127; jika kosong, UI tetap asumsikan pusat.
+    if (slotCount < 1) {
+      slotCount = 1;
+    }
+    int nextSeat = masterCabangService.nextSeat();
+    boolean branchLicensed = masterCabangService.hasAdditionalBranch();
+    return LicenseStatusResponse.of(
+        phase(state),
+        requestCode.display(),
+        edgeLicensed(state),
+        branchLicensed,
+        slotCount,
+        nextSeat);
   }
 
   private boolean edgeLicensed(LicenseState state) {

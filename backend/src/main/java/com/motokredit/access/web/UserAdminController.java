@@ -143,7 +143,8 @@ public class UserAdminController {
       @PathVariable Long id,
       @Valid @RequestBody UpdateUserRequest request) {
     menuAccessService.requireUserAdmin(principal.getUser());
-    UserDetailResponse updated = userAdminService.updateUser(id, request);
+    UserDetailResponse updated =
+        userAdminService.updateUser(id, request, principal.getUser());
     return ResponseEntity.ok(new UserMutationResponse("Pengguna berhasil diperbarui", updated));
   }
 

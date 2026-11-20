@@ -23,6 +23,7 @@ public record UserDetailResponse(
     String notes,
     boolean hasAvatar,
     boolean aksesEdge,
+    String homeBranch,
     List<String> menus,
     List<String> edgeMenus,
     List<String> hakOtorisasi,

@@ -35,6 +35,7 @@ export type UserDetail = {
   notes: string | null
   hasAvatar: boolean
   aksesEdge: boolean
+  homeBranch: string
   menus: string[]
   edgeMenus: string[]
   hakOtorisasi: string[]
@@ -56,6 +57,7 @@ export type UserProfilePayload = {
   accessEndAt?: string | null
   notes?: string | null
   aksesEdge?: boolean
+  homeBranch?: string
 }
 
 export type UserListFilters = {
@@ -248,5 +250,6 @@ export function asUserMe(detail: UserDetail): UserMe {
     accessEndAt: detail.accessEndAt,
     lastLoginAt: detail.lastLoginAt,
     hasAvatar: detail.hasAvatar,
+    homeBranch: detail.homeBranch,
   }
 }

@@ -49,6 +49,13 @@ public record CreateUserRequest(
     List<String> menuCodes,
 
     /** Default true jika null. */
-    Boolean aksesEdge
+    Boolean aksesEdge,
+
+    /**
+     * Home cabang (3 digit). Wajib untuk user baru; harus unit AKTIF ber-nama. Null → {@code 001}
+     * jika pusat aktif.
+     */
+    @Size(max = 3, message = "Kode home cabang maksimal 3 karakter")
+    String homeBranch
 ) {
 }

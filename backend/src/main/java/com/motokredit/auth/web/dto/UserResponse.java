@@ -28,6 +28,7 @@ public record UserResponse(
     String accountStatus,
     LocalDate accessStartAt,
     LocalDate accessEndAt,
-    boolean hasAvatar
+    boolean hasAvatar,
+    String homeBranch
 ) {
 }

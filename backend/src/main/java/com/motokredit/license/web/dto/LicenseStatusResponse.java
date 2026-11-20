@@ -9,17 +9,34 @@ public record LicenseStatusResponse(
     String requestCode,
     /** True jika entitlement EDGE aktif (edge_unlocked_at terisi + MID cocok). */
     boolean edgeLicensed,
-    /** Stub: redeem BRANCH belum diimplementasi penuh. */
-    boolean branchLicensed) {
+    /** True jika sudah ada ≥1 slot cabang tambahan (hasil redeem BRANCH). */
+    boolean branchLicensed,
+    /** Jumlah baris Master Cabang (termasuk 001). */
+    int branchSlotCount,
+    /** Seat BRANCH berikutnya yang boleh di-redeem (≥ 2). */
+    int nextBranchSeat) {
 
+  /** Factory singkat untuk tes / stub (slot pusat saja, next seat = 2). */
   public static LicenseStatusResponse of(
       LicensePhase state, String requestCode, boolean edgeLicensed) {
+    return of(state, requestCode, edgeLicensed, false, 1, 2);
+  }
+
+  public static LicenseStatusResponse of(
+      LicensePhase state,
+      String requestCode,
+      boolean edgeLicensed,
+      boolean branchLicensed,
+      int branchSlotCount,
+      int nextBranchSeat) {
     return new LicenseStatusResponse(
         state,
         state == LicensePhase.TRIAL || state == LicensePhase.LOCKED,
         state == LicensePhase.LOCKED,
         requestCode,
         edgeLicensed,
-        false);
+        branchLicensed,
+        branchSlotCount,
+        nextBranchSeat);
   }
 }

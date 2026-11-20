@@ -46,6 +46,7 @@ import {
   type AccountStatus,
   type UserDetail,
 } from '../../api/users'
+import { listMasterCabang, type MasterCabang } from '../../api/masterCabang'
 import { useAuth } from '../../auth/AuthContext'
 import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from './SettingPageLayout'
@@ -60,6 +61,7 @@ type FormValues = {
   departemen?: string
   username: string
   accountStatus: AccountStatus
+  homeBranch: string
   accessStartAt?: Dayjs | null
   accessEndAt?: Dayjs | null
   notes?: string
@@ -147,6 +149,7 @@ export function PenggunaAksesPage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [avatarCache, setAvatarCache] = useState(0)
+  const [cabangList, setCabangList] = useState<MasterCabang[]>([])
   const [form] = Form.useForm<FormValues>()
   const [pagination, setPagination] = useState<TablePaginationConfig>({
     current: 1,
@@ -155,6 +158,25 @@ export function PenggunaAksesPage() {
     showTotal: (total, range) =>
       `Menampilkan ${range[0]} - ${range[1]} dari ${total} pengguna`,
   })
+
+  const canReassignHome = me?.sa === true
+
+  const homeBranchOptions = useMemo(() => {
+    const aktif = cabangList.filter((c) => c.aktif && c.nama?.trim())
+    const current = editing?.homeBranch
+    const opts = aktif.map((c) => ({
+      value: c.kodeCabang,
+      label: `${c.kodeCabang} — ${c.nama}`,
+    }))
+    if (current && !opts.some((o) => o.value === current)) {
+      const row = cabangList.find((c) => c.kodeCabang === current)
+      opts.unshift({
+        value: current,
+        label: `${current} — ${row?.nama?.trim() || '(nonaktif / tanpa nama)'}`,
+      })
+    }
+    return opts
+  }, [cabangList, editing?.homeBranch])
 
   const roleOptions = useMemo(() => {
     const roles = new Set<string>()
@@ -189,12 +211,20 @@ export function PenggunaAksesPage() {
     void load()
   }, [load])
 
+  useEffect(() => {
+    void listMasterCabang()
+      .then(setCabangList)
+      .catch(() => {
+        /* list cabang opsional untuk dropdown; error tampil saat simpan bila invalid */
+      })
+  }, [])
+
   const openCreate = () => {
     setEditing(null)
     setAvatarFile(null)
     setAvatarPreview(null)
     form.resetFields()
-    form.setFieldsValue({ accountStatus: 'ACTIVE' })
+    form.setFieldsValue({ accountStatus: 'ACTIVE', homeBranch: '001' })
     setDrawerOpen(true)
   }
 
@@ -212,6 +242,7 @@ export function PenggunaAksesPage() {
       roleLabel: row.roleLabel ?? undefined,
       username: row.username,
       accountStatus: row.accountStatus,
+      homeBranch: row.homeBranch || '001',
       accessStartAt: row.accessStartAt ? dayjs(row.accessStartAt) : null,
       accessEndAt: row.accessEndAt ? dayjs(row.accessEndAt) : null,
       notes: row.notes ?? undefined,
@@ -253,6 +284,7 @@ export function PenggunaAksesPage() {
         departemen: values.departemen?.trim() || null,
         roleLabel: values.roleLabel?.trim() || null,
         accountStatus: values.accountStatus,
+        homeBranch: values.homeBranch,
         accessStartAt: values.accessStartAt ? values.accessStartAt.format('YYYY-MM-DD') : null,
         accessEndAt: values.accessEndAt ? values.accessEndAt.format('YYYY-MM-DD') : null,
         notes: values.notes?.trim() || null,
@@ -491,6 +523,12 @@ export function PenggunaAksesPage() {
     },
     { title: 'Username', dataIndex: 'username', width: 130 },
     {
+      title: 'Home',
+      dataIndex: 'homeBranch',
+      width: 80,
+      render: (v: string | null) => v || '—',
+    },
+    {
       title: 'Role',
       dataIndex: 'roleLabel',
       width: 150,
@@ -618,7 +656,11 @@ export function PenggunaAksesPage() {
           </Upload>
         </div>
 
-        <Form form={form} layout="vertical" initialValues={{ accountStatus: 'ACTIVE' }}>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{ accountStatus: 'ACTIVE', homeBranch: '001' }}
+        >
           <div className={styles.drawerSection}>
             <p className={styles.drawerSectionTitle}>Data Pribadi</p>
             <Form.Item
@@ -645,6 +687,23 @@ export function PenggunaAksesPage() {
             </Form.Item>
             <Form.Item name="roleLabel" label="Role (keterangan)">
               <Input placeholder="Contoh: Marketing, Teller" />
+            </Form.Item>
+            <Form.Item
+              name="homeBranch"
+              label="Home cabang"
+              rules={[{ required: true, message: 'Home cabang wajib dipilih' }]}
+              extra={
+                editing && !canReassignHome
+                  ? 'Hanya Security Administrator yang boleh memindahkan home cabang.'
+                  : 'Hanya cabang AKTIF ber-nama. Slot baru dari Lisensi → BRANCH.'
+              }
+            >
+              <Select
+                options={homeBranchOptions}
+                disabled={Boolean(editing) && !canReassignHome}
+                showSearch
+                optionFilterProp="label"
+              />
             </Form.Item>
           </div>
 

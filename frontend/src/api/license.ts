@@ -10,8 +10,12 @@ export type LicenseStatus = {
   requestCode: string
   /** Entitlement modul EDGE aktif. */
   edgeLicensed: boolean
-  /** Stub BRANCH — selalu false sampai phase Cabang. */
+  /** True jika sudah ada ≥1 slot cabang tambahan (hasil redeem BRANCH). */
   branchLicensed: boolean
+  /** Jumlah baris Master Cabang (termasuk 001). */
+  branchSlotCount: number
+  /** Seat BRANCH berikutnya yang boleh di-redeem (≥ 2). */
+  nextBranchSeat: number
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {

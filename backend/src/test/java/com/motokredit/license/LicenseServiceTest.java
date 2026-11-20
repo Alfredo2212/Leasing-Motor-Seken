@@ -6,15 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.motokredit.cabang.domain.MasterCabang;
+import com.motokredit.cabang.repo.MasterCabangRepository;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.license.domain.LicenseBranchRedeem;
 import com.motokredit.license.domain.LicenseState;
+import com.motokredit.license.repo.LicenseBranchRedeemRepository;
 import com.motokredit.license.repo.LicenseStateRepository;
 import com.motokredit.license.service.FactoryWipeService;
 import com.motokredit.license.service.LicenseService;
@@ -32,7 +32,11 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +58,9 @@ class LicenseServiceTest {
       ANCHOR.atStartOfDay(LicenseService.ZONE).toInstant();
   private static final String NONCE = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg";
   private static final String OTHER_NONCE = "SECONDNONCESECONDNONCESECONDNONCE12";
+  private static final String BRANCH_NONCE = "BRANCHNONCEBRANCHNONCEBRANCHNONCE12";
+  private static final String BRANCH_NONCE_2 = "BRANCHNONCE2BRANCHNONCE2BRANCHNON12";
+  private static final String BRANCH_NONCE_3 = "BRANCHNONCE3BRANCHNONCE3BRANCHNON12";
   private static final Instant NOT_BEFORE = Instant.parse("2026-11-05T01:00:00Z");
   private static final Instant EXPIRES = NOT_BEFORE.plus(Duration.ofHours(1));
   private static final LicenseRequestCode REQUEST_CODE = new LicenseRequestCode("unit-test-machine");
@@ -65,7 +72,9 @@ class LicenseServiceTest {
   private LocalDate businessDate;
   private Instant wallClock;
   private LicenseService service;
-  private FactoryWipeService factoryWipeService;
+  private RecordingFactoryWipe factoryWipeService;
+  private final Map<String, MasterCabang> cabangByKode = new HashMap<>();
+  private final List<LicenseBranchRedeem> branchRedeems = new ArrayList<>();
 
   @BeforeAll
   static void generateEphemeralKeyPair() throws Exception {
@@ -79,7 +88,10 @@ class LicenseServiceTest {
     row = new LicenseState();
     businessDate = ANCHOR;
     wallClock = ANCHOR_INSTANT.plus(Duration.ofHours(10));
-    factoryWipeService = mock(FactoryWipeService.class);
+    factoryWipeService = new RecordingFactoryWipe();
+    cabangByKode.clear();
+    cabangByKode.put("001", new MasterCabang("001", "Pusat", true));
+    branchRedeems.clear();
     LicenseStateRepository repository =
         proxy(
             LicenseStateRepository.class,
@@ -91,6 +103,55 @@ class LicenseServiceTest {
                 return args[0];
               }
               throw new UnsupportedOperationException("Unexpected: " + method.getName());
+            });
+    MasterCabangRepository cabangRepository =
+        proxy(
+            MasterCabangRepository.class,
+            (method, args) -> {
+              String name = method.getName();
+              if ("count".equals(name)) {
+                return (long) cabangByKode.size();
+              }
+              if ("findMaxKodeAsInt".equals(name)) {
+                return cabangByKode.keySet().stream()
+                    .mapToInt(Integer::parseInt)
+                    .max()
+                    .orElse(1);
+              }
+              if ("existsById".equals(name)) {
+                return cabangByKode.containsKey((String) args[0]);
+              }
+              if ("save".equals(name)) {
+                MasterCabang saved = (MasterCabang) args[0];
+                cabangByKode.put(saved.getKodeCabang(), saved);
+                return saved;
+              }
+              if ("findAllByOrderByKodeCabangAsc".equals(name)) {
+                return cabangByKode.values().stream()
+                    .sorted((a, b) -> a.getKodeCabang().compareTo(b.getKodeCabang()))
+                    .toList();
+              }
+              throw new UnsupportedOperationException("Unexpected cabang: " + name);
+            });
+    LicenseBranchRedeemRepository branchRedeemRepository =
+        proxy(
+            LicenseBranchRedeemRepository.class,
+            (method, args) -> {
+              String name = method.getName();
+              if ("existsByNonce".equals(name)) {
+                String nonce = (String) args[0];
+                return branchRedeems.stream().anyMatch(r -> r.getNonce().equals(nonce));
+              }
+              if ("existsBySeat".equals(name)) {
+                int seat = (Integer) args[0];
+                return branchRedeems.stream().anyMatch(r -> r.getSeat() == seat);
+              }
+              if ("save".equals(name)) {
+                LicenseBranchRedeem saved = (LicenseBranchRedeem) args[0];
+                branchRedeems.add(saved);
+                return saved;
+              }
+              throw new UnsupportedOperationException("Unexpected branch redeem: " + name);
             });
     Clock clock =
         new Clock() {
@@ -113,6 +174,8 @@ class LicenseServiceTest {
     service =
         new LicenseService(
             repository,
+            branchRedeemRepository,
+            new MasterCabangService(cabangRepository),
             new StubSystemDate(),
             new LicenseTokenVerifier(keys.getPublic(), tokenClock),
             REQUEST_CODE,
@@ -127,7 +190,7 @@ class LicenseServiceTest {
     assertEquals(false, before.trialDisplay());
     assertEquals(false, before.loginBlocked());
     assertRequestCode(before);
-    verifyNoInteractions(factoryWipeService);
+    assertEquals(0, factoryWipeService.wipeCount);
 
     service.stampFirstLogin();
     Instant stampedAt = row.getFirstLoginAt();
@@ -184,7 +247,7 @@ class LicenseServiceTest {
     LicenseStatusResponse locked = service.status();
     assertEquals(LicensePhase.LOCKED, locked.state());
     assertTrue(locked.loginBlocked());
-    verify(factoryWipeService, never()).wipeForLicenseUnlocked();
+    assertEquals(0, factoryWipeService.wipeCount);
   }
 
   @Test
@@ -216,7 +279,7 @@ class LicenseServiceTest {
     assertNotNull(unlockedAt);
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(REQUEST_CODE.canonical(), row.getBoundMachineCode());
-    verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
+    assertEquals(1, factoryWipeService.wipeCount);
 
     setCalendar(LOCK_DAY.plusYears(2));
     row.setSuccessfulEodCount(99);
@@ -229,7 +292,7 @@ class LicenseServiceTest {
     assertEquals(unlockedAt, row.getUnlockedAt());
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(REQUEST_CODE.canonical(), row.getBoundMachineCode());
-    verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
+    assertEquals(1, factoryWipeService.wipeCount);
   }
 
   @Test
@@ -240,7 +303,7 @@ class LicenseServiceTest {
     assertEquals(LicensePhase.UNLOCKED, unlocked.state());
     assertEquals(false, unlocked.loginBlocked());
     assertNotNull(row.getUnlockedAt());
-    verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
+    assertEquals(1, factoryWipeService.wipeCount);
   }
 
   @Test
@@ -248,7 +311,7 @@ class LicenseServiceTest {
     stampTrialAtAnchor();
     service.unlock(sign(NONCE));
     assertEquals(0, row.getSuccessfulEodCount());
-    verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
+    assertEquals(1, factoryWipeService.wipeCount);
 
     service.recordSuccessfulEod();
     assertEquals(0, row.getSuccessfulEodCount());
@@ -268,7 +331,7 @@ class LicenseServiceTest {
     LicenseStatusResponse copied = service.status();
     assertEquals(LicensePhase.LOCKED, copied.state());
     assertTrue(copied.loginBlocked());
-    verify(factoryWipeService, never()).wipeForLicenseUnlocked();
+    assertEquals(0, factoryWipeService.wipeCount);
   }
 
   @Test
@@ -306,10 +369,10 @@ class LicenseServiceTest {
     assertNull(row.getBoundMachineCode());
     assertEquals(LicensePhase.LOCKED, service.status().state());
     assertRequestCode(service.status());
-    verify(factoryWipeService, never()).wipeForLicenseUnlocked();
+    assertEquals(0, factoryWipeService.wipeCount);
     service.unlock(sign(NONCE));
     Instant unlockedAt = row.getUnlockedAt();
-    verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
+    assertEquals(1, factoryWipeService.wipeCount);
     ApiException afterUnlock =
         assertThrows(ApiException.class, () -> service.unlock(sign(OTHER_NONCE, FOREIGN_CODE)));
     assertEquals("Token lisensi tidak untuk komputer ini.", afterUnlock.getMessage());
@@ -317,7 +380,7 @@ class LicenseServiceTest {
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(REQUEST_CODE.canonical(), row.getBoundMachineCode());
     assertEquals(LicensePhase.UNLOCKED, service.status().state());
-    verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
+    assertEquals(1, factoryWipeService.wipeCount);
   }
 
   @Test
@@ -342,7 +405,7 @@ class LicenseServiceTest {
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(FOREIGN_CODE, row.getBoundMachineCode());
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, never()).wipeForLicenseUnlocked();
+    assertEquals(0, factoryWipeService.wipeCount);
 
     LicenseStatusResponse unlocked = service.unlock(sign(OTHER_NONCE));
     assertEquals(LicensePhase.UNLOCKED, unlocked.state());
@@ -351,7 +414,7 @@ class LicenseServiceTest {
     assertEquals(REQUEST_CODE.canonical(), row.getBoundMachineCode());
     assertEquals(OTHER_NONCE, row.getRedeemedNonce());
     assertNotEquals(copiedAt, row.getUnlockedAt());
-    verify(factoryWipeService, times(1)).wipeForLicenseUnlocked();
+    assertEquals(1, factoryWipeService.wipeCount);
   }
 
   @Test
@@ -364,7 +427,7 @@ class LicenseServiceTest {
     assertNull(row.getUnlockedAt());
     assertNull(row.getRedeemedNonce());
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, never()).wipeForLicenseUnlocked();
+    assertEquals(0, factoryWipeService.wipeCount);
   }
 
   @Test
@@ -379,7 +442,79 @@ class LicenseServiceTest {
     assertNull(row.getUnlockedAt());
     assertEquals(NONCE, row.getRedeemedNonce());
     assertEquals(LicensePhase.LOCKED, service.status().state());
-    verify(factoryWipeService, never()).wipeForLicenseUnlocked();
+    assertEquals(0, factoryWipeService.wipeCount);
+  }
+
+  @Test
+  void branchRedeemSeat2CreatesInactive002() throws Exception {
+    unlockCoreForBranchTests();
+
+    LicenseStatusResponse before = service.status();
+    assertEquals(false, before.branchLicensed());
+    assertEquals(1, before.branchSlotCount());
+    assertEquals(2, before.nextBranchSeat());
+
+    LicenseStatusResponse after = service.unlock(signBranch(BRANCH_NONCE, 2));
+    assertEquals(true, after.branchLicensed());
+    assertEquals(2, after.branchSlotCount());
+    assertEquals(3, after.nextBranchSeat());
+    assertEquals(LicensePhase.UNLOCKED, after.state());
+
+    MasterCabang slot002 = cabangByKode.get("002");
+    assertNotNull(slot002);
+    assertNull(slot002.getNama());
+    assertEquals(false, slot002.isAktif());
+    assertEquals(1, branchRedeems.size());
+    assertEquals(2, branchRedeems.get(0).getSeat());
+  }
+
+  @Test
+  void branchRedeemSeat2AgainRejectedUntilSeat3() throws Exception {
+    unlockCoreForBranchTests();
+    service.unlock(signBranch(BRANCH_NONCE, 2));
+
+    ApiException reusedSeat =
+        assertThrows(ApiException.class, () -> service.unlock(signBranch(BRANCH_NONCE_2, 2)));
+    assertEquals(HttpStatus.BAD_REQUEST, reusedSeat.getStatus());
+    assertTrue(reusedSeat.getMessage().contains("002"));
+    assertEquals(2, cabangByKode.size());
+    assertEquals(3, service.status().nextBranchSeat());
+
+    LicenseStatusResponse seat3 = service.unlock(signBranch(BRANCH_NONCE_3, 3));
+    assertEquals(3, seat3.branchSlotCount());
+    assertEquals(4, seat3.nextBranchSeat());
+    assertNotNull(cabangByKode.get("003"));
+    assertEquals(false, cabangByKode.get("003").isAktif());
+  }
+
+  @Test
+  void branchRedeemRequiresCoreUnlocked() throws Exception {
+    stampTrialAtAnchor();
+    setCalendar(LOCK_DAY);
+
+    ApiException ex =
+        assertThrows(ApiException.class, () -> service.unlock(signBranch(BRANCH_NONCE, 2)));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    assertTrue(ex.getMessage().contains("CORE"));
+    assertEquals(1, cabangByKode.size());
+  }
+
+  @Test
+  void branchRedeemWrongSeatRejected() throws Exception {
+    unlockCoreForBranchTests();
+
+    ApiException ex =
+        assertThrows(ApiException.class, () -> service.unlock(signBranch(BRANCH_NONCE, 3)));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    assertTrue(ex.getMessage().contains("002"));
+    assertEquals(1, cabangByKode.size());
+  }
+
+  private void unlockCoreForBranchTests() throws Exception {
+    stampTrialAtAnchor();
+    setCalendar(LOCK_DAY);
+    service.unlock(sign(NONCE));
+    assertEquals(LicensePhase.UNLOCKED, service.status().state());
   }
 
   private void stampTrialAtAnchor() {
@@ -410,7 +545,7 @@ class LicenseServiceTest {
   }
 
   private static String sign(String nonce, String mid) throws Exception {
-    String json =
+    return signRaw(
         "{\"v\":2,\"nbf\":\""
             + formatJakarta(NOT_BEFORE)
             + "\",\"exp\":\""
@@ -419,7 +554,25 @@ class LicenseServiceTest {
             + nonce
             + "\",\"mid\":\""
             + mid
-            + "\"}";
+            + "\"}");
+  }
+
+  private static String signBranch(String nonce, int seat) throws Exception {
+    return signRaw(
+        "{\"v\":2,\"nbf\":\""
+            + formatJakarta(NOT_BEFORE)
+            + "\",\"exp\":\""
+            + formatJakarta(EXPIRES)
+            + "\",\"nonce\":\""
+            + nonce
+            + "\",\"mid\":\""
+            + REQUEST_CODE.canonical()
+            + "\",\"kind\":\"BRANCH\",\"seat\":"
+            + seat
+            + "}");
+  }
+
+  private static String signRaw(String json) throws Exception {
     byte[] payload = json.getBytes(StandardCharsets.UTF_8);
     Signature signature = Signature.getInstance("SHA256withRSA");
     signature.initSign(keys.getPrivate());
@@ -455,6 +608,20 @@ class LicenseServiceTest {
     @Override
     public LocalDate current() {
       return businessDate;
+    }
+  }
+
+  /** Stub tanpa Mockito (JDK 27 / agent attach sering gagal). */
+  private static final class RecordingFactoryWipe extends FactoryWipeService {
+    private int wipeCount;
+
+    private RecordingFactoryWipe() {
+      super(null, null, null);
+    }
+
+    @Override
+    public void wipeForLicenseUnlocked() {
+      wipeCount++;
     }
   }
 }

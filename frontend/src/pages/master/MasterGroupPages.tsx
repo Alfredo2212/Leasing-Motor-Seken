@@ -34,6 +34,13 @@ export function MasterOperasionalLayout() {
   const tabs: MasterGroupTab[] = [
     { key: 'hari-libur', path: '/master/operasional/hari-libur', label: 'Hari Libur' },
   ]
+  if (hasMenu(user?.menus, 'MASTER_OPERASIONAL', user?.sa)) {
+    tabs.push({
+      key: 'cabang',
+      path: '/master/operasional/cabang',
+      label: 'Cabang',
+    })
+  }
   if (edgeLicensed && hasMenu(user?.menus, 'MASTER_OPERASIONAL_KEHADIRAN', user?.sa)) {
     tabs.push({
       key: 'kehadiran',
@@ -44,7 +51,7 @@ export function MasterOperasionalLayout() {
   return (
     <GroupShell
       title="Master Operasional"
-      description="Kalender operasional dan parameter hari kerja"
+      description="Kalender operasional, cabang, dan parameter hari kerja"
       icon={<CalendarOutlined />}
       tabs={tabs}
     />

@@ -41,6 +41,7 @@ export type UserMe = {
   accessStartAt?: string | null
   accessEndAt?: string | null
   hasAvatar?: boolean
+  homeBranch?: string | null
 }
 
 export type OwnProfilePayload = {

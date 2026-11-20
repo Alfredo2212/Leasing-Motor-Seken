@@ -80,7 +80,7 @@ public class EdgePushUserService {
         user.isAksesEdge(),
         accountActive,
         edgeMenus,
-        null, // home_branch meta — cabang multi menyusul
+        user.getHomeBranch(),
         user.getFaceResetToken(),
         user.getUpdatedAt());
   }

@@ -21,6 +21,7 @@ import com.motokredit.auth.web.dto.LoginRequest;
 import com.motokredit.auth.web.dto.MessageResponse;
 import com.motokredit.auth.web.dto.UpdateOwnProfileRequest;
 import com.motokredit.auth.web.dto.UserResponse;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.common.web.ImageMediaTypes;
 import com.motokredit.license.service.LicenseService;
@@ -71,6 +72,7 @@ public class AuthController {
   private final UserSessionTracker userSessionTracker;
   private final SecuritySettingService securitySettingService;
   private final LicenseService licenseService;
+  private final MasterCabangService masterCabangService;
 
   public AuthController(
       AuthenticationManager authenticationManager,
@@ -86,7 +88,8 @@ public class AuthController {
       LoginIpThrottle loginIpThrottle,
       UserSessionTracker userSessionTracker,
       SecuritySettingService securitySettingService,
-      LicenseService licenseService) {
+      LicenseService licenseService,
+      MasterCabangService masterCabangService) {
     this.authenticationManager = authenticationManager;
     this.securityContextRepository = securityContextRepository;
     this.menuAccessService = menuAccessService;
@@ -101,6 +104,7 @@ public class AuthController {
     this.userSessionTracker = userSessionTracker;
     this.securitySettingService = securitySettingService;
     this.licenseService = licenseService;
+    this.masterCabangService = masterCabangService;
   }
 
   @PostMapping("/auth/login")
@@ -120,6 +124,7 @@ public class AuthController {
       AppUserDetails principal = (AppUserDetails) authentication.getPrincipal();
       UserAccount user = reloadUser(principal.getUser().getId());
       enforceAccessWindow(user);
+      masterCabangService.assertHomeBranchAllowsLogin(user.getHomeBranch());
 
       SecurityContext context = SecurityContextHolder.createEmptyContext();
       context.setAuthentication(authentication);
@@ -285,6 +290,7 @@ public class AuthController {
         user.getAccountStatus() == null ? null : user.getAccountStatus().name(),
         user.getAccessStartAt(),
         user.getAccessEndAt(),
-        user.getAvatarPath() != null && !user.getAvatarPath().isBlank());
+        user.getAvatarPath() != null && !user.getAvatarPath().isBlank(),
+        user.getHomeBranch());
   }
 }

@@ -597,6 +597,12 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   ) {
     return 'MASTER_OPERASIONAL_KEHADIRAN'
   }
+  if (
+    pathname === '/master/operasional/cabang' ||
+    pathname.startsWith('/master/operasional/cabang/')
+  ) {
+    return 'MASTER_OPERASIONAL'
+  }
   if (pathname === '/master/operasional' || pathname.startsWith('/master/operasional/')) {
     return 'MASTER_OPERASIONAL'
   }

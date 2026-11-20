@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { App, Button, Form, Input, Switch, Typography } from 'antd'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { App, Button, Form, Input, Select, Switch, Typography } from 'antd'
 import { ArrowLeftOutlined, TeamOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { createUser, getUser, updateUser, type UserDetail } from '../../api/users'
+import { listMasterCabang, type MasterCabang } from '../../api/masterCabang'
 import { useAuth } from '../../auth/AuthContext'
 import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from './SettingPageLayout'
@@ -16,6 +17,7 @@ type FormValues = {
   password?: string
   active: boolean
   aksesEdge: boolean
+  homeBranch: string
 }
 
 export function UserProfilPage() {
@@ -30,10 +32,35 @@ export function UserProfilPage() {
   const [loading, setLoading] = useState(!isCreate)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<UserDetail | null>(null)
+  const [cabangList, setCabangList] = useState<MasterCabang[]>([])
+  const canReassignHome = me?.sa === true
+
+  const homeBranchOptions = useMemo(() => {
+    const aktif = cabangList.filter((c) => c.aktif && c.nama?.trim())
+    const current = editing?.homeBranch
+    const opts = aktif.map((c) => ({
+      value: c.kodeCabang,
+      label: `${c.kodeCabang} — ${c.nama}`,
+    }))
+    if (current && !opts.some((o) => o.value === current)) {
+      const row = cabangList.find((c) => c.kodeCabang === current)
+      opts.unshift({
+        value: current,
+        label: `${current} — ${row?.nama?.trim() || '(nonaktif / tanpa nama)'}`,
+      })
+    }
+    return opts
+  }, [cabangList, editing?.homeBranch])
+
+  useEffect(() => {
+    void listMasterCabang()
+      .then(setCabangList)
+      .catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     if (isCreate || userId == null || Number.isNaN(userId)) {
-      form.setFieldsValue({ active: true, aksesEdge: true })
+      form.setFieldsValue({ active: true, aksesEdge: true, homeBranch: '001' })
       return
     }
     let cancelled = false
@@ -49,6 +76,7 @@ export function UserProfilPage() {
           password: undefined,
           active: detail.active,
           aksesEdge: detail.aksesEdge !== false,
+          homeBranch: detail.homeBranch || '001',
         })
       } catch (err) {
         if (!cancelled) {
@@ -79,6 +107,7 @@ export function UserProfilPage() {
           fullName: values.fullName,
           accountStatus: values.active ? 'ACTIVE' : 'INACTIVE',
           aksesEdge: edgeLicensed ? values.aksesEdge : undefined,
+          homeBranch: values.homeBranch,
         })
         message.success(result.message)
         setEditing(result.user)
@@ -91,6 +120,7 @@ export function UserProfilPage() {
           fullName: values.fullName,
           accountStatus: values.active ? 'ACTIVE' : 'INACTIVE',
           aksesEdge: edgeLicensed ? values.aksesEdge : true,
+          homeBranch: values.homeBranch,
         })
         message.success(result.message)
         navigate(`/setting/users/${result.user.id}`, { replace: true })
@@ -138,7 +168,7 @@ export function UserProfilPage() {
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ active: true, aksesEdge: true }}
+          initialValues={{ active: true, aksesEdge: true, homeBranch: '001' }}
           disabled={loading}
         >
           <Form.Item
@@ -154,6 +184,23 @@ export function UserProfilPage() {
             rules={[{ required: true, message: 'Nama lengkap wajib diisi' }]}
           >
             <Input />
+          </Form.Item>
+          <Form.Item
+            name="homeBranch"
+            label="Home cabang"
+            rules={[{ required: true, message: 'Home cabang wajib dipilih' }]}
+            extra={
+              !isCreate && !canReassignHome
+                ? 'Hanya Security Administrator yang boleh memindahkan home cabang.'
+                : undefined
+            }
+          >
+            <Select
+              options={homeBranchOptions}
+              disabled={!isCreate && !canReassignHome}
+              showSearch
+              optionFilterProp="label"
+            />
           </Form.Item>
           {isCreate ? (
             <Text type="secondary" className={styles.hint}>

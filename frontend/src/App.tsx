@@ -32,6 +32,7 @@ import { AutoDebetPage } from './pages/master/AutoDebetPage'
 import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
 import { HariLiburPage } from './pages/master/HariLiburPage'
 import { KehadiranPage } from './pages/master/KehadiranPage'
+import { MasterCabangPage } from './pages/master/MasterCabangPage'
 import { LaporanKehadiranPage } from './pages/pelaporan/LaporanKehadiranPage'
 import { LaporanCollectorDetailPage } from './pages/pelaporan/LaporanCollectorDetailPage'
 import { LaporanCollectorListPage } from './pages/pelaporan/LaporanCollectorListPage'
@@ -279,6 +280,7 @@ function App() {
               >
                 <Route index element={<Navigate to="hari-libur" replace />} />
                 <Route path="hari-libur" element={<HariLiburPage />} />
+                <Route path="cabang" element={<MasterCabangPage />} />
                 <Route path="kehadiran" element={<KehadiranPage />} />
               </Route>
               <Route

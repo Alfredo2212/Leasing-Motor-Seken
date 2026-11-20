@@ -11,6 +11,10 @@ const { Text, Paragraph } = Typography
 
 type TabKey = 'CORE' | 'EDGE' | 'BRANCH'
 
+function formatSeat(seat: number): string {
+  return String(seat).padStart(3, '0')
+}
+
 export function LisensiPage() {
   const { message } = App.useApp()
   const { refresh } = useAuth()
@@ -18,6 +22,8 @@ export function LisensiPage() {
     licenseState,
     edgeLicensed,
     branchLicensed,
+    branchSlotCount,
+    nextBranchSeat,
     requestCode,
     applyLicense,
     refreshLicense,
@@ -38,8 +44,20 @@ export function LisensiPage() {
     if (activeTab === 'EDGE') {
       return edgeLicensed ? 'EDGE aktif' : 'EDGE belum aktif'
     }
-    return branchLicensed ? 'BRANCH aktif' : 'BRANCH belum tersedia'
-  }, [activeTab, coreUnlocked, licenseState, edgeLicensed, branchLicensed])
+    const seatLabel = formatSeat(nextBranchSeat)
+    if (branchLicensed) {
+      return `Cabang: ${branchSlotCount} slot · seat berikutnya ${seatLabel}`
+    }
+    return `Cabang: hanya pusat (001) · seat berikutnya ${seatLabel}`
+  }, [
+    activeTab,
+    coreUnlocked,
+    licenseState,
+    edgeLicensed,
+    branchLicensed,
+    branchSlotCount,
+    nextBranchSeat,
+  ])
 
   const onRedeem = async () => {
     const trimmed = token.trim()
@@ -54,7 +72,11 @@ export function LisensiPage() {
       setToken('')
       await refresh()
       await refreshLicense()
-      if (next.edgeLicensed && activeTab === 'EDGE') {
+      if (activeTab === 'BRANCH' && next.branchLicensed) {
+        message.success(
+          `Lisensi Cabang berhasil. Slot ${formatSeat(next.branchSlotCount)} ditambahkan (NONAKTIF). Isi nama di Master Operasional → Cabang.`,
+        )
+      } else if (next.edgeLicensed && activeTab === 'EDGE') {
         message.success('Lisensi EDGE berhasil diaktifkan.')
       } else if (next.state === 'UNLOCKED' && activeTab === 'CORE') {
         message.success('Lisensi CORE berhasil diaktifkan.')
@@ -142,12 +164,20 @@ export function LisensiPage() {
             key: 'BRANCH',
             label: 'BRANCH',
             disabled: branchDisabled,
-            children: (
+            children: branchDisabled ? (
               <Alert
-                type="info"
+                type="warning"
                 showIcon
-                message="Lisensi Cabang belum tersedia"
-                description="Redeem BRANCH akan diaktifkan pada fase Cabang. Tab ini hanya stub."
+                message="Aktifkan lisensi CORE terlebih dahulu"
+                description="Tab BRANCH hanya tersedia setelah CORE berstatus UNLOCKED."
+              />
+            ) : (
+              <RedeemPanel
+                hint={`Tempel token lisensi Cabang (kind=BRANCH, seat=${formatSeat(nextBranchSeat)}). Tiap kode menambah 1 slot Master Cabang (NONAKTIF, nama kosong). Nonaktif cabang tidak mengembalikan seat.`}
+                token={token}
+                onTokenChange={setToken}
+                submitting={submitting}
+                onRedeem={onRedeem}
               />
             ),
           },
@@ -185,9 +215,9 @@ function RedeemPanel({
         value={token}
         onChange={(e) => onTokenChange(e.target.value)}
         placeholder="Tempel token lisensi di sini"
-        disabled={submitting}
+        disabled={submitting || alreadyActive}
       />
-      <Button type="primary" onClick={onRedeem} loading={submitting}>
+      <Button type="primary" onClick={onRedeem} loading={submitting} disabled={alreadyActive}>
         Aktifkan
       </Button>
     </Space>
