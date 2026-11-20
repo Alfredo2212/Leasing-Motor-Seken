@@ -1,7 +1,7 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.20** — §13–§18 (label mode semua = **`000`**) + **§19 pixel COA + pola operasional**; Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
-> **Tanggal:** 19 November 2026  
+> **Status:** Domain **v0.21** — §13–§18 + **§19.0–§19.7** (pixel COA + Inventaris/BDD + Rincian ABA); Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
+> **Tanggal:** 20 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
 
@@ -326,7 +326,9 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Laba Rugi | Tanpa filter | §18 + **pixel §19.3** | Must | **§17–§19.3** |
 | Buku Besar | Tanpa filter | §18 + **pixel §19.4** | Must | **§17–§19.4** |
 | Jurnal | Tanpa filter | §18 + **pixel §19.1** | Must | **§17–§19.1** |
-| Nominatif / agunan / angsuran / transaksi / inventaris / BDD | Tanpa filter | TERBATAS ML + §18 + **pola §19.0** | Later/Must | **§17–§19.0**; pixel per layar menyusul |
+| Inventaris / BDD | Tanpa filter | TERBATAS ML + §18 + **pixel §19.5–§19.6** (dimensi home pembuat) | Must | **§17–§19.6** |
+| Rincian ABA | Tanpa filter cabang | Scope ML + **§19.7** (cap home; non-home view-only) | Must | **§17.5 / §19.7** |
+| Nominatif / agunan / angsuran / transaksi | Tanpa filter | TERBATAS ML + §18 + **pola §19.0** | Later/Must | **§17–§19.0**; pixel per layar menyusul |
 | Laporan nasabah | Tanpa filter | **BEBAS** — semua CIF (§16–§17) | Must | **§17** (tanpa kontrol cabang) |
 | Laporan Kehadiran | Belum di kode | TERBATAS ML; titik absen; §18 | EDGE/Must | **§17–§18** (+ sync EDGE) |
 
@@ -376,7 +378,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 **Policy / spek masih open:**
 
-- **Pixel per layar operasional** — Inventaris / BDD / Nominatif / Angsuran / Agunan / Transaksi / list Kredit·Dropping·Collection; pola bersama = **§19.0**; Kehadiran = EDGE
+- **Pixel per layar operasional** — Nominatif / Angsuran / Agunan / Transaksi / list Kredit·Dropping·Collection; pola bersama = **§19.0**; Kehadiran = EDGE
 - Pesan UI exact string (BRANCH invalid / RAK belum lengkap / Kehadiran kosong / cabang nonaktif) — selain Gate A §13.12 + pesan scope kosong §18
 - Interaksi cabang × multi-Edge (default tetap 1 Edge)
 - Prosedur **migrasi sistem** nomor lama (di luar spek Cabang; arah Cabang = set/`001` dulu)
@@ -394,9 +396,10 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 **Tertutup v0.17:** **§18** kerangka filter UI (satu-atau-semua; URL sync).  
 **Tertutup v0.18:** **§19.1** pixel Laporan Jurnal.  
 **Tertutup v0.19:** **§19.2–§19.4** pixel Neraca (+ detail), Laba Rugi (+ detail), Buku Besar.  
-**Tertutup v0.20:** **§18** revisi label mode semua = **`000`** (UI/URL/export/filename); kontrol **selalu tampil**; **§19.0** pola bersama operasional (+ sync §19.1–§19.4 ke `000`).
+**Tertutup v0.20:** **§18** revisi label mode semua = **`000`** (UI/URL/export/filename); kontrol **selalu tampil**; **§19.0** pola bersama operasional (+ sync §19.1–§19.4 ke `000`).  
+**Tertutup v0.21:** **§19.5–§19.6** pixel Inventaris + BDD; **§17.3** dimensi home pembuat; **§17.5** + **§19.7** Rincian ABA (Tabungan/Giro/Deposito) scope ML · cap home · non-home view-only.
 
-**Antrian spek aktif:** pixel Inventaris + BDD (lalu Nominatif / dll.) **atau** sync EDGE Kehadiran. Coding runtime tetap setelah EDGE.
+**Antrian spek aktif:** pixel Nominatif / Angsuran / Agunan / Transaksi / list operasional **atau** sync EDGE Kehadiran. Coding runtime tetap setelah EDGE.
 
 ---
 
@@ -410,7 +413,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 6. Master Kehadiran per cabang + push all points + absensi any-office (skip titik nonaktif)
 7. Denah Origin = nearest (+ tie-break; skip cabang nonaktif / tanpa koordinat)
 8. Resolve transaksi/Dropping per menu (§13) → coding engine sesuai spek terkunci
-9. Scope ML + kerangka filter (§16–§18) → coding engine; pixel COA **§19.1–§19.4** + pola operasional **§19.0**; pixel per layar Inventaris/BDD/… menyusul
+9. Scope ML + kerangka filter (§16–§18) → coding engine; pixel COA **§19.1–§19.4** + pola operasional **§19.0**; Inventaris/BDD/ABA **§19.5–§19.7**; pixel Nominatif/… menyusul
 
 ---
 
@@ -419,7 +422,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD / CIF / Master Laporan / filter UI `000` / pixel §19 — Cabang **v0.20** (§13–§19.0); Manual Debet wipe → CORE |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD / CIF / Master Laporan / filter UI `000` / pixel §19 — Cabang **v0.21** (§13–§19.7); Manual Debet wipe → CORE |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
 | EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
@@ -429,7 +432,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.20 — §13.1–§13.12 terkunci. CIF/ML/filter UI = **§16–§18** (mode semua = **`000`**). Pixel = **§19.0–§19.4**. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
+> **Status:** v0.21 — §13.1–§13.12 terkunci. CIF/ML/filter UI = **§16–§18** (mode semua = **`000`**). Pixel = **§19.0–§19.7**. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
@@ -476,7 +479,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 13 | EOD — **tag jurnal + gate A/B/C** (neraca per cabang / konsolidasi) | **Terkunci** §13.12 |
 | 14 | CIF/nasabah + **Master Laporan** | **Terkunci** §16–§17 |
 | 15 | Kerangka filter UI cabang (`000` / `00X`) | **Terkunci** §18 (v0.20) |
-| 16 | Pixel per layar | **§19.0–§19.4 terkunci**; Inventaris/BDD/Nominatif/… open |
+| 16 | Pixel per layar | **§19.0–§19.7 terkunci**; Nominatif/Angsuran/Agunan/Transaksi/list open |
 
 **Template isi per menu:** sumber `kode_cabang` tiap baris · leaf Dr/Cr dari mapping mana · kapan RAK ikut · gate / blok · efek nonaktif cabang · catatan UI ID.
 
@@ -1061,7 +1064,7 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 
 ### 15.4 Sengaja ditunda (bukan blocking master sekarang)
 
-- **Pixel per layar** Inventaris / BDD / Nominatif / Angsuran / Agunan / Transaksi / list — pola **§19.0**
+- **Pixel per layar** Nominatif / Angsuran / Agunan / Transaksi / list — pola **§19.0** (Inventaris/BDD/ABA = **§19.5–§19.7**)
 - **Tool perbaikan tag jurnal kosong** — detektor = Gate A §13.12
 - **Migrasi sistem** nomor lama → `001`
 - **Wipe Manual Debet** (kode/menu) — dijadwalkan CORE; bukan spek Cabang menu
@@ -1139,6 +1142,8 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 | --- | --- |
 | Neraca / LR / BB / Jurnal / transaksi pembukuan | **Tag jurnal** `kode_cabang` (+ eliminasi RAK pada mode **`000`** **jika** laporan menampilkan RAK — §4 / §18) |
 | Nominatif / angsuran / agunan (laporan) | **Cabang kontrak** |
+| **Inventaris / BDD** (laporan) | **Home user pembuat dokumen** (input awal) — sama Inventaris & BDD; selaras tag jurnal Inv/BDD = home pengaju §13.12 |
+| **Rincian ABA** (Tabungan / Giro / Deposito) | **Home user** saat buka/penempatan (cap kartu; **bukan** tag baris Ledger Lokal) — pixel **§19.7** |
 | Kehadiran | **Titik absen** (cabang GPS match, §7) — bukan home user |
 | Mode **`000`** (semua dalam scope) | Hanya jika user punya centang / turunan **`000`** di Master Laporan |
 
@@ -1153,7 +1158,7 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 | Kerangka kontrol cabang | **§18 terkunci** |
 | Pixel field non-cabang per layar | **Open** — sesi menyusul |
 
-### 17.5 Matriks operasional Admin Kredit (ringkas)
+### 17.5 Matriks operasional Admin Kredit + Rincian ABA (ringkas)
 
 | Menu | View / list | Tambah | Edit / mutasi |
 | --- | --- | --- | --- |
@@ -1163,6 +1168,9 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 | Agunan (proses) | **TERBATAS** scope ML (selaras laporan Agunan) | Hanya jika kontrak = **home** | Hanya **home** kontrak |
 | Collection / JTO | Kontrak ∈ scope ML + filter | — | — |
 | Lookup CIF / norek | Lintas OK (§13) | — | — |
+| **Rincian ABA** (Tabungan / Giro / Deposito) | Scope ML + filter Cabang (§18 / §19.7) | Buka/penempatan lewat **Ledger Lokal**; kartu dicap **home** pengaju (tag baris LL tetap bebas) | Hanya kartu **home** — non-home **view-only** (tombol hilang/disabled). Pencairan LL kartu non-home **ditolak** |
+
+**Notifikasi Deposito** (`ABA_DEPOSITO_PERPANJANG`): tampil untuk user yang punya menu `PEMBUKUAN_RINCIAN_ABA` dan ada Deposito jatuh tempo dalam **scope ML** yang boleh dilihat; deep-link ke Rincian ABA tab Deposito. Aksi perpanjang di layar tetap **read-only** bila kartu ≠ home.
 
 ### 17.6 Catatan EDGE
 
@@ -1336,12 +1344,68 @@ Runtime sekarang: `COA leaf | Range tanggal | Muat` (+ Export). Pixel menambah C
 | Filename | `laporan-buku-besar-{kode}-{from}_{to}-{001\|000}.{xlsx\|pdf}` |
 | Di luar §19.4 | Kolom / prefs Kolom Laporan / rumus saldo running — tidak diubah |
 
-### 19.5 Antrian pixel berikutnya
+### 19.5 Laporan Inventaris (`/pelaporan/inventaris`) — terkunci v0.21
+
+Runtime sekarang: tab Berwujud / Tidak Berwujud · `Posisi Tanggal | Status | User | Cari | Cari/Reset` (+ Export); modal Jadwal (bukan detail page). Pixel menambah Cabang + pola §19.0.
+
+| Topik | Keputusan |
+| --- | --- |
+| Route / menu | `/pelaporan/inventaris` · `LAPORAN_INVENTARIS` · kelas **TERBATAS** |
+| Urutan filter | **Cabang** → **Posisi Tanggal** → **Status** → **User** → **Cari** → **Cari / Reset** |
+| Filter non-cabang | Tetap seperti runtime (Posisi wajib default tgl sistem; Status default AKTIF; User/Cari kosong; tab default Berwujud) |
+| Tab | Berwujud / Tidak Berwujud — ganti tab reload list; filter form tetap |
+| Reset | Cabang → **home**; posisi → tgl sistem; status → AKTIF; user/q → kosong; tab **tidak** di-reset; lalu load |
+| URL sync | Wajib `cabang=001\|000` + `tab=berwujud\|tidak-berwujud` (atau setara runtime). Filter posisi/status/user/q: bila belum kebiasaan sync → cukup `cabang`+`tab` dulu (§18.2) |
+| Dimensi data | **Home user pembuat dokumen** (§17.3). Mode **`000`** = semua dalam scope ML |
+| Kolom Cabang | Mode **`000`** → tampil; satu `00X` → boleh hide |
+| Detail / jadwal | **Tidak** ada detail route — modal Jadwal load by **id** dokumen (jangan gate fetch dengan `cabang=`). Kembali ke list bawa return query |
+| Export Excel / PDF | Meta: `Cabang: 001\|000` + posisi + jenis tab + status (+ user/q bila aktif) |
+| Filename | `laporan-inventaris-{posisi}-{jenis}-{001\|000}.{xlsx\|pdf}` |
+| Di luar §19.5 | Prefs kolom INVENTARIS / rumus amor / proses `/pembukuan/inventaris` — tidak diubah |
+
+### 19.6 Laporan BDD (`/pelaporan/bdd`) — terkunci v0.21
+
+Runtime sekarang: `Posisi Tanggal | Status | User | Cari | Cari/Reset` (+ Export); modal Jadwal. Pixel = pola Inventaris **tanpa** tab jenis.
+
+| Topik | Keputusan |
+| --- | --- |
+| Route / menu | `/pelaporan/bdd` · `LAPORAN_BDD` · kelas **TERBATAS** |
+| Urutan filter | **Cabang** → **Posisi Tanggal** → **Status** → **User** → **Cari** → **Cari / Reset** |
+| Filter non-cabang | Sama runtime (default posisi tgl sistem; status AKTIF; user/q kosong) |
+| Reset | Cabang → **home**; posisi → tgl sistem; status → AKTIF; user/q → kosong; lalu load |
+| URL sync | Wajib `cabang=001\|000`. Filter posisi/status/user/q: §18.2 (cukup `cabang=` dulu bila belum kebiasaan) |
+| Dimensi data | **Sama Inventaris** — home user pembuat dokumen (§17.3) |
+| Kolom Cabang | Mode **`000`** → tampil; satu `00X` → boleh hide |
+| Detail / jadwal | Modal Jadwal by **id**; tanpa detail route; return query dari list |
+| Export Excel / PDF | Meta: `Cabang: 001\|000` + posisi + status (+ user/q bila aktif) |
+| Filename | `laporan-bdd-{posisi}-{001\|000}.{xlsx\|pdf}` |
+| Di luar §19.6 | Prefs kolom BDD / proses `/pembukuan/bdd` — tidak diubah |
+
+### 19.7 Rincian ABA (`/pembukuan/rincian-aba`) — terkunci v0.21
+
+Runtime sekarang: tab Tabungan / Giro / Deposito · `Status` (+ `Balance` hanya Deposito) · `Cari` · `Muat ulang` · Export; aksi Bunga / Perpanjang. **Bukan** laporan TERBATAS — list operasional ber-scope (§17.5). Pixel menambah Cabang + Reset + mutasi home-only.
+
+| Topik | Keputusan |
+| --- | --- |
+| Route / menu | `/pembukuan/rincian-aba` · `PEMBUKUAN_RINCIAN_ABA` |
+| Urutan filter | **Cabang** → **Status** → **[Balance]** (tab Deposito saja) → **Cari** → **Muat ulang** → **Reset** |
+| Tab | `tabungan` \| `giro` \| `deposito` — query `?tab=` tetap; ganti tab tidak mengosongkan Cabang |
+| Cap cabang kartu | **Home user** saat buka/penempatan (via Ledger Lokal). Tag dropdown baris LL **tetap bebas**; kartu ABA **tidak** ikut ganti tag |
+| Mutasi | Filter = **home** → full ctrl seperti runtime sekarang. Kartu **≠ home** (termasuk saat mode `000`) → **view-only** (tombol Bunga / Perpanjang / aksi lain **hilang atau disabled**). Pencairan / buka untuk kartu non-home via LL **ditolak** |
+| Mode `000` | Lihat semua dalam scope ML; kolom **Cabang** di baris; aksi **per baris** (hanya home) |
+| Filter satu `00X` ≠ home | Semua baris di slice itu view-only |
+| Reset | Cabang → **home**; Status/Balance/Cari → default existing; **tab tidak** di-reset; lalu muat ulang |
+| URL sync | Wajib `cabang=001\|000` + `tab=` (sudah ada). Status/balance/q: §18.2 |
+| Export | Ikuti filter aktif (termasuk baris non-home yang terlihat). Meta: `Cabang: 001\|000` (+ status/balance/q bila aktif) |
+| Filename | `rincian-aba-{tabungan\|giro\|deposito}-{001\|000}.{xlsx\|pdf}` |
+| Notifikasi Deposito | §17.5 — scope lihat; aksi di layar tetap home-only |
+| Di luar §19.7 | Mapping induk Non Tunai Master Transaksi; rumus Balance; alur field LL penempatan — tidak diubah kecuali gate mutasi non-home |
+
+### 19.8 Antrian pixel berikutnya
 
 | Layar | Status |
 | --- | --- |
-| **Inventaris** + **BDD** | **Next** — ikuti §19.0; kunci dimensi data (§17.3) |
-| Nominatif / agunan / angsuran / transaksi | Open (pola §19.0) |
+| Nominatif / agunan / angsuran / transaksi | Open (pola §19.0; dimensi §17.3) |
 | List operasional (kredit, dropping, collection, agunan proses) | Open (pola §19.0; mutasi = home §17.5) |
 | Laporan Kehadiran | EDGE + §17–§18 |
 
@@ -1371,3 +1435,4 @@ Runtime sekarang: `COA leaf | Range tanggal | Muat` (+ Export). Pixel menambah C
 | 0.18 | 2026-11-19 | **§19.1** pixel Laporan Jurnal: filter `Cabang \| Range \| Muat \| Reset`; label `Cabang`; tanpa subtitle/Alert cabang; Reset → home + range tgl sistem; URL `cabang`+`from`+`to`; export meta kiri atas `Cabang:` + Periode; filename `laporan-jurnal-{from}_{to}-{001\|KESELURUHAN}.{ext}`. Antrian berikutnya = pixel Neraca / LR / BB atau sync EDGE Kehadiran |
 | 0.19 | 2026-11-19 | **§19.2–§19.4** pixel Neraca (+ detail), Laba Rugi (+ detail), Buku Besar: pola Cabang di depan; tanpa subtitle/Alert cabang; Reset → home; URL penuh; export meta semua filter; filename detail dengan kode cabang/KESELURUHAN. Antrian berikutnya = pixel operasional lain atau sync EDGE Kehadiran |
 | 0.20 | 2026-11-20 | **§18** revisi: mode semua = **`000`** di UI/URL/export/filename (ganti Keseluruhan/Semua Cabang/KESELURUHAN); kontrol Cabang **selalu tampil**; Cabang = filter AND; kolom Cabang saat mode `000`. **§19.0** pola bersama operasional + sync §19.1–§19.4 ke `000`. Antrian berikutnya = pixel Inventaris + BDD |
+| 0.21 | 2026-11-20 | **§19.5–§19.6** pixel Inventaris + BDD (dimensi **home pembuat**; slot Cabang kiri; mode `000` kolom Cabang; modal jadwal by id). **§17.3** dimensi Inv/BDD + ABA. **§17.5** + **§19.7** Rincian ABA: scope ML; cap kartu = home; LL tag bebas; non-home view-only; notifikasi Deposito dalam scope. Antrian berikutnya = Nominatif/dll. atau sync EDGE Kehadiran |
