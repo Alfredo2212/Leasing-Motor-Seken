@@ -295,24 +295,28 @@ public class UserAdminService {
   }
 
   @Transactional
-  public UserDetailResponse replaceHak(Long id, List<String> hakCodes) {
+  public UserDetailResponse replaceHak(Long id, java.util.Map<String, List<String>> hakByJenis) {
     UserAccount user = findUser(id);
-    if (user.isSa() && (hakCodes == null || hakCodes.isEmpty())) {
-      throw new ApiException(HttpStatus.BAD_REQUEST,
-          "HAK OTORISASI Security Administrator tidak boleh dikosongkan");
+    if (user.isSa()) {
+      boolean any =
+          hakByJenis != null
+              && hakByJenis.values().stream()
+                  .anyMatch(list -> list != null && !list.isEmpty());
+      if (!any) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "HAK OTORISASI Security Administrator tidak boleh dikosongkan");
+      }
     }
-    hakLimitService.replaceHak(user.getId(), hakCodes);
+    hakLimitService.replaceHakByCabang(user.getId(), hakByJenis);
     return toDetail(user);
   }
 
   @Transactional
-  public UserDetailResponse updateLimits(Long id, UserLimitsDto limits) {
+  public UserDetailResponse updateLimits(
+      Long id, java.util.Map<String, UserLimitsDto> limitsByCabang) {
     UserAccount user = findUser(id);
-    hakLimitService.upsertLimits(
-        user.getId(),
-        limits == null
-            ? new UserLimitsDto(null, null, null, null, null, null, null, null, null, null)
-            : limits);
+    hakLimitService.upsertLimitsByCabang(user.getId(), limitsByCabang);
     return toDetail(user);
   }
 
@@ -340,7 +344,9 @@ public class UserAdminService {
         menuAccessService.resolveMenus(user),
         menuAccessService.resolveEdgeMenus(user),
         hakLimitService.resolveHak(user),
-        hakLimitService.resolveLimits(user.getId()));
+        hakLimitService.resolveLimits(user.getId()),
+        hakLimitService.resolveHakByCabang(user),
+        hakLimitService.resolveLimitsByCabang(user.getId()));
   }
 
   private String resolveHomeBranchForCreate(String raw) {

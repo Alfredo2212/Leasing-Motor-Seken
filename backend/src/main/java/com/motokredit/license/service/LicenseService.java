@@ -1,5 +1,6 @@
 package com.motokredit.license.service;
 
+import com.motokredit.access.service.HakLimitService;
 import com.motokredit.cabang.domain.MasterCabang;
 import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
@@ -45,6 +46,7 @@ public class LicenseService {
   private final LicenseStateRepository repository;
   private final LicenseBranchRedeemRepository branchRedeemRepository;
   private final MasterCabangService masterCabangService;
+  private final HakLimitService hakLimitService;
   private final SystemDateService systemDateService;
   private final LicenseTokenVerifier verifier;
   private final LicenseRequestCode requestCode;
@@ -56,6 +58,7 @@ public class LicenseService {
       LicenseStateRepository repository,
       LicenseBranchRedeemRepository branchRedeemRepository,
       MasterCabangService masterCabangService,
+      HakLimitService hakLimitService,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
@@ -64,6 +67,7 @@ public class LicenseService {
         repository,
         branchRedeemRepository,
         masterCabangService,
+        hakLimitService,
         systemDateService,
         verifier,
         requestCode,
@@ -76,6 +80,7 @@ public class LicenseService {
       LicenseStateRepository repository,
       LicenseBranchRedeemRepository branchRedeemRepository,
       MasterCabangService masterCabangService,
+      HakLimitService hakLimitService,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
@@ -84,6 +89,7 @@ public class LicenseService {
     this.repository = repository;
     this.branchRedeemRepository = branchRedeemRepository;
     this.masterCabangService = masterCabangService;
+    this.hakLimitService = hakLimitService;
     this.systemDateService = systemDateService;
     this.verifier = verifier;
     this.requestCode = requestCode;
@@ -239,9 +245,9 @@ public class LicenseService {
     branchRedeemRepository.save(
         new LicenseBranchRedeem(seat, claims.nonce(), slot.getKodeCabang(), Instant.now(clock)));
 
-    // TODO(PHASE 14/15): side-effect redeem — hak otor user biasa: uncentang `000` bila perlu +
-    // `00X` baru kosong; ML user biasa kosong untuk `00X`; SA auto-centang `00X` baru (+ `000`
-    // innate). Stub OK sampai Section 14/15 hidup.
+    // PHASE 14.1: hak otor — SA auto-centang kode baru; user biasa kosong.
+    // TODO(PHASE 15): Master Laporan scope side-effect untuk slot baru.
+    hakLimitService.onBranchSlotCreated(slot.getKodeCabang());
 
     return toStatus(state);
   }

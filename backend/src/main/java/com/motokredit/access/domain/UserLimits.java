@@ -3,17 +3,23 @@ package com.motokredit.access.domain;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
 @Table(name = "user_limits")
+@IdClass(UserLimitsId.class)
 public class UserLimits {
 
   @Id
   @Column(name = "user_id")
   private Long userId;
+
+  @Id
+  @Column(name = "kode_cabang", length = 3)
+  private String kodeCabang;
 
   @Column(name = "limit_setoran", precision = 18, scale = 2)
   private BigDecimal limitSetoran;
@@ -50,12 +56,17 @@ public class UserLimits {
 
   protected UserLimits() {}
 
-  public UserLimits(Long userId) {
+  public UserLimits(Long userId, String kodeCabang) {
     this.userId = userId;
+    this.kodeCabang = kodeCabang;
   }
 
   public Long getUserId() {
     return userId;
+  }
+
+  public String getKodeCabang() {
+    return kodeCabang;
   }
 
   public BigDecimal getLimitSetoran() {

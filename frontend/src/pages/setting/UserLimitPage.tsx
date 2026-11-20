@@ -1,13 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { App, Button, Form, InputNumber, type FormRule } from 'antd'
 import { ArrowLeftOutlined, WalletOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
-import { getUser, updateUserLimits, type UserDetail, type UserLimits } from '../../api/users'
+import { listMasterCabang, type MasterCabang } from '../../api/masterCabang'
+import {
+  getUser,
+  updateUserLimits,
+  type LimitsByCabang,
+  type UserDetail,
+  type UserLimits,
+} from '../../api/users'
 import { useAuth } from '../../auth/AuthContext'
 import { SettingPageLayout } from './SettingPageLayout'
 import styles from './SettingPage.module.css'
 
-type LimitFormValues = UserLimits
+const KODE_KONSOL = '000'
 
 /**
  * Backend `user_limits` is NUMERIC(18, 2) (max 9.999.999.999.999.999,99).
@@ -42,7 +49,7 @@ const limitFieldRules: FormRule[] = [
   },
 ]
 
-const LIMIT_FIELDS: { name: keyof LimitFormValues; label: string }[] = [
+const LIMIT_FIELDS: { name: keyof UserLimits; label: string }[] = [
   { name: 'limitSetoran', label: 'Limit Setoran' },
   { name: 'limitPenarikan', label: 'Limit Penarikan' },
   { name: 'limitPemindahbukuan', label: 'Limit Pemindahbukuan' },
@@ -55,16 +62,66 @@ const LIMIT_FIELDS: { name: keyof LimitFormValues; label: string }[] = [
   { name: 'limitBdd', label: 'Limit Transaksi BDD' },
 ]
 
+function emptyLimits(): UserLimits {
+  return {
+    limitSetoran: null,
+    limitPenarikan: null,
+    limitPemindahbukuan: null,
+    limitPendapatan: null,
+    limitBiaya: null,
+    limitKasKasanah: null,
+    limitLedger: null,
+    limitReversal: null,
+    limitInventaris: null,
+    limitBdd: null,
+  }
+}
+
+type FormShape = Record<string, UserLimits>
+
+function sameNumber(a: number | null | undefined, b: number | null | undefined): boolean {
+  if (a == null && b == null) return true
+  if (a == null || b == null) return false
+  return Number(a) === Number(b)
+}
+
+function limitsEqual(a: UserLimits, b: UserLimits): boolean {
+  return LIMIT_FIELDS.every(({ name }) => sameNumber(a[name], b[name]))
+}
+
+/** Jika semua cabang sama → isi 000; jika beda → 000 kosong. */
+function deriveKonsol(byCabang: LimitsByCabang, kodes: string[]): UserLimits {
+  if (kodes.length === 0) return emptyLimits()
+  const first = byCabang[kodes[0]] ?? emptyLimits()
+  for (let i = 1; i < kodes.length; i++) {
+    if (!limitsEqual(first, byCabang[kodes[i]] ?? emptyLimits())) {
+      return emptyLimits()
+    }
+  }
+  return { ...first }
+}
+
 export function UserLimitPage() {
   const { message } = App.useApp()
   const { id } = useParams()
   const userId = Number(id)
   const navigate = useNavigate()
   const { user: me, refresh } = useAuth()
-  const [form] = Form.useForm<LimitFormValues>()
+  const [form] = Form.useForm<FormShape>()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<UserDetail | null>(null)
+  const [cabangs, setCabangs] = useState<MasterCabang[]>([])
+
+  const concreteKodes = useMemo(
+    () => cabangs.map((c) => c.kodeCabang).sort(),
+    [cabangs],
+  )
+  const showKonsol = concreteKodes.length > 1
+  const displayKodes = useMemo(
+    () => (showKonsol ? [KODE_KONSOL, ...concreteKodes] : concreteKodes),
+    [showKonsol, concreteKodes],
+  )
 
   useEffect(() => {
     if (Number.isNaN(userId)) {
@@ -75,21 +132,20 @@ export function UserLimitPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const detail = await getUser(userId)
+        const [detail, cabangList] = await Promise.all([getUser(userId), listMasterCabang()])
         if (cancelled) return
+        const kodes = cabangList.map((c) => c.kodeCabang).sort()
+        const byCabang: LimitsByCabang = {}
+        for (const k of kodes) {
+          byCabang[k] = { ...emptyLimits(), ...(detail.limitsByCabang?.[k] ?? {}) }
+        }
+        const shape: FormShape = { ...byCabang }
+        if (kodes.length > 1) {
+          shape[KODE_KONSOL] = deriveKonsol(byCabang, kodes)
+        }
         setEditing(detail)
-        form.setFieldsValue({
-          limitSetoran: detail.limits?.limitSetoran ?? null,
-          limitPenarikan: detail.limits?.limitPenarikan ?? null,
-          limitPemindahbukuan: detail.limits?.limitPemindahbukuan ?? null,
-          limitPendapatan: detail.limits?.limitPendapatan ?? null,
-          limitBiaya: detail.limits?.limitBiaya ?? null,
-          limitKasKasanah: detail.limits?.limitKasKasanah ?? null,
-          limitLedger: detail.limits?.limitLedger ?? null,
-          limitReversal: detail.limits?.limitReversal ?? null,
-          limitInventaris: detail.limits?.limitInventaris ?? null,
-          limitBdd: detail.limits?.limitBdd ?? null,
-        })
+        setCabangs(cabangList)
+        form.setFieldsValue(shape)
       } catch (err) {
         if (!cancelled) {
           message.error(err instanceof Error ? err.message : 'Gagal memuat limit user')
@@ -103,40 +159,49 @@ export function UserLimitPage() {
     return () => {
       cancelled = true
     }
-  }, [form, navigate, userId])
+  }, [form, navigate, userId, message])
+
+  const onKonsolFieldChange = (field: keyof UserLimits, value: number | null) => {
+    if (!showKonsol) return
+    const patch: Partial<FormShape> = {}
+    for (const k of concreteKodes) {
+      patch[k] = { ...(form.getFieldValue(k) as UserLimits), [field]: value }
+    }
+    form.setFieldsValue(patch)
+  }
 
   const onSave = async () => {
     if (!editing) return
     try {
-      const values = await form.validateFields()
+      await form.validateFields()
       setSaving(true)
-      const payload: UserLimits = {
-        limitSetoran: values.limitSetoran ?? null,
-        limitPenarikan: values.limitPenarikan ?? null,
-        limitPemindahbukuan: values.limitPemindahbukuan ?? null,
-        limitPendapatan: values.limitPendapatan ?? null,
-        limitBiaya: values.limitBiaya ?? null,
-        limitKasKasanah: values.limitKasKasanah ?? null,
-        limitLedger: values.limitLedger ?? null,
-        limitReversal: values.limitReversal ?? null,
-        limitInventaris: values.limitInventaris ?? null,
-        limitBdd: values.limitBdd ?? null,
+      const values = form.getFieldsValue(true) as FormShape
+      const payload: LimitsByCabang = {}
+      for (const k of concreteKodes) {
+        const row = values[k] ?? emptyLimits()
+        payload[k] = {
+          limitSetoran: row.limitSetoran ?? null,
+          limitPenarikan: row.limitPenarikan ?? null,
+          limitPemindahbukuan: row.limitPemindahbukuan ?? null,
+          limitPendapatan: row.limitPendapatan ?? null,
+          limitBiaya: row.limitBiaya ?? null,
+          limitKasKasanah: row.limitKasKasanah ?? null,
+          limitLedger: row.limitLedger ?? null,
+          limitReversal: row.limitReversal ?? null,
+          limitInventaris: row.limitInventaris ?? null,
+          limitBdd: row.limitBdd ?? null,
+        }
       }
       const result = await updateUserLimits(editing.id, payload)
       message.success(result.message)
       setEditing(result.user)
-      form.setFieldsValue({
-        limitSetoran: result.user.limits?.limitSetoran ?? null,
-        limitPenarikan: result.user.limits?.limitPenarikan ?? null,
-        limitPemindahbukuan: result.user.limits?.limitPemindahbukuan ?? null,
-        limitPendapatan: result.user.limits?.limitPendapatan ?? null,
-        limitBiaya: result.user.limits?.limitBiaya ?? null,
-        limitKasKasanah: result.user.limits?.limitKasKasanah ?? null,
-        limitLedger: result.user.limits?.limitLedger ?? null,
-        limitReversal: result.user.limits?.limitReversal ?? null,
-        limitInventaris: result.user.limits?.limitInventaris ?? null,
-        limitBdd: result.user.limits?.limitBdd ?? null,
-      })
+      const byCabang: LimitsByCabang = {}
+      for (const k of concreteKodes) {
+        byCabang[k] = { ...emptyLimits(), ...(result.user.limitsByCabang?.[k] ?? {}) }
+      }
+      const shape: FormShape = { ...byCabang }
+      if (showKonsol) shape[KODE_KONSOL] = deriveKonsol(byCabang, concreteKodes)
+      form.setFieldsValue(shape)
       if (me?.id === editing.id) {
         await refresh()
       }
@@ -157,7 +222,7 @@ export function UserLimitPage() {
         { label: editing?.username ?? '…' },
       ]}
       title={editing ? `Limit Transaksi — ${editing.username}` : 'Limit Transaksi'}
-      description="Kosong (null) = belum diisi — nominal transaksi jenis itu wajib otorisasi. Hak otor tetap otorisasi transaksi untuk semua jenis."
+      description="Kosong (null) = wajib otorisasi. Isi 000 sekali untuk menyalin ke semua cabang; cek overlimit memakai home pengaju."
       icon={<WalletOutlined />}
       actions={
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/setting/limit')}>
@@ -165,24 +230,42 @@ export function UserLimitPage() {
         </Button>
       }
     >
-      <div className={`${styles.panel} ${styles.panelNarrow}`}>
+      <div className={styles.panel} style={{ maxWidth: 720 }}>
         {editing ? (
           <div className={styles.userBadge}>
-            {editing.fullName} (@{editing.username})
+            {editing.fullName} (@{editing.username}) — home {editing.homeBranch}
           </div>
         ) : null}
         <Form form={form} layout="vertical" disabled={loading}>
-          {LIMIT_FIELDS.map(({ name, label }) => (
-            <Form.Item key={name} name={name} label={label} rules={limitFieldRules}>
-              <InputNumber
-                style={{ width: '100%' }}
-                min={0}
-                max={LIMIT_MAX}
-                precision={2}
-                maxLength={18}
-                placeholder="Kosong = null"
-              />
-            </Form.Item>
+          {displayKodes.map((kode) => (
+            <div key={kode} style={{ marginBottom: 24 }}>
+              <div style={{ fontWeight: 700, marginBottom: 8 }}>
+                Cabang {kode}
+                {kode === KODE_KONSOL ? ' (isi cepat — salin ke semua)' : ''}
+              </div>
+              {LIMIT_FIELDS.map(({ name, label }) => (
+                <Form.Item
+                  key={`${kode}-${name}`}
+                  name={[kode, name]}
+                  label={label}
+                  rules={limitFieldRules}
+                >
+                  <InputNumber
+                    style={{ width: '100%' }}
+                    min={0}
+                    max={LIMIT_MAX}
+                    precision={2}
+                    maxLength={18}
+                    placeholder="Kosong = null"
+                    onChange={(v) => {
+                      if (kode === KODE_KONSOL) {
+                        onKonsolFieldChange(name, typeof v === 'number' ? v : null)
+                      }
+                    }}
+                  />
+                </Form.Item>
+              ))}
+            </div>
           ))}
           <div style={{ display: 'flex', gap: 8 }}>
             <Button type="primary" loading={saving} onClick={() => void onSave()}>

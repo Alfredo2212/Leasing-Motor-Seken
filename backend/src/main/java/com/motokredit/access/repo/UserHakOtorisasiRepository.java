@@ -8,7 +8,10 @@ public interface UserHakOtorisasiRepository extends JpaRepository<UserHakOtorisa
 
   List<UserHakOtorisasi> findByUserId(Long userId);
 
-  boolean existsByUserIdAndJenisOtorisasi(Long userId, String jenisOtorisasi);
+  List<UserHakOtorisasi> findByUserIdAndKodeCabang(Long userId, String kodeCabang);
+
+  boolean existsByUserIdAndJenisOtorisasiAndKodeCabang(
+      Long userId, String jenisOtorisasi, String kodeCabang);
 
   void deleteByUserId(Long userId);
 }

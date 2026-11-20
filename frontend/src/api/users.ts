@@ -16,6 +16,12 @@ export type UserLimits = {
   limitBdd: number | null
 }
 
+/** jenis hak → list kode_cabang konkret */
+export type HakByJenis = Record<string, string[]>
+
+/** kode_cabang → limits */
+export type LimitsByCabang = Record<string, UserLimits>
+
 export type UserDetail = {
   id: number
   username: string
@@ -38,8 +44,12 @@ export type UserDetail = {
   homeBranch: string
   menus: string[]
   edgeMenus: string[]
+  /** Union jenis di semua cabang */
   hakOtorisasi: string[]
+  /** Limit di home cabang */
   limits: UserLimits
+  hakOtorisasiByCabang?: HakByJenis
+  limitsByCabang?: LimitsByCabang
 }
 
 export type UserProfilePayload = {
@@ -189,21 +199,21 @@ export async function replaceUserEdgeMenus(
 
 export async function replaceUserHak(
   id: number,
-  hakCodes: string[],
+  hakByJenis: HakByJenis,
 ): Promise<{ message: string; user: UserDetail }> {
   return api(`/api/users/${id}/hak`, {
     method: 'PUT',
-    body: JSON.stringify({ hakCodes }),
+    body: JSON.stringify({ hakByJenis }),
   })
 }
 
 export async function updateUserLimits(
   id: number,
-  limits: UserLimits,
+  limitsByCabang: LimitsByCabang,
 ): Promise<{ message: string; user: UserDetail }> {
   return api(`/api/users/${id}/limits`, {
     method: 'PUT',
-    body: JSON.stringify(limits),
+    body: JSON.stringify({ limitsByCabang }),
   })
 }
 

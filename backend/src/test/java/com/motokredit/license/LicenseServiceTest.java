@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.motokredit.access.service.HakLimitService;
 import com.motokredit.cabang.domain.MasterCabang;
 import com.motokredit.cabang.repo.MasterCabangRepository;
 import com.motokredit.cabang.service.MasterCabangService;
@@ -171,11 +172,34 @@ class LicenseServiceTest {
           }
         };
     Clock tokenClock = Clock.fixed(NOT_BEFORE.plus(Duration.ofMinutes(30)), LicenseService.ZONE);
+    HakLimitService hakLimitStub =
+        new HakLimitService(
+            proxy(
+                com.motokredit.access.repo.UserHakOtorisasiRepository.class,
+                (method, args) -> {
+                  throw new UnsupportedOperationException("hak: " + method.getName());
+                }),
+            proxy(
+                com.motokredit.access.repo.UserLimitsRepository.class,
+                (method, args) -> {
+                  throw new UnsupportedOperationException("lim: " + method.getName());
+                }),
+            (assignee, jenis) -> false,
+            proxy(
+                com.motokredit.auth.repo.UserAccountRepository.class,
+                (method, args) -> {
+                  if ("findAll".equals(method.getName())) {
+                    return List.of();
+                  }
+                  throw new UnsupportedOperationException("users: " + method.getName());
+                }),
+            new MasterCabangService(cabangRepository));
     service =
         new LicenseService(
             repository,
             branchRedeemRepository,
             new MasterCabangService(cabangRepository),
+            hakLimitStub,
             new StubSystemDate(),
             new LicenseTokenVerifier(keys.getPublic(), tokenClock),
             REQUEST_CODE,

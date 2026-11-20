@@ -11,11 +11,10 @@ import com.motokredit.access.web.dto.CreateUserRequest;
 import com.motokredit.access.web.dto.MenuCatalogItem;
 import com.motokredit.access.web.dto.ReplaceHakRequest;
 import com.motokredit.access.web.dto.ReplaceMenusRequest;
-import com.motokredit.access.web.dto.UpdateLimitsRequest;
+import com.motokredit.access.web.dto.UpdateLimitsByCabangRequest;
 import com.motokredit.access.web.dto.UpdateUserRequest;
 import com.motokredit.access.web.dto.UpdateUserStatusRequest;
 import com.motokredit.access.web.dto.UserDetailResponse;
-import com.motokredit.access.web.dto.UserLimitsDto;
 import com.motokredit.access.web.dto.UserMutationResponse;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.auth.web.dto.MessageResponse;
@@ -259,8 +258,8 @@ public class UserAdminController {
       @PathVariable Long id,
       @RequestBody ReplaceHakRequest request) {
     menuAccessService.requireUserAdmin(principal.getUser());
-    UserDetailResponse updated = userAdminService.replaceHak(id,
-        request == null ? List.of() : request.hakCodes());
+    UserDetailResponse updated =
+        userAdminService.replaceHak(id, request == null ? null : request.hakByJenis());
     return ResponseEntity.ok(new UserMutationResponse("HAK OTORISASI berhasil diperbarui", updated));
   }
 
@@ -268,21 +267,10 @@ public class UserAdminController {
   public ResponseEntity<UserMutationResponse> updateLimits(
       @AuthenticationPrincipal AppUserDetails principal,
       @PathVariable Long id,
-      @RequestBody UpdateLimitsRequest request) {
+      @RequestBody UpdateLimitsByCabangRequest request) {
     menuAccessService.requireUserAdmin(principal.getUser());
-    UserLimitsDto limits =
-        new UserLimitsDto(
-            request == null ? null : request.limitSetoran(),
-            request == null ? null : request.limitPenarikan(),
-            request == null ? null : request.limitPemindahbukuan(),
-            request == null ? null : request.limitPendapatan(),
-            request == null ? null : request.limitBiaya(),
-            request == null ? null : request.limitKasKasanah(),
-            request == null ? null : request.limitLedger(),
-            request == null ? null : request.limitReversal(),
-            request == null ? null : request.limitInventaris(),
-            request == null ? null : request.limitBdd());
-    UserDetailResponse updated = userAdminService.updateLimits(id, limits);
+    UserDetailResponse updated =
+        userAdminService.updateLimits(id, request == null ? null : request.limitsByCabang());
     return ResponseEntity.ok(new UserMutationResponse("Limit user berhasil diperbarui", updated));
   }
 

@@ -6,6 +6,7 @@ import com.motokredit.access.service.HakLimitService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.otorisasi.web.dto.OtorisasiKandidatItemResponse;
 import java.math.BigDecimal;
@@ -43,36 +44,42 @@ public class OtorisasiKandidatService {
    * (SETORAN/PENARIKAN/PEMINDAHBUKUAN/PENDAPATAN/BIAYA/KAS_KASANAH/LEDGER).
    * OTOR_REVERSAL: wajib {@code nominal}; limit = Limit Reversal.
    *
-   * <p>Requestor (user login) selalu di-exclude — pengaju tidak boleh memilih diri sendiri
-   * sebagai tukang otor (dropdown + validasi assignee).
+   * <p>Filter hak/limit di <strong>home pengaju</strong> (Cabang §14.4). Requestor selalu
+   * di-exclude.
    */
   @Transactional(readOnly = true)
   public List<OtorisasiKandidatItemResponse> listKandidat(
       String jenis, BigDecimal nominal, String limitJenis) {
     String normalized = normalizeJenis(jenis);
+    String homePengaju = resolveHomePengaju();
 
     if (HakOtorisasiCodes.DROPPING_KREDIT.equals(normalized)
         || HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(normalized)
         || HakOtorisasiCodes.PENGKINIAN_DATA.equals(normalized)
         || HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(normalized)) {
-      return mapOnline(userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized));
+      return mapOnline(
+          userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized, homePengaju));
     }
 
     if (HakOtorisasiCodes.OTOR_REVERSAL.equals(normalized)) {
       BigDecimal n = requireNominal(nominal, normalized);
-      List<UserAccount> users = userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized);
+      List<UserAccount> users =
+          userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized, homePengaju);
       return mapOnline(
           users.stream()
-              .filter(u -> limitMencukupi(u.getId(), LimitJenisCodes.REVERSAL, n))
+              .filter(u -> limitMencukupi(u.getId(), LimitJenisCodes.REVERSAL, n, homePengaju))
               .toList());
     }
 
     if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(normalized)) {
       BigDecimal n = requireNominal(nominal, normalized);
       String limKey = normalizeLimitJenisForTransaksi(limitJenis);
-      List<UserAccount> users = userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized);
+      List<UserAccount> users =
+          userAccountRepository.findKandidatOtorisasiTanpaLimit(normalized, homePengaju);
       return mapOnline(
-          users.stream().filter(u -> limitMencukupi(u.getId(), limKey, n)).toList());
+          users.stream()
+              .filter(u -> limitMencukupi(u.getId(), limKey, n, homePengaju))
+              .toList());
     }
 
     throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis otorisasi tidak dikenal: " + jenis);
@@ -93,14 +100,14 @@ public class OtorisasiKandidatService {
         .anyMatch(k -> k.userId().equals(userId));
   }
 
-  private boolean limitMencukupi(Long userId, String limitJenis, BigDecimal nominal) {
-    BigDecimal limit = hakLimitService.resolveLimitByJenis(userId, limitJenis);
+  private boolean limitMencukupi(
+      Long userId, String limitJenis, BigDecimal nominal, String kodeCabang) {
+    BigDecimal limit = hakLimitService.resolveLimitByJenis(userId, limitJenis, kodeCabang);
     return limit != null && limit.compareTo(nominal) >= 0;
   }
 
   private String normalizeLimitJenisForTransaksi(String limitJenis) {
     if (limitJenis == null || limitJenis.isBlank()) {
-      // Default setoran agar call lama tetap jalan
       return LimitJenisCodes.SETORAN;
     }
     String key = limitJenis.trim().toUpperCase();
@@ -132,17 +139,29 @@ public class OtorisasiKandidatService {
         .toList();
   }
 
-  /** User login = pengaju/requestor; tidak boleh muncul sebagai kandidat otor. */
-  private Long currentUserIdOrNull() {
+  private String resolveHomePengaju() {
+    UserAccount pengaju = currentUserOrNull();
+    if (pengaju == null || pengaju.getHomeBranch() == null || pengaju.getHomeBranch().isBlank()) {
+      return MasterCabangService.KODE_PUSAT;
+    }
+    return pengaju.getHomeBranch().trim();
+  }
+
+  private UserAccount currentUserOrNull() {
     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
     if (auth == null) {
       return null;
     }
     Object principal = auth.getPrincipal();
     if (principal instanceof AppUserDetails details) {
-      return details.getUser().getId();
+      return details.getUser();
     }
     return null;
+  }
+
+  private Long currentUserIdOrNull() {
+    UserAccount u = currentUserOrNull();
+    return u == null ? null : u.getId();
   }
 
   private String normalizeJenis(String jenis) {

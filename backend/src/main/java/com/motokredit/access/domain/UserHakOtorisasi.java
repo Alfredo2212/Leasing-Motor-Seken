@@ -11,9 +11,10 @@ import jakarta.persistence.UniqueConstraint;
 @Entity
 @Table(
     name = "user_hak_otorisasi",
-    uniqueConstraints = @UniqueConstraint(
-        name = "uq_user_hak_user_jenis",
-        columnNames = {"user_id", "jenis_otorisasi"}))
+    uniqueConstraints =
+        @UniqueConstraint(
+            name = "uq_user_hak_user_jenis_cabang",
+            columnNames = {"user_id", "jenis_otorisasi", "kode_cabang"}))
 public class UserHakOtorisasi {
 
   @Id
@@ -26,12 +27,15 @@ public class UserHakOtorisasi {
   @Column(name = "jenis_otorisasi", nullable = false, length = 64)
   private String jenisOtorisasi;
 
-  protected UserHakOtorisasi() {
-  }
+  @Column(name = "kode_cabang", nullable = false, length = 3)
+  private String kodeCabang;
 
-  public UserHakOtorisasi(Long userId, String jenisOtorisasi) {
+  protected UserHakOtorisasi() {}
+
+  public UserHakOtorisasi(Long userId, String jenisOtorisasi, String kodeCabang) {
     this.userId = userId;
     this.jenisOtorisasi = jenisOtorisasi;
+    this.kodeCabang = kodeCabang;
   }
 
   public Long getId() {
@@ -44,5 +48,9 @@ public class UserHakOtorisasi {
 
   public String getJenisOtorisasi() {
     return jenisOtorisasi;
+  }
+
+  public String getKodeCabang() {
+    return kodeCabang;
   }
 }

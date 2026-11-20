@@ -16,8 +16,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
   Optional<UserAccount> findByNik(String nik);
 
   /**
-   * User aktif yang punya HAK jenis tertentu, atau SA (implisit semua HAK).
-   * Tanpa filter limit — untuk DROPPING_KREDIT / OTOR_PELUNASAN_DIPERCEPAT.
+   * User aktif yang punya HAK jenis di {@code kodeCabang} (home pengaju), atau SA.
+   * Tanpa filter limit — Cabang §14.4.
    */
   @Query(
       """
@@ -27,10 +27,13 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
           u.sa = true
           OR EXISTS (
             SELECT 1 FROM UserHakOtorisasi h
-            WHERE h.userId = u.id AND h.jenisOtorisasi = :jenis
+            WHERE h.userId = u.id
+              AND h.jenisOtorisasi = :jenis
+              AND h.kodeCabang = :kodeCabang
           )
         )
       ORDER BY u.fullName ASC, u.username ASC
       """)
-  List<UserAccount> findKandidatOtorisasiTanpaLimit(@Param("jenis") String jenis);
+  List<UserAccount> findKandidatOtorisasiTanpaLimit(
+      @Param("jenis") String jenis, @Param("kodeCabang") String kodeCabang);
 }
