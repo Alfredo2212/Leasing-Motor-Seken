@@ -3,7 +3,7 @@
 > **Status:** Domain **v0.22** — §13–§18 + **§19.0–§19.10** (pixel COA + operasional laporan/list + Kehadiran CORE); Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
 > **Tanggal:** 20 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
-> **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md`
+> **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md` · `BLUEPRINT-PERSEDIAAN-XENTRIX.md` (Persediaan — ML TERBATAS `PERSEDIAAN`)
 
 ---
 
@@ -1136,7 +1136,7 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 | Kelas | Isi | Scope |
 | --- | --- | --- |
 | **BEBAS** | `LAPORAN_NASABAH` saja | **Tidak** dipotong Master Laporan — semua CIF (§16) |
-| **TERBATAS** | `NERACA`, `LABA_RUGI`, `BUKU_BESAR`, `JURNAL`, `NOMINATIF_KREDIT`, `ANGSURAN`, `TRANSAKSI`, `INVENTARIS`, `BDD`, `AGUNAN`, `KEHADIRAN` | Wajib dalam scope Master Laporan |
+| **TERBATAS** | `NERACA`, `LABA_RUGI`, `BUKU_BESAR`, `JURNAL`, `NOMINATIF_KREDIT`, `ANGSURAN`, `TRANSAKSI`, `INVENTARIS`, `BDD`, `AGUNAN`, `KEHADIRAN`, **`PERSEDIAAN`** | Wajib dalam scope Master Laporan |
 
 **Dimensi filter** (kontrol UI = **§18**):
 
@@ -1147,6 +1147,7 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 | **Kredit draft** (belum Setuju) | **Home user pembuat** draft — setelah Setuju = **cabang kontrak** (§13.8) |
 | List Dropping / Agunan proses / Collection (Angsuran) | **Cabang kontrak** (draft dropping = home pembuat sampai Setuju) |
 | **Inventaris / BDD** (laporan) | **Home user pembuat dokumen** (input awal) — sama Inventaris & BDD; selaras tag jurnal Inv/BDD = home pengaju §13.12 |
+| **Persediaan** (laporan) | **Home user pembuat** dokumen — selaras Inventaris; spek → `BLUEPRINT-PERSEDIAAN-XENTRIX.md` |
 | **Rincian ABA** (Tabungan / Giro / Deposito) | **Home user** saat buka/penempatan (cap kartu; **bukan** tag baris Ledger Lokal) — pixel **§19.7** |
 | Kehadiran (laporan CORE) | **Titik absen** (cabang GPS match, §7) — bukan home user; scope = Master Laporan **`KEHADIRAN`** (sudah kelas TERBATAS) |
 | Mode **`000`** (semua dalam scope) | Hanya jika user punya centang / turunan **`000`** di Master Laporan |
@@ -1485,3 +1486,4 @@ Belum ada di frontend; spek isi laporan = **EDGE §2.10** (row-by-row, mode hari
 | 0.20 | 2026-11-20 | **§18** revisi: mode semua = **`000`** di UI/URL/export/filename (ganti Keseluruhan/Semua Cabang/KESELURUHAN); kontrol Cabang **selalu tampil**; Cabang = filter AND; kolom Cabang saat mode `000`. **§19.0** pola bersama operasional + sync §19.1–§19.4 ke `000`. Antrian berikutnya = pixel Inventaris + BDD |
 | 0.21 | 2026-11-20 | **§19.5–§19.6** pixel Inventaris + BDD (dimensi **home pembuat**; slot Cabang kiri; mode `000` kolom Cabang; modal jadwal by id). **§17.3** dimensi Inv/BDD + ABA. **§17.5** + **§19.7** Rincian ABA: scope ML; cap kartu = home; LL tag bebas; non-home view-only; notifikasi Deposito dalam scope. Antrian berikutnya = Nominatif/dll. atau sync EDGE Kehadiran |
 | 0.22 | 2026-11-20 | **§19.8–§19.10** batch pixel: Nominatif/Angsuran/Agunan/Transaksi; list Kredit/Dropping/Agunan (home full / non-home view); Collection = Angsuran; Kehadiran CORE (titik absen; ML `KEHADIRAN`; lapisan Cabang saja). Draft kredit = home pembuat. Antrian = Jadwal/Pelunasan opsional + open §10 |
+| 0.22.1 | 2026-11-20 | Sync spek Persediaan: §17.3 TERBATAS + dimensi laporan **`PERSEDIAAN`** (home pembuat); companion `BLUEPRINT-PERSEDIAAN-XENTRIX.md`. Domain pixel tetap v0.22 |
