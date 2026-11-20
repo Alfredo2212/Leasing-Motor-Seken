@@ -959,7 +959,8 @@ public class TransaksiInventarisService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private TransaksiInventarisResponse toResponse(TransaksiInventaris e) {

@@ -652,7 +652,8 @@ public class TransaksiPenarikanService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private TransaksiWithdrawalResponse toResponse(TransaksiWithdrawal w, BigDecimal saldoTitipan) {

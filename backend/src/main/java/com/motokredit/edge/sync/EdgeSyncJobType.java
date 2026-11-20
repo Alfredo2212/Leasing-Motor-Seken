@@ -1,6 +1,6 @@
 package com.motokredit.edge.sync;
 
-/** Slot pekerjaan sync serial CORE→Edge (otorisasi = antrian terpisah nanti). */
+/** Slot pekerjaan sync serial CORE→Edge (otorisasi = {@code OtorisasiEdgeWorker}, bukan di sini). */
 public enum EdgeSyncJobType {
   PUSH_USER,
   PUSH_KEHADIRAN,

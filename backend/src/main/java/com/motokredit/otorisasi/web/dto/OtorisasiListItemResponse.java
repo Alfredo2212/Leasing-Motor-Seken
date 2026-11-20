@@ -17,4 +17,5 @@ public record OtorisasiListItemResponse(
     String assigneeNama,
     String keterangan,
     Instant createdAt,
-    Instant decidedAt) {}
+    Instant decidedAt,
+    boolean viaEdge) {}

@@ -24,6 +24,8 @@ public interface OtorisasiRequestRepository extends JpaRepository<OtorisasiReque
   List<OtorisasiRequest> findByAssigneeUserIdAndStatusOrderByCreatedAtDesc(
       Long assigneeUserId, String status);
 
+  List<OtorisasiRequest> findByStatusAndJalurOrderByCreatedAtAsc(String status, String jalur);
+
   List<OtorisasiRequest> findByUserPengajuIdOrderByCreatedAtDesc(Long userPengajuId);
 
   List<OtorisasiRequest> findByAssigneeUserIdOrderByCreatedAtDesc(Long assigneeUserId);

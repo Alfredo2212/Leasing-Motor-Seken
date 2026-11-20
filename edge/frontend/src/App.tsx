@@ -3,6 +3,7 @@ import { AbsensiPanel } from './absensi/AbsensiPanel'
 import { BapPanel } from './bap/BapPanel'
 import { CollectorPanel } from './collector/CollectorPanel'
 import { FaceGate } from './face/FaceGate'
+import { OtorisasiPanel } from './otorisasi/OtorisasiPanel'
 
 type EdgeSession = {
   authenticated: boolean
@@ -39,7 +40,16 @@ export function App() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [activeTab, setActiveTab] = useState('EDGE_ABSENSI')
+  const [activeTab, setActiveTab] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    const tab = params.get('tab')
+    return tab && ALL_TABS.some((t) => t.code === tab) ? tab : 'EDGE_ABSENSI'
+  })
+  const [pendingDeepLinkTab, setPendingDeepLinkTab] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search)
+    const tab = params.get('tab')
+    return tab && ALL_TABS.some((t) => t.code === tab) ? tab : null
+  })
 
   const faceOk = Boolean(session?.faceVerifiedToday)
   const grantedTabs = useMemo(() => {
@@ -54,10 +64,21 @@ export function App() {
     setSession(body)
     setError(null)
     const codes = body.edgeMenuCodes ?? []
-    if (codes.includes('EDGE_ABSENSI')) {
-      setActiveTab('EDGE_ABSENSI')
-    } else if (codes[0]) {
-      setActiveTab(codes[0])
+    const deep = pendingDeepLinkTab
+    if (deep && codes.includes(deep) && body.faceVerifiedToday) {
+      setActiveTab(deep)
+      setPendingDeepLinkTab(null)
+      const url = new URL(window.location.href)
+      url.searchParams.delete('tab')
+      window.history.replaceState({}, '', url.pathname + url.search)
+    } else if (!deep) {
+      if (codes.includes(activeTab)) {
+        /* keep */
+      } else if (codes.includes('EDGE_ABSENSI')) {
+        setActiveTab('EDGE_ABSENSI')
+      } else if (codes[0]) {
+        setActiveTab(codes[0])
+      }
     }
   }
 
@@ -103,7 +124,13 @@ export function App() {
       )
       setSession(body)
       setPassword('')
-      setActiveTab('EDGE_ABSENSI')
+      const deep = pendingDeepLinkTab
+      if (deep && (body.edgeMenuCodes ?? []).includes(deep)) {
+        // Deep link tetap; FaceGate wajib dulu sebelum tab Otorisasi tampil.
+        setActiveTab(body.faceVerifiedToday ? deep : 'EDGE_ABSENSI')
+      } else {
+        setActiveTab('EDGE_ABSENSI')
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login gagal.')
     } finally {
@@ -242,6 +269,13 @@ export function App() {
                             }
                           : prev,
                       )
+                      if (pendingDeepLinkTab && (session?.edgeMenuCodes ?? []).includes(pendingDeepLinkTab)) {
+                        setActiveTab(pendingDeepLinkTab)
+                        setPendingDeepLinkTab(null)
+                        const url = new URL(window.location.href)
+                        url.searchParams.delete('tab')
+                        window.history.replaceState({}, '', url.pathname + url.search)
+                      }
                     }}
                   />
                 ) : (
@@ -255,6 +289,10 @@ export function App() {
             ) : activeTab === 'EDGE_COLLECTOR' ? (
               <section className="tabBody">
                 <CollectorPanel />
+              </section>
+            ) : activeTab === 'EDGE_OTORISASI' ? (
+              <section className="tabBody">
+                <OtorisasiPanel />
               </section>
             ) : (
               <section className="tabBody">

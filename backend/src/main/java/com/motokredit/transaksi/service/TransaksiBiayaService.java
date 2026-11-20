@@ -716,7 +716,8 @@ public class TransaksiBiayaService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private TransaksiExpenseResponse toResponseFresh(TransaksiExpense e) {

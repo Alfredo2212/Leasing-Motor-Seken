@@ -477,7 +477,8 @@ public class TransaksiKasKasanahService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private TransaksiKasKasanahResponse toResponse(TransaksiKasKasanah r) {

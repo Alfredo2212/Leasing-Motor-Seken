@@ -27,6 +27,7 @@ public record OtorisasiDetailResponse(
     String keterangan,
     Instant createdAt,
     Instant decidedAt,
+    boolean viaEdge,
     List<OtorisasiSnapshotItemResponse> snapshots,
     /** Viewer saat ini adalah assignee (tukang otor). */
     boolean viewerIsAssignee,

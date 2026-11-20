@@ -510,3 +510,20 @@ body {
   max-height: 80vh;
   touch-action: none;
 }
+
+.otorisasiPanel { display: flex; flex-direction: column; gap: 1rem; }
+.otorisasiHeader h2 { margin: 0; font-family: Outfit, sans-serif; font-size: 1.35rem; }
+.otorisasiHeader p { margin: 0.25rem 0 0; color: rgba(15,28,46,0.7); font-size: 0.9rem; }
+.otorisasiList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.otorisasiRow { width: 100%; text-align: left; display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: baseline; padding: 0.75rem 0.9rem; border: 1px solid var(--edge-line); background: #fff; cursor: pointer; }
+.otorisasiRow span { color: rgba(15,28,46,0.7); font-size: 0.9rem; }
+.otorisasiRow em { margin-left: auto; font-style: normal; font-size: 0.8rem; color: var(--edge-accent); }
+.otorisasiStatus { padding: 0.65rem 0.8rem; background: var(--edge-mist); border-left: 3px solid var(--edge-accent); }
+.otorisasiModal { position: fixed; inset: 0; background: rgba(15,28,46,0.55); display: grid; place-items: center; z-index: 30; padding: 1rem; }
+.otorisasiModalCard { width: min(520px, 100%); max-height: 90vh; overflow: auto; background: #fff; border: 1px solid var(--edge-line); padding: 1.25rem; }
+.otorisasiModalCard header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.otorisasiModalCard h3 { margin: 0; font-family: Outfit, sans-serif; }
+.otorisasiSnapshot { font-size: 0.78rem; background: var(--edge-mist); padding: 0.6rem; overflow: auto; max-height: 160px; white-space: pre-wrap; word-break: break-word; }
+.otorisasiActions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.otorisasiActions button { flex: 1; min-width: 5.5rem; }
+.otorisasiLoading { margin: 0.5rem 0 0; color: var(--edge-accent); font-weight: 600; }

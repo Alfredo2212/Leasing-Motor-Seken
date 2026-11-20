@@ -55,6 +55,10 @@ public class OtorisasiRequest {
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
 
+  /** True jika putusan akhir diterapkan dari jalur Edge. */
+  @Column(name = "via_edge", nullable = false)
+  private boolean viaEdge;
+
   public Long getId() {
     return id;
   }
@@ -157,5 +161,13 @@ public class OtorisasiRequest {
 
   public void touchUpdatedAt() {
     this.updatedAt = Instant.now();
+  }
+
+  public boolean isViaEdge() {
+    return viaEdge;
+  }
+
+  public void setViaEdge(boolean viaEdge) {
+    this.viaEdge = viaEdge;
   }
 }

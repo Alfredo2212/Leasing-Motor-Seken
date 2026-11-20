@@ -623,7 +623,8 @@ public class TransaksiSetoranService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private TransaksiDepositResponse toResponse(TransaksiDeposit d, BigDecimal saldoTitipan) {

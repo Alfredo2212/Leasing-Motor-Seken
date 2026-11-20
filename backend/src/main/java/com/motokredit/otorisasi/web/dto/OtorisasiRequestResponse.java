@@ -12,4 +12,5 @@ public record OtorisasiRequestResponse(
     Long assigneeUserId,
     String keterangan,
     Instant createdAt,
-    Instant decidedAt) {}
+    Instant decidedAt,
+    boolean viaEdge) {}

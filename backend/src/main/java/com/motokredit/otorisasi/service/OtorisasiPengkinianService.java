@@ -87,6 +87,7 @@ public class OtorisasiPengkinianService {
   private final AgunanFileStorageService agunanFileStorageService;
   private final ObjectMapper objectMapper;
   private final DenahLokasiService denahLokasiService;
+  private final OtorisasiEmailService otorisasiEmailService;
 
   public OtorisasiPengkinianService(
       DebiturRepository debiturRepository,
@@ -102,7 +103,8 @@ public class OtorisasiPengkinianService {
       AgunanFotoRepository agunanFotoRepository,
       AgunanFileStorageService agunanFileStorageService,
       ObjectMapper objectMapper,
-      DenahLokasiService denahLokasiService) {
+      DenahLokasiService denahLokasiService,
+      OtorisasiEmailService otorisasiEmailService) {
     this.debiturRepository = debiturRepository;
     this.wilayahRepository = wilayahRepository;
     this.loanContractRepository = loanContractRepository;
@@ -117,6 +119,7 @@ public class OtorisasiPengkinianService {
     this.agunanFileStorageService = agunanFileStorageService;
     this.objectMapper = objectMapper;
     this.denahLokasiService = denahLokasiService;
+    this.otorisasiEmailService = otorisasiEmailService;
   }
 
   public record AjukanResult(String message, Long otorisasiRequestId) {}
@@ -299,8 +302,10 @@ public class OtorisasiPengkinianService {
     if (meja) {
       writeKeputusanSnapshot(saved, pengaju.getId(), assignee.getId(), null);
       applyNasabah(saved);
+      otorisasiEmailService.sendStatusCore(saved);
       return new AjukanResult("Perubahan nasabah disetujui dan diterapkan.", saved.getId());
     }
+    otorisasiEmailService.sendRequestCore(saved);
     return new AjukanResult("Perubahan nasabah menunggu otorisasi.", saved.getId());
   }
 
@@ -527,8 +532,10 @@ public class OtorisasiPengkinianService {
     if (meja) {
       writeKeputusanSnapshot(saved, pengaju.getId(), assignee.getId(), null);
       applyAgunan(saved);
+      otorisasiEmailService.sendStatusCore(saved);
       return new AjukanResult("Perubahan agunan disetujui dan diterapkan.", saved.getId());
     }
+    otorisasiEmailService.sendRequestCore(saved);
     return new AjukanResult("Perubahan agunan menunggu otorisasi.", saved.getId());
   }
 

@@ -52,6 +52,7 @@ public class OtorisasiDroppingService {
   private final DroppingAktivasiHook aktivasiHook;
   private final AgunanRepository agunanRepository;
   private final ObjectMapper objectMapper;
+  private final OtorisasiEmailService otorisasiEmailService;
 
   public OtorisasiDroppingService(
       LoanContractRepository loanContractRepository,
@@ -65,7 +66,8 @@ public class OtorisasiDroppingService {
       PasswordAuthGuard passwordAuthGuard,
       DroppingAktivasiHook aktivasiHook,
       AgunanRepository agunanRepository,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      OtorisasiEmailService otorisasiEmailService) {
     this.loanContractRepository = loanContractRepository;
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
@@ -78,6 +80,7 @@ public class OtorisasiDroppingService {
     this.aktivasiHook = aktivasiHook;
     this.agunanRepository = agunanRepository;
     this.objectMapper = objectMapper;
+    this.otorisasiEmailService = otorisasiEmailService;
   }
 
   @Transactional(readOnly = true)
@@ -121,6 +124,7 @@ public class OtorisasiDroppingService {
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
 
+    otorisasiEmailService.sendRequestCore(saved);
     return new OtorisasiMutationResponse(
         "Permintaan otorisasi dropping berhasil dikirim.",
         toResponse(saved),
@@ -160,6 +164,7 @@ public class OtorisasiDroppingService {
               existing.setDecidedAt(Instant.now());
               existing.touchUpdatedAt();
               requestRepository.save(existing);
+              otorisasiEmailService.sendStatusCore(existing);
             });
 
     Instant now = Instant.now();
@@ -183,6 +188,7 @@ public class OtorisasiDroppingService {
     loanContractRepository.save(loan);
 
     aktivasiHook.onDroppingDisetujui(loan.getId(), saved.getId());
+    otorisasiEmailService.sendStatusCore(saved);
 
     LoanContract aktif = loanContractRepository.findById(loan.getId()).orElse(loan);
     return new OtorisasiMutationResponse(
@@ -221,6 +227,7 @@ public class OtorisasiDroppingService {
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
 
+    otorisasiEmailService.sendStatusCore(req);
     return new OtorisasiMutationResponse(
         "Permintaan otorisasi dicabut. Kredit kembali dapat diedit.",
         toResponse(req),
@@ -349,7 +356,8 @@ public class OtorisasiDroppingService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   static String buildAktivasiMessage(LoanContract aktif) {

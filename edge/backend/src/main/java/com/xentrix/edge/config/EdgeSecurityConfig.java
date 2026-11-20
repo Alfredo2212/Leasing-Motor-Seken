@@ -39,7 +39,12 @@ public class EdgeSecurityConfig {
                     .requestMatchers("/api/auth/**")
                     .permitAll()
                     // Face / Absensi cek HttpSession di service (login cookie permanen)
-                    .requestMatchers("/api/face/**", "/api/absensi/**", "/api/bap/**", "/api/collector/**")
+                    .requestMatchers(
+                        "/api/face/**",
+                        "/api/absensi/**",
+                        "/api/bap/**",
+                        "/api/collector/**",
+                        "/api/otorisasi/**")
                     .permitAll()
                     .anyRequest()
                     .authenticated())

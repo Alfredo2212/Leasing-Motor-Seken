@@ -500,7 +500,8 @@ public class TransaksiBddService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private TransaksiBddResponse toResponse(TransaksiBdd e) {

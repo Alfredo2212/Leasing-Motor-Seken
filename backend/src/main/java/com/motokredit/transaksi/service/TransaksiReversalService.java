@@ -958,7 +958,8 @@ public class TransaksiReversalService {
         req.getAssigneeUserId(),
         req.getKeterangan(),
         req.getCreatedAt(),
-        req.getDecidedAt());
+        req.getDecidedAt(),
+        req.isViaEdge());
   }
 
   /** Internal resolved source transaction. */

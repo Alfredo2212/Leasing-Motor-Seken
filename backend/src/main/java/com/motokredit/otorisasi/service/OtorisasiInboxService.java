@@ -96,6 +96,7 @@ public class OtorisasiInboxService {
   private final TransaksiPelunasanService tellerPelunasanService;
   private final OtorisasiJurnalPreviewService jurnalPreviewService;
   private final OtorisasiPengkinianService pengkinianService;
+  private final OtorisasiEmailService otorisasiEmailService;
   private final ObjectMapper objectMapper;
 
   public OtorisasiInboxService(
@@ -122,6 +123,7 @@ public class OtorisasiInboxService {
       TransaksiPelunasanService tellerPelunasanService,
       OtorisasiJurnalPreviewService jurnalPreviewService,
       OtorisasiPengkinianService pengkinianService,
+      OtorisasiEmailService otorisasiEmailService,
       ObjectMapper objectMapper) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
@@ -146,6 +148,7 @@ public class OtorisasiInboxService {
     this.tellerPelunasanService = tellerPelunasanService;
     this.jurnalPreviewService = jurnalPreviewService;
     this.pengkinianService = pengkinianService;
+    this.otorisasiEmailService = otorisasiEmailService;
     this.objectMapper = objectMapper;
   }
 
@@ -321,36 +324,42 @@ public class OtorisasiInboxService {
     req.touchUpdatedAt();
     requestRepository.save(req);
 
+    OtorisasiMutationResponse response;
     if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
       boolean agunan = pengkinianService.isSubjekAgunan(req);
       pengkinianService.discardStagedFiles(req);
-      return new OtorisasiMutationResponse(
-          agunan
-              ? "Permintaan pengkinian data dicabut. Data agunan tidak berubah."
-              : "Permintaan pengkinian data dicabut. Data nasabah tidak berubah.",
-          toRequestResponse(req),
-          null);
+      response =
+          new OtorisasiMutationResponse(
+              agunan
+                  ? "Permintaan pengkinian data dicabut. Data agunan tidak berubah."
+                  : "Permintaan pengkinian data dicabut. Data nasabah tidak berubah.",
+              toRequestResponse(req),
+              null);
+    } else {
+      LoanContract loan =
+          req.getLoanContractId() == null
+              ? null
+              : loanContractRepository.findById(req.getLoanContractId()).orElse(null);
+
+      if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis()) && loan != null) {
+        loan.setStatus(LoanContractStatus.DRAFT_INPUT);
+        loan.touchUpdatedAt();
+        loanContractRepository.save(loan);
+        response =
+            new OtorisasiMutationResponse(
+                "Permintaan otorisasi dicabut. Kredit kembali dapat diedit.",
+                toRequestResponse(req),
+                loan.getStatus());
+      } else {
+        response =
+            new OtorisasiMutationResponse(
+                "Permintaan otorisasi dicabut.",
+                toRequestResponse(req),
+                loan != null ? loan.getStatus() : null);
+      }
     }
-
-    LoanContract loan =
-        req.getLoanContractId() == null
-            ? null
-            : loanContractRepository.findById(req.getLoanContractId()).orElse(null);
-
-    if (HakOtorisasiCodes.DROPPING_KREDIT.equals(req.getJenis()) && loan != null) {
-      loan.setStatus(LoanContractStatus.DRAFT_INPUT);
-      loan.touchUpdatedAt();
-      loanContractRepository.save(loan);
-      return new OtorisasiMutationResponse(
-          "Permintaan otorisasi dicabut. Kredit kembali dapat diedit.",
-          toRequestResponse(req),
-          loan.getStatus());
-    }
-
-    return new OtorisasiMutationResponse(
-        "Permintaan otorisasi dicabut.",
-        toRequestResponse(req),
-        loan != null ? loan.getStatus() : null);
+    otorisasiEmailService.sendStatusCore(req);
+    return response;
   }
 
   /**
@@ -371,6 +380,47 @@ public class OtorisasiInboxService {
     }
     verifyPassword(actor, password);
 
+    OtorisasiMutationResponse response = applyPutusan(req, aksiRaw, keterangan, actor, false);
+    otorisasiEmailService.sendStatusCore(req);
+    return response;
+  }
+
+  /**
+   * Putusan dari Edge (password sudah diverifikasi di Edge). Race: jika bukan MENUNGGU → conflict
+   * (Core-wins ditangani pemanggil).
+   */
+  @Transactional
+  public OtorisasiMutationResponse putusanDariEdge(
+      Long requestId, String aksiRaw, String keterangan, Long assigneeUserId) {
+    OtorisasiRequest req = requireRequest(requestId);
+    if (!OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Request sudah diputus (status: " + req.getStatus() + ").");
+    }
+    if (!req.getAssigneeUserId().equals(assigneeUserId)) {
+      throw new ApiException(
+          HttpStatus.FORBIDDEN, "Hanya assignee yang ditunjuk yang boleh memutus.");
+    }
+    UserAccount actor =
+        userAccountRepository
+            .findById(assigneeUserId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "User assignee tidak ditemukan."));
+    OtorisasiMutationResponse response = applyPutusan(req, aksiRaw, keterangan, actor, true);
+    otorisasiEmailService.sendStatusEdge(req, null);
+    return response;
+  }
+
+  private OtorisasiMutationResponse applyPutusan(
+      OtorisasiRequest req,
+      String aksiRaw,
+      String keterangan,
+      UserAccount actor,
+      boolean viaEdge) {
+    if (viaEdge) {
+      req.setViaEdge(true);
+      requestRepository.save(req);
+    }
     String aksi = aksiRaw == null ? "" : aksiRaw.trim().toUpperCase();
     LoanContract loan =
         req.getLoanContractId() == null
@@ -882,7 +932,8 @@ public class OtorisasiInboxService {
         assignee != null ? assignee.getFullName() : null,
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private OtorisasiDetailResponse toDetail(OtorisasiRequest r, UserAccount me) {
@@ -955,6 +1006,7 @@ public class OtorisasiInboxService {
         r.getKeterangan(),
         r.getCreatedAt(),
         r.getDecidedAt(),
+        r.isViaEdge(),
         snaps,
         viewerIsAssignee,
         viewerIsPengaju,
@@ -1034,6 +1086,7 @@ public class OtorisasiInboxService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 }

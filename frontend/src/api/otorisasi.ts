@@ -22,6 +22,7 @@ export type OtorisasiListItem = {
   keterangan: string | null
   createdAt: string
   decidedAt: string | null
+  viaEdge?: boolean
 }
 
 /** Mode blok jurnal di detail otorisasi (mirror backend OtorisasiJurnalBlockResponse). */

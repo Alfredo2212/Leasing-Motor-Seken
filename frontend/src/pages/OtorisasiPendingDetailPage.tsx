@@ -110,6 +110,7 @@ export function OtorisasiPendingDetailPage() {
                 </Text>
               </div>
               <Tag color="processing">{detail.status}</Tag>
+              {detail.viaEdge ? <Tag color="cyan">via Edge</Tag> : null}
             </div>
 
             <Paragraph className={styles.lead}>

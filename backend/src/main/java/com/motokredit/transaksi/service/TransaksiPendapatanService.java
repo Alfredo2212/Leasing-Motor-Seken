@@ -709,7 +709,8 @@ public class TransaksiPendapatanService {
         r.getAssigneeUserId(),
         r.getKeterangan(),
         r.getCreatedAt(),
-        r.getDecidedAt());
+        r.getDecidedAt(),
+        r.isViaEdge());
   }
 
   private TransaksiIncomeResponse toResponseFresh(TransaksiIncome i) {
