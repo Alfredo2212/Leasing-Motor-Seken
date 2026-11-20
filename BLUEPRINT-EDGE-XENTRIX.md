@@ -10,6 +10,7 @@
 > **Induk:** Satu **ekosistem Xentrix**, **dua zona** (CORE offline + EDGE online). Bukan merek terpisah.  
 > **SKU / lisensi:** EDGE = **satu paket berbayar** (tidak dipecah BAP/Absensi/Collector/Otorisasi). **Tanpa trial** — hanya CORE yang punya trial.  
 > **Dokumen terkait:** `BLUEPRINT-CABANG-XENTRIX.md` (Cabang **v0.23** — §7–§8 + Laporan Collector §19.12) · `BLUEPRINT-HQ-XENTRIX.md` (Xentrix HQ = issue key internal).  
+> **Playbook coding:** `PLAYBOOK-IMPLEMENTASI-XENTRIX.md` (Section 2–8 EDGE dulu; lalu Cabang; HQ akhir).  
 > **Nama file lama:** `BLUEPRINT-HP-XENTRIX.md` (diganti → dokumen ini).  
 > **PDF:** bila ada `BLUEPRINT-HP-XENTRIX.pdf` = artefak lama; **sumber kebenaran = file `.md` ini**.
 

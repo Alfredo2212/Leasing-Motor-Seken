@@ -4,6 +4,7 @@
 > **Tanggal:** 20 November 2026  
 > **Induk:** Modul pembukuan di **Xentrix CORE**  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-CABANG-XENTRIX.md`  
+> **Playbook coding:** `PLAYBOOK-IMPLEMENTASI-XENTRIX.md` (Section 9 — boleh paralel EDGE; harden cabang di Section 13–15)  
 > **Acuan track runtime:** Pembukuan Inventaris (menu, Master COA induk, jurnal Dr/Cr, otor, laporan TERBATAS) — **bukan** copy 1:1 (lihat §8)
 
 ---
@@ -147,7 +148,7 @@ Satu hak menutup **kedua tab** + convert.
 | Dimensi filter | **Home user pembuat** dokumen (selaras Inventaris / tag jurnal = home pengaju) |
 | Filter UI | §18 Cabang (`00X` / `000` jika ada di scope) |
 
-Tambah `PERSEDIAAN` ke daftar TERBATAS di `BLUEPRINT-CABANG-XENTRIX.md` §17.3 saat spek Cabang di-sync.
+Kunci TERBATAS `PERSEDIAAN` **sudah** di `BLUEPRINT-CABANG-XENTRIX.md` §17.3 (sync v0.22.1). Coding pixel/filter → `PLAYBOOK-IMPLEMENTASI-XENTRIX.md` Section 9 + 15.14.
 
 ---
 

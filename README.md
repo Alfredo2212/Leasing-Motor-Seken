@@ -2,7 +2,8 @@
 
 Sistem leasing motor seken (kredit motor) — produk **Xentrix CORE**. Monorepo: `backend/` (Spring Boot) + `frontend/` (React + Vite).
 
-Blueprint: `BLUEPRINT-CORE-XENTRIX.md` · Edge: `BLUEPRINT-EDGE-XENTRIX.md` · Cabang: `BLUEPRINT-CABANG-XENTRIX.md` · HQ: `BLUEPRINT-HQ-XENTRIX.md`.
+Blueprint: `BLUEPRINT-CORE-XENTRIX.md` · Edge: `BLUEPRINT-EDGE-XENTRIX.md` · Cabang: `BLUEPRINT-CABANG-XENTRIX.md` · HQ: `BLUEPRINT-HQ-XENTRIX.md` · Persediaan: `BLUEPRINT-PERSEDIAAN-XENTRIX.md`.  
+Playbook coding (copy-paste per phase): `PLAYBOOK-IMPLEMENTASI-XENTRIX.md`.
 
 ## Prerequisites
 

@@ -3,7 +3,8 @@
 > **Status:** Domain **v0.23** — §13–§18 + **§19.0–§19.12** (pixel + **Laporan Collector** TERBATAS); sync Kehadiran/Absensi Edge × §7 di companion EDGE; Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
 > **Tanggal:** 20 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
-> **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md` · `BLUEPRINT-PERSEDIAAN-XENTRIX.md` (Persediaan — ML TERBATAS `PERSEDIAAN`)
+> **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md` · `BLUEPRINT-PERSEDIAAN-XENTRIX.md` (Persediaan — ML TERBATAS `PERSEDIAAN`)  
+> **Playbook coding:** `PLAYBOOK-IMPLEMENTASI-XENTRIX.md` (Section 10–16 setelah EDGE; naming `MASTER_TRANSAKSI` / `OTOR_TRANSAKSI`)
 
 ---
 

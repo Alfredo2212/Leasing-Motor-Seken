@@ -8,6 +8,7 @@
 > **Nama produk UI:** **Xentrix CORE** (tab/browser kantor). Branding perusahaan buyer tetap dari Pengaturan Sistem.  
 > **Platform:** **Web** (React responsive). Bukan native mobile app. Akses lewat browser di HP boleh; native app = nanti, di luar MVP.  
 > **Companion modul:** `BLUEPRINT-EDGE-XENTRIX.md` (Xentrix EDGE) · `BLUEPRINT-CABANG-XENTRIX.md` (seat cabang) · `BLUEPRINT-HQ-XENTRIX.md` (Xentrix HQ) · `BLUEPRINT-PERSEDIAAN-XENTRIX.md` (Persediaan — spek terkunci v0.1)  
+> **Playbook coding:** `PLAYBOOK-IMPLEMENTASI-XENTRIX.md` (urutan phase; conflict → Cabang/runtime; Flyway **V106+** only)  
 > **Nama file lama:** `BLUEPRINT-SISTEM-KREDIT.md` (diganti → dokumen ini).
 
 ---

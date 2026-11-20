@@ -5,6 +5,7 @@
 > **Apa ini:** Tool **internal PT Xentrix** untuk generate / lacak kode lisensi **dan** paket update/install (bukan aplikasi buyer)  
 > **Nama produk:** **Xentrix HQ**  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-CABANG-XENTRIX.md`  
+> **Playbook coding:** `PLAYBOOK-IMPLEMENTASI-XENTRIX.md` (Section 17 — paling akhir setelah EDGE + Cabang)  
 > **Patch proses hari ini:** `releases/patches/NOTES-FOR-CURSOR.md` · `releases/patches/README.md` · `scripts/package-prod.sh`  
 > **Runtime lisensi hari ini:** `tools/license/issue-license.py` — digantikan / dilapis oleh HQ saat coding
 
