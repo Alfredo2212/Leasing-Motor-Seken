@@ -20,8 +20,9 @@ export function PenomoranPage() {
   const kode = Form.useWatch('kodeTengahKontrak', form) ?? ''
   const prefix = Form.useWatch('prefixRekening', form) ?? ''
   const year = new Date().getFullYear()
-  const previewKontrak = `0001/${kode || '{KODE}'}/${year}`
-  const previewRekening = `${prefix || '{PREFIX}'}00001`
+  // Slot {KODE_CABANG} selalu tampil di preview (Cabang §5 no.63); contoh pusat = 001.
+  const previewKontrak = `0001/${kode || '{KODE}'}/001/${year}`
+  const previewRekening = `001${prefix}00001`
 
   const load = async () => {
     setLoading(true)
@@ -48,7 +49,7 @@ export function PenomoranPage() {
     try {
       const result = await updatePenomoran({
         kodeTengahKontrak: values.kodeTengahKontrak.trim(),
-        prefixRekening: values.prefixRekening.trim(),
+        prefixRekening: (values.prefixRekening ?? '').trim(),
       })
       setData(result.penomoran)
       form.setFieldsValue({
@@ -71,7 +72,7 @@ export function PenomoranPage() {
         { label: 'Penomoran' },
       ]}
       title="Penomoran"
-      description="Atur kode tengah nomor kontrak dan prefix rekening kredit. Sequence digenerate sistem saat Setuju (Module 3)."
+      description="Atur kode tengah nomor kontrak dan prefix rekening kredit. Kode cabang otomatis dari home pengaju saat Setuju. Sequence digenerate sistem saat Setuju."
       icon={<NumberOutlined />}
     >
       <div className={`${styles.panel} ${styles.panelNarrow}`}>
@@ -83,7 +84,7 @@ export function PenomoranPage() {
             extra={
               data?.kodeTengahLocked
                 ? 'Tidak dapat diubah karena sudah ada nomor kontrak yang terpakai.'
-                : 'Contoh pola: 0001/{KODE}/tahun'
+                : 'Contoh pola: 0001/{KODE}/{KODE_CABANG}/tahun'
             }
           >
             <Input disabled={Boolean(data?.kodeTengahLocked)} maxLength={32} />
@@ -106,16 +107,15 @@ export function PenomoranPage() {
             label="Prefix rekening kredit"
             name="prefixRekening"
             rules={[
-              { required: true, message: 'Prefix rekening wajib diisi' },
               {
-                pattern: /^[0-9]+$/,
-                message: 'Prefix rekening hanya boleh berisi digit (0–9).',
+                pattern: /^[0-9]*$/,
+                message: 'Prefix rekening hanya boleh berisi digit (0–9), atau dikosongkan.',
               },
             ]}
             extra={
               data?.prefixLocked
                 ? 'Tidak dapat diubah karena sudah ada rekening kredit yang terpakai.'
-                : 'Hanya digit 0–9. Contoh pola: {PREFIX}00001'
+                : 'Opsional — hanya digit 0–9, atau kosong. Contoh pola: {KODE_CABANG}{PREFIX}00001'
             }
           >
             <Input disabled={Boolean(data?.prefixLocked)} maxLength={32} />

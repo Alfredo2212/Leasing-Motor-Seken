@@ -18,7 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class PenomoranService {
 
   private static final short SINGLETON_ID = 1;
-  private static final Pattern PREFIX_DIGITS = Pattern.compile("^[0-9]+$");
+  /** Digit saja; kosong diizinkan (Cabang §5 no.52). */
+  private static final Pattern PREFIX_DIGITS = Pattern.compile("^[0-9]*$");
+  private static final Pattern KODE_CABANG = Pattern.compile("^[0-9]{3}$");
+  /** Slot preview Setting → Penomoran (bukan input SA). */
+  public static final String PREVIEW_KODE_CABANG = "001";
 
   private final PenomoranSettingsRepository repository;
 
@@ -30,11 +34,12 @@ public class PenomoranService {
   }
 
   /**
-   * Generate nomor kontrak {@code XXXX/{KODE}/YYYY} + kunci edit kode tengah.
-   * Sequence global per tahun kalender.
+   * Generate nomor kontrak {@code XXXX/{KODE}/{KODE_CABANG}/YYYY} + kunci edit kode tengah.
+   * Sequence {@code XXXX} global per tahun kalender (lintas cabang).
    */
   @Transactional
-  public String generateNomorKontrak() {
+  public String generateNomorKontrak(String kodeCabang) {
+    String cabang = normalizeKodeCabang(kodeCabang);
     PenomoranSettings settings = requireSettings();
     int year = Year.now().getValue();
     ensureKontrakSeq(year);
@@ -57,15 +62,16 @@ public class PenomoranService {
       settings.touchUpdatedAt();
       repository.save(settings);
     }
-    return String.format("%04d/%s/%d", value, settings.getKodeTengahKontrak(), year);
+    return String.format("%04d/%s/%s/%d", value, settings.getKodeTengahKontrak(), cabang, year);
   }
 
   /**
-   * Generate rekening kredit {@code {PREFIX}{YYYYY}} + kunci edit prefix.
-   * Sequence global seumur hidup 5 digit.
+   * Generate rekening kredit {@code {KODE_CABANG}{PREFIX}{YYYYY}} + kunci edit prefix.
+   * Sequence {@code YYYYY} global seumur hidup (lintas cabang). PREFIX boleh kosong.
    */
   @Transactional
-  public String generateNomorRekening() {
+  public String generateNomorRekening(String kodeCabang) {
+    String cabang = normalizeKodeCabang(kodeCabang);
     PenomoranSettings settings = requireSettings();
     Number next =
         (Number)
@@ -84,7 +90,8 @@ public class PenomoranService {
       settings.touchUpdatedAt();
       repository.save(settings);
     }
-    return settings.getPrefixRekening() + String.format("%05d", value);
+    String prefix = settings.getPrefixRekening() == null ? "" : settings.getPrefixRekening();
+    return cabang + prefix + String.format("%05d", value);
   }
 
   private void ensureKontrakSeq(int year) {
@@ -106,13 +113,16 @@ public class PenomoranService {
   public PenomoranResponse update(UpdatePenomoranRequest request) {
     PenomoranSettings settings = requireSettings();
 
-    String kode = request.kodeTengahKontrak().trim();
-    String prefix = request.prefixRekening().trim();
+    String kode = request.kodeTengahKontrak() == null ? "" : request.kodeTengahKontrak().trim();
+    String prefix = request.prefixRekening() == null ? "" : request.prefixRekening().trim();
 
+    if (kode.isEmpty()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kode tengah kontrak wajib diisi");
+    }
     if (!PREFIX_DIGITS.matcher(prefix).matches()) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
-          "Prefix rekening hanya boleh berisi digit (0–9).");
+          "Prefix rekening hanya boleh berisi digit (0–9), atau dikosongkan.");
     }
 
     boolean kodeChanged = !Objects.equals(settings.getKodeTengahKontrak(), kode);
@@ -136,16 +146,39 @@ public class PenomoranService {
     return toResponse(repository.save(settings));
   }
 
+  public static String normalizeKodeCabang(String kodeCabang) {
+    if (kodeCabang == null || !KODE_CABANG.matcher(kodeCabang.trim()).matches()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Kode cabang kontrak tidak valid. Harus 3 digit (contoh 001).");
+    }
+    return kodeCabang.trim();
+  }
+
+  /** Format preview Setting (slot {KODE_CABANG} = 001). */
+  public static String previewKontrak(String kodeTengah, int year) {
+    String kode = kodeTengah == null || kodeTengah.isBlank() ? "{KODE}" : kodeTengah;
+    return "0001/" + kode + "/" + PREVIEW_KODE_CABANG + "/" + year;
+  }
+
+  /** Format preview rekening (slot {KODE_CABANG} = 001; PREFIX boleh kosong). */
+  public static String previewRekening(String prefix) {
+    String p = prefix == null ? "" : prefix;
+    return PREVIEW_KODE_CABANG + p + "00001";
+  }
+
   private PenomoranSettings requireSettings() {
-    return repository.findById(SINGLETON_ID)
-        .orElseThrow(() -> new ApiException(
-            HttpStatus.INTERNAL_SERVER_ERROR,
-            "Pengaturan penomoran belum di-seed."));
+    return repository
+        .findById(SINGLETON_ID)
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Pengaturan penomoran belum di-seed."));
   }
 
   private PenomoranResponse toResponse(PenomoranSettings s) {
     String kode = s.getKodeTengahKontrak();
-    String prefix = s.getPrefixRekening();
+    String prefix = s.getPrefixRekening() == null ? "" : s.getPrefixRekening();
     int year = Year.now().getValue();
     return new PenomoranResponse(
         kode,
@@ -154,7 +187,7 @@ public class PenomoranService {
         s.isRekeningPernahTerbit(),
         s.isKontrakPernahTerbit(),
         s.isRekeningPernahTerbit(),
-        "0001/" + kode + "/" + year,
-        prefix + "00001");
+        previewKontrak(kode, year),
+        previewRekening(prefix));
   }
 }

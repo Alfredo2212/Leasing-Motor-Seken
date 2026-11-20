@@ -67,10 +67,10 @@ public class LoanContract {
   @Column(name = "last_otor_keterangan", length = 1000)
   private String lastOtorKeterangan;
 
-  @Column(name = "nomor_kontrak", unique = true, length = 32)
+  @Column(name = "nomor_kontrak", unique = true, length = 64)
   private String nomorKontrak;
 
-  @Column(name = "nomor_rekening_kredit", unique = true, length = 32)
+  @Column(name = "nomor_rekening_kredit", unique = true, length = 64)
   private String nomorRekeningKredit;
 
   /** KOL kontrak — di-set 1 saat Setuju; update di EOD (Module 4B). */

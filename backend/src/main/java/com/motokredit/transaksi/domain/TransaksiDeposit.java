@@ -31,7 +31,7 @@ public class TransaksiDeposit {
   @Column(name = "user_transaksi_id", nullable = false)
   private Long userTransaksiId;
 
-  @Column(name = "nomor_rekening_kredit", nullable = false, length = 32)
+  @Column(name = "nomor_rekening_kredit", nullable = false, length = 64)
   private String nomorRekeningKredit;
 
   @Column(nullable = false, precision = 18, scale = 2)

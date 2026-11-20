@@ -8,7 +8,7 @@ export const PENOMORAN_GUIDE: HelpGuide = {
   route: '/setting/penomoran',
   menuCode: 'SETTING_PENOMORAN',
   summary:
-    'Atur kode tengah nomor kontrak dan prefix rekening kredit sebelum nomor dipakai.',
+    'Atur kode tengah nomor kontrak dan prefix rekening kredit sebelum nomor dipakai. Kode cabang otomatis.',
   sections: [
     {
       id: 'ringkasan',
@@ -20,7 +20,7 @@ export const PENOMORAN_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Deskripsi halaman: atur kode tengah nomor kontrak dan prefix rekening kredit. Sequence digenerate sistem saat Setuju (aktivasi/dropping).',
+          text: 'Deskripsi halaman: atur kode tengah nomor kontrak dan prefix rekening kredit. Kode cabang bukan diatur di sini — terbit otomatis dari home pengaju saat Setuju Dropping. Sequence digenerate sistem saat Setuju.',
         },
       ],
     },
@@ -34,11 +34,11 @@ export const PENOMORAN_GUIDE: HelpGuide = {
           rows: [
             [
               'Kode tengah nomor kontrak',
-              'Wajib diisi, maksimal 32 karakter. Contoh pola nomor: 0001/{KODE}/tahun.',
+              'Wajib diisi, maksimal 32 karakter. Pola nomor: 0001/{KODE}/{KODE_CABANG}/tahun.',
             ],
             [
               'Preview nomor kontrak',
-              'Tampilan contoh 0001/{kode}/{tahun berjalan}. Mengikuti isian form secara langsung; hanya preview, tidak menyimpan nomor.',
+              'Contoh 0001/{kode}/001/{tahun berjalan}. Slot {KODE_CABANG} selalu tampil (contoh pusat 001). Hanya preview.',
             ],
           ],
         },
@@ -61,11 +61,11 @@ export const PENOMORAN_GUIDE: HelpGuide = {
           rows: [
             [
               'Prefix rekening kredit',
-              'Wajib diisi, maksimal 32 karakter, hanya digit 0–9. Contoh pola: {PREFIX}00001.',
+              'Opsional, maksimal 32 karakter, hanya digit 0–9 atau kosong. Pola: {KODE_CABANG}{PREFIX}{YYYYY}.',
             ],
             [
               'Preview rekening kredit',
-              'Tampilan contoh {prefix}00001. Mengikuti isian form secara langsung; hanya preview.',
+              'Contoh 001{prefix}00001. Slot {KODE_CABANG} selalu tampil. Hanya preview.',
             ],
           ],
         },
@@ -85,7 +85,7 @@ export const PENOMORAN_GUIDE: HelpGuide = {
         {
           type: 'ol',
           items: [
-            'Isi kode tengah dan/atau prefix (jika belum terkunci).',
+            'Isi kode tengah dan/atau prefix (jika belum terkunci). Prefix boleh dikosongkan.',
             'Tekan Simpan — nilai tersimpan untuk nomor berikutnya yang digenerate sistem.',
             'Tombol Muat ulang mengambil kembali pengaturan dari server.',
           ],

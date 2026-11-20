@@ -117,6 +117,39 @@ else
   ko "Prefix huruf (HTTP $bad_code). Body: $(cat /tmp/mk141_bad.json 2>/dev/null || true)"
 fi
 
+# --- 4b) Preview slot {KODE_CABANG} + PREFIX kosong diizinkan (PHASE 11.1) ---
+echo "[4b] GET preview memuat /001/ + PUT prefix kosong"
+prev_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+  -o /tmp/mk141_prev.json -w "%{http_code}" \
+  "$API_BASE/api/penomoran" || true)"
+YEAR_NOW="$(date +%Y)"
+if [[ "$prev_code" == "200" ]] \
+  && grep -q "\"previewKontrak\":\"0001/KRD/001/${YEAR_NOW}\"" /tmp/mk141_prev.json \
+  && grep -q '"previewRekening":"0010100001"' /tmp/mk141_prev.json; then
+  ok "Preview kontrak/rekening memuat slot 001"
+else
+  ko "Preview (HTTP $prev_code). Body: $(cat /tmp/mk141_prev.json 2>/dev/null || true)"
+fi
+
+empty_code="$(curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+  -o /tmp/mk141_empty.json -w "%{http_code}" \
+  -H "Content-Type: application/json" \
+  -X PUT "$API_BASE/api/penomoran" \
+  -d '{"kodeTengahKontrak":"KRD","prefixRekening":""}' || true)"
+if [[ "$empty_code" == "200" ]] \
+  && grep -q '"prefixRekening":""' /tmp/mk141_empty.json \
+  && grep -q '"previewRekening":"00100001"' /tmp/mk141_empty.json; then
+  ok "PUT prefix kosong diizinkan"
+else
+  ko "PUT prefix kosong (HTTP $empty_code). Body: $(cat /tmp/mk141_empty.json 2>/dev/null || true)"
+fi
+# Kembalikan seed prefix
+curl -sS -c "$COOKIE_JAR" -b "$COOKIE_JAR" \
+  -o /dev/null -w "%{http_code}" \
+  -H "Content-Type: application/json" \
+  -X PUT "$API_BASE/api/penomoran" \
+  -d '{"kodeTengahKontrak":"KRD","prefixRekening":"01"}' >/dev/null || true
+
 # --- 5) User tanpa menu → 403 ---
 echo "[5] User tanpa SETTING_PENOMORAN → 403"
 # Buat user minimal via SA (password >= 6)

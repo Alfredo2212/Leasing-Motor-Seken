@@ -91,11 +91,18 @@ else
   ko "Setuju (HTTP $setuju status=$STATUS nomor=$NOMOR) body=$(head -c 200 /tmp/mk33_setuju.json)"
 fi
 
-# Format nomor XXXX/KRD/YYYY
-if [[ "$NOMOR" =~ ^[0-9]{4}/[A-Za-z0-9]+/[0-9]{4}$ ]]; then
-  ok "Format nomor kontrak OK"
+# Format nomor XXXX/KRD/{KODE_CABANG}/YYYY (PHASE 11.1)
+if [[ "$NOMOR" =~ ^[0-9]{4}/[A-Za-z0-9]+/[0-9]{3}/[0-9]{4}$ ]]; then
+  ok "Format nomor kontrak OK ($NOMOR)"
 else
   ko "Format nomor kontrak salah: $NOMOR"
+fi
+
+# Format rekening {KODE_CABANG}{PREFIX}{YYYYY} — pusat 001 + seed prefix 01
+if [[ "$NOREK" =~ ^001[0-9]*[0-9]{5}$ ]]; then
+  ok "Format nomor rekening OK ($NOREK)"
+else
+  ko "Format nomor rekening salah: $NOREK"
 fi
 
 echo "[4] Detail kredit — KOL=1 + KOL CIF=1 + saldo PPKA"

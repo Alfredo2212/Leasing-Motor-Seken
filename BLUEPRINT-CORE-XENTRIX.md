@@ -50,9 +50,9 @@
 | 19 | Form nasabah | Wizard gaya origination **Step 1–4** (lihat §12). Potongan field MVP vs ditunda sudah disepakati |
 | 20 | Form kredit | **Input kontrak kendaraan** pasca-putusan (bukan aplikasi bank umum). Bunga **selalu flat**, tidak bisa diganti. Fasilitas kredit umum (Multiguna/Modal Kerja/Investasi) **tidak dipakai** |
 | 21 | Master wilayah | **Menyusul**. MVP: alamat bertingkat sebagai input (teks / dropdown sederhana), belum master BPS penuh |
-| 22 | Nomor kontrak | **Multi-cabang (terkunci di Cabang v0.2):** pola **`XXXX/{KODE}/{KODE_CABANG}/YYYY`** (contoh pusat `0001/KRD/001/2026`). `{KODE_CABANG}` = 3 digit otomatis dari master cabang (`001` pusat). **MVP kode hari ini** masih `XXXX/{KODE}/YYYY` sampai fitur cabang di-coding; migrasi/backfill → `BLUEPRINT-CABANG-XENTRIX.md`. `{KODE}` = kode tengah dari **SA → Pengaturan Penomoran** (seed `KRD`); `YYYY` = tahun kalender server saat Setuju. Digenerate **hanya** saat **Setuju**. Kredit **`DITOLAK`** tidak mendapat nomor kontrak. **Kunci edit `{KODE}`:** setelah ≥1 nomor kontrak ter-generate |
-| 22a | Rekening kredit | **Multi-cabang (terkunci di Cabang v0.2):** pola **`{KODE_CABANG}{PREFIX}{YYYYY}`** (contoh `0010100001`). `{KODE_CABANG}` otomatis; `{PREFIX}` dari Penomoran (**boleh kosong**, **sama semua cabang**); `{YYYYY}` = sequence 5 digit. **MVP kode hari ini** masih `{PREFIX}{YYYYY}` sampai cabang di-coding. Digenerate bersamaan nomor kontrak saat **Setuju**. **1 kredit : 1 rekening kredit**. Kredit `DITOLAK` **tidak** mendapat rekening. **Kunci edit `{PREFIX}`:** setelah ≥1 rekening ter-generate. Detail → `BLUEPRINT-CABANG-XENTRIX.md` §5 |
-| 22b | Pengaturan Penomoran (SA) | Menu **Setting → Penomoran** (`SETTING_PENOMORAN`). SA mengatur: (1) **kode tengah** nomor kontrak; (2) **prefix** rekening kredit (**boleh kosong**). **Kode cabang bukan di sini** — terbit otomatis saat redeem `BRANCH-…` → slot **Master Operasional → Cabang** (Cabang v0.4). Sequence `XXXX` / `YYYYY` sistem. Preview ke depan menampilkan slot `{KODE_CABANG}`. Field terkunci menampilkan alasan (sudah ada nomor terpakai) |
+| 22 | Nomor kontrak | **Multi-cabang (Cabang §5; runtime PHASE 11):** pola **`XXXX/{KODE}/{KODE_CABANG}/YYYY`** (contoh pusat `0001/KRD/001/2026`). `{KODE_CABANG}` = home pengaju Dropping saat Setuju (`001` pusat). `{KODE}` = kode tengah dari **SA → Pengaturan Penomoran** (seed `KRD`); `YYYY` = tahun kalender server saat Setuju. Digenerate **hanya** saat **Setuju**. Kredit **`DITOLAK`** tidak mendapat nomor kontrak. **Kunci edit `{KODE}`:** setelah ≥1 nomor kontrak ter-generate. Histori lama di-backfill sisip `001` (PHASE 11.2). Detail → `BLUEPRINT-CABANG-XENTRIX.md` §5 |
+| 22a | Rekening kredit | **Multi-cabang (Cabang §5; runtime PHASE 11):** pola **`{KODE_CABANG}{PREFIX}{YYYYY}`** (contoh `0010100001`). `{KODE_CABANG}` = home pengaju; `{PREFIX}` dari Penomoran (**boleh kosong**, **sama semua cabang**); `{YYYYY}` = sequence 5 digit **global**. Digenerate bersamaan nomor kontrak saat **Setuju**. **1 kredit : 1 rekening kredit**. Kredit `DITOLAK` **tidak** mendapat rekening. **Kunci edit `{PREFIX}`:** setelah ≥1 rekening ter-generate. Histori lama prepend `001` (PHASE 11.2). Detail → `BLUEPRINT-CABANG-XENTRIX.md` §5 |
+| 22b | Pengaturan Penomoran (SA) | Menu **Setting → Penomoran** (`SETTING_PENOMORAN`). SA mengatur: (1) **kode tengah** nomor kontrak; (2) **prefix** rekening kredit (**boleh kosong**). **Kode cabang bukan di sini** — dari home pengaju / Master Cabang. Sequence `XXXX` / `YYYYY` sistem (global lintas cabang). Preview menampilkan slot `{KODE_CABANG}` (contoh `001`). Field terkunci menampilkan alasan (sudah ada nomor terpakai) |
 | 23 | Alamat nasabah | Tetap **2 step** (Step 1 ringkas + Step 2 lengkap); field hierarki kota/kabupaten/kecamatan/kelurahan sesuai §12.1 |
 | 24 | Checklist pra-dropping | Sesuai usulan §12.2 D (3 checkbox operasional). Dipakai sebagai gate UX **Ajukan Dropping** bila diaktifkan; **simpan draft** selalu longgar. **Validasi field keras = menyusul** setelah UI selesai (§0 no.35) |
 | 25 | Urutan kerja input | **Wajib di awal:** **Nasabah** → **Kredit** (saat input kredit: **pilih nasabah mana**). Lalu **Dropping/otorisasi**. **Agunan boleh nanti** (sebelum atau sesudah drop), tapi saat input: **pilih kredit mana**. Overview kredit menampilkan nasabah + daftar agunan |
@@ -260,12 +260,12 @@ Layar **Setting → Penomoran** (`SETTING_PENOMORAN`) — hanya SA / user ber-me
 
 | Parameter | Format hasil | Bisa diubah SA? | Kunci |
 |-----------|--------------|-----------------|-------|
-| Kode tengah nomor kontrak | `XXXX/{KODE}/YYYY` | **Ya** — hanya `{KODE}` | Terkunci setelah ≥1 nomor kontrak pernah digenerate |
-| Prefix rekening kredit | `{PREFIX}{YYYYY}` | **Ya** — hanya `{PREFIX}` (**digit `0–9` saja**; leading zero boleh; tanpa batas panjang) | Terkunci setelah ≥1 rekening kredit pernah digenerate |
-| Sequence `XXXX` | 4 digit per tahun | **Tidak** (sistem) | — |
-| Sequence `YYYYY` | 5 digit global | **Tidak** (sistem) | — |
+| Kode tengah nomor kontrak | `XXXX/{KODE}/{KODE_CABANG}/YYYY` | **Ya** — hanya `{KODE}` | Terkunci setelah ≥1 nomor kontrak pernah digenerate |
+| Prefix rekening kredit | `{KODE_CABANG}{PREFIX}{YYYYY}` | **Ya** — hanya `{PREFIX}` (**digit `0–9` atau kosong**; leading zero boleh) | Terkunci setelah ≥1 rekening kredit pernah digenerate |
+| Sequence `XXXX` | 4 digit per tahun (global lintas cabang) | **Tidak** (sistem) | — |
+| Sequence `YYYYY` | 5 digit global (lintas cabang) | **Tidak** (sistem) | — |
 
-Seed default (dev): kode tengah = `KRD` (tetap bebas teks); prefix rekening = `01` (boleh diganti SA sebelum nomor pertama terpakai — tetap **hanya digit**).
+Seed default (dev): kode tengah = `KRD` (tetap bebas teks); prefix rekening = `01` (boleh diganti SA sebelum nomor pertama terpakai — digit atau kosong). Preview menampilkan slot `{KODE_CABANG}` (contoh `001`).
 UI: field terkunci = read-only + pesan Bahasa Indonesia, mis. “Tidak dapat diubah karena sudah ada nomor yang terpakai.” Input prefix non-digit → ditolak + pesan validasi Bahasa Indonesia.
 
 ### 5.2 User & akses berbasis menu (bukan RBAC) + hak otorisasi + limit

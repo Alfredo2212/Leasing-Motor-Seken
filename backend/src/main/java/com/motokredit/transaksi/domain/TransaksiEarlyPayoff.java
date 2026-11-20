@@ -27,7 +27,7 @@ public class TransaksiEarlyPayoff {
   @Column(name = "loan_contract_id", nullable = false)
   private Long loanContractId;
 
-  @Column(name = "nomor_rekening_kredit", nullable = false, length = 32)
+  @Column(name = "nomor_rekening_kredit", nullable = false, length = 64)
   private String nomorRekeningKredit;
 
   @Column(name = "user_pengaju_id", nullable = false)

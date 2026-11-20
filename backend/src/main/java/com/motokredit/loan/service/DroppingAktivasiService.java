@@ -4,6 +4,9 @@ import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.AmortisasiBiayaService;
 import com.motokredit.eod.service.SystemDateService;
@@ -80,6 +83,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
   private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiRequestRepository otorisasiRequestRepository;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final UserAccountRepository userAccountRepository;
+  private final MasterCabangService masterCabangService;
 
   public DroppingAktivasiService(
       LoanContractRepository loanContractRepository,
@@ -101,7 +106,9 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
       ProductRepository productRepository,
       MasterTransaksiService masterTransaksiService,
       OtorisasiRequestRepository otorisasiRequestRepository,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      UserAccountRepository userAccountRepository,
+      MasterCabangService masterCabangService) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -122,6 +129,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     this.masterTransaksiService = masterTransaksiService;
     this.otorisasiRequestRepository = otorisasiRequestRepository;
     this.authorizedByResolver = authorizedByResolver;
+    this.userAccountRepository = userAccountRepository;
+    this.masterCabangService = masterCabangService;
   }
 
   /**
@@ -246,9 +255,11 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     // Wajib sebelum generate nomor — toast harus jelas jika kosong (jangan catch-and-continue).
     Long titipanCoaId = masterTransaksiService.requireTitipanNasabahCoaId();
 
-    // 3.3.1 — nomor + rekening + jadwal + ACTIVE
-    String nomorKontrak = penomoranService.generateNomorKontrak();
-    String nomorRekening = penomoranService.generateNomorRekening();
+    // 3.3.1 / PHASE 11.1 — nomor + rekening (+ {KODE_CABANG} home pengaju) + jadwal + ACTIVE
+    // Persist loan_contracts.kode_cabang = PHASE 13.8 (playbook 2A).
+    String kodeCabangKontrak = resolveCabangKontrak(otorisasiRequestId);
+    String nomorKontrak = penomoranService.generateNomorKontrak(kodeCabangKontrak);
+    String nomorRekening = penomoranService.generateNomorRekening(kodeCabangKontrak);
     loan.setNomorKontrak(nomorKontrak);
     loan.setNomorRekeningKredit(nomorRekening);
 
@@ -597,6 +608,28 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         .findById(otorisasiRequestId)
         .map(OtorisasiRequest::getUserPengajuId)
         .orElse(null);
+  }
+
+  /**
+   * Cabang kontrak = home pengaju Dropping (Cabang §5 / §13.8). Dipakai penomoran; kolom DB menyusul
+   * PHASE 13.8.
+   */
+  private String resolveCabangKontrak(Long otorisasiRequestId) {
+    Long pengajuId = resolveDroppingCreatedByUserId(otorisasiRequestId);
+    if (pengajuId == null) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Pengaju dropping tidak ditemukan. Tidak dapat menentukan cabang kontrak untuk penomoran.");
+    }
+    UserAccount pengaju =
+        userAccountRepository
+            .findById(pengajuId)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Pengaju dropping tidak ditemukan. Tidak dapat menentukan cabang kontrak untuk penomoran."));
+    return masterCabangService.requireAktifBerNama(pengaju.getHomeBranch()).getKodeCabang();
   }
 
   private AutoDebetSettings requireAutoDebet() {
