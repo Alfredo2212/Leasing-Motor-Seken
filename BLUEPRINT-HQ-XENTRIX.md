@@ -1,11 +1,12 @@
 # Blueprint — Xentrix HQ
 
-> **Status:** Domain **v0.2** — lisensi issue + master perusahaan + anti-double BRANCH seat (UI dropdown); coding **paling akhir** (setelah EDGE + Cabang)  
+> **Status:** Domain **v0.3** — lisensi issue (v0.2) + **package zip** (delta / full); coding **paling akhir** (setelah EDGE + Cabang)  
 > **Tanggal:** 20 November 2026  
-> **Apa ini:** Tool **internal PT Xentrix** untuk generate / lacak kode lisensi (bukan aplikasi buyer)  
+> **Apa ini:** Tool **internal PT Xentrix** untuk generate / lacak kode lisensi **dan** paket update/install (bukan aplikasi buyer)  
 > **Nama produk:** **Xentrix HQ**  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-CABANG-XENTRIX.md`  
-> **Runtime hari ini:** `tools/license/issue-license.py` (CLI unlock CORE-style saja) — digantikan / dilapis oleh HQ saat coding
+> **Patch proses hari ini:** `releases/patches/NOTES-FOR-CURSOR.md` · `releases/patches/README.md` · `scripts/package-prod.sh`  
+> **Runtime lisensi hari ini:** `tools/license/issue-license.py` — digantikan / dilapis oleh HQ saat coding
 
 ---
 
@@ -16,13 +17,14 @@
 | 1 | Audiens | **Internal only** (laptop/jaringan vendor). Bukan di-host publik untuk customer |
 | 2 | Bentuk produk | **Web app kecil** di **monorepo** (bukan CLI-only; CLI lama boleh tetap untuk lab) |
 | 3 | Auth | Login **sederhana**, akun **terpisah total** dari user CORE buyer |
-| 4 | Audit | Wajib **audit / riwayat issue**: siapa, kapan, jenis, perusahaan, MID, seat (BRANCH), token meta |
-| 5 | Jenis yang di-issue | **CORE** · **EDGE** · **BRANCH** (prefix tampilan / claim `kind`) |
-| 6 | Hubungan ke buyer | Buyer paste kode di **Xentrix CORE** (`Pengaturan → Lisensi`). HQ **tidak** push ke PC customer (MVP) |
-| 7 | Blacklist / revoke | **Tidak** di MVP — fungsi = **generate** + **pencatatan** |
-| 8 | Master pelanggan | **Seadanya**: nama perusahaan + kontak/notes minimal |
-| 9 | Urutan kerja | MD dilengkapi sekarang; **coding HQ setelah** coding+uji EDGE dan Cabang |
-| 10 | Private key | Hanya di mesin HQ vendor — **tidak** ikut paket buyer |
+| 4 | Audit | Wajib **audit / riwayat**: lisensi **dan** request package zip |
+| 5 | Jenis lisensi | **CORE** · **EDGE** · **BRANCH** (prefix tampilan / claim `kind`) |
+| 6 | Hubungan ke buyer | Buyer paste lisensi di CORE; terima zip manual. HQ **tidak** push ke PC customer (MVP) |
+| 7 | Blacklist / revoke | **Tidak** di MVP — generate + pencatatan |
+| 8 | Master pelanggan | **Seadanya**: nama + kontak/notes; **wajib** pilih perusahaan saat issue lisensi **dan** request package |
+| 9 | Package zip | **Dua jenis** hari-1: **Delta** (pilih versi patch) · **Full** (pilih versi Y). Init perusahaan baru = **Full** + instruksi/`Xentrix-init.bat` — **bukan** jenis ketiga |
+| 10 | Urutan kerja | Coding HQ **setelah** coding+uji EDGE dan Cabang |
+| 11 | Private key | Hanya di mesin HQ vendor — **tidak** ikut paket buyer |
 
 ---
 
@@ -30,7 +32,8 @@
 
 | Topik | Keputusan |
 | --- | --- |
-| Wajib pilih saat generate | **Ya** — operator selalu pilih / buat perusahaan dulu agar tahu siapa yang minta |
+| Wajib pilih saat generate lisensi | **Ya** |
+| Wajib pilih saat request package | **Ya** |
 | Field minimal | Nama perusahaan; kontak / notes (opsional, seadanya) |
 | MID | Tempel **kode permintaan** dari CORE (terikat PC); satu perusahaan boleh punya **satu atau lebih** MID di riwayat issue (catat per baris) |
 | Hapus perusahaan | Soft / later — MVP cukup aktif + riwayat |
@@ -106,7 +109,7 @@ Setelah Generate 003:
 | Regenerate seat hijau | **Boleh** pilih `002` hijau lagi → issue token baru; **tambah baris riwayat** (bukan timpa baris lama) |
 | Override loncat seat | **Tidak** — tidak bisa generate `004` sebelum `003` pernah di-generate di HQ |
 
-Alur layar generate (hari-1):
+Alur layar generate lisensi (hari-1):
 
 1. Login HQ  
 2. Pilih / buat **perusahaan**  
@@ -117,7 +120,7 @@ Alur layar generate (hari-1):
 
 ---
 
-## 4. Riwayat & export (MVP)
+## 4. Riwayat & export lisensi (MVP)
 
 | Topik | Keputusan |
 | --- | --- |
@@ -135,38 +138,103 @@ Alur layar generate (hari-1):
 | `hq_users` | Login internal |
 | `hq_companies` | Nama, kontak/notes |
 | `hq_license_issues` | company_id, kind, mid, seat (nullable), nonce (atau hash), nbf, exp, issued_at, issued_by, notes |
-| Audit | Boleh = baris issue + field issuer; atau tabel audit terpisah later |
+| `hq_package_requests` | company_id, kind (`DELTA` \| `FULL`), version_label (versi patch atau versi full Y), issued_at, issued_by, notes, path/nama artefak zip (opsional) |
+| `hq_package_archives` | (arah) katalog arsip tersedia: jenis, version_label, `from` tertanam (delta), lokasi file di mesin HQ |
+| Audit | Boleh = baris issue/request + issuer; atau tabel audit terpisah later |
 
-Unique keras di DB: **bukan** “satu CORE per MID”. Unik praktis: `nonce` unik. Indeks untuk query: (company, kind, mid, seat).
+Unique praktis lisensi: `nonce` unik. Indeks: (company, kind, mid, seat). Package: indeks (company, kind, version_label, issued_at).
 
 ---
 
-## 6. Dampak ke CORE / Cabang (saat coding bersama)
+## 6. Package zip — terkunci v0.3
+
+Referensi proses manual: `releases/patches/NOTES-FOR-CURSOR.md`, `releases/patches/README.md`, `scripts/package-prod.sh`.  
+**Generator live git-diff di tiap request HQ = tidak.** Diff/docs dibuat **sekali saat bump versi**; HQ hanya **memilih arsip → zip/unduh + catat DB**.
+
+### 6.1 Dua jenis saja (hari-1)
+
+| Jenis | UI operator | Artefak | Buyer |
+| --- | --- | --- | --- |
+| **Delta** | Perusahaan + **pilih satu versi patch** (mis. `1.0.5`) — **tanpa** picker `from`/`to` | Zip update satu tangga dari arsip | `Xentrix-update.bat` |
+| **Full** | Perusahaan + **pilih versi Y** | Zip full @ Y dari arsip/build | Pasang baru / repair / **loncat** → `Xentrix-init.bat` (dan aturan jangan timpa `.env` bila overlay) |
+
+**Bukan jenis ketiga:** “Init perusahaan baru” = pakai **Full** + instruksi init. Jangan tombol/SKU terpisah di MVP.
+
+### 6.2 Delta — detail
+
+| Topik | Keputusan |
+| --- | --- |
+| Pilihan UI | Hanya **versi patch yang sudah ada di arsip** (label = `to`, contoh `1.0.5`) |
+| `from` | **Tidak** dipilih operator — sudah di `manifest.json` arsip saat bump (contoh `from: ["1.0.4"]`, `to: "1.0.5"`) |
+| Contoh | Buyer di `1.0.4` → HQ keluarkan delta **`1.0.5`** → buyer update sekali → jadi `1.0.5` |
+| Naik lagi | Request delta **`1.0.6`** terpisah (satu request = satu zip) |
+| Loncat (`1.0.4` → ingin `1.0.6` tanpa unduh dua kali) | **Jangan** rantai zip otomatis di HQ — sarankan / pakai **Full @ 1.0.6** |
+| Isi zip | Selaras README patch: `manifest.json` + `payload/` (tanpa `.env` / `installers/`) + bat + `Update-Server.ps1` |
+
+### 6.3 Full — detail
+
+| Topik | Keputusan |
+| --- | --- |
+| Kapan | Perusahaan baru; instalasi rusak; **loncat versi**; atau operator sengaja kirim full |
+| Pilihan UI | Perusahaan + versi **Y** yang ada full-arsip / bisa di-package |
+| Init vs repair | **Satu** jenis zip Full; beda = instruksi / bat di sisi buyer (`Xentrix-init.bat` vs prosedur overlay). Apply **tidak** menimpa `.env` / data |
+| Sumber | Arah: hasil `package-prod` / snapshot full per versi Y disimpan di arsip HQ (sama prinsip: buat saat rilis, bukan diff tiap request) |
+
+### 6.4 Saat bump versi (di luar request buyer)
+
+Wajib (selaras NOTES / rule Cursor):
+
+1. Naikkan `VERSION` + `app.version`  
+2. **Sekali** buat patch berurutan prev→new (git diff tag/versi → `payload/` + docs/manifest)  
+3. Simpan arsip **permanen** (jangan hapus patch lama)  
+4. (Disarankan) simpan juga **full snapshot @ new** untuk tombol Full  
+5. Katalog arsip HQ mengenali versi baru (delta + full)
+
+### 6.5 UI request package (hari-1)
+
+1. Login HQ  
+2. Pilih **perusahaan** (wajib)  
+3. Pilih jenis: **Delta** \| **Full**  
+4. Delta → dropdown **versi patch** · Full → dropdown **versi Y**  
+5. Generate / unduh zip  
+6. Catat `hq_package_requests` (perusahaan, jenis, versi, siapa, kapan)
+
+### 6.6 Riwayat package
+
+| Topik | Keputusan |
+| --- | --- |
+| DB | Wajib — jelas arsip/request mana saja per perusahaan |
+| Filter | Perusahaan, jenis (DELTA/FULL), versi, tanggal, issuer |
+| Export | Boleh ikut pola export sederhana (later OK jika lisensi dulu) |
+
+---
+
+## 7. Dampak ke CORE / Cabang / releases (saat coding)
 
 | Area | Efek |
 | --- | --- |
 | Verifier token | Baca `kind`; jalur CORE / EDGE / BRANCH terpisah |
-| Tab Lisensi | Sudah CORE \| EDGE \| BRANCH — redeem BRANCH cek `seat` = next slot |
-| Cabang §0 | Tetap: redeem sukses → +1 slot kode auto; HQ `seat` harus selaras nomor yang akan terbit |
-| `tools/license` | Diganti atau dipanggil dari service HQ; private key hanya HQ |
+| Tab Lisensi | Redeem BRANCH cek `seat` = next slot |
+| Cabang §0 | Redeem sukses → +1 slot; HQ `seat` selaras nomor terbit |
+| `tools/license` | Dilapis service HQ; private key hanya HQ |
+| `releases/patches` | Tetap sumber kebenaran struktur patch; HQ membaca arsip, bukan mengganti kontrak buyer update.bat |
 
 ---
 
-## 7. Open / later (non-blocker domain v0.2)
+## 8. Open / later (non-blocker v0.3)
 
-- Stack exact (Spring Boot + React di folder `hq/` vs app tipis lain) — default arah **selaras monorepo** saat coding  
-- Apakah satu perusahaan = satu MID “aktif” di UI ringkas (multi-MID = banyak baris riwayat) — detail UX tipis  
-- Format string token ber-prefix exact + migrasi dari token v2 tanpa `kind`  
-- **Package zip** (antrian spek aktif): (1) delta version X→Y · (2) full ke version Y · (3) init paket perusahaan baru — lihat `releases/patches/NOTES-FOR-CURSOR.md` (proses manual hari ini; generator HQ belum ada)  
-- Hosting HQ (LAN vendor only)
+- Stack exact (folder `hq/` Spring+React vs tipis) — default **selaras monorepo**  
+- Format string token ber-prefix exact + migrasi token v2 tanpa `kind`  
+- Nama file zip exact (`Xentrix-update-1.0.5.zip` dll.) — ikut README kecuali diubah saat coding  
+- Hosting HQ (LAN vendor only)  
+- Otomasi penuh “bump → tulis arsip” dari satu tombol HQ (boleh tetap checklist Cursor + skrip dulu)
 
 ---
 
-## 8. Urutan kerja
+## 9. Urutan kerja
 
-1. MD HQ **v0.2** (dokumen ini) — lisensi  
-2. (Opsional) MD fitur **package zip** di HQ / companion  
-3. Coding EDGE → Cabang → **HQ**  
+1. MD HQ **v0.2** lisensi + **v0.3** package (dokumen ini)  
+2. Coding EDGE → Cabang → **HQ** (lisensi + package dari arsip)
 
 ---
 
@@ -175,4 +243,5 @@ Unique keras di DB: **bukan** “satu CORE per MID”. Unik praktis: `nonce` uni
 | Ver | Tanggal | Ringkas |
 | --- | --- | --- |
 | 0.1 | 2026-11-17 | Stub: nama Xentrix HQ; issue CORE/EDGE/BRANCH; audit + DB tracking internal |
-| 0.2 | 2026-11-20 | Web app monorepo; master perusahaan seadanya; tanpa blacklist; CORE/EDGE generate longgar; BRANCH `seat` ketat + dropdown merah/hijau + seat berikutnya otomatis; token 1 jam + regenerate = baris baru; export MVP; claim `kind`/`seat` |
+| 0.2 | 2026-11-20 | Web app monorepo; master perusahaan seadanya; tanpa blacklist; CORE/EDGE generate longgar; BRANCH `seat` ketat + dropdown merah/hijau; token 1 jam + regenerate = baris baru; export MVP; claim `kind`/`seat` |
+| 0.3 | 2026-11-20 | **Package zip:** Delta (pilih versi patch saja, `from` di manifest arsip) + Full (versi Y); init = Full+instruksi; loncat = Full bukan rantai; arsip dibuat saat bump (bukan git-diff tiap request); wajib perusahaan; riwayat request di DB; hari-1 dua jenis |

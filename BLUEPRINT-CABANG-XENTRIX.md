@@ -402,7 +402,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 **Tertutup v0.22:** **§19.8–§19.10** batch pixel Nominatif/Angsuran/Agunan/Transaksi + list Kredit/Dropping/Agunan + Kehadiran CORE; draft kredit = home pembuat; Collection = permukaan Laporan Angsuran.  
 **Tertutup v0.23:** **§19.12** Laporan Collector TERBATAS (dimensi cabang kontrak; multi-kontrak = row di tiap `00X`); sync Kehadiran/Absensi Edge × §7 di **EDGE v0.19** (§2.14).
 
-**Antrian spek aktif:** sisa open §10 (pesan UI / migrasi nomor / tool tag / multi-Edge / §15 residual / pixel Jadwal·Pelunasan bila perlu). Coding runtime Cabang tetap setelah EDGE. **HQ lisensi v0.2** terkunci; antrian MD = package zip HQ.
+**Antrian spek aktif:** sisa open §10 (pesan UI / migrasi nomor / tool tag / multi-Edge / §15 residual / pixel Jadwal·Pelunasan bila perlu). Coding runtime Cabang tetap setelah EDGE. **HQ v0.3** terkunci (lisensi + package zip).
 
 ---
 
