@@ -1,6 +1,6 @@
 # Blueprint MVP — Xentrix CORE
 
-> **Status:** Draft **v0.48** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
+> **Status:** Draft **v0.49** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
 > **Tanggal:** 20 November 2026 (Persediaan spek terkunci v0.1; pointer Cabang **v0.23** + EDGE **v0.19** Kehadiran sync / Laporan Collector; domain kredit inti dari v0.28)  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff + **catatan keluarga produk / lisensi**  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
@@ -99,7 +99,7 @@
 | 50d | COA — pengakuan bunga & biaya | Bunga yang terbayar → **Pendapatan** (leaf di bawah `400000`) via mapping pelunasan / auto debet. **Tidak** ada bunga ditangguhkan di MVP. **Biaya kredit** (provisi/admin/… dinamis) = pasangan Dr/Cr di **Master Kredit** (§0 no.52) — bukan seed leaf wajib |
 | 50e | Neraca EOD “klop” | Syarat lulus arah: **`Σ Aset = Σ Kewajiban + Σ Modal`** (Modal mencakup efek laba berjalan dari pendapatan−beban sesuai aturan closing yang dipakai layar neraca). Detail layar cek neraca di EOD = Phase 6 / sesi EOD. Leaf PPKA **tidak** di-seed — user buat di Master COA lalu mapping di **Master Kredit** (§0 no.52e); jurnal PPKA memengaruhi Aset (contra) + P/L |
 | 50f | COA — hak & menu | CRUD struktur COA **hanya** lewat menu **Master → Chart of Account** (`MASTER_COA`). Bukan di Setting User. Pembukuan → COA (mockup lama) = **alias lihat** / redirect ke Master, atau diganti fokus Jurnal/GL di Phase 6 |
-| 50g | Master mapping | **Master Teller** (`MASTER_TELLER`) + **Master Kredit** (`MASTER_KREDIT`) — mapping biaya v0.26 + **PPKA 3 leaf v0.27** + **amortisasi biaya v0.28**. Katalog → **§12.14 / §12.15** |
+| 50g | Master mapping | **Master Teller** (`MASTER_TELLER`) + **Master Kredit** (`MASTER_KREDIT`) — mapping biaya v0.26 + **PPKA 3 leaf v0.27** + **amortisasi biaya v0.28**. Katalog → **§12.14 / §12.15**. **Naming runtime/Cabang:** menu = **`MASTER_TRANSAKSI`** — teks Master Teller / `MASTER_TELLER` di CORE = **usang** (historis); conflict → Cabang §2 no.24 + Playbook §0.2 |
 | 51 | Master Teller — ruang lingkup | Menu **Master → Master Teller**. **Per user:** pilih user dulu → set pasangan **COA Debet + COA Kredit** (leaf saja) per jenis transaksi. UI = **satu tabel kompak** (§12.14 C). Tidak ada seed leaf; user bentuk COA di `MASTER_COA` lalu pilih di sini |
 | 51a | Master Teller — baris mapping | **Wajib terisi (fix):** (1) Setoran Tunai Dr+Cr · (2) Setoran Transfer Dr+Cr · (3–6) Pelunasan Dipercepat: **Pokok**, **Bunga**, **Penalty**, **Denda** — masing-masing Dr+Cr. **Reversal:** bukan baris setting — **mirror** mapping Setoran (metode sama dengan setoran yang di-reverse) |
 | 51b | Auto jurnal (umum) | **Ya — otomatis.** Saat transaksi sukses (setoran POST / reversal / pelunasan Setuju / biaya drop, …): sistem baca mapping Master → buat jurnal **Dr = nominal, Cr = nominal** pada leaf yang dipilih. Operator **tidak** isi jurnal manual. Nominal = dari input/hitung transaksi. Sisi Dr/Cr **bebas** (siapa pilih leaf mana = kebijakan user) |
@@ -1201,11 +1201,11 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Peringatan nasabah bermasalah (fitur tambahan)  
 - Pixel UI breakdown pelunasan (layout jadwal) — diperjelas kemudian  
 
-**Terkunci v0.47 (20 Nov 2026):** Pointer Cabang **v0.22** — §19.8–§19.10 batch Nominatif/Angsuran/Agunan/Transaksi + list Kredit/Dropping/Agunan + Kehadiran CORE. **Versi app tidak di-bump.**
-
 **Terkunci v0.49 (20 Nov 2026):** Pointer Cabang **v0.23** (§19.12 Laporan Collector TERBATAS) + EDGE **v0.19** (§2.14 sync Kehadiran multi-cabang). **Versi app tidak di-bump.**
 
 **Terkunci v0.48 (20 Nov 2026):** Persediaan spek **v0.1** — `BLUEPRINT-PERSEDIAAN-XENTRIX.md` + §0 no.36a; Cabang §17.3 TERBATAS `PERSEDIAAN`. **Versi app tidak di-bump.**
+
+**Terkunci v0.47 (20 Nov 2026):** Pointer Cabang **v0.22** — §19.8–§19.10 batch Nominatif/Angsuran/Agunan/Transaksi + list Kredit/Dropping/Agunan + Kehadiran CORE. **Versi app tidak di-bump.**
 
 **Terkunci v0.46 (20 Nov 2026):** Pointer Cabang **v0.21** — §19.5–§19.7 Inventaris/BDD/ABA; dimensi home pembuat; ABA non-home view-only. **Versi app tidak di-bump.**
 
@@ -2238,6 +2238,8 @@ Mapping Debet/Kredit **bukan** di layar ini → **Master Teller** (§12.14) / **
 ---
 
 ### 12.14 Master → Master Teller — katalog v0.26
+
+> **Naming (Cabang/runtime):** menu = **`MASTER_TRANSAKSI`**. Teks **Master Teller** / `MASTER_TELLER` di § ini = **usang** (historis spek). Conflict → Cabang §2 no.24 + Playbook §0.2. Isi mapping di bawah tetap acuan domain sampai diganti sesi spek terpisah.
 
 Menu **Master → Master Teller** (`MASTER_TELLER`). Mapping COA **per user** untuk transaksi teller.
 

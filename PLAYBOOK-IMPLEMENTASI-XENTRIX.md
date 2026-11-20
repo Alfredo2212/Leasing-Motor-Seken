@@ -4,7 +4,7 @@
 > **Tanggal:** 20 November 2026  
 > **Bahasa:** Indonesia (selaras blueprint)  
 > **Domain SoT (tetap berlaku):**  
-> - `BLUEPRINT-CORE-XENTRIX.md` (v0.48/v0.49 pointer)  
+> - `BLUEPRINT-CORE-XENTRIX.md` (v0.49)  
 > - `BLUEPRINT-EDGE-XENTRIX.md` (v0.19)  
 > - `BLUEPRINT-CABANG-XENTRIX.md` (v0.23)  
 > - `BLUEPRINT-HQ-XENTRIX.md` (v0.3)  
@@ -35,9 +35,9 @@ Jika blueprint saling bentrok → **lihat §0.2**. Jika playbook bentrok dengan 
 | Laporan keuangan / operasional | Menu & pixel **hidup** (Cabang §17–§19; EDGE laporan) | CORE §7 “Segera hadir” untuk menu yang sudah ada di runtime |
 | Collection permukaan | `/pelaporan/angsuran` (Cabang §19.9) | CORE Phase 5 dual Collection lama jika sudah redirect |
 | Hak Persediaan | **`OTOR_PERSEDIAAN`** (Persediaan §0) — **wajib** masuk daftar Cabang §14 saat coding §14 | Tidak ada di daftar lama CORE |
-| ML Persediaan | TERBATAS kunci **`PERSEDIAAN`** (Cabang §17.3 sudah sync) | Catatan usang Persediaan §6 “tambah ke Cabang” |
+| ML Persediaan | TERBATAS kunci **`PERSEDIAAN`** (Cabang §17.3; Persediaan §6 pointer status) | Jangan anggap kunci ML masih “belum di Cabang” |
 | Urutan makro coding | **EDGE → Cabang → HQ**; Persediaan **boleh paralel** EDGE | CORE §8 “multi-cabang Kemudian / Laporan Terakhir” sebagai antrian coding sekarang |
-| Versi header CORE | Body pointer v0.49 + Persediaan v0.48 — rapikan di hygiene | Jangan coding berdasarkan nomor header saja |
+| Versi header CORE | **v0.49** (header = body pointer terkini) | Jangan coding berdasarkan nomor header usang |
 
 ### 0.3 Aturan Flyway / database (penting — Skyway)
 
