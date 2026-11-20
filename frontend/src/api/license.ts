@@ -8,6 +8,10 @@ export type LicenseStatus = {
   loginBlocked: boolean
   /** Kode permintaan bertanda pisah, untuk disalin ke PC pemilik. */
   requestCode: string
+  /** Entitlement modul EDGE aktif. */
+  edgeLicensed: boolean
+  /** Stub BRANCH — selalu false sampai phase Cabang. */
+  branchLicensed: boolean
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
@@ -24,7 +28,7 @@ export function getLicenseStatus(): Promise<LicenseStatus> {
   return apiJson<LicenseStatus>('/api/public/license/status')
 }
 
-/** Tukar token. Sukses mengembalikan status terbaru (UNLOCKED). */
+/** Tukar token (kind CORE / EDGE / BRANCH sesuai payload). */
 export function unlockLicense(token: string): Promise<LicenseStatus> {
   return apiJson<LicenseStatus>('/api/public/license/unlock', {
     method: 'POST',

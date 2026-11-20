@@ -78,6 +78,16 @@ class MeNotificationsServiceTest {
                 }),
             securityAuditService);
 
+    com.motokredit.edge.EdgeLicenseCheck edgeLicenseCheck =
+        proxy(
+            com.motokredit.edge.EdgeLicenseCheck.class,
+            (m, a) -> {
+              if ("isEdgeLicensed".equals(m.getName())) {
+                return true;
+              }
+              throw unsupported(m.getName());
+            });
+
     MenuAccessService menuAccessService =
         new MenuAccessService(
             proxy(
@@ -92,7 +102,8 @@ class MeNotificationsServiceTest {
                     return Boolean.TRUE.equals(menuByCode.get(code));
                   }
                   throw unsupported(m.getName());
-                }));
+                }),
+            edgeLicenseCheck);
 
     SystemDateService systemDateService = new StubSystemDate(SYSTEM_DATE);
 

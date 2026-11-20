@@ -1,0 +1,42 @@
+server:
+  port: ${EDGE_PORT:8090}
+  servlet:
+    session:
+      cookie:
+        name: XENTRIX_EDGE_SESSION
+        http-only: true
+        same-site: lax
+        path: /
+
+spring:
+  application:
+    name: xentrix-edge
+  datasource:
+    url: ${EDGE_DATABASE_URL:jdbc:postgresql://localhost:8888/xentrix_edge}
+    username: ${EDGE_POSTGRES_USER:motokredit}
+    password: ${EDGE_POSTGRES_PASSWORD:motokredit}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Jakarta
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+edge:
+  # API key yang harus dikirim CORE di header X-Edge-Api-Key
+  api-key: ${EDGE_API_KEY:dev-edge-api-key-change-me}

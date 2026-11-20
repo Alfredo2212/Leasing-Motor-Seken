@@ -114,10 +114,25 @@ function buildPrimaryMenu(
   if (can('SETTING_KOLOM_LAPORAN')) {
     settingChildren.push({ key: '/setting/kolom-laporan', label: 'Kolom Laporan' })
   }
+  if (can('SETTING_LISENSI')) {
+    settingChildren.push({ key: '/setting/lisensi', label: 'Lisensi' })
+  }
+  if (can('SETTING_JADWAL_OTOMATISASI')) {
+    settingChildren.push({ key: '/setting/jadwal-otomatisasi', label: 'Jadwal Otomatisasi' })
+  }
+  if (can('SETTING_MODEL_AI_FOTO_AGUNAN')) {
+    settingChildren.push({ key: '/setting/model-ai-foto-agunan', label: 'Model AI Foto Agunan' })
+  }
+  if (can('SETTING_SMTP')) {
+    settingChildren.push({ key: '/setting/smtp', label: 'SMTP' })
+  }
 
   const masterChildren: MenuItem[] = []
   if (can('MASTER_OPERASIONAL')) {
     masterChildren.push({ key: '/master/operasional', label: 'Master Operasional' })
+  }
+  if (can('MASTER_OPERASIONAL_KEHADIRAN')) {
+    masterChildren.push({ key: '/master/operasional/kehadiran', label: 'Kehadiran' })
   }
   if (can('MASTER_PEMBUKUAN')) {
     masterChildren.push({ key: '/master/pembukuan', label: 'Master Pembukuan' })
@@ -128,10 +143,19 @@ function buildPrimaryMenu(
   if (can('MASTER_KREDIT')) {
     masterChildren.push({ key: '/master/kredit', label: 'Master Kredit' })
   }
+  if (can('MASTER_PENGAJUAN_KR')) {
+    masterChildren.push({ key: '/master/pengajuan-kredit', label: 'Master Pengajuan Kredit' })
+  }
+  if (can('MASTER_LAINNYA')) {
+    masterChildren.push({ key: '/master/lainnya', label: 'Master Lainnya' })
+  }
 
   const pengajuanChildren: MenuItem[] = []
   if (can('PENGAJUAN_BAP')) {
     pengajuanChildren.push({ key: '/pengajuan/bap', label: 'BAP' })
+  }
+  if (can('PENGAJUAN_DENAH')) {
+    pengajuanChildren.push({ key: '/pengajuan/denah', label: 'Denah Lokasi' })
   }
   if (can('PENGAJUAN_CHECKLIST')) {
     pengajuanChildren.push({ key: '/pengajuan/checklist', label: 'Checklist Kredit' })
@@ -234,6 +258,12 @@ function buildPrimaryMenu(
   }
   if (can('LAPORAN_BDD')) {
     pelaporanChildren.push({ key: '/pelaporan/bdd', label: 'Laporan BDD' })
+  }
+  if (can('LAPORAN_KEHADIRAN')) {
+    pelaporanChildren.push({ key: '/pelaporan/kehadiran', label: 'Laporan Kehadiran' })
+  }
+  if (can('LAPORAN_COLLECTOR')) {
+    pelaporanChildren.push({ key: '/pelaporan/collector', label: 'Laporan Collector' })
   }
 
   const auditChildren: MenuItem[] = []

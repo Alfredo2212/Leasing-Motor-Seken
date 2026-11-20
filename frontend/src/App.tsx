@@ -42,6 +42,8 @@ import {
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
 import { PengaturanSistemPage } from './pages/setting/PengaturanSistemPage'
+import { LisensiPage } from './pages/setting/LisensiPage'
+import { JadwalOtomatisasiPage } from './pages/setting/JadwalOtomatisasiPage'
 import { KolomLaporanPage } from './pages/setting/KolomLaporanPage'
 import { SessionIdlePage } from './pages/setting/SessionIdlePage'
 import { UserHakPage } from './pages/setting/UserHakPage'
@@ -338,6 +340,14 @@ function App() {
                 }
               />
               <Route
+                path="/pengajuan/denah"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Denah Lokasi" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
                 path="/pengajuan/checklist"
                 element={
                   <RequireMenu>
@@ -350,6 +360,84 @@ function App() {
                 element={
                   <RequireMenu>
                     <MenuPlaceholderPage title="Scoring" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/lisensi"
+                element={
+                  <RequireMenu>
+                    <LisensiPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/jadwal-otomatisasi"
+                element={
+                  <RequireMenu>
+                    <JadwalOtomatisasiPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/model-ai-foto-agunan"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage
+                      title="Model AI Foto Agunan"
+                      message="Dalam Pengembangan"
+                    />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/setting/smtp"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="SMTP" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/operasional/kehadiran"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Kehadiran" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/pengajuan-kredit"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage
+                      title="Master Pengajuan Kredit"
+                      message="Dalam Pengembangan"
+                    />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/lainnya"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Master Lainnya" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/kehadiran"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Laporan Kehadiran" message="Dalam Pengembangan" />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/collector"
+                element={
+                  <RequireMenu>
+                    <MenuPlaceholderPage title="Laporan Collector" message="Dalam Pengembangan" />
                   </RequireMenu>
                 }
               />

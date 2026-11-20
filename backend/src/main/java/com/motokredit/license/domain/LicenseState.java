@@ -34,6 +34,12 @@ public class LicenseState {
   @Column(name = "successful_eod_count", nullable = false)
   private int successfulEodCount;
 
+  @Column(name = "edge_unlocked_at")
+  private Instant edgeUnlockedAt;
+
+  @Column(name = "edge_redeemed_nonce", length = 256)
+  private String edgeRedeemedNonce;
+
   public Short getId() {
     return id;
   }
@@ -84,5 +90,21 @@ public class LicenseState {
 
   public void setSuccessfulEodCount(int successfulEodCount) {
     this.successfulEodCount = successfulEodCount;
+  }
+
+  public Instant getEdgeUnlockedAt() {
+    return edgeUnlockedAt;
+  }
+
+  public void setEdgeUnlockedAt(Instant edgeUnlockedAt) {
+    this.edgeUnlockedAt = edgeUnlockedAt;
+  }
+
+  public String getEdgeRedeemedNonce() {
+    return edgeRedeemedNonce;
+  }
+
+  public void setEdgeRedeemedNonce(String edgeRedeemedNonce) {
+    this.edgeRedeemedNonce = edgeRedeemedNonce;
   }
 }

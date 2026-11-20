@@ -32,7 +32,9 @@ class BackupFeatureGateTest {
   @Test
   void allowedOnlyWhenUnlocked() {
     when(licenseService.status())
-        .thenReturn(LicenseStatusResponse.of(LicensePhase.UNLOCKED, "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY"));
+        .thenReturn(
+            LicenseStatusResponse.of(
+                LicensePhase.UNLOCKED, "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY", false));
 
     assertTrue(gate.isBackupFeatureAllowed());
     assertDoesNotThrow(gate::requireBackupFeatureAllowed);
@@ -43,7 +45,8 @@ class BackupFeatureGateTest {
       value = LicensePhase.class,
       names = {"PRE_TRIAL", "TRIAL", "LOCKED"})
   void blockedOutsideUnlocked(LicensePhase phase) {
-    when(licenseService.status()).thenReturn(LicenseStatusResponse.of(phase, "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY"));
+    when(licenseService.status())
+        .thenReturn(LicenseStatusResponse.of(phase, "ABCDE-FGHIJ-KLMNO-PQRST-UVWXY", false));
 
     assertFalse(gate.isBackupFeatureAllowed());
     ApiException ex = assertThrows(ApiException.class, gate::requireBackupFeatureAllowed);

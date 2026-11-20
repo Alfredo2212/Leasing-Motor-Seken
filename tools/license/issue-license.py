@@ -101,9 +101,15 @@ def new_nonce() -> str:
     return nonce
 
 
-def build_payload(canonical: str, now: datetime | None = None) -> bytes:
+def build_payload(
+    canonical: str, kind: str = "CORE", now: datetime | None = None
+) -> bytes:
     not_before, expires = jakarta_bounds(now)
     nonce = new_nonce()
+    kind_norm = kind.strip().upper()
+    if kind_norm not in ("CORE", "EDGE", "BRANCH"):
+        raise SignError
+    # kind selalu diikutsertakan agar redeem EDGE/BRANCH jelas; CORE eksplisit.
     payload = (
         '{"v":2,"nbf":"'
         + not_before
@@ -113,6 +119,8 @@ def build_payload(canonical: str, now: datetime | None = None) -> bytes:
         + nonce
         + '","mid":"'
         + canonical
+        + '","kind":"'
+        + kind_norm
         + '"}'
     )
     return payload.encode("utf-8")
@@ -136,8 +144,10 @@ def openssl_sign(key_path: Path, payload: bytes) -> bytes:
     return completed.stdout
 
 
-def create_token(key_path: Path, canonical: str, now: datetime | None = None) -> str:
-    payload = build_payload(canonical, now)
+def create_token(
+    key_path: Path, canonical: str, kind: str = "CORE", now: datetime | None = None
+) -> str:
+    payload = build_payload(canonical, kind, now)
     signature = openssl_sign(key_path, payload)
     return b64url(payload) + "." + b64url(signature)
 
@@ -222,11 +232,21 @@ def fail(message: str) -> int:
 
 
 def run(argv: list[str]) -> int:
-    if len(argv) != 2:
+    # Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] "<MID>"
+    args = list(argv[1:])
+    kind = "CORE"
+    if args and args[0] == "--kind":
+        if len(args) < 3:
+            return fail("Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] \"<MID>\"")
+        kind = args[1]
+        mid_raw = args[2]
+    elif len(args) == 1:
+        mid_raw = args[0]
+    else:
         return fail(
             "Permintaan kode lisensi tidak valid. Gunakan 25 karakter, dengan atau tanpa tanda minus."
         )
-    canonical = canonical_request_code(argv[1])
+    canonical = canonical_request_code(mid_raw)
     if canonical is None:
         return fail(
             "Permintaan kode lisensi tidak valid. Gunakan 25 karakter, dengan atau tanpa tanda minus."
@@ -236,10 +256,11 @@ def run(argv: list[str]) -> int:
         return fail(f"Kunci privat tidak ditemukan: {key_path}")
     ledger = ledger_path()
     try:
-        if contains_code(read_ledger_text(ledger), canonical):
+        if contains_code(read_ledger_text(ledger), canonical) and kind.upper() == "CORE":
             raise AlreadyIssued
-        token = create_token(key_path, canonical)
-        reserve_code(ledger, canonical)
+        token = create_token(key_path, canonical, kind)
+        if kind.upper() == "CORE":
+            reserve_code(ledger, canonical)
     except AlreadyIssued:
         return fail("Permintaan kode lisensi ini sudah pernah diterbitkan. Token tidak dibuat.")
     except LedgerReadError:

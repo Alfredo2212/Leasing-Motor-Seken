@@ -27,7 +27,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Verifikasi token lisensi offline (RSA-2048, SHA256withRSA), payload versi 2.
- * Field persis: {@code v}, {@code nbf}, {@code exp}, {@code nonce}, {@code mid}.
+ * Field wajib: {@code v}, {@code nbf}, {@code exp}, {@code nonce}, {@code mid}.
+ * Opsional: {@code kind} ({@code CORE}|{@code EDGE}|{@code BRANCH}; default CORE bila absen),
+ * {@code seat} (integer ≥ 2, hanya BRANCH).
  * Jendela {@code nbf}/{@code exp} memakai jam dinding server (Asia/Jakarta), bukan tanggal bisnis.
  */
 @Component
@@ -39,7 +41,9 @@ public final class LicenseTokenVerifier {
   private static final int VERSION = 2;
   private static final int MAX_TOKEN_LENGTH = 8192;
   private static final Pattern NONCE = Pattern.compile("^[A-Za-z0-9_-]{32,256}$");
-  private static final Set<String> FIELDS = Set.of("v", "nbf", "exp", "nonce", "mid");
+  private static final Set<String> REQUIRED_FIELDS = Set.of("v", "nbf", "exp", "nonce", "mid");
+  private static final Set<String> ALLOWED_FIELDS =
+      Set.of("v", "nbf", "exp", "nonce", "mid", "kind", "seat");
   private static final String BEGIN = "-----BEGIN PUBLIC KEY-----";
   private static final String END = "-----END PUBLIC KEY-----";
   private static final ObjectMapper JSON =
@@ -85,6 +89,8 @@ public final class LicenseTokenVerifier {
     int version = requireVersion(node);
     String nonce = requireNonce(node);
     String mid = requireMachineCode(node);
+    LicenseKind kind = requireKind(node);
+    Integer seat = requireSeat(node, kind);
     OffsetDateTime notBefore = requireJakartaTime(node.get("nbf"));
     OffsetDateTime expiresAt = requireJakartaTime(node.get("exp"));
     if (!expiresAt.toInstant().equals(notBefore.toInstant().plus(WINDOW))) {
@@ -98,7 +104,8 @@ public final class LicenseTokenVerifier {
     if (now.isAfter(expiresAt.toInstant())) {
       throw new LicenseTokenException("Token lisensi sudah kedaluwarsa.");
     }
-    return new LicenseTokenClaims(version, notBefore.toInstant(), expiresAt.toInstant(), nonce, mid);
+    return new LicenseTokenClaims(
+        version, notBefore.toInstant(), expiresAt.toInstant(), nonce, mid, kind, seat);
   }
 
   PublicKey rsaPublicKey() {
@@ -133,7 +140,7 @@ public final class LicenseTokenVerifier {
       }
       Set<String> names = new HashSet<>();
       node.fieldNames().forEachRemaining(names::add);
-      if (!names.equals(FIELDS)) {
+      if (!names.containsAll(REQUIRED_FIELDS) || !ALLOWED_FIELDS.containsAll(names)) {
         throw new LicenseTokenException("Payload token lisensi tidak valid.");
       }
       return node;
@@ -166,6 +173,31 @@ public final class LicenseTokenVerifier {
       throw new LicenseTokenException("Kode mesin token lisensi tidak valid.");
     }
     return mid.textValue();
+  }
+
+  private static LicenseKind requireKind(JsonNode node) {
+    JsonNode kind = node.get("kind");
+    if (kind == null || kind.isNull()) {
+      return LicenseKind.CORE;
+    }
+    if (!kind.isTextual()) {
+      throw new LicenseTokenException("Jenis lisensi token tidak valid.");
+    }
+    return LicenseKind.parseOrDefault(kind.textValue());
+  }
+
+  private static Integer requireSeat(JsonNode node, LicenseKind kind) {
+    JsonNode seat = node.get("seat");
+    if (kind == LicenseKind.BRANCH) {
+      if (seat == null || !seat.isIntegralNumber() || !seat.canConvertToInt() || seat.intValue() < 2) {
+        throw new LicenseTokenException("Nomor seat cabang pada token tidak valid.");
+      }
+      return seat.intValue();
+    }
+    if (seat != null && !seat.isNull()) {
+      throw new LicenseTokenException("Payload token lisensi tidak valid.");
+    }
+    return null;
   }
 
   private static OffsetDateTime requireJakartaTime(JsonNode node) {

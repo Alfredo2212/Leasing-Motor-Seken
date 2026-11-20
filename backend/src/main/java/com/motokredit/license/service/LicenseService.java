@@ -2,6 +2,7 @@ package com.motokredit.license.service;
 
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.license.LicenseKind;
 import com.motokredit.license.LicensePhase;
 import com.motokredit.license.LicenseRequestCode;
 import com.motokredit.license.LicenseTokenClaims;
@@ -20,11 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Status lisensi trial offline. Dual lock (OR): 7 Tutup Hari sukses, atau kalender server
- * Asia/Jakarta mencapai hari ke-4 sejak first login. Jendela token memakai jam dinding server lewat
- * {@link LicenseTokenVerifier}. Trial yang habis hanya mengunci (data dan user tetap). Restore
- * keadaan awal dijalankan lewat {@link FactoryWipeService} hanya saat kode lisensi pertama kali
- * diterima.
+ * Status lisensi trial offline + entitlement modul EDGE. Dual lock (OR): 7 Tutup Hari sukses, atau
+ * kalender server Asia/Jakarta mencapai hari ke-4 sejak first login. EDGE tanpa trial; ikat MID
+ * sama dengan CORE. Jendela token memakai jam dinding server lewat {@link LicenseTokenVerifier}.
  */
 @Service
 public class LicenseService {
@@ -77,6 +76,12 @@ public class LicenseService {
     return toStatus(requireRow());
   }
 
+  /** True jika EDGE sudah di-redeem untuk MID lokal. */
+  @Transactional(readOnly = true)
+  public boolean isEdgeLicensed() {
+    return edgeLicensed(requireRow());
+  }
+
   /**
    * Anchor trial sekali. Kolom yang sudah terisi tidak digeser. Baris yang hanya terisi
    * separuh dilengkapi, supaya tidak tertahan di PRE_TRIAL.
@@ -116,11 +121,8 @@ public class LicenseService {
   }
 
   /**
-   * Terima token versi 2 untuk kode mesin PC ini, lalu buka kunci. Sudah terbuka untuk kode yang
-   * sama tetap sukses tanpa mengubah baris. Buka kunci PC lain tidak dihitung. Nonce yang sama
-   * saat PC ini masih terkunci ditolak. Unlock sukses (TRIAL maupun LOCKED) membersihkan
-   * transaksi, jurnal, kontrak, dan agunan sekali. User dan master COA tidak diubah. Tanggal
-   * sistem kembali ke hari ini.
+   * Redeem token sesuai {@code kind}. CORE: unlock + factory wipe (perilaku lama). EDGE: hanya
+   * entitlement (tanpa trial, tanpa wipe). BRANCH: belum didukung.
    */
   @Transactional
   public LicenseStatusResponse unlock(String token) {
@@ -130,6 +132,16 @@ public class LicenseService {
     if (!localCode.equals(claims.mid())) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi tidak untuk komputer ini.");
     }
+    return switch (claims.kind()) {
+      case CORE -> unlockCore(claims, localCode);
+      case EDGE -> unlockEdge(claims, localCode);
+      case BRANCH ->
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Redeem lisensi Cabang (BRANCH) belum tersedia.");
+    };
+  }
+
+  private LicenseStatusResponse unlockCore(LicenseTokenClaims claims, String localCode) {
     LicenseState state = requireRow();
     if (state.getUnlockedAt() != null && localCode.equals(state.getBoundMachineCode())) {
       return toStatus(state);
@@ -145,6 +157,30 @@ public class LicenseService {
     return toStatus(state);
   }
 
+  private LicenseStatusResponse unlockEdge(LicenseTokenClaims claims, String localCode) {
+    LicenseState state = requireRow();
+    if (phase(state) != LicensePhase.UNLOCKED) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Aktifkan lisensi CORE terlebih dahulu sebelum redeem lisensi EDGE.");
+    }
+    if (!localCode.equals(state.getBoundMachineCode())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi tidak untuk komputer ini.");
+    }
+    if (state.getEdgeUnlockedAt() != null) {
+      // Sudah aktif → no-op sukses (HQ §2.3)
+      return toStatus(state);
+    }
+    if (claims.nonce().equals(state.getEdgeRedeemedNonce())
+        || claims.nonce().equals(state.getRedeemedNonce())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi sudah pernah digunakan.");
+    }
+    state.setEdgeUnlockedAt(Instant.now(clock));
+    state.setEdgeRedeemedNonce(claims.nonce());
+    repository.save(state);
+    return toStatus(state);
+  }
+
   private LicenseTokenClaims verify(String token) {
     try {
       return verifier.verify(token);
@@ -154,7 +190,15 @@ public class LicenseService {
   }
 
   private LicenseStatusResponse toStatus(LicenseState state) {
-    return LicenseStatusResponse.of(phase(state), requestCode.display());
+    return LicenseStatusResponse.of(phase(state), requestCode.display(), edgeLicensed(state));
+  }
+
+  private boolean edgeLicensed(LicenseState state) {
+    if (state.getEdgeUnlockedAt() == null) {
+      return false;
+    }
+    String bound = state.getBoundMachineCode();
+    return bound != null && bound.equals(requestCode.canonical());
   }
 
   private LicensePhase phase(LicenseState state) {

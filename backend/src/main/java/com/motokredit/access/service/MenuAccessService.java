@@ -6,6 +6,8 @@ import com.motokredit.access.domain.UserMenu;
 import com.motokredit.access.repo.UserMenuRepository;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.edge.EdgeFeatureGate;
+import com.motokredit.edge.EdgeLicenseCheck;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -19,9 +21,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class MenuAccessService {
 
   private final UserMenuRepository userMenuRepository;
+  private final EdgeLicenseCheck edgeLicenseCheck;
 
-  public MenuAccessService(UserMenuRepository userMenuRepository) {
+  public MenuAccessService(
+      UserMenuRepository userMenuRepository, EdgeLicenseCheck edgeLicenseCheck) {
     this.userMenuRepository = userMenuRepository;
+    this.edgeLicenseCheck = edgeLicenseCheck;
   }
 
   public boolean hasMenu(UserAccount user, String menuCode) {
@@ -30,6 +35,9 @@ public class MenuAccessService {
     }
     if (MenuCodes.DASHBOARD.equals(menuCode)) {
       return true;
+    }
+    if (MenuCodes.requiresEdgeLicense(menuCode) && !edgeLicenseCheck.isEdgeLicensed()) {
+      return false;
     }
     if (user.isSa()) {
       return MenuCodes.isAssignable(menuCode) || MenuCodes.DASHBOARD.equals(menuCode);
@@ -50,6 +58,9 @@ public class MenuAccessService {
   }
 
   public void requireMenu(UserAccount user, String menuCode) {
+    if (MenuCodes.requiresEdgeLicense(menuCode) && !edgeLicenseCheck.isEdgeLicensed()) {
+      throw new ApiException(HttpStatus.FORBIDDEN, EdgeFeatureGate.MESSAGE_NOT_LICENSED);
+    }
     if (!hasMenu(user, menuCode)) {
       throw new ApiException(HttpStatus.FORBIDDEN,
           "Anda tidak memiliki akses menu " + MenuLabels.labelOf(menuCode));
@@ -91,24 +102,28 @@ public class MenuAccessService {
     if (user == null) {
       return List.of();
     }
-    if (user.isSa()) {
-      return List.copyOf(MenuCodes.ASSIGNABLE);
-    }
     LinkedHashSet<String> codes = new LinkedHashSet<>();
-    for (UserMenu row : userMenuRepository.findByUserId(user.getId())) {
-      String code = row.getMenuCode();
-      if (MenuCodes.OTORISASI.equals(code)) {
-        codes.add(MenuCodes.OTORISASI_PENDING);
-        codes.add(MenuCodes.OTORISASI_INBOX);
-        codes.add(MenuCodes.OTORISASI_OUTBOX);
-        continue;
+    if (user.isSa()) {
+      codes.addAll(MenuCodes.ASSIGNABLE);
+    } else {
+      for (UserMenu row : userMenuRepository.findByUserId(user.getId())) {
+        String code = row.getMenuCode();
+        if (MenuCodes.OTORISASI.equals(code)) {
+          codes.add(MenuCodes.OTORISASI_PENDING);
+          codes.add(MenuCodes.OTORISASI_INBOX);
+          codes.add(MenuCodes.OTORISASI_OUTBOX);
+          continue;
+        }
+        codes.add(code);
       }
-      codes.add(code);
+      // Inbox/Outbox ⇒ Pending ikut (meski belum tersimpan di DB)
+      if (codes.contains(MenuCodes.OTORISASI_INBOX)
+          || codes.contains(MenuCodes.OTORISASI_OUTBOX)) {
+        codes.add(MenuCodes.OTORISASI_PENDING);
+      }
     }
-    // Inbox/Outbox ⇒ Pending ikut (meski belum tersimpan di DB)
-    if (codes.contains(MenuCodes.OTORISASI_INBOX)
-        || codes.contains(MenuCodes.OTORISASI_OUTBOX)) {
-      codes.add(MenuCodes.OTORISASI_PENDING);
+    if (!edgeLicenseCheck.isEdgeLicensed()) {
+      codes.removeAll(MenuCodes.EDGE_LICENSED_MENUS_SET);
     }
     return codes.stream().sorted().toList();
   }

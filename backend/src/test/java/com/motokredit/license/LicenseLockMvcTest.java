@@ -97,13 +97,13 @@ class LicenseLockMvcTest {
 
     lenient()
         .when(licenseService.status())
-        .thenAnswer(invocation -> LicenseStatusResponse.of(phase.get(), REQUEST_CODE));
+        .thenAnswer(invocation -> LicenseStatusResponse.of(phase.get(), REQUEST_CODE, false));
     lenient()
         .when(licenseService.unlock(anyString()))
         .thenAnswer(
             invocation -> {
               phase.set(LicensePhase.UNLOCKED);
-              return LicenseStatusResponse.of(LicensePhase.UNLOCKED, REQUEST_CODE);
+              return LicenseStatusResponse.of(LicensePhase.UNLOCKED, REQUEST_CODE, false);
             });
     lenient().when(userAccountRepository.findById(1L)).thenReturn(Optional.of(user));
     lenient().when(authenticationManager.authenticate(any())).thenReturn(authentication);

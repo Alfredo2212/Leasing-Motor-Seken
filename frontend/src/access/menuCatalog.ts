@@ -6,11 +6,19 @@ export type MenuCode =
   | 'SETTING_PENOMORAN'
   | 'SETTING_SISTEM'
   | 'SETTING_KOLOM_LAPORAN'
+  | 'SETTING_LISENSI'
+  | 'SETTING_JADWAL_OTOMATISASI'
+  | 'SETTING_MODEL_AI_FOTO_AGUNAN'
+  | 'SETTING_SMTP'
   | 'MASTER_OPERASIONAL'
+  | 'MASTER_OPERASIONAL_KEHADIRAN'
   | 'MASTER_PEMBUKUAN'
   | 'MASTER_TRANSAKSI'
   | 'MASTER_KREDIT'
+  | 'MASTER_PENGAJUAN_KR'
+  | 'MASTER_LAINNYA'
   | 'PENGAJUAN_BAP'
+  | 'PENGAJUAN_DENAH'
   | 'PENGAJUAN_CHECKLIST'
   | 'PENGAJUAN_SCORING'
   | 'TRANSAKSI_SETORAN'
@@ -42,6 +50,8 @@ export type MenuCode =
   | 'LAPORAN_LABA_RUGI'
   | 'LAPORAN_INVENTARIS'
   | 'LAPORAN_BDD'
+  | 'LAPORAN_KEHADIRAN'
+  | 'LAPORAN_COLLECTOR'
   | 'EOD'
   | 'PEMBUKUAN_RINCIAN_ABA'
   | 'PEMBUKUAN_INVENTARIS'
@@ -76,10 +86,27 @@ export const MENU_CATALOG: MenuDef[] = [
     path: '/setting/kolom-laporan',
     label: 'Setting / Kolom Laporan',
   },
+  { code: 'SETTING_LISENSI', path: '/setting/lisensi', label: 'Setting / Lisensi' },
+  {
+    code: 'SETTING_JADWAL_OTOMATISASI',
+    path: '/setting/jadwal-otomatisasi',
+    label: 'Setting / Jadwal Otomatisasi',
+  },
+  {
+    code: 'SETTING_MODEL_AI_FOTO_AGUNAN',
+    path: '/setting/model-ai-foto-agunan',
+    label: 'Setting / Model AI Foto Agunan',
+  },
+  { code: 'SETTING_SMTP', path: '/setting/smtp', label: 'Setting / SMTP' },
   {
     code: 'MASTER_OPERASIONAL',
     path: '/master/operasional',
     label: 'Master / Master Operasional',
+  },
+  {
+    code: 'MASTER_OPERASIONAL_KEHADIRAN',
+    path: '/master/operasional/kehadiran',
+    label: 'Master / Kehadiran',
   },
   {
     code: 'MASTER_PEMBUKUAN',
@@ -88,7 +115,18 @@ export const MENU_CATALOG: MenuDef[] = [
   },
   { code: 'MASTER_TRANSAKSI', path: '/master/transaksi', label: 'Master / Master Transaksi' },
   { code: 'MASTER_KREDIT', path: '/master/kredit', label: 'Master / Master Kredit' },
+  {
+    code: 'MASTER_PENGAJUAN_KR',
+    path: '/master/pengajuan-kredit',
+    label: 'Master / Master Pengajuan Kredit',
+  },
+  { code: 'MASTER_LAINNYA', path: '/master/lainnya', label: 'Master / Master Lainnya' },
   { code: 'PENGAJUAN_BAP', path: '/pengajuan/bap', label: 'Pengajuan Kredit / BAP' },
+  {
+    code: 'PENGAJUAN_DENAH',
+    path: '/pengajuan/denah',
+    label: 'Pengajuan Kredit / Denah Lokasi',
+  },
   {
     code: 'PENGAJUAN_CHECKLIST',
     path: '/pengajuan/checklist',
@@ -174,6 +212,16 @@ export const MENU_CATALOG: MenuDef[] = [
     label: 'Pelaporan / Laporan Inventaris',
   },
   { code: 'LAPORAN_BDD', path: '/pelaporan/bdd', label: 'Pelaporan / Laporan BDD' },
+  {
+    code: 'LAPORAN_KEHADIRAN',
+    path: '/pelaporan/kehadiran',
+    label: 'Pelaporan / Laporan Kehadiran',
+  },
+  {
+    code: 'LAPORAN_COLLECTOR',
+    path: '/pelaporan/collector',
+    label: 'Pelaporan / Laporan Collector',
+  },
   { code: 'EOD', path: '/eod', label: 'End of Day / Start of Day' },
   {
     code: 'PEMBUKUAN_RINCIAN_ABA',
@@ -246,19 +294,51 @@ const SETTING_MENU_CODES: MenuCode[] = [
   'SETTING_LIMIT_USER',
   'SETTING_PENOMORAN',
   'SETTING_KOLOM_LAPORAN',
+  'SETTING_LISENSI',
+  'SETTING_JADWAL_OTOMATISASI',
+  'SETTING_MODEL_AI_FOTO_AGUNAN',
+  'SETTING_SMTP',
 ]
 
 const MASTER_MENU_CODES: MenuCode[] = [
   'MASTER_OPERASIONAL',
+  'MASTER_OPERASIONAL_KEHADIRAN',
   'MASTER_PEMBUKUAN',
   'MASTER_TRANSAKSI',
   'MASTER_KREDIT',
+  'MASTER_PENGAJUAN_KR',
+  'MASTER_LAINNYA',
 ]
 
 const PENGAJUAN_MENU_CODES: MenuCode[] = [
   'PENGAJUAN_BAP',
+  'PENGAJUAN_DENAH',
   'PENGAJUAN_CHECKLIST',
   'PENGAJUAN_SCORING',
+]
+
+/** Menu Edge grants (tab Menu Edge — PHASE 2.4; bukan checklist CORE). */
+export type EdgeMenuCode = 'EDGE_ABSENSI' | 'EDGE_BAP' | 'EDGE_COLLECTOR' | 'EDGE_OTORISASI'
+
+export const EDGE_MENU_CODES: EdgeMenuCode[] = [
+  'EDGE_ABSENSI',
+  'EDGE_BAP',
+  'EDGE_COLLECTOR',
+  'EDGE_OTORISASI',
+]
+
+/** Menu CORE yang butuh lisensi EDGE (hide tanpa entitlement). Checklist/Scoring tidak termasuk. */
+export const EDGE_LICENSED_MENU_CODES: MenuCode[] = [
+  'PENGAJUAN_BAP',
+  'PENGAJUAN_DENAH',
+  'MASTER_PENGAJUAN_KR',
+  'MASTER_LAINNYA',
+  'MASTER_OPERASIONAL_KEHADIRAN',
+  'LAPORAN_KEHADIRAN',
+  'LAPORAN_COLLECTOR',
+  'SETTING_JADWAL_OTOMATISASI',
+  'SETTING_MODEL_AI_FOTO_AGUNAN',
+  'SETTING_SMTP',
 ]
 
 const TRANSAKSI_MENU_CODES: MenuCode[] = [
@@ -297,6 +377,8 @@ const PELAPORAN_MENU_CODES: MenuCode[] = [
   'LAPORAN_LABA_RUGI',
   'LAPORAN_INVENTARIS',
   'LAPORAN_BDD',
+  'LAPORAN_KEHADIRAN',
+  'LAPORAN_COLLECTOR',
 ]
 
 const AUDIT_MENU_CODES: MenuCode[] = [
@@ -470,8 +552,38 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   if (pathname === '/setting/kolom-laporan' || pathname.startsWith('/setting/kolom-laporan/')) {
     return 'SETTING_KOLOM_LAPORAN'
   }
+  if (pathname === '/setting/lisensi' || pathname.startsWith('/setting/lisensi/')) {
+    return 'SETTING_LISENSI'
+  }
+  if (
+    pathname === '/setting/jadwal-otomatisasi' ||
+    pathname.startsWith('/setting/jadwal-otomatisasi/')
+  ) {
+    return 'SETTING_JADWAL_OTOMATISASI'
+  }
+  if (
+    pathname === '/setting/model-ai-foto-agunan' ||
+    pathname.startsWith('/setting/model-ai-foto-agunan/')
+  ) {
+    return 'SETTING_MODEL_AI_FOTO_AGUNAN'
+  }
+  if (pathname === '/setting/smtp' || pathname.startsWith('/setting/smtp/')) {
+    return 'SETTING_SMTP'
+  }
+  if (
+    pathname === '/master/operasional/kehadiran' ||
+    pathname.startsWith('/master/operasional/kehadiran/')
+  ) {
+    return 'MASTER_OPERASIONAL_KEHADIRAN'
+  }
   if (pathname === '/master/operasional' || pathname.startsWith('/master/operasional/')) {
     return 'MASTER_OPERASIONAL'
+  }
+  if (pathname === '/master/pengajuan-kredit' || pathname.startsWith('/master/pengajuan-kredit/')) {
+    return 'MASTER_PENGAJUAN_KR'
+  }
+  if (pathname === '/master/lainnya' || pathname.startsWith('/master/lainnya/')) {
+    return 'MASTER_LAINNYA'
   }
   if (pathname === '/master/pembukuan' || pathname.startsWith('/master/pembukuan/')) {
     return 'MASTER_PEMBUKUAN'
@@ -484,6 +596,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/pengajuan/bap' || pathname.startsWith('/pengajuan/bap/')) {
     return 'PENGAJUAN_BAP'
+  }
+  if (pathname === '/pengajuan/denah' || pathname.startsWith('/pengajuan/denah/')) {
+    return 'PENGAJUAN_DENAH'
   }
   if (pathname === '/pengajuan/checklist' || pathname.startsWith('/pengajuan/checklist/')) {
     return 'PENGAJUAN_CHECKLIST'
@@ -592,6 +707,12 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/pelaporan/bdd' || pathname.startsWith('/pelaporan/bdd/')) {
     return 'LAPORAN_BDD'
+  }
+  if (pathname === '/pelaporan/kehadiran' || pathname.startsWith('/pelaporan/kehadiran/')) {
+    return 'LAPORAN_KEHADIRAN'
+  }
+  if (pathname === '/pelaporan/collector' || pathname.startsWith('/pelaporan/collector/')) {
+    return 'LAPORAN_COLLECTOR'
   }
   if (pathname === '/audit/interface' || pathname.startsWith('/audit/interface/')) {
     return 'AUDIT_LOG_INTERFACE'

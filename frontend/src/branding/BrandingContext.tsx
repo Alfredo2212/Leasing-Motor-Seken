@@ -34,6 +34,10 @@ type BrandingContextValue = {
   licenseState: LicensePhase | null
   /** True hanya saat server menolak login (LOCKED). */
   loginBlocked: boolean
+  /** True jika entitlement EDGE aktif. */
+  edgeLicensed: boolean
+  /** Stub BRANCH. */
+  branchLicensed: boolean
   /** Kode permintaan bertanda pisah, null bila status belum termuat. */
   requestCode: string | null
   /** Muat ulang status lisensi tanpa mengubah branding. */
@@ -142,6 +146,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   const displayName = resolveLicenseDisplayName(namaSistem, trialDisplay)
   const licenseState = license?.state ?? null
   const loginBlocked = license?.loginBlocked === true
+  const edgeLicensed = license?.edgeLicensed === true
+  const branchLicensed = license?.branchLicensed === true
   const requestCode = license?.requestCode ?? null
   const tagline = resolveTagline(branding?.tagline)
   const colorPrimary = resolveColorPrimary(branding?.colorPrimary)
@@ -167,6 +173,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       displayName,
       licenseState,
       loginBlocked,
+      edgeLicensed,
+      branchLicensed,
       requestCode,
       refreshLicense,
       applyLicense,
@@ -187,6 +195,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       displayName,
       licenseState,
       loginBlocked,
+      edgeLicensed,
+      branchLicensed,
       requestCode,
       refreshLicense,
       applyLicense,

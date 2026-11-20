@@ -26,6 +26,15 @@ export function PengajuanHubPage() {
           visible: can('PENGAJUAN_BAP'),
         },
         {
+          key: 'denah',
+          path: '/pengajuan/denah',
+          title: 'Denah Lokasi',
+          description: 'Denah lokasi debitur — masih dalam pengembangan.',
+          icon: <FolderOpenOutlined />,
+          tone: 'blue' as const,
+          visible: can('PENGAJUAN_DENAH'),
+        },
+        {
           key: 'checklist',
           path: '/pengajuan/checklist',
           title: 'Checklist Kredit',
