@@ -1,7 +1,7 @@
 # Blueprint MVP — Xentrix EDGE
 
-> **Status:** Draft **v0.17** — sumber kebenaran modul **Xentrix EDGE** (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 17 November 2026  
+> **Status:** Draft **v0.19** — sumber kebenaran modul **Xentrix EDGE** + **§2.14 sync Kehadiran multi-cabang** + pointer Cabang **Laporan Collector**  
+> **Tanggal:** 20 November 2026  
 > **Kedalaman:** Blueprint ringkas + **Lisensi EDGE** + topologi Core/Edge + BAP + Foto Agunan / Model AI + Laporan BAP / Master Pengajuan Kr + **Master Lainnya** + User Edge (Menu Core|Edge) / login / gate wajah + Absensi / Kehadiran + Denah Lokasi + Debt Collector + **Otorisasi Web Edge (§5 terkunci)** + **§6 Lab / simulasi / Cloudflare / multi-cabang**  
 > **Referensi:** Companion dari `BLUEPRINT-CORE-XENTRIX.md` (sistem induk **Xentrix CORE**)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
@@ -9,7 +9,7 @@
 > **Platform Edge:** **Web** (React responsive) — dipakai di HP / desktop lewat browser. Bukan native mobile app kecuali disepakati nanti.  
 > **Induk:** Satu **ekosistem Xentrix**, **dua zona** (CORE offline + EDGE online). Bukan merek terpisah.  
 > **SKU / lisensi:** EDGE = **satu paket berbayar** (tidak dipecah BAP/Absensi/Collector/Otorisasi). **Tanpa trial** — hanya CORE yang punya trial.  
-> **Dokumen terkait (menyusul detail / sudah stub):** `BLUEPRINT-CABANG-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md` (Xentrix HQ = issue key internal).  
+> **Dokumen terkait:** `BLUEPRINT-CABANG-XENTRIX.md` (Cabang **v0.23** — §7–§8 + Laporan Collector §19.12) · `BLUEPRINT-HQ-XENTRIX.md` (Xentrix HQ = issue key internal).  
 > **Nama file lama:** `BLUEPRINT-HP-XENTRIX.md` (diganti → dokumen ini).  
 > **PDF:** bila ada `BLUEPRINT-HP-XENTRIX.pdf` = artefak lama; **sumber kebenaran = file `.md` ini**.
 
@@ -165,9 +165,9 @@ Penerbitan & penyimpanan histori issue (perusahaan, jenis, MID, cabang ke berapa
 
 ### F. Urutan kerja dokumen → coding (disepakati)
 
-1. Selesaikan MD **EDGE** (dokumen ini)  
-2. MD **Cabang**  
-3. MD **Xentrix HQ**  
+1. MD **EDGE** (dokumen ini) — domain modul + **§2.14** sync Kehadiran multi-cabang (v0.19)  
+2. MD **Cabang** — domain **v0.23** (termasuk Laporan Collector §19.12)  
+3. MD **Xentrix HQ** — **antrian spek berikutnya**  
 4. Baru **coding EDGE** → smoke + uji manual  
 5. Coding Cabang → uji  
 6. Coding HQ → uji  
@@ -217,8 +217,8 @@ HP / laptop petugas
 
 | Arah            | Isi                                                                                                                                                                                                                  | Catatan                                                                       |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, **kode menu Edge**, …) — §0.2; setting Kehadiran; **titik Denah Lokasi** aktif (label + lat/lng + foto ≤25 KB) — §3; **pool debitur Collector** (filter Master) — §4 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP                 |
-| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); absensi; **feedback Collector**                                                                                                                                   | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
+| **Core → Edge** | **Push user** (username, hash, flag Akses Edge, **kode menu Edge**, `home_branch` meta, …) — §0.2; **titik Kehadiran** semua cabang aktif — §2.14; **titik Denah Lokasi** aktif (label + lat/lng + foto ≤25 KB) — §3; **pool debitur Collector** (filter Master) — §4 | Wajib untuk login Edge; kredit lookup **tidak** wajib BAP MVP                 |
+| **Edge → Core** | Paket BAP complete (field + file + sha256 + meta); absensi (+ `kode_cabang` titik); **feedback Collector**                                                                                                                                   | Core **pull** terjadwal + **manual run**; worker **serial**; auth **API key** |
 
 
 Asumsi ops: Core punya jalur **outbound** ke Edge; bukan air-gap penuh. Jika Core benar-benar tanpa internet → model pull ini tidak berlaku (perlu jembatan lain).
@@ -260,6 +260,7 @@ Arah: Core = **klien HTTPS outbound** ke Edge (kanal sama URL + API key dengan p
 - `full_name` (+ `jabatan` / `roleLabel` bila ada — untuk tampilan)
 - `edge_access` (bool) / status aktif
 - `edge_menu_codes` (array string — hak tab/modul Edge; kosong = tidak ada menu setelah face unlock)
+- `home_branch` (`kode_cabang` home user di Core — **metadata saja**; Edge **tidak** memakai untuk validasi absen / filter UI / hak menu)
 - `updated_at` (opsional; Edge boleh skip jika sudah setara)
 
 Edge: **upsert** by `core_user_id`. Jika `edge_access=false` atau nonaktif → jangan izinkan login; request terautentikasi cek flag tiap kali. Setelah face unlock, UI hanya menampilkan menu yang ada di `edge_menu_codes`; API modul cek grant yang sama.
@@ -283,10 +284,11 @@ Antrian job sync modul lapangan (BAP, Absensi, Denah, Collector, Push User, …)
 
 | Job                            | Arah          | Keterangan                                                  |
 | ------------------------------ | ------------- | ----------------------------------------------------------- |
-| Push User ke Edge              | Core → Edge   | Akun + hash + flag akses + **menu Edge**                    |
+| Push User ke Edge              | Core → Edge   | Akun + hash + flag akses + **menu Edge** + `home_branch` (meta) |
+| Push Kehadiran ke Edge         | Core → Edge   | **Semua** titik Kehadiran aktif (per `kode_cabang`) — §2.14 |
 | Tarik BAP                      | Core ← Edge   | Sudah §1.7                                                  |
-| Import Absensi                 | Core ← Edge   | §2 — default interval **5 menit** + manual run              |
-| Push Denah Lokasi ke Edge      | Core → Edge   | Titik aktif (label + lat/lng + foto compress ≤25 KB) — §3   |
+| Import Absensi                 | Core ← Edge   | §2 / §2.14 — default interval **5 menit** + manual run; bawa `kode_cabang` titik match |
+| Push Denah Lokasi ke Edge      | Core → Edge   | Titik aktif (label + lat/lng + foto compress ≤25 KB) — §3; **company-wide** |
 | Push Pool Collector ke Edge    | Core → Edge   | Debitur lolos filter Master Collector (+ meta ringkas) — §4 |
 | Push Snapshot Angsuran Collector | Core → Edge | Snapshot baris JTO untuk norek pool — §4.7 (boleh digabung worker dengan Push Pool) |
 | Push Snapshot Pantau Collector | Core → Edge   | Snapshot list Cek Setoran + Cek NPL (+ flag ON/OFF) — §4.8  |
@@ -869,15 +871,16 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 | Aturan                                   | Keputusan                                                                                 |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Online                                   | Wajib online ke Edge                                                                      |
-| Syarat record                            | (1) `session_face_ok` **dan** (2) **lokasi dalam radius** kantor                          |
+| Syarat record                            | (1) `session_face_ok` **dan** (2) **lokasi dalam radius** salah satu titik Kehadiran aktif |
 | BAP / tab lain                           | **Tidak** cek lokasi                                                                      |
 | Timestamp                                | Jam **server Edge** (WIB tampilan); setelah sukses **baca ulang dari SQL** → tampil di UI |
 | Masuk                                    | **Sekali** per tanggal WIB; tidak replace                                                 |
 | Setelah masuk                            | Tombol **Absen masuk** → **Absen pulang**                                                 |
 | Pulang                                   | Boleh **berkali-kali** — setiap sukses **replace** `pulang_at` (mis. batal pulang)        |
+| Titik masuk vs pulang                    | **Boleh beda** cabang/titik; catat `kode_cabang` **per aksi** (§2.14)                      |
 | Hari baru (00:00)                        | Siklus baru; butuh masuk lagi                                                             |
 | GPS mati / izin ditolak / di luar radius | Absen **ditolak**; pesan error ID yang sesuai                                             |
-| Peta UI                                  | Peta **kecil** (Leaflet) di layar absen: titik kantor + posisi user                       |
+| Peta UI                                  | Peta **kecil** (Leaflet): **multi** titik Kehadiran aktif + posisi user (+ highlight match) |
 
 
 #### State UI per hari (setelah face unlock)
@@ -897,9 +900,11 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 | -------------- | --------------------------------------------------------------------------------------------------- |
 | Peta           | **Leaflet** (OSM / tile gratis) — bukan Google Maps berbayar                                        |
 | Sumber setting | Core **Master Operasional → Kehadiran** → push ke Edge saat berubah (+ boleh ikut reconcile jadwal) |
-| MVP kantor     | Awal: **satu** titik. **Multi-cabang:** titik **per cabang** — lihat `BLUEPRINT-CABANG-XENTRIX.md` §7 |
-| Default        | Jam kerja **08:00–17:00**; radius **100 m** (editable **per cabang** saat multi-cabang)             |
-| Absen sukses   | Face OK **dan** jarak ≤ radius **salah satu** titik Kehadiran → catat (+ cabang titik match)          |
+| Titik          | **Per cabang** (jam + lat/lng + radius) — Cabang §7; detail payload **§2.14** |
+| Default        | Jam kerja **08:00–17:00**; radius **100 m** (editable **per cabang**)             |
+| Absen sukses   | Face OK **dan** jarak ≤ radius **salah satu** titik Kehadiran **aktif** → catat + `kode_cabang` titik match |
+| Overlap 2+     | Ambil **titik terdekat**; jarak sama → **kode cabang lebih kecil** (Cabang §7) |
+| Nonaktif       | Titik cabang **NONAKTIF** / tidak di-push → absen di situ **ditolak** |
 
 
 ### 2.5 Data Edge (staging) — minimal
@@ -910,8 +915,10 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 
 - `masuk_at` (nullable sampai masuk)
 - `pulang_at` (nullable; di-update tiap pulang)
+- `kode_cabang_masuk` (nullable sampai masuk — titik match saat masuk)
+- `kode_cabang_pulang` (nullable; di-update tiap pulang — titik match saat pulang; **boleh ≠** `kode_cabang_masuk`)
 - meta sync (`SUBMITTED` / `IMPORTED` / `IMPORT_FAILED` — pola selaras BAP)
-- opsional: lat/lng saat aksi (audit; bukan wajib tampil Core MVP)
+- lat/lng saat aksi masuk/pulang (audit; boleh tampil Core)
 
 ### 2.6 Transfer → Core
 
@@ -926,14 +933,15 @@ Prasyarat (§0.2): login cache permanen; tiap buka app **verifikasi wajah** → 
 
 ### 2.7 Core — Master Operasional → Kehadiran
 
-Tab/grup di bawah **Master Operasional** (setara Hari Libur):
+Tab/grup di bawah **Master Operasional** (setara Hari Libur). Multi-cabang: **bukan** jam global tunggal — setting **per unit** (Cabang §7).
 
 
 | Setting           | Isi                                                                     |
 | ----------------- | ----------------------------------------------------------------------- |
-| **Jam Kerja**     | Global semua user: jam masuk – jam pulang (default 08:00–17:00)         |
-| **Lokasi kantor** | Koordinat (UI peta Leaflet) + radius (default 100 m). Multi-cabang: **per cabang** (§ Cabang v0.3) |
-| Push              | Setiap perubahan → push ke Edge; multi-cabang: push **semua** titik aktif |
+| UI                | Dropdown **cabang** (unit aktif ber-nama) → edit jam + titik + radius untuk unit itu |
+| **Jam Kerja**     | Per cabang: jam masuk – jam pulang (default 08:00–17:00)         |
+| **Lokasi kantor** | Per cabang: koordinat (Leaflet) + radius (default 100 m) |
+| Push              | Setiap perubahan → push ke Edge: **semua** titik aktif (§2.14) |
 
 
 Kode menu tepat = menyusul implementasi.
@@ -957,22 +965,25 @@ Perluasan kalender notes yang sudah ada:
 
 ### 2.9 Status kepatuhan & warna (hari kerja, bukan hari ini)
 
-Bandingkan ke **Jam Kerja** Master Kehadiran:
+Bandingkan ke **jam kerja titik tempat absen** (bukan jam home user; bukan satu jam global):
+
+- **Masuk** → jam masuk **titik** `kode_cabang_masuk`
+- **Pulang** → jam pulang **titik** `kode_cabang_pulang` (boleh beda cabang dengan masuk)
 
 
 | Kondisi                                       | Status                      | Warna kalender           | Keterangan di Laporan                   |
 | --------------------------------------------- | --------------------------- | ------------------------ | --------------------------------------- |
-| Masuk ≤ jam masuk **dan** pulang ≥ jam pulang | OK                          | **Hijau**                | **OK** (hijau bold)                     |
-| Datang setelah jam masuk                      | Bermasalah                  | Merah / Kuning*          | appeal atau **BERMASALAH**              |
-| Pulang sebelum jam pulang                     | Bermasalah                  | Merah / Kuning*          | sama                                    |
-| Pulang setelah jam pulang (lembur)            | Tetap **OK**                | Hijau                    | OK                                      |
+| Masuk ≤ jam masuk titik masuk **dan** pulang ≥ jam pulang titik pulang | OK                          | **Hijau**                | **OK** (hijau bold)                     |
+| Datang setelah jam masuk titik masuk          | Bermasalah                  | Merah / Kuning*          | appeal atau **BERMASALAH**              |
+| Pulang sebelum jam pulang titik pulang        | Bermasalah                  | Merah / Kuning*          | sama                                    |
+| Pulang setelah jam pulang titik pulang (lembur) | Tetap **OK**              | Hijau                    | OK                                      |
 | Sudah masuk, belum pulang                     | Bermasalah                  | Merah / Kuning*          | tampil `HH:mm - -`                      |
 | Tidak absen sama sekali                       | Bermasalah                  | Merah / Kuning*          | tampil `- -`                            |
 | Ada **appeal**                                | Masih bermasalah secara jam | **Kuning** (bukan merah) | **teks appeal** (bukan kata BERMASALAH) |
 | Bermasalah tanpa appeal                       | —                           | **Merah**                | **BERMASALAH** (merah bold)             |
 
 
-Merah jika belum appeal; kuning setelah user mengisi appeal dari kalender sendiri.
+Merah jika belum appeal; kuning setelah user mengisi appeal dari kalender sendiri. Filter Cabang di **Laporan Kehadiran** CORE = dimensi **titik absen** — Cabang **§19.10**.
 
 ### 2.10 Core — Pelaporan → Laporan Kehadiran
 
@@ -983,6 +994,7 @@ Merah jika belum appeal; kuning setelah user mengisi appeal dari kalender sendir
 | Bentuk              | Rekapan **row-by-row** (user × tanggal + jam + keterangan + …)                 |
 | Filter mode tanggal | Default **hari kerja**; opsi **hari kalender** (semua tanggal, termasuk libur) |
 | Filter lain         | (arah) rentang tanggal, user, status keterangan — detail UI implementasi       |
+| Filter **Cabang**   | Lapisan Cabang CORE = **§19.10** (dimensi **titik absen**; ML `KEHADIRAN` TERBATAS; pola §18/`000`) |
 | Export              | **Excel** sesuai filter aktif (pola export laporan lain)                       |
 | Kolom keterangan    | OK hijau bold · teks appeal · BERMASALAH merah bold                            |
 | Hari ini di laporan | Boleh tampil apa adanya (pewarnaan skip hanya di kalender)                     |
@@ -991,19 +1003,20 @@ Merah jika belum appeal; kuning setelah user mengisi appeal dari kalender sendir
 ### 2.11 Ringkas alur
 
 ```text
-CORE: Kehadiran (jam + titik + radius) → push Edge
+CORE: Kehadiran per cabang (jam + titik + radius) → push SEMUA titik aktif ke Edge (§2.14)
 EDGE: verify wajah → unlock
-      → absen masuk/pulang: face sesi OK + Leaflet radius OK → SQL Edge
-CORE: Import Absensi (5 mnt / manual)
-      → kalender sendiri (H/M/K; skip hari ini; libur netral)
+      → absen masuk/pulang: face sesi OK + GPS dalam radius salah satu titik
+      → resolve match (nearest / kode kecil) → catat + kode_cabang per aksi
+CORE: Import Absensi (5 mnt / manual) — bawa kode_cabang_masuk/pulang
+      → kalender sendiri (H/M/K vs jam TITIK match; skip hari ini; libur netral)
       → appeal hanya dari sel merah milik sendiri
-      → Laporan Kehadiran (filter + Excel)
+      → Laporan Kehadiran (filter Cabang §19.10 + Excel)
 SA: reset wajah user bila perlu
 ```
 
 ### 2.12 Di luar lingkup MVP Absensi
 
-- Multi-shift per user (multi-kantor Kehadiran = Cabang v0.3, bukan di sini)  
+- Multi-shift terjadwal per user (bukan multi-titik any-office yang sudah dikunci §2.14)  
 - GPS wajib untuk BAP  
 - Self re-enroll wajah  
 - Appeal mengubah jam absen  
@@ -1015,6 +1028,46 @@ SA: reset wajah user bila perlu
 1. Kode menu **Kehadiran**, **Laporan Kehadiran**, UI SA reset wajah.
 2. Nilai numerik threshold face-api.js (kunci “longgar” di uji lapangan).
 3. Provider tile Leaflet pasti (arah OSM).
+
+### 2.14 Sync Kehadiran × multi-cabang — terkunci v0.19
+
+Melengkapi Cabang §7 + pointer §0 no.39/41. **1 CORE ↔ 1 Edge** tetap; multi-cabang lewat Core (bukan 1 Edge per cabang).
+
+#### A. Push Kehadiran Core → Edge
+
+| Item | Keputusan |
+| --- | --- |
+| Isi | **Semua** titik Kehadiran unit **AKTIF** yang punya koordinat (bukan hanya home user) |
+| Payload per titik (minimal) | `kode_cabang` · `jam_masuk` · `jam_pulang` · `lat` · `lng` · `radius_m` · `updated_at` (opsional) |
+| Unit NONAKTIF / tanpa koordinat | **Tidak** di-push (atau dihapus dari cache Edge pada reconcile) |
+| Pemicu | Saat ubah Master Kehadiran; reconcile jadwal; boleh digabung worker serial dengan Push User |
+| Edge cache | Upsert by `kode_cabang`; titik hilang dari payload → hapus / nonaktifkan lokal |
+
+#### B. Absen di Edge (any-office)
+
+| Item | Keputusan |
+| --- | --- |
+| Validasi | GPS dalam radius **salah satu** titik cache aktif |
+| Overlap | Nearest; tie → kode cabang lebih kecil |
+| Catat | `kode_cabang_masuk` / `kode_cabang_pulang` **per aksi**; masuk≠pulang **boleh** |
+| `home_branch` | **Tidak** membatasi lokasi absen (hanya meta push user) |
+
+#### C. Import Absensi Edge → Core
+
+| Item | Keputusan |
+| --- | --- |
+| Job | **Import Absensi** (5 menit + manual) — bawa field cabang titik |
+| Warna/kepatuhan Core | §2.9 — jam **titik match** per aksi |
+| Laporan Kehadiran filter Cabang | Cabang **§19.10** (dimensi titik absen) |
+
+#### D. Modul Edge lain × cabang (confirm)
+
+| Modul | Perilaku |
+| --- | --- |
+| Collector pool / feedback / Gmap / Angsuran / Pantau | **Company-wide** di Edge (filter = Master Collector tunggak/KOL, bukan cabang) |
+| Denah push | Titik nasabah aktif **company-wide**; Origin nearest = **hitung di Core** saja (Cabang §8) |
+| BAP / Otorisasi Web | Tanpa filter cabang di Edge; hak/limit otor dicek di Core (home pengaju) |
+| Laporan Collector **CORE** | TERBATAS + filter Cabang — Cabang **§19.12** (bukan filter di Edge) |
 
 ---
 
@@ -1427,6 +1480,7 @@ Reconcile: keluar filter → hilang dari pool; feedback yang sudah di-pull **tet
 | Lokasi menu   | **Pelaporan → Laporan Collector**                                          |
 | Agregasi list | **1 row per CIF** yang sudah punya **≥1** feedback                         |
 | CIF di UI     | Boleh tampil di Core (operator); Edge tidak menonjolkan CIF di label utama |
+| **Filter Cabang** | Lapisan Cabang CORE = **§19.12** — kelas **TERBATAS** ML `LAPORAN_COLLECTOR`; dimensi **cabang kontrak**; multi-kontrak → row di tiap `00X`; pola UI §18/`000`. **Edge pool tetap company-wide** (tanpa filter cabang) |
 
 
 #### A. List (record row debitur)
@@ -1444,9 +1498,10 @@ Kolom arah (boleh disesuaikan tipis saat UI):
 | Feedback terakhir  | Ringkas jenis / cuplikan     |
 | Tgl terakhir       | Dari `submitted_at` latest   |
 | Submitter terakhir | User Edge yang submit latest |
+| Cabang (mode `000`) | Gabung kode kontrak terkait (Cabang §19.12) |
 
 
-- Filter di dalam list (periode, nama/CIF, submitter, dll. — detail field menyusul implementasi).
+- Filter di dalam list: **Cabang** (paling kiri, §19.12) + periode, nama/CIF, submitter, dll. — detail field non-cabang menyusul implementasi.
 - **Double-click** row → detail feedback CIF itu.
 
 #### B. Detail (satu CIF)
@@ -1849,6 +1904,7 @@ Fase 1–2 **wajib dulu** sebelum bayar/operasi VPS & Cloudflare. Fase 5 **paral
 - SPA Edge: deploy terpisah (boleh monorepo kode) — belum dikunci keras.
 - Detail payload token `EDGE-` / persistensi entitlement di `license_state` (atau tabel modul) = saat coding (setelah semua MD selesai).
 - Open tipis: §1.9 · §2.13 · §3.10 · §4.9 · §5.7 · §6.7.
+- **MD berikutnya:** lengkapi **Xentrix HQ** (`BLUEPRINT-HQ-XENTRIX.md`) sebelum coding EDGE.
 
 ---
 
@@ -1857,6 +1913,7 @@ Fase 1–2 **wajib dulu** sebelum bayar/operasi VPS & Cloudflare. Fase 5 **paral
 
 | Ver      | Tanggal    | Ringkas                                                                                                                                                                                                                                                                              |
 | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.19     | 2026-11-20 | **§2.14** sync Kehadiran multi-cabang: push semua titik; staging `kode_cabang_masuk/pulang`; overlap nearest/kode kecil; jam kepatuhan per titik aksi; `home_branch` meta-only. §2.7/§2.9 revisi. §4.6 pointer Cabang **§19.12** Laporan Collector TERBATAS. Job Push Kehadiran. |
 | 0.18     | 2026-11-18 | **Pointer Cabang v0.3:** §0 no.39/41/52 — Kehadiran per cabang, absen any-office, Denah Origin = nearest; detail di `BLUEPRINT-CABANG-XENTRIX.md` §7–§8 |
 | 0.17     | 2026-11-17 | **Rename** HP Xentrix → **Xentrix EDGE**; file `BLUEPRINT-EDGE-XENTRIX.md`. Kunci keluarga produk CORE/EDGE/cabang/HQ; **Lisensi EDGE** tanpa trial; menu Lisensi tab CORE\|EDGE\|BRANCH; gate **hide+API tolak**; Checklist/Scoring tetap CORE; 1 CORE↔1 Edge; §0.0 |
 | 0.1      | 2026-11-16 | Outline modul besar saja                                                                                                                                                                                                                                                             |

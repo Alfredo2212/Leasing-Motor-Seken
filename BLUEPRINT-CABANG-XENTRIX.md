@@ -1,6 +1,6 @@
 # Blueprint — Cabang (Xentrix CORE)
 
-> **Status:** Domain **v0.22** — §13–§18 + **§19.0–§19.10** (pixel COA + operasional laporan/list + Kehadiran CORE); Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
+> **Status:** Domain **v0.23** — §13–§18 + **§19.0–§19.12** (pixel + **Laporan Collector** TERBATAS); sync Kehadiran/Absensi Edge × §7 di companion EDGE; Manual Debet = **wipe** (CORE); coding **setelah** EDGE  
 > **Tanggal:** 20 November 2026  
 > **Induk:** Fitur cabang hidup **di dalam Xentrix CORE** — **bukan** produk/SKU terpisah (“Xentrix BRANCH” tidak dipakai)  
 > **Companion:** `BLUEPRINT-CORE-XENTRIX.md` · `BLUEPRINT-EDGE-XENTRIX.md` · `BLUEPRINT-HQ-XENTRIX.md` · `BLUEPRINT-PERSEDIAAN-XENTRIX.md` (Persediaan — ML TERBATAS `PERSEDIAAN`)
@@ -332,6 +332,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | List Kredit / Dropping / Agunan proses | Tanpa filter | Scope ML + §18 + **pixel §19.9** (mutasi home) | Must | **§17.5 / §19.9** |
 | Laporan nasabah | Tanpa filter | **BEBAS** — semua CIF (§16–§17) | Must | **§17** (tanpa kontrol cabang) |
 | Laporan Kehadiran | Belum di kode CORE | TERBATAS ML `KEHADIRAN`; titik absen; **pixel §19.10** (lapisan Cabang saja) | Must | **§17 / §19.10** (absensi Edge di luar) |
+| **Laporan Collector** | EDGE §4.6 tanpa filter cabang | TERBATAS ML `LAPORAN_COLLECTOR`; dimensi **cabang kontrak**; **pixel §19.12**; Edge pool tetap company-wide | Must | **§17 / §19.12** |
 
 ### 9.9 EDGE surfaces di Core
 
@@ -383,7 +384,6 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - Interaksi cabang × multi-Edge (default tetap 1 Edge)
 - Prosedur **migrasi sistem** nomor lama (di luar spek Cabang; arah Cabang = set/`001` dulu)
 - Tool/prosedur **perbaikan tag jurnal kosong** (detektor = Gate A; UI fix menyusul)
-- Sync pointer **EDGE** (absensi lapangan / push) × Master Kehadiran §7 — **bukan** pixel filter Laporan Kehadiran CORE (§19.10 sudah)
 - Inventaris sisa **Pengaturan / Master / Admin Kredit** — lihat **§15**
 - Pixel list opsional sisa: Jadwal Angsuran / Pelunasan (bila perlu filter Cabang) — pola §19.0
 
@@ -399,9 +399,10 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 **Tertutup v0.19:** **§19.2–§19.4** pixel Neraca (+ detail), Laba Rugi (+ detail), Buku Besar.  
 **Tertutup v0.20:** **§18** revisi label mode semua = **`000`** (UI/URL/export/filename); kontrol **selalu tampil**; **§19.0** pola bersama operasional (+ sync §19.1–§19.4 ke `000`).  
 **Tertutup v0.21:** **§19.5–§19.6** pixel Inventaris + BDD; **§17.3** dimensi home pembuat; **§17.5** + **§19.7** Rincian ABA.  
-**Tertutup v0.22:** **§19.8–§19.10** batch pixel Nominatif/Angsuran/Agunan/Transaksi + list Kredit/Dropping/Agunan + Kehadiran CORE; draft kredit = home pembuat; Collection = permukaan Laporan Angsuran.
+**Tertutup v0.22:** **§19.8–§19.10** batch pixel Nominatif/Angsuran/Agunan/Transaksi + list Kredit/Dropping/Agunan + Kehadiran CORE; draft kredit = home pembuat; Collection = permukaan Laporan Angsuran.  
+**Tertutup v0.23:** **§19.12** Laporan Collector TERBATAS (dimensi cabang kontrak; multi-kontrak = row di tiap `00X`); sync Kehadiran/Absensi Edge × §7 di **EDGE v0.19** (§2.14).
 
-**Antrian spek aktif:** sisa open §10 (pesan UI / migrasi nomor / tool tag / multi-Edge / §15 residual / pixel Jadwal·Pelunasan bila perlu). Coding runtime Cabang tetap setelah EDGE.
+**Antrian spek aktif:** sisa open §10 (pesan UI / migrasi nomor / tool tag / multi-Edge / §15 residual / pixel Jadwal·Pelunasan bila perlu). Coding runtime Cabang tetap setelah EDGE. **MD berikutnya:** Xentrix HQ.
 
 ---
 
@@ -415,7 +416,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 6. Master Kehadiran per cabang + push all points + absensi any-office (skip titik nonaktif)
 7. Denah Origin = nearest (+ tie-break; skip cabang nonaktif / tanpa koordinat)
 8. Resolve transaksi/Dropping per menu (§13) → coding engine sesuai spek terkunci
-9. Scope ML + kerangka filter (§16–§18) → coding engine; pixel **§19.0–§19.10** (COA + Inv/BDD/ABA + laporan/list batch + Kehadiran CORE)
+9. Scope ML + kerangka filter (§16–§18) → coding engine; pixel **§19.0–§19.12** (COA + Inv/BDD/ABA + laporan/list batch + Kehadiran CORE + **Collector**)
 
 ---
 
@@ -424,17 +425,18 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Dokumen | Dampak |
 | --- | --- |
 | CORE §0 no.22 / 22a / 22b | Penomoran §5 |
-| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD / CIF / Master Laporan / filter UI `000` / pixel §19 — Cabang **v0.22** (§13–§19.10); Manual Debet wipe → CORE |
+| CORE §0 no.36 | COA satu pohon + tag `kode_cabang` / RAK / user / kehadiran / Dropping / Pelunasan / Kas Kasanah / EOD / CIF / Master Laporan / filter UI `000` / pixel §19 — Cabang **v0.23** (§13–§19.12 + Collector); Manual Debet wipe → CORE |
 | CORE §0 no.50–52 | Master COA / **Master Transaksi** / Master Kredit: pohon tunggal; cabang di jurnal bukan di leaf. Nama “Master Teller” di CORE §12.14 = usang vs runtime |
-| EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini |
+| EDGE §2 Kehadiran / Absensi | Override “1 kantor MVP” → §7 dokumen ini; **payload/staging/import** = EDGE **§2.14** (v0.19) |
 | EDGE §3 Denah Origin A | Override “1 Origin” → §8 dokumen ini |
-| EDGE Laporan Kehadiran | Absensi lapangan = EDGE. **Pixel filter Cabang CORE** = **§19.10** (dimensi titik absen; ML `KEHADIRAN` sudah TERBATAS). Sync spek absensi Edge terpisah |
+| EDGE Laporan Kehadiran | Absensi lapangan = EDGE. **Pixel filter Cabang CORE** = **§19.10** (dimensi titik absen; ML `KEHADIRAN` sudah TERBATAS) |
+| EDGE Laporan Collector | Edge pool **company-wide**. **Pixel filter Cabang CORE** = **§19.12** (dimensi cabang kontrak; ML `LAPORAN_COLLECTOR`) |
 
 ---
 
 ## 13. Resolve transaksi → jurnal (antrian spek per menu)
 
-> **Status:** v0.22 — §13.1–§13.12 terkunci. CIF/ML/filter UI = **§16–§18** (mode semua = **`000`**). Pixel = **§19.0–§19.10**. Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
+> **Status:** v0.23 — §13.1–§13.12 terkunci. CIF/ML/filter UI = **§16–§18** (mode semua = **`000`**). Pixel = **§19.0–§19.12** (+ Collector). Jangan coding runtime Cabang sampai spek terkait terkunci + EDGE selesai.
 
 **Prinsip (sudah terkunci):**
 
@@ -481,7 +483,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | 13 | EOD — **tag jurnal + gate A/B/C** (neraca per cabang / konsolidasi) | **Terkunci** §13.12 |
 | 14 | CIF/nasabah + **Master Laporan** | **Terkunci** §16–§17 |
 | 15 | Kerangka filter UI cabang (`000` / `00X`) | **Terkunci** §18 (v0.20) |
-| 16 | Pixel per layar | **§19.0–§19.10 terkunci** (batch laporan/list + Kehadiran CORE); sisa opsional Jadwal/Pelunasan |
+| 16 | Pixel per layar | **§19.0–§19.12 terkunci** (batch laporan/list + Kehadiran CORE + **Collector**); sisa opsional Jadwal/Pelunasan |
 
 **Template isi per menu:** sumber `kode_cabang` tiap baris · leaf Dr/Cr dari mapping mana · kapan RAK ikut · gate / blok · efek nonaktif cabang · catatan UI ID.
 
@@ -1070,7 +1072,7 @@ Berlaku untuk **semua** jenis hak: `DROPPING_KREDIT`, `OTOR_TRANSAKSI`, `OTOR_RE
 - **Tool perbaikan tag jurnal kosong** — detektor = Gate A §13.12
 - **Migrasi sistem** nomor lama → `001`
 - **Wipe Manual Debet** (kode/menu) — dijadwalkan CORE; bukan spek Cabang menu
-- Sync spek **EDGE** absensi lapangan × Master Kehadiran §7 (Laporan Kehadiran CORE filter = **§19.10**)
+- Sync spek **EDGE** absensi lapangan × Master Kehadiran §7 → **EDGE §2.14** (v0.19). Laporan Kehadiran CORE filter = **§19.10**. Laporan Collector CORE filter = **§19.12**.
 
 ---
 
@@ -1136,7 +1138,7 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 | Kelas | Isi | Scope |
 | --- | --- | --- |
 | **BEBAS** | `LAPORAN_NASABAH` saja | **Tidak** dipotong Master Laporan — semua CIF (§16) |
-| **TERBATAS** | `NERACA`, `LABA_RUGI`, `BUKU_BESAR`, `JURNAL`, `NOMINATIF_KREDIT`, `ANGSURAN`, `TRANSAKSI`, `INVENTARIS`, `BDD`, `AGUNAN`, `KEHADIRAN`, **`PERSEDIAAN`** | Wajib dalam scope Master Laporan |
+| **TERBATAS** | `NERACA`, `LABA_RUGI`, `BUKU_BESAR`, `JURNAL`, `NOMINATIF_KREDIT`, `ANGSURAN`, `TRANSAKSI`, `INVENTARIS`, `BDD`, `AGUNAN`, `KEHADIRAN`, **`PERSEDIAAN`**, **`LAPORAN_COLLECTOR`** | Wajib dalam scope Master Laporan |
 
 **Dimensi filter** (kontrol UI = **§18**):
 
@@ -1150,6 +1152,7 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 | **Persediaan** (laporan) | **Home user pembuat** dokumen — selaras Inventaris; spek → `BLUEPRINT-PERSEDIAAN-XENTRIX.md` |
 | **Rincian ABA** (Tabungan / Giro / Deposito) | **Home user** saat buka/penempatan (cap kartu; **bukan** tag baris Ledger Lokal) — pixel **§19.7** |
 | Kehadiran (laporan CORE) | **Titik absen** (cabang GPS match, §7) — bukan home user; scope = Master Laporan **`KEHADIRAN`** (sudah kelas TERBATAS) |
+| **Laporan Collector** (CORE) | **Cabang kontrak** — grain list tetap **1 row / CIF** (≥1 feedback); CIF masuk filter `00X` jika punya **≥1 kontrak** di `00X` (multi-kontrak → row muncul di **setiap** `00X` terkait); scope = ML **`LAPORAN_COLLECTOR`**. Edge pool Collector **tetap company-wide** (tanpa filter cabang) — pixel **§19.12** |
 | Mode **`000`** (semua dalam scope) | Hanya jika user punya centang / turunan **`000`** di Master Laporan |
 
 ### 17.4 Filter UI di list & laporan (dalam scope)
@@ -1179,7 +1182,9 @@ Satu sumber scope cabang per user untuk **laporan TERBATAS** dan **list operasio
 
 ### 17.6 Catatan EDGE
 
-Laporan **Kehadiran** CORE = kelas TERBATAS menu **`KEHADIRAN`** di Master Laporan (sudah ada di daftar §17.3 — SA centang cabang per user seperti laporan lain). Dimensi filter = **titik absen**. Pixel Cabang = **§19.10**. Absensi lapangan / push Edge = companion EDGE (di luar pixel filter CORE).
+Laporan **Kehadiran** CORE = kelas TERBATAS menu **`KEHADIRAN`** di Master Laporan. Dimensi filter = **titik absen**. Pixel Cabang = **§19.10**. Absensi lapangan / push Edge = companion EDGE **§2.14**.
+
+Laporan **Collector** CORE = kelas TERBATAS menu **`LAPORAN_COLLECTOR`**. Dimensi filter = **cabang kontrak**. Pixel Cabang = **§19.12**. Modul Collector di Edge (cari CIF / feedback / Gmap / Angsuran / Pantau) = **company-wide** — tidak dipotong Master Laporan.
 
 ---
 
@@ -1242,7 +1247,7 @@ Inbox otorisasi: **tanpa** filter cabang wajib (§14) — di luar kerangka ini.
 ### 18.5 Di luar spek ini
 
 - Pixel field non-cabang + copy unik per layar → **§19**.
-- Sync EDGE Laporan Kehadiran (pointer §17.6).
+- Sync EDGE absensi / Kehadiran → EDGE §2.14; pixel Laporan Kehadiran / Collector CORE → §19.10 / §19.12 (§17.6).
 
 ---
 
@@ -1458,6 +1463,25 @@ Belum ada di frontend; spek isi laporan = **EDGE §2.10** (row-by-row, mode hari
 | Pesan UI exact / migrasi nomor / tool tag kosong / multi-Edge | Open §10 |
 | Coding runtime Cabang | **Setelah** EDGE |
 
+### 19.12 Laporan Collector CORE — terkunci v0.23
+
+Isi kolom list/detail/export = **EDGE §4.6** (1 row/CIF ≥1 feedback; double-click timeline; Excel/PDF filter-aware). Sesi ini **hanya** lapisan Cabang di CORE. **Edge Collector lapangan tetap company-wide** (tanpa filter cabang).
+
+| Topik | Keputusan |
+| --- | --- |
+| Route / menu | `/pelaporan/collector` (atau path EDGE yang dipakai) · masuk kelas **TERBATAS** **`LAPORAN_COLLECTOR`** di **Master Laporan** |
+| Dimensi data | **Cabang kontrak** — CIF masuk filter `00X` jika punya **≥1 kontrak** dengan `kode_cabang` = `00X` **dan** ≥1 feedback. Multi-kontrak (`001`+`002`) → row muncul di **kedua** filter |
+| Grain | Tetap **1 row / CIF** (bukan per feedback / per norek) |
+| Urutan filter | **Cabang** → filter existing EDGE §4.6 (periode, nama/CIF, submitter, …) → Muat/Terapkan / Reset |
+| Pola Cabang | §19.0 / §18 — default home; mode `000` hanya jika ML punya `000`; tanpa subtitle/Alert cabang |
+| Mode `000` | Semua CIF ber-feedback yang punya ≥1 kontrak di **salah satu** cabang dalam scope ML; kolom **Cabang** tampil — isi **gabung** kode kontrak terkait (urut naik, mis. `001, 002`) |
+| Reset | Cabang → home + default filter non-cabang §4.6 |
+| URL | Wajib `cabang=001\|000` (+ param filter lain bila diimplementasikan) |
+| Detail | Load by CIF/id; jangan gate fetch dengan `cabang=`; kembali bawa return query; timeline = **semua** feedback CIF |
+| Export | Meta `Cabang: 001\|000`; filename `laporan-collector-…-{001\|000}.{xlsx\|pdf}` |
+| Read-only | Laporan — tidak ada mutasi feedback di layar ini |
+| Di luar §19.12 | Pool/feedback/Gmap/Angsuran/Pantau Edge; Master Collector filter tunggak/KOL — tetap EDGE §4 (company-wide) |
+
 ---
 
 ## 100. Riwayat versi
@@ -1487,3 +1511,4 @@ Belum ada di frontend; spek isi laporan = **EDGE §2.10** (row-by-row, mode hari
 | 0.21 | 2026-11-20 | **§19.5–§19.6** pixel Inventaris + BDD (dimensi **home pembuat**; slot Cabang kiri; mode `000` kolom Cabang; modal jadwal by id). **§17.3** dimensi Inv/BDD + ABA. **§17.5** + **§19.7** Rincian ABA: scope ML; cap kartu = home; LL tag bebas; non-home view-only; notifikasi Deposito dalam scope. Antrian berikutnya = Nominatif/dll. atau sync EDGE Kehadiran |
 | 0.22 | 2026-11-20 | **§19.8–§19.10** batch pixel: Nominatif/Angsuran/Agunan/Transaksi; list Kredit/Dropping/Agunan (home full / non-home view); Collection = Angsuran; Kehadiran CORE (titik absen; ML `KEHADIRAN`; lapisan Cabang saja). Draft kredit = home pembuat. Antrian = Jadwal/Pelunasan opsional + open §10 |
 | 0.22.1 | 2026-11-20 | Sync spek Persediaan: §17.3 TERBATAS + dimensi laporan **`PERSEDIAAN`** (home pembuat); companion `BLUEPRINT-PERSEDIAAN-XENTRIX.md`. Domain pixel tetap v0.22 |
+| 0.23 | 2026-11-20 | **§19.12** Laporan Collector TERBATAS (`LAPORAN_COLLECTOR`; dimensi cabang kontrak; multi-kontrak = row di tiap `00X`; kolom `000` gabung kode; Edge pool tetap company-wide). Pointer sync Kehadiran/Absensi → EDGE **§2.14**. Antrian MD = HQ |

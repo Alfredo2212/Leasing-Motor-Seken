@@ -1,7 +1,7 @@
 # Blueprint MVP — Xentrix CORE
 
 > **Status:** Draft **v0.48** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 20 November 2026 (Persediaan spek terkunci v0.1; pointer Cabang v0.22 batch pixel §19.8–§19.10 + Kehadiran CORE; domain kredit inti dari v0.28)  
+> **Tanggal:** 20 November 2026 (Persediaan spek terkunci v0.1; pointer Cabang **v0.23** + EDGE **v0.19** Kehadiran sync / Laporan Collector; domain kredit inti dari v0.28)  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff + **catatan keluarga produk / lisensi**  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
@@ -65,7 +65,7 @@
 | 33 | Admin / provisi | Field form tetap ada; **tidak mengubah** rumus angsuran flat §13 (biaya terpisah dari angsuran) |
 | 34 | Accounting `LOAN_DISBURSED` | Arah **Phase 6** saja. Phase 3/4: opsional stub/catatan event — **jangan** bangun GL penuh |
 | 35 | Validasi field (wajib/opsional) | **Untuk sekarang: jangan hard-wajibkan field** di form (nasabah / kredit / agunan / dll.). Fokus UI & alur dulu; **aturan validasi wajib** = fase setelah UI selesai |
-| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.22**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.12**; **§16 CIF**; **§17 Master Laporan**; **§18 filter UI mode `000`**; **§19.0–§19.10 pixel** (COA + Inv/BDD/ABA + batch laporan/list + Kehadiran CORE); Manual Debet **wipe**. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
+| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.23**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.12**; **§16 CIF**; **§17 Master Laporan** (+ **`LAPORAN_COLLECTOR`** TERBATAS); **§18 filter UI mode `000`**; **§19.0–§19.12 pixel** (COA + Inv/BDD/ABA + batch laporan/list + Kehadiran CORE + **Collector**); sync Kehadiran Edge → EDGE **§2.14**. Manual Debet **wipe**. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
 | 36a | Persediaan (Pembukuan) | **Spek terkunci v0.1** — belum coding. Menu **Pembukuan → Persediaan** (`PEMBUKUAN_PERSEDIAAN`): tab **Kendaraan** / **Lainnya**; create langsung + Dr/Cr (tanpa limit/otor); pengkinian & convert wajib hak **`OTOR_PERSEDIAAN`**; COA set di create saja (pengkinian harga Δ ke leaf sama, **tanpa** pilih COA ulang); Kendaraan → Agunan **one-way** (wajib kontrak + nilai taksasi + Dr keluar user); laporan `LAPORAN_PERSEDIAAN` + ML TERBATAS `PERSEDIAAN`. Track mirip Inventaris; beda = tanpa Pair2/amor, boleh edit, hak khusus, convert Agunan. Detail → `BLUEPRINT-PERSEDIAAN-XENTRIX.md` |
 | 37 | Foto agunan | Upload gambar biasa (jenis/slot bebas — admin yang input). **Tanpa GPS**. Jumlah/slot wajib = menyusul bersama paket validasi (§0 no.35) |
 | 38 | Brand & shell UI | Nama produk default **Xentrix CORE**. Login + shell mengikuti **mockup** (Ant Design). Setelah login: **Dashboard notebook kosong** (welcome banner saja; **tanpa** KPI/chart/tabel). Pengaturan “menu awal favorit” = menyusul. Nama perusahaan buyer = Pengaturan Sistem |
@@ -1195,12 +1195,14 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Mapping jurnal `AUTO_DEBIT` penuh + sumber dana dropping / piutang hybrid (§0 no.52d)  
 - Validasi keras / slip print teller  
 - Detail flow UI layar Collection JTO (Phase 5 — menyusul)  
-- Multi-cabang & nomor kontrak per cabang (domain Cabang v0.22; coding setelah EDGE)  
+- Multi-cabang & nomor kontrak per cabang (domain Cabang v0.23; coding setelah EDGE)  
 - Pengaturan “menu awal favorit” per user  
 - Peringatan nasabah bermasalah (fitur tambahan)  
 - Pixel UI breakdown pelunasan (layout jadwal) — diperjelas kemudian  
 
 **Terkunci v0.47 (20 Nov 2026):** Pointer Cabang **v0.22** — §19.8–§19.10 batch Nominatif/Angsuran/Agunan/Transaksi + list Kredit/Dropping/Agunan + Kehadiran CORE. **Versi app tidak di-bump.**
+
+**Terkunci v0.49 (20 Nov 2026):** Pointer Cabang **v0.23** (§19.12 Laporan Collector TERBATAS) + EDGE **v0.19** (§2.14 sync Kehadiran multi-cabang). **Versi app tidak di-bump.**
 
 **Terkunci v0.48 (20 Nov 2026):** Persediaan spek **v0.1** — `BLUEPRINT-PERSEDIAAN-XENTRIX.md` + §0 no.36a; Cabang §17.3 TERBATAS `PERSEDIAAN`. **Versi app tidak di-bump.**
 
@@ -2854,3 +2856,4 @@ SA login → Setting Penomoran + Master Parameter
 | 0.46 | 2026-11-20 | **Pointer Cabang v0.21** §19.5–§19.7 Inventaris/BDD/Rincian ABA. §0 no.36 sync. **Versi app tidak di-bump** |
 | 0.47 | 2026-11-20 | **Pointer Cabang v0.22** §19.8–§19.10 batch laporan/list + Kehadiran CORE. §0 no.36 sync. **Versi app tidak di-bump** |
 | 0.48 | 2026-11-20 | **Persediaan spek terkunci v0.1** — companion `BLUEPRINT-PERSEDIAAN-XENTRIX.md`; §0 no.36a; Cabang §17.3 TERBATAS + `PERSEDIAAN`. **Versi app tidak di-bump** |
+| 0.49 | 2026-11-20 | **Pointer Cabang v0.23** §19.12 Laporan Collector TERBATAS + EDGE **v0.19** §2.14 sync Kehadiran multi-cabang. §0 no.36 sync. **Versi app tidak di-bump** |
