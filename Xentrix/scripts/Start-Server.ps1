@@ -422,7 +422,9 @@ function Open-Firewall($port) {
   $existing = Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue
   if ($existing) {
     Set-NetFirewallRule -DisplayName $name -Enabled True -Action Allow | Out-Null
-    Set-NetFirewallPortFilter -AssociatedNetFirewallRule $existing -Protocol TCP -LocalPort $port -ErrorAction SilentlyContinue | Out-Null
+    # Set-NetFirewallPortFilter has no -AssociatedNetFirewallRule parameter.
+    # The rule must arrive through the pipeline.
+    $existing | Get-NetFirewallPortFilter | Set-NetFirewallPortFilter -Protocol TCP -LocalPort $port | Out-Null
     return
   }
   New-NetFirewallRule -DisplayName $name -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow | Out-Null
