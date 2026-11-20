@@ -167,7 +167,7 @@ Penerbitan & penyimpanan histori issue (perusahaan, jenis, MID, cabang ke berapa
 
 1. MD **EDGE** (dokumen ini) — domain modul + **§2.14** sync Kehadiran multi-cabang (v0.19)  
 2. MD **Cabang** — domain **v0.23** (termasuk Laporan Collector §19.12)  
-3. MD **Xentrix HQ** — **antrian spek berikutnya**  
+3. MD **Xentrix HQ** — domain lisensi **v0.2** (`BLUEPRINT-HQ-XENTRIX.md`); package zip menyusul  
 4. Baru **coding EDGE** → smoke + uji manual  
 5. Coding Cabang → uji  
 6. Coding HQ → uji  
@@ -1904,7 +1904,7 @@ Fase 1–2 **wajib dulu** sebelum bayar/operasi VPS & Cloudflare. Fase 5 **paral
 - SPA Edge: deploy terpisah (boleh monorepo kode) — belum dikunci keras.
 - Detail payload token `EDGE-` / persistensi entitlement di `license_state` (atau tabel modul) = saat coding (setelah semua MD selesai).
 - Open tipis: §1.9 · §2.13 · §3.10 · §4.9 · §5.7 · §6.7.
-- **MD berikutnya:** lengkapi **Xentrix HQ** (`BLUEPRINT-HQ-XENTRIX.md`) sebelum coding EDGE.
+- **HQ:** domain lisensi **v0.2** terkunci; antrian spek = **package zip** (init / delta / full) di HQ.
 
 ---
 
