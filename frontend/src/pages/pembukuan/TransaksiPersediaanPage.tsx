@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { fetchLaporanFilterScope } from '../../api/laporanScope'
 import {
   Alert,
   App,
@@ -105,6 +106,16 @@ export function TransaksiPersediaanPage() {
   const [convertTaksasi, setConvertTaksasi] = useState<number | null>(null)
   const [convertCoaDebetKeluarId, setConvertCoaDebetKeluarId] = useState<number | null>(null)
   const [form] = Form.useForm<FormValues>()
+  const [userHome, setUserHome] = useState<string | null>(null)
+
+  const canMutateRow = useCallback(
+    (row: { kodeCabang?: string | null }) => {
+      if (!userHome) return true
+      const cap = (row.kodeCabang ?? '').trim()
+      return cap === userHome
+    },
+    [userHome],
+  )
 
   const masterOk =
     jenis === 'KENDARAAN' ? Boolean(master?.kendaraanLengkap) : Boolean(master?.lainnyaLengkap)
@@ -167,6 +178,12 @@ export function TransaksiPersediaanPage() {
   }, [reloadList])
 
   useEffect(() => {
+    void fetchLaporanFilterScope()
+      .then((s) => setUserHome(s.homeBranch?.trim() || null))
+      .catch(() => setUserHome(null))
+  }, [])
+
+  useEffect(() => {
     void reloadCoa()
   }, [reloadCoa])
 
@@ -177,9 +194,17 @@ export function TransaksiPersediaanPage() {
     setEditing(null)
   }, [jenis, form])
 
-  const loadEdit = async (id: number) => {
+  const loadEdit = async (id: number, row?: PersediaanListItem) => {
+    if (row && !canMutateRow(row)) {
+      message.warning('Dokumen bukan cabang home Anda — hanya dapat dilihat.')
+      return
+    }
     try {
       const d = await getPersediaan(id)
+      if (!canMutateRow(d)) {
+        message.warning('Dokumen bukan cabang home Anda — hanya dapat dilihat.')
+        return
+      }
       setEditing(d)
       form.setFieldsValue({
         harga: Number(d.harga),
@@ -887,8 +912,8 @@ export function TransaksiPersediaanPage() {
         dataSource={list}
         pagination={{ pageSize: 10 }}
         onRow={(row) => ({
-          onDoubleClick: () => void loadEdit(row.id),
-          style: { cursor: 'pointer' },
+          onDoubleClick: () => void loadEdit(row.id, row),
+          style: { cursor: canMutateRow(row) ? 'pointer' : 'default' },
         })}
       />
       <Paragraph type="secondary" style={{ marginTop: 8 }}>

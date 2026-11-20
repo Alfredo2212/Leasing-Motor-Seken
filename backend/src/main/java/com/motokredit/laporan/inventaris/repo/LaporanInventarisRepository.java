@@ -36,12 +36,14 @@ public interface LaporanInventarisRepository extends JpaRepository<TransaksiInve
         t.userTransaksiId,
         u.username,
         u.fullName,
+        u.homeBranch,
         t.otorisasiRequestId
       )
       FROM TransaksiInventaris t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
       WHERE t.jenis = :jenis
         AND t.tanggalSet <= :posisi
+        AND u.homeBranch IN :creatorHomes
         AND (:userId IS NULL OR t.userTransaksiId = :userId)
         AND (
           :qBlank = true
@@ -53,6 +55,7 @@ public interface LaporanInventarisRepository extends JpaRepository<TransaksiInve
   List<LaporanInventarisListRow> findList(
       @Param("posisi") LocalDate posisi,
       @Param("jenis") String jenis,
+      @Param("creatorHomes") List<String> creatorHomes,
       @Param("userId") Long userId,
       @Param("qBlank") boolean qBlank,
       @Param("q") String q);

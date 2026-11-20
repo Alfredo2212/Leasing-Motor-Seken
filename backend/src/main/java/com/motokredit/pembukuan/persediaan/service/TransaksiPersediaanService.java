@@ -1,5 +1,6 @@
 package com.motokredit.pembukuan.persediaan.service;
 
+import com.motokredit.access.service.OperasionalListCabangSupport;
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.service.CabangTrxJurnalService;
@@ -243,6 +244,7 @@ public class TransaksiPersediaanService {
     if (!PersediaanStatus.AKTIF.equals(live.getStatus())) {
       throw new ApiException(HttpStatus.CONFLICT, "Hanya Persediaan AKTIF yang dapat dikinikan.");
     }
+    assertMutasiHomePersediaan(live, pengaju);
     OtorisasiPersediaanService.AjukanResult result =
         otorisasiPersediaanService.ajukan(live, request, fotosBaru, pengaju);
     TransaksiPersediaan refreshed =
@@ -258,6 +260,7 @@ public class TransaksiPersediaanService {
             .findById(id)
             .orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Persediaan tidak ditemukan."));
+    assertMutasiHomePersediaan(live, pengaju);
     OtorisasiPersediaanService.AjukanResult result =
         otorisasiPersediaanService.ajukanConvert(live, request, pengaju);
     TransaksiPersediaan refreshed = persediaanRepository.findById(id).orElse(live);
@@ -308,6 +311,24 @@ public class TransaksiPersediaanService {
     row.setNama(nama);
     row.setKuantitas(request.kuantitas());
     row.setKeterangan(trimToNull(request.keterangan()));
+  }
+
+  /** Mutasi hanya di cabang record (= home pengaju saat create); selaras Persediaan §7 / Inventaris. */
+  private static void assertMutasiHomePersediaan(TransaksiPersediaan row, UserAccount actor) {
+    if (actor == null) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "Sesi login tidak valid.");
+    }
+    if (actor.isSa()) {
+      return;
+    }
+    String home = OperasionalListCabangSupport.resolveCreatorHome(actor);
+    String cap =
+        row.getKodeCabang() == null || row.getKodeCabang().isBlank()
+            ? home
+            : row.getKodeCabang().trim();
+    if (!home.equals(cap)) {
+      throw new ApiException(HttpStatus.FORBIDDEN, OperasionalListCabangSupport.MSG_MUTASI_NON_HOME);
+    }
   }
 
   private void gateSaldo(Long userId, Long debetId, Long kreditId, BigDecimal harga) {

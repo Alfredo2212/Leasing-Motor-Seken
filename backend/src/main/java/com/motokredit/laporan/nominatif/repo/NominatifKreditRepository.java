@@ -33,7 +33,8 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
         c.kolSaatItu,
         c.kolCifSaatItu,
         c.saldoTitipan,
-        l.status
+        l.status,
+        l.kodeCabang
       )
       FROM ContractEodSnapshot c
       JOIN LoanContract l ON l.id = c.loanContractId
@@ -53,6 +54,7 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
         AND (:kolCifBlank = true OR c.kolCifSaatItu IN :kolCifs)
         AND (:tglFrom IS NULL OR l.tanggalMulai >= :tglFrom)
         AND (:tglTo IS NULL OR l.tanggalMulai <= :tglTo)
+        AND (:cabangBlank = true OR COALESCE(l.kodeCabang, '') IN :cabangs)
       ORDER BY COALESCE(l.nomorRekeningKredit, ''), l.id
       """)
   List<NominatifSnapshotRow> findNominatifSnapshotRows(
@@ -65,5 +67,7 @@ public interface NominatifKreditRepository extends JpaRepository<LoanContract, L
       @Param("kolCifBlank") boolean kolCifBlank,
       @Param("kolCifs") Collection<Short> kolCifs,
       @Param("tglFrom") LocalDate tglFrom,
-      @Param("tglTo") LocalDate tglTo);
+      @Param("tglTo") LocalDate tglTo,
+      @Param("cabangBlank") boolean cabangBlank,
+      @Param("cabangs") Collection<String> cabangs);
 }

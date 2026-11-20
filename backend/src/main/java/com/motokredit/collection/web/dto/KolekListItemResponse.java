@@ -17,4 +17,5 @@ public record KolekListItemResponse(
     BigDecimal sisaPokok,
     BigDecimal sisaBunga,
     BigDecimal denda,
-    BigDecimal saldoBerjalan) {}
+    BigDecimal saldoBerjalan,
+    String kodeCabang) {}

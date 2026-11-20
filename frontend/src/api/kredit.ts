@@ -17,6 +17,8 @@ export type KreditListItem = {
   tenorBulan: number | null
   nomorKontrak: string | null
   nomorRekeningKredit: string | null
+  /** Dimensi filter cabang (home pembuat / cabang kontrak). */
+  listCabang: string | null
   createdAt: string
 }
 
@@ -94,8 +96,11 @@ async function parseJsonSafe(response: Response): Promise<MessageBody & Record<s
   }
 }
 
-export async function listKredit(): Promise<KreditListItem[]> {
-  const response = await fetch('/api/kredit', { credentials: 'include' })
+export async function listKredit(cabang?: string | null): Promise<KreditListItem[]> {
+  const qs = new URLSearchParams()
+  if (cabang != null && cabang.trim() !== '') qs.set('cabang', cabang.trim())
+  const suffix = qs.toString() ? `?${qs}` : ''
+  const response = await fetch(`/api/kredit${suffix}`, { credentials: 'include' })
   if (!response.ok) {
     const body = await parseJsonSafe(response)
     throw new Error(body.message ?? 'Gagal memuat daftar kredit')

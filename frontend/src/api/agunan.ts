@@ -13,6 +13,7 @@ export type AgunanListItem = {
   nomorPolisi: string | null
   nilaiTaksasi: number | null
   jumlahFoto: number
+  listCabang: string | null
   createdAt: string
 }
 
@@ -93,10 +94,19 @@ async function parseJsonSafe(response: Response): Promise<MessageBody & Record<s
   }
 }
 
-export async function listAgunan(loanContractId?: number): Promise<AgunanListItem[]> {
-  const qs =
-    loanContractId != null ? `?loanContractId=${encodeURIComponent(String(loanContractId))}` : ''
-  const response = await fetch(`/api/agunan${qs}`, { credentials: 'include' })
+export async function listAgunan(opts?: {
+  loanContractId?: number
+  cabang?: string | null
+}): Promise<AgunanListItem[]> {
+  const qs = new URLSearchParams()
+  if (opts?.loanContractId != null) {
+    qs.set('loanContractId', String(opts.loanContractId))
+  }
+  if (opts?.cabang != null && opts.cabang.trim() !== '') {
+    qs.set('cabang', opts.cabang.trim())
+  }
+  const suffix = qs.toString() ? `?${qs}` : ''
+  const response = await fetch(`/api/agunan${suffix}`, { credentials: 'include' })
   if (!response.ok) {
     const body = await parseJsonSafe(response)
     throw new Error(body.message ?? 'Gagal memuat daftar agunan')

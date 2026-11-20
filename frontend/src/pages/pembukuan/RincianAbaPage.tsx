@@ -21,8 +21,10 @@ import type { MenuProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
+import { CABANG_KONSOL, useCabangFilter } from '../../hooks/useCabangFilter'
 import {
   fetchRincianAbaDeposito,
   fetchRincianAbaDepositoPerpanjangan,
@@ -173,8 +175,12 @@ function demandLeafColumns(): ColumnsType<RincianAbaDemandLeaf> {
 }
 
 /** Kolom baris rekening demand-deposit — shared by Tabungan & Giro. Edit bunga AKTIF only. */
-function demandRowColumns(onEditBunga: (row: RincianAbaRow) => void): ColumnsType<RincianAbaRow> {
-  return [
+function demandRowColumns(
+  onEditBunga: (row: RincianAbaRow) => void,
+  canMutateRow: (row: RincianAbaRow) => boolean,
+  showKolomCabang: boolean,
+): ColumnsType<RincianAbaRow> {
+  const cols: ColumnsType<RincianAbaRow> = [
     {
       title: 'Nomor Rekening',
       dataIndex: 'nomorRekening',
@@ -219,23 +225,31 @@ function demandRowColumns(onEditBunga: (row: RincianAbaRow) => void): ColumnsTyp
       render: (s: string) =>
         s === 'AKTIF' ? <Tag color="processing">AKTIF</Tag> : <Tag>NONAKTIF</Tag>,
     },
-    {
-      title: '',
-      key: 'aksi',
-      width: 88,
-      render: (_, row) =>
-        row.status === 'AKTIF' ? (
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => onEditBunga(row)}
-          >
-            Bunga
-          </Button>
-        ) : null,
-    },
   ]
+  if (showKolomCabang) {
+    cols.splice(1, 0, {
+      title: 'Cabang',
+      dataIndex: 'kodeCabang',
+      width: 72,
+    })
+  }
+  cols.push({
+    title: '',
+    key: 'aksi',
+    width: 88,
+    render: (_, row) =>
+      row.status === 'AKTIF' && canMutateRow(row) ? (
+        <Button
+          type="link"
+          size="small"
+          icon={<EditOutlined />}
+          onClick={() => onEditBunga(row)}
+        >
+          Bunga
+        </Button>
+      ) : null,
+  })
+  return cols
 }
 
 type DemandTabContentProps = {
@@ -251,6 +265,9 @@ type DemandTabContentProps = {
   filteredRowCount: number
   exportMenu: MenuProps['items']
   onEditBunga: (row: RincianAbaRow) => void
+  cabangFilter: ReturnType<typeof useCabangFilter>
+  onReset: () => void
+  canMutateRow: (row: RincianAbaRow) => boolean
 }
 
 /** Panel tree demand-deposit — shared by Tabungan & Giro (tanpa filter Balance). */
@@ -267,12 +284,26 @@ function DemandTabContent({
   filteredRowCount,
   exportMenu,
   onEditBunga,
+  cabangFilter,
+  onReset,
+  canMutateRow,
 }: DemandTabContentProps) {
   const leafColumns = useMemo(() => demandLeafColumns(), [])
-  const rowColumns = useMemo(() => demandRowColumns(onEditBunga), [onEditBunga])
+  const rowColumns = useMemo(
+    () => demandRowColumns(onEditBunga, canMutateRow, cabangFilter.showKolomCabang),
+    [onEditBunga, canMutateRow, cabangFilter.showKolomCabang],
+  )
 
   return (
     <div>
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16, maxWidth: 720 }}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
       {!tree?.parentConfigured ? (
         <Alert
           type="warning"
@@ -290,6 +321,14 @@ function DemandTabContent({
       )}
 
       <Space wrap style={{ marginBottom: 12 }}>
+        {!cabangFilter.empty ? (
+          <CabangFilterSelect
+            value={cabangFilter.cabang}
+            options={cabangFilter.options}
+            loading={cabangFilter.loading}
+            onChange={cabangFilter.setCabang}
+          />
+        ) : null}
         <Select
           value={statusFilter}
           onChange={onStatusFilterChange}
@@ -307,11 +346,17 @@ function DemandTabContent({
           onChange={(e) => onSearchChange(e.target.value)}
           style={{ width: 260 }}
         />
-        <Button onClick={onReload} loading={loading}>
+        <Button onClick={onReload} loading={loading} disabled={cabangFilter.empty}>
           Muat ulang
         </Button>
+        <Button onClick={onReset} disabled={cabangFilter.empty}>
+          Reset
+        </Button>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button icon={<DownloadOutlined />} disabled={!tree?.parentConfigured}>
+          <Button
+            icon={<DownloadOutlined />}
+            disabled={!tree?.parentConfigured || cabangFilter.empty}
+          >
             Export
           </Button>
         </Dropdown>
@@ -381,8 +426,22 @@ function parseAbaTab(raw: string | null): AbaTabKey | null {
 export function RincianAbaPage() {
   const { message } = App.useApp()
   const [searchParams, setSearchParams] = useSearchParams()
+  const cabangFilter = useCabangFilter()
   const tabFromUrl = parseAbaTab(searchParams.get('tab'))
   const [activeTab, setActiveTab] = useState<AbaTabKey>(tabFromUrl ?? 'tabungan')
+
+  const userHome = cabangFilter.scope?.homeBranch ?? null
+  const filterCabang = cabangFilter.cabang
+
+  const canMutateRow = useCallback(
+    (row: RincianAbaRow) => {
+      if (!userHome || !filterCabang || cabangFilter.empty) return false
+      const cap = (row.kodeCabang ?? '').trim()
+      if (cap !== userHome) return false
+      return filterCabang === CABANG_KONSOL || filterCabang === userHome
+    },
+    [userHome, filterCabang, cabangFilter.empty],
+  )
 
   useEffect(() => {
     if (tabFromUrl) {
@@ -420,10 +479,14 @@ export function RincianAbaPage() {
   const [savingPerpanjangan, setSavingPerpanjangan] = useState(false)
   const [bungaPerpanjang, setBungaPerpanjang] = useState<number | null>(null)
 
-  const loadTabungan = async () => {
+  const loadTabungan = async (cabang: string | null = cabangFilter.cabang) => {
+    if (cabangFilter.empty || !cabang) {
+      setTreeTabungan(null)
+      return
+    }
     setLoadingTabungan(true)
     try {
-      setTreeTabungan(await fetchRincianAbaTabungan())
+      setTreeTabungan(await fetchRincianAbaTabungan(cabang))
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Tabungan')
     } finally {
@@ -431,10 +494,14 @@ export function RincianAbaPage() {
     }
   }
 
-  const loadGiro = async () => {
+  const loadGiro = async (cabang: string | null = cabangFilter.cabang) => {
+    if (cabangFilter.empty || !cabang) {
+      setTreeGiro(null)
+      return
+    }
     setLoadingGiro(true)
     try {
-      setTreeGiro(await fetchRincianAbaGiro())
+      setTreeGiro(await fetchRincianAbaGiro(cabang))
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Giro')
     } finally {
@@ -442,10 +509,14 @@ export function RincianAbaPage() {
     }
   }
 
-  const loadDeposito = async () => {
+  const loadDeposito = async (cabang: string | null = cabangFilter.cabang) => {
+    if (cabangFilter.empty || !cabang) {
+      setTreeDeposito(null)
+      return
+    }
     setLoadingDeposito(true)
     try {
-      setTreeDeposito(await fetchRincianAbaDeposito())
+      setTreeDeposito(await fetchRincianAbaDeposito(cabang))
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Deposito')
     } finally {
@@ -453,12 +524,28 @@ export function RincianAbaPage() {
     }
   }
 
-  useEffect(() => {
+  const reloadAll = useCallback(() => {
     void loadTabungan()
     void loadGiro()
     void loadDeposito()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- muat awal sekali
-  }, [])
+  }, [cabangFilter.cabang, cabangFilter.empty])
+
+  useEffect(() => {
+    if (cabangFilter.loading) return
+    reloadAll()
+  }, [cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty, reloadAll])
+
+  const onResetFilters = () => {
+    cabangFilter.resetCabang()
+    setStatusFilterTabungan('SEMUA')
+    setSearchTabungan('')
+    setStatusFilterGiro('SEMUA')
+    setSearchGiro('')
+    setStatusFilterDeposito('SEMUA')
+    setBalanceFilterDeposito('SEMUA')
+    setSearchDeposito('')
+    window.setTimeout(() => void reloadAll(), 0)
+  }
 
   const filteredTabunganLeaves = useMemo(
     () => filterLeaves(treeTabungan?.leaves ?? [], statusFilterTabungan, searchTabungan),
@@ -511,6 +598,7 @@ export function RincianAbaPage() {
             {
               status: statusFilterTabungan,
               search: searchTabungan,
+              cabang: filterCabang ?? '001',
             },
             { parentLabel: treeTabungan.parentCoaLabel },
           )
@@ -538,6 +626,7 @@ export function RincianAbaPage() {
             {
               status: statusFilterTabungan,
               search: searchTabungan,
+              cabang: filterCabang ?? '001',
             },
             { parentLabel: treeTabungan.parentCoaLabel },
           )
@@ -568,6 +657,7 @@ export function RincianAbaPage() {
             {
               status: statusFilterGiro,
               search: searchGiro,
+              cabang: filterCabang ?? '001',
             },
             { parentLabel: treeGiro.parentCoaLabel },
           )
@@ -595,6 +685,7 @@ export function RincianAbaPage() {
             {
               status: statusFilterGiro,
               search: searchGiro,
+              cabang: filterCabang ?? '001',
             },
             { parentLabel: treeGiro.parentCoaLabel },
           )
@@ -626,6 +717,7 @@ export function RincianAbaPage() {
               status: statusFilterDeposito,
               balance: balanceFilterDeposito,
               search: searchDeposito,
+              cabang: filterCabang ?? '001',
             },
             { parentLabel: treeDeposito.parentCoaLabel },
           )
@@ -654,6 +746,7 @@ export function RincianAbaPage() {
               status: statusFilterDeposito,
               balance: balanceFilterDeposito,
               search: searchDeposito,
+              cabang: filterCabang ?? '001',
             },
             { parentLabel: treeDeposito.parentCoaLabel },
           )
@@ -730,7 +823,9 @@ export function RincianAbaPage() {
     void loadPerpanjangan(row.id)
   }
 
-  const depositoViewOnly = editDepositoRow?.status === 'NONAKTIF'
+  const depositoViewOnly =
+    editDepositoRow?.status === 'NONAKTIF' ||
+    (editDepositoRow != null && !canMutateRow(editDepositoRow))
 
   const submitPerpanjangan = async () => {
     if (!editDepositoRow || editDepositoRow.status !== 'AKTIF') return
@@ -830,7 +925,8 @@ export function RincianAbaPage() {
     },
   ]
 
-  const rowColumnsDeposito: ColumnsType<RincianAbaRow> = [
+  const rowColumnsDeposito: ColumnsType<RincianAbaRow> = useMemo(() => {
+    const cols: ColumnsType<RincianAbaRow> = [
     {
       title: 'No Rek',
       dataIndex: 'nomorRekening',
@@ -889,32 +985,48 @@ export function RincianAbaPage() {
       render: (s: string) =>
         s === 'AKTIF' ? <Tag color="processing">AKTIF</Tag> : <Tag>NONAKTIF</Tag>,
     },
-    {
+  ]
+    if (cabangFilter.showKolomCabang) {
+      cols.splice(1, 0, {
+        title: 'Cabang',
+        dataIndex: 'kodeCabang',
+        width: 72,
+      })
+    }
+    cols.push({
       title: '',
       key: 'aksi',
       width: 96,
-      render: (_, row) =>
-        row.status === 'AKTIF' ? (
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => openDepositoModal(row)}
-          >
-            Edit
-          </Button>
-        ) : (
-          <Button
-            type="link"
-            size="small"
-            icon={<HistoryOutlined />}
-            onClick={() => openDepositoModal(row)}
-          >
-            Riwayat
-          </Button>
-        ),
-    },
-  ]
+      render: (_, row) => {
+        if (row.status === 'AKTIF' && canMutateRow(row)) {
+          return (
+            <Button
+              type="link"
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => openDepositoModal(row)}
+            >
+              Edit
+            </Button>
+          )
+        }
+        if (row.status === 'NONAKTIF') {
+          return (
+            <Button
+              type="link"
+              size="small"
+              icon={<HistoryOutlined />}
+              onClick={() => openDepositoModal(row)}
+            >
+              Riwayat
+            </Button>
+          )
+        }
+        return null
+      },
+    })
+    return cols
+  }, [cabangFilter.showKolomCabang, canMutateRow])
 
   const tabunganContent = (
     <DemandTabContent
@@ -930,6 +1042,9 @@ export function RincianAbaPage() {
       filteredRowCount={filteredTabunganRowCount}
       exportMenu={exportMenuTabungan}
       onEditBunga={openEditBunga}
+      cabangFilter={cabangFilter}
+      onReset={onResetFilters}
+      canMutateRow={canMutateRow}
     />
   )
 
@@ -947,11 +1062,22 @@ export function RincianAbaPage() {
       filteredRowCount={filteredGiroRowCount}
       exportMenu={exportMenuGiro}
       onEditBunga={openEditBunga}
+      cabangFilter={cabangFilter}
+      onReset={onResetFilters}
+      canMutateRow={canMutateRow}
     />
   )
 
   const depositoContent = (
     <div>
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16, maxWidth: 720 }}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
       {!treeDeposito?.parentConfigured ? (
         <Alert
           type="warning"
@@ -970,6 +1096,14 @@ export function RincianAbaPage() {
       )}
 
       <Space wrap style={{ marginBottom: 12 }}>
+        {!cabangFilter.empty ? (
+          <CabangFilterSelect
+            value={cabangFilter.cabang}
+            options={cabangFilter.options}
+            loading={cabangFilter.loading}
+            onChange={cabangFilter.setCabang}
+          />
+        ) : null}
         <Select
           value={statusFilterDeposito}
           onChange={setStatusFilterDeposito}
@@ -997,11 +1131,21 @@ export function RincianAbaPage() {
           onChange={(e) => setSearchDeposito(e.target.value)}
           style={{ width: 260 }}
         />
-        <Button onClick={() => void loadDeposito()} loading={loadingDeposito}>
+        <Button
+          onClick={() => void loadDeposito()}
+          loading={loadingDeposito}
+          disabled={cabangFilter.empty}
+        >
           Muat ulang
         </Button>
+        <Button onClick={onResetFilters} disabled={cabangFilter.empty}>
+          Reset
+        </Button>
         <Dropdown menu={{ items: exportMenuDeposito }} placement="bottomRight">
-          <Button icon={<DownloadOutlined />} disabled={!treeDeposito?.parentConfigured}>
+          <Button
+            icon={<DownloadOutlined />}
+            disabled={!treeDeposito?.parentConfigured || cabangFilter.empty}
+          >
             Export
           </Button>
         </Dropdown>

@@ -33,6 +33,8 @@ import { JadwalKreditPage } from './pages/master/JadwalKreditPage'
 import { HariLiburPage } from './pages/master/HariLiburPage'
 import { KehadiranPage } from './pages/master/KehadiranPage'
 import { MasterCabangPage } from './pages/master/MasterCabangPage'
+import { MasterLaporanListPage } from './pages/master/MasterLaporanListPage'
+import { MasterLaporanScopePage } from './pages/master/MasterLaporanScopePage'
 import { LaporanKehadiranPage } from './pages/pelaporan/LaporanKehadiranPage'
 import { LaporanCollectorDetailPage } from './pages/pelaporan/LaporanCollectorDetailPage'
 import { LaporanCollectorListPage } from './pages/pelaporan/LaporanCollectorListPage'
@@ -267,6 +269,22 @@ function App() {
                 element={
                   <RequireMenu>
                     <MasterHubPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/laporan"
+                element={
+                  <RequireMenu>
+                    <MasterLaporanListPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/master/laporan/:id"
+                element={
+                  <RequireMenu>
+                    <MasterLaporanScopePage />
                   </RequireMenu>
                 }
               />
@@ -526,6 +544,8 @@ function App() {
               <Route path="/pembukuan/gl" element={<Navigate to="/pelaporan/buku-besar" replace />} />
               <Route path="/stub/jurnal" element={<Navigate to="/pelaporan/jurnal" replace />} />
               <Route path="/stub/gl" element={<Navigate to="/pelaporan/buku-besar" replace />} />
+              <Route path="/collection" element={<Navigate to="/pelaporan/angsuran" replace />} />
+              <Route path="/collection/*" element={<Navigate to="/pelaporan/angsuran" replace />} />
               <Route path="/collection/jto" element={<Navigate to="/pelaporan/angsuran" replace />} />
               <Route path="/collection/kolek" element={<Navigate to="/pelaporan/angsuran" replace />} />
               <Route path="/stub/jto" element={<Navigate to="/pelaporan/angsuran" replace />} />

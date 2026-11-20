@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Alert,
   App,
@@ -157,6 +157,7 @@ function TransaksiLink({ kode }: { kode: string }) {
 
 export function LaporanTransaksiDetailPage() {
   const { message } = App.useApp()
+  const [searchParams] = useSearchParams()
   const { kodeTransaksi: rawKode } = useParams()
   const navigate = useNavigate()
   const kodeTransaksi = (rawKode ?? '').trim()
@@ -256,7 +257,11 @@ export function LaporanTransaksiDetailPage() {
   ]
 
   const errMeta = loadError ? classifyLoadError(loadError) : null
-  const backToList = () => navigate('/pelaporan/transaksi')
+  const cabangQuery = searchParams.get('cabang')?.trim() || null
+  const consoleHref = cabangQuery
+    ? `/pelaporan/transaksi?cabang=${encodeURIComponent(cabangQuery)}`
+    : '/pelaporan/transaksi'
+  const backToList = () => navigate(consoleHref)
 
   const exportMenu: MenuProps['items'] = [
     {
@@ -557,7 +562,7 @@ export function LaporanTransaksiDetailPage() {
               <Button onClick={backToList}>Kembali</Button>
               <Text type="secondary">
                 Atau buka{' '}
-                <Link to="/pelaporan/transaksi">console laporan transaksi</Link>
+                <Link to={consoleHref}>console laporan transaksi</Link>
               </Text>
             </div>
           </>

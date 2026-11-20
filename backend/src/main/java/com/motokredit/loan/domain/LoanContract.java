@@ -92,6 +92,10 @@ public class LoanContract {
   @Column(name = "saldo_ppka_tercatat", precision = 18, scale = 2)
   private BigDecimal saldoPpkaTercatat;
 
+  /** Home pembuat draft (Cabang §19.9). */
+  @Column(name = "created_by_user_id")
+  private Long createdByUserId;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -276,6 +280,14 @@ public class LoanContract {
 
   public void setSaldoPpkaTercatat(BigDecimal saldoPpkaTercatat) {
     this.saldoPpkaTercatat = saldoPpkaTercatat;
+  }
+
+  public Long getCreatedByUserId() {
+    return createdByUserId;
+  }
+
+  public void setCreatedByUserId(Long createdByUserId) {
+    this.createdByUserId = createdByUserId;
   }
 
   public Instant getCreatedAt() {

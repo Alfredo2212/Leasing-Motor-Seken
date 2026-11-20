@@ -38,7 +38,8 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
           (SELECT SUM(s.denda) FROM InstallmentSchedule s
            WHERE s.loanContractId = l.id AND s.status <> :paidStatus),
           0),
-        b.saldoBerjalan
+        b.saldoBerjalan,
+        l.kodeCabang
       )
       FROM LoanContract l, Debitur d, ContractBalance b
       WHERE l.debtorId = d.id
@@ -53,6 +54,7 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
                 WHERE s2.loanContractId = l.id),
                0) >= :minHariTunggak
         )
+        AND (:cabangBlank = true OR COALESCE(l.kodeCabang, '') IN :cabangs)
       ORDER BY COALESCE(l.kolCif, 0) DESC,
                COALESCE(l.kolSaatIni, 0) DESC,
                COALESCE(
@@ -66,7 +68,9 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
       @Param("paidStatus") String paidStatus,
       @Param("kol") Short kol,
       @Param("kolCif") Short kolCif,
-      @Param("minHariTunggak") Integer minHariTunggak);
+      @Param("minHariTunggak") Integer minHariTunggak,
+      @Param("cabangBlank") boolean cabangBlank,
+      @Param("cabangs") java.util.Collection<String> cabangs);
 
   /**
    * List Kolek dari snapshot EOD pada {@code business_date = asOf}. Grain: 1 baris per kontrak di
@@ -101,7 +105,8 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
            WHERE s.loanContractId = c.loanContractId AND s.businessDate = :asOf
              AND s.status <> :paidStatus),
           0),
-        c.bakiDebet
+        c.bakiDebet,
+        l.kodeCabang
       )
       FROM ContractEodSnapshot c, LoanContract l, Debitur d
       WHERE c.loanContractId = l.id
@@ -116,6 +121,7 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
                 WHERE s2.loanContractId = c.loanContractId AND s2.businessDate = :asOf),
                0) >= :minHariTunggak
         )
+        AND (:cabangBlank = true OR COALESCE(l.kodeCabang, '') IN :cabangs)
       ORDER BY COALESCE(c.kolCifSaatItu, 0) DESC,
                COALESCE(c.kolSaatItu, 0) DESC,
                COALESCE(
@@ -129,7 +135,9 @@ public interface CollectionKolekRepository extends JpaRepository<LoanContract, L
       @Param("paidStatus") String paidStatus,
       @Param("kol") Short kol,
       @Param("kolCif") Short kolCif,
-      @Param("minHariTunggak") Integer minHariTunggak);
+      @Param("minHariTunggak") Integer minHariTunggak,
+      @Param("cabangBlank") boolean cabangBlank,
+      @Param("cabangs") java.util.Collection<String> cabangs);
 
   /**
    * Agregat NPL LIVE: ACTIVE dengan saldo_berjalan &gt; 0, group by kol_cif.

@@ -35,11 +35,13 @@ public interface LaporanBddRepository extends JpaRepository<TransaksiBdd, Long> 
         t.userTransaksiId,
         u.username,
         u.fullName,
+        u.homeBranch,
         t.otorisasiRequestId
       )
       FROM TransaksiBdd t
       LEFT JOIN UserAccount u ON u.id = t.userTransaksiId
       WHERE t.tanggalSet <= :posisi
+        AND u.homeBranch IN :creatorHomes
         AND (:userId IS NULL OR t.userTransaksiId = :userId)
         AND (
           :qBlank = true
@@ -49,6 +51,7 @@ public interface LaporanBddRepository extends JpaRepository<TransaksiBdd, Long> 
       """)
   List<LaporanBddListRow> findList(
       @Param("posisi") LocalDate posisi,
+      @Param("creatorHomes") List<String> creatorHomes,
       @Param("userId") Long userId,
       @Param("qBlank") boolean qBlank,
       @Param("q") String q);

@@ -1,6 +1,7 @@
 package com.motokredit.eod.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.agunan.repo.AgunanRepository;
@@ -46,6 +47,7 @@ public class PpkaEodService {
   private final EodPpkaStubJournalRepository stubJournalRepository;
   private final JurnalService jurnalService;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   public PpkaEodService(
       LoanContractRepository loanContractRepository,
@@ -56,7 +58,8 @@ public class PpkaEodService {
       KolektibilitasPpkaCoaRepository ppkaCoaRepository,
       EodPpkaStubJournalRepository stubJournalRepository,
       JurnalService jurnalService,
-      JurnalKeteranganHelper jurnalKeteranganHelper) {
+      JurnalKeteranganHelper jurnalKeteranganHelper,
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.kolekRepository = kolekRepository;
@@ -66,6 +69,7 @@ public class PpkaEodService {
     this.stubJournalRepository = stubJournalRepository;
     this.jurnalService = jurnalService;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   public record Result(
@@ -165,6 +169,9 @@ public class PpkaEodService {
           delta.compareTo(BigDecimal.ZERO) > 0
               ? JournalEventTypes.PPKA_FORM
               : JournalEventTypes.PPKA_ADJUST;
+      // PHASE 15.15 — 3-leaf PPKA Master Kredit: tag cabang kontrak (Cabang §15.2).
+      String kodeCabangKontrak = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+      cabangTrxJurnalService.assertCabangSiapUntukTag(kodeCabangKontrak);
       jurnalService.postPair(
           businessDate,
           eventType,
@@ -172,13 +179,18 @@ public class PpkaEodService {
               + jurnalKeteranganHelper.kreditAnDebitur(loan)
               + " delta="
               + delta.toPlainString(),
+          null,
           stub.getCoaDebetId(),
           stub.getCoaKreditId(),
           delta.abs(),
           JournalEventTypes.SRC_EOD_PPKA,
           loan.getId(),
           loan.getId(),
-          null);
+          null,
+          null,
+          null,
+          false,
+          kodeCabangKontrak);
 
       loan.setSaldoPpkaTercatat(target);
       loan.touchUpdatedAt();

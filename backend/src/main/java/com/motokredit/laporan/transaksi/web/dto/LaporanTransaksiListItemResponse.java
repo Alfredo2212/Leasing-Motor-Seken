@@ -27,4 +27,5 @@ public record LaporanTransaksiListItemResponse(
     String status,
     String cif,
     String namaNasabah,
-    String norek) {}
+    String norek,
+    String kodeCabang) {}

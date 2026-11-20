@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -16,6 +16,8 @@ import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { listJto, type JtoAsOfMode, type JtoListItem } from '../api/collection'
+import { CabangFilterSelect } from '../components/CabangFilterSelect'
+import { useCabangFilter } from '../hooks/useCabangFilter'
 import { useLaporanColumnPrefs } from '../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../reportColumns'
 import {
@@ -29,6 +31,7 @@ const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
 
 const COLUMN_WIDTHS: Record<string, number> = {
+  cabang: 72,
   no: 52,
   nomorRekeningKredit: 140,
   nomorKontrak: 140,
@@ -95,6 +98,13 @@ function modeAlert(
 
 function buildJtoColumnMap(): Record<string, ColumnsType<JtoListItem>[number]> {
   return {
+    cabang: {
+      title: 'Cabang',
+      key: 'cabang',
+      dataIndex: 'kodeCabang',
+      width: COLUMN_WIDTHS.cabang,
+      render: (v: string | null | undefined) => v?.trim() || '-',
+    },
     no: {
       title: 'No',
       key: 'no',
@@ -203,19 +213,43 @@ function buildJtoColumnMap(): Record<string, ColumnsType<JtoListItem>[number]> {
   }
 }
 
-function columnsFromPrefs(defs: ResolvedReportColumn[]): ColumnsType<JtoListItem> {
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  showKolomCabang: boolean,
+): ColumnsType<JtoListItem> {
   const map = buildJtoColumnMap()
-  return defs
+  const fromPrefs = defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<JtoListItem>
+  if (showKolomCabang && map.cabang) {
+    return [map.cabang, ...fromPrefs]
+  }
+  return fromPrefs
 }
 
-export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) {
+export type CollectionEmbeddedCabangProps = {
+  embedded?: boolean
+  cabang?: string | null
+  showKolomCabang?: boolean
+  scopeEmpty?: boolean
+}
+
+export function CollectionJtoPage({
+  embedded = false,
+  cabang: cabangProp,
+  showKolomCabang: showColProp,
+  scopeEmpty: scopeEmptyProp,
+}: CollectionEmbeddedCabangProps) {
   const { message } = App.useApp()
+  const ownCabang = useCabangFilter({ syncUrl: !embedded })
+  const cabang = embedded ? cabangProp : ownCabang.cabang
+  const showKolomCabang = embedded ? !!showColProp : ownCabang.showKolomCabang
+  const scopeEmpty = embedded ? !!scopeEmptyProp : ownCabang.empty
+  const initialLoadDone = useRef(false)
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -229,24 +263,32 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
   const [loading, setLoading] = useState(false)
   const [form] = Form.useForm<FilterValues>()
 
-  const load = async (values?: FilterValues) => {
-    setLoading(true)
-    setBlockMessage(null)
-    try {
-      const v = values ?? form.getFieldsValue()
-      const range = v.tglRange
-      const asOfDay = v.asOf
-      const data = await listJto({
-        asOf: asOfDay?.isValid() ? asOfDay.format('YYYY-MM-DD') : undefined,
-        tglFrom: range?.[0]?.format('YYYY-MM-DD'),
-        tglTo: range?.[1]?.format('YYYY-MM-DD'),
-        minHariTunggak:
-          v.minHariTunggak != null && !Number.isNaN(v.minHariTunggak)
-            ? v.minHariTunggak
-            : undefined,
-        kol: v.kol != null && !Number.isNaN(v.kol) ? v.kol : undefined,
-        kolCif: v.kolCif != null && !Number.isNaN(v.kolCif) ? v.kolCif : undefined,
-      })
+  const load = useCallback(
+    async (values?: FilterValues, activeCabang?: string | null) => {
+      if (scopeEmpty) {
+        setRows([])
+        return
+      }
+      const branch = activeCabang ?? cabang
+      if (!branch) return
+      setLoading(true)
+      setBlockMessage(null)
+      try {
+        const v = values ?? form.getFieldsValue()
+        const range = v.tglRange
+        const asOfDay = v.asOf
+        const data = await listJto({
+          asOf: asOfDay?.isValid() ? asOfDay.format('YYYY-MM-DD') : undefined,
+          tglFrom: range?.[0]?.format('YYYY-MM-DD'),
+          tglTo: range?.[1]?.format('YYYY-MM-DD'),
+          minHariTunggak:
+            v.minHariTunggak != null && !Number.isNaN(v.minHariTunggak)
+              ? v.minHariTunggak
+              : undefined,
+          kol: v.kol != null && !Number.isNaN(v.kol) ? v.kol : undefined,
+          kolCif: v.kolCif != null && !Number.isNaN(v.kolCif) ? v.kolCif : undefined,
+          cabang: branch,
+        })
       setTanggalSistem(data.tanggalSistem)
       setAsOfLoaded(data.asOf)
       setMode(data.mode)
@@ -262,15 +304,49 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
       setAsOfLoaded(null)
       setBlockMessage(msg)
       message.error(msg)
-    } finally {
-      setLoading(false)
-    }
-  }
+      } finally {
+        setLoading(false)
+      }
+    },
+    [cabang, form, message, scopeEmpty],
+  )
 
   useEffect(() => {
-    void load()
+    if (embedded) {
+      if (scopeEmpty || !cabang) {
+        setRows([])
+        return
+      }
+      if (!initialLoadDone.current) {
+        initialLoadDone.current = true
+        void load(undefined, cabang)
+      }
+      return
+    }
+    if (ownCabang.loading) return
+    if (!initialLoadDone.current) {
+      initialLoadDone.current = true
+      if (!ownCabang.empty && ownCabang.cabang) {
+        void load(undefined, ownCabang.cabang)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [embedded, ownCabang.loading, scopeEmpty, cabang])
+
+  useEffect(() => {
+    if (!initialLoadDone.current) return
+    if (embedded) {
+      if (scopeEmpty || !cabang) {
+        setRows([])
+        return
+      }
+      void load(undefined, cabang)
+      return
+    }
+    if (ownCabang.loading || ownCabang.empty || !ownCabang.cabang) return
+    void load(undefined, ownCabang.cabang)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedded, cabang, scopeEmpty, ownCabang.cabang, ownCabang.empty, ownCabang.loading])
 
   const alert = modeAlert(mode, tanggalSistem, asOfLoaded, rows.length, loading, blockMessage)
   const tableBlocked = !!blockMessage
@@ -292,7 +368,13 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           const latest = await reloadPrefs()
           await exportLaporanAngsuranJtoExcel(
             rows,
-            { tanggalSistem, asOf: asOfLoaded, mode },
+            {
+              tanggalSistem,
+              asOf: asOfLoaded,
+              mode,
+              cabang: cabang ?? '001',
+              tab: 'jto',
+            },
             resolveExport(latest),
           )
           message.success('Excel JTO berhasil diunduh')
@@ -317,7 +399,13 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
           const latest = await reloadPrefs()
           await exportLaporanAngsuranJtoPdf(
             rows,
-            { tanggalSistem, asOf: asOfLoaded, mode },
+            {
+              tanggalSistem,
+              asOf: asOfLoaded,
+              mode,
+              cabang: cabang ?? '001',
+              tab: 'jto',
+            },
             resolveExport(latest),
           )
           message.success('PDF JTO berhasil diunduh')
@@ -329,17 +417,18 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
   ]
 
   const columns: ColumnsType<JtoListItem> = useMemo(
-    () => columnsFromPrefs(prefCols),
-    [prefCols],
+    () => columnsFromPrefs(prefCols, showKolomCabang),
+    [prefCols, showKolomCabang],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
+          (showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
       ),
-    [prefCols],
+    [prefCols, showKolomCabang],
   )
 
   return (
@@ -364,12 +453,27 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
 
       <Alert type={alert.type} showIcon style={{ marginBottom: 16 }} message={alert.message} />
 
+      {!embedded && scopeEmpty ? (
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={ownCabang.emptyMessage} />
+      ) : null}
+
       <Form
         form={form}
         layout="inline"
         style={{ marginBottom: 16, rowGap: 8 }}
-        onFinish={(v) => void load(v)}
+        onFinish={(v) => void load(v, cabang)}
+        hidden={scopeEmpty}
       >
+        {!embedded ? (
+          <Form.Item label="Cabang">
+            <CabangFilterSelect
+              value={ownCabang.cabang}
+              options={ownCabang.options}
+              loading={ownCabang.loading}
+              onChange={(kode) => ownCabang.setCabang(kode)}
+            />
+          </Form.Item>
+        ) : null}
         <Form.Item name="asOf" label="Tanggal laporan">
           <DatePicker format="DD/MM/YYYY" allowClear={false} />
         </Form.Item>
@@ -402,13 +506,14 @@ export function CollectionJtoPage({ embedded = false }: { embedded?: boolean }) 
             </Button>
             <Button
               onClick={() => {
+                if (!embedded) ownCabang.resetCabang()
                 const resetAsOf = tanggalSistem ? dayjs(tanggalSistem) : undefined
                 form.resetFields()
                 if (resetAsOf) {
                   form.setFieldsValue({ asOf: resetAsOf })
-                  void load({ asOf: resetAsOf })
+                  void load({ asOf: resetAsOf }, cabang)
                 } else {
-                  void load({})
+                  void load({}, cabang)
                 }
               }}
               disabled={loading}

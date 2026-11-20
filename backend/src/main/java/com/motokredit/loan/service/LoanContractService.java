@@ -1,6 +1,9 @@
 package com.motokredit.loan.service;
 
+import com.motokredit.access.service.OperasionalListCabangSupport;
 import com.motokredit.agunan.service.AgunanService;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
@@ -32,7 +35,9 @@ import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -53,6 +58,7 @@ public class LoanContractService {
   private final AgunanService agunanService;
   private final SystemDateService systemDateService;
   private final MasterKreditJenisBiayaService jenisBiayaService;
+  private final UserAccountRepository userAccountRepository;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -66,7 +72,8 @@ public class LoanContractService {
       ProductRepository productRepository,
       AgunanService agunanService,
       SystemDateService systemDateService,
-      MasterKreditJenisBiayaService jenisBiayaService) {
+      MasterKreditJenisBiayaService jenisBiayaService,
+      UserAccountRepository userAccountRepository) {
     this.loanContractRepository = loanContractRepository;
     this.biayaRepository = biayaRepository;
     this.scheduleRepository = scheduleRepository;
@@ -76,12 +83,23 @@ public class LoanContractService {
     this.agunanService = agunanService;
     this.systemDateService = systemDateService;
     this.jenisBiayaService = jenisBiayaService;
+    this.userAccountRepository = userAccountRepository;
   }
 
   @Transactional(readOnly = true)
-  public List<LoanContractListItemResponse> list() {
-    return loanContractRepository.findAllByOrderByCreatedAtDesc().stream()
-        .map(this::toListItem)
+  public List<LoanContractListItemResponse> list(
+      String cabangFilter, List<String> mlScope) {
+    if (mlScope == null || mlScope.isEmpty()) {
+      return List.of();
+    }
+    List<LoanContract> all = loanContractRepository.findAllByOrderByCreatedAtDesc();
+    Map<Long, UserAccount> creators = loadCreators(all);
+    return all.stream()
+        .filter(
+            loan ->
+                OperasionalListCabangSupport.matchesCabangFilter(
+                    dimensiCabang(loan, creators), cabangFilter, mlScope))
+        .map(loan -> toListItem(loan, creators))
         .toList();
   }
 
@@ -257,7 +275,7 @@ public class LoanContractService {
   }
 
   @Transactional
-  public LoanContractResponse create(CreateLoanContractRequest request) {
+  public LoanContractResponse create(CreateLoanContractRequest request, UserAccount actor) {
     if (request == null || request.debtorId() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Nasabah (debtor_id) wajib dipilih.");
     }
@@ -268,6 +286,7 @@ public class LoanContractService {
     LoanContract loan = new LoanContract();
     loan.setNoReferensiInternal(nextNoReferensi());
     loan.setDebtorId(debitur.getId());
+    loan.setCreatedByUserId(actor != null ? actor.getId() : null);
     loan.setStatus(LoanContractStatus.DRAFT_INPUT);
     loan.setMetodeBunga("FLAT");
     applyFields(
@@ -290,9 +309,10 @@ public class LoanContractService {
   }
 
   @Transactional
-  public LoanContractResponse update(Long id, UpdateLoanContractRequest request) {
+  public LoanContractResponse update(Long id, UpdateLoanContractRequest request, UserAccount actor) {
     LoanContract loan = requireLoan(id);
     requireEditableDraft(loan);
+    assertMutasiHomeLoan(loan, actor);
 
     if (request == null || request.debtorId() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Nasabah (debtor_id) wajib dipilih.");
@@ -326,9 +346,10 @@ public class LoanContractService {
   }
 
   @Transactional
-  public void delete(Long id) {
+  public void delete(Long id, UserAccount actor) {
     LoanContract loan = requireLoan(id);
     requireEditableDraft(loan);
+    assertMutasiHomeLoan(loan, actor);
     biayaRepository.deleteByLoanContractId(loan.getId());
     loanContractRepository.delete(loan);
   }
@@ -458,11 +479,13 @@ public class LoanContractService {
     return String.format("REF/%d/%05d", year, value);
   }
 
-  private LoanContractListItemResponse toListItem(LoanContract loan) {
+  private LoanContractListItemResponse toListItem(
+      LoanContract loan, Map<Long, UserAccount> creators) {
     Debitur d = debiturRepository.findById(loan.getDebtorId()).orElse(null);
     Product p = loan.getProductId() == null
         ? null
         : productRepository.findById(loan.getProductId()).orElse(null);
+    String listCabang = dimensiCabang(loan, creators);
     return new LoanContractListItemResponse(
         loan.getId(),
         loan.getNoReferensiInternal(),
@@ -476,7 +499,50 @@ public class LoanContractService {
         loan.getTenorBulan(),
         loan.getNomorKontrak(),
         loan.getNomorRekeningKredit(),
+        listCabang,
         loan.getCreatedAt());
+  }
+
+  private LoanContractListItemResponse toListItem(LoanContract loan) {
+    Map<Long, UserAccount> creators = loadCreators(List.of(loan));
+    return toListItem(loan, creators);
+  }
+
+  private String dimensiCabang(LoanContract loan, Map<Long, UserAccount> creators) {
+    UserAccount creator =
+        loan.getCreatedByUserId() == null
+            ? null
+            : creators.get(loan.getCreatedByUserId());
+    return OperasionalListCabangSupport.resolveDimensiCabang(
+        loan, OperasionalListCabangSupport.resolveCreatorHome(creator));
+  }
+
+  private void assertMutasiHomeLoan(LoanContract loan, UserAccount actor) {
+    UserAccount creator = null;
+    if (loan.getCreatedByUserId() != null) {
+      creator = userAccountRepository.findById(loan.getCreatedByUserId()).orElse(null);
+    }
+    OperasionalListCabangSupport.assertMutasiHome(loan, creator, actor);
+  }
+
+  private Map<Long, UserAccount> loadCreators(List<LoanContract> loans) {
+    if (loans == null || loans.isEmpty()) {
+      return Map.of();
+    }
+    List<Long> ids =
+        loans.stream()
+            .map(LoanContract::getCreatedByUserId)
+            .filter(id -> id != null)
+            .distinct()
+            .toList();
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, UserAccount> map = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(ids)) {
+      map.put(u.getId(), u);
+    }
+    return map;
   }
 
   private LoanContractResponse toResponse(LoanContract loan) {

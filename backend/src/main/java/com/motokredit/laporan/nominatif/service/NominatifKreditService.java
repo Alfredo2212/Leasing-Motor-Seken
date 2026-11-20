@@ -12,6 +12,7 @@ import com.motokredit.eod.repo.AutoDebetAllocationRepository;
 import com.motokredit.eod.repo.ContractEodSnapshotRepository;
 import com.motokredit.eod.repo.InstallmentEodSnapshotRepository;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.laporan.common.LaporanCabangSlice;
 import com.motokredit.laporan.nominatif.repo.NominatifKreditRepository;
 import com.motokredit.laporan.nominatif.repo.NominatifSnapshotRow;
 import com.motokredit.laporan.nominatif.web.dto.NominatifAgunanDto;
@@ -106,7 +107,14 @@ public class NominatifKreditService {
       LocalDate tglFrom,
       LocalDate tglTo,
       boolean outstandingOnly,
-      LocalDate posisi) {
+      LocalDate posisi,
+      String cabangFilter,
+      List<String> mlScope) {
+    if (mlScope == null || mlScope.isEmpty()) {
+      PosisiWindow windowEarly = resolvePosisi(posisi);
+      return new NominatifListResponse(
+          windowEarly.tanggalSistem(), List.of(), windowEarly.posisi(), windowEarly.tanggalTutupBuku());
+    }
     if (tglFrom != null && tglTo != null && tglFrom.isAfter(tglTo)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tanggal mulai 'dari' tidak boleh setelah 'sampai'.");
     }
@@ -146,6 +154,10 @@ public class NominatifKreditService {
     boolean kolCifBlank = kolCifFilter.isEmpty();
     Collection<Short> kolCifParam = kolCifBlank ? List.of((short) -1) : kolCifFilter;
 
+    List<String> cabangs = LaporanCabangSlice.concreteBranches(cabangFilter, mlScope);
+    boolean cabangBlank = cabangs.isEmpty();
+    Collection<String> cabangParam = cabangBlank ? List.of("") : cabangs;
+
     List<NominatifSnapshotRow> rows =
         nominatifKreditRepository.findNominatifSnapshotRows(
             window.tanggalTutupBuku(),
@@ -157,7 +169,9 @@ public class NominatifKreditService {
             kolCifBlank,
             kolCifParam,
             tglFrom,
-            tglTo);
+            tglTo,
+            cabangBlank,
+            cabangParam);
 
     Map<Long, List<InstallmentEodSnapshot>> byLoan = loadInstallments(window.tanggalTutupBuku(), rows);
     List<NominatifListItemResponse> items = new ArrayList<>();
@@ -440,7 +454,8 @@ public class NominatifKreditService {
         row.kolCifSaatItu(),
         totals.maxHari,
         row.tenorBulan(),
-        row.tanggalMulai());
+        row.tanggalMulai(),
+        row.kodeCabang());
   }
 
   private static SnapshotTotals totals(List<InstallmentEodSnapshot> rows, LocalDate posisi) {

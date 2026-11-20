@@ -45,6 +45,8 @@ export type LaporanInventarisListItem = {
   userNama: string | null
   /** Username otor, atau `-`. */
   otorUsername: string | null
+  /** Home cabang user pembuat (kolom mode 000). */
+  kodeCabang?: string | null
 }
 
 export type LaporanInventarisListResponse = {
@@ -63,6 +65,8 @@ export type LaporanInventarisListParams = {
   status?: string
   userId?: number
   q?: string
+  /** Filter cabang 001|000 — dimensi home pembuat. */
+  cabang: string
 }
 
 export type LaporanInventarisJadwalLine = {
@@ -112,6 +116,7 @@ export async function listLaporanInventaris(
 ): Promise<LaporanInventarisListResponse> {
   const qs = new URLSearchParams()
   qs.set('jenis', params.jenis)
+  qs.set('cabang', params.cabang)
   if (params.posisi) qs.set('posisi', params.posisi)
   if (params.status?.trim()) qs.set('status', params.status.trim())
   if (params.userId != null) qs.set('userId', String(params.userId))

@@ -57,6 +57,7 @@ export type LaporanTransaksiListItem = {
   cif: string | null
   namaNasabah: string | null
   norek: string | null
+  kodeCabang: string | null
 }
 
 export type LaporanTransaksiListResponse = {
@@ -72,6 +73,7 @@ export type LaporanTransaksiListParams = {
   userId?: number
   txnCode?: string
   q?: string
+  cabang?: string
 }
 
 export async function listLaporanTransaksi(
@@ -83,6 +85,7 @@ export async function listLaporanTransaksi(
   if (params.userId != null) qs.set('userId', String(params.userId))
   if (params.txnCode?.trim()) qs.set('txnCode', params.txnCode.trim())
   if (params.q?.trim()) qs.set('q', params.q.trim())
+  if (params.cabang?.trim()) qs.set('cabang', params.cabang.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/laporan/transaksi${suffix}`)
 }

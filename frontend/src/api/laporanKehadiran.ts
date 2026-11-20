@@ -19,11 +19,13 @@ export async function fetchLaporanKehadiran(params: {
   to: string
   mode: LaporanKehadiranMode
   userId?: number
+  cabang: string
 }): Promise<LaporanKehadiranRow[]> {
   const qs = new URLSearchParams({
     from: params.from,
     to: params.to,
     mode: params.mode,
+    cabang: params.cabang,
   })
   if (params.userId != null) qs.set('userId', String(params.userId))
   const response = await fetch(`/api/pelaporan/kehadiran?${qs}`, {

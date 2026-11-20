@@ -1,6 +1,7 @@
 package com.motokredit.license.service;
 
 import com.motokredit.access.service.HakLimitService;
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.cabang.domain.MasterCabang;
 import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
@@ -47,6 +48,7 @@ public class LicenseService {
   private final LicenseBranchRedeemRepository branchRedeemRepository;
   private final MasterCabangService masterCabangService;
   private final HakLimitService hakLimitService;
+  private final LaporanScopeService laporanScopeService;
   private final SystemDateService systemDateService;
   private final LicenseTokenVerifier verifier;
   private final LicenseRequestCode requestCode;
@@ -59,6 +61,7 @@ public class LicenseService {
       LicenseBranchRedeemRepository branchRedeemRepository,
       MasterCabangService masterCabangService,
       HakLimitService hakLimitService,
+      LaporanScopeService laporanScopeService,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
@@ -68,6 +71,7 @@ public class LicenseService {
         branchRedeemRepository,
         masterCabangService,
         hakLimitService,
+        laporanScopeService,
         systemDateService,
         verifier,
         requestCode,
@@ -81,6 +85,7 @@ public class LicenseService {
       LicenseBranchRedeemRepository branchRedeemRepository,
       MasterCabangService masterCabangService,
       HakLimitService hakLimitService,
+      LaporanScopeService laporanScopeService,
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
@@ -90,6 +95,7 @@ public class LicenseService {
     this.branchRedeemRepository = branchRedeemRepository;
     this.masterCabangService = masterCabangService;
     this.hakLimitService = hakLimitService;
+    this.laporanScopeService = laporanScopeService;
     this.systemDateService = systemDateService;
     this.verifier = verifier;
     this.requestCode = requestCode;
@@ -246,8 +252,9 @@ public class LicenseService {
         new LicenseBranchRedeem(seat, claims.nonce(), slot.getKodeCabang(), Instant.now(clock)));
 
     // PHASE 14.1: hak otor — SA auto-centang kode baru; user biasa kosong.
-    // TODO(PHASE 15): Master Laporan scope side-effect untuk slot baru.
+    // PHASE 15.2: Master Laporan scope — SA auto-centang kode baru; user biasa kosong.
     hakLimitService.onBranchSlotCreated(slot.getKodeCabang());
+    laporanScopeService.onBranchSlotCreated(slot.getKodeCabang());
 
     return toStatus(state);
   }

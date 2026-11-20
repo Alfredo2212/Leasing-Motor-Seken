@@ -85,10 +85,12 @@ export type LaporanNeracaLayer2 = {
 export type NeracaQueryParams = {
   periode?: string | null
   pembanding?: string | null
+  cabang?: string | null
 }
 
 function buildQuery(params?: NeracaQueryParams): string {
   const qs = new URLSearchParams()
+  if (params?.cabang) qs.set('cabang', params.cabang)
   if (params?.periode) qs.set('periode', params.periode)
   if (params?.pembanding) qs.set('pembanding', params.pembanding)
   const s = qs.toString()

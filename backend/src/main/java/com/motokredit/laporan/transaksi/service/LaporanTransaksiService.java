@@ -12,6 +12,9 @@ import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.accounting.service.JurnalQueryService;
+import com.motokredit.accounting.web.dto.JournalEntryResponse;
+import com.motokredit.accounting.web.dto.JournalLineResponse;
 import com.motokredit.laporan.transaksi.repo.LaporanTransaksiRepository;
 import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiDetailResponse;
 import com.motokredit.laporan.transaksi.web.dto.LaporanTransaksiJournalLineResponse;
@@ -103,6 +106,7 @@ public class LaporanTransaksiService {
   private final LoanContractRepository loanContractRepository;
   private final DebiturRepository debiturRepository;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final JurnalQueryService jurnalQueryService;
 
   public LaporanTransaksiService(
       LaporanTransaksiRepository repository,
@@ -122,7 +126,8 @@ public class LaporanTransaksiService {
       UserAccountRepository userAccountRepository,
       LoanContractRepository loanContractRepository,
       DebiturRepository debiturRepository,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      JurnalQueryService jurnalQueryService) {
     this.repository = repository;
     this.systemDateService = systemDateService;
     this.depositRepository = depositRepository;
@@ -141,6 +146,7 @@ public class LaporanTransaksiService {
     this.loanContractRepository = loanContractRepository;
     this.debiturRepository = debiturRepository;
     this.authorizedByResolver = authorizedByResolver;
+    this.jurnalQueryService = jurnalQueryService;
   }
 
   /**
@@ -149,10 +155,19 @@ public class LaporanTransaksiService {
    */
   @Transactional(readOnly = true)
   public LaporanTransaksiListResponse list(
-      LocalDate from, LocalDate to, Long userId, String txnCode, String q) {
+      LocalDate from,
+      LocalDate to,
+      Long userId,
+      String txnCode,
+      String q,
+      String cabangFilter,
+      List<String> mlScope) {
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate rangeFrom = from != null ? from : tanggalSistem;
     LocalDate rangeTo = to != null ? to : tanggalSistem;
+    if (mlScope == null || mlScope.isEmpty()) {
+      return new LaporanTransaksiListResponse(tanggalSistem, rangeFrom, rangeTo, List.of());
+    }
     if (rangeFrom.isAfter(rangeTo)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Tanggal dari tidak boleh setelah tanggal sampai.");
@@ -190,10 +205,13 @@ public class LaporanTransaksiService {
     }
 
     Map<Long, String> otorUsernameByRequestId = loadOtorUsernames(rows);
+    Map<String, String> cabangByKode =
+        cabangTagByKodeTransaksi(rangeFrom, rangeTo, cabangFilter, mlScope);
 
     List<LaporanTransaksiListItemResponse> items =
         rows.stream()
-            .map(row -> toItem(row, otorUsernameByRequestId))
+            .filter(row -> cabangByKode.containsKey(row.kodeTransaksi()))
+            .map(row -> toItem(row, otorUsernameByRequestId, cabangByKode.get(row.kodeTransaksi())))
             .sorted(
                 Comparator.comparing(
                         LaporanTransaksiListItemResponse::waktu,
@@ -731,8 +749,31 @@ public class LaporanTransaksiService {
     return out;
   }
 
+  private Map<String, String> cabangTagByKodeTransaksi(
+      LocalDate from, LocalDate to, String cabangFilter, List<String> mlScope) {
+    List<JournalEntryResponse> journals =
+        jurnalQueryService.list(from, to, cabangFilter, mlScope);
+    Map<String, String> out = new HashMap<>();
+    for (JournalEntryResponse e : journals) {
+      if (e.kodeTransaksi() == null || e.kodeTransaksi().isBlank()) {
+        continue;
+      }
+      String kode = e.kodeTransaksi().trim();
+      for (JournalLineResponse ln : e.lines()) {
+        String tag = ln.kodeCabang() == null ? "" : ln.kodeCabang().trim();
+        if (!tag.isEmpty()) {
+          out.putIfAbsent(kode, tag);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
   private LaporanTransaksiListItemResponse toItem(
-      LaporanTransaksiListRow row, Map<Long, String> otorUsernameByRequestId) {
+      LaporanTransaksiListRow row,
+      Map<Long, String> otorUsernameByRequestId,
+      String kodeCabang) {
     String otorUsername = JurnalAttributionHelper.OTOR_NONE;
     if (row.userId() != null && row.otorisasiRequestId() != null) {
       String resolved = otorUsernameByRequestId.get(row.otorisasiRequestId());
@@ -755,7 +796,8 @@ public class LaporanTransaksiService {
         row.status(),
         row.cif(),
         row.namaNasabah(),
-        row.norek());
+        row.norek(),
+        kodeCabang);
   }
 
   /** {@code txnCode} null → semua sumber; else hanya tabel yang bisa memuat kode itu. */

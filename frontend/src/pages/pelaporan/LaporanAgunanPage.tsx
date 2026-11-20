@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -17,6 +17,8 @@ import {
   listLaporanAgunan,
   type LaporanAgunanListItem,
 } from '../../api/laporanAgunan'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
+import { useCabangFilter } from '../../hooks/useCabangFilter'
 import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../../reportColumns'
 import {
@@ -28,6 +30,7 @@ import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const COLUMN_WIDTHS: Record<string, number> = {
+  cabang: 72,
   no: 52,
   nomorPolisi: 120,
   merkTipe: 180,
@@ -62,6 +65,14 @@ function buildAgunanColumnMap(
   goDetail: (agunanId: number) => void,
 ): Record<string, ColumnsType<LaporanAgunanListItem>[number]> {
   return {
+    cabang: {
+      title: 'Cabang',
+      key: 'cabang',
+      dataIndex: 'kodeCabang',
+      width: 72,
+      fixed: 'left',
+      render: (v: string | null | undefined) => v?.trim() || '—',
+    },
     no: {
       title: 'No',
       key: 'no',
@@ -157,20 +168,27 @@ function buildAgunanColumnMap(
 function columnsFromPrefs(
   defs: ResolvedReportColumn[],
   goDetail: (agunanId: number) => void,
+  showKolomCabang: boolean,
 ): ColumnsType<LaporanAgunanListItem> {
   const map = buildAgunanColumnMap(goDetail)
-  return defs
+  const fromPrefs = defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<LaporanAgunanListItem>
+  if (showKolomCabang && map.cabang) {
+    return [map.cabang, ...fromPrefs]
+  }
+  return fromPrefs
 }
 
 export function LaporanAgunanPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const cabangFilter = useCabangFilter()
+  const initialLoadDone = useRef(false)
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -182,12 +200,18 @@ export function LaporanAgunanPage() {
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const load = async (values?: FilterValues) => {
+  const load = async (values?: FilterValues, cabang?: string | null) => {
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    const activeCabang = cabang ?? cabangFilter.cabang
+    if (!activeCabang) return
     setLoading(true)
     setLoadError(null)
     try {
       const v = values ?? form.getFieldsValue()
-      const data = await listLaporanAgunan({ q: v.q })
+      const data = await listLaporanAgunan({ q: v.q, cabang: activeCabang })
       setTanggalSistem(data.tanggalSistem)
       setRows(data.items)
     } catch (err) {
@@ -201,12 +225,31 @@ export function LaporanAgunanPage() {
   }
 
   useEffect(() => {
-    void load()
+    if (cabangFilter.loading) return
+    if (!initialLoadDone.current) {
+      initialLoadDone.current = true
+      if (!cabangFilter.empty && cabangFilter.cabang) {
+        void load(undefined, cabangFilter.cabang)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [cabangFilter.loading])
+
+  useEffect(() => {
+    if (!initialLoadDone.current || cabangFilter.loading) return
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    if (cabangFilter.cabang) {
+      void load(undefined, cabangFilter.cabang)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.cabang, cabangFilter.empty, cabangFilter.loading])
 
   const goDetail = (agunanId: number) => {
-    navigate(`/pelaporan/agunan/${agunanId}`)
+    const qs = cabangFilter.cabang ? `?cabang=${cabangFilter.cabang}` : ''
+    navigate(`/pelaporan/agunan/${agunanId}${qs}`)
   }
 
   const exportMenu: MenuProps['items'] = [
@@ -222,7 +265,7 @@ export function LaporanAgunanPage() {
           const latest = await reloadPrefs()
           await exportLaporanAgunanConsoleExcel(
             rows,
-            tanggalSistem ?? '',
+            { tanggalSistem: tanggalSistem ?? '', cabang: cabangFilter.cabang ?? '001' },
             resolveExport(latest),
           )
           message.success('Excel laporan agunan berhasil diunduh')
@@ -243,7 +286,7 @@ export function LaporanAgunanPage() {
           const latest = await reloadPrefs()
           await exportLaporanAgunanConsolePdf(
             rows,
-            tanggalSistem ?? '',
+            { tanggalSistem: tanggalSistem ?? '', cabang: cabangFilter.cabang ?? '001' },
             resolveExport(latest),
           )
           message.success('PDF laporan agunan berhasil diunduh')
@@ -255,18 +298,21 @@ export function LaporanAgunanPage() {
   ]
 
   const columns: ColumnsType<LaporanAgunanListItem> = useMemo(
-    () => columnsFromPrefs(prefCols, goDetail),
-    [prefCols],
+    () => columnsFromPrefs(prefCols, goDetail, cabangFilter.showKolomCabang),
+    [prefCols, goDetail, cabangFilter.showKolomCabang],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
+          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
       ),
-    [prefCols],
+    [prefCols, cabangFilter.showKolomCabang],
   )
+
+  const busy = loading || cabangFilter.loading
 
   return (
     <div className={styles.page}>
@@ -281,9 +327,20 @@ export function LaporanAgunanPage() {
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button type="primary">Export</Button>
+          <Button type="primary" disabled={cabangFilter.empty}>
+            Export
+          </Button>
         </Dropdown>
       </div>
+
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          className={styles.errorAlert}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
 
       <Alert
         type="info"
@@ -314,9 +371,22 @@ export function LaporanAgunanPage() {
         />
       ) : null}
 
+      {!cabangFilter.empty ? (
       <div className={styles.filterCard}>
-        <Form form={form} layout="vertical" onFinish={(v) => void load(v)}>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={(v) => void load(v, cabangFilter.cabang)}
+        >
           <div className={styles.filterGrid}>
+            <Form.Item label="Cabang" className={styles.filterItemNarrow}>
+              <CabangFilterSelect
+                value={cabangFilter.cabang}
+                options={cabangFilter.options}
+                loading={cabangFilter.loading}
+                onChange={(kode) => cabangFilter.setCabang(kode)}
+              />
+            </Form.Item>
             <Form.Item name="q" label="Cari" className={styles.filterItemWide}>
               <Input
                 allowClear
@@ -331,8 +401,16 @@ export function LaporanAgunanPage() {
                 </Button>
                 <Button
                   onClick={() => {
+                    cabangFilter.resetCabang()
                     form.resetFields()
-                    void load({})
+                    const def =
+                      cabangFilter.scope?.defaultCabang &&
+                      cabangFilter.options.some(
+                        (o) => o.value === cabangFilter.scope?.defaultCabang,
+                      )
+                        ? cabangFilter.scope.defaultCabang
+                        : cabangFilter.cabang
+                    void load({}, def)
                   }}
                 >
                   Reset
@@ -342,11 +420,12 @@ export function LaporanAgunanPage() {
           </div>
         </Form>
       </div>
+      ) : null}
 
       <div className={styles.tableCard}>
         <Table
           rowKey="id"
-          loading={loading}
+          loading={busy}
           columns={columns}
           dataSource={rows}
           scroll={{ x: scrollX }}
@@ -358,7 +437,9 @@ export function LaporanAgunanPage() {
           locale={{
             emptyText: loadError
               ? 'Data tidak dapat ditampilkan'
-              : 'Tidak ada agunan sesuai filter',
+              : cabangFilter.empty
+                ? cabangFilter.emptyMessage
+                : 'Tidak ada agunan sesuai filter',
           }}
           pagination={{
             showSizeChanger: true,

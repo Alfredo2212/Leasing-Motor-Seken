@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Alert,
   App,
   Button,
   DatePicker,
@@ -13,6 +14,7 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
+import { useSearchParams } from 'react-router-dom'
 import {
   getBukuBesar,
   getTanggalSistem,
@@ -21,13 +23,16 @@ import {
   type BukuBesarResponse,
   type GlRow,
 } from '../api/pembukuan'
+import { CabangFilterSelect } from '../components/CabangFilterSelect'
 import { renderClampedText } from '../components/table/ClampedText'
+import { useCabangFilter } from '../hooks/useCabangFilter'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { useLaporanColumnPrefs } from '../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../reportColumns'
 import {
   exportLaporanBukuBesarExcel,
   exportLaporanBukuBesarPdf,
+  type BukuBesarExportMeta,
 } from '../utils/laporanBukuBesarExport'
 import { formatRp } from '../utils/formatMoney'
 
@@ -37,6 +42,7 @@ const { RangePicker } = DatePicker
 type TableRow = BukuBesarItem & { key: string }
 
 const COLUMN_WIDTHS: Record<string, number> = {
+  cabang: 72,
   tanggal: 96,
   waktu: 118,
   noTransaksi: 170,
@@ -97,6 +103,14 @@ function toTableRows(data: BukuBesarResponse | null): TableRow[] {
 
 function buildBukuBesarColumnMap(): Record<string, ColumnsType<TableRow>[number]> {
   return {
+    cabang: {
+      title: 'Cabang',
+      key: 'cabang',
+      dataIndex: 'kodeCabang',
+      width: COLUMN_WIDTHS.cabang,
+      render: (v: string | null | undefined, r) =>
+        r.jenisBaris === 'SALDO_AWAL' ? '—' : v?.trim() || '—',
+    },
     tanggal: {
       title: 'Tanggal',
       key: 'tanggal',
@@ -214,19 +228,28 @@ function buildBukuBesarColumnMap(): Record<string, ColumnsType<TableRow>[number]
   }
 }
 
-function columnsFromPrefs(defs: ResolvedReportColumn[]): ColumnsType<TableRow> {
+function columnsFromPrefs(
+  defs: ResolvedReportColumn[],
+  showKolomCabang: boolean,
+): ColumnsType<TableRow> {
   const map = buildBukuBesarColumnMap()
-  return defs
+  const fromPrefs = defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<TableRow>
+  if (showKolomCabang && map.cabang) {
+    return [map.cabang, ...fromPrefs]
+  }
+  return fromPrefs
 }
 
 export function GlPage() {
   const { message } = App.useApp()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const cabangFilter = useCabangFilter()
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -239,27 +262,81 @@ export function GlPage() {
   const [data, setData] = useState<BukuBesarResponse | null>(null)
   const [loadingLeaves, setLoadingLeaves] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [ready, setReady] = useState(false)
+
+  const syncFilterUrl = (
+    from: string,
+    to: string,
+    coa: number | null,
+    cabang: string | null,
+  ) => {
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev)
+        p.set('from', from)
+        p.set('to', to)
+        if (cabang) p.set('cabang', cabang)
+        if (coa != null) p.set('coa', String(coa))
+        else p.delete('coa')
+        return p
+      },
+      { replace: true },
+    )
+  }
 
   useEffect(() => {
-    void (async () => {
+    if (cabangFilter.loading) return
+    let cancelled = false
+    const init = async () => {
       setLoadingLeaves(true)
       try {
         const [leaves, st] = await Promise.all([listGl(), getTanggalSistem()])
+        if (cancelled) return
         setLeafOptions(leaves)
         setTanggalSistem(st.tanggalSistem)
-        const d = dayjs(st.tanggalSistem)
-        setRange([d, d])
+
+        const coaQ = searchParams.get('coa')
+        if (coaQ && /^\d+$/.test(coaQ)) {
+          const id = Number(coaQ)
+          if (leaves.some((l) => l.coaId === id)) {
+            setCoaId(id)
+          }
+        }
+
+        const fromQ = searchParams.get('from')
+        const toQ = searchParams.get('to')
+        if (fromQ && toQ && dayjs(fromQ).isValid() && dayjs(toQ).isValid()) {
+          setRange([dayjs(fromQ), dayjs(toQ)])
+        } else {
+          const d = dayjs(st.tanggalSistem)
+          setRange([d, d])
+        }
       } catch (err) {
-        message.error(
-          err instanceof Error ? err.message : 'Gagal memuat data awal Buku Besar',
-        )
+        if (!cancelled) {
+          message.error(
+            err instanceof Error ? err.message : 'Gagal memuat data awal Buku Besar',
+          )
+        }
       } finally {
-        setLoadingLeaves(false)
+        if (!cancelled) {
+          setLoadingLeaves(false)
+          setReady(true)
+        }
       }
-    })()
-  }, [message])
+    }
+    void init()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.loading])
 
   const load = async () => {
+    if (cabangFilter.empty) {
+      setData(null)
+      return
+    }
+    if (!cabangFilter.cabang) return
     if (coaId == null) {
       message.warning('Pilih akun COA leaf terlebih dahulu.')
       return
@@ -286,9 +363,11 @@ export function GlPage() {
       return
     }
 
+    syncFilterUrl(from, to, coaId, cabangFilter.cabang)
+
     setLoading(true)
     try {
-      const res = await getBukuBesar(coaId, from, to)
+      const res = await getBukuBesar(coaId, from, to, cabangFilter.cabang)
       setData(res)
       setTanggalSistem(res.tanggalSistem)
     } catch (err) {
@@ -314,18 +393,50 @@ export function GlPage() {
   )
 
   const columns: ColumnsType<TableRow> = useMemo(
-    () => columnsFromPrefs(prefCols),
-    [prefCols],
+    () => columnsFromPrefs(prefCols, cabangFilter.showKolomCabang),
+    [prefCols, cabangFilter.showKolomCabang],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
+          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
       ),
-    [prefCols],
+    [prefCols, cabangFilter.showKolomCabang],
   )
+
+  const exportMeta = (): BukuBesarExportMeta => ({
+    cabang: cabangFilter.cabang ?? '001',
+  })
+
+  const onReset = async () => {
+    cabangFilter.resetCabang()
+    setCoaId(null)
+    setData(null)
+    try {
+      const st = await getTanggalSistem()
+      const today = dayjs(st.tanggalSistem)
+      const next: [Dayjs, Dayjs] = [today, today]
+      setRange(next)
+      setTanggalSistem(st.tanggalSistem)
+      const cab =
+        cabangFilter.scope?.defaultCabang &&
+        cabangFilter.options.some((o) => o.value === cabangFilter.scope?.defaultCabang)
+          ? cabangFilter.scope.defaultCabang
+          : cabangFilter.options.find((o) => o.value !== '000')?.value ??
+            cabangFilter.options[0]?.value ??
+            null
+      if (cab) {
+        cabangFilter.setCabang(cab)
+        const from = today.format('YYYY-MM-DD')
+        syncFilterUrl(from, from, null, cab)
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal reset filter')
+    }
+  }
 
   const exportMenu: MenuProps['items'] = [
     {
@@ -339,7 +450,7 @@ export function GlPage() {
         }
         try {
           const latest = await reloadPrefs()
-          await exportLaporanBukuBesarExcel(data, resolveExport(latest))
+          await exportLaporanBukuBesarExcel(data, exportMeta(), resolveExport(latest))
           message.success('Excel Buku Besar berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export Excel')
@@ -357,7 +468,7 @@ export function GlPage() {
         }
         try {
           const latest = await reloadPrefs()
-          await exportLaporanBukuBesarPdf(data, resolveExport(latest))
+          await exportLaporanBukuBesarPdf(data, exportMeta(), resolveExport(latest))
           message.success('PDF Buku Besar berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal export PDF')
@@ -386,40 +497,63 @@ export function GlPage() {
             Pilih akun leaf dan periode untuk melihat mutasi + saldo awal/akhir.
           </Paragraph>
         </div>
-        <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data}>
-          <Button type="primary" disabled={!data}>
+        <Dropdown
+          menu={{ items: exportMenu }}
+          placement="bottomRight"
+          disabled={!data || cabangFilter.empty}
+        >
+          <Button type="primary" disabled={!data || cabangFilter.empty}>
             Export
           </Button>
         </Dropdown>
       </div>
 
-      <Space wrap style={{ marginBottom: 16 }} size="middle">
-        <Select
-          style={{ minWidth: 320, maxWidth: 480, width: '100%' }}
-          placeholder="Pilih COA leaf"
-          showSearch
-          optionFilterProp="label"
-          loading={loadingLeaves}
-          value={coaId}
-          onChange={(v) => {
-            setCoaId(v ?? null)
-            setData(null)
-          }}
-          options={selectOptions}
-          allowClear
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16, maxWidth: 720 }}
+          message={cabangFilter.emptyMessage}
         />
-        <RangePicker
-          value={range}
-          onChange={(v) => {
-            if (v?.[0] && v?.[1]) setRange([v[0], v[1]])
-          }}
-          format="DD/MM/YYYY"
-          allowClear={false}
-        />
-        <Button type="primary" loading={loading} onClick={() => void load()}>
-          Muat
-        </Button>
-      </Space>
+      ) : (
+        <Space wrap style={{ marginBottom: 16 }} size="middle">
+          <CabangFilterSelect
+            value={cabangFilter.cabang}
+            options={cabangFilter.options}
+            loading={cabangFilter.loading}
+            onChange={(kode) => {
+              cabangFilter.setCabang(kode)
+              setData(null)
+            }}
+          />
+          <Select
+            style={{ minWidth: 320, maxWidth: 480, width: '100%' }}
+            placeholder="Pilih COA leaf"
+            showSearch
+            optionFilterProp="label"
+            loading={loadingLeaves || !ready}
+            value={coaId}
+            onChange={(v) => {
+              setCoaId(v ?? null)
+              setData(null)
+            }}
+            options={selectOptions}
+            allowClear
+          />
+          <RangePicker
+            value={range}
+            onChange={(v) => {
+              if (v?.[0] && v?.[1]) setRange([v[0], v[1]])
+            }}
+            format="DD/MM/YYYY"
+            allowClear={false}
+          />
+          <Button type="primary" loading={loading} onClick={() => void load()}>
+            Muat
+          </Button>
+          <Button onClick={() => void onReset()}>Reset</Button>
+        </Space>
+      )}
 
       {data ? (
         <Paragraph style={{ marginBottom: 12 }}>
@@ -442,8 +576,8 @@ export function GlPage() {
       <div className={`${journalDenseStyles.root} ${journalDenseStyles.clampCells}`}>
         <Table
           rowKey="key"
-          loading={loading}
-          dataSource={rows}
+          loading={loading || cabangFilter.loading || !ready}
+          dataSource={cabangFilter.empty ? [] : rows}
           size="small"
           pagination={false}
           scroll={{ x: scrollX }}

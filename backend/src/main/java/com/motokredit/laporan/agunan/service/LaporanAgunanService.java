@@ -8,11 +8,13 @@ import com.motokredit.agunan.service.AgunanFileStorageService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.laporan.agunan.repo.LaporanAgunanRepository;
+import com.motokredit.laporan.common.LaporanCabangSlice;
 import com.motokredit.laporan.agunan.web.dto.LaporanAgunanDetailResponse;
 import com.motokredit.laporan.agunan.web.dto.LaporanAgunanFotoItemResponse;
 import com.motokredit.laporan.agunan.web.dto.LaporanAgunanListResponse;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.repo.LoanContractRepository;
+import java.util.List;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.core.io.Resource;
@@ -47,12 +49,19 @@ public class LaporanAgunanService {
    * ikut.
    */
   @Transactional(readOnly = true)
-  public LaporanAgunanListResponse list(String q) {
+  public LaporanAgunanListResponse list(String q, String cabangFilter, List<String> mlScope) {
+    if (mlScope == null || mlScope.isEmpty()) {
+      return new LaporanAgunanListResponse(systemDateService.current(), List.of());
+    }
     String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
     boolean qBlank = needle.isEmpty();
     String like = qBlank ? "%" : "%" + needle + "%";
 
-    var items = laporanAgunanRepository.findAgunanList(qBlank, like);
+    List<String> cabangs = LaporanCabangSlice.concreteBranches(cabangFilter, mlScope);
+    boolean cabangBlank = cabangs.isEmpty();
+    java.util.Collection<String> cabangParam = cabangBlank ? List.of("") : cabangs;
+
+    var items = laporanAgunanRepository.findAgunanList(qBlank, like, cabangBlank, cabangParam);
     return new LaporanAgunanListResponse(systemDateService.current(), items);
   }
 

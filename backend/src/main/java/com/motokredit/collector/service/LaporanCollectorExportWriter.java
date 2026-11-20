@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -32,29 +33,48 @@ public class LaporanCollectorExportWriter {
   private static final DateTimeFormatter DT =
       DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm").withZone(WIB);
 
-  public byte[] excelList(List<LaporanCollectorListItem> items) {
+  public byte[] excelList(
+      List<LaporanCollectorListItem> items, String cabangFilter, boolean showCabangColumn) {
     try (Workbook workbook = new XSSFWorkbook();
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       Sheet sheet = workbook.createSheet("Laporan Collector");
-      String[] headers = {
-        "Nama", "CIF", "Telepon", "Kunjungan", "SP", "Feedback terakhir", "Tgl terakhir", "Submitter"
-      };
-      Row header = sheet.createRow(0);
+      int idx = 0;
+      Row meta = sheet.createRow(idx++);
+      meta.createCell(0).setCellValue("Cabang: " + nullSafe(cabangFilter));
+      List<String> headerList = new ArrayList<>();
+      if (showCabangColumn) {
+        headerList.add("Cabang");
+      }
+      headerList.addAll(
+          List.of(
+              "Nama",
+              "CIF",
+              "Telepon",
+              "Kunjungan",
+              "SP",
+              "Feedback terakhir",
+              "Tgl terakhir",
+              "Submitter"));
+      String[] headers = headerList.toArray(String[]::new);
+      Row header = sheet.createRow(idx++);
       for (int i = 0; i < headers.length; i++) {
         header.createCell(i).setCellValue(headers[i]);
       }
-      int idx = 1;
       for (LaporanCollectorListItem item : items) {
         Row row = sheet.createRow(idx++);
-        row.createCell(0).setCellValue(nullSafe(item.nama()));
-        row.createCell(1).setCellValue(nullSafe(item.cif()));
-        row.createCell(2).setCellValue(item.telepon());
-        row.createCell(3).setCellValue(item.kunjungan());
-        row.createCell(4).setCellValue(item.sp());
-        row.createCell(5)
+        int col = 0;
+        if (showCabangColumn) {
+          row.createCell(col++).setCellValue(nullSafe(item.listCabang()));
+        }
+        row.createCell(col++).setCellValue(nullSafe(item.nama()));
+        row.createCell(col++).setCellValue(nullSafe(item.cif()));
+        row.createCell(col++).setCellValue(item.telepon());
+        row.createCell(col++).setCellValue(item.kunjungan());
+        row.createCell(col++).setCellValue(item.sp());
+        row.createCell(col++)
             .setCellValue(jenisLabel(item.lastJenis()) + " — " + nullSafe(item.lastKeterangan()));
-        row.createCell(6).setCellValue(format(item.lastSubmittedAt()));
-        row.createCell(7).setCellValue(nullSafe(item.lastSubmitter()));
+        row.createCell(col++).setCellValue(format(item.lastSubmittedAt()));
+        row.createCell(col).setCellValue(nullSafe(item.lastSubmitter()));
       }
       for (int i = 0; i < headers.length; i++) {
         sheet.autoSizeColumn(i);
@@ -66,15 +86,16 @@ public class LaporanCollectorExportWriter {
     }
   }
 
-  public byte[] pdfList(List<CollectorFeedback> rows) {
-    return writeFeedbackTable("Laporan Collector — semua feedback", rows);
+  public byte[] pdfList(List<CollectorFeedback> rows, String cabangFilter) {
+    return writeFeedbackTable(
+        "Laporan Collector — semua feedback", "Cabang: " + nullSafe(cabangFilter), rows);
   }
 
   public byte[] pdfDetail(String cif, String nama, List<CollectorFeedback> rows) {
-    return writeFeedbackTable("Laporan Collector — " + nama + " (" + cif + ")", rows);
+    return writeFeedbackTable("Laporan Collector — " + nama + " (" + cif + ")", null, rows);
   }
 
-  private byte[] writeFeedbackTable(String title, List<CollectorFeedback> rows) {
+  private byte[] writeFeedbackTable(String title, String metaLine, List<CollectorFeedback> rows) {
     try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       Document document = new Document(PageSize.A4.rotate(), 24, 24, 24, 24);
       PdfWriter.getInstance(document, out);
@@ -83,6 +104,9 @@ public class LaporanCollectorExportWriter {
       Font headerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8);
       Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 8);
       document.add(new Paragraph(title, titleFont));
+      if (metaLine != null && !metaLine.isBlank()) {
+        document.add(new Paragraph(metaLine, bodyFont));
+      }
       document.add(new Paragraph(" ", bodyFont));
       PdfPTable table = new PdfPTable(7);
       table.setWidthPercentage(100);

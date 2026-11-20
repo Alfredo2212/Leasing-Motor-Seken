@@ -62,15 +62,18 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function consoleFilename(posisi: string, ext: 'xlsx' | 'pdf'): string {
+function consoleFilename(posisi: string, cabang: string, ext: 'xlsx' | 'pdf'): string {
   const p = safeFilenamePart(posisi, 'posisi')
-  return `laporan-bdd-${p}.${ext}`
+  const c = safeFilenamePart(cabang, '001')
+  return `laporan-bdd-${p}-${c}.${ext}`
 }
 
 export type BddExportMeta = {
   tanggalSistem: string
   /** Posisi tanggal (as-of). */
   posisi: string
+  /** Kode cabang filter: 001 | 000. */
+  cabang: string
   statusLabel?: string | null
   userLabel?: string | null
   q?: string | null
@@ -91,6 +94,7 @@ function otorDisplay(row: LaporanBddListItem): string {
 
 function filterLines(meta: BddExportMeta): string[] {
   const lines = [
+    `Cabang: ${meta.cabang}`,
     `Tanggal sistem: ${formatDate(meta.tanggalSistem)}`,
     `Posisi tanggal: ${formatDate(meta.posisi)}`,
   ]
@@ -109,6 +113,15 @@ function effectiveExportColumns(
   return exportColumns.length > 0
     ? exportColumns
     : resolveExportColumns('BDD', null)
+}
+
+function withCabangColumn(
+  cols: ResolvedReportColumn[],
+  meta: BddExportMeta,
+): ResolvedReportColumn[] {
+  if (meta.cabang !== '000') return cols
+  if (cols.some((c) => c.key === 'cabang')) return cols
+  return [{ key: 'cabang', label: 'Cabang' }, ...cols]
 }
 
 function cellValue(
@@ -134,6 +147,8 @@ function cellValue(
   }
 
   switch (key) {
+    case 'cabang':
+      return r.kodeCabang?.trim() || empty
     case 'no':
       return mode === 'excel' ? index + 1 : String(index + 1)
     case 'tanggalSet':
@@ -206,7 +221,7 @@ export async function exportLaporanBddExcel(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
@@ -221,7 +236,10 @@ export async function exportLaporanBddExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'BDD')
-  XLSX.writeFile(book, filename ?? consoleFilename(meta.posisi, 'xlsx'))
+  XLSX.writeFile(
+    book,
+    filename ?? consoleFilename(meta.posisi, meta.cabang, 'xlsx'),
+  )
 }
 
 export async function exportLaporanBddPdf(
@@ -230,7 +248,7 @@ export async function exportLaporanBddPdf(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -275,5 +293,5 @@ export async function exportLaporanBddPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(meta.posisi, 'pdf'))
+  doc.save(filename ?? consoleFilename(meta.posisi, meta.cabang, 'pdf'))
 }

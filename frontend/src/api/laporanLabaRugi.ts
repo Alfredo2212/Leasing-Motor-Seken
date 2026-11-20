@@ -76,10 +76,12 @@ export type LaporanLabaRugiLayer2 = {
 export type LabaRugiQueryParams = {
   periode?: string | null
   pembanding?: string | null
+  cabang?: string | null
 }
 
 function buildQuery(params?: LabaRugiQueryParams): string {
   const qs = new URLSearchParams()
+  if (params?.cabang) qs.set('cabang', params.cabang)
   if (params?.periode) qs.set('periode', params.periode)
   if (params?.pembanding) qs.set('pembanding', params.pembanding)
   const s = qs.toString()

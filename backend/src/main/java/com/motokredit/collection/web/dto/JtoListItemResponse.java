@@ -18,4 +18,5 @@ public record JtoListItemResponse(
     BigDecimal denda,
     Short kolSaatIni,
     Short kolCif,
-    String status) {}
+    String status,
+    String kodeCabang) {}

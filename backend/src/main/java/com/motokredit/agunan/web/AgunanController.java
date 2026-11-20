@@ -3,6 +3,7 @@ package com.motokredit.agunan.web;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.agunan.service.AgunanService;
 import com.motokredit.agunan.web.dto.AgunanGandaCheckResponse;
@@ -41,23 +42,29 @@ public class AgunanController {
   private final AgunanService agunanService;
   private final MenuAccessService menuAccessService;
   private final ObjectMapper objectMapper;
+  private final LaporanScopeService laporanScopeService;
 
   public AgunanController(
       AgunanService agunanService,
       MenuAccessService menuAccessService,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      LaporanScopeService laporanScopeService) {
     this.agunanService = agunanService;
     this.menuAccessService = menuAccessService;
     this.objectMapper = objectMapper;
+    this.laporanScopeService = laporanScopeService;
   }
 
   @GetMapping
   public ResponseEntity<List<AgunanListItemResponse>> list(
       @AuthenticationPrincipal AppUserDetails principal,
-      @RequestParam(required = false) Long loanContractId) {
-    menuAccessService.requireAnyMenu(
-        principal.getUser(), MenuCodes.AGUNAN, MenuCodes.KREDIT);
-    return ResponseEntity.ok(agunanService.list(loanContractId));
+      @RequestParam(required = false) Long loanContractId,
+      @RequestParam(required = false) String cabang) {
+    UserAccount user = principal.getUser();
+    menuAccessService.requireAnyMenu(user, MenuCodes.AGUNAN, MenuCodes.KREDIT);
+    List<String> scope = laporanScopeService.resolveScope(user);
+    String filter = scope.isEmpty() ? null : resolveCabangFilter(user, cabang, scope);
+    return ResponseEntity.ok(agunanService.list(loanContractId, filter, scope));
   }
 
   /**
@@ -91,7 +98,7 @@ public class AgunanController {
       @RequestBody CreateAgunanRequest request,
       @RequestParam(defaultValue = "false") boolean asDraft) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
-    AgunanResponse created = agunanService.create(request, null, asDraft);
+    AgunanResponse created = agunanService.create(request, null, asDraft, principal.getUser());
     String msg = asDraft ? "Draft agunan disimpan." : "Agunan berhasil ditambahkan.";
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(new AgunanMutationResponse(msg, created));
@@ -106,7 +113,7 @@ public class AgunanController {
       @RequestParam(defaultValue = "false") boolean asDraft) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.AGUNAN);
     CreateAgunanRequest request = parseCreate(dataJson);
-    AgunanResponse created = agunanService.create(request, foto, asDraft);
+    AgunanResponse created = agunanService.create(request, foto, asDraft, principal.getUser());
     String msg = asDraft ? "Draft agunan disimpan." : "Agunan berhasil ditambahkan.";
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(new AgunanMutationResponse(msg, created));
@@ -181,6 +188,24 @@ public class AgunanController {
     } catch (Exception e) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Payload data tidak valid.");
     }
+  }
+
+  private String resolveCabangFilter(UserAccount user, String cabang, List<String> scope) {
+    if (cabang == null || cabang.isBlank()) {
+      String def = laporanScopeService.defaultFilterCabang(user);
+      return def != null ? def : scope.get(0);
+    }
+    String kode = cabang.trim();
+    if (LaporanScopeService.KODE_KONSOL.equals(kode)) {
+      if (!laporanScopeService.hasKonsol000(user)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Mode 000 tidak ada di scope Master Laporan.");
+      }
+      return kode;
+    }
+    if (!laporanScopeService.inScope(user, kode)) {
+      throw new ApiException(HttpStatus.FORBIDDEN, "Cabang di luar scope Master Laporan.");
+    }
+    return kode;
   }
 
   private List<Long> parseHapusFotoIds(String json) {

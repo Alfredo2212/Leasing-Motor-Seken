@@ -19,6 +19,7 @@ public record RincianAbaRowResponse(
     String keteranganSistem,
     String keteranganUser,
     String status,
+    String kodeCabang,
     String sourceTxnType,
     Long sourceTxnId,
     Instant createdAt,

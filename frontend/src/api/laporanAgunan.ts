@@ -32,6 +32,7 @@ export type LaporanAgunanListItem = {
   debtorNama: string | null
   nilaiTaksasi: number | null
   jumlahFoto: number
+  kodeCabang: string | null
 }
 
 export type LaporanAgunanListResponse = {
@@ -41,6 +42,7 @@ export type LaporanAgunanListResponse = {
 
 export type LaporanAgunanListParams = {
   q?: string
+  cabang?: string
 }
 
 export async function listLaporanAgunan(
@@ -48,6 +50,7 @@ export async function listLaporanAgunan(
 ): Promise<LaporanAgunanListResponse> {
   const qs = new URLSearchParams()
   if (params.q?.trim()) qs.set('q', params.q.trim())
+  if (params.cabang?.trim()) qs.set('cabang', params.cabang.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/laporan/agunan${suffix}`)
 }

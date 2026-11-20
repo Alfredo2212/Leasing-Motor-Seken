@@ -1,4 +1,4 @@
-import { App, Button, DatePicker, Radio, Space, Table, Typography } from 'antd'
+import { Alert, App, Button, DatePicker, Radio, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useMemo, useState } from 'react'
@@ -8,6 +8,8 @@ import {
   type LaporanKehadiranRow,
 } from '../../api/laporanKehadiran'
 import { useBranding } from '../../branding/BrandingContext'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
+import { useCabangFilter } from '../../hooks/useCabangFilter'
 import { exportLaporanKehadiranExcel } from '../../utils/laporanKehadiranExport'
 import styles from '../setting/SettingPage.module.css'
 
@@ -16,6 +18,7 @@ const { RangePicker } = DatePicker
 export function LaporanKehadiranPage() {
   const { message } = App.useApp()
   const { edgeLicensed } = useBranding()
+  const cabangFilter = useCabangFilter()
   const [range, setRange] = useState<[Dayjs, Dayjs]>(() => [
     dayjs().startOf('month'),
     dayjs().endOf('month'),
@@ -51,12 +54,17 @@ export function LaporanKehadiranPage() {
   )
 
   const onLoad = async () => {
+    if (cabangFilter.empty || !cabangFilter.cabang) {
+      setRows([])
+      return
+    }
     setLoading(true)
     try {
       const data = await fetchLaporanKehadiran({
         from: range[0].format('YYYY-MM-DD'),
         to: range[1].format('YYYY-MM-DD'),
         mode,
+        cabang: cabangFilter.cabang,
       })
       setRows(data)
       message.success(`Memuat ${data.length} baris`)
@@ -68,6 +76,7 @@ export function LaporanKehadiranPage() {
   }
 
   const onExport = async () => {
+    if (cabangFilter.empty || !cabangFilter.cabang) return
     setExporting(true)
     try {
       const data =
@@ -77,12 +86,14 @@ export function LaporanKehadiranPage() {
               from: range[0].format('YYYY-MM-DD'),
               to: range[1].format('YYYY-MM-DD'),
               mode,
+              cabang: cabangFilter.cabang,
             })
       if (rows.length === 0) setRows(data)
       await exportLaporanKehadiranExcel(data, {
         from: range[0].format('YYYY-MM-DD'),
         to: range[1].format('YYYY-MM-DD'),
         mode,
+        cabang: cabangFilter.cabang,
       })
       message.success('Excel laporan kehadiran berhasil diunduh')
     } catch (err) {
@@ -90,6 +101,13 @@ export function LaporanKehadiranPage() {
     } finally {
       setExporting(false)
     }
+  }
+
+  const onReset = () => {
+    cabangFilter.resetCabang()
+    setRange([dayjs().startOf('month'), dayjs().endOf('month')])
+    setMode('hari_kerja')
+    setRows([])
   }
 
   if (!edgeLicensed) {
@@ -107,7 +125,23 @@ export function LaporanKehadiranPage() {
       <Typography.Title level={4} style={{ marginTop: 0 }}>
         Laporan Kehadiran
       </Typography.Title>
+
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
+
       <Space wrap style={{ marginBottom: 16 }}>
+        <CabangFilterSelect
+          value={cabangFilter.cabang}
+          options={cabangFilter.options}
+          loading={cabangFilter.loading}
+          onChange={(kode) => cabangFilter.setCabang(kode)}
+        />
         <RangePicker
           value={range}
           onChange={(v) => {
@@ -124,11 +158,14 @@ export function LaporanKehadiranPage() {
             { label: 'Hari kalender', value: 'kalender' },
           ]}
         />
-        <Button type="primary" loading={loading} onClick={() => void onLoad()}>
+        <Button type="primary" loading={loading} disabled={cabangFilter.empty} onClick={() => void onLoad()}>
           Tampilkan
         </Button>
-        <Button loading={exporting} onClick={() => void onExport()}>
+        <Button loading={exporting} disabled={cabangFilter.empty} onClick={() => void onExport()}>
           Export Excel
+        </Button>
+        <Button disabled={cabangFilter.empty} onClick={onReset}>
+          Reset
         </Button>
       </Space>
       <Table

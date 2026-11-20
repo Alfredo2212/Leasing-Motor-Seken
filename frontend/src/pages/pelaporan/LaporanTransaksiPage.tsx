@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -24,6 +24,8 @@ import {
   listLaporanTransaksi,
   type LaporanTransaksiListItem,
 } from '../../api/laporanTransaksi'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
+import { useCabangFilter } from '../../hooks/useCabangFilter'
 import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../../reportColumns'
 import {
@@ -35,6 +37,7 @@ import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const COLUMN_WIDTHS: Record<string, number> = {
+  cabang: 72,
   no: 52,
   waktu: 160,
   noTransaksi: 170,
@@ -115,6 +118,14 @@ function buildTransaksiColumnMap(
   goDetail: (kodeTransaksi: string) => void,
 ): Record<string, ColumnsType<LaporanTransaksiListItem>[number]> {
   return {
+    cabang: {
+      title: 'Cabang',
+      key: 'cabang',
+      dataIndex: 'kodeCabang',
+      width: 72,
+      fixed: 'left',
+      render: (v: string | null | undefined) => v?.trim() || '—',
+    },
     no: {
       title: 'No',
       key: 'no',
@@ -224,15 +235,20 @@ function buildTransaksiColumnMap(
 function columnsFromPrefs(
   defs: ResolvedReportColumn[],
   goDetail: (kodeTransaksi: string) => void,
+  showKolomCabang: boolean,
 ): ColumnsType<LaporanTransaksiListItem> {
   const map = buildTransaksiColumnMap(goDetail)
-  return defs
+  const fromPrefs = defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<LaporanTransaksiListItem>
+  if (showKolomCabang && map.cabang) {
+    return [map.cabang, ...fromPrefs]
+  }
+  return fromPrefs
 }
 
 /**
@@ -242,6 +258,8 @@ function columnsFromPrefs(
 export function LaporanTransaksiPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const cabangFilter = useCabangFilter()
+  const initialLoadDone = useRef(false)
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -256,10 +274,17 @@ export function LaporanTransaksiPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const goDetail = (kodeTransaksi: string) => {
-    navigate(`/pelaporan/transaksi/${encodeURIComponent(kodeTransaksi)}`)
+    const qs = cabangFilter.cabang ? `?cabang=${cabangFilter.cabang}` : ''
+    navigate(`/pelaporan/transaksi/${encodeURIComponent(kodeTransaksi)}${qs}`)
   }
 
-  const load = async (values?: FilterValues) => {
+  const load = async (values?: FilterValues, cabang?: string | null) => {
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    const activeCabang = cabang ?? cabangFilter.cabang
+    if (!activeCabang) return
     setLoading(true)
     setLoadError(null)
     try {
@@ -282,6 +307,7 @@ export function LaporanTransaksiPage() {
         userId: v.userId ?? undefined,
         txnCode: v.txnCode ?? undefined,
         q: v.q,
+        cabang: activeCabang,
       })
       setTanggalSistem(data.tanggalSistem || tglSistem)
       setRows(data.items)
@@ -298,6 +324,7 @@ export function LaporanTransaksiPage() {
   }
 
   const resetFilters = async () => {
+    cabangFilter.resetCabang()
     let tgl = tanggalSistem
     try {
       if (!tgl) {
@@ -317,7 +344,12 @@ export function LaporanTransaksiPage() {
       q: undefined,
     }
     form.setFieldsValue(next)
-    void load(next)
+    const def =
+      cabangFilter.scope?.defaultCabang &&
+      cabangFilter.options.some((o) => o.value === cabangFilter.scope?.defaultCabang)
+        ? cabangFilter.scope.defaultCabang
+        : cabangFilter.cabang
+    void load(next, def)
   }
 
   useEffect(() => {
@@ -348,11 +380,34 @@ export function LaporanTransaksiPage() {
         /* fallback: distinct user dari hasil list (lihat mergeUserOptions) */
       }
 
-      await load()
       setBootstrapping(false)
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (bootstrapping || cabangFilter.loading) return
+    if (!initialLoadDone.current) {
+      initialLoadDone.current = true
+      if (!cabangFilter.empty && cabangFilter.cabang) {
+        void load(undefined, cabangFilter.cabang)
+      }
+      return
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrapping, cabangFilter.loading])
+
+  useEffect(() => {
+    if (!initialLoadDone.current || bootstrapping || cabangFilter.loading) return
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    if (cabangFilter.cabang) {
+      void load(undefined, cabangFilter.cabang)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.cabang, cabangFilter.empty, cabangFilter.loading, bootstrapping])
 
   const buildExportMeta = () => {
     const v = form.getFieldsValue()
@@ -368,6 +423,7 @@ export function LaporanTransaksiPage() {
       userLabel: userOpt?.label ?? null,
       jenisLabel: jenisOpt?.label ?? null,
       q: v.q ?? null,
+      cabang: cabangFilter.cabang ?? '001',
     }
   }
 
@@ -417,20 +473,21 @@ export function LaporanTransaksiPage() {
   ]
 
   const columns: ColumnsType<LaporanTransaksiListItem> = useMemo(
-    () => columnsFromPrefs(prefCols, goDetail),
-    [prefCols],
+    () => columnsFromPrefs(prefCols, goDetail, cabangFilter.showKolomCabang),
+    [prefCols, goDetail, cabangFilter.showKolomCabang],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
+          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
       ),
-    [prefCols],
+    [prefCols, cabangFilter.showKolomCabang],
   )
 
-  const busy = loading || bootstrapping
+  const busy = loading || bootstrapping || cabangFilter.loading
 
   return (
     <div className={styles.page}>
@@ -445,9 +502,20 @@ export function LaporanTransaksiPage() {
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button type="primary">Export</Button>
+          <Button type="primary" disabled={cabangFilter.empty}>
+            Export
+          </Button>
         </Dropdown>
       </div>
+
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          className={styles.errorAlert}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
 
       <Alert
         type="info"
@@ -478,9 +546,22 @@ export function LaporanTransaksiPage() {
         />
       ) : null}
 
+      {!cabangFilter.empty ? (
       <div className={styles.filterCard}>
-        <Form form={form} layout="vertical" onFinish={(v) => void load(v)}>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={(v) => void load(v, cabangFilter.cabang)}
+        >
           <div className={styles.filterGrid}>
+            <Form.Item label="Cabang" className={styles.filterItemNarrow}>
+              <CabangFilterSelect
+                value={cabangFilter.cabang}
+                options={cabangFilter.options}
+                loading={cabangFilter.loading}
+                onChange={(kode) => cabangFilter.setCabang(kode)}
+              />
+            </Form.Item>
             <Form.Item
               name="tanggalRange"
               label="Tanggal"
@@ -525,6 +606,7 @@ export function LaporanTransaksiPage() {
           </div>
         </Form>
       </div>
+      ) : null}
 
       <div className={styles.tableCard}>
         <Table
@@ -541,7 +623,9 @@ export function LaporanTransaksiPage() {
           locale={{
             emptyText: loadError
               ? 'Data tidak dapat ditampilkan'
-              : 'Tidak ada transaksi sesuai filter',
+              : cabangFilter.empty
+                ? cabangFilter.emptyMessage
+                : 'Tidak ada transaksi sesuai filter',
           }}
           pagination={{
             showSizeChanger: true,

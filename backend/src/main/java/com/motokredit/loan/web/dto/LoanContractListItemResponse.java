@@ -17,4 +17,6 @@ public record LoanContractListItemResponse(
     Integer tenorBulan,
     String nomorKontrak,
     String nomorRekeningKredit,
+    /** Dimensi filter §19.9 (home pembuat atau cabang kontrak). */
+    String listCabang,
     Instant createdAt) {}

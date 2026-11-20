@@ -3,6 +3,7 @@ package com.motokredit.otorisasi.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.access.service.OperasionalListCabangSupport;
 import com.motokredit.agunan.domain.Agunan;
 import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.auth.domain.UserAccount;
@@ -96,6 +97,7 @@ public class OtorisasiDroppingService {
   public OtorisasiMutationResponse mintaOtorisasi(
       Long loanId, Long assigneeUserId, UserAccount pengaju) {
     LoanContract loan = requireDraftForAjukan(loanId);
+    assertMutasiHomeLoan(loan, pengaju);
     ppkaService.requireCompleteForDropping();
     jenisBiayaService.requireCompleteForLoanBiaya(loanId);
     masterTransaksiService.requireTitipanNasabahCoaId();
@@ -140,6 +142,7 @@ public class OtorisasiDroppingService {
   public OtorisasiMutationResponse setujuLangsung(
       Long loanId, Long assigneeUserId, String password, UserAccount pengaju) {
     LoanContract loan = requireLoan(loanId);
+    assertMutasiHomeLoan(loan, pengaju);
     refuseIfPengkinianMenunggu(loan);
     if (!LoanContractStatus.DRAFT_INPUT.equals(loan.getStatus())
         && !LoanContractStatus.MENUNGGU_OTORISASI_DROPPING.equals(loan.getStatus())) {
@@ -203,6 +206,7 @@ public class OtorisasiDroppingService {
   @Transactional
   public OtorisasiMutationResponse cabut(Long loanId, UserAccount pengaju) {
     LoanContract loan = requireLoan(loanId);
+    assertMutasiHomeLoan(loan, pengaju);
     OtorisasiRequest req =
         requestRepository
             .findFirstByLoanContractIdAndJenisAndStatus(
@@ -271,6 +275,14 @@ public class OtorisasiDroppingService {
     return loanContractRepository
         .findById(loanId)
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
+  }
+
+  private void assertMutasiHomeLoan(LoanContract loan, UserAccount actor) {
+    UserAccount creator = null;
+    if (loan.getCreatedByUserId() != null) {
+      creator = userAccountRepository.findById(loan.getCreatedByUserId()).orElse(null);
+    }
+    OperasionalListCabangSupport.assertMutasiHome(loan, creator, actor);
   }
 
   private UserAccount requireKandidatAssignee(Long assigneeUserId) {

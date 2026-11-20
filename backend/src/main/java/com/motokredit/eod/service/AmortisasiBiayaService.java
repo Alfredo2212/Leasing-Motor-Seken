@@ -1,9 +1,11 @@
 package com.motokredit.eod.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.eod.domain.LoanFeeAmortStep;
 import com.motokredit.eod.repo.LoanFeeAmortStepRepository;
 import com.motokredit.loan.domain.InstallmentSchedule;
@@ -42,6 +44,7 @@ public class AmortisasiBiayaService {
   private final JurnalService jurnalService;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   public AmortisasiBiayaService(
       LoanContractRepository loanContractRepository,
@@ -51,7 +54,8 @@ public class AmortisasiBiayaService {
       MasterKreditJenisBiayaService jenisBiayaService,
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
-      JurnalKeteranganHelper jurnalKeteranganHelper) {
+      JurnalKeteranganHelper jurnalKeteranganHelper,
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.scheduleRepository = scheduleRepository;
     this.stateRepository = stateRepository;
@@ -60,6 +64,7 @@ public class AmortisasiBiayaService {
     this.jurnalService = jurnalService;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   public record Result(
@@ -206,7 +211,9 @@ public class AmortisasiBiayaService {
     if (!pending.isEmpty()) {
       stepRepository.saveAll(pending);
       for (LoanFeeAmortStep step : pending) {
-        postPair2(step, null);
+        String kode = resolveKodeCabangKontrak(step.getLoanContractId());
+        cabangTrxJurnalService.assertCabangSiapUntukTag(kode);
+        postPair2(step, null, null, kode);
       }
     }
 
@@ -287,8 +294,10 @@ public class AmortisasiBiayaService {
     }
     if (!steps.isEmpty()) {
       stepRepository.saveAll(steps);
+      String kode = resolveKodeCabangKontrak(loanContractId);
+      cabangTrxJurnalService.assertCabangSiapUntukTag(kode);
       for (LoanFeeAmortStep step : steps) {
-        postPair2(step, null, createdByUserId);
+        postPair2(step, null, createdByUserId, kode);
       }
     }
     return n;
@@ -328,6 +337,17 @@ public class AmortisasiBiayaService {
     postPair2(step, eodRunId, createdByUserId, null);
   }
 
+  /** PHASE 15.15 — Pair 2 Master Kredit: selalu tag cabang kontrak bila dipost. */
+  private String resolveKodeCabangKontrak(Long loanContractId) {
+    if (loanContractId == null) {
+      return MasterCabangService.KODE_PUSAT;
+    }
+    return loanContractRepository
+        .findById(loanContractId)
+        .map(cabangTrxJurnalService::resolveKodeCabangNorek)
+        .orElse(MasterCabangService.KODE_PUSAT);
+  }
+
   private void postPair2(
       LoanFeeAmortStep step, Long eodRunId, Long createdByUserId, String kodeCabang) {
     MasterKreditJenisBiaya jenis =
@@ -336,6 +356,9 @@ public class AmortisasiBiayaService {
         LoanFeeAmortStep.JENIS_PENUTUP_EOD_CLOSEOUT.equals(step.getJenis())
             ? JournalEventTypes.SRC_EOD_CLOSEOUT
             : JournalEventTypes.SRC_LOAN_FEE_AMORT_STEP;
+    if (kodeCabang == null || kodeCabang.isBlank()) {
+      kodeCabang = resolveKodeCabangKontrak(step.getLoanContractId());
+    }
     if (kodeCabang != null && !kodeCabang.isBlank()) {
       jurnalService.postPair(
           step.getBusinessDate(),

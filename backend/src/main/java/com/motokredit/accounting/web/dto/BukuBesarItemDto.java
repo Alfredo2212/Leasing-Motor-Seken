@@ -28,7 +28,8 @@ public record BukuBesarItemDto(
     BigDecimal kredit,
     BigDecimal saldoRunning,
     String eventType,
-    String sourceType) {
+    String sourceType,
+    String kodeCabang) {
 
   public static final String JENIS_SALDO_AWAL = "SALDO_AWAL";
   public static final String JENIS_MUTASI = "MUTASI";

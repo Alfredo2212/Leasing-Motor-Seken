@@ -40,6 +40,8 @@ export type LaporanBddListItem = {
   userNama: string | null
   /** Username otor, atau `-`. */
   otorUsername: string | null
+  /** Home cabang user pembuat (kolom mode 000). */
+  kodeCabang?: string | null
 }
 
 export type LaporanBddListResponse = {
@@ -55,6 +57,8 @@ export type LaporanBddListParams = {
   status?: string
   userId?: number
   q?: string
+  /** Filter cabang 001|000 — dimensi home pembuat. */
+  cabang: string
 }
 
 export type LaporanBddJadwalLine = {
@@ -98,9 +102,10 @@ export type LaporanBddJadwalResponse = {
 }
 
 export async function listLaporanBdd(
-  params: LaporanBddListParams = {},
+  params: LaporanBddListParams,
 ): Promise<LaporanBddListResponse> {
   const qs = new URLSearchParams()
+  qs.set('cabang', params.cabang)
   if (params.posisi) qs.set('posisi', params.posisi)
   if (params.status?.trim()) qs.set('status', params.status.trim())
   if (params.userId != null) qs.set('userId', String(params.userId))

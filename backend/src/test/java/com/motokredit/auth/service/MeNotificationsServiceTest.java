@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.agunan.domain.AgunanStatus;
 import com.motokredit.auth.audit.SecurityAuditService;
@@ -119,7 +120,7 @@ class MeNotificationsServiceTest {
         proxy(
             RincianAbaRepository.class,
             (m, a) -> {
-              if ("countDepositoPerpanjanganDue".equals(m.getName())) {
+              if ("countDepositoPerpanjanganDueInScope".equals(m.getName())) {
                 assertEquals(RincianAbaJenis.DEPOSITO, a[0]);
                 assertEquals(RincianAbaStatus.AKTIF, a[1]);
                 assertEquals(SYSTEM_DATE, a[2]);
@@ -127,6 +128,13 @@ class MeNotificationsServiceTest {
               }
               throw unsupported(m.getName());
             });
+
+    LaporanScopeService laporanScopeService = new LaporanScopeService(null, null, null) {
+          @Override
+          public List<String> resolveScope(UserAccount user) {
+            return List.of("001");
+          }
+        };
 
     LoanContractRepository loanContractRepository =
         proxy(
@@ -146,7 +154,8 @@ class MeNotificationsServiceTest {
             menuAccessService,
             systemDateService,
             rincianAbaRepository,
-            loanContractRepository);
+            loanContractRepository,
+            laporanScopeService);
   }
 
   @Test

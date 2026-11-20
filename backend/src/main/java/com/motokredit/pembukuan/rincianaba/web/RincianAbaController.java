@@ -1,8 +1,11 @@
 package com.motokredit.pembukuan.rincianaba.web;
 
 import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.common.web.ApiException;
 import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
 import com.motokredit.pembukuan.rincianaba.web.dto.PerpanjangRincianAbaDepositoRequest;
 import com.motokredit.pembukuan.rincianaba.web.dto.RincianAbaDepositoAktifOptionResponse;
@@ -16,6 +19,7 @@ import com.motokredit.pembukuan.rincianaba.web.dto.UpdateRincianAbaBungaRequest;
 import com.motokredit.pembukuan.rincianaba.web.dto.UpdateRincianAbaDepositoRequest;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,18 +37,30 @@ public class RincianAbaController {
 
   private final RincianAbaService rincianAbaService;
   private final MenuAccessService menuAccessService;
+  private final LaporanScopeService laporanScopeService;
 
   public RincianAbaController(
-      RincianAbaService rincianAbaService, MenuAccessService menuAccessService) {
+      RincianAbaService rincianAbaService,
+      MenuAccessService menuAccessService,
+      LaporanScopeService laporanScopeService) {
     this.rincianAbaService = rincianAbaService;
     this.menuAccessService = menuAccessService;
+    this.laporanScopeService = laporanScopeService;
   }
 
   @GetMapping("/tabungan")
   public ResponseEntity<RincianAbaTabunganTreeResponse> listTabungan(
-      @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
-    return ResponseEntity.ok(rincianAbaService.listTabunganTree());
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) String cabang) {
+    UserAccount user = principal.getUser();
+    menuAccessService.requireMenu(user, MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    List<String> scope = laporanScopeService.resolveScope(user);
+    if (scope.isEmpty()) {
+      return ResponseEntity.ok(
+          new RincianAbaTabunganTreeResponse(null, null, false, List.of()));
+    }
+    String filter = resolveCabangFilter(user, cabang, scope);
+    return ResponseEntity.ok(rincianAbaService.listTabunganTree(filter, scope));
   }
 
   /**
@@ -53,16 +69,32 @@ public class RincianAbaController {
    */
   @GetMapping("/giro")
   public ResponseEntity<RincianAbaTabunganTreeResponse> listGiro(
-      @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
-    return ResponseEntity.ok(rincianAbaService.listGiroTree());
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) String cabang) {
+    UserAccount user = principal.getUser();
+    menuAccessService.requireMenu(user, MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    List<String> scope = laporanScopeService.resolveScope(user);
+    if (scope.isEmpty()) {
+      return ResponseEntity.ok(
+          new RincianAbaTabunganTreeResponse(null, null, false, List.of()));
+    }
+    String filter = resolveCabangFilter(user, cabang, scope);
+    return ResponseEntity.ok(rincianAbaService.listGiroTree(filter, scope));
   }
 
   @GetMapping("/deposito")
   public ResponseEntity<RincianAbaDepositoTreeResponse> listDeposito(
-      @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
-    return ResponseEntity.ok(rincianAbaService.listDepositoTree());
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) String cabang) {
+    UserAccount user = principal.getUser();
+    menuAccessService.requireMenu(user, MenuCodes.PEMBUKUAN_RINCIAN_ABA);
+    List<String> scope = laporanScopeService.resolveScope(user);
+    if (scope.isEmpty()) {
+      return ResponseEntity.ok(
+          new RincianAbaDepositoTreeResponse(null, null, false, List.of()));
+    }
+    String filter = resolveCabangFilter(user, cabang, scope);
+    return ResponseEntity.ok(rincianAbaService.listDepositoTree(filter, scope));
   }
 
   /** Dropdown pencairan Ledger Lokal / Rincian ABA — hanya Deposito AKTIF pada leaf. */
@@ -119,5 +151,23 @@ public class RincianAbaController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_RINCIAN_ABA);
     return ResponseEntity.ok(
         rincianAbaService.perpanjangDeposito(id, request, principal.getUser().getId()));
+  }
+
+  private String resolveCabangFilter(UserAccount user, String cabang, List<String> scope) {
+    if (cabang == null || cabang.isBlank()) {
+      String def = laporanScopeService.defaultFilterCabang(user);
+      return def != null ? def : scope.get(0);
+    }
+    String kode = cabang.trim();
+    if (LaporanScopeService.KODE_KONSOL.equals(kode)) {
+      if (!laporanScopeService.hasKonsol000(user)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Mode 000 tidak tersedia untuk scope Anda.");
+      }
+      return kode;
+    }
+    if (!scope.contains(kode)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Cabang " + kode + " di luar scope laporan.");
+    }
+    return kode;
   }
 }

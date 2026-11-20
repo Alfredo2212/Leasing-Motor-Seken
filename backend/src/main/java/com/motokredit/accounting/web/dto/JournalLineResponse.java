@@ -10,4 +10,6 @@ public record JournalLineResponse(
     String side,
     BigDecimal nominal,
     String keteranganSistem,
-    String keteranganUser) {}
+    String keteranganUser,
+    /** Tag cabang baris jurnal (Cabang §12.2 / §19.1). */
+    String kodeCabang) {}

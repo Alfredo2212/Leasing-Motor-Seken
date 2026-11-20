@@ -23,4 +23,5 @@ public record NominatifSnapshotRow(
     Short kolSaatItu,
     Short kolCifSaatItu,
     BigDecimal saldoTitipan,
-    String statusLive) {}
+    String statusLive,
+    String kodeCabang) {}

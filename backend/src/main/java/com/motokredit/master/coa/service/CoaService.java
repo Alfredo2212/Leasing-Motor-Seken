@@ -57,7 +57,10 @@ public class CoaService {
     return repository.findAllByOrderByKodeAsc().stream().map(this::toResponse).toList();
   }
 
-  /** Hanya level 5 aktif (postable) — untuk picker Master Transaksi / Master Kredit. */
+  /**
+   * Hanya level 5 aktif (postable) — pohon tunggal global untuk picker Master Transaksi /
+   * Master Kredit / Produk (Cabang §15.2 · PHASE 15.15).
+   */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLeaves() {
     return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream()

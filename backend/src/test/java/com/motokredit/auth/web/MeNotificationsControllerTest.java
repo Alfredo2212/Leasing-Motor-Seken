@@ -67,7 +67,7 @@ class MeNotificationsControllerTest {
     private UserAccount seen;
 
     CapturingNotifications() {
-      super(null, null, null, null, null);
+      super(null, null, null, null, null, null);
     }
 
     @Override

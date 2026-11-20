@@ -1,8 +1,11 @@
 package com.motokredit.loan.web;
 
 import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.access.service.MenuAccessService;
+import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.security.AppUserDetails;
+import com.motokredit.common.web.ApiException;
 import com.motokredit.loan.service.LoanContractService;
 import com.motokredit.loan.service.LoanDroppingService;
 import com.motokredit.loan.service.PeringatanKolGrupService;
@@ -44,26 +47,32 @@ public class LoanContractController {
   private final OtorisasiDroppingService otorisasiDroppingService;
   private final PeringatanKolGrupService peringatanKolGrupService;
   private final MenuAccessService menuAccessService;
+  private final LaporanScopeService laporanScopeService;
 
   public LoanContractController(
       LoanContractService loanContractService,
       LoanDroppingService loanDroppingService,
       OtorisasiDroppingService otorisasiDroppingService,
       PeringatanKolGrupService peringatanKolGrupService,
-      MenuAccessService menuAccessService) {
+      MenuAccessService menuAccessService,
+      LaporanScopeService laporanScopeService) {
     this.loanContractService = loanContractService;
     this.loanDroppingService = loanDroppingService;
     this.otorisasiDroppingService = otorisasiDroppingService;
     this.peringatanKolGrupService = peringatanKolGrupService;
     this.menuAccessService = menuAccessService;
+    this.laporanScopeService = laporanScopeService;
   }
 
   @GetMapping
   public ResponseEntity<List<LoanContractListItemResponse>> list(
-      @AuthenticationPrincipal AppUserDetails principal) {
-    menuAccessService.requireAnyMenu(
-        principal.getUser(), MenuCodes.KREDIT, MenuCodes.JADWAL);
-    return ResponseEntity.ok(loanContractService.list());
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(required = false) String cabang) {
+    UserAccount user = principal.getUser();
+    menuAccessService.requireAnyMenu(user, MenuCodes.KREDIT, MenuCodes.JADWAL, MenuCodes.DROPPING);
+    List<String> scope = laporanScopeService.resolveScope(user);
+    String filter = scope.isEmpty() ? null : resolveCabangFilter(user, cabang, scope);
+    return ResponseEntity.ok(loanContractService.list(filter, scope));
   }
 
   /**
@@ -195,7 +204,7 @@ public class LoanContractController {
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestBody CreateLoanContractRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
-    LoanContractResponse created = loanContractService.create(request);
+    LoanContractResponse created = loanContractService.create(request, principal.getUser());
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(new LoanContractMutationResponse(
             "Draft kredit berhasil disimpan. No. Ref: " + created.noReferensiInternal(),
@@ -208,7 +217,7 @@ public class LoanContractController {
       @PathVariable Long id,
       @RequestBody UpdateLoanContractRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
-    LoanContractResponse updated = loanContractService.update(id, request);
+    LoanContractResponse updated = loanContractService.update(id, request, principal.getUser());
     return ResponseEntity.ok(
         new LoanContractMutationResponse("Draft kredit berhasil diubah.", updated));
   }
@@ -217,12 +226,30 @@ public class LoanContractController {
   public ResponseEntity<Map<String, String>> delete(
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.KREDIT);
-    loanContractService.delete(id);
+    loanContractService.delete(id, principal.getUser());
     return ResponseEntity.ok(Map.of("message", "Draft kredit berhasil dihapus."));
   }
 
   private void requireDroppingMenu(AppUserDetails principal) {
     menuAccessService.requireAnyMenu(
         principal.getUser(), MenuCodes.KREDIT, MenuCodes.DROPPING);
+  }
+
+  private String resolveCabangFilter(UserAccount user, String cabang, List<String> scope) {
+    if (cabang == null || cabang.isBlank()) {
+      String def = laporanScopeService.defaultFilterCabang(user);
+      return def != null ? def : scope.get(0);
+    }
+    String kode = cabang.trim();
+    if (LaporanScopeService.KODE_KONSOL.equals(kode)) {
+      if (!laporanScopeService.hasKonsol000(user)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Mode 000 tidak ada di scope Master Laporan.");
+      }
+      return kode;
+    }
+    if (!laporanScopeService.inScope(user, kode)) {
+      throw new ApiException(HttpStatus.FORBIDDEN, "Cabang di luar scope Master Laporan.");
+    }
+    return kode;
   }
 }

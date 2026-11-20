@@ -1,6 +1,7 @@
 package com.motokredit.eod.service;
 
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalKeteranganHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.common.web.ApiException;
@@ -55,6 +56,7 @@ public class AutoDebetService {
   private final ProductRepository productRepository;
   private final JurnalService jurnalService;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   public AutoDebetService(
       LoanContractRepository loanContractRepository,
@@ -64,7 +66,8 @@ public class AutoDebetService {
       AutoDebetAllocationRepository allocationRepository,
       ProductRepository productRepository,
       JurnalService jurnalService,
-      JurnalKeteranganHelper jurnalKeteranganHelper) {
+      JurnalKeteranganHelper jurnalKeteranganHelper,
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -73,6 +76,7 @@ public class AutoDebetService {
     this.productRepository = productRepository;
     this.jurnalService = jurnalService;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   public record Result(
@@ -360,6 +364,9 @@ public class AutoDebetService {
     Long scheduleId = alloc.getInstallmentScheduleId();
     String prefix =
         journalKetPrefix == null || journalKetPrefix.isBlank() ? KET_PREFIX_AUTO : journalKetPrefix;
+    // PHASE 15.15 — COA Produk/Master Kredit: tag cabang kontrak (Cabang §15.2).
+    String kodeCabangKontrak = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(kodeCabangKontrak);
 
     postKomponen(
         businessDate,
@@ -369,7 +376,8 @@ public class AutoDebetService {
         potongP,
         scheduleId,
         loan.getId(),
-        createdByUserId);
+        createdByUserId,
+        kodeCabangKontrak);
     postKomponen(
         businessDate,
         JournalEventTypes.AUTO_DEBET_BUNGA,
@@ -378,7 +386,8 @@ public class AutoDebetService {
         potongB,
         scheduleId,
         loan.getId(),
-        createdByUserId);
+        createdByUserId,
+        kodeCabangKontrak);
     postKomponen(
         businessDate,
         JournalEventTypes.AUTO_DEBET_DENDA,
@@ -387,7 +396,8 @@ public class AutoDebetService {
         potongD,
         scheduleId,
         loan.getId(),
-        createdByUserId);
+        createdByUserId,
+        kodeCabangKontrak);
   }
 
   private void postKomponen(
@@ -398,7 +408,8 @@ public class AutoDebetService {
       BigDecimal nominal,
       Long sourceId,
       Long loanId,
-      Long createdByUserId) {
+      Long createdByUserId,
+      String kodeCabangKontrak) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return;
     }
@@ -416,7 +427,8 @@ public class AutoDebetService {
         null,
         createdByUserId,
         null,
-        false);
+        false,
+        kodeCabangKontrak);
   }
 
   private Product requireProduct(Long productId) {

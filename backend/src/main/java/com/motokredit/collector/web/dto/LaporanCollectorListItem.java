@@ -11,4 +11,6 @@ public record LaporanCollectorListItem(
     String lastJenis,
     String lastKeterangan,
     Instant lastSubmittedAt,
-    String lastSubmitter) {}
+    String lastSubmitter,
+    /** Gabungan cabang kontrak — diisi terutama mode filter 000. */
+    String listCabang) {}

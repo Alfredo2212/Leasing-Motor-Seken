@@ -13,6 +13,7 @@ import com.motokredit.kehadiran.repo.KehadiranPointRepository;
 import com.motokredit.kehadiran.service.KehadiranCompliance.Result;
 import com.motokredit.kehadiran.web.dto.LaporanKehadiranResponse;
 import com.motokredit.kehadiran.web.dto.LaporanKehadiranRowResponse;
+import com.motokredit.laporan.common.LaporanKehadiranCabangSupport;
 import com.motokredit.master.parameter.service.ParameterService;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -49,8 +50,17 @@ public class LaporanKehadiranService {
 
   @Transactional(readOnly = true)
   public LaporanKehadiranResponse query(
-      UserAccount actor, LocalDate from, LocalDate to, String mode, Long userIdFilter) {
+      UserAccount actor,
+      LocalDate from,
+      LocalDate to,
+      String mode,
+      Long userIdFilter,
+      String cabangFilter,
+      List<String> mlScope) {
     menuAccessService.requireMenu(actor, MenuCodes.LAPORAN_KEHADIRAN);
+    if (mlScope == null || mlScope.isEmpty()) {
+      return new LaporanKehadiranResponse(List.of());
+    }
     if (from == null || to == null || to.isBefore(from)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Rentang tanggal tidak valid.");
     }
@@ -96,6 +106,9 @@ public class LaporanKehadiranService {
         // tapi keterangan tetap dari evaluate dengan isLibur=false agar jam/appeal terlihat.
         Result result =
             KehadiranCompliance.evaluate(record, d, false, false, points);
+        if (!LaporanKehadiranCabangSupport.matchesTitikAbsen(record, cabangFilter, mlScope)) {
+          continue;
+        }
         UserAccount u = users.get(uid);
         rows.add(
             new LaporanKehadiranRowResponse(

@@ -3,14 +3,17 @@ import { Alert, App, Button, DatePicker, Dropdown, Space, Table, Typography } fr
 import type { ColumnsType } from 'antd/es/table'
 import type { MenuProps } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
+import { useSearchParams } from 'react-router-dom'
 import {
   getTanggalSistem,
   listJurnal,
   type JournalEntry,
   type JournalLineRow,
 } from '../api/pembukuan'
+import { CabangFilterSelect } from '../components/CabangFilterSelect'
 import { renderClampedText } from '../components/table/ClampedText'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { useCabangFilter } from '../hooks/useCabangFilter'
 import { useCoaWarna } from '../hooks/useCoaWarna'
 import { useLaporanColumnPrefs } from '../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../reportColumns'
@@ -24,6 +27,7 @@ const { Title, Paragraph, Text } = Typography
 const { RangePicker } = DatePicker
 
 const COLUMN_WIDTHS: Record<string, number> = {
+  cabang: 72,
   noTransaksi: 170,
   tanggal: 96,
   waktu: 118,
@@ -65,7 +69,6 @@ function flattenJurnal(entries: JournalEntry[]): JournalLineRow[] {
   for (const e of entries) {
     const kode = (e.kodeTransaksi ?? '').trim() || '—'
     const user = (e.createdByUsername ?? '').trim() || 'SISTEM'
-    // SISTEM selalu tanpa otor (selaras helper backend + layar detail lain)
     const otor =
       user === 'SISTEM' ? '-' : (e.authorizedByUsername ?? '').trim() || '-'
     const lines = [...(e.lines ?? [])].sort((a, b) => a.lineNo - b.lineNo)
@@ -86,6 +89,7 @@ function flattenJurnal(entries: JournalEntry[]): JournalLineRow[] {
         kredit: isDebet ? null : ln.nominal,
         keteranganSistem: ln.keteranganSistem,
         keteranganUser: ln.keteranganUser,
+        kodeCabang: ln.kodeCabang ?? null,
       })
     }
   }
@@ -96,6 +100,13 @@ function buildJurnalColumnMap(
   colorFor: (kode: string, level: number) => string | undefined,
 ): Record<string, ColumnsType<JournalLineRow>[number]> {
   return {
+    cabang: {
+      title: 'Cabang',
+      key: 'cabang',
+      dataIndex: 'kodeCabang',
+      width: 72,
+      render: (v: string | null | undefined) => v?.trim() || '—',
+    },
     noTransaksi: {
       title: 'No. Transaksi',
       key: 'noTransaksi',
@@ -118,7 +129,7 @@ function buildJurnalColumnMap(
       width: 118,
       className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: string | null) => formatWaktuMutasi(v),
+      render: (v: string) => formatWaktuMutasi(v),
     },
     user: {
       title: 'User',
@@ -141,21 +152,10 @@ function buildJurnalColumnMap(
       key: 'coa',
       width: 220,
       ellipsis: { showTitle: false },
-      render: (_: unknown, r: JournalLineRow) => {
-        const label =
-          r.coaKode || r.coaNama
-            ? `${r.coaKode ?? '—'} — ${r.coaNama ?? ''}`.trim()
-            : '—'
-        const accent = r.coaKode ? colorFor(r.coaKode, 5) : undefined
-        return (
-          <span
-            className={journalDenseStyles.coaCell}
-            style={accent ? { color: accent } : undefined}
-          >
-            {renderClampedText(label)}
-          </span>
-        )
-      },
+      render: (_: unknown, r: JournalLineRow) =>
+        renderClampedText(
+          r.coaKode || r.coaNama ? `${r.coaKode ?? '—'} — ${r.coaNama ?? ''}` : '—',
+        ),
     },
     debet: {
       title: 'Debet',
@@ -163,17 +163,9 @@ function buildJurnalColumnMap(
       dataIndex: 'debet',
       width: 150,
       align: 'right',
-      className: journalDenseStyles.headerDebet,
-      onHeaderCell: () => ({ className: journalDenseStyles.headerDebet }),
+      className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) =>
-        v == null ? (
-          '—'
-        ) : (
-          <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.debetAmount}`}>
-            {formatRp(v)}
-          </span>
-        ),
+      render: (v: number | null) => (v == null ? '—' : formatRp(v)),
     },
     kredit: {
       title: 'Kredit',
@@ -181,17 +173,9 @@ function buildJurnalColumnMap(
       dataIndex: 'kredit',
       width: 150,
       align: 'right',
-      className: journalDenseStyles.headerKredit,
-      onHeaderCell: () => ({ className: journalDenseStyles.headerKredit }),
+      className: journalDenseStyles.amountCell,
       onCell: () => ({ className: journalDenseStyles.amountCell }),
-      render: (v: number | null) =>
-        v == null ? (
-          '—'
-        ) : (
-          <span className={`${journalDenseStyles.amountCell} ${journalDenseStyles.kreditAmount}`}>
-            {formatRp(v)}
-          </span>
-        ),
+      render: (v: number | null) => (v == null ? '—' : formatRp(v)),
     },
     keteranganSistem: {
       title: 'Keterangan Sistem',
@@ -215,20 +199,27 @@ function buildJurnalColumnMap(
 function columnsFromPrefs(
   defs: ResolvedReportColumn[],
   colorFor: (kode: string, level: number) => string | undefined,
+  showKolomCabang: boolean,
 ): ColumnsType<JournalLineRow> {
   const map = buildJurnalColumnMap(colorFor)
-  return defs
+  const fromPrefs = defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<JournalLineRow>
+  if (showKolomCabang && map.cabang) {
+    return [map.cabang, ...fromPrefs]
+  }
+  return fromPrefs
 }
 
 export function JurnalPage() {
   const { message } = App.useApp()
   const { colorFor } = useCoaWarna()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const cabangFilter = useCabangFilter()
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -237,8 +228,27 @@ export function JurnalPage() {
   const [rows, setRows] = useState<JournalLineRow[]>([])
   const [loading, setLoading] = useState(false)
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
+  const [ready, setReady] = useState(false)
 
-  const load = async (r: [Dayjs, Dayjs] | null) => {
+  const syncRangeUrl = (from: string, to: string, cabang: string | null) => {
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev)
+        p.set('from', from)
+        p.set('to', to)
+        if (cabang) p.set('cabang', cabang)
+        return p
+      },
+      { replace: true },
+    )
+  }
+
+  const load = async (r: [Dayjs, Dayjs] | null, cabang: string | null) => {
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    if (!cabang) return
     setLoading(true)
     try {
       let fromTo = r
@@ -254,7 +264,8 @@ export function JurnalPage() {
         message.error('Tanggal dari tidak boleh setelah tanggal sampai.')
         return
       }
-      const entries = await listJurnal(from, to)
+      syncRangeUrl(from, to, cabang)
+      const entries = await listJurnal(from, to, cabang)
       setRows(flattenJurnal(entries))
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat jurnal')
@@ -263,28 +274,88 @@ export function JurnalPage() {
     }
   }
 
+  // Init range dari URL / tanggal sistem setelah scope cabang siap
   useEffect(() => {
-    void load(null)
-  }, [])
+    if (cabangFilter.loading) return
+    let cancelled = false
+    const init = async () => {
+      const fromQ = searchParams.get('from')
+      const toQ = searchParams.get('to')
+      if (fromQ && toQ && dayjs(fromQ).isValid() && dayjs(toQ).isValid()) {
+        if (!cancelled) setRange([dayjs(fromQ), dayjs(toQ)])
+      } else {
+        try {
+          const st = await getTanggalSistem()
+          const today = dayjs(st.tanggalSistem)
+          if (!cancelled) setRange([today, today])
+        } catch {
+          const today = dayjs()
+          if (!cancelled) setRange([today, today])
+        }
+      }
+      if (!cancelled) setReady(true)
+    }
+    void init()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.loading])
+
+  useEffect(() => {
+    if (!ready || cabangFilter.loading) return
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    if (cabangFilter.cabang && range) {
+      void load(range, cabangFilter.cabang)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty])
 
   const columns: ColumnsType<JournalLineRow> = useMemo(
-    () => columnsFromPrefs(prefCols, colorFor),
-    [prefCols, colorFor],
+    () => columnsFromPrefs(prefCols, colorFor, cabangFilter.showKolomCabang),
+    [prefCols, colorFor, cabangFilter.showKolomCabang],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
+          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
       ),
-    [prefCols],
+    [prefCols, cabangFilter.showKolomCabang],
   )
 
   const exportMeta = () => {
     const from = range?.[0]?.format('YYYY-MM-DD') ?? dayjs().format('YYYY-MM-DD')
     const to = range?.[1]?.format('YYYY-MM-DD') ?? from
-    return { from, to }
+    return { from, to, cabang: cabangFilter.cabang ?? '001' }
+  }
+
+  const onReset = async () => {
+    cabangFilter.resetCabang()
+    try {
+      const st = await getTanggalSistem()
+      const today = dayjs(st.tanggalSistem)
+      const next: [Dayjs, Dayjs] = [today, today]
+      setRange(next)
+      const cab =
+        cabangFilter.scope?.defaultCabang &&
+        cabangFilter.options.some((o) => o.value === cabangFilter.scope?.defaultCabang)
+          ? cabangFilter.scope.defaultCabang
+          : cabangFilter.options.find((o) => o.value !== '000')?.value ??
+            cabangFilter.options[0]?.value ??
+            null
+      if (cab) {
+        cabangFilter.setCabang(cab)
+        await load(next, cab)
+      }
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal reset filter')
+    }
   }
 
   const exportMenu: MenuProps['items'] = [
@@ -338,7 +409,9 @@ export function JurnalPage() {
           </Paragraph>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button type="primary">Export</Button>
+          <Button type="primary" disabled={cabangFilter.empty}>
+            Export
+          </Button>
         </Dropdown>
       </div>
 
@@ -349,25 +422,47 @@ export function JurnalPage() {
         message="Jurnal dibuat otomatis dari mapping Master Transaksi / Master Kredit + nominal transaksi."
       />
 
-      <Space wrap style={{ marginBottom: 16 }}>
-        <RangePicker
-          value={range}
-          onChange={(v) => {
-            if (v?.[0] && v?.[1]) setRange([v[0], v[1]])
-          }}
-          format="DD/MM/YYYY"
-          allowClear={false}
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16, maxWidth: 720 }}
+          message={cabangFilter.emptyMessage}
         />
-        <Button type="primary" loading={loading} onClick={() => void load(range)}>
-          Muat
-        </Button>
-      </Space>
+      ) : (
+        <Space wrap style={{ marginBottom: 16 }}>
+          <CabangFilterSelect
+            value={cabangFilter.cabang}
+            options={cabangFilter.options}
+            loading={cabangFilter.loading}
+            onChange={(kode) => {
+              cabangFilter.setCabang(kode)
+            }}
+          />
+          <RangePicker
+            value={range}
+            onChange={(v) => {
+              if (v?.[0] && v?.[1]) setRange([v[0], v[1]])
+            }}
+            format="DD/MM/YYYY"
+            allowClear={false}
+          />
+          <Button
+            type="primary"
+            loading={loading}
+            onClick={() => void load(range, cabangFilter.cabang)}
+          >
+            Muat
+          </Button>
+          <Button onClick={() => void onReset()}>Reset</Button>
+        </Space>
+      )}
 
       <div className={`${journalDenseStyles.root} ${journalDenseStyles.clampCells}`}>
         <Table
           rowKey="key"
-          loading={loading}
-          dataSource={rows}
+          loading={loading || cabangFilter.loading}
+          dataSource={cabangFilter.empty ? [] : rows}
           size="small"
           pagination={{ pageSize: 50, showSizeChanger: true }}
           scroll={{ x: scrollX }}

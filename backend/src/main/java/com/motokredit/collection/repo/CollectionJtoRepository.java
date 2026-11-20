@@ -30,7 +30,8 @@ public interface CollectionJtoRepository extends JpaRepository<InstallmentSchedu
         s.denda,
         l.kolSaatIni,
         l.kolCif,
-        s.status
+        s.status,
+        l.kodeCabang
       )
       FROM InstallmentSchedule s, LoanContract l, Debitur d
       WHERE s.loanContractId = l.id
@@ -43,6 +44,7 @@ public interface CollectionJtoRepository extends JpaRepository<InstallmentSchedu
         AND (:minHariTunggak IS NULL OR s.hariTunggak >= :minHariTunggak)
         AND (:kol IS NULL OR l.kolSaatIni = :kol)
         AND (:kolCif IS NULL OR l.kolCif = :kolCif)
+        AND (:cabangBlank = true OR COALESCE(l.kodeCabang, '') IN :cabangs)
       ORDER BY s.tglJatuhTempo ASC, s.hariTunggak DESC,
                COALESCE(l.nomorRekeningKredit, ''), s.noAngsuran ASC
       """)
@@ -54,7 +56,9 @@ public interface CollectionJtoRepository extends JpaRepository<InstallmentSchedu
       @Param("tglTo") LocalDate tglTo,
       @Param("minHariTunggak") Integer minHariTunggak,
       @Param("kol") Short kol,
-      @Param("kolCif") Short kolCif);
+      @Param("kolCif") Short kolCif,
+      @Param("cabangBlank") boolean cabangBlank,
+      @Param("cabangs") java.util.Collection<String> cabangs);
 
   /**
    * List JTO dari {@code installment_eod_snapshots} untuk {@code business_date = asOf}. Exclude
@@ -76,7 +80,8 @@ public interface CollectionJtoRepository extends JpaRepository<InstallmentSchedu
         s.denda,
         s.kolSaatItu,
         s.kolCifSaatItu,
-        s.status
+        s.status,
+        l.kodeCabang
       )
       FROM InstallmentEodSnapshot s, LoanContract l, Debitur d
       WHERE s.loanContractId = l.id
@@ -91,6 +96,7 @@ public interface CollectionJtoRepository extends JpaRepository<InstallmentSchedu
         AND (:minHariTunggak IS NULL OR s.hariTunggak >= :minHariTunggak)
         AND (:kol IS NULL OR s.kolSaatItu = :kol)
         AND (:kolCif IS NULL OR s.kolCifSaatItu = :kolCif)
+        AND (:cabangBlank = true OR COALESCE(l.kodeCabang, '') IN :cabangs)
       ORDER BY s.tglJatuhTempo ASC, s.hariTunggak DESC,
                COALESCE(l.nomorRekeningKredit, ''), s.noAngsuran ASC
       """)
@@ -102,5 +108,7 @@ public interface CollectionJtoRepository extends JpaRepository<InstallmentSchedu
       @Param("tglTo") LocalDate tglTo,
       @Param("minHariTunggak") Integer minHariTunggak,
       @Param("kol") Short kol,
-      @Param("kolCif") Short kolCif);
+      @Param("kolCif") Short kolCif,
+      @Param("cabangBlank") boolean cabangBlank,
+      @Param("cabangs") java.util.Collection<String> cabangs);
 }

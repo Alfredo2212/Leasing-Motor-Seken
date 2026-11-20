@@ -13,6 +13,7 @@ export type JtoListItem = {
   kolSaatIni: number | null
   kolCif: number | null
   status: string
+  kodeCabang: string | null
 }
 
 export type JtoAsOfMode = 'LIVE' | 'PROJECTION' | 'SNAPSHOT'
@@ -31,6 +32,7 @@ export type JtoListParams = {
   minHariTunggak?: number
   kol?: number
   kolCif?: number
+  cabang?: string
 }
 
 type MessageBody = { message?: string }
@@ -70,6 +72,7 @@ export async function listJto(params: JtoListParams = {}): Promise<JtoListRespon
   if (params.kolCif != null && !Number.isNaN(params.kolCif)) {
     qs.set('kolCif', String(params.kolCif))
   }
+  if (params.cabang?.trim()) qs.set('cabang', params.cabang.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/collection/jto${suffix}`)
 }
@@ -88,6 +91,7 @@ export type KolekListItem = {
   sisaBunga: number
   denda: number
   saldoBerjalan: number
+  kodeCabang: string | null
 }
 
 /** Ringkasan NPL (baki ACTIVE > 0). Group by KOL CIF. Rasio = (KOL CIF 3+4+5) / total, skala 0..1. */
@@ -112,6 +116,7 @@ export type KolekListParams = {
   kol?: number
   kolCif?: number
   minHariTunggak?: number
+  cabang?: string
 }
 
 export async function listKolek(params: KolekListParams = {}): Promise<KolekListResponse> {
@@ -126,6 +131,7 @@ export async function listKolek(params: KolekListParams = {}): Promise<KolekList
   if (params.minHariTunggak != null && !Number.isNaN(params.minHariTunggak)) {
     qs.set('minHariTunggak', String(params.minHariTunggak))
   }
+  if (params.cabang?.trim()) qs.set('cabang', params.cabang.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/collection/kolek${suffix}`)
 }

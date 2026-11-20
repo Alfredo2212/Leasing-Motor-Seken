@@ -3,6 +3,7 @@ import {
   ArrowRightOutlined,
   BankOutlined,
   CalendarOutlined,
+  FileSearchOutlined,
   InfoCircleOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
@@ -77,6 +78,15 @@ export function MasterHubPage() {
           icon: <ApartmentOutlined />,
           tone: 'blue' as const,
           visible: can('MASTER_KREDIT'),
+        },
+        {
+          key: 'laporan',
+          path: '/master/laporan',
+          title: 'Master Laporan',
+          description: 'Scope cabang laporan TERBATAS per user (SA only).',
+          icon: <FileSearchOutlined />,
+          tone: 'slate' as const,
+          visible: Boolean(user?.sa),
         },
       ].filter((c) => c.visible),
     [user?.menus, user?.sa],

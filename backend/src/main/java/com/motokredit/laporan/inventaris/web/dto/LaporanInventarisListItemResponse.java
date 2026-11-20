@@ -44,5 +44,7 @@ public record LaporanInventarisListItemResponse(
     Long userId,
     String userUsername,
     String userNama,
+    /** Home cabang user pembuat — untuk kolom Cabang mode {@code 000}. */
+    String kodeCabang,
     /** Username otor (snapshot SETUJU), atau {@code -}. */
     String otorUsername) {}

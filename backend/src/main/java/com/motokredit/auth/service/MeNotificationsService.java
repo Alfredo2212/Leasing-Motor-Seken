@@ -1,6 +1,7 @@
 package com.motokredit.auth.service;
 
 import com.motokredit.access.MenuCodes;
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.agunan.domain.AgunanStatus;
 import com.motokredit.auth.domain.UserAccount;
@@ -31,18 +32,21 @@ public class MeNotificationsService {
   private final SystemDateService systemDateService;
   private final RincianAbaRepository rincianAbaRepository;
   private final LoanContractRepository loanContractRepository;
+  private final LaporanScopeService laporanScopeService;
 
   public MeNotificationsService(
       PasswordCredentialService passwordCredentialService,
       MenuAccessService menuAccessService,
       SystemDateService systemDateService,
       RincianAbaRepository rincianAbaRepository,
-      LoanContractRepository loanContractRepository) {
+      LoanContractRepository loanContractRepository,
+      LaporanScopeService laporanScopeService) {
     this.passwordCredentialService = passwordCredentialService;
     this.menuAccessService = menuAccessService;
     this.systemDateService = systemDateService;
     this.rincianAbaRepository = rincianAbaRepository;
     this.loanContractRepository = loanContractRepository;
+    this.laporanScopeService = laporanScopeService;
   }
 
   @Transactional(readOnly = true)
@@ -50,7 +54,7 @@ public class MeNotificationsService {
     List<MeNotificationItemResponse> items = new ArrayList<>();
     passwordItem(user).ifPresent(items::add);
     if (menuAccessService.hasMenu(user, MenuCodes.PEMBUKUAN_RINCIAN_ABA)) {
-      abaDepositoItem().ifPresent(items::add);
+      abaDepositoItem(user).ifPresent(items::add);
     }
     if (menuAccessService.hasMenu(user, MenuCodes.AGUNAN)) {
       kreditTanpaAgunanItem().ifPresent(items::add);
@@ -96,12 +100,17 @@ public class MeNotificationsService {
             count));
   }
 
-  private Optional<MeNotificationItemResponse> abaDepositoItem() {
+  private Optional<MeNotificationItemResponse> abaDepositoItem(UserAccount user) {
+    List<String> scope = laporanScopeService.resolveScope(user);
+    if (scope.isEmpty()) {
+      return Optional.empty();
+    }
     long count =
-        rincianAbaRepository.countDepositoPerpanjanganDue(
+        rincianAbaRepository.countDepositoPerpanjanganDueInScope(
             RincianAbaJenis.DEPOSITO,
             RincianAbaStatus.AKTIF,
-            systemDateService.current());
+            systemDateService.current(),
+            scope);
     if (count <= 0) {
       return Optional.empty();
     }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { App, Button, Space, Typography } from 'antd'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   collectorFotoUrl,
   exportLaporanCollectorDetailPdf,
@@ -29,7 +29,12 @@ function jenisLabel(jenis: string): string {
 export function LaporanCollectorDetailPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { cif } = useParams()
+  const backHref = (() => {
+    const qs = searchParams.toString()
+    return qs ? `/pelaporan/collector?${qs}` : '/pelaporan/collector'
+  })()
   const [detail, setDetail] = useState<LaporanCollectorDetail | null>(null)
 
   useEffect(() => {
@@ -54,7 +59,7 @@ export function LaporanCollectorDetailPage() {
       icon={<SolutionOutlined />}
     >
       <Space style={{ marginBottom: 16 }}>
-        <Button onClick={() => navigate('/pelaporan/collector')}>Kembali</Button>
+        <Button onClick={() => navigate(backHref)}>Kembali</Button>
         {cif ? (
           <Button onClick={() => void exportLaporanCollectorDetailPdf(cif)}>PDF detail</Button>
         ) : null}

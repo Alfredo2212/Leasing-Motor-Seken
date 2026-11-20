@@ -25,4 +25,5 @@ public record NominatifListItemResponse(
     Short kolCif,
     Integer maxHariTunggak,
     Integer tenorBulan,
-    LocalDate tanggalMulai) {}
+    LocalDate tanggalMulai,
+    String kodeCabang) {}

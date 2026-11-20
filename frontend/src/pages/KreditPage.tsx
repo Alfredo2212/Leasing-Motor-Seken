@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   BankOutlined,
@@ -44,6 +44,8 @@ import {
   listMasterKreditJenisBiaya,
   type MasterKreditJenisBiaya,
 } from '../api/coa'
+import { CabangFilterSelect } from '../components/CabangFilterSelect'
+import { useCabangFilter } from '../hooks/useCabangFilter'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './KreditPage.module.css'
 
@@ -110,6 +112,14 @@ function ValidMark({ ok }: { ok: boolean }) {
 export function KreditPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
+  const cabangFilter = useCabangFilter()
+  const userHome = cabangFilter.scope?.homeBranch ?? null
+  const canMutateAtHome = userHome != null && cabangFilter.cabang === userHome
+  const canMutateRow = useCallback(
+    (row: KreditListItem) =>
+      userHome != null && (row.listCabang ?? '').trim() === userHome,
+    [userHome],
+  )
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<KreditListItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -176,9 +186,13 @@ export function KreditPage() {
   }, [rows, listQ])
 
   const load = async () => {
+    if (cabangFilter.empty || cabangFilter.cabang == null) {
+      setRows([])
+      return
+    }
     setLoading(true)
     try {
-      setRows(await listKredit())
+      setRows(await listKredit(cabangFilter.cabang))
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat kredit')
     } finally {
@@ -187,7 +201,12 @@ export function KreditPage() {
   }
 
   useEffect(() => {
+    if (cabangFilter.loading) return
     void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty])
+
+  useEffect(() => {
     void listProduk()
       .then(setProduk)
       .catch(() => {
@@ -222,7 +241,16 @@ export function KreditPage() {
     form.resetFields()
   }
 
+  const resetFilters = () => {
+    cabangFilter.resetCabang()
+    setListQ('')
+  }
+
   const openCreate = () => {
+    if (!canMutateAtHome) {
+      message.warning('Draft baru hanya dari cabang home Anda.')
+      return
+    }
     setEditingId(null)
     setNoRef(null)
     setLastOtor(null)
@@ -463,6 +491,17 @@ export function KreditPage() {
   }
 
   const columns: ColumnsType<KreditListItem> = [
+    ...(cabangFilter.showKolomCabang
+      ? [
+          {
+            title: 'Cabang',
+            dataIndex: 'listCabang',
+            key: 'cabang',
+            width: 72,
+            render: (v: string | null) => v ?? '—',
+          } as const,
+        ]
+      : []),
     { title: 'No. Ref', dataIndex: 'noReferensiInternal', key: 'ref', width: 140 },
     {
       title: 'Nasabah',
@@ -512,7 +551,7 @@ export function KreditPage() {
           <Button type="link" onClick={() => void openDetail(row)}>
             Detail
           </Button>
-          {row.status === 'DRAFT_INPUT' && (
+          {row.status === 'DRAFT_INPUT' && canMutateRow(row) && (
             <>
               <Button type="link" onClick={() => void openEdit(row)}>
                 Lanjutkan
@@ -925,19 +964,41 @@ export function KreditPage() {
         description="Draft kontrak → Dropping → Setuju (ACTIVE + nomor kontrak / rekening). Nasabah draft tidak muncul di lookup."
         icon={<BankOutlined />}
         actions={
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            Draft Baru
-          </Button>
+          canMutateAtHome ? (
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              Draft Baru
+            </Button>
+          ) : null
         }
       >
-        <div className={styles.listToolbar}>
-          <Input.Search
-            allowClear
-            placeholder="Cari no. ref, CIF, nama, produk, kontrak…"
-            style={{ maxWidth: 400 }}
-            value={listQ}
-            onChange={(e) => setListQ(e.target.value)}
+        {cabangFilter.empty ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={cabangFilter.emptyMessage}
           />
+        ) : null}
+        <div className={styles.listToolbar}>
+          <Space wrap>
+            <CabangFilterSelect
+              value={cabangFilter.cabang}
+              options={cabangFilter.options}
+              loading={cabangFilter.loading}
+              disabled={cabangFilter.empty}
+              onChange={cabangFilter.setCabang}
+            />
+            <Input.Search
+              allowClear
+              placeholder="Cari no. ref, CIF, nama, produk, kontrak…"
+              style={{ maxWidth: 400 }}
+              value={listQ}
+              onChange={(e) => setListQ(e.target.value)}
+            />
+            <Button onClick={resetFilters} disabled={cabangFilter.empty}>
+              Reset
+            </Button>
+          </Space>
         </div>
         <div className={styles.listPanel}>
           <Table

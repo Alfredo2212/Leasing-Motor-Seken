@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Alert,
@@ -26,6 +26,8 @@ import {
   exportLaporanLabaRugiConsoleExcel,
   exportLaporanLabaRugiConsolePdf,
 } from '../../utils/laporanLabaRugiExport'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
+import { useCabangFilter } from '../../hooks/useCabangFilter'
 import { useCoaWarna } from '../../hooks/useCoaWarna'
 import { formatRpParen as formatRpParenValue } from '../../utils/formatMoney'
 import shared from './NominatifKredit.module.css'
@@ -259,44 +261,68 @@ export function LaporanLabaRugiPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [form] = Form.useForm<FilterValues>()
+  const cabangFilter = useCabangFilter()
   const { colorFor, colorForRoot } = useCoaWarna()
   const [data, setData] = useState<LaporanLabaRugiLayer1 | null>(null)
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [display, setDisplay] = useState<DisplayFilters | null>(null)
+  const initialLoadDone = useRef(false)
 
-  const syncUrl = (filters: DisplayFilters) => {
-    const next = new URLSearchParams()
-    next.set('periode', filters.periode)
-    if (filters.pembanding) next.set('pembanding', filters.pembanding)
-    setSearchParams(next, { replace: true })
+  const syncUrl = (filters: DisplayFilters, cabang: string | null) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('periode', filters.periode)
+        if (filters.pembanding) next.set('pembanding', filters.pembanding)
+        else next.delete('pembanding')
+        if (cabang) next.set('cabang', cabang)
+        return next
+      },
+      { replace: true },
+    )
   }
 
-  const applyDisplay = (periode: string, pembanding: string | null) => {
+  const applyDisplay = (
+    periode: string,
+    pembanding: string | null,
+    cabang: string | null,
+  ) => {
     const filters: DisplayFilters = { periode, pembanding }
     setDisplay(filters)
-    syncUrl(filters)
+    syncUrl(filters, cabang)
     form.setFieldsValue({
       periode: dayjs(periode),
       pembanding: pembanding ? dayjs(pembanding) : null,
     })
   }
 
-  const load = async (periode?: string | null, pembanding?: string | null) => {
+  const load = async (
+    periode?: string | null,
+    pembanding?: string | null,
+    cabang?: string | null,
+  ) => {
+    if (cabangFilter.empty) {
+      setData(null)
+      setDisplay(null)
+      return
+    }
+    if (!cabang) return
     setLoading(true)
     setLoadError(null)
     try {
       const res = await getLaporanLabaRugiLayer1({
         periode: periode ?? undefined,
         pembanding: pembanding ?? undefined,
+        cabang,
       })
       setData(res)
 
       const resolvedPeriode = res.periode
       const resolvedPembanding =
         res.pembanding && res.pembanding !== resolvedPeriode ? res.pembanding : null
-      applyDisplay(resolvedPeriode, resolvedPembanding)
+      applyDisplay(resolvedPeriode, resolvedPembanding, cabang)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memuat laporan laba rugi'
       setLoadError(msg)
@@ -308,13 +334,21 @@ export function LaporanLabaRugiPage() {
   }
 
   useEffect(() => {
+    if (cabangFilter.loading || initialLoadDone.current) return
+    if (cabangFilter.empty) {
+      initialLoadDone.current = true
+      return
+    }
+    if (!cabangFilter.cabang) return
+    initialLoadDone.current = true
     const qPeriode = parseYmd(searchParams.get('periode'))
     const qPembanding = parseYmd(searchParams.get('pembanding'))
-    void load(qPeriode, qPembanding)
+    void load(qPeriode, qPembanding, cabangFilter.cabang)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty])
 
   const onTampilkan = (values: FilterValues) => {
+    if (cabangFilter.empty || !cabangFilter.cabang) return
     const periode = toYmd(values.periode ?? null)
     if (!periode) {
       message.warning('Periode wajib diisi')
@@ -334,12 +368,29 @@ export function LaporanLabaRugiPage() {
       return
     }
     const pembanding = pembandingRaw && pembandingRaw !== periode ? pembandingRaw : null
-    void load(periode, pembanding)
+    void load(periode, pembanding, cabangFilter.cabang)
+  }
+
+  const onReset = () => {
+    if (cabangFilter.empty) return
+    cabangFilter.resetCabang()
+    const cab =
+      cabangFilter.scope?.defaultCabang &&
+      cabangFilter.options.some((o) => o.value === cabangFilter.scope?.defaultCabang)
+        ? cabangFilter.scope.defaultCabang
+        : cabangFilter.options.find((o) => o.value !== '000')?.value ??
+          cabangFilter.options[0]?.value ??
+          null
+    if (!data?.tanggalSistem || !cab) return
+    cabangFilter.setCabang(cab)
+    form.setFieldsValue({ periode: dayjs(data.tanggalSistem), pembanding: null })
+    void load(data.tanggalSistem, null, cab)
   }
 
   const openSection = (section: LabaRugiSection) => {
     if (!display) return
     const qs = new URLSearchParams()
+    if (cabangFilter.cabang) qs.set('cabang', cabangFilter.cabang)
     qs.set('periode', display.periode)
     if (display.pembanding) qs.set('pembanding', display.pembanding)
     navigate(`/pelaporan/laba-rugi/${section}?${qs.toString()}`)
@@ -357,6 +408,7 @@ export function LaporanLabaRugiPage() {
       const query = {
         periode: display.periode,
         pembanding: display.pembanding ?? undefined,
+        cabang: cabangFilter.cabang ?? undefined,
       }
       const [pendapatan, beban] = await Promise.all([
         getLaporanLabaRugiLayer2('pendapatan', query),
@@ -364,6 +416,7 @@ export function LaporanLabaRugiPage() {
       ])
 
       const filters = {
+        cabang: cabangFilter.cabang ?? '001',
         periode: display.periode,
         pembanding: display.pembanding,
         periodeLabel: periodLabel(display.periode),
@@ -435,7 +488,11 @@ export function LaporanLabaRugiPage() {
             Ringkasan pendapatan dan beban. Klik judul seksi untuk melihat rincian akun.
           </p>
         </div>
-        <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data || exporting}>
+        <Dropdown
+          menu={{ items: exportMenu }}
+          placement="bottomRight"
+          disabled={!data || exporting || cabangFilter.empty}
+        >
           <Button type="primary" disabled={!data || exporting} loading={exporting}>
             Export
           </Button>
@@ -449,6 +506,15 @@ export function LaporanLabaRugiPage() {
         message={posisiMessage}
         description="Nominal posisi per tanggal Periode (dan Pembanding bila diisi). Tanggal setelah tanggal sistem tidak diizinkan."
       />
+
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          className={shared.errorAlert}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
 
       {loadError ? (
         <Alert
@@ -464,6 +530,7 @@ export function LaporanLabaRugiPage() {
                 void load(
                   display?.periode ?? parseYmd(searchParams.get('periode')),
                   display?.pembanding,
+                  cabangFilter.cabang,
                 )
               }
             >
@@ -473,9 +540,18 @@ export function LaporanLabaRugiPage() {
         />
       ) : null}
 
+      {!cabangFilter.empty ? (
       <div className={shared.filterCard}>
         <Form form={form} layout="vertical" onFinish={onTampilkan}>
           <div className={shared.filterGrid}>
+            <Form.Item label=" " className={shared.filterItem}>
+              <CabangFilterSelect
+                value={cabangFilter.cabang}
+                options={cabangFilter.options}
+                loading={cabangFilter.loading}
+                onChange={(kode) => cabangFilter.setCabang(kode)}
+              />
+            </Form.Item>
             <Form.Item
               name="periode"
               label="Periode"
@@ -502,12 +578,7 @@ export function LaporanLabaRugiPage() {
                 <Button type="primary" htmlType="submit" loading={loading}>
                   Tampilkan
                 </Button>
-                <Button
-                  onClick={() => {
-                    if (!data) return
-                    void load(data.tanggalSistem, null)
-                  }}
-                >
+                <Button onClick={onReset} disabled={!data}>
                   Reset
                 </Button>
               </Space>
@@ -515,8 +586,9 @@ export function LaporanLabaRugiPage() {
           </div>
         </Form>
       </div>
+      ) : null}
 
-      {display && data ? (
+      {display && data && !cabangFilter.empty ? (
         <>
           <div className={styles.columns}>
             <div>

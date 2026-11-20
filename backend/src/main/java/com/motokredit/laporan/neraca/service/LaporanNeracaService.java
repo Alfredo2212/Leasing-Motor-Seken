@@ -1,9 +1,10 @@
 package com.motokredit.laporan.neraca.service;
 
-import com.motokredit.accounting.domain.GlBalance;
-import com.motokredit.accounting.repo.GlBalanceRepository;
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.service.NeracaService;
+import com.motokredit.accounting.service.RakNeracaDisplayHelper;
+import com.motokredit.accounting.service.RakNeracaDisplayHelper.RakDisplayRow;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.laporan.neraca.web.dto.LaporanNeracaLayer1Response;
@@ -17,9 +18,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,27 +53,35 @@ public class LaporanNeracaService {
   public static final String SECTION_MODAL = "modal";
 
   private final ChartOfAccountRepository coaRepository;
-  private final GlBalanceRepository glRepository;
   private final JournalLineRepository journalLineRepository;
   private final SystemDateService systemDateService;
+  private final RakNeracaDisplayHelper rakNeracaDisplayHelper;
 
   public LaporanNeracaService(
       ChartOfAccountRepository coaRepository,
-      GlBalanceRepository glRepository,
       JournalLineRepository journalLineRepository,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      RakNeracaDisplayHelper rakNeracaDisplayHelper) {
     this.coaRepository = coaRepository;
-    this.glRepository = glRepository;
     this.journalLineRepository = journalLineRepository;
     this.systemDateService = systemDateService;
+    this.rakNeracaDisplayHelper = rakNeracaDisplayHelper;
   }
 
   @Transactional(readOnly = true)
-  public LaporanNeracaLayer1Response layer1(LocalDate periodeParam, LocalDate pembandingParam) {
+  public LaporanNeracaLayer1Response layer1(
+      LocalDate periodeParam,
+      LocalDate pembandingParam,
+      String viewCabang,
+      List<String> scopeCabangs) {
     ResolvedDates dates = resolveDates(periodeParam, pembandingParam);
-    Snapshot periodeSnap = loadSnapshot(dates.periode());
+    if (scopeCabangs == null || scopeCabangs.isEmpty()) {
+      return emptyLayer1(dates);
+    }
+    String view = requireViewCabang(viewCabang, scopeCabangs);
+    Snapshot periodeSnap = loadSnapshot(dates.periode(), view, scopeCabangs);
     Snapshot pembandingSnap =
-        dates.pembanding() == null ? null : loadSnapshot(dates.pembanding());
+        dates.pembanding() == null ? null : loadSnapshot(dates.pembanding(), view, scopeCabangs);
 
     ChartOfAccount rootAset = requireRoot(periodeSnap, KODE_ASET);
     ChartOfAccount rootKewajiban = requireRoot(periodeSnap, KODE_KEWAJIBAN);
@@ -128,7 +139,15 @@ public class LaporanNeracaService {
 
   @Transactional(readOnly = true)
   public LaporanNeracaLayer2Response layer2(
-      String sectionRaw, LocalDate periodeParam, LocalDate pembandingParam) {
+      String sectionRaw,
+      LocalDate periodeParam,
+      LocalDate pembandingParam,
+      String viewCabang,
+      List<String> scopeCabangs) {
+    ResolvedDates dates = resolveDates(periodeParam, pembandingParam);
+    if (scopeCabangs == null || scopeCabangs.isEmpty()) {
+      return emptyLayer2(dates, normalizeSection(sectionRaw));
+    }
     String section = normalizeSection(sectionRaw);
     String rootKode =
         switch (section) {
@@ -138,10 +157,10 @@ public class LaporanNeracaService {
           default -> throw invalidSection();
         };
 
-    ResolvedDates dates = resolveDates(periodeParam, pembandingParam);
-    Snapshot periodeSnap = loadSnapshot(dates.periode());
+    String view = requireViewCabang(viewCabang, scopeCabangs);
+    Snapshot periodeSnap = loadSnapshot(dates.periode(), view, scopeCabangs);
     Snapshot pembandingSnap =
-        dates.pembanding() == null ? null : loadSnapshot(dates.pembanding());
+        dates.pembanding() == null ? null : loadSnapshot(dates.pembanding(), view, scopeCabangs);
 
     ChartOfAccount root = requireRoot(periodeSnap, rootKode);
     List<LaporanNeracaTreeNodeResponse> tree =
@@ -276,7 +295,7 @@ public class LaporanNeracaService {
         HttpStatus.BAD_REQUEST, "Seksi neraca tidak valid. Gunakan: aset, kewajiban, atau modal.");
   }
 
-  private Snapshot loadSnapshot(LocalDate asOf) {
+  private Snapshot loadSnapshot(LocalDate asOf, String viewCabang, List<String> scopeCabangs) {
     List<ChartOfAccount> all = coaRepository.findAllByOrderByKodeAsc();
     Map<Long, ChartOfAccount> byId = new HashMap<>();
     Map<String, ChartOfAccount> byKode = new HashMap<>();
@@ -294,20 +313,22 @@ public class LaporanNeracaService {
       kids.sort(Comparator.comparing(ChartOfAccount::getKode));
     }
 
+    Set<String> allowedCabangs = allowedCabangTags(viewCabang, scopeCabangs);
     Map<Long, BigDecimal> leafDebet = new HashMap<>();
     Map<Long, BigDecimal> leafKredit = new HashMap<>();
     LocalDate tanggalSistem = systemDateService.current();
-    if (asOf.equals(tanggalSistem)) {
-      for (GlBalance g : glRepository.findAll()) {
-        leafDebet.put(g.getCoaId(), nz(g.getSaldoDebet()));
-        leafKredit.put(g.getCoaId(), nz(g.getSaldoKredit()));
+    List<Object[]> taggedRows =
+        asOf.equals(tanggalSistem)
+            ? journalLineRepository.sumDebetKreditByCoaAndCabang()
+            : journalLineRepository.sumDebetKreditByCoaAndCabangThrough(asOf);
+    for (Object[] row : taggedRows) {
+      Long coaId = ((Number) row[0]).longValue();
+      String tag = row[1] == null ? null : row[1].toString().trim();
+      if (tag == null || tag.isEmpty() || !allowedCabangs.contains(tag)) {
+        continue;
       }
-    } else {
-      for (Object[] row : journalLineRepository.sumDebetKreditByCoaThrough(asOf)) {
-        Long coaId = (Long) row[0];
-        leafDebet.put(coaId, toBigDecimal(row[1]));
-        leafKredit.put(coaId, toBigDecimal(row[2]));
-      }
+      leafDebet.merge(coaId, toBigDecimal(row[2]), BigDecimal::add);
+      leafKredit.merge(coaId, toBigDecimal(row[3]), BigDecimal::add);
     }
 
     Map<Long, BigDecimal> leafNet = new HashMap<>();
@@ -321,7 +342,93 @@ public class LaporanNeracaService {
       leafNet.put(c.getId(), NeracaService.natureNet(root, debet, kredit));
     }
 
+    applyRakDisplay(leafNet, byId, viewCabang);
+
     return new Snapshot(byId, byKode, childrenByParent, leafNet);
+  }
+
+  private Set<String> allowedCabangTags(String viewCabang, List<String> scopeCabangs) {
+    Set<String> allowed = new HashSet<>();
+    if (LaporanScopeService.KODE_KONSOL.equals(viewCabang)) {
+      allowed.addAll(scopeCabangs);
+    } else {
+      allowed.add(viewCabang);
+    }
+    return allowed;
+  }
+
+  private void applyRakDisplay(
+      Map<Long, BigDecimal> leafNet, Map<Long, ChartOfAccount> byId, String viewCabang) {
+    List<RakDisplayRow> rows = new ArrayList<>();
+    for (Map.Entry<Long, BigDecimal> e : leafNet.entrySet()) {
+      ChartOfAccount c = byId.get(e.getKey());
+      if (c == null) {
+        continue;
+      }
+      rows.add(RakDisplayRow.fromCoa(c, e.getValue()));
+    }
+    List<RakDisplayRow> adjusted = rakNeracaDisplayHelper.apply(viewCabang, rows);
+    Map<Long, BigDecimal> byCoa = new HashMap<>();
+    for (RakDisplayRow r : adjusted) {
+      byCoa.put(r.coaId(), r.saldoNet());
+    }
+    for (Map.Entry<Long, BigDecimal> e : leafNet.entrySet()) {
+      ChartOfAccount c = byId.get(e.getKey());
+      if (c == null) {
+        continue;
+      }
+      BigDecimal next = byCoa.get(e.getKey());
+      if (next != null) {
+        leafNet.put(e.getKey(), next);
+      } else if (c.isRak()) {
+        leafNet.put(e.getKey(), BigDecimal.ZERO);
+      }
+    }
+  }
+
+  private String requireViewCabang(String viewCabang, List<String> scopeCabangs) {
+    if (viewCabang == null || viewCabang.isBlank()) {
+      return scopeCabangs.get(0);
+    }
+    return viewCabang.trim();
+  }
+
+  private LaporanNeracaLayer1Response emptyLayer1(ResolvedDates dates) {
+    return new LaporanNeracaLayer1Response(
+        dates.tanggalSistem(),
+        dates.periode(),
+        dates.pembanding(),
+        List.of(),
+        List.of(),
+        List.of(),
+        BigDecimal.ZERO,
+        null,
+        BigDecimal.ZERO,
+        null,
+        BigDecimal.ZERO,
+        null,
+        BigDecimal.ZERO,
+        null,
+        BigDecimal.ZERO,
+        null,
+        true,
+        BigDecimal.ZERO);
+  }
+
+  private LaporanNeracaLayer2Response emptyLayer2(ResolvedDates dates, String section) {
+    return new LaporanNeracaLayer2Response(
+        dates.tanggalSistem(),
+        dates.periode(),
+        dates.pembanding(),
+        section,
+        0L,
+        "",
+        "",
+        List.of(),
+        BigDecimal.ZERO,
+        null,
+        null,
+        null);
   }
 
   private static BigDecimal nz(BigDecimal v) {

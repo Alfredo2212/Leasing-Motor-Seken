@@ -22,4 +22,6 @@ public record LaporanInventarisListRow(
     Long userId,
     String userUsername,
     String userNama,
+    /** Home cabang user pembuat dokumen (§17.3). */
+    String creatorHomeBranch,
     Long otorisasiRequestId) {}

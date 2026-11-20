@@ -25,6 +25,7 @@ public final class MenuLabels {
           Map.entry(MenuCodes.MASTER_KREDIT, "Master / Master Kredit"),
           Map.entry(MenuCodes.MASTER_PENGAJUAN_KR, "Master / Master Pengajuan Kredit"),
           Map.entry(MenuCodes.MASTER_LAINNYA, "Master / Master Lainnya"),
+          Map.entry(MenuCodes.MASTER_LAPORAN, "Master / Master Laporan"),
           Map.entry(MenuCodes.PENGAJUAN_BAP, "Pengajuan Kredit / BAP"),
           Map.entry(MenuCodes.PENGAJUAN_DENAH, "Pengajuan Kredit / Denah Lokasi"),
           Map.entry(MenuCodes.PENGAJUAN_CHECKLIST, "Pengajuan Kredit / Checklist Kredit"),

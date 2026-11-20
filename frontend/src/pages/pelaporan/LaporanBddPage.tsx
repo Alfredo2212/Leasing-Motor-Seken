@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -28,6 +28,8 @@ import {
   AmorFlatPreviewModal,
   type AmorScheduleData,
 } from '../../components/pembukuan/AmorFlatPreviewModal'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
+import { useCabangFilter } from '../../hooks/useCabangFilter'
 import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../../reportColumns'
 import {
@@ -39,6 +41,7 @@ import { formatRp } from '../../utils/formatMoney'
 import styles from './NominatifKredit.module.css'
 
 const COLUMN_WIDTHS: Record<string, number> = {
+  cabang: 72,
   no: 48,
   tanggalSet: 110,
   keterangan: 220,
@@ -154,6 +157,14 @@ function buildBddColumnMap(
   onOpenJadwal: (row: LaporanBddListItem) => void,
 ): Record<string, ColumnsType<LaporanBddListItem>[number]> {
   return {
+    cabang: {
+      title: 'Cabang',
+      key: 'cabang',
+      dataIndex: 'kodeCabang',
+      width: 72,
+      fixed: 'left',
+      render: (v: string | null | undefined) => v?.trim() || '—',
+    },
     no: {
       title: 'No',
       key: 'no',
@@ -351,15 +362,20 @@ function buildBddColumnMap(
 function columnsFromPrefs(
   defs: ResolvedReportColumn[],
   onOpenJadwal: (row: LaporanBddListItem) => void,
+  showKolomCabang: boolean,
 ): ColumnsType<LaporanBddListItem> {
   const map = buildBddColumnMap(onOpenJadwal)
-  return defs
+  const fromPrefs = defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<LaporanBddListItem>
+  if (showKolomCabang && map.cabang) {
+    return [map.cabang, ...fromPrefs]
+  }
+  return fromPrefs
 }
 
 function buildCoaLabels(j: LaporanBddJadwalResponse): Map<number, string> {
@@ -416,6 +432,8 @@ function toScheduleData(j: LaporanBddJadwalResponse): AmorScheduleData {
  */
 export function LaporanBddPage() {
   const { message } = App.useApp()
+  const cabangFilter = useCabangFilter()
+  const initialLoadDone = useRef(false)
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -440,7 +458,13 @@ export function LaporanBddPage() {
 
   const statusFilter = Form.useWatch('status', form) ?? STATUS_DEFAULT
 
-  const load = async (values?: FilterValues) => {
+  const load = async (values?: FilterValues, cabang?: string | null) => {
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    const activeCabang = cabang ?? cabangFilter.cabang
+    if (!activeCabang) return
     setLoading(true)
     setLoadError(null)
     try {
@@ -458,6 +482,7 @@ export function LaporanBddPage() {
 
       const data = await listLaporanBdd({
         posisi: posisi.format('YYYY-MM-DD'),
+        cabang: activeCabang,
         status: statusToApiParam(v.status),
         userId: v.userId ?? undefined,
         q: v.q,
@@ -477,6 +502,7 @@ export function LaporanBddPage() {
   }
 
   const resetFilters = async () => {
+    cabangFilter.resetCabang()
     let tgl = tanggalSistem
     try {
       if (!tgl) {
@@ -495,7 +521,12 @@ export function LaporanBddPage() {
       q: undefined,
     }
     form.setFieldsValue(next)
-    void load(next)
+    const cab =
+      cabangFilter.scope?.defaultCabang &&
+      cabangFilter.options.some((o) => o.value === cabangFilter.scope?.defaultCabang)
+        ? cabangFilter.scope.defaultCabang
+        : cabangFilter.cabang
+    void load(next, cab)
   }
 
   const openJadwal = async (row: LaporanBddListItem) => {
@@ -524,6 +555,7 @@ export function LaporanBddPage() {
   }
 
   useEffect(() => {
+    if (cabangFilter.loading) return
     void (async () => {
       setBootstrapping(true)
       try {
@@ -553,11 +585,26 @@ export function LaporanBddPage() {
         /* fallback: distinct user dari hasil list */
       }
 
-      await load()
+      if (!cabangFilter.empty && cabangFilter.cabang) {
+        await load(undefined, cabangFilter.cabang)
+      }
+      initialLoadDone.current = true
       setBootstrapping(false)
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [cabangFilter.loading])
+
+  useEffect(() => {
+    if (!initialLoadDone.current || cabangFilter.loading) return
+    if (cabangFilter.empty) {
+      setRows([])
+      return
+    }
+    if (cabangFilter.cabang) {
+      void load(undefined, cabangFilter.cabang)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.cabang, cabangFilter.empty, cabangFilter.loading])
 
   const buildExportMeta = () => {
     const v = form.getFieldsValue()
@@ -567,6 +614,7 @@ export function LaporanBddPage() {
     return {
       tanggalSistem: tanggalSistem ?? '',
       posisi: posisiIso,
+      cabang: cabangFilter.cabang ?? '001',
       statusLabel: statusFilterLabel(v.status),
       userLabel: userOpt?.label ?? null,
       q: v.q ?? null,
@@ -611,20 +659,21 @@ export function LaporanBddPage() {
   ]
 
   const columns: ColumnsType<LaporanBddListItem> = useMemo(
-    () => columnsFromPrefs(prefCols, openJadwal),
-    [prefCols],
+    () => columnsFromPrefs(prefCols, openJadwal, cabangFilter.showKolomCabang),
+    [prefCols, cabangFilter.showKolomCabang],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
+          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
       ),
-    [prefCols],
+    [prefCols, cabangFilter.showKolomCabang],
   )
 
-  const busy = loading || bootstrapping
+  const busy = loading || bootstrapping || cabangFilter.loading
 
   return (
     <div className={styles.page}>
@@ -641,9 +690,20 @@ export function LaporanBddPage() {
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button type="primary">Export</Button>
+          <Button type="primary" disabled={cabangFilter.empty}>
+            Export
+          </Button>
         </Dropdown>
       </div>
+
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          className={styles.errorAlert}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
 
       <Alert
         type="info"
@@ -676,9 +736,18 @@ export function LaporanBddPage() {
         />
       ) : null}
 
+      {!cabangFilter.empty ? (
       <div className={styles.filterCard}>
         <Form form={form} layout="vertical" onFinish={(v) => void load(v)}>
           <div className={styles.filterGrid}>
+            <Form.Item label="Cabang" className={styles.filterItem}>
+              <CabangFilterSelect
+                value={cabangFilter.cabang}
+                options={cabangFilter.options}
+                loading={cabangFilter.loading}
+                onChange={(kode) => cabangFilter.setCabang(kode)}
+              />
+            </Form.Item>
             <Form.Item
               name="posisi"
               label="Posisi Tanggal"
@@ -722,6 +791,7 @@ export function LaporanBddPage() {
           </div>
         </Form>
       </div>
+      ) : null}
 
       <div className={styles.tableCard}>
         <Table
@@ -734,7 +804,9 @@ export function LaporanBddPage() {
           locale={{
             emptyText: loadError
               ? 'Data tidak dapat ditampilkan'
-              : 'Tidak ada dokumen BDD sesuai filter',
+              : cabangFilter.empty
+                ? cabangFilter.emptyMessage
+                : 'Tidak ada dokumen BDD sesuai filter',
           }}
           pagination={{
             showSizeChanger: true,

@@ -19,4 +19,6 @@ public record AgunanListItemResponse(
     String nomorPolisi,
     BigDecimal nilaiTaksasi,
     int jumlahFoto,
+  /** Cabang kontrak / home draft kredit terkait (filter §19.9). */
+    String listCabang,
     Instant createdAt) {}

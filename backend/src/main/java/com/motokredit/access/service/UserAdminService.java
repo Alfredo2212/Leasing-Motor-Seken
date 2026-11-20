@@ -30,6 +30,7 @@ public class UserAdminService {
   private final UserAccountRepository userAccountRepository;
   private final MenuAccessService menuAccessService;
   private final HakLimitService hakLimitService;
+  private final LaporanScopeService laporanScopeService;
   private final PasswordCredentialService passwordCredentialService;
   private final SecurityAuditService securityAuditService;
   private final UserAvatarStorageService avatarStorageService;
@@ -41,6 +42,7 @@ public class UserAdminService {
       UserAccountRepository userAccountRepository,
       MenuAccessService menuAccessService,
       HakLimitService hakLimitService,
+      LaporanScopeService laporanScopeService,
       PasswordCredentialService passwordCredentialService,
       SecurityAuditService securityAuditService,
       UserAvatarStorageService avatarStorageService,
@@ -50,6 +52,7 @@ public class UserAdminService {
     this.userAccountRepository = userAccountRepository;
     this.menuAccessService = menuAccessService;
     this.hakLimitService = hakLimitService;
+    this.laporanScopeService = laporanScopeService;
     this.passwordCredentialService = passwordCredentialService;
     this.securityAuditService = securityAuditService;
     this.avatarStorageService = avatarStorageService;
@@ -116,6 +119,7 @@ public class UserAdminService {
     hakLimitService.upsertLimits(
         saved.getId(),
         new UserLimitsDto(null, null, null, null, null, null, null, null, null, null));
+    laporanScopeService.onUserCreated(saved);
     securityAuditService.record(
         SecurityAuditEventTypes.USER_CREATED_TEMP_PASSWORD,
         saved,

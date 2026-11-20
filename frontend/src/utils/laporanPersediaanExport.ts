@@ -29,8 +29,25 @@ function jenisLabel(jenis: PersediaanJenis | string): string {
   return jenis
 }
 
+function safeFilenamePart(value: string | null | undefined, fallback: string): string {
+  const cleaned = (value ?? '').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '')
+  return cleaned.slice(0, 64) || fallback
+}
+
+function withCabangColumn(
+  cols: ResolvedReportColumn[],
+  cabang: string,
+): ResolvedReportColumn[] {
+  if (cabang !== '000') return cols
+  if (cols.some((c) => c.key === 'kodeCabang' || c.key === 'cabang')) return cols
+  return [{ key: 'kodeCabang', label: 'Cabang', order: -1 }, ...cols]
+}
+
 function cellValue(colKey: string, row: LaporanPersediaanListItem, index: number): string | number {
   switch (colKey) {
+    case 'cabang':
+    case 'kodeCabang':
+      return row.kodeCabang?.trim() || '—'
     case 'no':
       return index + 1
     case 'id':
@@ -47,8 +64,6 @@ function cellValue(colKey: string, row: LaporanPersediaanListItem, index: number
       return row.coaDebetLabel || (row.coaDebetId != null ? `COA #${row.coaDebetId}` : '—')
     case 'coaKredit':
       return row.coaKreditLabel || (row.coaKreditId != null ? `COA #${row.coaKreditId}` : '—')
-    case 'kodeCabang':
-      return row.kodeCabang || '—'
     case 'user':
       return userDisplay(row)
     case 'jumlahFoto':
@@ -58,26 +73,38 @@ function cellValue(colKey: string, row: LaporanPersediaanListItem, index: number
   }
 }
 
-export function exportLaporanPersediaanExcel(opts: {
-  items: LaporanPersediaanListItem[]
+export type PersediaanExportMeta = {
   jenis: PersediaanJenis
   statusLabel: string
   tanggalSistem: string
+  cabang: string
+}
+
+export function exportLaporanPersediaanExcel(opts: {
+  items: LaporanPersediaanListItem[]
+  meta: PersediaanExportMeta
   columns?: ResolvedReportColumn[] | null
 }) {
-  const cols =
+  const baseCols =
     opts.columns && opts.columns.length > 0
       ? opts.columns
       : resolveExportColumns('PERSEDIAAN', null)
+  const cols = withCabangColumn(baseCols, opts.meta.cabang)
 
   const headers = cols.map((c) => c.label)
   const rows = opts.items.map((item, i) => cols.map((c) => cellValue(c.key, item, i)))
 
+  const slug = opts.meta.jenis === 'KENDARAAN' ? 'kendaraan' : 'lainnya'
+  const statusSlug =
+    opts.meta.statusLabel.replace(/[^\w.-]+/g, '_').slice(0, 24) || 'status'
+  const c = safeFilenamePart(opts.meta.cabang, '001')
+
   const meta = [
     ['Laporan Persediaan'],
-    ['Jenis', jenisLabel(opts.jenis)],
-    ['Status', opts.statusLabel],
-    ['Tanggal sistem', formatDate(opts.tanggalSistem)],
+    ['Jenis', jenisLabel(opts.meta.jenis)],
+    ['Status', opts.meta.statusLabel],
+    [`Cabang: ${opts.meta.cabang}`],
+    ['Tanggal sistem', formatDate(opts.meta.tanggalSistem)],
     [],
   ]
 
@@ -85,7 +112,5 @@ export function exportLaporanPersediaanExcel(opts: {
   const ws = XLSX.utils.aoa_to_sheet(aoa)
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Persediaan')
-  const slug = opts.jenis === 'KENDARAAN' ? 'kendaraan' : 'lainnya'
-  const statusSlug = opts.statusLabel.replace(/[^\w.-]+/g, '_').slice(0, 24) || 'status'
-  XLSX.writeFile(wb, `laporan-persediaan-${slug}-${statusSlug}.xlsx`)
+  XLSX.writeFile(wb, `laporan-persediaan-${slug}-${statusSlug}-${c}.xlsx`)
 }

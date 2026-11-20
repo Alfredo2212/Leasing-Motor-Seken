@@ -149,6 +149,10 @@ function buildPrimaryMenu(
   if (can('MASTER_LAINNYA')) {
     masterChildren.push({ key: '/master/lainnya', label: 'Master Lainnya' })
   }
+  // Master Laporan — SA only (Cabang §17 / PHASE 15.2)
+  if (sa) {
+    masterChildren.push({ key: '/master/laporan', label: 'Master Laporan' })
+  }
 
   const pengajuanChildren: MenuItem[] = []
   if (can('PENGAJUAN_BAP')) {
@@ -573,6 +577,9 @@ function AppShellInner() {
     }
     if (path.startsWith('/master/lainnya')) {
       return '/master/lainnya'
+    }
+    if (path.startsWith('/master/laporan')) {
+      return '/master/laporan'
     }
     if (path.startsWith('/pelaporan/collector')) {
       return '/pelaporan/collector'

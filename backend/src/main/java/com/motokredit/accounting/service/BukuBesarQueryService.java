@@ -1,5 +1,6 @@
 package com.motokredit.accounting.service;
 
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.domain.JournalLine;
@@ -37,6 +38,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -90,8 +92,47 @@ public class BukuBesarQueryService {
     this.transaksiLedgerLokalRepository = transaksiLedgerLokalRepository;
   }
 
+  /** Scope kosong — struktur kosong tanpa throw. */
+  @Transactional(readOnly = true)
+  public BukuBesarResponse empty(Long coaId, LocalDate from, LocalDate to) {
+    ChartOfAccount coa = requireLeafCoa(coaId);
+    LocalDate tanggalSistem = systemDateService.current();
+    LocalDate rangeFrom = from != null ? from : tanggalSistem;
+    LocalDate rangeTo = to != null ? to : tanggalSistem;
+    char root = NeracaService.rootDigit(coa.getKode());
+    String rootLabel = NeracaService.rootLabel(root);
+    return new BukuBesarResponse(
+        coa.getId(),
+        coa.getKode(),
+        coa.getNama(),
+        rootLabel,
+        rangeFrom,
+        rangeTo,
+        tanggalSistem,
+        BigDecimal.ZERO,
+        BigDecimal.ZERO,
+        BigDecimal.ZERO,
+        BigDecimal.ZERO,
+        List.of());
+  }
+
   @Transactional(readOnly = true)
   public BukuBesarResponse query(Long coaId, LocalDate from, LocalDate to) {
+    return query(
+        coaId, from, to, null, null);
+  }
+
+  /**
+   * Buku Besar dengan slice tag {@code kode_cabang} (PHASE 15.7). {@code filterCabang} = {@code 00X}
+   * atau {@code 000}; {@code allowedCabang} = scope ML.
+   */
+  @Transactional(readOnly = true)
+  public BukuBesarResponse query(
+      Long coaId,
+      LocalDate from,
+      LocalDate to,
+      String filterCabang,
+      java.util.Collection<String> allowedCabang) {
     ChartOfAccount coa = requireLeafCoa(coaId);
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate rangeFrom = from != null ? from : tanggalSistem;
@@ -104,14 +145,42 @@ public class BukuBesarQueryService {
     char root = NeracaService.rootDigit(coa.getKode());
     String rootLabel = NeracaService.rootLabel(root);
 
-    BigDecimal[] opening = sumDebetKreditBefore(coa.getId(), rangeFrom);
+    boolean konsol =
+        filterCabang != null && LaporanScopeService.KODE_KONSOL.equals(filterCabang.trim());
+    List<String> scopeTags =
+        allowedCabang == null
+            ? List.of()
+            : allowedCabang.stream()
+                .filter(c -> c != null && !c.isBlank())
+                .map(String::trim)
+                .distinct()
+                .collect(Collectors.toList());
+
+    BigDecimal[] opening =
+        konsol
+            ? sumDebetKreditBeforeInScope(coa.getId(), rangeFrom, scopeTags)
+            : sumDebetKreditBeforeForCabang(
+                coa.getId(), rangeFrom, filterCabang == null ? "" : filterCabang.trim());
     BigDecimal openingDebet = opening[0];
     BigDecimal openingKredit = opening[1];
     BigDecimal saldoAwal = NeracaService.natureNet(root, openingDebet, openingKredit);
 
-    List<Object[]> rows =
-        lineRepository.findLinesWithEntryByCoaAndBusinessDateBetween(
-            coa.getId(), rangeFrom, rangeTo);
+    List<Object[]> rows;
+    if (konsol) {
+      rows =
+          scopeTags.isEmpty()
+              ? List.of()
+              : lineRepository.findLinesWithEntryByCoaAndBusinessDateBetweenForCabangsIn(
+                  coa.getId(), rangeFrom, rangeTo, scopeTags);
+    } else if (filterCabang != null && !filterCabang.isBlank()) {
+      rows =
+          lineRepository.findLinesWithEntryByCoaAndBusinessDateBetweenForCabang(
+              coa.getId(), rangeFrom, rangeTo, filterCabang.trim());
+    } else {
+      rows =
+          lineRepository.findLinesWithEntryByCoaAndBusinessDateBetween(
+              coa.getId(), rangeFrom, rangeTo);
+    }
 
     List<JournalEntry> entries = new ArrayList<>(rows.size());
     for (Object[] row : rows) {
@@ -137,6 +206,7 @@ public class BukuBesarQueryService {
             null,
             null,
             saldoAwal,
+            null,
             null,
             null));
 
@@ -183,7 +253,8 @@ public class BukuBesarQueryService {
               kredit,
               running,
               entry.getEventType(),
-              entry.getSourceType()));
+              entry.getSourceType(),
+              line.getKodeCabang() == null ? null : line.getKodeCabang().trim()));
     }
 
     return new BukuBesarResponse(
@@ -217,8 +288,24 @@ public class BukuBesarQueryService {
     return coa;
   }
 
-  private BigDecimal[] sumDebetKreditBefore(Long coaId, LocalDate before) {
-    List<Object[]> rows = lineRepository.sumDebetKreditBefore(coaId, before);
+  private BigDecimal[] sumDebetKreditBeforeForCabang(Long coaId, LocalDate before, String cabang) {
+    if (cabang == null || cabang.isBlank()) {
+      return new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO};
+    }
+    List<Object[]> rows = lineRepository.sumDebetKreditBeforeForCabang(coaId, before, cabang);
+    return toDebetKreditPair(rows);
+  }
+
+  private BigDecimal[] sumDebetKreditBeforeInScope(
+      Long coaId, LocalDate before, List<String> cabangs) {
+    if (cabangs == null || cabangs.isEmpty()) {
+      return new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO};
+    }
+    List<Object[]> rows = lineRepository.sumDebetKreditBeforeForCabangsIn(coaId, before, cabangs);
+    return toDebetKreditPair(rows);
+  }
+
+  private static BigDecimal[] toDebetKreditPair(List<Object[]> rows) {
     if (rows == null || rows.isEmpty() || rows.get(0) == null) {
       return new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO};
     }

@@ -70,6 +70,10 @@ public class RincianAba {
   @Column(name = "updated_by")
   private Long updatedBy;
 
+  /** Home cabang pengaju saat kartu dibuka — tidak berubah saat tag Ledger Lokal berbeda. */
+  @Column(name = "kode_cabang", nullable = false, length = 3)
+  private String kodeCabang = "001";
+
   public Long getId() {
     return id;
   }
@@ -200,6 +204,14 @@ public class RincianAba {
 
   public void setUpdatedBy(Long updatedBy) {
     this.updatedBy = updatedBy;
+  }
+
+  public String getKodeCabang() {
+    return kodeCabang;
+  }
+
+  public void setKodeCabang(String kodeCabang) {
+    this.kodeCabang = kodeCabang;
   }
 
   public void touchUpdatedAt() {

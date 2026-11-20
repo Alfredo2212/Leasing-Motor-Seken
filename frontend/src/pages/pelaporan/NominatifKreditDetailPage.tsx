@@ -109,9 +109,14 @@ export function NominatifKreditDetailPage() {
   const idValid = Number.isFinite(loanContractId) && loanContractId > 0
   const posisiQueryRaw = searchParams.get('posisi')
   const posisiQuery = isNominatifPosisi(posisiQueryRaw) ? posisiQueryRaw : null
-  const consoleHref = posisiQuery
-    ? `/pelaporan/nominatif-kredit?posisi=${posisiQuery}`
-    : '/pelaporan/nominatif-kredit'
+  const cabangQuery = searchParams.get('cabang')?.trim() || null
+  const consoleHref = (() => {
+    const qs = new URLSearchParams()
+    if (posisiQuery) qs.set('posisi', posisiQuery)
+    if (cabangQuery) qs.set('cabang', cabangQuery)
+    const suffix = qs.toString()
+    return suffix ? `/pelaporan/nominatif-kredit?${suffix}` : '/pelaporan/nominatif-kredit'
+  })()
 
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<NominatifDetail | null>(null)

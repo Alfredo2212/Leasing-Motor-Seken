@@ -17,6 +17,7 @@ export type MenuCode =
   | 'MASTER_KREDIT'
   | 'MASTER_PENGAJUAN_KR'
   | 'MASTER_LAINNYA'
+  | 'MASTER_LAPORAN'
   | 'PENGAJUAN_BAP'
   | 'PENGAJUAN_DENAH'
   | 'PENGAJUAN_CHECKLIST'
@@ -123,6 +124,11 @@ export const MENU_CATALOG: MenuDef[] = [
     label: 'Master / Master Pengajuan Kredit',
   },
   { code: 'MASTER_LAINNYA', path: '/master/lainnya', label: 'Master / Master Lainnya' },
+  {
+    code: 'MASTER_LAPORAN',
+    path: '/master/laporan',
+    label: 'Master / Master Laporan',
+  },
   { code: 'PENGAJUAN_BAP', path: '/pengajuan/bap', label: 'Pengajuan Kredit / BAP' },
   {
     code: 'PENGAJUAN_DENAH',
@@ -611,6 +617,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/master/lainnya' || pathname.startsWith('/master/lainnya/')) {
     return 'MASTER_LAINNYA'
+  }
+  if (pathname === '/master/laporan' || pathname.startsWith('/master/laporan/')) {
+    return 'MASTER_LAPORAN'
   }
   if (pathname === '/master/pembukuan' || pathname.startsWith('/master/pembukuan/')) {
     return 'MASTER_PEMBUKUAN'

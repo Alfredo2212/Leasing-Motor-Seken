@@ -40,7 +40,9 @@ public class MenuAccessService {
       return false;
     }
     if (user.isSa()) {
-      return MenuCodes.isAssignable(menuCode) || MenuCodes.DASHBOARD.equals(menuCode);
+      return MenuCodes.isAssignable(menuCode)
+          || MenuCodes.isSaOnly(menuCode)
+          || MenuCodes.DASHBOARD.equals(menuCode);
     }
     // Legacy OTORISASI → akses penuh ke tiga menu baru
     if (isOtorisasiFamily(menuCode)
@@ -105,6 +107,7 @@ public class MenuAccessService {
     LinkedHashSet<String> codes = new LinkedHashSet<>();
     if (user.isSa()) {
       codes.addAll(MenuCodes.ASSIGNABLE);
+      codes.addAll(MenuCodes.SA_ONLY);
     } else {
       for (UserMenu row : userMenuRepository.findByUserId(user.getId())) {
         String code = row.getMenuCode();

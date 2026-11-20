@@ -76,9 +76,32 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function consoleFilename(posisi: string, ext: 'xlsx' | 'pdf'): string {
-  const tgl = safeFilenamePart(posisi, 'export')
-  return `nominatif-kredit-${tgl}.${ext}`
+export type NominatifConsoleExportMeta = {
+  posisi: string
+  /** Kode cabang filter: 001 | 000. */
+  cabang: string
+}
+
+function consoleFilename(meta: NominatifConsoleExportMeta, ext: 'xlsx' | 'pdf'): string {
+  const p = safeFilenamePart(meta.posisi, 'export')
+  const c = safeFilenamePart(meta.cabang, '001')
+  return `laporan-nominatif-${p}-${c}.${ext}`
+}
+
+function filterLines(meta: NominatifConsoleExportMeta): string[] {
+  return [
+    `Cabang: ${meta.cabang}`,
+    `Posisi per: ${formatDate(meta.posisi)}`,
+  ]
+}
+
+function withCabangColumn(
+  cols: ResolvedReportColumn[],
+  meta: NominatifConsoleExportMeta,
+): ResolvedReportColumn[] {
+  if (meta.cabang !== '000') return cols
+  if (cols.some((c) => c.key === 'cabang')) return cols
+  return [{ key: 'cabang', label: 'Cabang' }, ...cols]
 }
 
 function posisiLaporan(detail: NominatifDetail): string {
@@ -126,6 +149,8 @@ function consoleCellValue(
 ): string | number {
   const empty = mode === 'excel' ? '' : '—'
   switch (key) {
+    case 'cabang':
+      return r.kodeCabang?.trim() || empty
     case 'no':
       return mode === 'excel' ? index + 1 : String(index + 1)
     case 'nomorRekeningKredit':
@@ -206,17 +231,17 @@ function consolePdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, ob
 
 export async function exportNominatifConsoleExcel(
   rows: NominatifListItem[],
-  posisi: string,
+  meta: NominatifConsoleExportMeta,
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Nominatif Kredit'],
-    [`Posisi per: ${formatDate(posisi)}`],
+    ...filterLines(meta).map((line) => [line]),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah rekening: ${list.length}`],
     [],
@@ -225,16 +250,16 @@ export async function exportNominatifConsoleExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Nominatif')
-  XLSX.writeFile(book, filename ?? consoleFilename(posisi, 'xlsx'))
+  XLSX.writeFile(book, filename ?? consoleFilename(meta, 'xlsx'))
 }
 
 export async function exportNominatifConsolePdf(
   rows: NominatifListItem[],
-  posisi: string,
+  meta: NominatifConsoleExportMeta,
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -247,8 +272,12 @@ export async function exportNominatifConsolePdf(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
+  for (const line of filterLines(meta)) {
+    doc.text(line, 40, y)
+    y += 12
+  }
   doc.text(
-    `Posisi per ${formatDate(posisi)} · ${list.length} rekening · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    `${list.length} rekening · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
     y,
   )
@@ -275,7 +304,7 @@ export async function exportNominatifConsolePdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(posisi, 'pdf'))
+  doc.save(filename ?? consoleFilename(meta, 'pdf'))
 }
 
 export async function exportNominatifDetailExcel(detail: NominatifDetail, filename?: string) {

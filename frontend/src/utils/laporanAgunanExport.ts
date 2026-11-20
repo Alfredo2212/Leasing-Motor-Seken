@@ -63,9 +63,32 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function consoleFilename(tanggalSistem: string, ext: 'xlsx' | 'pdf'): string {
-  const tgl = safeFilenamePart(tanggalSistem, 'export')
-  return `laporan-agunan-${tgl}.${ext}`
+export type AgunanConsoleExportMeta = {
+  tanggalSistem: string
+  /** Kode cabang filter: 001 | 000. */
+  cabang: string
+}
+
+function consoleFilename(meta: AgunanConsoleExportMeta, ext: 'xlsx' | 'pdf'): string {
+  const tgl = safeFilenamePart(meta.tanggalSistem, 'export')
+  const c = safeFilenamePart(meta.cabang, '001')
+  return `laporan-agunan-${tgl}-${c}.${ext}`
+}
+
+function filterLines(meta: AgunanConsoleExportMeta): string[] {
+  return [
+    `Cabang: ${meta.cabang}`,
+    `Posisi per: ${formatDate(meta.tanggalSistem)}`,
+  ]
+}
+
+function withCabangColumn(
+  cols: ResolvedReportColumn[],
+  meta: AgunanConsoleExportMeta,
+): ResolvedReportColumn[] {
+  if (meta.cabang !== '000') return cols
+  if (cols.some((c) => c.key === 'cabang')) return cols
+  return [{ key: 'cabang', label: 'Cabang' }, ...cols]
 }
 
 function detailFilename(detail: LaporanAgunanDetail, ext: 'xlsx' | 'pdf'): string {
@@ -91,6 +114,8 @@ function consoleCellValue(
 ): string | number {
   const empty = mode === 'excel' ? '' : '—'
   switch (key) {
+    case 'cabang':
+      return r.kodeCabang?.trim() || empty
     case 'no':
       return mode === 'excel' ? index + 1 : String(index + 1)
     case 'nomorPolisi':
@@ -133,17 +158,17 @@ function consolePdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, ob
 
 export async function exportLaporanAgunanConsoleExcel(
   rows: LaporanAgunanListItem[],
-  tanggalSistem: string,
+  meta: AgunanConsoleExportMeta,
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Agunan'],
-    [`Posisi per: ${formatDate(tanggalSistem)}`],
+    ...filterLines(meta).map((line) => [line]),
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah agunan: ${list.length}`],
     [],
@@ -152,16 +177,16 @@ export async function exportLaporanAgunanConsoleExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Agunan')
-  XLSX.writeFile(book, filename ?? consoleFilename(tanggalSistem, 'xlsx'))
+  XLSX.writeFile(book, filename ?? consoleFilename(meta, 'xlsx'))
 }
 
 export async function exportLaporanAgunanConsolePdf(
   rows: LaporanAgunanListItem[],
-  tanggalSistem: string,
+  meta: AgunanConsoleExportMeta,
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -174,8 +199,12 @@ export async function exportLaporanAgunanConsolePdf(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
+  for (const line of filterLines(meta)) {
+    doc.text(line, 40, y)
+    y += 12
+  }
   doc.text(
-    `Posisi per ${formatDate(tanggalSistem)} · ${list.length} agunan · Diekspor: ${new Date().toLocaleString('id-ID')}`,
+    `${list.length} agunan · Diekspor: ${new Date().toLocaleString('id-ID')}`,
     40,
     y,
   )
@@ -202,7 +231,7 @@ export async function exportLaporanAgunanConsolePdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(tanggalSistem, 'pdf'))
+  doc.save(filename ?? consoleFilename(meta, 'pdf'))
 }
 
 /* ─── Detail (field agunan + daftar foto) ─── */

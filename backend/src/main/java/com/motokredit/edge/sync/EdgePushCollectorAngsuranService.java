@@ -74,7 +74,9 @@ public class EdgePushCollectorAngsuranService {
             null,
             null,
             null,
-            null);
+            null,
+            true,
+            List.of(""));
     Map<String, List<JtoListItemResponse>> byNorek = new HashMap<>();
     for (JtoListItemResponse row : jto) {
       if (row.nomorRekeningKredit() == null || row.nomorRekeningKredit().isBlank()) {

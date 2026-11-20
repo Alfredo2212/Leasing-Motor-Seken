@@ -76,13 +76,15 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
 }
 
 function consoleFilename(
-  jenis: InventarisJenis | string,
   posisi: string,
+  jenis: InventarisJenis | string,
+  cabang: string,
   ext: 'xlsx' | 'pdf',
 ): string {
-  const j = jenisFilenameSlug(jenis)
   const p = safeFilenamePart(posisi, 'posisi')
-  return `laporan-inventaris-${j}-${p}.${ext}`
+  const j = jenisFilenameSlug(jenis)
+  const c = safeFilenamePart(cabang, '001')
+  return `laporan-inventaris-${p}-${j}-${c}.${ext}`
 }
 
 export type InventarisExportMeta = {
@@ -90,6 +92,8 @@ export type InventarisExportMeta = {
   /** Posisi tanggal (as-of). */
   posisi: string
   jenis: InventarisJenis | string
+  /** Kode cabang filter: 001 | 000. */
+  cabang: string
   statusLabel?: string | null
   userLabel?: string | null
   q?: string | null
@@ -110,6 +114,7 @@ function otorDisplay(row: LaporanInventarisListItem): string {
 
 function filterLines(meta: InventarisExportMeta): string[] {
   const lines = [
+    `Cabang: ${meta.cabang}`,
     `Tanggal sistem: ${formatDate(meta.tanggalSistem)}`,
     `Posisi tanggal: ${formatDate(meta.posisi)}`,
     `Jenis: ${jenisLabel(meta.jenis)}`,
@@ -129,6 +134,15 @@ function effectiveExportColumns(
   return exportColumns.length > 0
     ? exportColumns
     : resolveExportColumns('INVENTARIS', null)
+}
+
+function withCabangColumn(
+  cols: ResolvedReportColumn[],
+  meta: InventarisExportMeta,
+): ResolvedReportColumn[] {
+  if (meta.cabang !== '000') return cols
+  if (cols.some((c) => c.key === 'cabang')) return cols
+  return [{ key: 'cabang', label: 'Cabang' }, ...cols]
 }
 
 function cellValue(
@@ -154,6 +168,8 @@ function cellValue(
   }
 
   switch (key) {
+    case 'cabang':
+      return r.kodeCabang?.trim() || empty
     case 'no':
       return mode === 'excel' ? index + 1 : String(index + 1)
     case 'nomorInventaris':
@@ -228,7 +244,7 @@ export async function exportLaporanInventarisExcel(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const title = `Laporan Inventaris — ${jenisLabel(meta.jenis)}`
@@ -244,7 +260,10 @@ export async function exportLaporanInventarisExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Inventaris')
-  XLSX.writeFile(book, filename ?? consoleFilename(meta.jenis, meta.posisi, 'xlsx'))
+  XLSX.writeFile(
+    book,
+    filename ?? consoleFilename(meta.posisi, meta.jenis, meta.cabang, 'xlsx'),
+  )
 }
 
 export async function exportLaporanInventarisPdf(
@@ -253,7 +272,7 @@ export async function exportLaporanInventarisPdf(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const title = `Laporan Inventaris — ${jenisLabel(meta.jenis)}`
@@ -299,5 +318,7 @@ export async function exportLaporanInventarisPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(meta.jenis, meta.posisi, 'pdf'))
+  doc.save(
+    filename ?? consoleFilename(meta.posisi, meta.jenis, meta.cabang, 'pdf'),
+  )
 }

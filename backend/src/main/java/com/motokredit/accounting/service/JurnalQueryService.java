@@ -86,6 +86,70 @@ public class JurnalQueryService {
 
   @Transactional(readOnly = true)
   public List<JournalEntryResponse> list(LocalDate from, LocalDate to) {
+    return listUnfiltered(from, to);
+  }
+
+  /**
+   * List jurnal + filter cabang (PHASE 15.3/15.4). {@code allowedCabang} = set kode dalam scope;
+   * {@code filterCabang} = {@code 00X} atau {@code 000} (semua dalam scope).
+   */
+  @Transactional(readOnly = true)
+  public List<JournalEntryResponse> list(
+      LocalDate from, LocalDate to, String filterCabang, java.util.Collection<String> allowedCabang) {
+    List<JournalEntryResponse> all = listUnfiltered(from, to);
+    if (filterCabang == null || filterCabang.isBlank()) {
+      return all;
+    }
+    Set<String> allowed =
+        allowedCabang == null
+            ? Set.of()
+            : allowedCabang.stream()
+                .filter(c -> c != null && !c.isBlank())
+                .map(String::trim)
+                .collect(Collectors.toCollection(HashSet::new));
+    String mode = filterCabang.trim();
+    boolean konsol = "000".equals(mode);
+    List<JournalEntryResponse> out = new ArrayList<>();
+    for (JournalEntryResponse e : all) {
+      List<JournalLineResponse> lines = new ArrayList<>();
+      for (JournalLineResponse ln : e.lines()) {
+        String tag = ln.kodeCabang() == null ? "" : ln.kodeCabang().trim();
+        if (tag.isEmpty()) {
+          continue;
+        }
+        if (konsol) {
+          if (allowed.contains(tag)) {
+            lines.add(ln);
+          }
+        } else if (mode.equals(tag)) {
+          lines.add(ln);
+        }
+      }
+      if (!lines.isEmpty()) {
+        out.add(
+            new JournalEntryResponse(
+                e.id(),
+                e.businessDate(),
+                e.eventType(),
+                e.kodeTransaksi(),
+                e.keterangan(),
+                e.keteranganUser(),
+                e.sourceType(),
+                e.sourceId(),
+                e.loanContractId(),
+                e.eodRunId(),
+                e.createdAt(),
+                e.createdByUserId(),
+                e.createdByUsername(),
+                e.authorizedByUserId(),
+                e.authorizedByUsername(),
+                lines));
+      }
+    }
+    return out;
+  }
+
+  private List<JournalEntryResponse> listUnfiltered(LocalDate from, LocalDate to) {
     List<JournalEntry> entries;
     if (from != null && to != null) {
       entries = entryRepository.findByBusinessDateBetweenOrderByCreatedAtDescIdDesc(from, to);
@@ -135,7 +199,8 @@ public class JurnalQueryService {
                 ln.getSide(),
                 ln.getNominal(),
                 ln.getKeteranganSistem(),
-                ln.getKeteranganUser()));
+                ln.getKeteranganUser(),
+                ln.getKodeCabang()));
       }
       String resolvedKode =
           e.getSourceType() != null && e.getSourceId() != null

@@ -60,11 +60,17 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function filename(data: BukuBesarResponse, ext: 'xlsx' | 'pdf'): string {
+export type BukuBesarExportMeta = {
+  /** Kode cabang filter: 001 | 000 (PHASE 15.7). */
+  cabang: string
+}
+
+function filename(data: BukuBesarResponse, meta: BukuBesarExportMeta, ext: 'xlsx' | 'pdf'): string {
   const kode = safeFilenamePart(data.kode, 'coa')
   const from = safeFilenamePart(data.from, 'from')
   const to = safeFilenamePart(data.to, 'to')
-  return `laporan-buku-besar-${kode}-${from}_${to}.${ext}`
+  const cabang = safeFilenamePart(meta.cabang, '001')
+  return `laporan-buku-besar-${kode}-${from}_${to}-${cabang}.${ext}`
 }
 
 function natureHint(rootLabel: string): string {
@@ -83,6 +89,7 @@ type ExportRow = {
   tanggal: string
   waktu: string
   noTransaksi: string
+  cabang: string
   user: string
   otor: string
   keteranganSistem: string
@@ -101,6 +108,7 @@ function buildRows(data: BukuBesarResponse): ExportRow[] {
       tanggal: isAwal ? '—' : formatDate(r.tanggal),
       waktu: isAwal ? '—' : formatWaktu(r.createdAt),
       noTransaksi: isAwal ? '—' : (r.noBukti?.trim() || '—'),
+      cabang: isAwal ? '—' : (r.kodeCabang?.trim() || '—'),
       user: isAwal ? '—' : (r.createdByUsername?.trim() || 'SISTEM'),
       otor: isAwal ? '—' : (r.authorizedByUsername?.trim() || '-'),
       keteranganSistem: isAwal
@@ -117,6 +125,7 @@ function buildRows(data: BukuBesarResponse): ExportRow[] {
     tanggal: '—',
     waktu: '—',
     noTransaksi: '—',
+    cabang: '—',
     user: '—',
     otor: '—',
     keteranganSistem: 'Saldo Akhir',
@@ -142,6 +151,9 @@ function cellValue(
       return r.waktu
     case 'noTransaksi':
       return r.noTransaksi
+    case 'cabang':
+    case 'kodeCabang':
+      return r.cabang
     case 'user':
       return r.user
     case 'otor':
@@ -188,6 +200,7 @@ function pdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, object> {
 
 export async function exportLaporanBukuBesarExcel(
   data: BukuBesarResponse,
+  meta: BukuBesarExportMeta,
   exportColumns: ResolvedReportColumn[],
   filenameOverride?: string,
 ) {
@@ -198,6 +211,7 @@ export async function exportLaporanBukuBesarExcel(
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Buku Besar'],
+    [`Cabang: ${meta.cabang}`],
     [`COA: ${data.kode} — ${data.nama}`],
     [`Root: ${data.rootLabel} · ${natureHint(data.rootLabel)}`],
     [`Periode: ${formatDate(data.from)} – ${formatDate(data.to)}`],
@@ -210,11 +224,12 @@ export async function exportLaporanBukuBesarExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Buku Besar')
-  XLSX.writeFile(book, filenameOverride ?? filename(data, 'xlsx'))
+  XLSX.writeFile(book, filenameOverride ?? filename(data, meta, 'xlsx'))
 }
 
 export async function exportLaporanBukuBesarPdf(
   data: BukuBesarResponse,
+  meta: BukuBesarExportMeta,
   exportColumns: ResolvedReportColumn[],
   filenameOverride?: string,
 ) {
@@ -232,12 +247,12 @@ export async function exportLaporanBukuBesarPdf(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
-  const meta = [
-    `COA ${data.kode} — ${data.nama} · ${data.rootLabel} · ${natureHint(data.rootLabel)}`,
+  const metaLines = [
+    `Cabang: ${meta.cabang} · COA ${data.kode} — ${data.nama} · ${data.rootLabel} · ${natureHint(data.rootLabel)}`,
     `Periode ${formatDate(data.from)} – ${formatDate(data.to)} · Tanggal sistem ${formatDate(data.tanggalSistem)}`,
     `Saldo awal ${formatRpParen(data.saldoAwal)} · Saldo akhir ${formatRpParen(data.saldoAkhir)} · Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
-  for (const line of meta) {
+  for (const line of metaLines) {
     doc.text(line, 40, y)
     y += 12
   }
@@ -262,5 +277,5 @@ export async function exportLaporanBukuBesarPdf(
     },
   })
 
-  doc.save(filenameOverride ?? filename(data, 'pdf'))
+  doc.save(filenameOverride ?? filename(data, meta, 'pdf'))
 }

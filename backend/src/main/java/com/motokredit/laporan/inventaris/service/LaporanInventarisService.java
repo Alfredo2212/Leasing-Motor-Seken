@@ -1,5 +1,6 @@
 package com.motokredit.laporan.inventaris.service;
 
+import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.accounting.service.JurnalAttributionHelper;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -86,10 +87,19 @@ public class LaporanInventarisService {
       String jenisRaw,
       String statusRaw,
       Long userId,
-      String q) {
+      String q,
+      String cabangFilter,
+      List<String> mlScope) {
     InventarisJenis jenis = InventarisJenis.fromCode(jenisRaw);
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate posisiEfektif = posisi != null ? posisi : (deprecatedTo != null ? deprecatedTo : tanggalSistem);
+
+    if (mlScope == null || mlScope.isEmpty()) {
+      return new LaporanInventarisListResponse(
+          tanggalSistem, posisiEfektif, jenis.name(), List.of());
+    }
+
+    List<String> creatorHomes = resolveCreatorHomes(cabangFilter, mlScope);
 
     String statusFilter = normalizeStatusFilter(statusRaw);
     String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
@@ -97,7 +107,8 @@ public class LaporanInventarisService {
     String like = qBlank ? "%" : "%" + needle + "%";
 
     List<LaporanInventarisListRow> rows =
-        laporanRepository.findList(posisiEfektif, jenis.name(), userId, qBlank, like);
+        laporanRepository.findList(
+            posisiEfektif, jenis.name(), creatorHomes, userId, qBlank, like);
 
     Map<Long, List<TransaksiInventarisAmorLine>> linesById = loadAmorLines(rows);
     Map<Long, ChartOfAccount> coaById = loadCoaMap(rows);
@@ -288,7 +299,19 @@ public class LaporanInventarisService {
         row.userId(),
         row.userUsername(),
         row.userNama(),
+        row.creatorHomeBranch(),
         otorUsername);
+  }
+
+  /** Home pembuat ∈ scope ML; mode {@code 000} = semua home dalam scope. */
+  public static List<String> resolveCreatorHomes(String cabangFilter, List<String> mlScope) {
+    if (cabangFilter == null || cabangFilter.isBlank()) {
+      return List.copyOf(mlScope);
+    }
+    if (LaporanScopeService.KODE_KONSOL.equals(cabangFilter.trim())) {
+      return List.copyOf(mlScope);
+    }
+    return List.of(cabangFilter.trim());
   }
 
   private Map<Long, List<TransaksiInventarisAmorLine>> loadAmorLines(

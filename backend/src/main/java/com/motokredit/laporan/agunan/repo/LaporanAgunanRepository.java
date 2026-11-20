@@ -29,7 +29,8 @@ public interface LaporanAgunanRepository extends JpaRepository<Agunan, Long> {
         a.nilaiTaksasi,
         COALESCE(
           (SELECT COUNT(f.id) FROM AgunanFoto f WHERE f.agunanId = a.id),
-          0)
+          0),
+        l.kodeCabang
       )
       FROM Agunan a
       LEFT JOIN LoanContract l ON l.id = a.loanContractId
@@ -46,8 +47,18 @@ public interface LaporanAgunanRepository extends JpaRepository<Agunan, Long> {
           OR LOWER(COALESCE(a.nomorRangka, '')) LIKE :q
           OR LOWER(COALESCE(a.nomorMesin, '')) LIKE :q
         )
+        AND (
+          :cabangBlank = true
+          OR (
+            l.id IS NOT NULL
+            AND COALESCE(l.kodeCabang, '') IN :cabangs
+          )
+        )
       ORDER BY COALESCE(a.nomorPolisi, ''), a.id
       """)
   List<LaporanAgunanListItemResponse> findAgunanList(
-      @Param("qBlank") boolean qBlank, @Param("q") String q);
+      @Param("qBlank") boolean qBlank,
+      @Param("q") String q,
+      @Param("cabangBlank") boolean cabangBlank,
+      @Param("cabangs") java.util.Collection<String> cabangs);
 }

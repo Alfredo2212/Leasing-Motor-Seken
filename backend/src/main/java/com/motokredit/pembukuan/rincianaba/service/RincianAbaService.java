@@ -1,5 +1,9 @@
 package com.motokredit.pembukuan.rincianaba.service;
 
+import com.motokredit.access.service.LaporanScopeService;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.master.coa.domain.ChartOfAccount;
@@ -32,6 +36,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -83,6 +88,9 @@ public class RincianAbaService {
   public static final String MSG_DEPOSITO_PERPANJANG_JKW_KOSONG =
       "Jangka waktu Deposito belum tersedia.";
 
+  public static final String MSG_MUTASI_NON_HOME =
+      "Kartu ABA bukan cabang home Anda — hanya dapat dilihat.";
+
   public static final String KET_SISTEM_PENEMPATAN_DEPOSITO = "Penempatan Deposito";
   public static final String KET_SISTEM_PENCAIRAN_DEPOSITO = "Pencairan Deposito";
 
@@ -93,6 +101,8 @@ public class RincianAbaService {
   private final CoaService coaService;
   private final ChartOfAccountRepository coaRepository;
   private final SystemDateService systemDateService;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
+  private final UserAccountRepository userAccountRepository;
 
   public RincianAbaService(
       RincianAbaRepository repository,
@@ -101,7 +111,9 @@ public class RincianAbaService {
       MasterTransaksiService masterTransaksiService,
       CoaService coaService,
       ChartOfAccountRepository coaRepository,
-      SystemDateService systemDateService) {
+      SystemDateService systemDateService,
+      CabangTrxJurnalService cabangTrxJurnalService,
+      UserAccountRepository userAccountRepository) {
     this.repository = repository;
     this.perpanjanganRepository = perpanjanganRepository;
     this.globalRepository = globalRepository;
@@ -109,18 +121,20 @@ public class RincianAbaService {
     this.coaService = coaService;
     this.coaRepository = coaRepository;
     this.systemDateService = systemDateService;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
+    this.userAccountRepository = userAccountRepository;
   }
 
   /** Thin wrapper — tree Tabungan. */
   @Transactional(readOnly = true)
-  public RincianAbaTabunganTreeResponse listTabunganTree() {
-    return listDemandTree(RincianAbaJenis.TABUNGAN);
+  public RincianAbaTabunganTreeResponse listTabunganTree(String filterCabang, List<String> scope) {
+    return listDemandTree(RincianAbaJenis.TABUNGAN, filterCabang, scope);
   }
 
   /** Thin wrapper — tree Giro. Reuses Tabungan response shape (identical demand-deposit model). */
   @Transactional(readOnly = true)
-  public RincianAbaTabunganTreeResponse listGiroTree() {
-    return listDemandTree(RincianAbaJenis.GIRO);
+  public RincianAbaTabunganTreeResponse listGiroTree(String filterCabang, List<String> scope) {
+    return listDemandTree(RincianAbaJenis.GIRO, filterCabang, scope);
   }
 
   /**
@@ -128,7 +142,8 @@ public class RincianAbaService {
    * rincian (boleh kosong) + saldo COA + flag balance.
    */
   @Transactional(readOnly = true)
-  public RincianAbaTabunganTreeResponse listDemandTree(String jenis) {
+  public RincianAbaTabunganTreeResponse listDemandTree(
+      String jenis, String filterCabang, List<String> scope) {
     requireDemandJenis(jenis);
     MasterTransaksiGlobal global = requireGlobal();
     Long parentId = demandParentCoaId(global, jenis);
@@ -152,7 +167,9 @@ public class RincianAbaService {
     for (CoaNodeResponse leaf : leaves) {
       KasTellerSaldoResponse saldo = masterTransaksiService.getCoaLeafSaldo(leaf.id());
       List<RincianAbaRowResponse> rows =
-          rowsByCoa.getOrDefault(leaf.id(), List.of()).stream().map(this::toRow).toList();
+          sliceCabang(rowsByCoa.getOrDefault(leaf.id(), List.of()), filterCabang, scope).stream()
+              .map(this::toRow)
+              .toList();
       RincianAba aktif =
           rowsByCoa.getOrDefault(leaf.id(), List.of()).stream()
               .filter(RincianAba::isAktif)
@@ -175,7 +192,7 @@ public class RincianAbaService {
    * saldo COA + flag balance (sum nominal AKTIF vs saldo).
    */
   @Transactional(readOnly = true)
-  public RincianAbaDepositoTreeResponse listDepositoTree() {
+  public RincianAbaDepositoTreeResponse listDepositoTree(String filterCabang, List<String> scope) {
     MasterTransaksiGlobal global = requireGlobal();
     Long parentId = global.getNonTunaiDepositoCoaId();
     if (parentId == null) {
@@ -199,7 +216,8 @@ public class RincianAbaService {
     for (CoaNodeResponse leaf : leaves) {
       KasTellerSaldoResponse saldo = masterTransaksiService.getCoaLeafSaldo(leaf.id());
       List<RincianAba> leafRows = rowsByCoa.getOrDefault(leaf.id(), List.of());
-      List<RincianAbaRowResponse> rows = leafRows.stream().map(this::toRow).toList();
+      List<RincianAbaRowResponse> rows =
+          sliceCabang(leafRows, filterCabang, scope).stream().map(this::toRow).toList();
       BigDecimal sumAktif =
           leafRows.stream()
               .filter(RincianAba::isAktif)
@@ -238,6 +256,7 @@ public class RincianAbaService {
     if (!row.isAktif()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_EDIT_NONAKTIF);
     }
+    assertMutasiHome(row, actorUserId);
     if (request == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Data Deposito wajib diisi.");
     }
@@ -298,6 +317,7 @@ public class RincianAbaService {
   public RincianAbaDepositoPerpanjanganMutationResponse perpanjangDeposito(
       Long id, PerpanjangRincianAbaDepositoRequest request, Long actorUserId) {
     RincianAba row = requireAktifDeposito(id);
+    assertMutasiHome(row, actorUserId);
     if (request == null || request.bungaPa() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga wajib diisi.");
     }
@@ -362,6 +382,7 @@ public class RincianAbaService {
     if (!row.isAktif()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_EDIT_BUNGA_NONAKTIF);
     }
+    assertMutasiHome(row, actorUserId);
     BigDecimal bunga = request == null ? null : request.bungaPa();
     if (bunga == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Bunga wajib diisi");
@@ -448,6 +469,7 @@ public class RincianAbaService {
     row.setSourceTxnId(sourceTxnId);
     row.setCreatedBy(actorUserId);
     row.setUpdatedBy(actorUserId);
+    row.setKodeCabang(resolveKodeCabangCap(actorUserId));
     return repository.save(row);
   }
 
@@ -474,6 +496,7 @@ public class RincianAbaService {
         repository
             .findByJenisAndCoaIdAndStatus(jenis, leaf.getId(), RincianAbaStatus.AKTIF)
             .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, msgBelumAktif(jenis)));
+    assertMutasiHome(aktif, actorUserId);
     aktif.setStatus(RincianAbaStatus.NONAKTIF);
     aktif.setNominal(BigDecimal.ZERO);
     aktif.setSourceTxnType(trimToNull(sourceTxnType));
@@ -693,6 +716,7 @@ public class RincianAbaService {
     row.setSourceTxnId(sourceTxnId);
     row.setCreatedBy(actorUserId);
     row.setUpdatedBy(actorUserId);
+    row.setKodeCabang(resolveKodeCabangCap(actorUserId));
     return repository.save(row);
   }
 
@@ -712,6 +736,7 @@ public class RincianAbaService {
     if (!Objects.equals(aktif.getCoaId(), coaId)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DEPOSITO_BUKAN_LEAF);
     }
+    assertMutasiHome(aktif, actorUserId);
     aktif.setStatus(RincianAbaStatus.NONAKTIF);
     // Nominal penempatan tetap (tidak di-nol-kan); saldo Balance mengabaikan NONAKTIF.
     aktif.setKeteranganSistem(KET_SISTEM_PENCAIRAN_DEPOSITO);
@@ -804,10 +829,49 @@ public class RincianAbaService {
         row.getKeteranganSistem(),
         row.getKeteranganUser(),
         row.getStatus(),
+        row.getKodeCabang(),
         row.getSourceTxnType(),
         row.getSourceTxnId(),
         row.getCreatedAt(),
         row.getUpdatedAt());
+  }
+
+  private List<RincianAba> sliceCabang(
+      List<RincianAba> rows, String filterCabang, List<String> scope) {
+    if (rows == null || rows.isEmpty()) {
+      return List.of();
+    }
+    if (filterCabang == null || filterCabang.isBlank() || scope == null || scope.isEmpty()) {
+      return List.of();
+    }
+    if (LaporanScopeService.KODE_KONSOL.equals(filterCabang.trim())) {
+      Set<String> allowed = new LinkedHashSet<>(scope);
+      return rows.stream().filter(r -> allowed.contains(r.getKodeCabang())).toList();
+    }
+    String kode = filterCabang.trim();
+    return rows.stream().filter(r -> kode.equals(r.getKodeCabang())).toList();
+  }
+
+  private String resolveKodeCabangCap(Long actorUserId) {
+    if (actorUserId == null) {
+      return cabangTrxJurnalService.resolveHomePoster(null);
+    }
+    UserAccount actor =
+        userAccountRepository
+            .findById(actorUserId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "User tidak ditemukan."));
+    return cabangTrxJurnalService.resolveHomePoster(actor);
+  }
+
+  private void assertMutasiHome(RincianAba row, Long actorUserId) {
+    if (row == null) {
+      return;
+    }
+    String cap = row.getKodeCabang() == null ? "" : row.getKodeCabang().trim();
+    String home = resolveKodeCabangCap(actorUserId);
+    if (!home.equals(cap)) {
+      throw new ApiException(HttpStatus.FORBIDDEN, MSG_MUTASI_NON_HOME);
+    }
   }
 
   private RincianAbaDepositoAktifOptionResponse toAktifOption(RincianAba row) {

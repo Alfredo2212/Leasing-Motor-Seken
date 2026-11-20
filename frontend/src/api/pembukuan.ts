@@ -7,6 +7,7 @@ export type JournalLine = {
   nominal: number
   keteranganSistem: string | null
   keteranganUser: string | null
+  kodeCabang?: string | null
 }
 
 export type JournalEntry = {
@@ -51,6 +52,7 @@ export type JournalLineRow = {
   kredit: number | null
   keteranganSistem: string | null
   keteranganUser: string | null
+  kodeCabang?: string | null
 }
 
 export type GlRow = {
@@ -107,10 +109,15 @@ export async function getTanggalSistem(): Promise<TanggalSistem> {
   return api('/api/pembukuan/tanggal-sistem')
 }
 
-export async function listJurnal(from?: string, to?: string): Promise<JournalEntry[]> {
+export async function listJurnal(
+  from?: string,
+  to?: string,
+  cabang?: string | null,
+): Promise<JournalEntry[]> {
   const q = new URLSearchParams()
   if (from) q.set('from', from)
   if (to) q.set('to', to)
+  if (cabang) q.set('cabang', cabang)
   const qs = q.toString()
   return api(`/api/pembukuan/jurnal${qs ? `?${qs}` : ''}`)
 }
@@ -140,6 +147,7 @@ export type BukuBesarItem = {
   saldoRunning: number
   eventType: string | null
   sourceType: string | null
+  kodeCabang?: string | null
 }
 
 /** Response mutasi Buku Besar per leaf COA. */
@@ -162,11 +170,13 @@ export async function getBukuBesar(
   coaId: number,
   from?: string,
   to?: string,
+  cabang?: string | null,
 ): Promise<BukuBesarResponse> {
   const q = new URLSearchParams()
   q.set('coaId', String(coaId))
   if (from) q.set('from', from)
   if (to) q.set('to', to)
+  if (cabang) q.set('cabang', cabang)
   return api(`/api/pembukuan/buku-besar?${q.toString()}`)
 }
 

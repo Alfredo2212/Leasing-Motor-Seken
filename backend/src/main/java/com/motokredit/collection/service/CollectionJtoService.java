@@ -1,6 +1,7 @@
 package com.motokredit.collection.service;
 
 import com.motokredit.collection.repo.CollectionJtoRepository;
+import com.motokredit.laporan.common.LaporanCabangSlice;
 import com.motokredit.collection.web.dto.JtoAsOfMode;
 import com.motokredit.collection.web.dto.JtoListItemResponse;
 import com.motokredit.collection.web.dto.JtoListResponse;
@@ -25,6 +26,7 @@ import com.motokredit.master.parameter.service.ParameterService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -78,19 +80,28 @@ public class CollectionJtoService {
       LocalDate tglTo,
       Integer minHariTunggak,
       Short kol,
-      Short kolCif) {
+      Short kolCif,
+      String cabangFilter,
+      List<String> mlScope) {
     validateFilters(tglFrom, tglTo, minHariTunggak, kol, kolCif);
 
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate asOf = asOfParam != null ? asOfParam : tanggalSistem;
 
+    if (mlScope == null || mlScope.isEmpty()) {
+      return new JtoListResponse(tanggalSistem, asOf, JtoAsOfMode.LIVE, List.of());
+    }
+
     if (asOf.equals(tanggalSistem)) {
-      return listLive(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif);
+      return listLive(
+          tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif, cabangFilter, mlScope);
     }
     if (asOf.isBefore(tanggalSistem)) {
-      return listSnapshot(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif);
+      return listSnapshot(
+          tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif, cabangFilter, mlScope);
     }
-    return listProjection(tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif);
+    return listProjection(
+        tanggalSistem, asOf, tglFrom, tglTo, minHariTunggak, kol, kolCif, cabangFilter, mlScope);
   }
 
   private JtoListResponse listLive(
@@ -100,7 +111,10 @@ public class CollectionJtoService {
       LocalDate tglTo,
       Integer minHariTunggak,
       Short kol,
-      Short kolCif) {
+      Short kolCif,
+      String cabangFilter,
+      List<String> mlScope) {
+    CabangSlice slice = cabangSlice(cabangFilter, mlScope);
     var items =
         collectionJtoRepository.findJtoList(
             LoanContractStatus.ACTIVE,
@@ -110,7 +124,9 @@ public class CollectionJtoService {
             tglTo,
             minHariTunggak,
             kol,
-            kolCif);
+            kolCif,
+            slice.cabangBlank(),
+            slice.cabangs());
     return new JtoListResponse(tanggalSistem, asOf, JtoAsOfMode.LIVE, items);
   }
 
@@ -121,10 +137,13 @@ public class CollectionJtoService {
       LocalDate tglTo,
       Integer minHariTunggak,
       Short kol,
-      Short kolCif) {
+      Short kolCif,
+      String cabangFilter,
+      List<String> mlScope) {
     if (!snapshotRepository.existsByBusinessDate(asOf)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_SNAPSHOT_MISSING);
     }
+    CabangSlice slice = cabangSlice(cabangFilter, mlScope);
     var items =
         collectionJtoRepository.findJtoSnapshotList(
             asOf,
@@ -134,7 +153,9 @@ public class CollectionJtoService {
             tglTo,
             minHariTunggak,
             kol,
-            kolCif);
+            kolCif,
+            slice.cabangBlank(),
+            slice.cabangs());
     return new JtoListResponse(tanggalSistem, asOf, JtoAsOfMode.SNAPSHOT, items);
   }
 
@@ -150,7 +171,9 @@ public class CollectionJtoService {
       LocalDate tglTo,
       Integer minHariTunggak,
       Short kol,
-      Short kolCif) {
+      Short kolCif,
+      String cabangFilter,
+      List<String> mlScope) {
     String modeJto = tunggakDendaKolService.requireModeJto();
     List<Kolektibilitas> bands = tunggakDendaKolService.requireKolekBands();
 
@@ -213,6 +236,9 @@ public class CollectionJtoService {
     List<JtoListItemResponse> items = new ArrayList<>();
 
     for (ProjectedLoan pl : projectedLoans) {
+      if (!LaporanCabangSlice.matchesBranch(pl.loan.getKodeCabang(), cabangFilter, mlScope)) {
+        continue;
+      }
       short projectedKolCif =
           pl.loan.getDebtorId() != null
               ? maxKolByDebtor.getOrDefault(pl.loan.getDebtorId(), pl.projectedKol)
@@ -256,7 +282,8 @@ public class CollectionJtoService {
                 pr.state.getDenda(),
                 pl.projectedKol,
                 projectedKolCif,
-                pr.state.getStatus()));
+                pr.state.getStatus(),
+                pl.loan.getKodeCabang()));
       }
     }
 
@@ -310,6 +337,15 @@ public class CollectionJtoService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "KOL CIF harus antara 1–5.");
     }
   }
+
+  private static CabangSlice cabangSlice(String cabangFilter, List<String> mlScope) {
+    List<String> cabangs = LaporanCabangSlice.concreteBranches(cabangFilter, mlScope);
+    boolean cabangBlank = cabangs.isEmpty();
+    Collection<String> param = cabangBlank ? List.of("") : cabangs;
+    return new CabangSlice(cabangBlank, param);
+  }
+
+  private record CabangSlice(boolean cabangBlank, Collection<String> cabangs) {}
 
   private record ProjectedRow(Long scheduleId, int noAngsuran, RowState state) {}
 

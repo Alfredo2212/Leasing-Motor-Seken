@@ -13,6 +13,7 @@ import com.motokredit.agunan.repo.AgunanFotoRepository;
 import com.motokredit.agunan.repo.AgunanRepository;
 import com.motokredit.agunan.web.dto.AgunanGandaCheckResponse;
 import com.motokredit.agunan.web.dto.AgunanGandaMatchResponse;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.LoanContractRepository;
@@ -34,6 +35,7 @@ class AgunanGandaCheckTest {
   @Mock private AgunanFotoRepository fotoRepository;
   @Mock private AgunanFileStorageService fileStorageService;
   @Mock private LoanContractRepository loanContractRepository;
+  @Mock private UserAccountRepository userAccountRepository;
   @Mock private DebiturRepository debiturRepository;
   @Mock private OtorisasiPengkinianService pengkinianService;
   @Mock private PeringatanKreditSettingsRepository peringatanKreditRepo;
@@ -50,7 +52,8 @@ class AgunanGandaCheckTest {
             loanContractRepository,
             debiturRepository,
             pengkinianService,
-            peringatanKreditRepo);
+            peringatanKreditRepo,
+            userAccountRepository);
   }
 
   @Test

@@ -60,12 +60,15 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
 export type JurnalExportMeta = {
   from: string
   to: string
+  /** Kode cabang filter: 001 | 000 (PHASE 15.4). */
+  cabang: string
 }
 
 function filename(meta: JurnalExportMeta, ext: 'xlsx' | 'pdf'): string {
   const from = safeFilenamePart(meta.from, 'from')
   const to = safeFilenamePart(meta.to, 'to')
-  return `laporan-jurnal-${from}_${to}.${ext}`
+  const cabang = safeFilenamePart(meta.cabang, '001')
+  return `laporan-jurnal-${from}_${to}-${cabang}.${ext}`
 }
 
 const AMOUNT_KEYS = new Set(['debet', 'kredit'])
@@ -98,6 +101,8 @@ function cellValue(
       return r.keteranganSistem?.trim() || '—'
     case 'keteranganUser':
       return r.keteranganUser?.trim() || '—'
+    case 'cabang':
+      return r.kodeCabang?.trim() || '—'
     default:
       return '—'
   }
@@ -130,6 +135,7 @@ export async function exportLaporanJurnalExcel(
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Jurnal'],
+    [`Cabang: ${meta.cabang}`],
     [`Periode: ${formatDate(meta.from)} – ${formatDate(meta.to)}`],
     [`Jumlah baris: ${rows.length}`],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
@@ -161,6 +167,7 @@ export async function exportLaporanJurnalPdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const metaLines = [
+    `Cabang: ${meta.cabang}`,
     `Periode ${formatDate(meta.from)} – ${formatDate(meta.to)} · ${rows.length} baris`,
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]

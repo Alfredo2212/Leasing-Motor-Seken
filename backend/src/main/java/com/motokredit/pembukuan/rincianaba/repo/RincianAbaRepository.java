@@ -51,4 +51,19 @@ public interface RincianAbaRepository extends JpaRepository<RincianAba, Long> {
       @Param("jenis") String jenis,
       @Param("status") String status,
       @Param("systemDate") LocalDate systemDate);
+
+  @Query("""
+      SELECT COUNT(r) FROM RincianAba r
+      WHERE r.jenis = :jenis
+        AND r.status = :status
+        AND r.tanggalJatuhTempo IS NOT NULL
+        AND r.jangkaWaktuBulan >= 1
+        AND r.tanggalJatuhTempo <= :systemDate
+        AND r.kodeCabang IN :scope
+      """)
+  long countDepositoPerpanjanganDueInScope(
+      @Param("jenis") String jenis,
+      @Param("status") String status,
+      @Param("systemDate") LocalDate systemDate,
+      @Param("scope") Collection<String> scope);
 }

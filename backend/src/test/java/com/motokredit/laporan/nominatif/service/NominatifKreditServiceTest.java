@@ -478,7 +478,9 @@ class NominatifKreditServiceTest {
             null,
             null,
             false,
-            POSISI);
+            POSISI,
+            "001",
+            List.of("001"));
 
     assertTrue(response.items().isEmpty());
     assertEquals(POSISI, response.posisi());
@@ -503,7 +505,7 @@ class NominatifKreditServiceTest {
   }
 
   private NominatifListResponse list(LocalDate posisi) {
-    return service.list(null, null, null, null, null, null, null, false, posisi);
+    return service.list(null, null, null, null, null, null, null, false, posisi, "001", List.of("001"));
   }
 
   private static void assertApi(HttpStatus status, String message, Executable call) {
@@ -572,7 +574,8 @@ class NominatifKreditServiceTest {
             (short) 4,
             (short) 5,
             titipan,
-            statusLive));
+            statusLive,
+            "001"));
   }
 
   private void installment(

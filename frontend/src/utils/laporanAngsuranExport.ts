@@ -79,6 +79,22 @@ export type LaporanAngsuranExportMeta = {
   tanggalSistem: string
   asOf: string
   mode: JtoAsOfMode
+  /** Kode cabang filter: 001 | 000. */
+  cabang: string
+  tab: 'jto' | 'kolek'
+}
+
+function angsuranFilterLines(meta: LaporanAngsuranExportMeta): string[] {
+  return [`Cabang: ${meta.cabang}`]
+}
+
+function withCabangColumn(
+  cols: ResolvedReportColumn[],
+  meta: LaporanAngsuranExportMeta,
+): ResolvedReportColumn[] {
+  if (meta.cabang !== '000') return cols
+  if (cols.some((c) => c.key === 'cabang')) return cols
+  return [{ key: 'cabang', label: 'Cabang' }, ...cols]
 }
 
 /* ─── JTO (prefs-aware; reportKey ANGSURAN) ─── */
@@ -103,6 +119,8 @@ function jtoCellValue(
 ): string | number {
   const empty = mode === 'excel' ? '' : '—'
   switch (key) {
+    case 'cabang':
+      return r.kodeCabang?.trim() || empty
     case 'no':
       return mode === 'excel' ? index + 1 : String(index + 1)
     case 'nomorRekeningKredit':
@@ -154,7 +172,9 @@ function jtoPdfColumnStyles(cols: ResolvedReportColumn[]): Record<number, object
 }
 
 function jtoFilename(meta: LaporanAngsuranExportMeta, ext: 'xlsx' | 'pdf'): string {
-  return `laporan-angsuran-jto-${safeFilenamePart(meta.asOf, 'export')}.${ext}`
+  const tgl = safeFilenamePart(meta.asOf, 'export')
+  const cab = safeFilenamePart(meta.cabang, '001')
+  return `laporan-angsuran-${meta.tab}-${tgl}-${cab}.${ext}`
 }
 
 export async function exportLaporanAngsuranJtoExcel(
@@ -163,12 +183,13 @@ export async function exportLaporanAngsuranJtoExcel(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveJtoExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveJtoExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Angsuran — JTO'],
+    ...angsuranFilterLines(meta).map((line) => [line]),
     [modeLabel(meta.mode, meta.asOf, meta.tanggalSistem)],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah baris: ${list.length}`],
@@ -187,7 +208,7 @@ export async function exportLaporanAngsuranJtoPdf(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveJtoExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveJtoExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -200,6 +221,10 @@ export async function exportLaporanAngsuranJtoPdf(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
+  for (const line of angsuranFilterLines(meta)) {
+    doc.text(line, 40, y)
+    y += 12
+  }
   doc.text(modeLabel(meta.mode, meta.asOf, meta.tanggalSistem), 40, y)
   y += 14
   doc.text(
@@ -235,9 +260,10 @@ export async function exportLaporanAngsuranJtoPdf(
 
 /* ─── Kolek + NPL ─── */
 
-const KOLEK_HEADERS = [
-  'No.',
-  'No. Rekening',
+function kolekHeaders(meta: LaporanAngsuranExportMeta): string[] {
+  const headers = [
+    'No.',
+    'No. Rekening',
   'No. Kontrak',
   'Nama Debitur',
   'KOL',
@@ -247,11 +273,18 @@ const KOLEK_HEADERS = [
   'Tgk Bunga',
   'Denda',
   'Total Tgk',
-  'Saldo Berjalan',
-] as const
+    'Saldo Berjalan',
+  ]
+  if (meta.cabang === '000') return ['Cabang', ...headers]
+  return headers
+}
 
-function kolekBodyRow(r: KolekListItem, index: number): (string | number)[] {
-  return [
+function kolekBodyRow(
+  r: KolekListItem,
+  index: number,
+  meta: LaporanAngsuranExportMeta,
+): (string | number)[] {
+  const row = [
     index + 1,
     r.nomorRekeningKredit ?? '',
     r.nomorKontrak ?? '',
@@ -265,10 +298,16 @@ function kolekBodyRow(r: KolekListItem, index: number): (string | number)[] {
     formatRpPlain(r.sisaPokok + r.sisaBunga + r.denda),
     formatRpPlain(r.saldoBerjalan),
   ]
+  if (meta.cabang === '000') return [r.kodeCabang?.trim() || '', ...row]
+  return row
 }
 
-function kolekPdfRow(r: KolekListItem, index: number): string[] {
-  return [
+function kolekPdfRow(
+  r: KolekListItem,
+  index: number,
+  meta: LaporanAngsuranExportMeta,
+): string[] {
+  const row = [
     String(index + 1),
     r.nomorRekeningKredit ?? '—',
     r.nomorKontrak ?? '—',
@@ -282,6 +321,8 @@ function kolekPdfRow(r: KolekListItem, index: number): string[] {
     formatRp(r.sisaPokok + r.sisaBunga + r.denda),
     formatRp(r.saldoBerjalan),
   ]
+  if (meta.cabang === '000') return [r.kodeCabang?.trim() || '—', ...row]
+  return row
 }
 
 function nplSummaryRows(npl: KolekNplSummary | null | undefined): (string | number)[][] {
@@ -320,7 +361,7 @@ function nplPdfBody(npl: KolekNplSummary | null | undefined): string[][] {
 }
 
 function kolekFilename(meta: LaporanAngsuranExportMeta, ext: 'xlsx' | 'pdf'): string {
-  return `laporan-angsuran-kolek-${safeFilenamePart(meta.asOf, 'export')}.${ext}`
+  return jtoFilename(meta, ext)
 }
 
 export async function exportLaporanAngsuranKolekExcel(
@@ -334,12 +375,13 @@ export async function exportLaporanAngsuranKolekExcel(
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Angsuran — Kolek'],
+    ...angsuranFilterLines(meta).map((line) => [line]),
     [modeLabel(meta.mode, meta.asOf, meta.tanggalSistem)],
     [`Diekspor: ${new Date().toLocaleString('id-ID')}`],
     [`Jumlah kontrak (filter): ${list.length}`],
     [],
-    [...KOLEK_HEADERS],
-    ...list.map((r, i) => kolekBodyRow(r, i)),
+    kolekHeaders(meta),
+    ...list.map((r, i) => kolekBodyRow(r, i, meta)),
     [],
     ...nplSummaryRows(npl),
   ])
@@ -366,6 +408,10 @@ export async function exportLaporanAngsuranKolekPdf(
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(100)
+  for (const line of angsuranFilterLines(meta)) {
+    doc.text(line, 40, y)
+    y += 12
+  }
   doc.text(modeLabel(meta.mode, meta.asOf, meta.tanggalSistem), 40, y)
   y += 14
   doc.text(
@@ -376,10 +422,11 @@ export async function exportLaporanAngsuranKolekPdf(
   y += 12
   doc.setTextColor(0)
 
+  const headers = kolekHeaders(meta)
   autoTable(doc, {
     startY: y + 6,
-    head: [[...KOLEK_HEADERS]],
-    body: list.map((r, i) => kolekPdfRow(r, i)),
+    head: [headers],
+    body: list.map((r, i) => kolekPdfRow(r, i, meta)),
     styles: { fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
     headStyles: { fillColor: [25, 103, 210], textColor: 255 },
     alternateRowStyles: { fillColor: [245, 247, 250] },

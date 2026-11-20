@@ -15,6 +15,7 @@ import {
 } from './companyLetterhead'
 
 export type LabaRugiExportFilters = {
+  cabang: string
   periode: string
   pembanding: string | null
   periodeLabel: string
@@ -46,10 +47,16 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function layer1Filename(tanggalSistem: string, periode: string, ext: 'xlsx' | 'pdf'): string {
+function consoleFilename(
+  tanggalSistem: string,
+  periode: string,
+  cabang: string,
+  ext: 'xlsx' | 'pdf',
+): string {
   const tgl = safeFilenamePart(tanggalSistem, 'export')
   const per = safeFilenamePart(periode, 'periode')
-  return `laporan-laba-rugi-${per}-${tgl}.${ext}`
+  const cab = safeFilenamePart(cabang, 'cabang')
+  return `laporan-laba-rugi-${per}-${cab}-${tgl}.${ext}`
 }
 
 function pctOf(selisih: number, pembanding: number): number | null {
@@ -173,6 +180,7 @@ export async function exportLaporanLabaRugiLayer1Excel(
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     ['Laporan Laba Rugi'],
+    [`Cabang: ${filters.cabang}`],
     [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
     ...(filters.pembandingLabel
@@ -185,7 +193,10 @@ export async function exportLaporanLabaRugiLayer1Excel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Laba Rugi')
-  XLSX.writeFile(book, filename ?? layer1Filename(data.tanggalSistem, filters.periode, 'xlsx'))
+  XLSX.writeFile(
+    book,
+    filename ?? consoleFilename(data.tanggalSistem, filters.periode, filters.cabang, 'xlsx'),
+  )
 }
 
 export async function exportLaporanLabaRugiLayer1Pdf(
@@ -218,6 +229,7 @@ export async function exportLaporanLabaRugiLayer1Pdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
+    `Cabang: ${filters.cabang}`,
     `Tanggal sistem ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
@@ -261,7 +273,9 @@ export async function exportLaporanLabaRugiLayer1Pdf(
     },
   })
 
-  doc.save(filename ?? layer1Filename(data.tanggalSistem, filters.periode, 'pdf'))
+  doc.save(
+    filename ?? consoleFilename(data.tanggalSistem, filters.periode, filters.cabang, 'pdf'),
+  )
 }
 
 /* ─── Layer 2 (detail seksi) ─── */
@@ -319,12 +333,14 @@ function buildLayer2FlatRows(data: LaporanLabaRugiLayer2): Layer2FlatRow[] {
 function layer2Filename(
   data: LaporanLabaRugiLayer2,
   periode: string,
+  cabang: string,
   ext: 'xlsx' | 'pdf',
 ): string {
   const tgl = safeFilenamePart(data.tanggalSistem, 'export')
   const per = safeFilenamePart(periode, 'periode')
   const sec = safeFilenamePart(data.section, 'seksi')
-  return `laporan-laba-rugi-${sec}-${per}-${tgl}.${ext}`
+  const cab = safeFilenamePart(cabang, 'cabang')
+  return `laporan-laba-rugi-${sec}-${per}-${cab}-${tgl}.${ext}`
 }
 
 function layer2Headers(filters: LabaRugiExportFilters): string[] {
@@ -355,6 +371,7 @@ export async function exportLaporanLabaRugiLayer2Excel(
   const sheet = XLSX.utils.aoa_to_sheet([
     ...excelLetterheadPreamble(letterhead),
     [`Laporan Laba Rugi — ${sectionTitle}`],
+    [`Cabang: ${filters.cabang}`],
     [`Root: ${data.rootKode} ${data.rootNama}`],
     [`Tanggal sistem: ${formatDate(data.tanggalSistem)}`],
     [`Periode: ${filters.periodeLabel}`],
@@ -368,7 +385,7 @@ export async function exportLaporanLabaRugiLayer2Excel(
   XLSX.utils.book_append_sheet(book, sheet, sectionTitle.slice(0, 31))
   XLSX.writeFile(
     book,
-    filename ?? layer2Filename(data, filters.periode, 'xlsx'),
+    filename ?? layer2Filename(data, filters.periode, filters.cabang, 'xlsx'),
   )
 }
 
@@ -402,6 +419,7 @@ export async function exportLaporanLabaRugiLayer2Pdf(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const metaLines = [
+    `Cabang: ${filters.cabang}`,
     `Root ${data.rootKode} ${data.rootNama} · Tanggal sistem ${formatDate(data.tanggalSistem)} · Periode ${filters.periodeLabel}` +
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
@@ -443,7 +461,7 @@ export async function exportLaporanLabaRugiLayer2Pdf(
     },
   })
 
-  doc.save(filename ?? layer2Filename(data, filters.periode, 'pdf'))
+  doc.save(filename ?? layer2Filename(data, filters.periode, filters.cabang, 'pdf'))
 }
 
 /* ─── Console (Layer1 totals + Layer2 full trees) ─── */
@@ -586,6 +604,7 @@ function consoleMetaLines(
   filters: LabaRugiExportFilters,
 ): string[] {
   return [
+    `Cabang: ${filters.cabang}`,
     `Tanggal sistem: ${formatDate(layer1.tanggalSistem)}`,
     `Periode: ${filters.periodeLabel}`,
     ...(filters.pembandingLabel ? [`Pembanding: ${filters.pembandingLabel}`] : []),
@@ -649,7 +668,11 @@ function exportConsoleExcelSideBySide(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Laba Rugi')
-  XLSX.writeFile(book, filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'xlsx'))
+  XLSX.writeFile(
+    book,
+    filename ??
+      consoleFilename(layer1.tanggalSistem, filters.periode, filters.cabang, 'xlsx'),
+  )
 }
 
 function exportConsoleExcelVertical(
@@ -673,7 +696,11 @@ function exportConsoleExcelVertical(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Laba Rugi')
-  XLSX.writeFile(book, filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'xlsx'))
+  XLSX.writeFile(
+    book,
+    filename ??
+      consoleFilename(layer1.tanggalSistem, filters.periode, filters.cabang, 'xlsx'),
+  )
 }
 
 export async function exportLaporanLabaRugiConsoleExcel(
@@ -729,6 +756,7 @@ function exportConsolePdfSideBySide(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
+    `Cabang: ${filters.cabang}`,
     `Tanggal sistem ${formatDate(layer1.tanggalSistem)} · Periode ${filters.periodeLabel}`,
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
   ]
@@ -800,7 +828,10 @@ function exportConsolePdfSideBySide(
     },
   })
 
-  doc.save(filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'pdf'))
+  doc.save(
+    filename ??
+      consoleFilename(layer1.tanggalSistem, filters.periode, filters.cabang, 'pdf'),
+  )
 }
 
 function exportConsolePdfVertical(
@@ -827,6 +858,7 @@ function exportConsolePdfVertical(
   doc.setFontSize(9)
   doc.setTextColor(100)
   const meta = [
+    `Cabang: ${filters.cabang}`,
     `Tanggal sistem ${formatDate(layer1.tanggalSistem)} · Periode ${filters.periodeLabel}` +
       (filters.pembandingLabel ? ` · Pembanding ${filters.pembandingLabel}` : ''),
     `Diekspor: ${new Date().toLocaleString('id-ID')}`,
@@ -859,7 +891,10 @@ function exportConsolePdfVertical(
     },
   })
 
-  doc.save(filename ?? layer1Filename(layer1.tanggalSistem, filters.periode, 'pdf'))
+  doc.save(
+    filename ??
+      consoleFilename(layer1.tanggalSistem, filters.periode, filters.cabang, 'pdf'),
+  )
 }
 
 export async function exportLaporanLabaRugiConsolePdf(

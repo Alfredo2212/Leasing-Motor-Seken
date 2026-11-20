@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Alert,
   App,
@@ -89,7 +89,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function LaporanAgunanDetailPage() {
   const { message } = App.useApp()
   const { agunanId: rawId } = useParams()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const cabangQuery = searchParams.get('cabang')?.trim() || null
+  const consoleHref = cabangQuery
+    ? `/pelaporan/agunan?cabang=${encodeURIComponent(cabangQuery)}`
+    : '/pelaporan/agunan'
   const agunanId = Number(rawId)
   const idValid = Number.isFinite(agunanId) && agunanId > 0
 
@@ -254,7 +259,7 @@ export function LaporanAgunanDetailPage() {
           message="ID agunan tidak valid"
           description="Parameter ID pada URL kosong atau bukan angka yang valid. Buka ulang dari console laporan agunan."
           action={
-            <Button size="small" onClick={() => navigate('/pelaporan/agunan')}>
+            <Button size="small" onClick={() => navigate(consoleHref)}>
               Kembali
             </Button>
           }
@@ -273,7 +278,7 @@ export function LaporanAgunanDetailPage() {
               <Button size="small" onClick={() => void load()}>
                 Coba lagi
               </Button>
-              <Button size="small" onClick={() => navigate('/pelaporan/agunan')}>
+              <Button size="small" onClick={() => navigate(consoleHref)}>
                 Kembali
               </Button>
             </Space>
@@ -395,9 +400,9 @@ export function LaporanAgunanDetailPage() {
             </div>
 
             <div className={styles.footerBar}>
-              <Button onClick={() => navigate('/pelaporan/agunan')}>Kembali</Button>
+              <Button onClick={() => navigate(consoleHref)}>Kembali</Button>
               <Text type="secondary">
-                Atau buka <Link to="/pelaporan/agunan">console laporan agunan</Link>
+                Atau buka <Link to={consoleHref}>console laporan agunan</Link>
               </Text>
             </div>
           </>

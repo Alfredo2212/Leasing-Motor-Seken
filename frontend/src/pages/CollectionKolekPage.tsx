@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -25,6 +25,9 @@ import {
   type KolekListItem,
   type KolekNplSummary,
 } from '../api/collection'
+import { CabangFilterSelect } from '../components/CabangFilterSelect'
+import { useCabangFilter } from '../hooks/useCabangFilter'
+import type { CollectionEmbeddedCabangProps } from './CollectionJtoPage'
 import {
   exportLaporanAngsuranKolekExcel,
   exportLaporanAngsuranKolekPdf,
@@ -102,8 +105,18 @@ function modeAlert(
   }
 }
 
-export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }) {
+export function CollectionKolekPage({
+  embedded = false,
+  cabang: cabangProp,
+  showKolomCabang: showColProp,
+  scopeEmpty: scopeEmptyProp,
+}: CollectionEmbeddedCabangProps) {
   const { message } = App.useApp()
+  const ownCabang = useCabangFilter({ syncUrl: !embedded })
+  const cabang = embedded ? cabangProp : ownCabang.cabang
+  const showKolomCabang = embedded ? !!showColProp : ownCabang.showKolomCabang
+  const scopeEmpty = embedded ? !!scopeEmptyProp : ownCabang.empty
+  const initialLoadDone = useRef(false)
   const [rows, setRows] = useState<KolekListItem[]>([])
   const [npl, setNpl] = useState<KolekNplSummary | null>(null)
   const [tanggalSistem, setTanggalSistem] = useState<string | null>(null)
@@ -113,21 +126,30 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
   const [loading, setLoading] = useState(false)
   const [form] = Form.useForm<FilterValues>()
 
-  const load = async (values?: FilterValues) => {
-    setLoading(true)
-    setBlockMessage(null)
-    try {
-      const v = values ?? form.getFieldsValue()
-      const asOfDay = v.asOf
-      const data = await listKolek({
-        asOf: asOfDay?.isValid() ? asOfDay.format('YYYY-MM-DD') : undefined,
-        kol: v.kol != null && !Number.isNaN(v.kol) ? v.kol : undefined,
-        kolCif: v.kolCif != null && !Number.isNaN(v.kolCif) ? v.kolCif : undefined,
-        minHariTunggak:
-          v.minHariTunggak != null && !Number.isNaN(v.minHariTunggak)
-            ? v.minHariTunggak
-            : undefined,
-      })
+  const load = useCallback(
+    async (values?: FilterValues, activeCabang?: string | null) => {
+      if (scopeEmpty) {
+        setRows([])
+        setNpl(null)
+        return
+      }
+      const branch = activeCabang ?? cabang
+      if (!branch) return
+      setLoading(true)
+      setBlockMessage(null)
+      try {
+        const v = values ?? form.getFieldsValue()
+        const asOfDay = v.asOf
+        const data = await listKolek({
+          asOf: asOfDay?.isValid() ? asOfDay.format('YYYY-MM-DD') : undefined,
+          kol: v.kol != null && !Number.isNaN(v.kol) ? v.kol : undefined,
+          kolCif: v.kolCif != null && !Number.isNaN(v.kolCif) ? v.kolCif : undefined,
+          minHariTunggak:
+            v.minHariTunggak != null && !Number.isNaN(v.minHariTunggak)
+              ? v.minHariTunggak
+              : undefined,
+          cabang: branch,
+        })
       setTanggalSistem(data.tanggalSistem)
       setAsOfLoaded(data.asOf)
       setMode(data.mode)
@@ -144,15 +166,51 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
       setAsOfLoaded(null)
       setBlockMessage(msg)
       message.error(msg)
-    } finally {
-      setLoading(false)
-    }
-  }
+      } finally {
+        setLoading(false)
+      }
+    },
+    [cabang, form, message, scopeEmpty],
+  )
 
   useEffect(() => {
-    void load()
+    if (embedded) {
+      if (scopeEmpty || !cabang) {
+        setRows([])
+        setNpl(null)
+        return
+      }
+      if (!initialLoadDone.current) {
+        initialLoadDone.current = true
+        void load(undefined, cabang)
+      }
+      return
+    }
+    if (ownCabang.loading) return
+    if (!initialLoadDone.current) {
+      initialLoadDone.current = true
+      if (!ownCabang.empty && ownCabang.cabang) {
+        void load(undefined, ownCabang.cabang)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [embedded, ownCabang.loading, scopeEmpty, cabang])
+
+  useEffect(() => {
+    if (!initialLoadDone.current) return
+    if (embedded) {
+      if (scopeEmpty || !cabang) {
+        setRows([])
+        setNpl(null)
+        return
+      }
+      void load(undefined, cabang)
+      return
+    }
+    if (ownCabang.loading || ownCabang.empty || !ownCabang.cabang) return
+    void load(undefined, ownCabang.cabang)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedded, cabang, scopeEmpty, ownCabang.cabang, ownCabang.empty, ownCabang.loading])
 
   const alert = modeAlert(mode, tanggalSistem, asOfLoaded, rows.length, loading, blockMessage)
   const tableBlocked = !!blockMessage
@@ -167,7 +225,17 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
           return
         }
         try {
-          await exportLaporanAngsuranKolekExcel(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
+          await exportLaporanAngsuranKolekExcel(
+            rows,
+            {
+              tanggalSistem,
+              asOf: asOfLoaded,
+              mode,
+              cabang: cabang ?? '001',
+              tab: 'kolek',
+            },
+            npl,
+          )
           message.success('Excel Kolek berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor Excel')
@@ -183,7 +251,17 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
           return
         }
         try {
-          await exportLaporanAngsuranKolekPdf(rows, { tanggalSistem, asOf: asOfLoaded, mode }, npl)
+          await exportLaporanAngsuranKolekPdf(
+            rows,
+            {
+              tanggalSistem,
+              asOf: asOfLoaded,
+              mode,
+              cabang: cabang ?? '001',
+              tab: 'kolek',
+            },
+            npl,
+          )
           message.success('PDF Kolek berhasil diunduh')
         } catch (err) {
           message.error(err instanceof Error ? err.message : 'Gagal ekspor PDF')
@@ -192,7 +270,8 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
     },
   ]
 
-  const columns: ColumnsType<KolekListItem> = [
+  const columns: ColumnsType<KolekListItem> = useMemo(() => {
+    const base: ColumnsType<KolekListItem> = [
     {
       title: 'No. Rekening',
       dataIndex: 'nomorRekeningKredit',
@@ -277,6 +356,21 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
       render: (v: number) => formatRp(v),
     },
   ]
+    if (showKolomCabang) {
+      return [
+        {
+          title: 'Cabang',
+          dataIndex: 'kodeCabang',
+          width: 72,
+          render: (v: string | null | undefined) => v?.trim() || '-',
+        },
+        ...base,
+      ]
+    }
+    return base
+  }, [showKolomCabang])
+
+  const scrollX = showKolomCabang ? 1392 : 1320
 
   return (
     <div>
@@ -300,12 +394,27 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
 
       <Alert type={alert.type} showIcon style={{ marginBottom: 16 }} message={alert.message} />
 
+      {!embedded && scopeEmpty ? (
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={ownCabang.emptyMessage} />
+      ) : null}
+
       <Form
         form={form}
         layout="inline"
         style={{ marginBottom: 16, rowGap: 8 }}
-        onFinish={(v) => void load(v)}
+        onFinish={(v) => void load(v, cabang)}
+        hidden={scopeEmpty}
       >
+        {!embedded ? (
+          <Form.Item label="Cabang">
+            <CabangFilterSelect
+              value={ownCabang.cabang}
+              options={ownCabang.options}
+              loading={ownCabang.loading}
+              onChange={(kode) => ownCabang.setCabang(kode)}
+            />
+          </Form.Item>
+        ) : null}
         <Form.Item name="asOf" label="Tanggal laporan">
           <DatePicker format="DD/MM/YYYY" allowClear={false} />
         </Form.Item>
@@ -335,13 +444,14 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
             </Button>
             <Button
               onClick={() => {
+                if (!embedded) ownCabang.resetCabang()
                 const resetAsOf = tanggalSistem ? dayjs(tanggalSistem) : undefined
                 form.resetFields()
                 if (resetAsOf) {
                   form.setFieldsValue({ asOf: resetAsOf })
-                  void load({ asOf: resetAsOf })
+                  void load({ asOf: resetAsOf }, cabang)
                 } else {
-                  void load({})
+                  void load({}, cabang)
                 }
               }}
               disabled={loading}
@@ -362,7 +472,7 @@ export function CollectionKolekPage({ embedded = false }: { embedded?: boolean }
           columns={columns}
           dataSource={rows}
           size="small"
-          scroll={{ x: 1320 }}
+          scroll={{ x: scrollX }}
           pagination={{ pageSize: 20, showSizeChanger: true }}
         />
       ) : null}

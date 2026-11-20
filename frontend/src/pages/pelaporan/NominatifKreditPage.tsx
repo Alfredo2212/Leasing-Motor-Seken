@@ -24,7 +24,9 @@ import {
   listNominatifKredit,
   type NominatifListItem,
 } from '../../api/nominatifKredit'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
 import { useBusinessDay } from '../../businessDay/BusinessDayContext'
+import { useCabangFilter } from '../../hooks/useCabangFilter'
 import { useLaporanColumnPrefs } from '../../hooks/useLaporanColumnPrefs'
 import type { ResolvedReportColumn } from '../../reportColumns'
 import {
@@ -39,6 +41,7 @@ const { Title } = Typography
 const { RangePicker } = DatePicker
 
 const COLUMN_WIDTHS: Record<string, number> = {
+  cabang: 72,
   no: 52,
   nomorRekeningKredit: 132,
   nomorKontrak: 120,
@@ -106,6 +109,14 @@ function buildNominatifColumnMap(
   goDetail: (loanContractId: number) => void,
 ): Record<string, ColumnsType<NominatifListItem>[number]> {
   return {
+    cabang: {
+      title: 'Cabang',
+      key: 'cabang',
+      dataIndex: 'kodeCabang',
+      width: 72,
+      fixed: 'left',
+      render: (v: string | null | undefined) => v?.trim() || '—',
+    },
     no: {
       title: 'No.',
       key: 'no',
@@ -288,15 +299,20 @@ function buildNominatifColumnMap(
 function columnsFromPrefs(
   defs: ResolvedReportColumn[],
   goDetail: (loanContractId: number) => void,
+  showKolomCabang: boolean,
 ): ColumnsType<NominatifListItem> {
   const map = buildNominatifColumnMap(goDetail)
-  return defs
+  const fromPrefs = defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<NominatifListItem>
+  if (showKolomCabang && map.cabang) {
+    return [map.cabang, ...fromPrefs]
+  }
+  return fromPrefs
 }
 
 type BukuPosisi = {
@@ -309,10 +325,12 @@ export function NominatifKreditPage() {
   const { message } = App.useApp()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const cabangFilter = useCabangFilter()
   const { tanggalSistem: tanggalSistemContext } = useBusinessDay()
   const posisiFromUrlRaw = searchParams.get('posisi')
   const posisiFromUrl = isNominatifPosisi(posisiFromUrlRaw) ? posisiFromUrlRaw : null
   const requestSeq = useRef(0)
+  const initialLoadDone = useRef(false)
   const {
     tableColumns: prefCols,
     reload: reloadPrefs,
@@ -325,7 +343,18 @@ export function NominatifKreditPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [produk, setProduk] = useState<Produk[]>([])
 
-  const load = async (values?: FilterValues, posisiIso?: string | null) => {
+  const load = async (
+    values?: FilterValues,
+    posisiIso?: string | null,
+    cabang?: string | null,
+  ) => {
+    if (cabangFilter.empty) {
+      setRows([])
+      setBook(null)
+      return
+    }
+    const activeCabang = cabang ?? cabangFilter.cabang
+    if (!activeCabang) return
     const seq = ++requestSeq.current
     setLoading(true)
     setLoadError(null)
@@ -346,6 +375,7 @@ export function NominatifKreditPage() {
         tglMulaiTo: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
         outstandingOnly: !!v.outstandingOnly,
         posisi: requested ?? undefined,
+        cabang: activeCabang,
       })
       if (seq !== requestSeq.current) return
       setBook({
@@ -375,9 +405,28 @@ export function NominatifKreditPage() {
   }, [])
 
   useEffect(() => {
-    void load(undefined, posisiFromUrl)
+    if (cabangFilter.loading) return
+    if (!initialLoadDone.current) {
+      initialLoadDone.current = true
+      if (!cabangFilter.empty && cabangFilter.cabang) {
+        void load(undefined, posisiFromUrl, cabangFilter.cabang)
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [posisiFromUrl])
+  }, [cabangFilter.loading])
+
+  useEffect(() => {
+    if (!initialLoadDone.current || cabangFilter.loading) return
+    if (cabangFilter.empty) {
+      setRows([])
+      setBook(null)
+      return
+    }
+    if (cabangFilter.cabang) {
+      void load(undefined, posisiFromUrl, cabangFilter.cabang)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.cabang, cabangFilter.empty, cabangFilter.loading, posisiFromUrl])
 
   const posisiTampil = posisiFromUrl ?? book?.posisi ?? tanggalSistemContext ?? null
   const tutupTampil =
@@ -391,10 +440,13 @@ export function NominatifKreditPage() {
 
   const goDetail = useCallback(
     (loanContractId: number) => {
-      const qs = posisiLink ? `?posisi=${posisiLink}` : ''
-      navigate(`/pelaporan/nominatif-kredit/${loanContractId}${qs}`)
+      const qs = new URLSearchParams()
+      if (posisiLink) qs.set('posisi', posisiLink)
+      if (cabangFilter.cabang) qs.set('cabang', cabangFilter.cabang)
+      const suffix = qs.toString() ? `?${qs}` : ''
+      navigate(`/pelaporan/nominatif-kredit/${loanContractId}${suffix}`)
     },
-    [navigate, posisiLink],
+    [navigate, posisiLink, cabangFilter.cabang],
   )
 
   const onPosisiChange = (value: Dayjs | null) => {
@@ -424,7 +476,10 @@ export function NominatifKreditPage() {
           const latest = await reloadPrefs()
           await exportNominatifConsoleExcel(
             rows,
-            book?.posisi ?? posisiTampil ?? '',
+            {
+              posisi: book?.posisi ?? posisiTampil ?? '',
+              cabang: cabangFilter.cabang ?? '001',
+            },
             resolveExport(latest),
           )
           message.success('Excel nominatif berhasil diunduh')
@@ -445,7 +500,10 @@ export function NominatifKreditPage() {
           const latest = await reloadPrefs()
           await exportNominatifConsolePdf(
             rows,
-            book?.posisi ?? posisiTampil ?? '',
+            {
+              posisi: book?.posisi ?? posisiTampil ?? '',
+              cabang: cabangFilter.cabang ?? '001',
+            },
             resolveExport(latest),
           )
           message.success('PDF nominatif berhasil diunduh')
@@ -457,18 +515,21 @@ export function NominatifKreditPage() {
   ]
 
   const columns: ColumnsType<NominatifListItem> = useMemo(
-    () => columnsFromPrefs(prefCols, goDetail),
-    [prefCols, goDetail],
+    () => columnsFromPrefs(prefCols, goDetail, cabangFilter.showKolomCabang),
+    [prefCols, goDetail, cabangFilter.showKolomCabang],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
+          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
       ),
-    [prefCols],
+    [prefCols, cabangFilter.showKolomCabang],
   )
+
+  const busy = loading || cabangFilter.loading
 
   return (
     <div className={styles.page}>
@@ -483,9 +544,20 @@ export function NominatifKreditPage() {
           </p>
         </div>
         <Dropdown menu={{ items: exportMenu }} placement="bottomRight">
-          <Button type="primary">Export</Button>
+          <Button type="primary" disabled={cabangFilter.empty}>
+            Export
+          </Button>
         </Dropdown>
       </div>
+
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          className={styles.errorAlert}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
 
       <Alert
         type="info"
@@ -516,6 +588,7 @@ export function NominatifKreditPage() {
         />
       ) : null}
 
+      {!cabangFilter.empty ? (
       <div className={styles.filterCard}>
         <Form
           form={form}
@@ -524,9 +597,17 @@ export function NominatifKreditPage() {
             status: ['ACTIVE'],
             outstandingOnly: false,
           }}
-          onFinish={(v) => void load(v)}
+          onFinish={(v) => void load(v, posisiFromUrl, cabangFilter.cabang)}
         >
           <div className={styles.filterGrid}>
+            <Form.Item label="Cabang" className={styles.filterItemNarrow}>
+              <CabangFilterSelect
+                value={cabangFilter.cabang}
+                options={cabangFilter.options}
+                loading={cabangFilter.loading}
+                onChange={(kode) => cabangFilter.setCabang(kode)}
+              />
+            </Form.Item>
             <Form.Item label="Posisi" className={styles.filterItem}>
               <DatePicker
                 value={posisiTampil ? dayjs(posisiTampil) : null}
@@ -601,13 +682,22 @@ export function NominatifKreditPage() {
                 </Button>
                 <Button
                   onClick={() => {
+                    cabangFilter.resetCabang()
                     form.resetFields()
+                    const def =
+                      cabangFilter.scope?.defaultCabang &&
+                      cabangFilter.options.some(
+                        (o) => o.value === cabangFilter.scope?.defaultCabang,
+                      )
+                        ? cabangFilter.scope.defaultCabang
+                        : cabangFilter.cabang
                     void load(
                       {
                         status: ['ACTIVE'],
                         outstandingOnly: false,
                       },
                       posisiFromUrl,
+                      def,
                     )
                   }}
                 >
@@ -618,11 +708,12 @@ export function NominatifKreditPage() {
           </div>
         </Form>
       </div>
+      ) : null}
 
       <div className={styles.tableCard}>
         <Table
           rowKey="loanContractId"
-          loading={loading}
+          loading={busy}
           columns={columns}
           dataSource={rows}
           scroll={{ x: scrollX }}
@@ -630,7 +721,9 @@ export function NominatifKreditPage() {
           locale={{
             emptyText: loadError
               ? 'Data tidak dapat ditampilkan'
-              : 'Tidak ada rekening sesuai filter',
+              : cabangFilter.empty
+                ? cabangFilter.emptyMessage
+                : 'Tidak ada rekening sesuai filter',
           }}
           pagination={{
             showSizeChanger: true,

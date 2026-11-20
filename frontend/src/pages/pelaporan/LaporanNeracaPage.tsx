@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Alert,
@@ -26,6 +26,8 @@ import {
   exportLaporanNeracaConsoleExcel,
   exportLaporanNeracaConsolePdf,
 } from '../../utils/laporanNeracaExport'
+import { CabangFilterSelect } from '../../components/CabangFilterSelect'
+import { useCabangFilter } from '../../hooks/useCabangFilter'
 import { useCoaWarna } from '../../hooks/useCoaWarna'
 import { formatRpParen as formatRpParenValue } from '../../utils/formatMoney'
 import shared from './NominatifKredit.module.css'
@@ -260,44 +262,68 @@ export function LaporanNeracaPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [form] = Form.useForm<FilterValues>()
+  const cabangFilter = useCabangFilter()
   const { colorFor, colorForRoot } = useCoaWarna()
   const [data, setData] = useState<LaporanNeracaLayer1 | null>(null)
   const [loading, setLoading] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [display, setDisplay] = useState<DisplayFilters | null>(null)
+  const initialLoadDone = useRef(false)
 
-  const syncUrl = (filters: DisplayFilters) => {
-    const next = new URLSearchParams()
-    next.set('periode', filters.periode)
-    if (filters.pembanding) next.set('pembanding', filters.pembanding)
-    setSearchParams(next, { replace: true })
+  const syncUrl = (filters: DisplayFilters, cabang: string | null) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('periode', filters.periode)
+        if (filters.pembanding) next.set('pembanding', filters.pembanding)
+        else next.delete('pembanding')
+        if (cabang) next.set('cabang', cabang)
+        return next
+      },
+      { replace: true },
+    )
   }
 
-  const applyDisplay = (periode: string, pembanding: string | null) => {
+  const applyDisplay = (
+    periode: string,
+    pembanding: string | null,
+    cabang: string | null,
+  ) => {
     const filters: DisplayFilters = { periode, pembanding }
     setDisplay(filters)
-    syncUrl(filters)
+    syncUrl(filters, cabang)
     form.setFieldsValue({
       periode: dayjs(periode),
       pembanding: pembanding ? dayjs(pembanding) : null,
     })
   }
 
-  const load = async (periode?: string | null, pembanding?: string | null) => {
+  const load = async (
+    periode?: string | null,
+    pembanding?: string | null,
+    cabang?: string | null,
+  ) => {
+    if (cabangFilter.empty) {
+      setData(null)
+      setDisplay(null)
+      return
+    }
+    if (!cabang) return
     setLoading(true)
     setLoadError(null)
     try {
       const res = await getLaporanNeracaLayer1({
         periode: periode ?? undefined,
         pembanding: pembanding ?? undefined,
+        cabang,
       })
       setData(res)
 
       const resolvedPeriode = res.periode
       const resolvedPembanding =
         res.pembanding && res.pembanding !== resolvedPeriode ? res.pembanding : null
-      applyDisplay(resolvedPeriode, resolvedPembanding)
+      applyDisplay(resolvedPeriode, resolvedPembanding, cabang)
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memuat laporan neraca'
       setLoadError(msg)
@@ -309,13 +335,21 @@ export function LaporanNeracaPage() {
   }
 
   useEffect(() => {
+    if (cabangFilter.loading || initialLoadDone.current) return
+    if (cabangFilter.empty) {
+      initialLoadDone.current = true
+      return
+    }
+    if (!cabangFilter.cabang) return
+    initialLoadDone.current = true
     const qPeriode = parseYmd(searchParams.get('periode'))
     const qPembanding = parseYmd(searchParams.get('pembanding'))
-    void load(qPeriode, qPembanding)
+    void load(qPeriode, qPembanding, cabangFilter.cabang)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty])
 
   const onTampilkan = (values: FilterValues) => {
+    if (cabangFilter.empty || !cabangFilter.cabang) return
     const periode = toYmd(values.periode ?? null)
     if (!periode) {
       message.warning('Periode wajib diisi')
@@ -335,12 +369,29 @@ export function LaporanNeracaPage() {
       return
     }
     const pembanding = pembandingRaw && pembandingRaw !== periode ? pembandingRaw : null
-    void load(periode, pembanding)
+    void load(periode, pembanding, cabangFilter.cabang)
+  }
+
+  const onReset = () => {
+    if (cabangFilter.empty) return
+    cabangFilter.resetCabang()
+    const cab =
+      cabangFilter.scope?.defaultCabang &&
+      cabangFilter.options.some((o) => o.value === cabangFilter.scope?.defaultCabang)
+        ? cabangFilter.scope.defaultCabang
+        : cabangFilter.options.find((o) => o.value !== '000')?.value ??
+          cabangFilter.options[0]?.value ??
+          null
+    if (!data?.tanggalSistem || !cab) return
+    cabangFilter.setCabang(cab)
+    form.setFieldsValue({ periode: dayjs(data.tanggalSistem), pembanding: null })
+    void load(data.tanggalSistem, null, cab)
   }
 
   const openSection = (section: NeracaSection) => {
     if (!display) return
     const qs = new URLSearchParams()
+    if (cabangFilter.cabang) qs.set('cabang', cabangFilter.cabang)
     qs.set('periode', display.periode)
     if (display.pembanding) qs.set('pembanding', display.pembanding)
     navigate(`/pelaporan/neraca/${section}?${qs.toString()}`)
@@ -358,6 +409,7 @@ export function LaporanNeracaPage() {
       const query = {
         periode: display.periode,
         pembanding: display.pembanding ?? undefined,
+        cabang: cabangFilter.cabang ?? undefined,
       }
       const [aset, kewajiban, modal] = await Promise.all([
         getLaporanNeracaLayer2('aset', query),
@@ -366,6 +418,7 @@ export function LaporanNeracaPage() {
       ])
 
       const filters = {
+        cabang: cabangFilter.cabang ?? '001',
         periode: display.periode,
         pembanding: display.pembanding,
         periodeLabel: periodLabel(display.periode),
@@ -452,7 +505,11 @@ export function LaporanNeracaPage() {
             Klik judul seksi untuk melihat rincian akun.
           </p>
         </div>
-        <Dropdown menu={{ items: exportMenu }} placement="bottomRight" disabled={!data || exporting}>
+        <Dropdown
+          menu={{ items: exportMenu }}
+          placement="bottomRight"
+          disabled={!data || exporting || cabangFilter.empty}
+        >
           <Button type="primary" disabled={!data || exporting} loading={exporting}>
             Export
           </Button>
@@ -479,6 +536,15 @@ export function LaporanNeracaPage() {
         />
       ) : null}
 
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          className={shared.errorAlert}
+          message={cabangFilter.emptyMessage}
+        />
+      ) : null}
+
       {loadError ? (
         <Alert
           type="error"
@@ -490,7 +556,11 @@ export function LaporanNeracaPage() {
             <Button
               size="small"
               onClick={() =>
-                void load(display?.periode ?? parseYmd(searchParams.get('periode')), display?.pembanding)
+                void load(
+                  display?.periode ?? parseYmd(searchParams.get('periode')),
+                  display?.pembanding,
+                  cabangFilter.cabang,
+                )
               }
             >
               Coba lagi
@@ -499,9 +569,18 @@ export function LaporanNeracaPage() {
         />
       ) : null}
 
+      {!cabangFilter.empty ? (
       <div className={shared.filterCard}>
         <Form form={form} layout="vertical" onFinish={onTampilkan}>
           <div className={shared.filterGrid}>
+            <Form.Item label=" " className={shared.filterItem}>
+              <CabangFilterSelect
+                value={cabangFilter.cabang}
+                options={cabangFilter.options}
+                loading={cabangFilter.loading}
+                onChange={(kode) => cabangFilter.setCabang(kode)}
+              />
+            </Form.Item>
             <Form.Item
               name="periode"
               label="Periode"
@@ -528,12 +607,7 @@ export function LaporanNeracaPage() {
                 <Button type="primary" htmlType="submit" loading={loading}>
                   Tampilkan
                 </Button>
-                <Button
-                  onClick={() => {
-                    if (!data) return
-                    void load(data.tanggalSistem, null)
-                  }}
-                >
+                <Button onClick={onReset} disabled={!data}>
                   Reset
                 </Button>
               </Space>
@@ -541,8 +615,9 @@ export function LaporanNeracaPage() {
           </div>
         </Form>
       </div>
+      ) : null}
 
-      {display && data ? (
+      {display && data && !cabangFilter.empty ? (
         <div className={styles.columns}>
           <div>
             <SectionTable

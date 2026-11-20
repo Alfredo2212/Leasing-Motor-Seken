@@ -2,7 +2,10 @@ package com.motokredit.eod.service;
 
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalService;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.pembukuan.amor.AmorLineStatuses;
 import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
@@ -40,18 +43,24 @@ public class AmortisasiInventarisBddService {
   private final TransaksiBddAmorLineRepository bddAmorLineRepository;
   private final TransaksiBddRepository bddRepository;
   private final JurnalService jurnalService;
+  private final UserAccountRepository userAccountRepository;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
 
   public AmortisasiInventarisBddService(
       TransaksiInventarisAmorLineRepository inventarisAmorLineRepository,
       TransaksiInventarisRepository inventarisRepository,
       TransaksiBddAmorLineRepository bddAmorLineRepository,
       TransaksiBddRepository bddRepository,
-      JurnalService jurnalService) {
+      JurnalService jurnalService,
+      UserAccountRepository userAccountRepository,
+      CabangTrxJurnalService cabangTrxJurnalService) {
     this.inventarisAmorLineRepository = inventarisAmorLineRepository;
     this.inventarisRepository = inventarisRepository;
     this.bddAmorLineRepository = bddAmorLineRepository;
     this.bddRepository = bddRepository;
     this.jurnalService = jurnalService;
+    this.userAccountRepository = userAccountRepository;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
   }
 
   public record Result(
@@ -105,6 +114,7 @@ public class AmortisasiInventarisBddService {
           header.getNomorInventaris() != null && !header.getNomorInventaris().isBlank()
               ? header.getNomorInventaris()
               : "#" + header.getId();
+      String homeCabang = resolveHomeCabangByUserId(header.getUserTransaksiId());
       JournalEntry entry =
           jurnalService.postPair(
               businessDate,
@@ -113,13 +123,18 @@ public class AmortisasiInventarisBddService {
                   + ref
                   + " bulan#"
                   + line.getNoBulan(),
+              null,
               header.getCoaPair2DebetId(),
               header.getCoaPair2KreditId(),
               nom,
               JournalEventTypes.SRC_INVENTARIS_AMOR_LINE,
               line.getId(),
               null,
-              null);
+              null,
+              null,
+              null,
+              false,
+              homeCabang);
       if (entry == null || entry.getId() == null) {
         throw new ApiException(
             HttpStatus.CONFLICT,
@@ -154,18 +169,24 @@ public class AmortisasiInventarisBddService {
       if (nom.compareTo(BigDecimal.ZERO) <= 0) {
         continue;
       }
+      String homeCabang = resolveHomeCabangByUserId(header.getUserTransaksiId());
       JournalEntry entry =
           jurnalService.postPair(
               businessDate,
               JournalEventTypes.BDD_AMORT,
               "Amortisasi BDD #" + header.getId() + " bulan#" + line.getNoBulan(),
+              null,
               header.getCoaPair2DebetId(),
               header.getCoaPair2KreditId(),
               nom,
               JournalEventTypes.SRC_BDD_AMOR_LINE,
               line.getId(),
               null,
-              null);
+              null,
+              null,
+              null,
+              false,
+              homeCabang);
       if (entry == null || entry.getId() == null) {
         throw new ApiException(
             HttpStatus.CONFLICT,
@@ -212,5 +233,16 @@ public class AmortisasiInventarisBddService {
 
   private static BigDecimal nz(BigDecimal v) {
     return v == null ? BigDecimal.ZERO : v;
+  }
+
+  /** PHASE 15.15 — Pair 2 Inv/BDD EOD: tag home pengaju (selaras PHASE 13.12). */
+  private String resolveHomeCabangByUserId(Long userTransaksiId) {
+    UserAccount poster =
+        userTransaksiId == null
+            ? null
+            : userAccountRepository.findById(userTransaksiId).orElse(null);
+    String home = cabangTrxJurnalService.resolveHomePoster(poster);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(home);
+    return home;
   }
 }

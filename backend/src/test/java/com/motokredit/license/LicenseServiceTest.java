@@ -172,6 +172,15 @@ class LicenseServiceTest {
           }
         };
     Clock tokenClock = Clock.fixed(NOT_BEFORE.plus(Duration.ofMinutes(30)), LicenseService.ZONE);
+    var emptyUsers =
+        proxy(
+            com.motokredit.auth.repo.UserAccountRepository.class,
+            (method, args) -> {
+              if ("findAll".equals(method.getName())) {
+                return List.of();
+              }
+              throw new UnsupportedOperationException("users: " + method.getName());
+            });
     HakLimitService hakLimitStub =
         new HakLimitService(
             proxy(
@@ -185,14 +194,16 @@ class LicenseServiceTest {
                   throw new UnsupportedOperationException("lim: " + method.getName());
                 }),
             (assignee, jenis) -> false,
+            emptyUsers,
+            new MasterCabangService(cabangRepository));
+    com.motokredit.access.service.LaporanScopeService laporanScopeStub =
+        new com.motokredit.access.service.LaporanScopeService(
             proxy(
-                com.motokredit.auth.repo.UserAccountRepository.class,
+                com.motokredit.access.repo.UserLaporanScopeRepository.class,
                 (method, args) -> {
-                  if ("findAll".equals(method.getName())) {
-                    return List.of();
-                  }
-                  throw new UnsupportedOperationException("users: " + method.getName());
+                  throw new UnsupportedOperationException("scope: " + method.getName());
                 }),
+            emptyUsers,
             new MasterCabangService(cabangRepository));
     service =
         new LicenseService(
@@ -200,6 +211,7 @@ class LicenseServiceTest {
             branchRedeemRepository,
             new MasterCabangService(cabangRepository),
             hakLimitStub,
+            laporanScopeStub,
             new StubSystemDate(),
             new LicenseTokenVerifier(keys.getPublic(), tokenClock),
             REQUEST_CODE,

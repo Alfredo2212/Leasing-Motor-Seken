@@ -1,5 +1,6 @@
 package com.motokredit.agunan.service;
 
+import com.motokredit.access.service.OperasionalListCabangSupport;
 import com.motokredit.agunan.domain.Agunan;
 import com.motokredit.agunan.domain.AgunanFoto;
 import com.motokredit.agunan.domain.AgunanStatus;
@@ -13,6 +14,7 @@ import com.motokredit.agunan.web.dto.AgunanMutationResponse;
 import com.motokredit.agunan.web.dto.AgunanResponse;
 import com.motokredit.agunan.web.dto.CreateAgunanRequest;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.otorisasi.service.OtorisasiPengkinianService;
@@ -25,7 +27,9 @@ import com.motokredit.master.parameter.repo.PeringatanKreditSettingsRepository;
 import com.motokredit.loan.web.dto.LoanAgunanRingkasDto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -45,6 +49,7 @@ public class AgunanService {
   private final DebiturRepository debiturRepository;
   private final OtorisasiPengkinianService pengkinianService;
   private final PeringatanKreditSettingsRepository peringatanKreditRepo;
+  private final UserAccountRepository userAccountRepository;
 
   public AgunanService(
       AgunanRepository agunanRepository,
@@ -53,7 +58,8 @@ public class AgunanService {
       LoanContractRepository loanContractRepository,
       DebiturRepository debiturRepository,
       OtorisasiPengkinianService pengkinianService,
-      PeringatanKreditSettingsRepository peringatanKreditRepo) {
+      PeringatanKreditSettingsRepository peringatanKreditRepo,
+      UserAccountRepository userAccountRepository) {
     this.agunanRepository = agunanRepository;
     this.fotoRepository = fotoRepository;
     this.fileStorageService = fileStorageService;
@@ -61,15 +67,29 @@ public class AgunanService {
     this.debiturRepository = debiturRepository;
     this.pengkinianService = pengkinianService;
     this.peringatanKreditRepo = peringatanKreditRepo;
+    this.userAccountRepository = userAccountRepository;
   }
 
   @Transactional(readOnly = true)
-  public List<AgunanListItemResponse> list(Long loanContractId) {
+  public List<AgunanListItemResponse> list(
+      Long loanContractId, String cabangFilter, List<String> mlScope) {
+    if (mlScope == null || mlScope.isEmpty()) {
+      return List.of();
+    }
     List<Agunan> rows =
         loanContractId == null
             ? agunanRepository.findAllByOrderByCreatedAtDesc()
             : agunanRepository.findByLoanContractIdOrderByCreatedAtDesc(loanContractId);
-    return rows.stream().map(this::toListItem).toList();
+    Map<Long, LoanContract> loansById = loadLoansForAgunan(rows);
+    Map<Long, UserAccount> creators = loadCreators(loansById.values());
+    return rows.stream()
+        .map(a -> toListItem(a, loansById, creators))
+        .filter(
+            item ->
+                item.listCabang() != null
+                    && OperasionalListCabangSupport.matchesCabangFilter(
+                        item.listCabang(), cabangFilter, mlScope))
+        .toList();
   }
 
   @Transactional(readOnly = true)
@@ -131,12 +151,15 @@ public class AgunanService {
 
   @Transactional
   public AgunanResponse create(
-      CreateAgunanRequest request, MultipartFile[] fotos, boolean asDraft) {
+      CreateAgunanRequest request, MultipartFile[] fotos, boolean asDraft, UserAccount actor) {
     if (request == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Payload tidak valid.");
     }
     String status = asDraft ? AgunanStatus.DRAFT : AgunanStatus.COMPLETE;
     Long loanId = resolveLoanContractId(request.loanContractId(), status);
+    if (loanId != null) {
+      assertMutasiHomeOnLoan(loanId, actor);
+    }
 
     Agunan a = new Agunan();
     a.setLoanContractId(loanId);
@@ -160,6 +183,7 @@ public class AgunanService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Payload tidak valid.");
     }
     Agunan a = requireAgunan(id);
+    assertMutasiHomeOnAgunan(a, actor);
     if (AgunanStatus.COMPLETE.equals(a.getStatus())) {
       if (asDraft) {
         throw new ApiException(
@@ -173,6 +197,9 @@ public class AgunanService {
 
     String status = asDraft ? AgunanStatus.DRAFT : AgunanStatus.COMPLETE;
     Long loanId = resolveLoanContractId(request.loanContractId(), status);
+    if (loanId != null) {
+      assertMutasiHomeOnLoan(loanId, actor);
+    }
 
     a.setLoanContractId(loanId);
     a.setStatus(status);
@@ -310,11 +337,75 @@ public class AgunanService {
         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Agunan tidak ditemukan."));
   }
 
-  private AgunanListItemResponse toListItem(Agunan a) {
+  private Map<Long, LoanContract> loadLoansForAgunan(List<Agunan> rows) {
+    if (rows == null || rows.isEmpty()) {
+      return Map.of();
+    }
+    List<Long> ids =
+        rows.stream()
+            .map(Agunan::getLoanContractId)
+            .filter(id -> id != null)
+            .distinct()
+            .toList();
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, LoanContract> map = new HashMap<>();
+    for (LoanContract loan : loanContractRepository.findAllById(ids)) {
+      map.put(loan.getId(), loan);
+    }
+    return map;
+  }
+
+  private Map<Long, UserAccount> loadCreators(Iterable<LoanContract> loans) {
+    List<Long> ids = new java.util.ArrayList<>();
+    for (LoanContract loan : loans) {
+      if (loan.getCreatedByUserId() != null) {
+        ids.add(loan.getCreatedByUserId());
+      }
+    }
+    if (ids.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, UserAccount> map = new HashMap<>();
+    for (UserAccount u : userAccountRepository.findAllById(ids)) {
+      map.put(u.getId(), u);
+    }
+    return map;
+  }
+
+  private void assertMutasiHomeOnAgunan(Agunan a, UserAccount actor) {
+    if (a.getLoanContractId() != null) {
+      assertMutasiHomeOnLoan(a.getLoanContractId(), actor);
+    }
+  }
+
+  private void assertMutasiHomeOnLoan(Long loanId, UserAccount actor) {
     LoanContract loan =
-        a.getLoanContractId() == null
-            ? null
-            : loanContractRepository.findById(a.getLoanContractId()).orElse(null);
+        loanContractRepository
+            .findById(loanId)
+            .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Kredit tidak ditemukan."));
+    UserAccount creator = null;
+    if (loan.getCreatedByUserId() != null) {
+      creator = userAccountRepository.findById(loan.getCreatedByUserId()).orElse(null);
+    }
+    OperasionalListCabangSupport.assertMutasiHome(loan, creator, actor);
+  }
+
+  private String dimensiCabang(LoanContract loan, Map<Long, UserAccount> creators) {
+    if (loan == null) {
+      return null;
+    }
+    UserAccount creator =
+        loan.getCreatedByUserId() == null ? null : creators.get(loan.getCreatedByUserId());
+    return OperasionalListCabangSupport.resolveDimensiCabang(
+        loan, OperasionalListCabangSupport.resolveCreatorHome(creator));
+  }
+
+  private AgunanListItemResponse toListItem(
+      Agunan a, Map<Long, LoanContract> loansById, Map<Long, UserAccount> creators) {
+    LoanContract loan =
+        a.getLoanContractId() == null ? null : loansById.get(a.getLoanContractId());
     Debitur d =
         loan == null ? null : debiturRepository.findById(loan.getDebtorId()).orElse(null);
     int jumlahFoto = (int) fotoRepository.countByAgunanId(a.getId());
@@ -333,6 +424,7 @@ public class AgunanService {
         a.getNomorPolisi(),
         a.getNilaiTaksasi(),
         jumlahFoto,
+        dimensiCabang(loan, creators),
         a.getCreatedAt());
   }
 

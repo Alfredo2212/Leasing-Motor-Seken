@@ -43,6 +43,7 @@ export type NominatifListItem = {
   maxHariTunggak: number
   tenorBulan: number | null
   tanggalMulai: string | null
+  kodeCabang: string | null
 }
 
 export type NominatifListResponse = {
@@ -62,6 +63,7 @@ export type NominatifListParams = {
   tglMulaiTo?: string
   outstandingOnly?: boolean
   posisi?: string
+  cabang?: string
 }
 
 export function isNominatifPosisi(value: string | null | undefined): value is string {
@@ -205,6 +207,7 @@ export async function listNominatifKredit(
   if (params.tglMulaiTo) qs.set('tglMulaiTo', params.tglMulaiTo)
   if (params.outstandingOnly) qs.set('outstandingOnly', 'true')
   if (isNominatifPosisi(params.posisi)) qs.set('posisi', params.posisi)
+  if (params.cabang?.trim()) qs.set('cabang', params.cabang.trim())
   const suffix = qs.toString() ? `?${qs.toString()}` : ''
   return api(`/api/laporan/nominatif-kredit${suffix}`)
 }

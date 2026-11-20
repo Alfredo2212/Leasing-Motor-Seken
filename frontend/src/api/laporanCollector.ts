@@ -10,6 +10,7 @@ export type LaporanCollectorListItem = {
   lastKeterangan: string
   lastSubmittedAt: string
   lastSubmitter: string
+  listCabang?: string | null
 }
 
 export type LaporanCollectorDetailItem = {
@@ -37,10 +38,12 @@ export type LaporanCollectorQuery = {
   from?: string
   to?: string
   submitterId?: number
+  cabang: string
 }
 
 function qs(query: LaporanCollectorQuery): string {
   const params = new URLSearchParams()
+  params.set('cabang', query.cabang)
   if (query.q) params.set('q', query.q)
   if (query.from) params.set('from', query.from)
   if (query.to) params.set('to', query.to)
@@ -84,11 +87,13 @@ async function download(url: string, filename: string): Promise<void> {
 }
 
 export function exportLaporanCollectorExcel(query: LaporanCollectorQuery): Promise<void> {
-  return download(`/api/pelaporan/collector/export.xlsx${qs(query)}`, 'laporan-collector.xlsx')
+  const cab = query.cabang
+  return download(`/api/pelaporan/collector/export.xlsx${qs(query)}`, `laporan-collector-${cab}.xlsx`)
 }
 
 export function exportLaporanCollectorPdf(query: LaporanCollectorQuery): Promise<void> {
-  return download(`/api/pelaporan/collector/export.pdf${qs(query)}`, 'laporan-collector.pdf')
+  const cab = query.cabang
+  return download(`/api/pelaporan/collector/export.pdf${qs(query)}`, `laporan-collector-${cab}.pdf`)
 }
 
 export function exportLaporanCollectorDetailPdf(cif: string): Promise<void> {

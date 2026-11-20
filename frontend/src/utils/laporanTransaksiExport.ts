@@ -105,10 +105,16 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function consoleFilename(from: string, to: string, ext: 'xlsx' | 'pdf'): string {
+function consoleFilename(
+  from: string,
+  to: string,
+  cabang: string,
+  ext: 'xlsx' | 'pdf',
+): string {
   const f = safeFilenamePart(from, 'from')
   const t = safeFilenamePart(to, 'to')
-  return `laporan-transaksi-${f}_${t}.${ext}`
+  const c = safeFilenamePart(cabang, '001')
+  return `laporan-transaksi-${f}_${t}-${c}.${ext}`
 }
 
 function detailFilename(detail: LaporanTransaksiDetail, ext: 'xlsx' | 'pdf'): string {
@@ -128,6 +134,17 @@ export type TransaksiConsoleExportMeta = {
   userLabel?: string | null
   jenisLabel?: string | null
   q?: string | null
+  /** Kode cabang filter: 001 | 000. */
+  cabang: string
+}
+
+function withCabangColumn(
+  cols: ResolvedReportColumn[],
+  meta: TransaksiConsoleExportMeta,
+): ResolvedReportColumn[] {
+  if (meta.cabang !== '000') return cols
+  if (cols.some((c) => c.key === 'cabang')) return cols
+  return [{ key: 'cabang', label: 'Cabang' }, ...cols]
 }
 
 function otorDisplay(row: LaporanTransaksiListItem): string {
@@ -136,6 +153,7 @@ function otorDisplay(row: LaporanTransaksiListItem): string {
 
 function filterLines(meta: TransaksiConsoleExportMeta): string[] {
   const lines = [
+    `Cabang: ${meta.cabang}`,
     `Tanggal sistem: ${formatDate(meta.tanggalSistem)}`,
     `Periode: ${formatDate(meta.from)} – ${formatDate(meta.to)}`,
   ]
@@ -164,6 +182,8 @@ function consoleCellValue(
 ): string | number {
   const empty = mode === 'excel' ? '' : '—'
   switch (key) {
+    case 'cabang':
+      return r.kodeCabang?.trim() || empty
     case 'no':
       return mode === 'excel' ? index + 1 : String(index + 1)
     case 'waktu': {
@@ -216,7 +236,7 @@ export async function exportLaporanTransaksiConsoleExcel(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const sheet = XLSX.utils.aoa_to_sheet([
@@ -231,7 +251,7 @@ export async function exportLaporanTransaksiConsoleExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Transaksi')
-  XLSX.writeFile(book, filename ?? consoleFilename(meta.from, meta.to, 'xlsx'))
+  XLSX.writeFile(book, filename ?? consoleFilename(meta.from, meta.to, meta.cabang, 'xlsx'))
 }
 
 export async function exportLaporanTransaksiConsolePdf(
@@ -240,7 +260,7 @@ export async function exportLaporanTransaksiConsolePdf(
   exportColumns: ResolvedReportColumn[],
   filename?: string,
 ) {
-  const cols = effectiveExportColumns(exportColumns)
+  const cols = withCabangColumn(effectiveExportColumns(exportColumns), meta)
   const letterhead = await loadLetterheadAssets()
   const list = rows ?? []
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -287,7 +307,7 @@ export async function exportLaporanTransaksiConsolePdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? consoleFilename(meta.from, meta.to, 'pdf'))
+  doc.save(filename ?? consoleFilename(meta.from, meta.to, meta.cabang, 'pdf'))
 }
 
 /* ─── Detail (Layer 2) ─── */

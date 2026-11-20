@@ -16,6 +16,7 @@ import {
 export type RincianAbaDemandExportFilters = {
   status: 'SEMUA' | 'AKTIF' | 'NONAKTIF'
   search: string
+  cabang: string
 }
 
 /** Filter export Deposito (termasuk Balance). */
@@ -105,9 +106,13 @@ function safeFilenamePart(value: string | null | undefined, fallback: string): s
   return cleaned.slice(0, 64) || fallback
 }
 
-function exportFilename(jenis: 'tabungan' | 'giro' | 'deposito', ext: 'xlsx' | 'pdf'): string {
-  const stamp = safeFilenamePart(new Date().toISOString().slice(0, 10), 'export')
-  return `rincian-aba-${jenis}-${stamp}.${ext}`
+function exportFilename(
+  jenis: 'tabungan' | 'giro' | 'deposito',
+  cabang: string,
+  ext: 'xlsx' | 'pdf',
+): string {
+  const cab = safeFilenamePart(cabang || '001', '001')
+  return `rincian-aba-${jenis}-${cab}.${ext}`
 }
 
 /** Header kolom demand-deposit — shared by Tabungan & Giro (tanpa Balance). */
@@ -285,6 +290,7 @@ function pdfBodyRowDeposito(r: RincianAbaDepositoExportRow, index: number): stri
 function filterSummaryDemand(filters: RincianAbaDemandExportFilters): string {
   const q = filters.search.trim()
   return [
+    `Cabang: ${filters.cabang || '—'}`,
     `Status: ${labelStatusFilter(filters.status)}`,
     q ? `Cari: ${q}` : 'Cari: —',
   ].join(' · ')
@@ -293,6 +299,7 @@ function filterSummaryDemand(filters: RincianAbaDemandExportFilters): string {
 function filterSummaryDeposito(filters: RincianAbaExportFilters): string {
   const q = filters.search.trim()
   return [
+    `Cabang: ${filters.cabang || '—'}`,
     `Status: ${labelStatusFilter(filters.status)}`,
     `Balance: ${labelBalanceFilter(filters.balance)}`,
     q ? `Cari: ${q}` : 'Cari: —',
@@ -326,7 +333,7 @@ async function exportRincianAbaDemandExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, jenisLabel)
-  XLSX.writeFile(book, filename ?? exportFilename(jenis, 'xlsx'))
+  XLSX.writeFile(book, filename ?? exportFilename(jenis, filters.cabang, 'xlsx'))
 }
 
 /** PDF demand-deposit — shared by Tabungan & Giro. */
@@ -383,7 +390,7 @@ async function exportRincianAbaDemandPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? exportFilename(jenis, 'pdf'))
+  doc.save(filename ?? exportFilename(jenis, filters.cabang, 'pdf'))
 }
 
 export async function exportRincianAbaTabunganExcel(
@@ -444,7 +451,7 @@ export async function exportRincianAbaDepositoExcel(
   ])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Deposito')
-  XLSX.writeFile(book, filename ?? exportFilename('deposito', 'xlsx'))
+  XLSX.writeFile(book, filename ?? exportFilename('deposito', filters.cabang, 'xlsx'))
 }
 
 export async function exportRincianAbaDepositoPdf(
@@ -499,5 +506,5 @@ export async function exportRincianAbaDepositoPdf(
     doc.setTextColor(0)
   }
 
-  doc.save(filename ?? exportFilename('deposito', 'pdf'))
+  doc.save(filename ?? exportFilename('deposito', filters.cabang, 'pdf'))
 }

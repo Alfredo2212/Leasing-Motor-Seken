@@ -74,6 +74,23 @@ public interface JournalLineRepository extends JpaRepository<JournalLine, Long> 
   List<Object[]> sumDebetKreditByCoaThrough(@Param("asOf") LocalDate asOf);
 
   /**
+   * Agregat debet/kredit per (coa, kode_cabang) untuk posisi as-of. Tiap baris: {@code [coaId,
+   * kodeCabang, sumDebet, sumKredit]}.
+   */
+  @Query(
+      """
+      SELECT l.coaId, l.kodeCabang,
+             COALESCE(SUM(CASE WHEN l.side = 'D' THEN l.nominal ELSE 0 END), 0),
+             COALESCE(SUM(CASE WHEN l.side = 'C' THEN l.nominal ELSE 0 END), 0)
+      FROM JournalLine l, JournalEntry e
+      WHERE l.journalEntryId = e.id
+        AND e.businessDate <= :asOf
+        AND l.kodeCabang IS NOT NULL AND TRIM(l.kodeCabang) <> ''
+      GROUP BY l.coaId, l.kodeCabang
+      """)
+  List<Object[]> sumDebetKreditByCoaAndCabangThrough(@Param("asOf") LocalDate asOf);
+
+  /**
    * Mutation lines for Buku Besar: leaf COA in {@code [from, to]}, ordered by business date,
    * entry createdAt, then line id. Each row is {@code [JournalLine, JournalEntry]}.
    */
@@ -90,4 +107,78 @@ public interface JournalLineRepository extends JpaRepository<JournalLine, Long> 
       @Param("coaId") Long coaId,
       @Param("from") LocalDate from,
       @Param("to") LocalDate to);
+
+  /**
+   * Opening balance for one cabang tag. Returns one row {@code [sumDebet, sumKredit]}.
+   */
+  @Query(
+      """
+      SELECT COALESCE(SUM(CASE WHEN l.side = 'D' THEN l.nominal ELSE 0 END), 0),
+             COALESCE(SUM(CASE WHEN l.side = 'C' THEN l.nominal ELSE 0 END), 0)
+      FROM JournalLine l, JournalEntry e
+      WHERE l.journalEntryId = e.id
+        AND l.coaId = :coaId
+        AND e.businessDate < :before
+        AND l.kodeCabang = :cabang
+      """)
+  List<Object[]> sumDebetKreditBeforeForCabang(
+      @Param("coaId") Long coaId,
+      @Param("before") LocalDate before,
+      @Param("cabang") String cabang);
+
+  /**
+   * Opening balance for konsolidasi: tags within {@code cabangs} (non-blank).
+   */
+  @Query(
+      """
+      SELECT COALESCE(SUM(CASE WHEN l.side = 'D' THEN l.nominal ELSE 0 END), 0),
+             COALESCE(SUM(CASE WHEN l.side = 'C' THEN l.nominal ELSE 0 END), 0)
+      FROM JournalLine l, JournalEntry e
+      WHERE l.journalEntryId = e.id
+        AND l.coaId = :coaId
+        AND e.businessDate < :before
+        AND l.kodeCabang IN :cabangs
+      """)
+  List<Object[]> sumDebetKreditBeforeForCabangsIn(
+      @Param("coaId") Long coaId,
+      @Param("before") LocalDate before,
+      @Param("cabangs") List<String> cabangs);
+
+  /**
+   * Mutasi Buku Besar — satu cabang.
+   */
+  @Query(
+      """
+      SELECT l, e
+      FROM JournalLine l, JournalEntry e
+      WHERE l.journalEntryId = e.id
+        AND l.coaId = :coaId
+        AND e.businessDate BETWEEN :from AND :to
+        AND l.kodeCabang = :cabang
+      ORDER BY e.businessDate ASC, e.createdAt ASC, l.id ASC
+      """)
+  List<Object[]> findLinesWithEntryByCoaAndBusinessDateBetweenForCabang(
+      @Param("coaId") Long coaId,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to,
+      @Param("cabang") String cabang);
+
+  /**
+   * Mutasi Buku Besar — mode {@code 000} (tags dalam scope).
+   */
+  @Query(
+      """
+      SELECT l, e
+      FROM JournalLine l, JournalEntry e
+      WHERE l.journalEntryId = e.id
+        AND l.coaId = :coaId
+        AND e.businessDate BETWEEN :from AND :to
+        AND l.kodeCabang IN :cabangs
+      ORDER BY e.businessDate ASC, e.createdAt ASC, l.id ASC
+      """)
+  List<Object[]> findLinesWithEntryByCoaAndBusinessDateBetweenForCabangsIn(
+      @Param("coaId") Long coaId,
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to,
+      @Param("cabangs") List<String> cabangs);
 }

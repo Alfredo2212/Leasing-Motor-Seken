@@ -1,6 +1,7 @@
 package com.motokredit.laporan.bdd.service;
 
 import com.motokredit.accounting.service.JurnalAttributionHelper;
+import com.motokredit.laporan.inventaris.service.LaporanInventarisService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -80,9 +81,21 @@ public class LaporanBddService {
    */
   @Transactional(readOnly = true)
   public LaporanBddListResponse list(
-      LocalDate posisi, String statusRaw, Long userId, String q) {
+      LocalDate posisi,
+      String statusRaw,
+      Long userId,
+      String q,
+      String cabangFilter,
+      List<String> mlScope) {
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate posisiEfektif = posisi != null ? posisi : tanggalSistem;
+
+    if (mlScope == null || mlScope.isEmpty()) {
+      return new LaporanBddListResponse(tanggalSistem, posisiEfektif, List.of());
+    }
+
+    List<String> creatorHomes =
+        LaporanInventarisService.resolveCreatorHomes(cabangFilter, mlScope);
 
     String statusFilter = normalizeStatusFilter(statusRaw);
     String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
@@ -90,7 +103,7 @@ public class LaporanBddService {
     String like = qBlank ? "%" : "%" + needle + "%";
 
     List<LaporanBddListRow> rows =
-        laporanRepository.findList(posisiEfektif, userId, qBlank, like);
+        laporanRepository.findList(posisiEfektif, creatorHomes, userId, qBlank, like);
 
     Map<Long, List<TransaksiBddAmorLine>> linesById = loadAmorLines(rows);
     Map<Long, ChartOfAccount> coaById = loadCoaMap(rows);
@@ -275,6 +288,7 @@ public class LaporanBddService {
         row.userId(),
         row.userUsername(),
         row.userNama(),
+        row.creatorHomeBranch(),
         otorUsername);
   }
 

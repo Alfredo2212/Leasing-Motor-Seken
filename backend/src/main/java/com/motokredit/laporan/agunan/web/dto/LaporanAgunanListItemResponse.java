@@ -17,4 +17,5 @@ public record LaporanAgunanListItemResponse(
     String debtorCif,
     String debtorNama,
     BigDecimal nilaiTaksasi,
-    long jumlahFoto) {}
+    long jumlahFoto,
+    String kodeCabang) {}

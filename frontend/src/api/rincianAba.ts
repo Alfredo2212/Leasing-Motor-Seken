@@ -15,6 +15,7 @@ export type RincianAbaRow = {
   keteranganSistem: string | null
   keteranganUser: string | null
   status: 'AKTIF' | 'NONAKTIF' | string
+  kodeCabang: string
   sourceTxnType: string | null
   sourceTxnId: number | null
   createdAt: string
@@ -111,17 +112,39 @@ async function api<T>(url: string, init?: RequestInit, fallback = 'Permintaan ga
   return readJsonOrThrow<T>(response, fallback)
 }
 
-export async function fetchRincianAbaTabungan(): Promise<RincianAbaTabunganTree> {
-  return api('/api/pembukuan/rincian-aba/tabungan', undefined, 'Gagal memuat Rincian ABA Tabungan')
+function withCabang(path: string, cabang: string | null): string {
+  if (!cabang) return path
+  const q = new URLSearchParams({ cabang })
+  return `${path}?${q.toString()}`
+}
+
+export async function fetchRincianAbaTabungan(
+  cabang: string | null,
+): Promise<RincianAbaTabunganTree> {
+  return api(
+    withCabang('/api/pembukuan/rincian-aba/tabungan', cabang),
+    undefined,
+    'Gagal memuat Rincian ABA Tabungan',
+  )
 }
 
 /** Tree Giro — shared by Tabungan & Giro (response shape sama Tabungan). */
-export async function fetchRincianAbaGiro(): Promise<RincianAbaGiroTree> {
-  return api('/api/pembukuan/rincian-aba/giro', undefined, 'Gagal memuat Rincian ABA Giro')
+export async function fetchRincianAbaGiro(cabang: string | null): Promise<RincianAbaGiroTree> {
+  return api(
+    withCabang('/api/pembukuan/rincian-aba/giro', cabang),
+    undefined,
+    'Gagal memuat Rincian ABA Giro',
+  )
 }
 
-export async function fetchRincianAbaDeposito(): Promise<RincianAbaDepositoTree> {
-  return api('/api/pembukuan/rincian-aba/deposito', undefined, 'Gagal memuat Rincian ABA Deposito')
+export async function fetchRincianAbaDeposito(
+  cabang: string | null,
+): Promise<RincianAbaDepositoTree> {
+  return api(
+    withCabang('/api/pembukuan/rincian-aba/deposito', cabang),
+    undefined,
+    'Gagal memuat Rincian ABA Deposito',
+  )
 }
 
 export async function updateRincianAbaBunga(

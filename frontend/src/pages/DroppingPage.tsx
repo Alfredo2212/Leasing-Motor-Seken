@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { App, Button, Drawer, Form, Input, Select, Space, Table, Typography } from 'antd'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, App, Button, Drawer, Form, Input, Select, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKredit, type KreditListItem } from '../api/kredit'
 import {
@@ -12,6 +12,8 @@ import {
 } from '../api/otorisasi'
 import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
 import { usePeringatanKolGrup } from '../components/peringatan/usePeringatanKolGrup'
+import { CabangFilterSelect } from '../components/CabangFilterSelect'
+import { useCabangFilter } from '../hooks/useCabangFilter'
 
 const { Title, Text } = Typography
 
@@ -32,6 +34,13 @@ function isFormValidateError(err: unknown): boolean {
 /** Dropping — list draft + panel otor kompak (non-blocking) + preview jadwal. */
 export function DroppingPage() {
   const { message, modal } = App.useApp()
+  const cabangFilter = useCabangFilter()
+  const userHome = cabangFilter.scope?.homeBranch ?? null
+  const canMutateRow = useCallback(
+    (row: KreditListItem) =>
+      userHome != null && (row.listCabang ?? '').trim() === userHome,
+    [userHome],
+  )
   const [rows, setRows] = useState<KreditListItem[]>([])
   const [loading, setLoading] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
@@ -48,9 +57,13 @@ export function DroppingPage() {
   const setujuLock = useRef(false)
 
   const load = async () => {
+    if (cabangFilter.empty || cabangFilter.cabang == null) {
+      setRows([])
+      return
+    }
     setLoading(true)
     try {
-      const all = await listKredit()
+      const all = await listKredit(cabangFilter.cabang)
       setRows(all.filter((r) => r.status === 'DRAFT_INPUT' || r.status === 'MENUNGGU_OTORISASI_DROPPING'))
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat kredit')
@@ -60,8 +73,10 @@ export function DroppingPage() {
   }
 
   useEffect(() => {
+    if (cabangFilter.loading) return
     void load()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty])
 
   const openPreview = (row: KreditListItem) => {
     setPreviewLoanId(row.id)
@@ -197,6 +212,17 @@ export function DroppingPage() {
   }
 
   const columns: ColumnsType<KreditListItem> = [
+    ...(cabangFilter.showKolomCabang
+      ? [
+          {
+            title: 'Cabang',
+            dataIndex: 'listCabang',
+            key: 'cabang',
+            width: 72,
+            render: (v: string | null) => v ?? '—',
+          } as const,
+        ]
+      : []),
     { title: 'No. Ref', dataIndex: 'noReferensiInternal' },
     {
       title: 'Nasabah',
@@ -215,7 +241,7 @@ export function DroppingPage() {
           <Button size="small" onClick={() => openPreview(row)}>
             Detail / Preview
           </Button>
-          {row.status === 'DRAFT_INPUT' && (
+          {row.status === 'DRAFT_INPUT' && canMutateRow(row) && (
             <Button
               size="small"
               type="primary"
@@ -226,7 +252,7 @@ export function DroppingPage() {
               Ajukan Dropping
             </Button>
           )}
-          {row.status === 'MENUNGGU_OTORISASI_DROPPING' && (
+          {row.status === 'MENUNGGU_OTORISASI_DROPPING' && canMutateRow(row) && (
             <>
               <Button size="small" onClick={() => void openOtor(row)}>
                 Panel Otor
@@ -251,6 +277,21 @@ export function DroppingPage() {
         mengunci halaman — bisa disampingkan sambil cek list atau preview. Setelah Setuju → ACTIVE
         (hilang dari list ini).
       </Text>
+      {cabangFilter.empty ? (
+        <Alert type="warning" showIcon style={{ marginTop: 12 }} message={cabangFilter.emptyMessage} />
+      ) : null}
+      <Space wrap style={{ marginTop: 16 }}>
+        <CabangFilterSelect
+          value={cabangFilter.cabang}
+          options={cabangFilter.options}
+          loading={cabangFilter.loading}
+          disabled={cabangFilter.empty}
+          onChange={cabangFilter.setCabang}
+        />
+        <Button onClick={cabangFilter.resetCabang} disabled={cabangFilter.empty}>
+          Reset
+        </Button>
+      </Space>
       <Table
         style={{ marginTop: 16 }}
         rowKey="id"

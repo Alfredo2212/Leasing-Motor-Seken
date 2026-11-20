@@ -58,6 +58,16 @@ public final class MenuCodes {
   public static final String MASTER_PENGAJUAN_KR = "MASTER_PENGAJUAN_KR";
   /** Master Lainnya (Collector + Otorisasi Email Edge) — gate EDGE. */
   public static final String MASTER_LAINNYA = "MASTER_LAINNYA";
+  /**
+   * Master Laporan — scope cabang TERBATAS (Cabang §17 / PHASE 15.2). <b>SA only</b>; tidak di
+   * checklist Aktifkan Menu non-SA.
+   */
+  public static final String MASTER_LAPORAN = "MASTER_LAPORAN";
+
+  /** Menu yang hanya SA (bukan ASSIGNABLE checklist). */
+  public static final List<String> SA_ONLY = List.of(MASTER_LAPORAN);
+
+  public static final Set<String> SA_ONLY_SET = Set.copyOf(SA_ONLY);
 
   /**
    * Pengajuan Kredit — BAP (gate EDGE). Checklist / Scoring tetap CORE (tidak di-gate).
@@ -282,6 +292,10 @@ public final class MenuCodes {
 
   public static boolean isAssignable(String menuCode) {
     return menuCode != null && ASSIGNABLE_SET.contains(menuCode);
+  }
+
+  public static boolean isSaOnly(String menuCode) {
+    return menuCode != null && SA_ONLY_SET.contains(menuCode);
   }
 
   public static boolean isEdgeAssignable(String menuCode) {

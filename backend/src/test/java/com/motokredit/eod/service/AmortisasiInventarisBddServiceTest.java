@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalService;
+import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.pembukuan.amor.AmorLineStatuses;
 import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
 import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
@@ -121,9 +124,21 @@ class AmortisasiInventarisBddServiceTest {
               throw unsupported(name);
             });
 
+    UserAccountRepository users =
+        proxy(
+            UserAccountRepository.class,
+            (method, args) -> {
+              if ("findById".equals(method.getName())) {
+                return Optional.empty();
+              }
+              throw unsupported(method.getName());
+            });
+
+  StubCabangTrx cabangTrx = new StubCabangTrx();
+
     service =
         new AmortisasiInventarisBddService(
-            invAmorRepo, inventarisRepo, bddAmorRepo, bddRepo, jurnal);
+            invAmorRepo, inventarisRepo, bddAmorRepo, bddRepo, jurnal, users, cabangTrx);
   }
 
   @Test
@@ -438,11 +453,59 @@ class AmortisasiInventarisBddServiceTest {
         Long sourceId,
         Long loanContractId,
         Long eodRunId) {
+      return recordPost(eventType, sourceType, sourceId, coaDebetId, coaKreditId, nominal, null);
+    }
+
+    @Override
+    public JournalEntry postPair(
+        LocalDate businessDate,
+        String eventType,
+        String keteranganSistem,
+        String keteranganUser,
+        Long coaDebetId,
+        Long coaKreditId,
+        BigDecimal nominal,
+        String sourceType,
+        Long sourceId,
+        Long loanContractId,
+        Long eodRunId,
+        Long createdByUserId,
+        Long authorizedByUserId,
+        boolean allowSameCoa,
+        String kodeCabang) {
+      return recordPost(
+          eventType, sourceType, sourceId, coaDebetId, coaKreditId, nominal, kodeCabang);
+    }
+
+    private JournalEntry recordPost(
+        String eventType,
+        String sourceType,
+        Long sourceId,
+        Long coaDebetId,
+        Long coaKreditId,
+        BigDecimal nominal,
+        String kodeCabang) {
       posts.add(
-          new PostCall(eventType, sourceType, sourceId, coaDebetId, coaKreditId, nominal));
+          new PostCall(eventType, sourceType, sourceId, coaDebetId, coaKreditId, nominal, kodeCabang));
       JournalEntry entry = new JournalEntry();
       ReflectionTestUtils.setField(entry, "id", seq.incrementAndGet());
       return entry;
+    }
+  }
+
+  private static final class StubCabangTrx extends CabangTrxJurnalService {
+    StubCabangTrx() {
+      super(null, null, null);
+    }
+
+    @Override
+    public String resolveHomePoster(UserAccount poster) {
+      return "001";
+    }
+
+    @Override
+    public void assertCabangSiapUntukTag(String... kodeCabang) {
+      // no-op unit test
     }
   }
 
@@ -452,5 +515,6 @@ class AmortisasiInventarisBddServiceTest {
       Long sourceId,
       Long coaDebetId,
       Long coaKreditId,
-      BigDecimal nominal) {}
+      BigDecimal nominal,
+      String kodeCabang) {}
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   CarOutlined,
@@ -43,6 +43,8 @@ import { PeringatanModal } from '../components/peringatan/PeringatanModal'
 import { type KreditListItem } from '../api/kredit'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
+import { CabangFilterSelect } from '../components/CabangFilterSelect'
+import { useCabangFilter } from '../hooks/useCabangFilter'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './AgunanPage.module.css'
 
@@ -158,6 +160,14 @@ function faktaAgunanGanda(check: AgunanGandaCheck): { label: string; value: stri
 
 export function AgunanPage() {
   const { message, modal } = App.useApp()
+  const cabangFilter = useCabangFilter()
+  const userHome = cabangFilter.scope?.homeBranch ?? null
+  const canMutateAtHome = userHome != null && cabangFilter.cabang === userHome
+  const canMutateRow = useCallback(
+    (row: AgunanListItem) =>
+      userHome != null && (row.listCabang ?? '').trim() === userHome,
+    [userHome],
+  )
   const [searchParams, setSearchParams] = useSearchParams()
   const [mode, setMode] = useState<'list' | 'create' | 'edit'>('list')
   const [rows, setRows] = useState<AgunanListItem[]>([])
@@ -184,9 +194,13 @@ export function AgunanPage() {
   const deepLinkTambahHandled = useRef(false)
 
   const load = async () => {
+    if (cabangFilter.empty || cabangFilter.cabang == null) {
+      setRows([])
+      return
+    }
     setLoading(true)
     try {
-      setRows(await listAgunan())
+      setRows(await listAgunan({ cabang: cabangFilter.cabang }))
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat agunan')
     } finally {
@@ -195,8 +209,10 @@ export function AgunanPage() {
   }
 
   useEffect(() => {
+    if (cabangFilter.loading) return
     void load()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty])
 
   const filteredRows = useMemo(() => {
     const q = listQ.trim().toLowerCase()
@@ -299,7 +315,16 @@ export function AgunanPage() {
     }
   }, [editingId, existingFoto])
 
+  const resetListFilters = () => {
+    cabangFilter.resetCabang()
+    setListQ('')
+  }
+
   const openCreate = () => {
+    if (!canMutateAtHome) {
+      message.warning('Tambah agunan hanya dari cabang home Anda.')
+      return
+    }
     resetFormState()
     setMode('create')
   }
@@ -596,6 +621,17 @@ export function AgunanPage() {
   const visibleExistingFoto = existingFoto.filter((f) => !hapusFotoIds.includes(f.id))
 
   const columns: ColumnsType<AgunanListItem> = [
+    ...(cabangFilter.showKolomCabang
+      ? [
+          {
+            title: 'Cabang',
+            dataIndex: 'listCabang',
+            key: 'cabang',
+            width: 72,
+            render: (v: string | null) => v ?? '—',
+          } as const,
+        ]
+      : []),
     { title: 'ID', dataIndex: 'id', key: 'id', width: 70 },
     {
       title: 'Status',
@@ -644,11 +680,14 @@ export function AgunanPage() {
       title: 'Aksi',
       key: 'aksi',
       width: 120,
-      render: (_, row) => (
-        <Button type="link" onClick={() => void openEdit(row)}>
-          {row.status === 'DRAFT' ? 'Lanjutkan' : 'Edit'}
-        </Button>
-      ),
+      render: (_, row) =>
+        canMutateRow(row) ? (
+          <Button type="link" onClick={() => void openEdit(row)}>
+            {row.status === 'DRAFT' ? 'Lanjutkan' : 'Edit'}
+          </Button>
+        ) : (
+          '—'
+        ),
     },
   ]
 
@@ -1018,19 +1057,41 @@ export function AgunanPage() {
       description="Kelola agunan kendaraan per kredit. Draft bisa dilanjutkan kapan saja. Complete wajib terikat satu kredit."
       icon={<CarOutlined />}
       actions={
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          Tambah Agunan
-        </Button>
+        canMutateAtHome ? (
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            Tambah Agunan
+          </Button>
+        ) : null
       }
     >
-      <div className={styles.listToolbar}>
-        <Input.Search
-          allowClear
-          placeholder="Cari no. ref, kontrak, nasabah, nopol, merk…"
-          style={{ maxWidth: 400 }}
-          value={listQ}
-          onChange={(e) => setListQ(e.target.value)}
+      {cabangFilter.empty ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={cabangFilter.emptyMessage}
         />
+      ) : null}
+      <div className={styles.listToolbar}>
+        <Space wrap>
+          <CabangFilterSelect
+            value={cabangFilter.cabang}
+            options={cabangFilter.options}
+            loading={cabangFilter.loading}
+            disabled={cabangFilter.empty}
+            onChange={cabangFilter.setCabang}
+          />
+          <Input.Search
+            allowClear
+            placeholder="Cari no. ref, kontrak, nasabah, nopol, merk…"
+            style={{ maxWidth: 400 }}
+            value={listQ}
+            onChange={(e) => setListQ(e.target.value)}
+          />
+          <Button onClick={resetListFilters} disabled={cabangFilter.empty}>
+            Reset
+          </Button>
+        </Space>
       </div>
       <div className={styles.listPanel}>
         <Table

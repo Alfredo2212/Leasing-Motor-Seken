@@ -1,6 +1,7 @@
 package com.motokredit.collection.service;
 
 import com.motokredit.collection.repo.CollectionKolekRepository;
+import com.motokredit.laporan.common.LaporanCabangSlice;
 import com.motokredit.collection.web.dto.JtoAsOfMode;
 import com.motokredit.collection.web.dto.KolekListItemResponse;
 import com.motokredit.collection.web.dto.KolekListResponse;
@@ -28,6 +29,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -82,19 +84,29 @@ public class CollectionKolekService {
 
   @Transactional(readOnly = true)
   public KolekListResponse list(
-      LocalDate asOfParam, Short kol, Short kolCif, Integer minHariTunggak) {
+      LocalDate asOfParam,
+      Short kol,
+      Short kolCif,
+      Integer minHariTunggak,
+      String cabangFilter,
+      List<String> mlScope) {
     validateFilters(minHariTunggak, kol, kolCif);
 
     LocalDate tanggalSistem = systemDateService.current();
     LocalDate asOf = asOfParam != null ? asOfParam : tanggalSistem;
 
+    if (mlScope == null || mlScope.isEmpty()) {
+      return new KolekListResponse(
+          tanggalSistem, asOf, JtoAsOfMode.LIVE, List.of(), emptyNpl());
+    }
+
     if (asOf.equals(tanggalSistem)) {
-      return listLive(tanggalSistem, asOf, kol, kolCif, minHariTunggak);
+      return listLive(tanggalSistem, asOf, kol, kolCif, minHariTunggak, cabangFilter, mlScope);
     }
     if (asOf.isBefore(tanggalSistem)) {
-      return listSnapshot(tanggalSistem, asOf, kol, kolCif, minHariTunggak);
+      return listSnapshot(tanggalSistem, asOf, kol, kolCif, minHariTunggak, cabangFilter, mlScope);
     }
-    return listProjection(tanggalSistem, asOf, kol, kolCif, minHariTunggak);
+    return listProjection(tanggalSistem, asOf, kol, kolCif, minHariTunggak, cabangFilter, mlScope);
   }
 
   private KolekListResponse listLive(
@@ -102,10 +114,19 @@ public class CollectionKolekService {
       LocalDate asOf,
       Short kol,
       Short kolCif,
-      Integer minHariTunggak) {
+      Integer minHariTunggak,
+      String cabangFilter,
+      List<String> mlScope) {
+    CabangSlice slice = cabangSlice(cabangFilter, mlScope);
     var items =
         collectionKolekRepository.findKolekList(
-            LoanContractStatus.ACTIVE, InstallmentStatus.PAID, kol, kolCif, minHariTunggak);
+            LoanContractStatus.ACTIVE,
+            InstallmentStatus.PAID,
+            kol,
+            kolCif,
+            minHariTunggak,
+            slice.cabangBlank(),
+            slice.cabangs());
     KolekNplSummaryResponse npl =
         toNplSummary(collectionKolekRepository.aggregateNplLive(LoanContractStatus.ACTIVE));
     return new KolekListResponse(tanggalSistem, asOf, JtoAsOfMode.LIVE, items, npl);
@@ -116,15 +137,24 @@ public class CollectionKolekService {
       LocalDate asOf,
       Short kol,
       Short kolCif,
-      Integer minHariTunggak) {
+      Integer minHariTunggak,
+      String cabangFilter,
+      List<String> mlScope) {
     // Kolek/NPL backdate butuh keduanya; legacy tanpa contract snapshot → block.
     if (!installmentSnapshotRepository.existsByBusinessDate(asOf)
         || !contractSnapshotRepository.existsByBusinessDate(asOf)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_SNAPSHOT_MISSING);
     }
+    CabangSlice slice = cabangSlice(cabangFilter, mlScope);
     var items =
         collectionKolekRepository.findKolekSnapshotList(
-            asOf, InstallmentStatus.PAID, kol, kolCif, minHariTunggak);
+            asOf,
+            InstallmentStatus.PAID,
+            kol,
+            kolCif,
+            minHariTunggak,
+            slice.cabangBlank(),
+            slice.cabangs());
     KolekNplSummaryResponse npl =
         toNplSummary(collectionKolekRepository.aggregateNplSnapshot(asOf));
     return new KolekListResponse(tanggalSistem, asOf, JtoAsOfMode.SNAPSHOT, items, npl);
@@ -141,7 +171,9 @@ public class CollectionKolekService {
       LocalDate asOf,
       Short kol,
       Short kolCif,
-      Integer minHariTunggak) {
+      Integer minHariTunggak,
+      String cabangFilter,
+      List<String> mlScope) {
     String modeJto = tunggakDendaKolService.requireModeJto();
     List<Kolektibilitas> bands = tunggakDendaKolService.requireKolekBands();
 
@@ -223,6 +255,9 @@ public class CollectionKolekService {
     Map<Short, Integer> nplCount = new HashMap<>();
 
     for (ProjectedContract pc : projected) {
+      if (!LaporanCabangSlice.matchesBranch(pc.loan.getKodeCabang(), cabangFilter, mlScope)) {
+        continue;
+      }
       short projectedKolCif =
           pc.loan.getDebtorId() != null
               ? maxKolByDebtor.getOrDefault(pc.loan.getDebtorId(), pc.projectedKol)
@@ -255,7 +290,8 @@ public class CollectionKolekService {
               pc.sisaPokok,
               pc.sisaBunga,
               pc.denda,
-              pc.baki));
+              pc.baki,
+              pc.loan.getKodeCabang()));
     }
 
     items.sort(
@@ -381,6 +417,19 @@ public class CollectionKolekService {
 
     return new KolekNplSummaryResponse(bakiPerKol, totalBaki, bakiNpl, nplRatio, countPerKol);
   }
+
+  private static KolekNplSummaryResponse emptyNpl() {
+    return buildNpl(new HashMap<>(), new HashMap<>());
+  }
+
+  private static CabangSlice cabangSlice(String cabangFilter, List<String> mlScope) {
+    List<String> cabangs = LaporanCabangSlice.concreteBranches(cabangFilter, mlScope);
+    boolean cabangBlank = cabangs.isEmpty();
+    Collection<String> param = cabangBlank ? List.of("") : cabangs;
+    return new CabangSlice(cabangBlank, param);
+  }
+
+  private record CabangSlice(boolean cabangBlank, Collection<String> cabangs) {}
 
   private record ProjectedContract(
       LoanContract loan,
