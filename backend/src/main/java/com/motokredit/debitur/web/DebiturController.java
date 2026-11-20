@@ -113,7 +113,7 @@ public class DebiturController {
       @RequestParam(defaultValue = "false") boolean asDraft,
       @RequestBody CreateDebiturRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
-    DebiturResponse created = debiturService.create(request, null, null, null, asDraft);
+    DebiturResponse created = debiturService.create(request, null, null, null, null, null, null, asDraft);
     String msg =
         asDraft
             ? "Draft nasabah disimpan. CIF: " + created.cif()
@@ -130,11 +130,22 @@ public class DebiturController {
       @RequestPart("data") String dataJson,
       @RequestPart(value = "fotoNasabah", required = false) MultipartFile fotoNasabah,
       @RequestPart(value = "fotoKtp", required = false) MultipartFile fotoKtp,
-      @RequestPart(value = "fotoNpwp", required = false) MultipartFile fotoNpwp) {
+      @RequestPart(value = "fotoNpwp", required = false) MultipartFile fotoNpwp,
+      @RequestPart(value = "fotoLokasiKtp", required = false) MultipartFile fotoLokasiKtp,
+      @RequestPart(value = "fotoLokasiDom", required = false) MultipartFile fotoLokasiDom,
+      @RequestPart(value = "fotoLokasiKantor", required = false) MultipartFile fotoLokasiKantor) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
     CreateDebiturRequest request = parseCreate(dataJson);
     DebiturResponse created =
-        debiturService.create(request, fotoNasabah, fotoKtp, fotoNpwp, asDraft);
+        debiturService.create(
+            request,
+            fotoNasabah,
+            fotoKtp,
+            fotoNpwp,
+            fotoLokasiKtp,
+            fotoLokasiDom,
+            fotoLokasiKantor,
+            asDraft);
     String msg =
         asDraft
             ? "Draft nasabah disimpan. CIF: " + created.cif()
@@ -152,7 +163,7 @@ public class DebiturController {
       @RequestBody UpdateDebiturRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
     return ResponseEntity.ok(
-        debiturService.update(id, request, null, null, null, asDraft, actor(principal)));
+        debiturService.update(id, request, null, null, null, null, null, null, asDraft, actor(principal)));
   }
 
   /** Update + ganti foto (opsional). */
@@ -164,12 +175,24 @@ public class DebiturController {
       @RequestPart("data") String dataJson,
       @RequestPart(value = "fotoNasabah", required = false) MultipartFile fotoNasabah,
       @RequestPart(value = "fotoKtp", required = false) MultipartFile fotoKtp,
-      @RequestPart(value = "fotoNpwp", required = false) MultipartFile fotoNpwp) {
+      @RequestPart(value = "fotoNpwp", required = false) MultipartFile fotoNpwp,
+      @RequestPart(value = "fotoLokasiKtp", required = false) MultipartFile fotoLokasiKtp,
+      @RequestPart(value = "fotoLokasiDom", required = false) MultipartFile fotoLokasiDom,
+      @RequestPart(value = "fotoLokasiKantor", required = false) MultipartFile fotoLokasiKantor) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
     UpdateDebiturRequest request = parseUpdate(dataJson);
     return ResponseEntity.ok(
         debiturService.update(
-            id, request, fotoNasabah, fotoKtp, fotoNpwp, asDraft, actor(principal)));
+            id,
+            request,
+            fotoNasabah,
+            fotoKtp,
+            fotoNpwp,
+            fotoLokasiKtp,
+            fotoLokasiDom,
+            fotoLokasiKantor,
+            asDraft,
+            actor(principal)));
   }
 
   /** Soft nonaktif / aktifkan kembali — data tetap di DB. */

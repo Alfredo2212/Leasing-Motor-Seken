@@ -14,6 +14,8 @@ import com.motokredit.debitur.web.dto.DebiturMutationResponse;
 import com.motokredit.debitur.web.dto.DebiturResponse;
 import com.motokredit.debitur.web.dto.KontakDaruratDto;
 import com.motokredit.debitur.web.dto.UpdateDebiturRequest;
+import com.motokredit.denah.domain.DenahJenis;
+import com.motokredit.denah.service.DenahLokasiService;
 import com.motokredit.otorisasi.service.OtorisasiPengkinianService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -34,6 +36,7 @@ public class DebiturService {
   private final WilayahRepository wilayahRepository;
   private final FileStorageService fileStorageService;
   private final OtorisasiPengkinianService pengkinianService;
+  private final DenahLokasiService denahLokasiService;
 
   @PersistenceContext
   private EntityManager entityManager;
@@ -42,11 +45,13 @@ public class DebiturService {
       DebiturRepository debiturRepository,
       WilayahRepository wilayahRepository,
       FileStorageService fileStorageService,
-      OtorisasiPengkinianService pengkinianService) {
+      OtorisasiPengkinianService pengkinianService,
+      DenahLokasiService denahLokasiService) {
     this.debiturRepository = debiturRepository;
     this.wilayahRepository = wilayahRepository;
     this.fileStorageService = fileStorageService;
     this.pengkinianService = pengkinianService;
+    this.denahLokasiService = denahLokasiService;
   }
 
   @Transactional(readOnly = true)
@@ -89,9 +94,13 @@ public class DebiturService {
           case "nasabah" -> d.getFotoNasabahPath();
           case "ktp" -> d.getFotoKtpPath();
           case "npwp" -> d.getFotoNpwpPath();
+          case "lokasi-ktp" -> d.getFotoLokasiKtpPath();
+          case "lokasi-dom" -> d.getFotoLokasiDomPath();
+          case "lokasi-kantor" -> d.getFotoLokasiKantorPath();
           default ->
               throw new ApiException(
-                  HttpStatus.BAD_REQUEST, "Jenis foto tidak valid. Gunakan nasabah, ktp, atau npwp.");
+                  HttpStatus.BAD_REQUEST,
+                  "Jenis foto tidak valid. Gunakan nasabah, ktp, npwp, atau lokasi.");
         };
     if (path == null || path.isBlank()) {
       throw new ApiException(HttpStatus.NOT_FOUND, "Foto tidak ditemukan.");
@@ -149,6 +158,9 @@ public class DebiturService {
       MultipartFile fotoNasabah,
       MultipartFile fotoKtp,
       MultipartFile fotoNpwp,
+      MultipartFile fotoLokasiKtp,
+      MultipartFile fotoLokasiDom,
+      MultipartFile fotoLokasiKantor,
       boolean asDraft) {
     String nik = blankToNull(request.nik());
     String nama = blankToNull(request.namaLengkap());
@@ -180,15 +192,20 @@ public class DebiturService {
     d.setStatus(asDraft ? "DRAFT" : "COMPLETE");
     applyCreateFields(d, request);
 
-    if (!d.isDomisiliBerbedaKtp()) {
-      copyKtpToDomisili(d);
-    }
-
     applyKontak(d, request.kontakDarurat());
 
     d.setFotoNasabahPath(fileStorageService.storeDebiturFoto(cif, "nasabah", fotoNasabah));
     d.setFotoKtpPath(fileStorageService.storeDebiturFoto(cif, "ktp", fotoKtp));
     d.setFotoNpwpPath(fileStorageService.storeDebiturFoto(cif, "npwp", fotoNpwp));
+    d.setFotoLokasiKtpPath(fileStorageService.storeLokasiFoto(cif, "lokasi-ktp", fotoLokasiKtp));
+    if (d.isDomisiliBerbedaKtp()) {
+      d.setFotoLokasiDomPath(fileStorageService.storeLokasiFoto(cif, "lokasi-dom", fotoLokasiDom));
+    }
+    d.setFotoLokasiKantorPath(
+        fileStorageService.storeLokasiFoto(cif, "lokasi-kantor", fotoLokasiKantor));
+    if (!d.isDomisiliBerbedaKtp()) {
+      copyKtpToDomisili(d);
+    }
 
     Debitur saved = debiturRepository.save(d);
     return toResponse(saved);
@@ -201,6 +218,9 @@ public class DebiturService {
       MultipartFile fotoNasabah,
       MultipartFile fotoKtp,
       MultipartFile fotoNpwp,
+      MultipartFile fotoLokasiKtp,
+      MultipartFile fotoLokasiDom,
+      MultipartFile fotoLokasiKantor,
       boolean asDraft,
       UserAccount actor) {
     Debitur d = debiturRepository.findById(id)
@@ -212,7 +232,16 @@ public class DebiturService {
             HttpStatus.CONFLICT, "Data COMPLETE tidak dapat disimpan sebagai draft.");
       }
       OtorisasiPengkinianService.AjukanResult pengkinian =
-          pengkinianService.ajukan(d, request, fotoNasabah, fotoKtp, fotoNpwp, actor);
+          pengkinianService.ajukan(
+              d,
+              request,
+              fotoNasabah,
+              fotoKtp,
+              fotoNpwp,
+              fotoLokasiKtp,
+              fotoLokasiDom,
+              fotoLokasiKantor,
+              actor);
       return new DebiturMutationResponse(
           pengkinian.message(), toResponse(d), pengkinian.otorisasiRequestId());
     }
@@ -244,10 +273,6 @@ public class DebiturService {
     d.setStatus(asDraft ? "DRAFT" : "COMPLETE");
     applyUpdateFields(d, request);
 
-    if (!d.isDomisiliBerbedaKtp()) {
-      copyKtpToDomisili(d);
-    }
-
     applyKontak(d, request.kontakDarurat());
 
     if (request.aktif() != null) {
@@ -265,6 +290,24 @@ public class DebiturService {
     String pathNpwp = fileStorageService.storeDebiturFoto(d.getCif(), "npwp", fotoNpwp);
     if (pathNpwp != null) {
       d.setFotoNpwpPath(pathNpwp);
+    }
+    String pathLokasiKtp = fileStorageService.storeLokasiFoto(d.getCif(), "lokasi-ktp", fotoLokasiKtp);
+    if (pathLokasiKtp != null) {
+      d.setFotoLokasiKtpPath(pathLokasiKtp);
+    }
+    if (d.isDomisiliBerbedaKtp()) {
+      String pathLokasiDom = fileStorageService.storeLokasiFoto(d.getCif(), "lokasi-dom", fotoLokasiDom);
+      if (pathLokasiDom != null) {
+        d.setFotoLokasiDomPath(pathLokasiDom);
+      }
+    }
+    String pathLokasiKantor =
+        fileStorageService.storeLokasiFoto(d.getCif(), "lokasi-kantor", fotoLokasiKantor);
+    if (pathLokasiKantor != null) {
+      d.setFotoLokasiKantorPath(pathLokasiKantor);
+    }
+    if (!d.isDomisiliBerbedaKtp()) {
+      copyKtpToDomisili(d);
     }
 
     d.touchUpdatedAt();
@@ -351,6 +394,7 @@ public class DebiturService {
     d.setCicilanKreditLain(r.cicilanKreditLain());
     d.setBiayaPendidikan(r.biayaPendidikan());
     d.setBiayaLainnya(r.biayaLainnya());
+    applyKoordinat(d, r.ktpLat(), r.ktpLng(), r.domLat(), r.domLng(), r.kantorLat(), r.kantorLng(), Boolean.TRUE.equals(r.domisiliBerbedaKtp()));
   }
 
   private void applyUpdateFields(Debitur d, UpdateDebiturRequest r) {
@@ -410,6 +454,68 @@ public class DebiturService {
     d.setCicilanKreditLain(r.cicilanKreditLain());
     d.setBiayaPendidikan(r.biayaPendidikan());
     d.setBiayaLainnya(r.biayaLainnya());
+    applyKoordinat(
+        d,
+        r.ktpLat(),
+        r.ktpLng(),
+        r.domLat(),
+        r.domLng(),
+        r.kantorLat(),
+        r.kantorLng(),
+        Boolean.TRUE.equals(r.domisiliBerbedaKtp()));
+  }
+
+  private void applyKoordinat(
+      Debitur d,
+      Double ktpLat,
+      Double ktpLng,
+      Double domLat,
+      Double domLng,
+      Double kantorLat,
+      Double kantorLng,
+      boolean beda) {
+    Koordinat.Pair ktp = Koordinat.normalize(ktpLat, ktpLng);
+    Koordinat.Pair kantor = Koordinat.normalize(kantorLat, kantorLng);
+    setKoordinat(d, DenahJenis.TEMPAT_TINGGAL, ktp);
+    setKoordinat(d, DenahJenis.TEMPAT_KERJA, kantor);
+    if (beda) {
+      setKoordinat(d, DenahJenis.DOMISILI, Koordinat.normalize(domLat, domLng));
+    }
+  }
+
+  private void setKoordinat(Debitur d, DenahJenis jenis, Koordinat.Pair pair) {
+    Double lamaLat =
+        switch (jenis) {
+          case TEMPAT_TINGGAL -> d.getKtpLat();
+          case DOMISILI -> d.getDomLat();
+          case TEMPAT_KERJA -> d.getKantorLat();
+          case TAMBAHAN -> null;
+        };
+    Double lamaLng =
+        switch (jenis) {
+          case TEMPAT_TINGGAL -> d.getKtpLng();
+          case DOMISILI -> d.getDomLng();
+          case TEMPAT_KERJA -> d.getKantorLng();
+          case TAMBAHAN -> null;
+        };
+    if (d.getId() != null && Koordinat.changed(lamaLat, lamaLng, pair.lat(), pair.lng())) {
+      denahLokasiService.clearSlotMap(d.getId(), jenis);
+    }
+    switch (jenis) {
+      case TEMPAT_TINGGAL -> {
+        d.setKtpLat(pair.lat());
+        d.setKtpLng(pair.lng());
+      }
+      case DOMISILI -> {
+        d.setDomLat(pair.lat());
+        d.setDomLng(pair.lng());
+      }
+      case TEMPAT_KERJA -> {
+        d.setKantorLat(pair.lat());
+        d.setKantorLng(pair.lng());
+      }
+      case TAMBAHAN -> {}
+    }
   }
 
   private void copyKtpToDomisili(Debitur d) {
@@ -421,6 +527,8 @@ public class DebiturService {
     d.setDomRt(d.getKtpRt());
     d.setDomRw(d.getKtpRw());
     d.setDomAlamatLengkap(d.getKtpAlamatLengkap());
+    setKoordinat(d, DenahJenis.DOMISILI, new Koordinat.Pair(d.getKtpLat(), d.getKtpLng()));
+    d.setFotoLokasiDomPath(d.getFotoLokasiKtpPath());
   }
 
   private void applyKontak(Debitur d, List<KontakDaruratDto> rows) {
@@ -539,6 +647,15 @@ public class DebiturService {
         d.getFotoNasabahPath(),
         d.getFotoKtpPath(),
         d.getFotoNpwpPath(),
+        d.getKtpLat(),
+        d.getKtpLng(),
+        d.getDomLat(),
+        d.getDomLng(),
+        d.getKantorLat(),
+        d.getKantorLng(),
+        d.getFotoLokasiKtpPath(),
+        d.getFotoLokasiDomPath(),
+        d.getFotoLokasiKantorPath(),
         d.isAktif(),
         d.getStatus(),
         d.getCreatedAt(),

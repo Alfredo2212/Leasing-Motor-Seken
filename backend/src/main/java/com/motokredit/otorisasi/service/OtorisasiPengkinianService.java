@@ -21,7 +21,10 @@ import com.motokredit.debitur.domain.Wilayah;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.debitur.repo.WilayahRepository;
 import com.motokredit.debitur.service.FileStorageService;
+import com.motokredit.debitur.service.Koordinat;
 import com.motokredit.debitur.web.dto.KontakDaruratDto;
+import com.motokredit.denah.domain.DenahJenis;
+import com.motokredit.denah.service.DenahLokasiService;
 import com.motokredit.debitur.web.dto.UpdateDebiturRequest;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
@@ -83,6 +86,7 @@ public class OtorisasiPengkinianService {
   private final AgunanFotoRepository agunanFotoRepository;
   private final AgunanFileStorageService agunanFileStorageService;
   private final ObjectMapper objectMapper;
+  private final DenahLokasiService denahLokasiService;
 
   public OtorisasiPengkinianService(
       DebiturRepository debiturRepository,
@@ -97,7 +101,8 @@ public class OtorisasiPengkinianService {
       AgunanRepository agunanRepository,
       AgunanFotoRepository agunanFotoRepository,
       AgunanFileStorageService agunanFileStorageService,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      DenahLokasiService denahLokasiService) {
     this.debiturRepository = debiturRepository;
     this.wilayahRepository = wilayahRepository;
     this.loanContractRepository = loanContractRepository;
@@ -111,6 +116,7 @@ public class OtorisasiPengkinianService {
     this.agunanFotoRepository = agunanFotoRepository;
     this.agunanFileStorageService = agunanFileStorageService;
     this.objectMapper = objectMapper;
+    this.denahLokasiService = denahLokasiService;
   }
 
   public record AjukanResult(String message, Long otorisasiRequestId) {}
@@ -193,6 +199,9 @@ public class OtorisasiPengkinianService {
       MultipartFile fotoNasabah,
       MultipartFile fotoKtp,
       MultipartFile fotoNpwp,
+      MultipartFile fotoLokasiKtp,
+      MultipartFile fotoLokasiDom,
+      MultipartFile fotoLokasiKantor,
       UserAccount pengaju) {
     if (pengaju == null || pengaju.getId() == null) {
       throw new ApiException(HttpStatus.UNAUTHORIZED, "Sesi login tidak valid.");
@@ -214,6 +223,9 @@ public class OtorisasiPengkinianService {
     fileStorageService.assertUploadableImage(fotoNasabah);
     fileStorageService.assertUploadableImage(fotoKtp);
     fileStorageService.assertUploadableImage(fotoNpwp);
+    fileStorageService.assertLokasiImage(fotoLokasiKtp);
+    fileStorageService.assertLokasiImage(fotoLokasiDom);
+    fileStorageService.assertLokasiImage(fotoLokasiKantor);
 
     List<Map<String, Object>> perubahan = new ArrayList<>();
     collectPerubahan(perubahan, live, request, nik, nama);
@@ -221,6 +233,9 @@ public class OtorisasiPengkinianService {
     addFotoIfPresent(foto, "nasabah", live.getFotoNasabahPath(), fotoNasabah);
     addFotoIfPresent(foto, "ktp", live.getFotoKtpPath(), fotoKtp);
     addFotoIfPresent(foto, "npwp", live.getFotoNpwpPath(), fotoNpwp);
+    addFotoIfPresent(foto, "lokasi-ktp", live.getFotoLokasiKtpPath(), fotoLokasiKtp);
+    addFotoIfPresent(foto, "lokasi-dom", live.getFotoLokasiDomPath(), fotoLokasiDom);
+    addFotoIfPresent(foto, "lokasi-kantor", live.getFotoLokasiKantorPath(), fotoLokasiKantor);
     if (perubahan.isEmpty() && foto.isEmpty()) {
       return new AjukanResult("Tidak ada perubahan data.", null);
     }
@@ -267,7 +282,15 @@ public class OtorisasiPengkinianService {
     }
 
     if (!foto.isEmpty()) {
-      storeStagedFoto(saved.getId(), foto, fotoNasabah, fotoKtp, fotoNpwp);
+      storeStagedFoto(
+          saved.getId(),
+          foto,
+          fotoNasabah,
+          fotoKtp,
+          fotoNpwp,
+          fotoLokasiKtp,
+          fotoLokasiDom,
+          fotoLokasiKantor);
       saved.setSnapshotRingkas(writeSnapshot(live, nama, perubahan, foto));
       saved.touchUpdatedAt();
       requestRepository.save(saved);
@@ -350,6 +373,9 @@ public class OtorisasiPengkinianService {
       }
     }
 
+    if (!d.isDomisiliBerbedaKtp()) {
+      d.setFotoLokasiDomPath(d.getFotoLokasiKtpPath());
+    }
     d.touchUpdatedAt();
     debiturRepository.saveAndFlush(d);
     for (String old : liveLama) {
@@ -935,7 +961,10 @@ public class OtorisasiPengkinianService {
       List<Map<String, Object>> foto,
       MultipartFile fotoNasabah,
       MultipartFile fotoKtp,
-      MultipartFile fotoNpwp) {
+      MultipartFile fotoNpwp,
+      MultipartFile fotoLokasiKtp,
+      MultipartFile fotoLokasiDom,
+      MultipartFile fotoLokasiKantor) {
     for (Map<String, Object> row : foto) {
       String slot = String.valueOf(row.get("slot"));
       MultipartFile file =
@@ -943,6 +972,9 @@ public class OtorisasiPengkinianService {
             case "nasabah" -> fotoNasabah;
             case "ktp" -> fotoKtp;
             case "npwp" -> fotoNpwp;
+            case "lokasi-ktp" -> fotoLokasiKtp;
+            case "lokasi-dom" -> fotoLokasiDom;
+            case "lokasi-kantor" -> fotoLokasiKantor;
             default -> null;
           };
       String staged = fileStorageService.storePengkinianFoto(requestId, slot, file);
@@ -997,6 +1029,10 @@ public class OtorisasiPengkinianService {
     addText(out, "ktpRt", "RT KTP", live.getKtpRt(), blankToNull(r.ktpRt()));
     addText(out, "ktpRw", "RW KTP", live.getKtpRw(), blankToNull(r.ktpRw()));
     addText(out, "ktpAlamatLengkap", "Alamat KTP", live.getKtpAlamatLengkap(), blankToNull(r.ktpAlamatLengkap()));
+    Koordinat.Pair ktp = Koordinat.normalize(r.ktpLat(), r.ktpLng());
+    Koordinat.Pair kantor = Koordinat.normalize(r.kantorLat(), r.kantorLng());
+    addText(out, "ktpLat", "Latitude KTP", Koordinat.teks(live.getKtpLat()), Koordinat.teks(ktp.lat()));
+    addText(out, "ktpLng", "Longitude KTP", Koordinat.teks(live.getKtpLng()), Koordinat.teks(ktp.lng()));
 
     boolean beda = Boolean.TRUE.equals(r.domisiliBerbedaKtp());
     addText(out, "domisiliBerbedaKtp", "Domisili berbeda dengan KTP", yaTidak(live.isDomisiliBerbedaKtp()), yaTidak(beda));
@@ -1008,6 +1044,7 @@ public class OtorisasiPengkinianService {
     String domRt = beda ? blankToNull(r.domRt()) : blankToNull(r.ktpRt());
     String domRw = beda ? blankToNull(r.domRw()) : blankToNull(r.ktpRw());
     String domAlamat = beda ? blankToNull(r.domAlamatLengkap()) : blankToNull(r.ktpAlamatLengkap());
+    Koordinat.Pair dom = beda ? Koordinat.normalize(r.domLat(), r.domLng()) : ktp;
     addWilayah(out, "domProvinsi", "Provinsi domisili", live.getDomProvinsi(), domProv);
     addWilayah(out, "domKabkota", "Kabupaten/Kota domisili", live.getDomKabkota(), domKab);
     addWilayah(out, "domKecamatan", "Kecamatan domisili", live.getDomKecamatan(), domKec);
@@ -1016,6 +1053,8 @@ public class OtorisasiPengkinianService {
     addText(out, "domRt", "RT domisili", live.getDomRt(), domRt);
     addText(out, "domRw", "RW domisili", live.getDomRw(), domRw);
     addText(out, "domAlamatLengkap", "Alamat domisili", live.getDomAlamatLengkap(), domAlamat);
+    addText(out, "domLat", "Latitude domisili", Koordinat.teks(live.getDomLat()), Koordinat.teks(dom.lat()));
+    addText(out, "domLng", "Longitude domisili", Koordinat.teks(live.getDomLng()), Koordinat.teks(dom.lng()));
 
     addText(out, "statusKepemilikanRumah", "Status kepemilikan rumah", live.getStatusKepemilikanRumah(), blankToNull(r.statusKepemilikanRumah()));
     addText(out, "lamaTinggalTahun", "Lama tinggal (tahun)", intStr(live.getLamaTinggalTahun()), intStr(r.lamaTinggalTahun()));
@@ -1030,6 +1069,8 @@ public class OtorisasiPengkinianService {
     addText(out, "teleponKantor", "Telepon kantor", live.getTeleponKantor(), blankToNull(r.teleponKantor()));
     addText(out, "npwpPerusahaan", "NPWP perusahaan", live.getNpwpPerusahaan(), blankToNull(r.npwpPerusahaan()));
     addText(out, "alamatKantor", "Alamat kantor", live.getAlamatKantor(), blankToNull(r.alamatKantor()));
+    addText(out, "kantorLat", "Latitude kantor", Koordinat.teks(live.getKantorLat()), Koordinat.teks(kantor.lat()));
+    addText(out, "kantorLng", "Longitude kantor", Koordinat.teks(live.getKantorLng()), Koordinat.teks(kantor.lng()));
 
     addMoney(out, "penghasilanPokok", "Penghasilan pokok", live.getPenghasilanPokok(), r.penghasilanPokok());
     addMoney(out, "tunjanganTetap", "Tunjangan tetap", live.getTunjanganTetap(), r.tunjanganTetap());
@@ -1055,6 +1096,43 @@ public class OtorisasiPengkinianService {
     addText(out, p + "Nama", label + " — Nama", live.nama(), next.nama());
     addText(out, p + "Hubungan", label + " — Hubungan", live.hubungan(), next.hubungan());
     addText(out, p + "NomorHp", label + " — Nomor HP", live.nomorHp(), next.nomorHp());
+  }
+
+  private void setKoordinatPengkinian(Debitur d, DenahJenis jenis, boolean lat, Double value) {
+    Double latLama =
+        switch (jenis) {
+          case TEMPAT_TINGGAL -> d.getKtpLat();
+          case DOMISILI -> d.getDomLat();
+          case TEMPAT_KERJA -> d.getKantorLat();
+          case TAMBAHAN -> null;
+        };
+    Double lngLama =
+        switch (jenis) {
+          case TEMPAT_TINGGAL -> d.getKtpLng();
+          case DOMISILI -> d.getDomLng();
+          case TEMPAT_KERJA -> d.getKantorLng();
+          case TAMBAHAN -> null;
+        };
+    Double latBaru = lat ? value : latLama;
+    Double lngBaru = lat ? lngLama : value;
+    if (Koordinat.changed(latLama, lngLama, latBaru, lngBaru)) {
+      denahLokasiService.clearSlotMap(d.getId(), jenis);
+    }
+    switch (jenis) {
+      case TEMPAT_TINGGAL -> {
+        d.setKtpLat(latBaru);
+        d.setKtpLng(lngBaru);
+      }
+      case DOMISILI -> {
+        d.setDomLat(latBaru);
+        d.setDomLng(lngBaru);
+      }
+      case TEMPAT_KERJA -> {
+        d.setKantorLat(latBaru);
+        d.setKantorLng(lngBaru);
+      }
+      case TAMBAHAN -> {}
+    }
   }
 
   private void applyScalar(Debitur d, String field, String sesudah) {
@@ -1091,6 +1169,12 @@ public class OtorisasiPengkinianService {
       case "ktpRt" -> d.setKtpRt(v);
       case "ktpRw" -> d.setKtpRw(v);
       case "ktpAlamatLengkap" -> d.setKtpAlamatLengkap(v);
+      case "ktpLat" -> setKoordinatPengkinian(d, DenahJenis.TEMPAT_TINGGAL, true, Koordinat.parse(v));
+      case "ktpLng" -> setKoordinatPengkinian(d, DenahJenis.TEMPAT_TINGGAL, false, Koordinat.parse(v));
+      case "domLat" -> setKoordinatPengkinian(d, DenahJenis.DOMISILI, true, Koordinat.parse(v));
+      case "domLng" -> setKoordinatPengkinian(d, DenahJenis.DOMISILI, false, Koordinat.parse(v));
+      case "kantorLat" -> setKoordinatPengkinian(d, DenahJenis.TEMPAT_KERJA, true, Koordinat.parse(v));
+      case "kantorLng" -> setKoordinatPengkinian(d, DenahJenis.TEMPAT_KERJA, false, Koordinat.parse(v));
       case "domisiliBerbedaKtp" -> d.setDomisiliBerbedaKtp("Ya".equalsIgnoreCase(sesudah == null ? "" : sesudah.trim()));
       case "domProvinsi" -> d.setDomProvinsi(resolveWilayah(parseWilayahId(v)));
       case "domKabkota" -> d.setDomKabkota(resolveWilayah(parseWilayahId(v)));
@@ -1365,6 +1449,9 @@ public class OtorisasiPengkinianService {
       case "nasabah" -> d.getFotoNasabahPath();
       case "ktp" -> d.getFotoKtpPath();
       case "npwp" -> d.getFotoNpwpPath();
+      case "lokasi-ktp" -> d.getFotoLokasiKtpPath();
+      case "lokasi-dom" -> d.getFotoLokasiDomPath();
+      case "lokasi-kantor" -> d.getFotoLokasiKantorPath();
       default -> throw new ApiException(HttpStatus.CONFLICT, "Slot foto pengkinian tidak valid.");
     };
   }
@@ -1374,6 +1461,9 @@ public class OtorisasiPengkinianService {
       case "nasabah" -> d.setFotoNasabahPath(path);
       case "ktp" -> d.setFotoKtpPath(path);
       case "npwp" -> d.setFotoNpwpPath(path);
+      case "lokasi-ktp" -> d.setFotoLokasiKtpPath(path);
+      case "lokasi-dom" -> d.setFotoLokasiDomPath(path);
+      case "lokasi-kantor" -> d.setFotoLokasiKantorPath(path);
       default -> throw new ApiException(HttpStatus.CONFLICT, "Slot foto pengkinian tidak valid.");
     }
   }

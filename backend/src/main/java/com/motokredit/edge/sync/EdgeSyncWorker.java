@@ -35,6 +35,7 @@ public class EdgeSyncWorker {
   private final EdgePushKehadiranService pushKehadiranService;
   private final EdgeAbsensiImportService absensiImportService;
   private final EdgeBapImportService bapImportService;
+  private final EdgePushDenahService pushDenahService;
   private final FotoModelService fotoModelService;
 
   private final LinkedBlockingQueue<QueuedJob> queue = new LinkedBlockingQueue<>(QUEUE_CAPACITY);
@@ -51,6 +52,7 @@ public class EdgeSyncWorker {
       @Lazy EdgePushKehadiranService pushKehadiranService,
       @Lazy EdgeAbsensiImportService absensiImportService,
       @Lazy EdgeBapImportService bapImportService,
+      @Lazy EdgePushDenahService pushDenahService,
       @Lazy FotoModelService fotoModelService) {
     this.edgeFeatureGate = edgeFeatureGate;
     this.settingsRepository = settingsRepository;
@@ -59,6 +61,7 @@ public class EdgeSyncWorker {
     this.pushKehadiranService = pushKehadiranService;
     this.absensiImportService = absensiImportService;
     this.bapImportService = bapImportService;
+    this.pushDenahService = pushDenahService;
     this.fotoModelService = fotoModelService;
   }
 
@@ -254,11 +257,14 @@ public class EdgeSyncWorker {
         connectionService.recordRunResult("ERROR", "Import BAP: " + ex.getMessage());
         return;
       }
-      for (EdgeSyncJobType step :
-          new EdgeSyncJobType[] {EdgeSyncJobType.DENAH, EdgeSyncJobType.COLLECTOR}) {
-        log.debug("Edge sync stub: {}", step);
+      try {
+        summary.append(' ').append(pushDenahService.pushAll(settings));
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push denah: " + ex.getMessage());
+        return;
       }
-      summary.append(" Slot Denah/Collector masih stub.");
+      log.debug("Edge sync stub: {}", EdgeSyncJobType.COLLECTOR);
+      summary.append(" Slot Collector masih stub.");
       connectionService.recordRunResult("OK", summary.toString());
       return;
     }
@@ -279,6 +285,16 @@ public class EdgeSyncWorker {
         connectionService.recordRunResult("OK", msg);
       } catch (Exception ex) {
         connectionService.recordRunResult("ERROR", "Push kehadiran: " + ex.getMessage());
+      }
+      return;
+    }
+
+    if (job == EdgeSyncJobType.DENAH) {
+      try {
+        String msg = pushDenahService.pushAll(settings);
+        connectionService.recordRunResult("OK", msg);
+      } catch (Exception ex) {
+        connectionService.recordRunResult("ERROR", "Push denah: " + ex.getMessage());
       }
       return;
     }

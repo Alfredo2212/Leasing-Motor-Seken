@@ -199,7 +199,9 @@ function PhotoDragger(props: {
   existingLoading?: boolean
   existingError?: string | null
   label: string
+  maxBytes?: number
 }) {
+  const { message } = App.useApp()
   const fileList = (Form.useWatch(props.name) as UploadFile[] | undefined) ?? []
   return (
     <div className={styles.fotoSlot}>
@@ -221,7 +223,13 @@ function PhotoDragger(props: {
       >
         <Upload
           listType="picture-card"
-          beforeUpload={() => false}
+          beforeUpload={(file) => {
+            if (props.maxBytes && file.size > props.maxBytes) {
+              message.error('Foto lokasi maksimal 250 KB.')
+              return Upload.LIST_IGNORE
+            }
+            return false
+          }}
           maxCount={1}
           accept=".jpg,.jpeg,.png,image/jpeg,image/png"
           multiple={false}
@@ -238,6 +246,29 @@ function PhotoDragger(props: {
   )
 }
 
+const LOKASI_MAX_BYTES = 250 * 1024
+
+function formatKoordinat(lat?: number | null, lng?: number | null) {
+  if (lat == null || lng == null) return undefined
+  return `${lat}, ${lng}`
+}
+
+function parseKoordinat(raw: unknown, slot: 'ktp' | 'dom' | 'kantor') {
+  const text = String(raw ?? '').trim()
+  const latKey = slot === 'ktp' ? 'ktpLat' : slot === 'dom' ? 'domLat' : 'kantorLat'
+  const lngKey = slot === 'ktp' ? 'ktpLng' : slot === 'dom' ? 'domLng' : 'kantorLng'
+  if (!text) return { [latKey]: null, [lngKey]: null }
+  const parts = text.split(',').map((part) => part.trim())
+  const lat = Number(parts[0])
+  const lng = Number(parts[1])
+  if (parts.length !== 2 || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    throw new Error(
+      'Koordinat harus berformat latitude, longitude. Contoh: -6.200000, 106.816666',
+    )
+  }
+  return { [latKey]: lat, [lngKey]: lng }
+}
+
 export function NasabahPage() {
   const { message, modal } = App.useApp()
   const [rows, setRows] = useState<DebiturListItem[]>([])
@@ -246,12 +277,17 @@ export function NasabahPage() {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingCif, setEditingCif] = useState<string | null>(null)
   const [editingStatus, setEditingStatus] = useState<string | null>(null)
-  const [fotoHint, setFotoHint] = useState<{ nasabah?: string; ktp?: string; npwp?: string }>({})
-  const [existingFotoPreview, setExistingFotoPreview] = useState<{
-    nasabah?: { url: string | null; loading: boolean; error: string | null }
-    ktp?: { url: string | null; loading: boolean; error: string | null }
-    npwp?: { url: string | null; loading: boolean; error: string | null }
+  const [fotoHint, setFotoHint] = useState<{
+    nasabah?: string
+    ktp?: string
+    npwp?: string
+    'lokasi-ktp'?: string
+    'lokasi-dom'?: string
+    'lokasi-kantor'?: string
   }>({})
+  const [existingFotoPreview, setExistingFotoPreview] = useState<
+    Partial<Record<DebiturFotoJenis, { url: string | null; loading: boolean; error: string | null }>>
+  >({})
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
   const [listQ, setListQ] = useState('')
@@ -436,7 +472,14 @@ export function NasabahPage() {
       return
     }
 
-    const slots: DebiturFotoJenis[] = ['nasabah', 'ktp', 'npwp']
+    const slots: DebiturFotoJenis[] = [
+      'nasabah',
+      'ktp',
+      'npwp',
+      'lokasi-ktp',
+      'lokasi-dom',
+      'lokasi-kantor',
+    ]
     const active = slots.filter((jenis) => Boolean(fotoHint[jenis]))
     if (active.length === 0) {
       setExistingFotoPreview({})
@@ -486,7 +529,16 @@ export function NasabahPage() {
       cancelled = true
       for (const u of createdUrls) URL.revokeObjectURL(u)
     }
-  }, [mode, editingId, fotoHint.nasabah, fotoHint.ktp, fotoHint.npwp])
+  }, [
+    mode,
+    editingId,
+    fotoHint.nasabah,
+    fotoHint.ktp,
+    fotoHint.npwp,
+    fotoHint['lokasi-ktp'],
+    fotoHint['lokasi-dom'],
+    fotoHint['lokasi-kantor'],
+  ])
 
   const fillFormFromDetail = async (detail: Debitur) => {
     if (detail.ktpProvinsiId) {
@@ -532,6 +584,7 @@ export function NasabahPage() {
       ktpRt: detail.ktpRt ?? undefined,
       ktpRw: detail.ktpRw ?? undefined,
       ktpAlamatLengkap: detail.ktpAlamatLengkap ?? undefined,
+      ktpKoordinat: formatKoordinat(detail.ktpLat, detail.ktpLng),
       domisiliBerbedaKtp: detail.domisiliBerbedaKtp ?? false,
       domProvinsiId: detail.domProvinsiId ?? undefined,
       domKabkotaId: detail.domKabkotaId ?? undefined,
@@ -541,6 +594,7 @@ export function NasabahPage() {
       domRt: detail.domRt ?? undefined,
       domRw: detail.domRw ?? undefined,
       domAlamatLengkap: detail.domAlamatLengkap ?? undefined,
+      domKoordinat: formatKoordinat(detail.domLat, detail.domLng),
       statusKepemilikanRumah: detail.statusKepemilikanRumah ?? undefined,
       lamaTinggalTahun: detail.lamaTinggalTahun ?? undefined,
       lamaTinggalBulan: detail.lamaTinggalBulan ?? undefined,
@@ -554,6 +608,7 @@ export function NasabahPage() {
       teleponKantor: detail.teleponKantor ?? undefined,
       npwpPerusahaan: detail.npwpPerusahaan ?? undefined,
       alamatKantor: detail.alamatKantor ?? undefined,
+      kantorKoordinat: formatKoordinat(detail.kantorLat, detail.kantorLng),
       penghasilanPokok: detail.penghasilanPokok ?? undefined,
       tunjanganTetap: detail.tunjanganTetap ?? undefined,
       tunjanganTidakTetap: detail.tunjanganTidakTetap ?? undefined,
@@ -570,11 +625,17 @@ export function NasabahPage() {
       fotoNasabah: [],
       fotoKtp: [],
       fotoNpwp: [],
+      fotoLokasiKtp: [],
+      fotoLokasiDom: [],
+      fotoLokasiKantor: [],
     })
     setFotoHint({
       nasabah: detail.fotoNasabahPath ?? undefined,
       ktp: detail.fotoKtpPath ?? undefined,
       npwp: detail.fotoNpwpPath ?? undefined,
+      'lokasi-ktp': detail.fotoLokasiKtpPath ?? undefined,
+      'lokasi-dom': detail.fotoLokasiDomPath ?? undefined,
+      'lokasi-kantor': detail.fotoLokasiKantorPath ?? undefined,
     })
   }
 
@@ -685,6 +746,7 @@ export function NasabahPage() {
       ktpRt: (values.ktpRt as string)?.trim() || null,
       ktpRw: (values.ktpRw as string)?.trim() || null,
       ktpAlamatLengkap: (values.ktpAlamatLengkap as string)?.trim() || null,
+      ...parseKoordinat(values.ktpKoordinat, 'ktp'),
       domisiliBerbedaKtp: Boolean(values.domisiliBerbedaKtp),
       domProvinsiId: (values.domProvinsiId as number) ?? null,
       domKabkotaId: (values.domKabkotaId as number) ?? null,
@@ -694,6 +756,7 @@ export function NasabahPage() {
       domRt: (values.domRt as string)?.trim() || null,
       domRw: (values.domRw as string)?.trim() || null,
       domAlamatLengkap: (values.domAlamatLengkap as string)?.trim() || null,
+      ...parseKoordinat(values.domKoordinat, 'dom'),
       statusKepemilikanRumah: (values.statusKepemilikanRumah as string) || null,
       lamaTinggalTahun: (values.lamaTinggalTahun as number) ?? null,
       lamaTinggalBulan: (values.lamaTinggalBulan as number) ?? null,
@@ -707,6 +770,7 @@ export function NasabahPage() {
       teleponKantor: (values.teleponKantor as string)?.trim() || null,
       npwpPerusahaan: (values.npwpPerusahaan as string)?.trim() || null,
       alamatKantor: (values.alamatKantor as string)?.trim() || null,
+      ...parseKoordinat(values.kantorKoordinat, 'kantor'),
       penghasilanPokok: (values.penghasilanPokok as number) ?? null,
       tunjanganTetap: (values.tunjanganTetap as number) ?? null,
       tunjanganTidakTetap: (values.tunjanganTidakTetap as number) ?? null,
@@ -756,6 +820,9 @@ export function NasabahPage() {
       const fotoNasabah = fileFromList(values.fotoNasabah as UploadFile[] | undefined)
       const fotoKtp = fileFromList(values.fotoKtp as UploadFile[] | undefined)
       const fotoNpwp = fileFromList(values.fotoNpwp as UploadFile[] | undefined)
+      const fotoLokasiKtp = fileFromList(values.fotoLokasiKtp as UploadFile[] | undefined)
+      const fotoLokasiDom = fileFromList(values.fotoLokasiDom as UploadFile[] | undefined)
+      const fotoLokasiKantor = fileFromList(values.fotoLokasiKantor as UploadFile[] | undefined)
 
       let result: { message: string; debitur: Debitur }
       if (editingId != null || mode === 'edit') {
@@ -776,6 +843,9 @@ export function NasabahPage() {
           fotoNasabah,
           fotoKtp,
           fotoNpwp,
+          fotoLokasiKtp,
+          fotoLokasiDom,
+          fotoLokasiKantor,
           asDraft: opts.asDraft,
         })
       } else {
@@ -784,6 +854,9 @@ export function NasabahPage() {
           fotoNasabah,
           fotoKtp,
           fotoNpwp,
+          fotoLokasiKtp,
+          fotoLokasiDom,
+          fotoLokasiKantor,
           asDraft: opts.asDraft,
         })
         setEditingId(result.debitur.id)
@@ -1205,6 +1278,21 @@ export function NasabahPage() {
                   <Form.Item name="ktpAlamatLengkap" label="Alamat Lengkap">
                     <Input.TextArea rows={3} placeholder="Nama jalan, nomor rumah, dll." />
                   </Form.Item>
+                  <Form.Item
+                    name="ktpKoordinat"
+                    label="Koordinat lokasi KTP"
+                    extra="Opsional. Contoh: -6.200000, 106.816666. Kosongkan jika belum ada. Jangan isi 0, 0."
+                  >
+                    <Input placeholder="-6.200000, 106.816666" />
+                  </Form.Item>
+                  <PhotoDragger
+                    name="fotoLokasiKtp"
+                    label="lokasi KTP"
+                    maxBytes={LOKASI_MAX_BYTES}
+                    existingUrl={existingFotoPreview['lokasi-ktp']?.url}
+                    existingLoading={existingFotoPreview['lokasi-ktp']?.loading}
+                    existingError={existingFotoPreview['lokasi-ktp']?.error}
+                  />
                   <Form.Item name="domisiliBerbedaKtp" valuePropName="checked">
                     <Checkbox>Alamat domisili berbeda dengan alamat KTP</Checkbox>
                   </Form.Item>
@@ -1447,6 +1535,23 @@ export function NasabahPage() {
                         <Input.TextArea rows={2} />
                       </Form.Item>
                     </Col>
+                    <Col span={12}>
+                      <Form.Item
+                        name="domKoordinat"
+                        label="Koordinat domisili"
+                        extra="Opsional. Contoh: -6.200000, 106.816666"
+                      >
+                        <Input placeholder="-6.200000, 106.816666" />
+                      </Form.Item>
+                      <PhotoDragger
+                        name="fotoLokasiDom"
+                        label="lokasi domisili"
+                        maxBytes={LOKASI_MAX_BYTES}
+                        existingUrl={existingFotoPreview['lokasi-dom']?.url}
+                        existingLoading={existingFotoPreview['lokasi-dom']?.loading}
+                        existingError={existingFotoPreview['lokasi-dom']?.error}
+                      />
+                    </Col>
                   </Row>
                 ) : (
                   <Text type="secondary">
@@ -1582,6 +1687,25 @@ export function NasabahPage() {
                     <Form.Item name="alamatKantor" label="Alamat Kantor (ringkas)">
                       <Input.TextArea rows={2} />
                     </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <Form.Item
+                      name="kantorKoordinat"
+                      label="Koordinat kantor"
+                      extra="Opsional. Contoh: -6.200000, 106.816666"
+                    >
+                      <Input placeholder="-6.200000, 106.816666" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
+                    <PhotoDragger
+                      name="fotoLokasiKantor"
+                      label="lokasi kantor"
+                      maxBytes={LOKASI_MAX_BYTES}
+                      existingUrl={existingFotoPreview['lokasi-kantor']?.url}
+                      existingLoading={existingFotoPreview['lokasi-kantor']?.loading}
+                      existingError={existingFotoPreview['lokasi-kantor']?.error}
+                    />
                   </Col>
                 </Row>
                 <Divider>Penghasilan & Pengeluaran</Divider>

@@ -29,7 +29,7 @@ export function PengajuanHubPage() {
           key: 'denah',
           path: '/pengajuan/denah',
           title: 'Denah Lokasi',
-          description: 'Denah lokasi debitur — masih dalam pengembangan.',
+          description: 'Titik alamat nasabah, peta dari kantor, dan cetak PDF.',
           icon: <FolderOpenOutlined />,
           tone: 'blue' as const,
           visible: can('PENGAJUAN_DENAH'),

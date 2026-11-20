@@ -61,5 +61,11 @@ public record CreateDebiturRequest(
     BigDecimal cicilanKreditLain,
     BigDecimal biayaPendidikan,
     BigDecimal biayaLainnya,
+    Double ktpLat,
+    Double ktpLng,
+    Double domLat,
+    Double domLng,
+    Double kantorLat,
+    Double kantorLng,
     List<KontakDaruratDto> kontakDarurat) {
 }

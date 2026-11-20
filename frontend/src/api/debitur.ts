@@ -69,6 +69,12 @@ export type CreateDebiturPayload = {
   cicilanKreditLain?: number | null
   biayaPendidikan?: number | null
   biayaLainnya?: number | null
+  ktpLat?: number | null
+  ktpLng?: number | null
+  domLat?: number | null
+  domLng?: number | null
+  kantorLat?: number | null
+  kantorLng?: number | null
   kontakDarurat?: KontakDarurat[]
 }
 
@@ -84,6 +90,9 @@ export type Debitur = CreateDebiturPayload & {
   fotoNasabahPath?: string | null
   fotoKtpPath?: string | null
   fotoNpwpPath?: string | null
+  fotoLokasiKtpPath?: string | null
+  fotoLokasiDomPath?: string | null
+  fotoLokasiKantorPath?: string | null
   createdAt: string
   pengkinianMenunggu?: boolean
 }
@@ -157,6 +166,9 @@ export async function createDebitur(payload: {
   fotoNasabah?: File | null
   fotoKtp?: File | null
   fotoNpwp?: File | null
+  fotoLokasiKtp?: File | null
+  fotoLokasiDom?: File | null
+  fotoLokasiKantor?: File | null
   asDraft?: boolean
 }): Promise<{ message: string; debitur: Debitur }> {
   const qs = payload.asDraft ? '?asDraft=true' : ''
@@ -165,6 +177,9 @@ export async function createDebitur(payload: {
   if (payload.fotoNasabah) form.append('fotoNasabah', payload.fotoNasabah)
   if (payload.fotoKtp) form.append('fotoKtp', payload.fotoKtp)
   if (payload.fotoNpwp) form.append('fotoNpwp', payload.fotoNpwp)
+  if (payload.fotoLokasiKtp) form.append('fotoLokasiKtp', payload.fotoLokasiKtp)
+  if (payload.fotoLokasiDom) form.append('fotoLokasiDom', payload.fotoLokasiDom)
+  if (payload.fotoLokasiKantor) form.append('fotoLokasiKantor', payload.fotoLokasiKantor)
 
   const response = await fetch(`/api/debitur${qs}`, {
     method: 'POST',
@@ -201,17 +216,30 @@ export async function updateDebitur(
     fotoNasabah?: File | null
     fotoKtp?: File | null
     fotoNpwp?: File | null
+    fotoLokasiKtp?: File | null
+    fotoLokasiDom?: File | null
+    fotoLokasiKantor?: File | null
     asDraft?: boolean
   },
 ): Promise<{ message: string; debitur: Debitur; otorisasiRequestId?: number | null }> {
   const qs = payload.asDraft ? '?asDraft=true' : ''
-  const hasFile = Boolean(payload.fotoNasabah || payload.fotoKtp || payload.fotoNpwp)
+  const hasFile = Boolean(
+    payload.fotoNasabah ||
+      payload.fotoKtp ||
+      payload.fotoNpwp ||
+      payload.fotoLokasiKtp ||
+      payload.fotoLokasiDom ||
+      payload.fotoLokasiKantor,
+  )
   if (hasFile) {
     const form = new FormData()
     form.append('data', new Blob([JSON.stringify(payload.data)], { type: 'application/json' }))
     if (payload.fotoNasabah) form.append('fotoNasabah', payload.fotoNasabah)
     if (payload.fotoKtp) form.append('fotoKtp', payload.fotoKtp)
     if (payload.fotoNpwp) form.append('fotoNpwp', payload.fotoNpwp)
+    if (payload.fotoLokasiKtp) form.append('fotoLokasiKtp', payload.fotoLokasiKtp)
+    if (payload.fotoLokasiDom) form.append('fotoLokasiDom', payload.fotoLokasiDom)
+    if (payload.fotoLokasiKantor) form.append('fotoLokasiKantor', payload.fotoLokasiKantor)
     const response = await fetch(`/api/debitur/${id}${qs}`, {
       method: 'PUT',
       credentials: 'include',
@@ -254,7 +282,13 @@ export async function setDebiturAktif(
   return body as { message: string; debitur: Debitur }
 }
 
-export type DebiturFotoJenis = 'nasabah' | 'ktp' | 'npwp'
+export type DebiturFotoJenis =
+  | 'nasabah'
+  | 'ktp'
+  | 'npwp'
+  | 'lokasi-ktp'
+  | 'lokasi-dom'
+  | 'lokasi-kantor'
 
 /** Binary foto via credentials cookie (session) untuk preview di form. */
 export async function fetchDebiturFotoBlob(

@@ -212,6 +212,33 @@ public class Debitur {
   @Column(name = "foto_npwp_path", length = 512)
   private String fotoNpwpPath;
 
+  @Column(name = "ktp_lat")
+  private Double ktpLat;
+
+  @Column(name = "ktp_lng")
+  private Double ktpLng;
+
+  @Column(name = "dom_lat")
+  private Double domLat;
+
+  @Column(name = "dom_lng")
+  private Double domLng;
+
+  @Column(name = "kantor_lat")
+  private Double kantorLat;
+
+  @Column(name = "kantor_lng")
+  private Double kantorLng;
+
+  @Column(name = "foto_lokasi_ktp_path", length = 512)
+  private String fotoLokasiKtpPath;
+
+  @Column(name = "foto_lokasi_dom_path", length = 512)
+  private String fotoLokasiDomPath;
+
+  @Column(name = "foto_lokasi_kantor_path", length = 512)
+  private String fotoLokasiKantorPath;
+
   @Column(nullable = false)
   private boolean aktif = true;
 
@@ -691,6 +718,78 @@ public class Debitur {
 
   public void setFotoNpwpPath(String fotoNpwpPath) {
     this.fotoNpwpPath = fotoNpwpPath;
+  }
+
+  public Double getKtpLat() {
+    return ktpLat;
+  }
+
+  public void setKtpLat(Double ktpLat) {
+    this.ktpLat = ktpLat;
+  }
+
+  public Double getKtpLng() {
+    return ktpLng;
+  }
+
+  public void setKtpLng(Double ktpLng) {
+    this.ktpLng = ktpLng;
+  }
+
+  public Double getDomLat() {
+    return domLat;
+  }
+
+  public void setDomLat(Double domLat) {
+    this.domLat = domLat;
+  }
+
+  public Double getDomLng() {
+    return domLng;
+  }
+
+  public void setDomLng(Double domLng) {
+    this.domLng = domLng;
+  }
+
+  public Double getKantorLat() {
+    return kantorLat;
+  }
+
+  public void setKantorLat(Double kantorLat) {
+    this.kantorLat = kantorLat;
+  }
+
+  public Double getKantorLng() {
+    return kantorLng;
+  }
+
+  public void setKantorLng(Double kantorLng) {
+    this.kantorLng = kantorLng;
+  }
+
+  public String getFotoLokasiKtpPath() {
+    return fotoLokasiKtpPath;
+  }
+
+  public void setFotoLokasiKtpPath(String fotoLokasiKtpPath) {
+    this.fotoLokasiKtpPath = fotoLokasiKtpPath;
+  }
+
+  public String getFotoLokasiDomPath() {
+    return fotoLokasiDomPath;
+  }
+
+  public void setFotoLokasiDomPath(String fotoLokasiDomPath) {
+    this.fotoLokasiDomPath = fotoLokasiDomPath;
+  }
+
+  public String getFotoLokasiKantorPath() {
+    return fotoLokasiKantorPath;
+  }
+
+  public void setFotoLokasiKantorPath(String fotoLokasiKantorPath) {
+    this.fotoLokasiKantorPath = fotoLokasiKantorPath;
   }
 
   public boolean isAktif() {

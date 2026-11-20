@@ -22,6 +22,7 @@ public class FileStorageService {
 
   private static final Set<String> ALLOWED_EXT = Set.of("jpg", "jpeg", "png");
   private static final long MAX_BYTES = 2L * 1024 * 1024;
+  public static final long LOKASI_MAX_BYTES = 250L * 1024;
 
   private final Path root;
 
@@ -38,7 +39,7 @@ public class FileStorageService {
     if (file == null || file.isEmpty()) {
       return null;
     }
-    validateImage(file);
+    validateImage(file, MAX_BYTES, "Ukuran file maksimal 2MB.");
     String ext = extensionOf(file.getOriginalFilename());
     Path dir = root.resolve(cif);
     try {
@@ -57,7 +58,34 @@ public class FileStorageService {
     if (file == null || file.isEmpty()) {
       return;
     }
-    validateImage(file);
+    validateImage(file, MAX_BYTES, "Ukuran file maksimal 2MB.");
+  }
+
+  public void assertLokasiImage(MultipartFile file) {
+    if (file == null || file.isEmpty()) {
+      return;
+    }
+    validateImage(file, LOKASI_MAX_BYTES, "Ukuran foto lokasi maksimal 250 KB.");
+  }
+
+  /** Foto lokasi KTP / domisili / kantor. Hard max 250 KB. */
+  public String storeLokasiFoto(String cif, String jenis, MultipartFile file) {
+    if (file == null || file.isEmpty()) {
+      return null;
+    }
+    String safe = requireLokasiSlot(jenis);
+    validateImage(file, LOKASI_MAX_BYTES, "Ukuran foto lokasi maksimal 250 KB.");
+    String ext = extensionOf(file.getOriginalFilename());
+    Path dir = root.resolve(cif);
+    try {
+      Files.createDirectories(dir);
+      String filename = safe + "_" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
+      Path target = dir.resolve(filename);
+      file.transferTo(target);
+      return root.relativize(target).toString().replace('\\', '/');
+    } catch (IOException e) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal menyimpan foto lokasi.");
+    }
   }
 
   /**
@@ -71,7 +99,11 @@ public class FileStorageService {
       throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Folder pengkinian belum siap.");
     }
     String safeSlot = requireFotoSlot(slot);
-    validateImage(file);
+    if (safeSlot.startsWith("lokasi-")) {
+      validateImage(file, LOKASI_MAX_BYTES, "Ukuran foto lokasi maksimal 250 KB.");
+    } else {
+      validateImage(file, MAX_BYTES, "Ukuran file maksimal 2MB.");
+    }
     String ext = extensionOf(file.getOriginalFilename());
     Path dir = root.resolve("pengkinian").resolve(Long.toString(requestId));
     try {
@@ -164,9 +196,9 @@ public class FileStorageService {
     }
   }
 
-  private void validateImage(MultipartFile file) {
-    if (file.getSize() > MAX_BYTES) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, "Ukuran file maksimal 2MB.");
+  private void validateImage(MultipartFile file, long maxBytes, String sizeMessage) {
+    if (file.getSize() > maxBytes) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, sizeMessage);
     }
     String contentType = file.getContentType();
     if (contentType == null
@@ -202,8 +234,21 @@ public class FileStorageService {
 
   private static String requireFotoSlot(String slot) {
     String key = slot == null ? "" : slot.trim().toLowerCase(Locale.ROOT);
-    if (!key.equals("nasabah") && !key.equals("ktp") && !key.equals("npwp")) {
+    if (!key.equals("nasabah")
+        && !key.equals("ktp")
+        && !key.equals("npwp")
+        && !key.equals("lokasi-ktp")
+        && !key.equals("lokasi-dom")
+        && !key.equals("lokasi-kantor")) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Slot foto pengkinian tidak valid.");
+    }
+    return key;
+  }
+
+  private static String requireLokasiSlot(String slot) {
+    String key = slot == null ? "" : slot.trim().toLowerCase(Locale.ROOT);
+    if (!key.equals("lokasi-ktp") && !key.equals("lokasi-dom") && !key.equals("lokasi-kantor")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Slot foto lokasi tidak valid.");
     }
     return key;
   }

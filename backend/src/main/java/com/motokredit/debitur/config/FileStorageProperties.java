@@ -11,6 +11,7 @@ public class FileStorageProperties {
   private String fileStoragePathCompany = "./data/uploads/company";
   private String fileStoragePathAudit = "./data/audit";
   private String fileStoragePathBap = "./data/uploads/bap";
+  private String fileStoragePathDenah = "./data/uploads/denah";
   private String fotoModelPython = "python";
   private String fotoModelScript = "";
 
@@ -60,6 +61,14 @@ public class FileStorageProperties {
 
   public void setFileStoragePathBap(String fileStoragePathBap) {
     this.fileStoragePathBap = fileStoragePathBap;
+  }
+
+  public String getFileStoragePathDenah() {
+    return fileStoragePathDenah;
+  }
+
+  public void setFileStoragePathDenah(String fileStoragePathDenah) {
+    this.fileStoragePathDenah = fileStoragePathDenah;
   }
 
   public String getFotoModelPython() {

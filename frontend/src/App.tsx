@@ -36,6 +36,8 @@ import { BapLayout } from './pages/pengajuan/BapLayout'
 import { FotoAgunanDetailPage } from './pages/pengajuan/FotoAgunanDetailPage'
 import { FotoAgunanListPage } from './pages/pengajuan/FotoAgunanListPage'
 import { LaporanBapDetailPage } from './pages/pengajuan/LaporanBapDetailPage'
+import { DenahDetailPage } from './pages/pengajuan/DenahDetailPage'
+import { DenahListPage } from './pages/pengajuan/DenahListPage'
 import { LaporanBapListPage } from './pages/pengajuan/LaporanBapListPage'
 import { MasterPengajuanBapPage } from './pages/master/MasterPengajuanBapPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
@@ -361,7 +363,15 @@ function App() {
                 path="/pengajuan/denah"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="Denah Lokasi" message="Dalam Pengembangan" />
+                    <DenahListPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/denah/:debiturId"
+                element={
+                  <RequireMenu>
+                    <DenahDetailPage />
                   </RequireMenu>
                 }
               />
