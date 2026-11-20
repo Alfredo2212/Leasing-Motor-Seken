@@ -15,6 +15,8 @@
 
 ## 0. Keputusan yang sudah dikunci
 
+> **Naming hak/master (conflict → ikuti Cabang/runtime):** menu mapping = **`MASTER_TRANSAKSI`**; hak overlimit transaksi = **`OTOR_TRANSAKSI`**. Teks **Master Teller** / `MASTER_TELLER` / `OTOR_TELLER` di dokumen ini = **historis** — Cabang §2 no.24 / §14 + Playbook §0.2. **Collection** permukaan hidup = Laporan Angsuran (`/pelaporan/angsuran`; redirect `/collection/*`) — Cabang §19.9.
+
 | No | Topik | Keputusan |
 |----|--------|-----------|
 | 1 | Badan usaha | **PT Pembiayaan** |
@@ -27,7 +29,7 @@
 | 8 | Sumber kebenaran | **Dokumen ini (versi header)** · Overview mengikuti · PDF/chat lama yang bentrok = diabaikan |
 | 9 | Titik masuk sistem | Berkas kredit **sudah disetujui di luar sistem** → lalu **diinput** ke aplikasi |
 | 10 | Analisa kredit | **Tidak ada di MVP** |
-| 11 | Otorisasi | **Ada di MVP**. Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`** (overlimit setoran), **`OTOR_REVERSAL`** (overlimit reversal), **`OTOR_PELUNASAN_DIPERCEPAT`** (pelunasan dipercepat — **selalu** wajib otor, tanpa limit). Wajib **snapshot/histori**. Alur bersama: window pilih tukang otor (kompak) + **Minta Otorisasi** dan/atau **otor langsung di meja** + popup/Inbox di sisi assignee. Katalog → **§5.6 + §12.6 + §12.8** |
+| 11 | Otorisasi | **Ada di MVP**. Jenis aktif: **`DROPPING_KREDIT`**, **`OTOR_TELLER`** (overlimit setoran), **`OTOR_REVERSAL`** (overlimit reversal), **`OTOR_PELUNASAN_DIPERCEPAT`** (pelunasan dipercepat — **selalu** wajib otor, tanpa limit). Wajib **snapshot/histori**. Alur bersama: window pilih tukang otor (kompak) + **Minta Otorisasi** dan/atau **otor langsung di meja** + popup/Inbox di sisi assignee. Katalog → **§5.6 + §12.6 + §12.8**. **Naming runtime/Cabang:** hak overlimit transaksi = **`OTOR_TRANSAKSI`** — teks `OTOR_TELLER` di sini = historis (Cabang §14 + Playbook §0.2) |
 | 11a | Otorisasi — tiga putusan | Di **login tukang otor** (popup/Inbox): selalu **3 tombol** — **Setuju** / **Tolak** / **Revisi**. Setiap aksi putusan minta **password login** tukang otor. **Setuju** → keterangan **opsional**. **Tolak** & **Revisi** → keterangan **wajib**. Di window pengaju (teller/dropping): untuk otor segera hanya tombol **Setuju** (+ password assignee); Tolak/Revisi **tidak** di window itu |
 | 11b | Otorisasi — efek putusan (umum) | **Setuju** / **Tolak** = **terminal** untuk request itu (setoran: posting selesai atau batal finish; dropping Tolak → kredit `DITOLAK` terkunci). **Revisi** = form pengaju **tetap terbuka** (data lama); tampil **Keterangan Otorisasi** terakhir saja; boleh edit & ajukan ulang. Tutup window otor setelah Setuju/Tolak → window input posting/drop **ikut tutup**. Tutup setelah Revisi → window input **tetap buka** |
 | 11c | Otorisasi — window pilih tukang otor | Layout kompak (jangan terlalu besar) agar bisa **disejajarkan kiri–kanan** dengan window input posting / drop kredit (cek ulang data saat otor di meja). Isi: **Dropdown** assignee → tombol **Minta Otorisasi** → blok **Otorisasi langsung** (password + **Setuju**) → **Status** (Disetujui/Ditolak/Revisi) → **Keterangan** (baca). Boleh hanya otor langsung, hanya minta remote, atau keduanya |
@@ -38,8 +40,8 @@
 | 11h | Otorisasi — cabut hak & assignee nonaktif | SA **tidak boleh** cabut HAK jenis X dari user jika masih ada `MENUNGGU` ditunjuk ke user itu. Assignee nonaktif: request boleh gantung; pengaju cabut (tutup window) / ajukan ulang dengan assignee lain. Tidak ada otor otomatis |
 | 11i | Otorisasi — detail di sisi tukang otor | Pixel/layout lengkap 3-tombol **akan diperjelas lagi**. Yang sudah pasti: **semua detail input** (setoran / reversal teller **atau** data drop kredit) harus **jelas terbaca** agar otor bisa cek ulang sebelum putusan |
 | 11j | Otorisasi — Keterangan Otorisasi (UI draft) | Format tampil (hanya **putusan terakhir**): `Keterangan Otorisasi : {Nama} {Aksi} {teks}` — contoh: `Alfredo Revisi Tidak menggunakan sepatu`. Setelah setoran Setuju: “Disetujui oleh…” + keterangan di **detail histori setoran** saja |
-| 12 | Akses | **Menu-based** (tanpa RBAC) + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`, `OTOR_PELUNASAN_DIPERCEPAT`) + **Setting Limit User** (limit teller, limit reversal; SA juga diisi). SA punya semua menu + semua hak; **tidak boleh** nonaktif/hapus |
-| 13 | Collection | **Ada di MVP** — layar kerja **JTO / Kolek** saja (bukan laporan PDF). **Tanpa PTP** — bayar langsung di Teller. Engine hari tunggak + kolek = **Phase 4B**; layar Collection = **Phase 5**. Peringatan nasabah bermasalah = **nanti** |
+| 12 | Akses | **Menu-based** (tanpa RBAC) + **HAK OTORISASI** (`DROPPING_KREDIT`, `OTOR_TELLER`, `OTOR_REVERSAL`, `OTOR_PELUNASAN_DIPERCEPAT`) + **Setting Limit User** (limit teller, limit reversal; SA juga diisi). SA punya semua menu + semua hak; **tidak boleh** nonaktif/hapus. **Coding:** pakai **`OTOR_TRANSAKSI`** (bukan `OTOR_TELLER`) — Cabang §14 + Playbook §0.2 |
+| 13 | Collection | **Ada di MVP** — layar kerja **JTO / Kolek** saja (bukan laporan PDF). **Tanpa PTP** — bayar langsung di Teller. Engine hari tunggak + kolek = **Phase 4B**; layar Collection = **Phase 5**. Peringatan nasabah bermasalah = **nanti**. **Permukaan runtime/Cabang:** = Laporan Angsuran `/pelaporan/angsuran` (redirect `/collection/*`) — Cabang §19.9 |
 | 14 | Accounting | **Arah MVP ada** (COA / jurnal / GL) — **tanpa laporan keuangan / generate PDF** untuk sekarang. **COA master** = §0 no.50 + **§5.10 / §12.13**. **Mapping Dr/Cr** = **Master Teller** (§0 no.51 / §12.14) + **Master Kredit** (§0 no.52 / §12.15). **Jurnal otomatis** dari mapping + nominal transaksi (§0 no.51b) |
 | 15 | Menu Laporan & home dashboard angka | **Fitur** laporan + **KPI/angka di home** = **ditunda** (termasuk PDF laporan). **Slot sidebar** Laporan / Notifikasi / Log Aktivitas / Bantuan **boleh tampil** ala mockup sebagai **“Segera hadir”** (bukan fitur jalan) |
 | 16 | Audit Trail (modul) | **Paling akhir** — ditunda. Snapshot otorisasi **tetap ada**. Slot menu Log Aktivitas = Segera hadir dulu |
@@ -1100,7 +1102,8 @@ BANTUAN                ← Segera hadir
 LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 ```
 
-> **Collection** tidak ada di mockup asli — **tetap dimasukkan** ke sidebar MVP karena modul ada di scope (§0 no.13). Posisi: setingkat grup utama (di bawah Pembukuan / sebelum slot Laporan).
+> **Collection** tidak ada di mockup asli — **tetap dimasukkan** ke sidebar MVP karena modul ada di scope (§0 no.13). Posisi: setingkat grup utama (di bawah Pembukuan / sebelum slot Laporan).  
+> **Permukaan hidup (Cabang/runtime):** = **Laporan Angsuran** (`/pelaporan/angsuran`; `LAPORAN_ANGSURAN`; redirect `/collection/*`) — Cabang §19.8–§19.9. Jangan coding dual Collection terpisah jika sudah redirect.
 
 ### 7.3 Mapping label → modul → phase → menu_code (arah)
 
@@ -1129,7 +1132,7 @@ LOG AKTIVITAS          ← Segera hadir (Audit Trail ditunda)
 | Proses Pinjam / Jadwal | Jadwal angsuran | 3–4 | `JADWAL` | Generate di Setuju; lihat jadwal — **bukan** layar setor teller |
 | Pembukuan / COA | Alias struktur COA | 6 | `PEMBUKUAN_COA` | Redirect/alias ke `MASTER_COA` |
 | Pembukuan / Jurnal · GL | Accounting | 6 | `PEMBUKUAN_*` | Jurnal + GL + cek neraca EOD |
-| Collection /* | Collection | 5 | `COLLECTION_JTO` / `COLLECTION_KOLEK` | JTO / Kolek — layar kerja (tanpa PTP) |
+| Collection /* | Collection | 5 | `COLLECTION_JTO` / `COLLECTION_KOLEK` | JTO / Kolek — layar kerja (tanpa PTP). **Runtime:** permukaan = `/pelaporan/angsuran` (`LAPORAN_ANGSURAN`) — Cabang §19.9 |
 | Laporan | — | akhir | `LAPORAN` | Segera hadir |
 | Notifikasi | — | — | `NOTIFIKASI` | Segera hadir |
 | Bantuan | — | — | `BANTUAN` | Segera hadir |
@@ -2239,7 +2242,7 @@ Mapping Debet/Kredit **bukan** di layar ini → **Master Teller** (§12.14) / **
 
 ### 12.14 Master → Master Teller — katalog v0.26
 
-> **Naming (Cabang/runtime):** menu = **`MASTER_TRANSAKSI`**. Teks **Master Teller** / `MASTER_TELLER` di § ini = **usang** (historis spek). Conflict → Cabang §2 no.24 + Playbook §0.2. Isi mapping di bawah tetap acuan domain sampai diganti sesi spek terpisah.
+> **Naming (Cabang/runtime):** menu = **`MASTER_TRANSAKSI`**. Teks **Master Teller** / `MASTER_TELLER` di § ini = **usang** (historis spek). Hak overlimit terkait transaksi = **`OTOR_TRANSAKSI`** (bukan `OTOR_TELLER`). Conflict → Cabang §2 no.24 / §14 + Playbook §0.2. Isi mapping di bawah tetap acuan domain sampai diganti sesi spek terpisah.
 
 Menu **Master → Master Teller** (`MASTER_TELLER`). Mapping COA **per user** untuk transaksi teller.
 
