@@ -1,7 +1,7 @@
 # Blueprint MVP — Xentrix CORE
 
-> **Status:** Draft **v0.44** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
-> **Tanggal:** 19 November 2026 (pointer Cabang v0.19 pixel Neraca/LR/BB/Jurnal §19; domain kredit inti dari v0.28)  
+> **Status:** Draft **v0.45** — sumber kebenaran **Xentrix CORE** (**fokus MVP, bisa jalan dulu**)  
+> **Tanggal:** 20 November 2026 (pointer Cabang v0.20 filter mode `000` + pola operasional §19.0; domain kredit inti dari v0.28)  
 > **Kedalaman:** Blueprint ringkas + katalog field + **IA/menu (tersegmentasi di dokumen ini)** + rumus flat/denda + JTO/libur/kolek + pelunasan + **COA / neraca** + **Master Teller / Master Kredit mapping** + **PPKA (pencadangan)** + **amortisasi biaya kredit** + sanity check handoff + **catatan keluarga produk / lisensi**  
 > **Referensi:** PDF *Usulan Rancangan Aplikasi Kredit* (referensi saja; dokumen ini yang mengikat)  
 > **Bentuk dokumen:** **satu file `.md` ini** (segment jelas) — jangan pecah menu ke file MD baru kecuali nanti disepakati  
@@ -65,7 +65,7 @@
 | 33 | Admin / provisi | Field form tetap ada; **tidak mengubah** rumus angsuran flat §13 (biaya terpisah dari angsuran) |
 | 34 | Accounting `LOAN_DISBURSED` | Arah **Phase 6** saja. Phase 3/4: opsional stub/catatan event — **jangan** bangun GL penuh |
 | 35 | Validasi field (wajib/opsional) | **Untuk sekarang: jangan hard-wajibkan field** di form (nasabah / kredit / agunan / dll.). Fokus UI & alur dulu; **aturan validasi wajib** = fase setelah UI selesai |
-| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.19**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.12**; **§16 CIF**; **§17 Master Laporan**; **§18 kerangka filter UI**; **§19.1–§19.4 pixel Jurnal / Neraca / LR / BB**; Manual Debet **wipe**. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
+| 36 | Cabang / organisasi | MVP runtime sekarang = **satu pusat (`001`)**. Multi-cabang = fitur CORE berlisensi `BRANCH-…` (sekali pakai; nonaktif ≠ refund). Domain terkunci Cabang **v0.20**: Lisensi BRANCH **murni redeem**; **Master Operasional → Cabang**; **COA satu pohon** + tag `kode_cabang`; RAK; **§13.1–§13.12**; **§16 CIF**; **§17 Master Laporan**; **§18 filter UI mode `000`**; **§19.0–§19.4 pixel**; Manual Debet **wipe**. Coding **setelah** EDGE. Detail → `BLUEPRINT-CABANG-XENTRIX.md`. Bukan SKU “Xentrix BRANCH” |
 | 37 | Foto agunan | Upload gambar biasa (jenis/slot bebas — admin yang input). **Tanpa GPS**. Jumlah/slot wajib = menyusul bersama paket validasi (§0 no.35) |
 | 38 | Brand & shell UI | Nama produk default **Xentrix CORE**. Login + shell mengikuti **mockup** (Ant Design). Setelah login: **Dashboard notebook kosong** (welcome banner saja; **tanpa** KPI/chart/tabel). Pengaturan “menu awal favorit” = menyusul. Nama perusahaan buyer = Pengaturan Sistem |
 | 39 | Seed SA (dev) | Username **`admin`** / password **`Admin@123`** (ganti di production). SA = semua menu assignable; tidak bisa nonaktif/hapus |
@@ -1194,10 +1194,12 @@ Fokus: **bisa jalan**. Field **belum hard-wajib** (§0 no.35).
 - Mapping jurnal `AUTO_DEBIT` penuh + sumber dana dropping / piutang hybrid (§0 no.52d)  
 - Validasi keras / slip print teller  
 - Detail flow UI layar Collection JTO (Phase 5 — menyusul)  
-- Multi-cabang & nomor kontrak per cabang (domain Cabang v0.19; coding setelah EDGE)  
+- Multi-cabang & nomor kontrak per cabang (domain Cabang v0.20; coding setelah EDGE)  
 - Pengaturan “menu awal favorit” per user  
 - Peringatan nasabah bermasalah (fitur tambahan)  
 - Pixel UI breakdown pelunasan (layout jadwal) — diperjelas kemudian  
+
+**Terkunci v0.45 (20 Nov 2026):** Pointer Cabang **v0.20** — §18 mode semua = `000` (UI/URL/export); kontrol selalu tampil; §19.0 pola operasional. **Versi app tidak di-bump.**
 
 **Terkunci v0.44 (19 Nov 2026):** Pointer Cabang **v0.19** — §19.2–§19.4 pixel Neraca / LR / BB (+ §19.1 Jurnal). **Versi app tidak di-bump.**
 
@@ -2841,3 +2843,4 @@ SA login → Setting Penomoran + Master Parameter
 | 0.42 | 2026-11-19 | **Pointer Cabang v0.17** §18 kerangka filter UI (Keseluruhan/Semua Cabang; `000` atas; RAK eliminasi bila tampil). §0 no.36 sync. **Versi app tidak di-bump** |
 | 0.43 | 2026-11-19 | **Pointer Cabang v0.18** §19.1 pixel Laporan Jurnal. §0 no.36 sync. **Versi app tidak di-bump** |
 | 0.44 | 2026-11-19 | **Pointer Cabang v0.19** §19.2–§19.4 pixel Neraca / LR / BB. §0 no.36 sync. **Versi app tidak di-bump** |
+| 0.45 | 2026-11-20 | **Pointer Cabang v0.20** §18/`000` + §19.0 pola operasional. §0 no.36 sync. **Versi app tidak di-bump** |
