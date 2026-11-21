@@ -33,8 +33,8 @@ import com.motokredit.edge.sync.EdgePushDenahClient.EdgeDenahPushRequest;
 import com.motokredit.integration.domain.IntegrationSettings;
 import com.motokredit.integration.repo.IntegrationSettingsRepository;
 import com.motokredit.kehadiran.domain.KehadiranPoint;
-import com.motokredit.kehadiran.repo.KehadiranPointRepository;
 import com.motokredit.kehadiran.service.KehadiranPointService;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,19 +45,22 @@ class DenahLokasiServiceTest {
 
   private DebiturRepository debiturRepository;
   private DenahLokasiTitikRepository titikRepository;
-  private KehadiranPointRepository kehadiranRepository;
+  private KehadiranPointService kehadiranPointService;
   private IntegrationSettingsRepository integrationRepository;
   private DenahFileStorage denahFiles;
   private GoogleMapClient googleMapClient;
   private EdgeFeatureGate edgeFeatureGate;
   private DenahLokasiService service;
   private UserAccount actor;
+  private final List<KehadiranPoint> originCandidates = new ArrayList<>();
 
   @BeforeEach
   void setUp() {
+    originCandidates.clear();
     debiturRepository = mock(DebiturRepository.class);
     titikRepository = mock(DenahLokasiTitikRepository.class);
-    kehadiranRepository = mock(KehadiranPointRepository.class);
+    kehadiranPointService = mock(KehadiranPointService.class);
+    when(kehadiranPointService.listPushable()).thenAnswer(inv -> List.copyOf(originCandidates));
     integrationRepository = mock(IntegrationSettingsRepository.class);
     denahFiles = mock(DenahFileStorage.class);
     googleMapClient = mock(GoogleMapClient.class);
@@ -74,7 +77,7 @@ class DenahLokasiServiceTest {
         new DenahLokasiService(
             debiturRepository,
             titikRepository,
-            kehadiranRepository,
+            kehadiranPointService,
             integrationRepository,
             mock(CompanyBrandingRepository.class),
             mock(CompanyBrandingStorageService.class),
@@ -137,7 +140,6 @@ class DenahLokasiServiceTest {
   @Test
   void generateTanpaOriginDitolak() {
     when(debiturRepository.findById(1L)).thenReturn(Optional.of(nasabah(-6.2, 106.8)));
-    when(kehadiranRepository.findById(KehadiranPointService.DEFAULT_KODE_CABANG)).thenReturn(Optional.empty());
     ApiException ex = assertThrows(ApiException.class, () -> service.generate(actor, 1L));
     assertEquals(DenahLokasiService.MSG_ORIGIN, ex.getMessage());
   }
@@ -145,11 +147,7 @@ class DenahLokasiServiceTest {
   @Test
   void generateTanpaKeyDitolak() {
     when(debiturRepository.findById(1L)).thenReturn(Optional.of(nasabah(-6.2, 106.8)));
-    KehadiranPoint origin = new KehadiranPoint(KehadiranPointService.DEFAULT_KODE_CABANG);
-    origin.setLat(-6.17);
-    origin.setLng(106.8);
-    origin.setAktif(true);
-    when(kehadiranRepository.findById(KehadiranPointService.DEFAULT_KODE_CABANG)).thenReturn(Optional.of(origin));
+    originCandidates.add(origin("001", -6.17, 106.8));
     when(integrationRepository.findById(any())).thenReturn(Optional.empty());
     ApiException ex = assertThrows(ApiException.class, () -> service.generate(actor, 1L));
     assertEquals(DenahLokasiService.MSG_KEY, ex.getMessage());
@@ -161,11 +159,7 @@ class DenahLokasiServiceTest {
     when(debiturRepository.findById(1L)).thenReturn(Optional.of(debitur));
     when(titikRepository.findByDebiturIdOrderByIdAsc(1L)).thenReturn(List.of());
     when(titikRepository.findFirstByDebiturIdAndJenis(1L, DenahJenis.TEMPAT_TINGGAL)).thenReturn(Optional.empty());
-    KehadiranPoint origin = new KehadiranPoint(KehadiranPointService.DEFAULT_KODE_CABANG);
-    origin.setLat(-6.17);
-    origin.setLng(106.82);
-    origin.setAktif(true);
-    when(kehadiranRepository.findById(KehadiranPointService.DEFAULT_KODE_CABANG)).thenReturn(Optional.of(origin));
+    originCandidates.add(origin("001", -6.17, 106.82));
     IntegrationSettings settings = new IntegrationSettings();
     settings.setGoogleApiKey("kunci-uji");
     when(integrationRepository.findById(any())).thenReturn(Optional.of(settings));
@@ -179,6 +173,14 @@ class DenahLokasiServiceTest {
     assertEquals(1, result.dibuat());
     verify(googleMapClient)
         .staticMapPng(any(), anyDouble(), anyDouble(), anyDouble(), anyDouble(), any());
+  }
+
+  private static KehadiranPoint origin(String kode, double lat, double lng) {
+    KehadiranPoint point = new KehadiranPoint(kode);
+    point.setLat(lat);
+    point.setLng(lng);
+    point.setAktif(true);
+    return point;
   }
 
   @Test

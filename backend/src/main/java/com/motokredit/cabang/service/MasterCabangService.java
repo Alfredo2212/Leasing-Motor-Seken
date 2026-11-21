@@ -5,7 +5,9 @@ import com.motokredit.cabang.repo.MasterCabangRepository;
 import com.motokredit.cabang.web.dto.MasterCabangResponse;
 import com.motokredit.cabang.web.dto.UpdateMasterCabangRequest;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.kehadiran.service.KehadiranPointService;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Master Operasional → Cabang. PHASE 10.1: seed {@code 001} + slot dari redeem BRANCH. PHASE 10.2:
- * nama / aktif / nonaktif + kunci rename setelah jurnal bertag.
+ * nama / aktif / nonaktif + kunci rename setelah jurnal bertag. PHASE 16.1: sync titik Kehadiran
+ * saat slot baru / aktif berubah.
  */
 @Service
 public class MasterCabangService {
@@ -22,17 +25,27 @@ public class MasterCabangService {
 
   private final MasterCabangRepository repository;
   private final CabangJurnalTagProbe jurnalTagProbe;
+  private final ObjectProvider<KehadiranPointService> kehadiranPointService;
 
   @Autowired
   public MasterCabangService(
-      MasterCabangRepository repository, CabangJurnalTagProbe jurnalTagProbe) {
+      MasterCabangRepository repository,
+      CabangJurnalTagProbe jurnalTagProbe,
+      ObjectProvider<KehadiranPointService> kehadiranPointService) {
     this.repository = repository;
     this.jurnalTagProbe = jurnalTagProbe;
+    this.kehadiranPointService = kehadiranPointService;
   }
 
-  /** Tes / stub probe tanpa Spring. */
+  /** Tes / stub probe tanpa Spring (tanpa hook Kehadiran). */
   public MasterCabangService(MasterCabangRepository repository) {
-    this(repository, new CabangJurnalTagProbe());
+    this(repository, new CabangJurnalTagProbe(), null);
+  }
+
+  /** Tes dengan probe jurnal, tanpa hook Kehadiran. */
+  public MasterCabangService(
+      MasterCabangRepository repository, CabangJurnalTagProbe jurnalTagProbe) {
+    this(repository, jurnalTagProbe, null);
   }
 
   @Transactional(readOnly = true)
@@ -108,7 +121,9 @@ public class MasterCabangService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Slot cabang " + kode + " sudah ada.");
     }
     MasterCabang row = new MasterCabang(kode, null, false);
-    return repository.save(row);
+    MasterCabang saved = repository.save(row);
+    notifyKehadiranSlotCreated(saved.getKodeCabang());
+    return saved;
   }
 
   @Transactional
@@ -197,6 +212,7 @@ public class MasterCabangService {
             HttpStatus.BAD_REQUEST, "Cabang pusat (001) tidak boleh dinonaktifkan.");
       }
       row.setAktif(false);
+      notifyKehadiranAktifChanged(row.getKodeCabang(), false);
       return;
     }
     if (!hasNama(row.getNama())) {
@@ -207,6 +223,28 @@ public class MasterCabangService {
               + " belum diberi nama. Isi nama terlebih dahulu sebelum mengaktifkan.");
     }
     row.setAktif(true);
+    notifyKehadiranAktifChanged(row.getKodeCabang(), true);
+  }
+
+  private void notifyKehadiranSlotCreated(String kodeCabang) {
+    KehadiranPointService svc = kehadiranOrNull();
+    if (svc != null) {
+      svc.onBranchSlotCreated(kodeCabang);
+    }
+  }
+
+  private void notifyKehadiranAktifChanged(String kodeCabang, boolean aktif) {
+    KehadiranPointService svc = kehadiranOrNull();
+    if (svc != null) {
+      svc.onCabangAktifChanged(kodeCabang, aktif);
+    }
+  }
+
+  private KehadiranPointService kehadiranOrNull() {
+    if (kehadiranPointService == null) {
+      return null;
+    }
+    return kehadiranPointService.getIfAvailable();
   }
 
   private MasterCabangResponse toResponse(MasterCabang row) {

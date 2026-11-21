@@ -139,8 +139,15 @@ public class EdgeAbsensiService {
   }
 
   private Match matchPoint(double lat, double lng) {
-    List<EdgeKehadiranPoint> points = kehadiranRepository.findAll();
-    if (points.isEmpty()) {
+    return matchPoint(kehadiranRepository.findAll(), lat, lng);
+  }
+
+  /**
+   * Any-office: GPS dalam radius salah satu titik → nearest; tie → kode cabang lebih kecil (EDGE
+   * §2.14).
+   */
+  static Match matchPoint(List<EdgeKehadiranPoint> points, double lat, double lng) {
+    if (points == null || points.isEmpty()) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST,
           "Titik kehadiran belum tersedia di Edge. Simpan koordinat di CORE lalu push.");
@@ -227,5 +234,6 @@ public class EdgeAbsensiService {
     return 2 * r * Math.asin(Math.sqrt(a));
   }
 
-  private record Match(String kodeCabang, double distanceM) {}
+  record Match(String kodeCabang, double distanceM) {}
 }
+

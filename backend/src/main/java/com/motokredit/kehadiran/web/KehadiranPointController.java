@@ -10,6 +10,7 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,7 @@ public class KehadiranPointController {
     this.service = service;
   }
 
+  /** Daftar titik untuk cabang AKTIF saja (Cabang §7). */
   @GetMapping
   public ResponseEntity<List<KehadiranPointResponse>> list(
       @AuthenticationPrincipal AppUserDetails principal) {
@@ -42,5 +44,19 @@ public class KehadiranPointController {
       @AuthenticationPrincipal AppUserDetails principal,
       @Valid @RequestBody UpdateKehadiranPointRequest request) {
     return ResponseEntity.ok(service.updateDefault(principal.getUser(), request));
+  }
+
+  @GetMapping("/{kodeCabang:[0-9]{3}}")
+  public ResponseEntity<KehadiranPointResponse> get(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable String kodeCabang) {
+    return ResponseEntity.ok(service.get(principal.getUser(), kodeCabang));
+  }
+
+  @PutMapping("/{kodeCabang:[0-9]{3}}")
+  public ResponseEntity<KehadiranPointMutationResponse> update(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable String kodeCabang,
+      @Valid @RequestBody UpdateKehadiranPointRequest request) {
+    return ResponseEntity.ok(service.update(principal.getUser(), kodeCabang, request));
   }
 }

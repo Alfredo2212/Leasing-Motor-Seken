@@ -26,7 +26,6 @@ import com.motokredit.edge.EdgeFeatureGate;
 import com.motokredit.integration.domain.IntegrationSettings;
 import com.motokredit.integration.repo.IntegrationSettingsRepository;
 import com.motokredit.kehadiran.domain.KehadiranPoint;
-import com.motokredit.kehadiran.repo.KehadiranPointRepository;
 import com.motokredit.kehadiran.service.KehadiranPointService;
 import java.io.IOException;
 import java.time.Instant;
@@ -36,6 +35,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -54,7 +54,7 @@ public class DenahLokasiService {
 
   private final DebiturRepository debiturRepository;
   private final DenahLokasiTitikRepository titikRepository;
-  private final KehadiranPointRepository kehadiranRepository;
+  private final KehadiranPointService kehadiranPointService;
   private final IntegrationSettingsRepository integrationRepository;
   private final CompanyBrandingRepository brandingRepository;
   private final CompanyBrandingStorageService brandingStorage;
@@ -67,7 +67,7 @@ public class DenahLokasiService {
   public DenahLokasiService(
       DebiturRepository debiturRepository,
       DenahLokasiTitikRepository titikRepository,
-      KehadiranPointRepository kehadiranRepository,
+      @Lazy KehadiranPointService kehadiranPointService,
       IntegrationSettingsRepository integrationRepository,
       CompanyBrandingRepository brandingRepository,
       CompanyBrandingStorageService brandingStorage,
@@ -78,7 +78,7 @@ public class DenahLokasiService {
       EdgeFeatureGate edgeFeatureGate) {
     this.debiturRepository = debiturRepository;
     this.titikRepository = titikRepository;
-    this.kehadiranRepository = kehadiranRepository;
+    this.kehadiranPointService = kehadiranPointService;
     this.integrationRepository = integrationRepository;
     this.brandingRepository = brandingRepository;
     this.brandingStorage = brandingStorage;
@@ -198,7 +198,7 @@ public class DenahLokasiService {
   public GenerateResult generate(UserAccount actor, long debiturId) {
     gate(actor);
     Debitur d = requireDebitur(debiturId);
-    KehadiranPoint origin = requireOrigin();
+    List<KehadiranPoint> origins = requireOriginCandidates();
     String apiKey = requireGoogleKey();
     int dibuat = 0;
     int dilewati = 0;
@@ -215,6 +215,7 @@ public class DenahLokasiService {
         dilewati++;
         continue;
       }
+      KehadiranPoint origin = nearestOrigin(origins, titik.lat(), titik.lng());
       DenahLokasiTitik row = titik.row() == null ? slotBaru(d.getId(), titik.jenis()) : titik.row();
       if (row.getId() == null) {
         row = titikRepository.save(row);
@@ -344,13 +345,54 @@ public class DenahLokasiService {
     menuAccessService.requireMenu(actor, MenuCodes.PENGAJUAN_DENAH);
   }
 
-  private KehadiranPoint requireOrigin() {
-    KehadiranPoint point =
-        kehadiranRepository.findById(KehadiranPointService.DEFAULT_KODE_CABANG).orElse(null);
-    if (point == null || !point.isAktif() || !point.hasCoordinates()) {
+  /** Kandidat Origin = titik Kehadiran pushable (aktif + koordinat + cabang aktif). */
+  private List<KehadiranPoint> requireOriginCandidates() {
+    List<KehadiranPoint> points = kehadiranPointService.listPushable();
+    if (points.isEmpty()) {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_ORIGIN);
     }
-    return point;
+    return points;
+  }
+
+  /**
+   * Origin A = titik Kehadiran terdekat ke destination B; tie-break kode cabang lebih kecil (Cabang
+   * §8; EDGE §3.5).
+   */
+  static KehadiranPoint nearestOrigin(
+      List<KehadiranPoint> candidates, double destLat, double destLng) {
+    KehadiranPoint best = null;
+    double bestDistance = Double.MAX_VALUE;
+    for (KehadiranPoint p : candidates) {
+      if (p == null || !p.hasCoordinates()) {
+        continue;
+      }
+      double distance = haversineMeters(destLat, destLng, p.getLat(), p.getLng());
+      if (best == null
+          || distance < bestDistance
+          || (distance == bestDistance
+              && p.getKodeCabang().compareTo(best.getKodeCabang()) < 0)) {
+        best = p;
+        bestDistance = distance;
+      }
+    }
+    if (best == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_ORIGIN);
+    }
+    return best;
+  }
+
+  /** Haversine distance in meters. */
+  static double haversineMeters(double lat1, double lng1, double lat2, double lng2) {
+    double r = 6371000.0;
+    double dLat = Math.toRadians(lat2 - lat1);
+    double dLng = Math.toRadians(lng2 - lng1);
+    double a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2)
+            + Math.cos(Math.toRadians(lat1))
+                * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLng / 2)
+                * Math.sin(dLng / 2);
+    return 2 * r * Math.asin(Math.sqrt(a));
   }
 
   private String requireGoogleKey() {

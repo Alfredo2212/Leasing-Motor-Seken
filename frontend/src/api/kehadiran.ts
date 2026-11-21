@@ -21,15 +21,28 @@ export type UpdateKehadiranPointPayload = {
   aktif?: boolean
 }
 
-export async function getKehadiranDefault(): Promise<KehadiranPoint> {
-  const response = await fetch('/api/master/kehadiran/default', { credentials: 'include' })
+export async function listKehadiranPoints(): Promise<KehadiranPoint[]> {
+  const response = await fetch('/api/master/kehadiran', { credentials: 'include' })
+  return readJsonOrThrow<KehadiranPoint[]>(response, 'Gagal memuat daftar titik kehadiran')
+}
+
+export async function getKehadiranPoint(kodeCabang: string): Promise<KehadiranPoint> {
+  const response = await fetch(`/api/master/kehadiran/${encodeURIComponent(kodeCabang)}`, {
+    credentials: 'include',
+  })
   return readJsonOrThrow<KehadiranPoint>(response, 'Gagal memuat titik kehadiran')
 }
 
-export async function updateKehadiranDefault(
+/** Alias pusat — tetap ada untuk kompatibilitas. */
+export async function getKehadiranDefault(): Promise<KehadiranPoint> {
+  return getKehadiranPoint('001')
+}
+
+export async function updateKehadiranPoint(
+  kodeCabang: string,
   payload: UpdateKehadiranPointPayload,
 ): Promise<{ message: string; data: KehadiranPoint }> {
-  const response = await fetch('/api/master/kehadiran/default', {
+  const response = await fetch(`/api/master/kehadiran/${encodeURIComponent(kodeCabang)}`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -39,4 +52,10 @@ export async function updateKehadiranDefault(
     response,
     'Gagal menyimpan titik kehadiran',
   )
+}
+
+export async function updateKehadiranDefault(
+  payload: UpdateKehadiranPointPayload,
+): Promise<{ message: string; data: KehadiranPoint }> {
+  return updateKehadiranPoint('001', payload)
 }
