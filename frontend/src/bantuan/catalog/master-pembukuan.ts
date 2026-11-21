@@ -8,7 +8,7 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
   route: '/master/pembukuan',
   menuCode: 'MASTER_PEMBUKUAN',
   summary:
-    'Chart of Accounts, warna tampilan COA, serta induk COA Inventaris dan BDD.',
+    'Chart of Accounts (termasuk RAK), warna COA, mapping Inventaris/BDD/Persediaan.',
   sections: [
     {
       id: 'ringkasan',
@@ -20,7 +20,7 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Deskripsi grup: struktur akun buku besar, warna COA, dan mapping induk Inventaris / BDD.',
+          text: 'Deskripsi grup: struktur akun buku besar (satu pohon + tag cabang di jurnal), warna COA, dan mapping induk Inventaris / BDD / Persediaan.',
         },
         {
           type: 'ul',
@@ -29,11 +29,30 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
             'Warna COA — /master/pembukuan/warna-coa',
             'Inventaris — /master/pembukuan/inventaris',
             'BDD — /master/pembukuan/bdd',
+            'Persediaan — /master/pembukuan/persediaan',
           ],
         },
         {
           type: 'note',
-          text: 'Path lama /master/coa dialihkan ke /master/pembukuan/coa.',
+          text: 'Path lama /master/coa dialihkan ke /master/pembukuan/coa. Factory wipe tidak menghapus COA / flag RAK.',
+        },
+      ],
+    },
+    {
+      id: 'coa-rak',
+      title: 'RAK di Chart of Accounts',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Leaf RAK = akun detail (level 5) dengan flag RAK + binding `kode_cabang`. Per cabang wajib tepat satu RAK aktiva (kode 1xxxxx) dan satu RAK passiva (2xxxxx) agar Gate RAK / EOD lolos.',
+        },
+        {
+          type: 'ul',
+          items: [
+            'RAK dipakai sistem saat jurnal lintas cabang (auto sisip), bukan dipilih operator di setiap transaksi biasa.',
+            'Gate: RAK belum lengkap → transaksi/EOD yang butuh posting ditolak (pesan Bahasa Indonesia).',
+            'Neraca konsolidasi mengeliminasi RAK antar cabang.',
+          ],
         },
       ],
     },
@@ -279,6 +298,24 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
         {
           type: 'p',
           text: 'Tombol Simpan. Status lengkap = induk terisi.',
+        },
+      ],
+    },
+    {
+      id: 'tab-persediaan',
+      title: 'Tab Persediaan (master mapping)',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Route: /master/pembukuan/persediaan. Atur induk COA untuk Persediaan Kendaraan / Lainnya. Transaksi create di Pembukuan → Persediaan memilih leaf di bawah induk; pengkinian harga memakai COA yang sama tanpa pilih ulang.',
+        },
+        {
+          type: 'ul',
+          items: [
+            'Hak otor edit/convert: OTOR_PERSEDIAAN.',
+            'Laporan: /pelaporan/persediaan; Master Laporan TERBATAS kunci PERSEDIAAN.',
+            'Guide transaksi: lihat Panduan Persediaan di katalog (menu PEMBUKUAN_PERSEDIAAN).',
+          ],
         },
       ],
     },

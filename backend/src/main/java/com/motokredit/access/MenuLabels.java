@@ -39,7 +39,6 @@ public final class MenuLabels {
           Map.entry(MenuCodes.TRANSAKSI_LEDGER_LOKAL, "Transaksi / Transaksi Ledger Lokal"),
           Map.entry(MenuCodes.TRANSAKSI_REVERSAL, "Transaksi / Reversal Transaksi"),
           Map.entry(MenuCodes.TRANSAKSI_PELUNASAN_DIPERCEPAT, "Admin Kredit / Pelunasan Dipercepat"),
-          Map.entry(MenuCodes.MANUAL_DEBET_ANGSURAN, "Admin Kredit / Manual Debet Angsuran"),
           // Parent label UI: dulu "Proses Pinjam" → "Admin Kredit" (menu_code tidak berubah).
           Map.entry(MenuCodes.NASABAH, "Admin Kredit / Nasabah"),
           Map.entry(MenuCodes.KREDIT, "Admin Kredit / Kredit"),

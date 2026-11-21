@@ -22,6 +22,10 @@ export const PENOMORAN_GUIDE: HelpGuide = {
           type: 'p',
           text: 'Deskripsi halaman: atur kode tengah nomor kontrak dan prefix rekening kredit. Kode cabang bukan diatur di sini — terbit otomatis dari home pengaju saat Setuju Dropping. Sequence digenerate sistem saat Setuju.',
         },
+        {
+          type: 'note',
+          text: 'Pola multi-cabang: kontrak `…/{KODE}/{KODE_CABANG}/{tahun}`; rekening `{KODE_CABANG}{PREFIX}{seq}`. Setelah factory wipe, flag “pernah terbit” di-reset agar kode/prefix bisa diubah lagi sebelum nomor baru terbit.',
+        },
       ],
     },
     {

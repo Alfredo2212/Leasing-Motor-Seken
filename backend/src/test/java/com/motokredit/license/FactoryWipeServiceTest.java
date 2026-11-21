@@ -104,6 +104,12 @@ class FactoryWipeServiceTest {
           if (upper.contains("LICENSE_STATE")) {
             return 1L;
           }
+          if (upper.contains("MASTER_CABANG")) {
+            return 1L;
+          }
+          if (upper.contains("CHART_OF_ACCOUNTS")) {
+            return 5L;
+          }
           if (upper.contains("SELECT DAY_STATUS")) {
             return type.cast(dayStatus.get());
           }
@@ -186,10 +192,16 @@ class FactoryWipeServiceTest {
     assertFalse(clear.contains("user_limits"));
     assertFalse(clear.contains("master_transaksi_coa_maps"));
     assertFalse(clear.contains("company_branding"));
+    // PHASE 18.3 — Cabang §9.10: master cabang / RAK / kehadiran tidak ikut wipe
+    for (String preserved : FactoryWipeService.PRESERVE_CABANG_RAK_TABLES) {
+      assertFalse(clear.contains(preserved), () -> "jangan truncate " + preserved);
+    }
     assertTrue(clear.contains("journal_entries"));
     assertTrue(clear.contains("agunan"));
     assertTrue(clear.contains("agunan_eod_snapshots"));
     assertTrue(clear.contains("loan_contracts"));
     assertTrue(clear.contains("transaksi_deposits"));
+    assertTrue(clear.contains("transaksi_persediaan"));
+    assertTrue(clear.contains("transaksi_persediaan_foto"));
   }
 }

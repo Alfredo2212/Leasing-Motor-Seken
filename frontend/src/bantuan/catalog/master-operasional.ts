@@ -8,7 +8,7 @@ export const MASTER_OPERASIONAL_GUIDE: HelpGuide = {
   route: '/master/operasional',
   menuCode: 'MASTER_OPERASIONAL',
   summary:
-    'Kalender operasional: pola libur mingguan, tanggal libur tambahan, dan tanggal masuk override.',
+    'Cabang, titik Kehadiran, dan kalender operasional (hari libur / masuk override).',
   sections: [
     {
       id: 'ringkasan',
@@ -16,15 +16,58 @@ export const MASTER_OPERASIONAL_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Route grup: /master/operasional. Index mengalihkan ke /master/operasional/hari-libur. Dibutuhkan menu MASTER_OPERASIONAL (atau akun SA).',
+          text: 'Route grup: /master/operasional. Index mengalihkan ke /master/operasional/hari-libur. Menu MASTER_OPERASIONAL membuka Cabang + Hari Libur; titik Kehadiran butuh MASTER_OPERASIONAL_KEHADIRAN (atau SA).',
         },
         {
           type: 'p',
-          text: 'Deskripsi grup: kalender operasional dan parameter hari kerja. Breadcrumb: Dashboard → Master → Master Operasional. Saat ini hanya satu tab.',
+          text: 'Deskripsi grup: master organisasi cabang, titik absensi, dan kalender hari kerja. Breadcrumb: Dashboard → Master → Master Operasional.',
         },
         {
           type: 'ul',
-          items: ['Hari Libur — /master/operasional/hari-libur'],
+          items: [
+            'Hari Libur — /master/operasional/hari-libur',
+            'Cabang — /master/operasional/cabang',
+            'Kehadiran — /master/operasional/kehadiran',
+          ],
+        },
+        {
+          type: 'note',
+          text: 'Factory wipe setelah unlock lisensi CORE menghapus transaksi/jurnal, tetapi master Cabang dan titik Kehadiran tetap (Cabang §9.10).',
+        },
+      ],
+    },
+    {
+      id: 'tab-cabang',
+      title: 'Tab Cabang',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Daftar unit `kode_cabang` (001 pusat dan slot cabang dari redeem lisensi BRANCH). Slot baru dari redeem: kode otomatis, nama kosong, status NONAKTIF — SA mengisi nama lalu mengaktifkan.',
+        },
+        {
+          type: 'ul',
+          items: [
+            'Rename nama hanya selama belum pernah ada jurnal bertag kode itu.',
+            'Nonaktif mengikuti aturan Cabang §1 (bukan syarat RAK=0).',
+            'Home user dan penomoran memakai kode cabang aktif; lihat juga Setting → Penomoran.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'tab-kehadiran',
+      title: 'Tab Kehadiran',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Master titik absensi per cabang (koordinat + radius). Dipakai Absensi/Kehadiran Edge dan filter Laporan Kehadiran CORE. Tanpa titik ber-koordinat, Generate Map Denah ditolak.',
+        },
+        {
+          type: 'ul',
+          items: [
+            'Titik bisa multi-cabang setelah redeem BRANCH + sync Edge §2.14.',
+            'Menu grant: MASTER_OPERASIONAL_KEHADIRAN.',
+          ],
         },
       ],
     },

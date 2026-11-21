@@ -67,15 +67,16 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 5 | `draft` | Hak Otorisasi | `/setting/hak` | `SETTING_HAK` | |
 | 6 | `draft` | Limit Transaksi | `/setting/limit` | `SETTING_LIMIT_USER` | |
 | 7 | `draft` | Keamanan | `/setting/keamanan` | *(UI via SETTING_USER)* | Idle session, dll. |
-| 8 | `draft` | Penomoran | `/setting/penomoran` | `SETTING_PENOMORAN` | |
+| 8 | `draft` | Penomoran | `/setting/penomoran` | `SETTING_PENOMORAN` | PHASE 18.3: note multi-cabang + factory wipe |
+| 8b | `draft` | Lisensi | `/setting/lisensi` | `SETTING_LISENSI` | PHASE 18.3 |
 | 9 | `draft` | Kolom Laporan | `/setting/kolom-laporan` | `SETTING_KOLOM_LAPORAN` | |
 
 ### Master
 
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
-| 10 | `draft` | Master Operasional | `/master/operasional` | `MASTER_OPERASIONAL` | Incl. Hari Libur + setiap pengaturan di dalamnya |
-| 11 | `draft` | Master Pembukuan | `/master/pembukuan` | `MASTER_PEMBUKUAN` | COA, warna COA, inventaris master, BDD master, dll. |
+| 10 | `draft` | Master Operasional | `/master/operasional` | `MASTER_OPERASIONAL` | PHASE 18.3: Cabang + Kehadiran + Hari Libur |
+| 11 | `draft` | Master Pembukuan | `/master/pembukuan` | `MASTER_PEMBUKUAN` | PHASE 18.3: RAK + Persediaan mapping |
 | 12 | `draft` | Master Transaksi | `/master/transaksi` | `MASTER_TRANSAKSI` | Titipan, kas, non-tunai, mapping, dll. |
 | 13 | `draft` | Master Kredit | `/master/kredit` | `MASTER_KREDIT` | Produk, parameter kredit, dll. |
 
@@ -102,7 +103,7 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 25 | `draft` | Agunan | `/proses/agunan` | `AGUNAN` | |
 | 26 | `draft` | Jadwal Angsuran | `/proses/jadwal` | `JADWAL` | |
 | 27 | `draft` | Pelunasan Dipercepat | `/proses/pelunasan` | `TRANSAKSI_PELUNASAN_DIPERCEPAT` | |
-| 28 | `draft` | Manual Debet Angsuran | `/proses/manual-debet` | `MANUAL_DEBET_ANGSURAN` | |
+| 28 | `wiped` | Manual Debet Angsuran | `/proses/manual-debet` | `MANUAL_DEBET_ANGSURAN` | PHASE 18.1 wipe — histori `MANUAL_DEBET` tetap dilabel di laporan |
 
 ### Otorisasi
 
@@ -119,6 +120,7 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 32 | `draft` | Rincian ABA | `/pembukuan/rincian-aba` | `PEMBUKUAN_RINCIAN_ABA` | |
 | 33 | `draft` | Inventaris | `/pembukuan/inventaris` | `PEMBUKUAN_INVENTARIS` | |
 | 34 | `draft` | BDD | `/pembukuan/bdd` | `PEMBUKUAN_BDD` | |
+| 34b | `draft` | Persediaan | `/pembukuan/persediaan` | `PEMBUKUAN_PERSEDIAAN` | PHASE 18.3 |
 
 ### Pelaporan
 
@@ -135,6 +137,7 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 43 | `draft` | Laporan Laba Rugi | `/pelaporan/laba-rugi` | `LAPORAN_LABA_RUGI` | |
 | 44 | `draft` | Laporan Inventaris | `/pelaporan/inventaris` | `LAPORAN_INVENTARIS` | |
 | 45 | `draft` | Laporan BDD | `/pelaporan/bdd` | `LAPORAN_BDD` | |
+| 45b | `draft` | Laporan Persediaan | `/pelaporan/persediaan` | `LAPORAN_PERSEDIAAN` | PHASE 18.3 |
 
 ### Audit
 

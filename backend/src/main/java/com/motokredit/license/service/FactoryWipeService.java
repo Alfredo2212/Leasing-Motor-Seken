@@ -18,9 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Factory wipe / reset tanpa drop schema. Mempertahankan {@code license_state} (anchor trial tidak
  * di-reset), {@code flyway_schema_history}, seluruh {@code users} (termasuk SA), dan katalog master
- * (COA, wilayah, produk, bank kas, master_* global, mapping COA per user). Menghapus transaksi,
- * jurnal, kontrak, debitur, dan agunan, lalu mereset tanggal bisnis ke hari kalender server
- * Asia/Jakarta.
+ * (COA + flag RAK, {@code master_cabang}, wilayah, produk, bank kas, master_* global, mapping COA
+ * per user, titik Kehadiran). Menghapus transaksi, jurnal, kontrak, debitur, persediaan trx, dan
+ * agunan, lalu mereset tanggal bisnis ke hari kalender server Asia/Jakarta.
+ *
+ * <p>Cabang §9.10 / PHASE 18.3: <strong>jangan</strong> truncate {@code master_cabang} atau COA RAK
+ * ({@code chart_of_accounts.is_rak}).
  *
  * <p>Di-wire dari {@link LicenseService} hanya setelah kode lisensi pertama kali diterima. Trial
  * yang habis tidak memanggil wipe ini. {@code users} tidak di-truncate: master yang dipertahankan
@@ -28,6 +31,18 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class FactoryWipeService {
+
+  /**
+   * Katalog / fondasi multi-cabang yang wajib tetap ada setelah wipe (Cabang §9.10). Dipakai assertion
+   * tes + dokumentasi — bukan daftar TRUNCATE.
+   */
+  public static final List<String> PRESERVE_CABANG_RAK_TABLES =
+      List.of(
+          "master_cabang",
+          "chart_of_accounts",
+          "kehadiran_points",
+          "license_branch_redeems",
+          "user_laporan_scope");
 
   /**
    * Tabel transaksi, jurnal, dan agunan yang di-TRUNCATE. Bukan user dan bukan katalog master.
@@ -70,6 +85,8 @@ public class FactoryWipeService {
           "transaksi_early_payoffs",
           "transaksi_inventaris",
           "transaksi_bdd",
+          "transaksi_persediaan_foto",
+          "transaksi_persediaan",
           "journal_entries",
           "gl_balances",
           "otorisasi_requests",
@@ -187,6 +204,20 @@ public class FactoryWipeService {
       throw new ApiException(
           HttpStatus.INTERNAL_SERVER_ERROR,
           "Wipe gagal: anchor license_state berubah (trial tidak boleh di-refresh).");
+    }
+
+    Long cabangCount = jdbc.queryForObject("SELECT COUNT(*) FROM master_cabang", Long.class);
+    if (cabangCount == null || cabangCount < 1L) {
+      throw new ApiException(
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          "Wipe gagal: master cabang hilang (harus tetap ada setelah factory wipe).");
+    }
+
+    Long coaCount = jdbc.queryForObject("SELECT COUNT(*) FROM chart_of_accounts", Long.class);
+    if (coaCount == null || coaCount < 1L) {
+      throw new ApiException(
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          "Wipe gagal: Chart of Accounts hilang (termasuk flag RAK).");
     }
 
     LocalDate expectedDate = LocalDate.now(clock);

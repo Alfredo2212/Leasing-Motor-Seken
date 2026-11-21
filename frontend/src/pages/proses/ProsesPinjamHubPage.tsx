@@ -1,7 +1,6 @@
 import {
   CalendarOutlined,
   CarOutlined,
-  DollarOutlined,
   FileDoneOutlined,
   SolutionOutlined,
   TeamOutlined,
@@ -73,15 +72,6 @@ export function ProsesPinjamHubPage() {
           icon: <ThunderboltOutlined />,
           tone: 'blue' as const,
           visible: can('TRANSAKSI_PELUNASAN_DIPERCEPAT'),
-        },
-        {
-          key: 'manual-debet',
-          path: '/proses/manual-debet',
-          title: 'Manual Debet Angsuran',
-          description: 'Potong angsuran due/overdue dari titipan tanpa menunggu EOD.',
-          icon: <DollarOutlined />,
-          tone: 'teal' as const,
-          visible: can('MANUAL_DEBET_ANGSURAN'),
         },
       ]
         .filter((c) => c.visible)

@@ -1,7 +1,7 @@
 # Playbook Implementasi Xentrix
 
-> **Status:** v1.3 — **sumber kebenaran eksekusi coding** (urutan, conflict resolution, DoD per phase)  
-> **Tanggal:** 20 November 2026  
+> **Status:** v1.4 — **sumber kebenaran eksekusi coding** (urutan, conflict resolution, DoD per phase)  
+> **Tanggal:** 21 November 2026  
 > **Bahasa:** Indonesia (selaras blueprint)  
 > **Domain SoT (tetap berlaku):**  
 > - `BLUEPRINT-CORE-XENTRIX.md` (v0.49)  
@@ -1614,95 +1614,97 @@ Cek balik MD: EDGE §6.6
 
 ## Section 20 — Matriks coverage (anti-tersisa)
 
-Centang saat audit PHASE 18.2.  
-Acuan audit tambahan: checklist EDGE §2–§6 + Cabang §9–§19 (sudah di-merge ke v1.2).
+Centang saat audit **PHASE 18.2** (2026-11-21).  
+Acuan audit tambahan: checklist EDGE §2–§6 + Cabang §9–§19 (sudah di-merge ke v1.2).  
+Legenda **Status:** `[x]` coded · `parking` = §0.6 / companion open · `ops` = lab/ops §19 · `skip` = opsional default · `ditunda` = sengaja di luar playbook coding.
 
 ### 20.1 EDGE
 
-| Spek | Phase |
-| --- | --- |
-| §99 / menu_code seed | 2.0 |
-| §0.0 Lisensi/gate/hide | 2.1 |
-| §0.1 Topologi/URL/worker | 2.2–2.3 |
-| §0.2 User/push/login/wajah | 2.4–2.5 |
-| SMTP + Google key settings | 2.6 |
-| §1 BAP Edge+pull+Laporan+Master Pengajuan Kr | 4.1–4.3 |
-| §1.11 Foto Agunan/Model AI | 5.1–5.2 |
-| §2 Absensi+Kehadiran+Laporan | 3.1–3.4 |
-| §2.14 multi-cabang sync | 16.1 |
-| §3 Denah | 6.0–6.3; Origin harden 16.2 |
-| §4 Collector pool/feedback/laporan/Gmap/Angsuran/Pantau | 7.1–7.6 |
-| §4.6 filter cabang CORE | 15.13 |
-| §5 Otorisasi Web+Email | 8.1–8.2 |
-| §6 Lab | 19.1–19.3 |
-| §99 opens | parking §0.6 / tetapkan di phase terkait |
+| Spek | Phase | Status |
+| --- | --- | --- |
+| §99 / menu_code seed | 2.0 | [x] |
+| §0.0 Lisensi/gate/hide | 2.1 | [x] |
+| §0.1 Topologi/URL/worker | 2.2–2.3 | [x] |
+| §0.2 User/push/login/wajah | 2.4–2.5 | [x] |
+| SMTP + Google key settings | 2.6 | [x] |
+| §1 BAP Edge+pull+Laporan+Master Pengajuan Kr | 4.1–4.3 | [x] |
+| §1.11 Foto Agunan/Model AI | 5.1–5.2 | [x] |
+| §2 Absensi+Kehadiran+Laporan | 3.1–3.4 | [x] |
+| §2.14 multi-cabang sync | 16.1 | [x] |
+| §3 Denah | 6.0–6.3; Origin harden 16.2 | [x] |
+| §4 Collector pool/feedback/laporan/Gmap/Angsuran/Pantau | 7.1–7.6 | [x] |
+| §4.6 filter cabang CORE | 15.13 | [x] |
+| §5 Otorisasi Web+Email | 8.1–8.2 | [x] |
+| §6 Lab | 19.1–19.3 | ops |
+| §99 opens | parking §0.6 / tetapkan di phase terkait | parking |
 
 ### 20.2 Cabang
 
-| Spek | Phase |
-| --- | --- |
-| §0–§1 BRANCH+Master Cabang | 10.1–10.2 |
-| §6 home_branch | 10.3 |
-| §5 penomoran+backfill | 11.1–11.2 |
-| §2–§3 RAK | 12.1 |
-| Tag jurnal | 12.2 |
-| §13.12 Gate EOD | 12.3 |
-| §4 tampilan RAK neraca | 12.4 (+ UI 15.5) |
-| §13.1–§13.11 | 13.1–13.11 |
-| Pembukuan tag Inv/BDD/Persediaan | 13.12 |
-| §14 hak/limit | 14.1–14.2 |
-| §16 CIF | 15.1 |
-| §17 ML | 15.2 |
-| §18 filter | 15.3 |
-| §19.0–§19.12 | 15.4–15.13 |
-| Persediaan pixel | 15.14 |
-| §15 residual | 15.15 |
-| §19.11 Jadwal/Pelunasan (opsional) | 15.16 |
-| §7–§8 × EDGE | 16.1–16.2 |
-| §9 inventaris dampak | tersebar 10–16; audit 15.15+18.2 |
-| §10 open | parking §0.6 |
+| Spek | Phase | Status |
+| --- | --- | --- |
+| §0–§1 BRANCH+Master Cabang | 10.1–10.2 | [x] |
+| §6 home_branch | 10.3 | [x] |
+| §5 penomoran+backfill | 11.1–11.2 | [x] |
+| §2–§3 RAK | 12.1 | [x] |
+| Tag jurnal | 12.2 | [x] |
+| §13.12 Gate EOD | 12.3 | [x] |
+| §4 tampilan RAK neraca | 12.4 (+ UI 15.5) | [x] |
+| §13.1–§13.11 | 13.1–13.11 | [x] |
+| Pembukuan tag Inv/BDD/Persediaan | 13.12 | [x] |
+| §14 hak/limit | 14.1–14.2 | [x] |
+| §16 CIF | 15.1 | [x] |
+| §17 ML | 15.2 | [x] |
+| §18 filter | 15.3 | [x] |
+| §19.0–§19.12 | 15.4–15.13 | [x] |
+| Persediaan pixel | 15.14 | [x] |
+| §15 residual | 15.15 | [x] |
+| §19.11 Jadwal/Pelunasan (opsional) | 15.16 | skip |
+| §7–§8 × EDGE | 16.1–16.2 | [x] |
+| §9 inventaris dampak | tersebar 10–16; audit 15.15+18.2 | [x] |
+| §9.10 Bantuan + factory wipe cabang | 18.3 | [x] |
+| §10 open | parking §0.6 | parking |
 
 ### 20.3 Persediaan
 
-| Spek | Phase |
-| --- | --- |
-| Menu/hak/master | 9.1 |
-| Create+jurnal | 9.2 |
-| Pengkinian | 9.3 |
-| Convert | 9.4 |
-| Laporan+ML | 9.5; 15.14 |
-| Multi-cabang arah | 13.12; 14.x; 15.14 |
+| Spek | Phase | Status |
+| --- | --- | --- |
+| Menu/hak/master | 9.1 | [x] |
+| Create+jurnal | 9.2 | [x] |
+| Pengkinian | 9.3 | [x] |
+| Convert | 9.4 | [x] |
+| Laporan+ML | 9.5; 15.14 | [x] |
+| Multi-cabang arah | 13.12; 14.x; 15.14 | [x] |
 
 ### 20.4 HQ
 
-| Spek | Phase |
-| --- | --- |
-| §0–§1 skeleton+perusahaan | 17.1 |
-| §2–§4 lisensi | 17.2 |
-| §6 package | 17.3 |
-| §5 skema data (arah) | 17.1–17.2 |
-| §7 dampak verifier CORE | 17.2 |
-| §8 opens | parking / Stop & tanya |
+| Spek | Phase | Status |
+| --- | --- | --- |
+| §0–§1 skeleton+perusahaan | 17.1 | [x] |
+| §2–§4 lisensi | 17.2 | [x] |
+| §6 package | 17.3 | [x] |
+| §5 skema data (arah) | 17.1–17.2 | [x] |
+| §7 dampak verifier CORE | 17.2 | [x] |
+| §8 opens | parking / Stop & tanya | parking |
 
 ### 20.5 CORE closeout terkait companion
 
-| Spek | Phase |
-| --- | --- |
-| Manual Debet wipe / EOD 1b / PAID_OFF | 13.11; 18.1 |
-| Pointer naming Master Transaksi / OTOR_TRANSAKSI | 1.2 |
-| Persediaan pointer §0 no.36a | 9.x |
-| Lisensi tabs | 2.1; 10.1 |
+| Spek | Phase | Status |
+| --- | --- | --- |
+| Manual Debet wipe / EOD 1b / PAID_OFF | 13.11; 18.1 | [x] |
+| Pointer naming Master Transaksi / OTOR_TRANSAKSI | 1.2 | [x] |
+| Persediaan pointer §0 no.36a | 9.x | [x] |
+| Lisensi tabs | 2.1; 10.1 | [x] |
 
 ### 20.6 Yang sengaja TIDAK masuk coding playbook ini
 
-| Item | Alasan |
-| --- | --- |
-| Analisa kredit / badan usaha / GPS agunan CORE / RBAC | CORE ditunda |
-| Audit Trail modul penuh | CORE ditunda |
-| Native mobile | Ditunda |
-| Blacklist lisensi | HQ MVP tidak |
-| Multi-Edge | Open |
-| Rewrite seluruh IA CORE “Segera hadir” historis | Pointer saja; runtime sudah laporan |
+| Item | Alasan | Status |
+| --- | --- | --- |
+| Analisa kredit / badan usaha / GPS agunan CORE / RBAC | CORE ditunda | ditunda |
+| Audit Trail modul penuh | CORE ditunda | ditunda |
+| Native mobile | Ditunda | ditunda |
+| Blacklist lisensi | HQ MVP tidak | ditunda |
+| Multi-Edge | Open | parking |
+| Rewrite seluruh IA CORE “Segera hadir” historis | Pointer saja; runtime sudah laporan | ditunda |
 
 ---
 
@@ -1730,3 +1732,4 @@ Setelah DoD: cek balik companion MD yang disebut phase.
 | 1.1 | 2026-11-20 | Tambah 2.0 menu_code seed, 2.6 SMTP/Google, 6.0 prasyarat Denah, 12.4 engine RAK §4; indeks+job sync table; DoD §13 diperketat; coverage matrix update |
 | 1.2 | 2026-11-20 | Gap-fill dari audit EDGE §2–§6 + Cabang §9–§19: shell face/Leaflet/staging; Nasabah null≠0,0; Denah artefak; Collector blok B/C default 80/10; otor Core-wins+OTOR_TRANSAKSI; redeem side-effect hak/ML; postPair tag; LL larang Titipan/RAK+preview; loan_contracts.kode_cabang; PAID_OFF uang keluar; ML default HOME; MD histori Gate A; phase 15.16 opsional |
 | 1.3 | 2026-11-20 | Rapikan Foto AI §1.11 (folder/Z/Y/80-20/FINAL/PDF 3 kolom); BAP §1.8 out of scope; lab Fase 1–2 HP; indeks 86 phase; HQ §5/§7 di matriks |
+| 1.4 | 2026-11-21 | PHASE 18.2: centang matriks §20 + status; parking lot tersisa dicatat di `scripts/notes/phase-18.2-coverage-audit.md`; Manual Debet wipe = 18.1 |

@@ -16,7 +16,9 @@ import { KEAMANAN_GUIDE } from './keamanan'
 import { KOLOM_LAPORAN_GUIDE } from './kolom-laporan'
 import { KREDIT_GUIDE } from './kredit'
 import { LIMIT_TRANSAKSI_GUIDE } from './limit-transaksi'
+import { LISENSI_GUIDE } from './lisensi'
 import { JADWAL_GUIDE } from './jadwal'
+import { LAPORAN_PERSEDIAAN_GUIDE } from './laporan-persediaan'
 import { LOG_BACKEND_GUIDE } from './log-backend'
 import { LOG_DATABASE_GUIDE } from './log-database'
 import { LOG_INTERFACE_GUIDE } from './log-interface'
@@ -31,7 +33,6 @@ import { LAPORAN_NASABAH_GUIDE } from './laporan-nasabah'
 import { LAPORAN_NERACA_GUIDE } from './laporan-neraca'
 import { LAPORAN_NOMINATIF_KREDIT_GUIDE } from './laporan-nominatif-kredit'
 import { LAPORAN_TRANSAKSI_GUIDE } from './laporan-transaksi'
-import { MANUAL_DEBET_GUIDE } from './manual-debet'
 import { MASTER_KREDIT_GUIDE } from './master-kredit'
 import { MASTER_OPERASIONAL_GUIDE } from './master-operasional'
 import { MASTER_PEMBUKUAN_GUIDE } from './master-pembukuan'
@@ -41,6 +42,7 @@ import { OTORISASI_INBOX_GUIDE } from './otorisasi-inbox'
 import { OTORISASI_OUTBOX_GUIDE } from './otorisasi-outbox'
 import { OTORISASI_PENDING_GUIDE } from './otorisasi-pending'
 import { PELUNASAN_GUIDE } from './pelunasan'
+import { PERSEDIAAN_GUIDE } from './persediaan'
 import { PENGATURAN_SISTEM_GUIDE } from './pengaturan-sistem'
 import { PENGGUNA_AKSES_GUIDE } from './pengguna-akses'
 import { PENOMORAN_GUIDE } from './penomoran'
@@ -64,6 +66,7 @@ export const HELP_CATALOG: HelpGuide[] = [
   LIMIT_TRANSAKSI_GUIDE,
   KEAMANAN_GUIDE,
   PENOMORAN_GUIDE,
+  LISENSI_GUIDE,
   KOLOM_LAPORAN_GUIDE,
   MASTER_OPERASIONAL_GUIDE,
   MASTER_PEMBUKUAN_GUIDE,
@@ -83,13 +86,14 @@ export const HELP_CATALOG: HelpGuide[] = [
   AGUNAN_GUIDE,
   JADWAL_GUIDE,
   PELUNASAN_GUIDE,
-  MANUAL_DEBET_GUIDE,
   OTORISASI_PENDING_GUIDE,
   OTORISASI_INBOX_GUIDE,
   OTORISASI_OUTBOX_GUIDE,
   RINCIAN_ABA_GUIDE,
   INVENTARIS_GUIDE,
   BDD_GUIDE,
+  PERSEDIAAN_GUIDE,
+  LAPORAN_PERSEDIAAN_GUIDE,
   LAPORAN_JURNAL_GUIDE,
   LAPORAN_BUKU_BESAR_GUIDE,
   LAPORAN_ANGSURAN_GUIDE,

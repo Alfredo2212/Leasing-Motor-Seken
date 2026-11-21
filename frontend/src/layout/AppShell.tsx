@@ -177,9 +177,6 @@ function buildPrimaryMenu(
   if (can('TRANSAKSI_PELUNASAN_DIPERCEPAT')) {
     prosesChildren.push({ key: '/proses/pelunasan', label: 'Pelunasan Dipercepat' })
   }
-  if (can('MANUAL_DEBET_ANGSURAN')) {
-    prosesChildren.push({ key: '/proses/manual-debet', label: 'Manual Debet Angsuran' })
-  }
 
   const transaksiChildren: MenuItem[] = []
   if (can('TRANSAKSI_SETORAN')) {

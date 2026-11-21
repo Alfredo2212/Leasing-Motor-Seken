@@ -200,6 +200,10 @@ export const EOD_GUIDE: HelpGuide = {
           type: 'p',
           text: 'Modal Mode Trial: terbuka otomatis jika shouldPromptTrialLicense = (dayStatus === CLOSED && licenseState === TRIAL) dan user belum menekan Tutup di sesi prompt itu. maskClosable false. Teks: Aplikasi sedang dalam mode trial. Masukkan kunci lisensi untuk membuka kunci. Isi: LicenseRequestCode + Input placeholder Tempel kode lisensi. Footer: Tutup | Simpan (sama handler unlock). Tutup = dismiss prompt (bisa dibuka lagi jika status tetap CLOSED+TRIAL setelah refresh kondisi). Unlock sukses dari modal/inline sama: toast reset transaksi/jurnal/agunan, sesi pengguna tetap.',
         },
+        {
+          type: 'note',
+          text: 'Factory wipe unlock CORE: master Cabang, COA/RAK, dan titik Kehadiran tidak dihapus. Detail redeem: Setting → Lisensi.',
+        },
       ],
     },
   ],

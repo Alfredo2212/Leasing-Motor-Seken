@@ -31,7 +31,6 @@ export type MenuCode =
   | 'TRANSAKSI_LEDGER_LOKAL'
   | 'TRANSAKSI_REVERSAL'
   | 'TRANSAKSI_PELUNASAN_DIPERCEPAT'
-  | 'MANUAL_DEBET_ANGSURAN'
   | 'NASABAH'
   | 'KREDIT'
   | 'DROPPING'
@@ -166,11 +165,6 @@ export const MENU_CATALOG: MenuDef[] = [
     code: 'TRANSAKSI_PELUNASAN_DIPERCEPAT',
     path: '/proses/pelunasan',
     label: 'Admin Kredit / Pelunasan Dipercepat',
-  },
-  {
-    code: 'MANUAL_DEBET_ANGSURAN',
-    path: '/proses/manual-debet',
-    label: 'Admin Kredit / Manual Debet Angsuran',
   },
   { code: 'NASABAH', path: '/proses/nasabah', label: 'Admin Kredit / Nasabah' },
   { code: 'KREDIT', path: '/proses/kredit', label: 'Admin Kredit / Kredit' },
@@ -385,7 +379,6 @@ const PROSES_PINJAM_MENU_CODES: MenuCode[] = [
   'AGUNAN',
   'JADWAL',
   'TRANSAKSI_PELUNASAN_DIPERCEPAT',
-  'MANUAL_DEBET_ANGSURAN',
 ]
 
 const OTORISASI_MENU_CODES: MenuCode[] = ['OTORISASI_PENDING', 'OTORISASI_INBOX', 'OTORISASI_OUTBOX']
@@ -796,9 +789,6 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/proses/pelunasan' || pathname.startsWith('/proses/pelunasan/')) {
     return 'TRANSAKSI_PELUNASAN_DIPERCEPAT'
-  }
-  if (pathname === '/proses/manual-debet' || pathname.startsWith('/proses/manual-debet/')) {
-    return 'MANUAL_DEBET_ANGSURAN'
   }
   if (pathname === '/transaksi/setoran' || pathname.startsWith('/transaksi/setoran/')) {
     return 'TRANSAKSI_SETORAN'

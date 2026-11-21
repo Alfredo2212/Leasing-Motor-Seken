@@ -88,7 +88,11 @@ public final class MenuCodes {
   public static final String TRANSAKSI_REVERSAL = "TRANSAKSI_REVERSAL";
   public static final String TRANSAKSI_PELUNASAN_DIPERCEPAT = "TRANSAKSI_PELUNASAN_DIPERCEPAT";
 
-  /** Admin Kredit — Manual Debet Angsuran (tanpa otorisasi). */
+  /**
+   * @deprecated PHASE 18.1 wipe — Manual Debet dihapus dari produk (CORE §0 no.42h). Histori
+   *     alokasi {@code MANUAL_DEBET} tetap dilabel di laporan.
+   */
+  @Deprecated
   public static final String MANUAL_DEBET_ANGSURAN = "MANUAL_DEBET_ANGSURAN";
 
   public static final String NASABAH = "NASABAH";
@@ -247,7 +251,6 @@ public final class MenuCodes {
       TRANSAKSI_LEDGER_LOKAL,
       TRANSAKSI_REVERSAL,
       TRANSAKSI_PELUNASAN_DIPERCEPAT,
-      MANUAL_DEBET_ANGSURAN,
       NASABAH,
       KREDIT,
       DROPPING,

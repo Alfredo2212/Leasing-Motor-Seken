@@ -88,7 +88,6 @@ import { EodPage } from './pages/EodPage'
 import { JurnalPage } from './pages/JurnalPage'
 import { GlPage } from './pages/GlPage'
 import { ProsesPinjamHubPage } from './pages/proses/ProsesPinjamHubPage'
-import { ManualDebetPage } from './pages/proses/ManualDebetPage'
 import { OtorisasiHubPage } from './pages/otorisasi/OtorisasiHubPage'
 import { PelaporanHubPage } from './pages/pelaporan/PelaporanHubPage'
 import { LaporanAngsuranPage } from './pages/pelaporan/LaporanAngsuranPage'
@@ -890,14 +889,6 @@ function App() {
                 element={
                   <RequireMenu>
                     <TransaksiPelunasanPage />
-                  </RequireMenu>
-                }
-              />
-              <Route
-                path="/proses/manual-debet"
-                element={
-                  <RequireMenu>
-                    <ManualDebetPage />
                   </RequireMenu>
                 }
               />

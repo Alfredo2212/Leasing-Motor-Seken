@@ -46,8 +46,6 @@ public class AutoDebetService {
   public static final String KET_PREFIX_AUTO = "Auto debet";
 
   /** Prefix keterangan jurnal Manual Debet Angsuran. */
-  public static final String KET_PREFIX_MANUAL = "Manual Debet";
-
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
   private final InstallmentScheduleRepository scheduleRepository;

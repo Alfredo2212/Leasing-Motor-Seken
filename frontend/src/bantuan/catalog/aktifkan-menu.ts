@@ -89,7 +89,7 @@ export const AKTIFKAN_MENU_GUIDE: HelpGuide = {
             ],
             [
               'Admin Kredit',
-              'Nasabah; Kredit; Dropping; Agunan; Jadwal Angsuran; Pelunasan Dipercepat; Manual Debet Angsuran',
+              'Nasabah; Kredit; Dropping; Agunan; Jadwal Angsuran; Pelunasan Dipercepat',
             ],
             [
               'Otorisasi',
