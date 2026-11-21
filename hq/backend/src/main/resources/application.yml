@@ -1,0 +1,47 @@
+server:
+  port: ${HQ_PORT:8091}
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        name: XENTRIX_HQ_SESSION
+        http-only: true
+        same-site: lax
+        path: /
+        max-age: 43200
+        secure: ${HQ_COOKIE_SECURE:false}
+
+spring:
+  application:
+    name: xentrix-hq
+  datasource:
+    url: ${HQ_DATABASE_URL:jdbc:postgresql://localhost:8888/xentrix_hq}
+    username: ${HQ_POSTGRES_USER:motokredit}
+    password: ${HQ_POSTGRES_PASSWORD:motokredit}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Asia/Jakarta
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+hq:
+  # Private key lisensi hanya di mesin HQ (PHASE 17.2). Path relatif ke cwd proses.
+  # Dari cwd hq/backend → monorepo tools/license/private.pem
+  license-private-key: ${HQ_LICENSE_PRIVATE_KEY:../../tools/license/private.pem}
+  package-archive-dir: ${HQ_PACKAGE_ARCHIVE_DIR:../../releases/patches}
