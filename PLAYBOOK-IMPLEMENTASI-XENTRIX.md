@@ -1,6 +1,6 @@
 # Playbook Implementasi Xentrix
 
-> **Status:** v1.4 — **sumber kebenaran eksekusi coding** (urutan, conflict resolution, DoD per phase)  
+> **Status:** v1.5 — **sumber kebenaran eksekusi coding** (urutan, conflict resolution, DoD per phase)  
 > **Tanggal:** 21 November 2026  
 > **Bahasa:** Indonesia (selaras blueprint)  
 > **Domain SoT (tetap berlaku):**  
@@ -1584,6 +1584,7 @@ In scope:
   - Fase 2: HP satu Wi‑Fi buka UI Edge `http://IP-Windows:port` — kamera + GPS nyata (peringatan HTTP insecure origin)
 Out of scope: VPS/Cloudflare (19.2); vendor final
 DoD: catatan lab Fase 1+2 tersimpan (docs/ atau NOTES)
+Artefak: docs/lab-edge/01-lab-2pc-checklist.md · smoke-19.1.sh
 Cek balik MD: EDGE §6.3–§6.4
 ```
 
@@ -1593,9 +1594,10 @@ Cek balik MD: EDGE §6.3–§6.4
 PHASE 19.2 — Deploy Edge VPS + Cloudflare
 Sources: EDGE §6.5–§6.7
 Prasyarat: 19.1
-In scope: deploy Edge ke VPS budget; Cloudflare DNS/HTTPS/WAF/rate limit; NTP
-Stop & tanya: vendor/domain/port
-DoD: CORE pull lewat URL publik Edge aman (API key); Core tetap tidak expose port publik
+In scope: arah deploy Edge ke VPS/PC-as-VPS; Cloudflare DNS/HTTPS/WAF/rate limit; NTP
+Stop & tanya: vendor/domain/port → dijawab: vendor open (rekom DO); lab 2 PC dulu; domain/port open §6.7
+DoD: dokumen arah CORE pull lewat URL Edge aman (API key); Core tetap tidak expose port publik
+Artefak: docs/lab-edge/02-vps-cloudflare-arah.md · smoke-19.2.sh
 Cek balik MD: EDGE §6.5; §0.1
 ```
 
@@ -1605,8 +1607,9 @@ Cek balik MD: EDGE §6.5; §0.1
 PHASE 19.3 — Catatan VPN antar kantor Core
 Sources: EDGE §6.6; Cabang multi-office
 Prasyarat: Cabang hidup
-In scope: dokumentasikan arah MikroTik/ZeroTier — bukan wajib coding app
+In scope: dokumentasikan arah MikroTik (setting jaringan) + alternatif ZeroTier — bukan wajib coding app
 DoD: runbook singkat ada
+Artefak: docs/lab-edge/03-vpn-mikrotik-arah.md · smoke-19.3.sh
 Cek balik MD: EDGE §6.6
 ```
 
@@ -1614,9 +1617,9 @@ Cek balik MD: EDGE §6.6
 
 ## Section 20 — Matriks coverage (anti-tersisa)
 
-Centang saat audit **PHASE 18.2** (2026-11-21).  
+Centang saat audit **PHASE 18.2** (2026-11-21); lab §6 dilengkapi dokumen **PHASE 19.1–19.3** (2026-11-21).  
 Acuan audit tambahan: checklist EDGE §2–§6 + Cabang §9–§19 (sudah di-merge ke v1.2).  
-Legenda **Status:** `[x]` coded · `parking` = §0.6 / companion open · `ops` = lab/ops §19 · `skip` = opsional default · `ditunda` = sengaja di luar playbook coding.
+Legenda **Status:** `[x]` coded/docs DoD · `parking` = §0.6 / companion open · `skip` = opsional default · `ditunda` = sengaja di luar playbook coding.
 
 ### 20.1 EDGE
 
@@ -1635,7 +1638,7 @@ Legenda **Status:** `[x]` coded · `parking` = §0.6 / companion open · `ops` =
 | §4 Collector pool/feedback/laporan/Gmap/Angsuran/Pantau | 7.1–7.6 | [x] |
 | §4.6 filter cabang CORE | 15.13 | [x] |
 | §5 Otorisasi Web+Email | 8.1–8.2 | [x] |
-| §6 Lab | 19.1–19.3 | ops |
+| §6 Lab | 19.1–19.3 | [x] docs `lab-edge/` · open §6.7 vendor/domain/port |
 | §99 opens | parking §0.6 / tetapkan di phase terkait | parking |
 
 ### 20.2 Cabang
@@ -1733,3 +1736,4 @@ Setelah DoD: cek balik companion MD yang disebut phase.
 | 1.2 | 2026-11-20 | Gap-fill dari audit EDGE §2–§6 + Cabang §9–§19: shell face/Leaflet/staging; Nasabah null≠0,0; Denah artefak; Collector blok B/C default 80/10; otor Core-wins+OTOR_TRANSAKSI; redeem side-effect hak/ML; postPair tag; LL larang Titipan/RAK+preview; loan_contracts.kode_cabang; PAID_OFF uang keluar; ML default HOME; MD histori Gate A; phase 15.16 opsional |
 | 1.3 | 2026-11-20 | Rapikan Foto AI §1.11 (folder/Z/Y/80-20/FINAL/PDF 3 kolom); BAP §1.8 out of scope; lab Fase 1–2 HP; indeks 86 phase; HQ §5/§7 di matriks |
 | 1.4 | 2026-11-21 | PHASE 18.2: centang matriks §20 + status; parking lot tersisa dicatat di `scripts/notes/phase-18.2-coverage-audit.md`; Manual Debet wipe = 18.1 |
+| 1.5 | 2026-11-21 | PHASE 19.1–19.3: lab ops EDGE §6 → `docs/lab-edge/` (checklist 2 PC + arah VPS/CF open + VPN MikroTik); smoke-19.*; matriks §6 Lab = [x] docs (open §6.7 tetap) |
