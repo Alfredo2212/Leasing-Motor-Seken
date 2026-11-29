@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
   Pembaruan berurutan Xentrix (patch delta).
-  Jangan dipakai untuk pasang pertama — itu Xentrix-init.bat.
+  Jangan dipakai untuk pasang pertama. Itu Xentrix-init.bat.
 #>
 param(
   [string]$BatDir = ""
@@ -21,7 +21,7 @@ if ([string]::IsNullOrWhiteSpace($BatDir)) {
     $BatDir = Split-Path -Parent $BatDir
   }
 } else {
-  $BatDir = $BatDir.Trim().TrimEnd('\', '/')
+  $BatDir = $BatDir.Trim().Trim('"').TrimEnd('\', '/')
 }
 
 $Script:DefaultInstall = "C:\Xentrix"
@@ -165,6 +165,23 @@ function Ensure-UpdateTools($installRoot, $patchRoot) {
   }
 }
 
+function Convert-ToWindowsRelativePath($path) {
+  # PowerShell 5.1 Join-Path menolak '/' dan ':' di child path
+  # ("Illegal characters in path"). Pakai '\' saja.
+  $n = ([string]$path).Replace('/', '\').Trim().TrimStart('\')
+  if ($n -match '[<>:"|?*]' -or $n -match '[\x00-\x1F]') {
+    throw "Path patch mengandung karakter yang tidak boleh dipakai di Windows: $n"
+  }
+  return $n
+}
+
+function Join-WindowsPath($parent, $child) {
+  $base = ([string]$parent).Replace('/', '\').TrimEnd('\')
+  $rel = Convert-ToWindowsRelativePath $child
+  if ([string]::IsNullOrWhiteSpace($rel)) { return $base }
+  return ($base + '\' + $rel)
+}
+
 function Test-PathDenied($relativePath) {
   $n = $relativePath -replace '/', '\'
   $n = $n.TrimStart('\')
@@ -186,17 +203,21 @@ function Copy-Payload($payloadRoot, $installRoot) {
   $files = Get-ChildItem -LiteralPath $payloadRoot -Recurse -File -Force -ErrorAction Stop
   $copiedRels = @()
   $skipped = 0
+  $payloadBase = $payloadRoot.TrimEnd('\', '/')
   foreach ($file in $files) {
-    $rel = $file.FullName.Substring($payloadRoot.Length).TrimStart('\', '/')
+    if (-not $file.FullName.StartsWith($payloadBase, [System.StringComparison]::OrdinalIgnoreCase)) {
+      throw "Berkas patch berada di luar folder payload: $($file.FullName)"
+    }
+    $rel = Convert-ToWindowsRelativePath $file.FullName.Substring($payloadBase.Length)
     if (Test-PathDenied $rel) {
       Write-Warn "Lewati (dilindungi): $rel"
       $skipped++
       continue
     }
-    $dest = Join-Path $installRoot $rel
+    $dest = Join-WindowsPath $installRoot $rel
     $destDir = Split-Path -Parent $dest
     if (-not (Test-Path -LiteralPath $destDir)) {
-      New-Item -ItemType Directory -Force -Path $destDir | Out-Null
+      [System.IO.Directory]::CreateDirectory($destDir) | Out-Null
     }
     Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
     $copiedRels += $rel
@@ -289,7 +310,7 @@ function Invoke-Rebuild($installRoot, $dockerCli, $copiedRels) {
     if ([string]::IsNullOrWhiteSpace([string]$rel)) { continue }
     $norm = ([string]$rel) -replace '/', '\'
     if ($norm -match '(?i)^images\\.+\.tar$') {
-      Import-ImageTar $dockerCli (Join-Path $installRoot $norm)
+      Import-ImageTar $dockerCli (Join-WindowsPath $installRoot $norm)
     }
   }
   Import-MissingBundledImages $dockerCli $installRoot
@@ -310,7 +331,7 @@ function Remove-PatchFolderSafe($patchRoot, $installRoot) {
   $patchFull = (Resolve-Path -LiteralPath $patchRoot).Path.TrimEnd('\')
   $installFull = (Resolve-Path -LiteralPath $installRoot).Path.TrimEnd('\')
   if ($patchFull -eq $installFull) {
-    Write-Warn "Patch berada di root instalasi — tidak dihapus otomatis (hapus manifest/payload manual bila perlu)."
+    Write-Warn "Patch berada di root instalasi. Tidak dihapus otomatis (hapus manifest/payload manual bila perlu)."
     return
   }
   $updates = Join-Path $installFull "updates"
@@ -379,7 +400,7 @@ try {
   if ($fromList -notcontains $current) {
     throw @"
 Versi terpasang ($current) tidak cocok untuk patch ini.
-Patch ini hanya untuk: $($fromList -join ', ') → $to.
+Patch ini hanya untuk: $($fromList -join ', ') -> $to.
 Jika perlu loncat versi, pakai paket penuh + Xentrix-init.bat (bukan update berurutan).
 "@
   }
@@ -410,7 +431,7 @@ Jika perlu loncat versi, pakai paket penuh + Xentrix-init.bat (bukan update beru
   try { Start-Process $url } catch {}
 
   Write-Host ""
-  Write-Host "Pembaruan berhasil: $current → $to" -ForegroundColor Green
+  Write-Host "Pembaruan berhasil: $current -> $to" -ForegroundColor Green
   Write-Host "Selanjutnya nyalakan lewat ikon Xentrix di Desktop."
   Write-Host "Jangan pakai Xentrix-init.bat untuk update rutin."
   exit 0

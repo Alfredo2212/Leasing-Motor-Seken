@@ -2,7 +2,7 @@
 
 > **Tujuan:** mesin vendor bisa login HQ, issue lisensi, dan unduh package Full/Delta.  
 > **Bukan:** bump versi buyer, git-diff live, atau host HQ ke internet.  
-> **Versi lab saat ini:** `VERSION` = **1.0.5** (kode di repo sudah lebih maju; bump `1.0.6` = sesi terpisah).
+> **Versi lab saat ini:** `VERSION` = **1.0.7**. Full/init berikutnya wajib dari hasil `package-prod.sh` pada versi ini (jar berisi perbaikan siklus `RincianAbaService`). Bump berikut (`1.0.8`) = sesi terpisah, template patch sudah `1.0.7` → `1.0.8`.
 
 Centang saat mengerjakan. Isi **Catatan** dengan hasil aktual.
 
@@ -89,13 +89,13 @@ HQ **tidak** compile dari git. Dropdown hanya membaca folder ini:
 ```text
 releases/patches/
   archive/
-    Xentrix-full-1.0.5.zip      ← Full (init / repair / loncat)
-    Xentrix-update-1.0.5.zip    ← Delta (opsional; butuh patch tangga)
+    Xentrix-full-1.0.7.zip      ← Full (init / repair / loncat)
+    Xentrix-update-1.0.7.zip    ← Delta 1.0.6 → 1.0.7
   staging/
-    1.0.5/                      ← alternatif Delta (folder + manifest.json)
+    1.0.7/                      ← alternatif Delta (folder + manifest.json)
 ```
 
-### 4.1 Full lab @ 1.0.5 (disarankan dulu)
+### 4.1 Full lab @ 1.0.7 (disarankan dulu)
 
 ```bash
 ./scripts/package-prod.sh
@@ -104,7 +104,7 @@ releases/patches/
 
 mkdir -p releases/patches/archive
 # Root folder Xentrix/ di dalam zip (bukan flat) agar extract → folder Xentrix
-zip -r releases/patches/archive/Xentrix-full-1.0.5.zip Xentrix \
+zip -r releases/patches/archive/Xentrix-full-1.0.7.zip Xentrix \
   -x "*.DS_Store" -x "**/.DS_Store" -x "__MACOSX/*" \
   -x "Xentrix/.env"
 ```
@@ -112,7 +112,7 @@ zip -r releases/patches/archive/Xentrix-full-1.0.5.zip Xentrix \
 Zip ini **besar** (image runtime + pemasang WSL/Docker). Jangan commit ke git.  
 Arsip di disk tetap `Xentrix-full-{ver}.zip`; **unduh lewat HQ** selalu bernama `Xentrix.zip`.
 
-- [ ] `releases/patches/archive/Xentrix-full-1.0.5.zip` ada
+- [ ] `releases/patches/archive/Xentrix-full-1.0.7.zip` ada
 - [ ] Isi zip punya root `Xentrix/`, **dengan** `installers/` (WSL + Docker), **tanpa** `.env` laptop
 
 ### 4.2 Delta (opsional, jangan dicampur Full)
@@ -218,7 +218,7 @@ Kalau lewat 1 jam: Generate lagi di HQ (baris riwayat baru).
 1. Tab **Package**
 2. Pilih **perusahaan** (wajib)
 3. Jenis **Full**
-4. Dropdown versi **1.0.5** (dari zip langkah 4.1)
+4. Dropdown versi **1.0.7** (dari zip langkah 4.1)
 5. Generate / unduh
 6. Cek file **`Xentrix.zip`** di Downloads (bukan `Xentrix-full-…`)
 7. Extract ke `C:\` → folder `C:\Xentrix`; jika sudah ada: **OK to all** (`.env` aman — tidak di zip; `installers/` ikut Full untuk init pertama)
@@ -238,7 +238,7 @@ Kalau dropdown kosong: zip belum di `archive/` dengan nama `Xentrix-full-{ver}.z
 
 | Item | Alasan |
 | --- | --- |
-| Bump `VERSION` → 1.0.6 | Sesi rilis terpisah (`NOTES-FOR-CURSOR.md`) |
+| Bump `VERSION` → 1.0.8 | Sesi rilis terpisah (`NOTES-FOR-CURSOR.md`); template sudah `from: 1.0.7` |
 | Git-diff live per unduhan HQ | Dilarang HQ §6 |
 | Hosting HQ publik / Cloudflare | Internal vendor |
 | Blacklist lisensi | Bukan MVP |
@@ -254,6 +254,6 @@ Kalau dropdown kosong: zip belum di `archive/` dengan nama `Xentrix-full-{ver}.z
 | HQ API | `http://localhost:8091` |
 | DB | `xentrix_hq` @ `localhost:8888` |
 | Login lab | `admin` / `Admin@123` |
-| Full zip | `releases/patches/archive/Xentrix-full-1.0.5.zip` |
+| Full zip | `releases/patches/archive/Xentrix-full-1.0.7.zip` |
 
 **Lab hijau?** [ ] Ya · Catatan: ________________________________

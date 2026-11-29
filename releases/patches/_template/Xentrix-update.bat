@@ -18,7 +18,10 @@ if not exist "%UPDATE_PS1%" (
   exit /b 1
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%UPDATE_PS1%" -BatDir "%~dp0"
+rem Jangan kirim path yang berakhir dengan garis miring. PowerShell akan menyimpan kutip di dalamnya.
+set "BATDIR=%~dp0"
+if "%BATDIR:~-1%"=="\" set "BATDIR=%BATDIR:~0,-1%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%UPDATE_PS1%" -BatDir "%BATDIR%"
 if errorlevel 1 (
   echo.
   echo Pembaruan gagal. Folder patch tidak dihapus agar bisa dijalankan ulang.
