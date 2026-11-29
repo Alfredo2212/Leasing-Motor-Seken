@@ -14,10 +14,10 @@ Notes untuk Cursor / checklist bump: **`NOTES-FOR-CURSOR.md`**.
 ```text
 updates/1.0.6/                 ← extract ke C:\Xentrix\updates\1.0.6\
   manifest.json
-  payload/                     ← hanya file yang berubah vs versi from
-    backend/...
-    frontend/...
-    ...
+  payload/                     ← artefak yang sudah dibangun, bukan sumber
+    app/backend/app.jar
+    app/web/dist/...
+    images/*.tar               ← hanya jika runtime (torch, nginx, postgres) berubah
   Xentrix-update.bat           ← cadangan (jika belum ada di C:\Xentrix)
   scripts/
     Update-Server.ps1
@@ -58,7 +58,7 @@ Skrip update **menolak** menimpa `.env` dan `installers\` meski ada di payload.
 
 1. Salin `_template/` → `staging/1.0.6/` (atau nama `to`).
 2. Edit `manifest.json` (`from` / `to`).
-3. Masukkan **hanya file yang berubah** ke `payload/` dengan path relatif sama seperti di `C:\Xentrix\` (contoh `payload/backend/src/...`).
+3. Jalankan `./scripts/package-prod.sh` di mesin penyiapan. Masukkan ke `payload/` path yang sama seperti di `C:\Xentrix\`: `app/backend/app.jar` dan isi `app/web/dist/`. Jangan masukkan sumber Java atau `frontend/src`. Sertakan `images/*.tar` hanya bila image runtime berubah.
 4. Sertakan `Xentrix-update.bat` + `scripts/Update-Server.ps1` dari kerangka `Xentrix/` di repo (sudah ada di `_template/`).
 5. Zip **isi** folder (hindari `__MACOSX` / `.DS_Store` di Mac).
 6. Simpan zip ke arsip HQ (jangan buang patch versi sebelumnya).

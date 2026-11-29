@@ -111,18 +111,18 @@ Pengaturan Sistem (`Setting → Pengaturan Sistem`) menyimpan identitas merek (n
 - `frontend/` — UI React + Vite + TypeScript + Ant Design
 - `scripts/` — smoke test bash (Mac)
 - `docker-compose.yml` — PostgreSQL 16 lokal (laptop)
-- `Xentrix/` — kerangka paket Windows (skrip dan Docker). Sumber aplikasi diisi ulang oleh `scripts/package-prod.sh`, tidak di-commit
+- `Xentrix/` — kerangka paket Windows (skrip dan Docker). Jar, tampilan, dan image offline diisi oleh `scripts/package-prod.sh`, tidak di-commit
 - `data/uploads/company/` — file branding lokal (logo, latar login)
 
 ## Paket produksi Xentrix
 
-Folder `Xentrix/` yang ada di git hanya kerangka: `Xentrix-init.bat`, `scripts/Start-Server.ps1`, `docker-compose.yml`, Dockerfile, nginx, `assets/logo.ico`, dan `.env.example`. Sumber aplikasi, `.env`, pemasang Windows, dan `Xentrix.zip` sengaja tidak di-commit. Paket yang dijalankan di PC server dibangun ulang dari commit yang sama, jadi hasilnya mengikuti isi repo, bukan salinan folder di laptop lain. Shortcut `Xentrix.lnk` di Desktop tidak ada di git; file itu dibuat di Desktop pemasang setelah init berhasil (target: `Xentrix.bat` di folder aplikasi, icon: `assets/logo.ico`).
+Folder `Xentrix/` yang ada di git hanya kerangka: `Xentrix-init.bat`, `scripts/Start-Server.ps1`, `docker-compose.yml`, Dockerfile tipis di `app/`, nginx, `assets/logo.ico`, dan `.env.example`. Jar, tampilan, image tar, `.env`, pemasang Windows, dan `Xentrix.zip` sengaja tidak di-commit. Paket buyer mengikuti commit yang sama karena `package-prod.sh` membangun jar dan image di mesin penyiapan. Shortcut `Xentrix.lnk` di Desktop tidak ada di git; file itu dibuat di Desktop pemasang setelah init berhasil (target: `Xentrix.bat` di folder aplikasi, icon: `assets/logo.ico`).
 
 Yang disalin ke Windows hanya folder `Xentrix`, bukan seluruh repo. `.env` laptop tidak ikut. PC staf lain hanya membuka browser ke IP PC server.
 
 ### Bangun paket di komputer lain
 
-Di Mac (atau mesin yang menyiapkan paket), cukup Git dan `rsync` — keduanya sudah ada di macOS. JDK, Maven, dan Node tidak dipakai di langkah ini. Kompilasi Java dan tampilan terjadi nanti di PC Windows, di dalam Docker, dari sumber yang baru disalin.
+Di mesin penyiapan perlu Git, JDK, Maven, Node, dan Docker. Kompilasi Java, pembangunan tampilan, dan unduhan image terjadi di sini. PC buyer tidak mengunduh Maven, npm, atau image.
 
 ```bash
 git clone https://github.com/Alfredo2212/Leasing-Motor-Seken.git
@@ -132,12 +132,13 @@ cd Leasing-Motor-Seken
 
 Bisa juga klik `Siapkan-Paket-Produksi.command` di Finder. Skrip itu mengisi:
 
-| Dari repo | Ke paket | Yang tidak disalin |
-|-----------|----------|--------------------|
-| `backend/src/` dan `backend/pom.xml` | `Xentrix/backend/` | `target/`, `data/`, Dockerfile paket (tetap yang di kerangka) |
-| `frontend/` | `Xentrix/frontend/` | `node_modules/`, `dist/` |
+| Hasil | Lokasi di paket |
+|-----------|--------------------|
+| `app.jar` | `Xentrix/app/backend/app.jar` |
+| tampilan | `Xentrix/app/web/dist/` |
+| image offline linux/amd64 | `Xentrix/images/*.tar` |
 
-Kerangka Docker dan skrip Windows tidak ditimpa. Ulangi perintah yang sama setiap kali repo berubah; sumber lama di dalam `Xentrix/` diganti.
+Sumber Java dan frontend tidak disalin ke paket buyer. Ulangi perintah yang sama setiap kali repo berubah.
 
 Lalu salin **seluruh** folder `Xentrix` ke `C:\Xentrix`. Jangan taruh folder aplikasi di Desktop atau OneDrive. Yang boleh di Desktop hanya ikon/shortcut `Xentrix` yang dibuat setelah pasang berhasil. Jangan salin `.env` laptop ke folder itu.
 
@@ -146,7 +147,7 @@ Sebelum menyalin, taruh dua berkas ini di `Xentrix/installers/` bila sudah ada (
 1. `wsl.3.0.3.0.x64.msi` — https://github.com/microsoft/WSL/releases/download/3.0.3/wsl.3.0.3.0.x64.msi
 2. `Docker Desktop Installer.exe` — https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe
 
-`Xentrix-init.bat` mengunduh pemasang WSL dan Docker hanya jika file itu belum ada di `installers/`. Build pertama tetap butuh internet untuk image Docker (PostgreSQL, Java, Node, nginx) meskipun MSI sudah lokal. Ikon Xentrix di Desktop tidak mengunduh apa pun.
+`Xentrix-init.bat` tidak mengunduh apa pun. WSL dan Docker Desktop harus sudah ada di `installers/` bila belum terpasang di PC. Image Postgres, runtime Java, dan nginx ada di `images/*.tar` dan dimuat secara lokal. Ikon Xentrix di Desktop juga tidak mengunduh apa pun.
 
 ### Jalankan di PC server Windows
 
@@ -157,7 +158,7 @@ Pasang sekali:
 1. Salin folder ke `C:\Xentrix`.
 2. Klik dua kali `C:\Xentrix\Xentrix-init.bat` dan izinkan Administrator.
 3. Kalau Windows minta restart, restart, login, lalu klik `Xentrix-init.bat` lagi.
-4. Tunggu sampai browser membuka Xentrix. Build pertama lama: unduh image, kompilasi Java, bangun tampilan, isi data wilayah. Setelah sukses, ikon `Xentrix` muncul di Desktop orang yang mengklik init (`Xentrix.bat` tetap di folder aplikasi bersama `Xentrix-init.bat`).
+4. Tunggu sampai browser membuka Xentrix. Init memuat image dari paket lalu menyalakan container. Isi data wilayah terjadi di database lokal. Setelah sukses, ikon `Xentrix` muncul di Desktop orang yang mengklik init (`Xentrix.bat` tetap di folder aplikasi bersama `Xentrix-init.bat`).
 5. Login `admin` / `Admin@123`, lalu ganti password dari dalam aplikasi.
 6. Hari-hari berikutnya: klik ikon `Xentrix` di Desktop. Tanpa Administrator dan tanpa internet.
 
@@ -167,7 +168,7 @@ Run pertama membuat `Xentrix/.env` dari `.env.example`: password database acak d
 
 Kalau port 80 sudah terpakai, alamatnya menjadi `http://localhost:8080/`. Dari PC lain: `http://IP-PC-server/` (tambah `:8080` bila port bergeser).
 
-Pembaruan **berurutan** (disarankan): siapkan zip patch di `releases/patches/` (lihat README + `NOTES-FOR-CURSOR.md` di situ). Tiap naik versi buat patch `prev→new` dan **simpan arsip** agar buyer yang stuck bisa naik bertahap (mis. `.04` → kasih `.05` lalu `.06`). Extract ke `C:\Xentrix\updates\<versi>\`, lalu klik **`Xentrix-update.bat`** — bukan init, bukan ikon Desktop. `.env` / `installers` / volume data tidak ditimpa. Folder patch dihapus otomatis jika sukses.
+Pembaruan **berurutan** (disarankan): siapkan zip patch di `releases/patches/` (lihat README + `NOTES-FOR-CURSOR.md` di situ). Tiap naik versi buat patch `prev→new` dan **simpan arsip** agar buyer yang stuck bisa naik bertahap (mis. `.04` → kasih `.05` lalu `.06`). Isi payload = `app/backend/app.jar` dan `app/web/dist/` dari `package-prod.sh`. Extract ke `C:\Xentrix\updates\<versi>\`, lalu klik **`Xentrix-update.bat`** — bukan init, bukan ikon Desktop. PC buyer tidak mengunduh. `.env` / `installers` / volume data tidak ditimpa. Folder patch dihapus otomatis jika sukses.
 
 Pembaruan **loncat versi** atau pasang ulang: di mesin penyiapan jalankan `./scripts/package-prod.sh`, salin folder `Xentrix` ke `C:\Xentrix` (biarkan `.env` dan `installers` bila data tetap), lalu klik `Xentrix-init.bat`. Foto nasabah, agunan, logo, dan audit ada di volume Docker, bukan di folder yang disalin.
 

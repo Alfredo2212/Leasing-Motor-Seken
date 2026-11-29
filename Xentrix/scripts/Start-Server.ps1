@@ -28,8 +28,6 @@ $Script:XentrixHttpPort = 1818
 $InstallerDir = Join-Path $Root "installers"
 $WslMsiName = "wsl.3.0.3.0.x64.msi"
 $DockerExeName = "Docker Desktop Installer.exe"
-$WslUrl = "https://github.com/microsoft/WSL/releases/download/3.0.3/wsl.3.0.3.0.x64.msi"
-$DockerUrl = "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe"
 
 function Write-Step($text) {
   Write-Host ""
@@ -83,23 +81,6 @@ function Find-File($directory, $patterns) {
     if ($hit) { return $hit.FullName }
   }
   return $null
-}
-
-function Get-RemoteFile($uri, $outFile) {
-  New-Item -ItemType Directory -Force -Path (Split-Path $outFile) | Out-Null
-  Write-Info "Mengunduh $(Split-Path $outFile -Leaf) ..."
-  try {
-    Start-BitsTransfer -Source $uri -Destination $outFile -DisplayName "Xentrix" -ErrorAction Stop
-    return $true
-  } catch {
-    try {
-      Invoke-WebRequest -Uri $uri -OutFile $outFile -UseBasicParsing
-      return $true
-    } catch {
-      Write-Warn "Gagal mengunduh: $($_.Exception.Message)"
-      return $false
-    }
-  }
 }
 
 function Get-FeatureState($name) {
@@ -171,10 +152,7 @@ function Install-WslEngine {
 
   $msi = Find-File $InstallerDir @($WslMsiName, "wsl*.x64.msi", "wsl*.msi")
   if (-not $msi) {
-    $msi = Join-Path $InstallerDir $WslMsiName
-    if (-not (Get-RemoteFile $WslUrl $msi)) {
-      throw "WSL belum terpasang. Taruh $WslMsiName di folder installers, lalu klik Xentrix-init.bat lagi."
-    }
+    throw "WSL belum terpasang. Taruh $WslMsiName di folder installers, lalu klik Xentrix-init.bat lagi. Init tidak mengunduh dari internet."
   }
   Write-Info "Memasang $msi ..."
   $p = Start-Process -FilePath "msiexec.exe" -Wait -PassThru -ArgumentList @("/i", "`"$msi`"", "/qn", "/norestart")
@@ -227,10 +205,7 @@ function Install-DockerEngine {
 
   $setup = Find-File $InstallerDir @($DockerExeName, "Docker*Installer*.exe", "DockerDesktopInstaller.exe")
   if (-not $setup) {
-    $setup = Join-Path $InstallerDir $DockerExeName
-    if (-not (Get-RemoteFile $DockerUrl $setup)) {
-      throw "Docker Desktop belum terpasang. Taruh '$DockerExeName' di folder installers, lalu klik Xentrix-init.bat lagi."
-    }
+    throw "Docker Desktop belum terpasang. Taruh '$DockerExeName' di folder installers, lalu klik Xentrix-init.bat lagi. Init tidak mengunduh dari internet."
   }
 
   Write-Info "Memasang Docker Desktop. Ini bisa beberapa menit..."
@@ -492,20 +467,58 @@ function Confirm-FreshInstall($dockerCli) {
   }
 }
 
-function Start-App($dockerCli, $port) {
-  Write-Step "Menyalakan Xentrix"
-  Write-Info "Build pertama bisa lama: unduh image, kompilasi Java, bangun tampilan, isi data wilayah."
-  Write-Info "HTTP selalu memakai port $port (PC lain: http://IP-PC-server:$port/)."
-  Set-Location $Root
-  Release-HttpPort $port $dockerCli
-  Confirm-FreshInstall $dockerCli
+function Import-ImageTar($dockerCli, $tarPath) {
+  Write-Info "Memuat image lokal: $(Split-Path -Leaf $tarPath)"
+  & $dockerCli load -i $tarPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "Gagal memuat $(Split-Path -Leaf $tarPath). Berkas image rusak atau tidak lengkap."
+  }
+}
+
+function Import-MissingBundledImages($dockerCli, $installRoot) {
+  $pairs = @(
+    @{ Tar = "postgres-16.tar"; Image = "postgres:16" },
+    @{ Tar = "xentrix-backend-runtime.tar"; Image = "xentrix-backend-runtime:offline" },
+    @{ Tar = "xentrix-web-runtime.tar"; Image = "xentrix-web-runtime:offline" }
+  )
+  foreach ($pair in $pairs) {
+    & $dockerCli image inspect $pair.Image 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { continue }
+    $tar = Join-Path $installRoot ("images\" + $pair.Tar)
+    if (-not (Test-Path -LiteralPath $tar)) {
+      throw "Image $($pair.Image) belum ada dan images\$($pair.Tar) tidak ditemukan. Init tidak mengunduh image dari internet."
+    }
+    Import-ImageTar $dockerCli $tar
+    & $dockerCli image inspect $pair.Image 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw "Setelah memuat $($pair.Tar), image $($pair.Image) tetap tidak ada."
+    }
+  }
+}
+
+function Start-OfflineCompose($dockerCli) {
   $env:COMPOSE_PROGRESS = "plain"
-  & $dockerCli compose --progress=plain up -d --build --wait --wait-timeout 1200
+  & $dockerCli compose --progress=plain build --pull never
+  if ($LASTEXITCODE -ne 0) {
+    throw "Gagal menyusun aplikasi dari jar lokal. Tidak ada unduhan."
+  }
+  & $dockerCli compose --progress=plain up -d --pull never --wait --wait-timeout 1200
   if ($LASTEXITCODE -ne 0) {
     Write-Err "Gagal menyalakan aplikasi. Cuplikan log API:"
     & $dockerCli compose logs --tail 80 backend
     throw "docker compose gagal."
   }
+}
+
+function Start-App($dockerCli, $port) {
+  Write-Step "Menyalakan Xentrix"
+  Write-Info "Image, jar, dan tampilan diambil dari paket ini. PC tidak mengunduh Maven, npm, atau image."
+  Write-Info "HTTP selalu memakai port $port (PC lain: http://IP-PC-server:$port/)."
+  Set-Location $Root
+  Release-HttpPort $port $dockerCli
+  Confirm-FreshInstall $dockerCli
+  Import-MissingBundledImages $dockerCli $Root
+  Start-OfflineCompose $dockerCli
   $url = Format-XentrixUrl "localhost" $port
   Start-Process $url
   return $url
@@ -692,10 +705,10 @@ function Start-Daily {
   Set-Location $Root
   $port = Set-XentrixHttpPortInEnv
   Release-HttpPort $port $dockerCli
-  & $dockerCli compose up -d
+  & $dockerCli compose up -d --pull never
   if ($LASTEXITCODE -ne 0) {
     Release-HttpPort $port $dockerCli
-    & $dockerCli compose up -d --force-recreate web
+    & $dockerCli compose up -d --pull never --force-recreate web
   }
   if ($LASTEXITCODE -ne 0) {
     throw "Gagal menyalakan Xentrix. Jalankan Xentrix-init.bat di C:\Xentrix."

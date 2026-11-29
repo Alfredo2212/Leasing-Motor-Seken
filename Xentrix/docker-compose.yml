@@ -1,9 +1,11 @@
 # PC server. Jangan jalankan bersamaan dengan compose laptop:
 # keduanya memakai container motokredit-db.
+# Image tidak di-pull. Init memuat images/*.tar; aplikasi hanya menyalin jar dan dist.
 
 services:
   db:
     image: postgres:16
+    pull_policy: never
     container_name: motokredit-db
     restart: unless-stopped
     environment:
@@ -20,8 +22,11 @@ services:
       retries: 10
 
   backend:
+    image: xentrix-api:offline
+    pull_policy: never
     build:
-      context: ./backend
+      context: ./app/backend
+      pull: false
     container_name: motokredit-api
     restart: unless-stopped
     depends_on:
@@ -55,9 +60,11 @@ services:
       start_period: 300s
 
   web:
+    image: xentrix-web:offline
+    pull_policy: never
     build:
-      context: .
-      dockerfile: deploy/Dockerfile.web
+      context: ./app/web
+      pull: false
     container_name: motokredit-web
     restart: unless-stopped
     depends_on:

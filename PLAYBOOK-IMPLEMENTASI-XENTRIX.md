@@ -510,7 +510,7 @@ Cek balik MD: EDGE §1.11 B+D
 PHASE 5.2 — Pengaturan Model AI + job cek ulang
 Sources: EDGE §1.11 A+C+E; §0 no.25–26
 Prasyarat: 5.1
-Engine (terkunci): **PyTorch CPU** di image Docker backend Core (`Xentrix/backend/Dockerfile`: Python + wheel CPU). Skrip di `backend/src/main/resources/model-ai/`. Java memanggil proses lokal (pola pg_dump), satu mesin dengan Core. Bukan TensorFlow, bukan di dalam JVM, bukan di Edge, bukan di Xentrix HQ. Model baru ditulis ke file sementara lalu mengganti model lama hanya jika proses keluar kode 0.
+Engine (terkunci): **PyTorch CPU** di image runtime backend Core (`scripts/offline/Dockerfile.backend-runtime`: Python + wheel CPU, dibangun di mesin penyiapan lalu dimuat offline di PC buyer). Skrip di `backend/src/main/resources/model-ai/`. Java memanggil proses lokal (pola pg_dump), satu mesin dengan Core. Bukan TensorFlow, bukan di dalam JVM, bukan di Edge, bukan di Xentrix HQ. Model baru ditulis ke file sementara lalu mengganti model lama hanya jika proses keluar kode 0.
 In scope:
   - Pengaturan → Model AI Foto Agunan (gate EDGE; menu `SETTING_MODEL_AI_FOTO_AGUNAN`, terpisah dari PENGAJUAN_BAP)
   - Folder label bebas (Tambah); data latih per folder; ubah folder tanpa Train → model lama tetap; Train sukses → model baru mengganti

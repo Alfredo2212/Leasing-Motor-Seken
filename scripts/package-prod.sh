@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
+# Paket PC buyer: jar + dist + image runtime. Buyer tidak menjalankan Maven/npm dan tidak pull image.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dest="$root/Xentrix"
+platform="linux/amd64"
 
 if [[ ! -d "$dest" ]]; then
   echo "Folder $dest tidak ada." >&2
   exit 1
 fi
 
-rsync -a --delete \
-  --exclude target \
-  --exclude data \
-  --exclude Dockerfile \
-  --exclude .dockerignore \
-  "$root/backend/src/" "$dest/backend/src/"
-cp "$root/backend/pom.xml" "$dest/backend/pom.xml"
+for cmd in mvn npm docker; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "$cmd tidak ada. Paket offline dibangun di mesin penyiapan, bukan di PC buyer." >&2
+    exit 1
+  fi
+done
 
-rsync -a --delete \
-  --exclude node_modules \
-  --exclude dist \
-  --exclude README.md \
-  "$root/frontend/" "$dest/frontend/"
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker belum jalan. Nyalakan Docker Desktop di mesin penyiapan." >&2
+  exit 1
+fi
 
 version_file="$root/VERSION"
 if [[ ! -f "$version_file" ]]; then
@@ -33,14 +33,83 @@ if [[ -z "$version" ]]; then
   echo "File VERSION kosong." >&2
   exit 1
 fi
-printf '%s\n' "$version" > "$dest/VERSION"
-printf '%s\n' "$version" > "$dest/backend/src/main/resources/app.version"
-# Jaga resources lokal selaras dengan VERSION root (sumber kebenaran).
-printf '%s\n' "$version" > "$root/backend/src/main/resources/app.version"
 
-echo "Paket produksi siap disalin:"
+printf '%s\n' "$version" > "$root/backend/src/main/resources/app.version"
+printf '%s\n' "$version" > "$dest/VERSION"
+
+echo "== jar backend =="
+mvn -DskipTests -f "$root/backend/pom.xml" package
+shopt -s nullglob
+jars=( "$root/backend/target"/motokredit-backend-*.jar )
+shopt -u nullglob
+if [[ ${#jars[@]} -eq 0 ]]; then
+  echo "Jar backend tidak ditemukan di backend/target." >&2
+  exit 1
+fi
+jar="${jars[0]}"
+mkdir -p "$dest/app/backend"
+cp "$jar" "$dest/app/backend/app.jar"
+
+echo "== tampilan web =="
+(cd "$root/frontend" && npm ci --no-fund --no-audit && npm run build)
+if [[ ! -f "$root/frontend/dist/index.html" ]]; then
+  echo "frontend/dist/index.html tidak ada setelah npm run build." >&2
+  exit 1
+fi
+rm -rf "$dest/app/web/dist"
+mkdir -p "$dest/app/web"
+cp -a "$root/frontend/dist" "$dest/app/web/dist"
+
+echo "== image runtime ($platform) =="
+docker build --platform "$platform" \
+  -f "$root/scripts/offline/Dockerfile.backend-runtime" \
+  -t xentrix-backend-runtime:offline \
+  "$root/backend/src/main/resources/model-ai"
+docker build --platform "$platform" \
+  -f "$root/scripts/offline/Dockerfile.web-runtime" \
+  -t xentrix-web-runtime:offline \
+  "$dest/deploy/nginx"
+docker pull --platform "$platform" postgres:16
+# Containerd menyimpan indeks multi-arch. Tanpa ini, tar buyer ikut memuat arm, 386, dan lainnya.
+if [[ "$(docker image inspect postgres:16 --format '{{.Architecture}}')" != "amd64" ]]; then
+  docker build --platform "$platform" -t postgres:16 - <<'EOF'
+FROM postgres:16
+EOF
+fi
+
+require_arch() {
+  local ref="$1"
+  local arch
+  arch="$(docker image inspect "$ref" --format '{{.Architecture}}')"
+  if [[ "$arch" != "amd64" ]]; then
+    echo "Image $ref berarsitektur $arch, yang dipakai PC buyer adalah amd64." >&2
+    exit 1
+  fi
+}
+require_arch xentrix-backend-runtime:offline
+require_arch xentrix-web-runtime:offline
+require_arch postgres:16
+
+mkdir -p "$dest/images"
+docker save -o "$dest/images/xentrix-backend-runtime.tar" xentrix-backend-runtime:offline
+docker save -o "$dest/images/xentrix-web-runtime.tar" xentrix-web-runtime:offline
+docker save -o "$dest/images/postgres-16.tar" postgres:16
+
+# Sisa salinan sumber dari paket lama tidak boleh ikut ke PC buyer.
+rm -rf "$dest/backend/src" "$dest/frontend"
+rm -f "$dest/backend/pom.xml" "$dest/backend/Dockerfile" "$dest/deploy/Dockerfile.web"
+
+echo
+echo "Paket offline siap:"
 echo "  $dest"
 echo "  Versi produk: $version"
+echo "  app/backend/app.jar"
+echo "  app/web/dist/"
+echo "  images/*.tar  (runtime, nginx, postgres — linux/amd64)"
 echo
-echo "Salin seluruh folder Xentrix ke C:\\Xentrix di PC server."
-echo "Jangan salin .env laptop."
+echo "PC buyer tidak mengunduh Maven, npm, atau image."
+echo "Salin seluruh folder Xentrix ke C:\\Xentrix. Jangan salin .env laptop."
+echo "Biarkan .env dan installers yang sudah ada bila ini perbaikan."
+echo
+echo "Update berurutan: payload = app/backend/app.jar + app/web/dist/"
+echo "Sertakan images/*.tar di payload hanya jika runtime (torch, nginx, postgres) berubah."

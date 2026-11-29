@@ -62,12 +62,21 @@ tools/license/issued-requests.txt
 # OS
 Thumbs.db
 
-# Paket produksi: sumber disalin oleh scripts/package-prod.sh
+# Arsip zip HQ (besar; jangan commit)
+releases/patches/archive/*.zip
+releases/patches/staging/**
+!releases/patches/staging/.gitkeep
+!releases/patches/archive/.gitkeep
+
+# Paket produksi: jar, dist, dan image tar diisi oleh scripts/package-prod.sh
 Xentrix/.env
 Xentrix/VERSION
 Xentrix/backend/src/
 Xentrix/backend/pom.xml
 Xentrix/frontend/
+Xentrix/app/backend/app.jar
+Xentrix/app/web/dist/
+Xentrix/images/*.tar
 Xentrix/installers/*.msi
 Xentrix/installers/*.exe
 Xentrix/installers/*.msixbundle

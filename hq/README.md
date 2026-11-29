@@ -8,6 +8,9 @@ Auth **terpisah total** dari user CORE. Playbook: Section 17 · Blueprint: `BLUE
 - `backend/` — Spring Boot (port default **8091**), DB PostgreSQL **terpisah** (`xentrix_hq`), Flyway sendiri
 - `frontend/` — Vite + React, branding **Xentrix HQ**
 
+Lab awal–akhir (DB, kunci, Full zip, tes UI): [`docs/lab-hq/01-persiapan-hq.md`](../docs/lab-hq/01-persiapan-hq.md).  
+Skrip mesin: `./scripts/prepare-hq-lab.sh` (tambah `--with-full-zip` untuk membuat `Xentrix-full-{VERSION}.zip`).
+
 ## Boot cepat (dev)
 
 ### Database
