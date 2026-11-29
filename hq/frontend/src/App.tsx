@@ -418,7 +418,9 @@ export function App() {
       const blob = await res.blob()
       const cd = res.headers.get('Content-Disposition') ?? ''
       const match = /filename="([^"]+)"/.exec(cd)
-      const filename = match?.[1] ?? `Xentrix-${pkgKind.toLowerCase()}-${pkgVersion}.zip`
+      const filename =
+        match?.[1] ??
+        (pkgKind === 'FULL' ? 'Xentrix.zip' : `Xentrix-update-${pkgVersion}.zip`)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -859,7 +861,7 @@ export function App() {
                       <code>releases/patches/archive/</code>
                       {pkgKind === 'DELTA'
                         ? ' (Xentrix-update-*.zip) atau staging/&lt;ver&gt;/.'
-                        : ' (Xentrix-full-*.zip).'}
+                        : ' (Xentrix-full-*.zip). Unduhan buyer = Xentrix.zip.'}
                     </p>
                   ) : null}
 

@@ -294,7 +294,7 @@ function Invoke-Rebuild($installRoot, $dockerCli, $copiedRels) {
   }
   Import-MissingBundledImages $dockerCli $installRoot
   $env:COMPOSE_PROGRESS = "plain"
-  & $dockerCli compose --progress=plain build --pull never
+  & $dockerCli compose --progress=plain build
   if ($LASTEXITCODE -ne 0) {
     throw "Gagal menyusun aplikasi dari jar lokal. Tidak ada unduhan."
   }

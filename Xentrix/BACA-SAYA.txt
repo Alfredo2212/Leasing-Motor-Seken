@@ -1,8 +1,11 @@
-Salin SELURUH folder ini ke C:\Xentrix
+Paket Full dari HQ diunduh sebagai Xentrix.zip.
+Extract ke C:\ → folder C:\Xentrix. Jika folder sudah ada: OK to all saat replace.
+.env tidak ikut di zip Full, jadi password/data buyer aman.
+Pemasang WSL dan Docker ikut di zip Full (folder installers) supaya pasang pertama lengkap.
 Jangan taruh folder aplikasi di Desktop atau OneDrive.
 Yang di Desktop nanti hanya ikon/pembuka Xentrix.
 
-Pasang sekali:
+Pasang sekali (setelah extract ke C:\Xentrix):
 1. Klik dua kali Xentrix-init.bat
 2. Izinkan Administrator
 3. Kalau Windows minta restart, restart, login, lalu klik Xentrix-init.bat lagi
@@ -10,17 +13,16 @@ Pasang sekali:
 5. Login admin / Admin@123 lalu ganti password dari dalam aplikasi
 6. Hari-hari berikutnya: klik Xentrix di Desktop (tanpa Admin, tanpa internet)
 
-Pembaruan versi (rutin, berurutan):
+Pembaruan versi (rutin, berurutan — paket Delta, bukan Full):
 1. Extract patch ke C:\Xentrix\updates\<versi>\ (isi: manifest.json + payload\ + bat/skrip)
 2. Klik C:\Xentrix\Xentrix-update.bat (bukan ikon Desktop, bukan Xentrix-init.bat)
 3. Jika sukses, folder patch di updates\ dihapus otomatis
 
-Loncat versi / pasang ulang dari nol: pakai paket penuh, biarkan .env dan installers bila ingin pertahankan data, lalu Xentrix-init.bat.
+Loncat versi / pasang ulang / repair: unduh Full lagi (Xentrix.zip), extract ke C:\ dengan OK to all (biarkan .env — tidak di zip), lalu Xentrix-init.bat.
 Xentrix-init.bat tetap boleh dipakai untuk perbaikan berat atau reset; untuk update biasa pakai Xentrix-update.bat.
 
-Pemasang WSL dan Docker ada di folder installers.
-Xentrix-init.bat mengunduh pemasang itu hanya jika file belum ada.
-Build pertama tetap butuh internet untuk image Docker (PostgreSQL, Java, Node, nginx) meskipun pemasang sudah ada.
+Pemasang WSL dan Docker ada di folder installers (ikut zip Full).
+Xentrix-init.bat tidak mengunduh dari internet. Image Docker juga dari images/*.tar di paket ini.
 Ikon Xentrix di Desktop tidak mengunduh apa pun.
 Xentrix.bat ada di folder aplikasi (bersama Xentrix-init.bat) sebagai cadangan jika ikon Desktop hilang.
 

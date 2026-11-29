@@ -70,15 +70,20 @@ VERSION="$(tr -d '[:space:]' < VERSION)"
 FULL_ZIP="$ARCHIVE_DIR/Xentrix-full-${VERSION}.zip"
 if [[ -f "$FULL_ZIP" ]]; then
   ok "sudah ada $FULL_ZIP"
+  # Zip lama (flat, tanpa root Xentrix/) → Extract All bisa salah folder; rebuild disarankan.
+  if ! unzip -l "$FULL_ZIP" 2>/dev/null | awk '{print $4}' | grep -q '^Xentrix/'; then
+    warn "zip lama tampak tanpa root Xentrix/ — rebuild: rm \"$FULL_ZIP\" && $0 --with-full-zip"
+  fi
 elif [[ "$WITH_FULL_ZIP" -eq 1 ]]; then
   echo "    package-prod + zip Full @ ${VERSION} (bisa lama / besar)…"
   ./scripts/package-prod.sh
   command -v zip >/dev/null || ko "zip tidak ada (install zip)"
-  (
-    cd Xentrix
-    zip -r "../$FULL_ZIP" . \
-      -x "*.DS_Store" -x "**/.DS_Store" -x "__MACOSX/*" -x ".env" -x "installers/*"
-  )
+  # Root folder Xentrix/ di dalam zip → Extract All / extract ke C:\ = folder Xentrix
+  # (bukan flat files yang membuat folder dari nama zip versi).
+  # installers/ ikut (WSL + Docker) supaya init pertama lengkap; .env tidak.
+  zip -r "$FULL_ZIP" Xentrix \
+    -x "*.DS_Store" -x "**/.DS_Store" -x "__MACOSX/*" \
+    -x "Xentrix/.env"
   ok "dibuat $FULL_ZIP"
 else
   warn "belum ada $FULL_ZIP"

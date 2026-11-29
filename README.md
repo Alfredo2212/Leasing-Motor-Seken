@@ -142,12 +142,12 @@ Sumber Java dan frontend tidak disalin ke paket buyer. Ulangi perintah yang sama
 
 Lalu salin **seluruh** folder `Xentrix` ke `C:\Xentrix`. Jangan taruh folder aplikasi di Desktop atau OneDrive. Yang boleh di Desktop hanya ikon/shortcut `Xentrix` yang dibuat setelah pasang berhasil. Jangan salin `.env` laptop ke folder itu.
 
-Sebelum menyalin, taruh dua berkas ini di `Xentrix/installers/` bila sudah ada (nama berkas harus persis):
+`./scripts/package-prod.sh` mengunduh dua pemasang Windows ke `Xentrix/installers/` (nama berkas harus persis) lalu ikut zip Full HQ:
 
-1. `wsl.3.0.3.0.x64.msi` — https://github.com/microsoft/WSL/releases/download/3.0.3/wsl.3.0.3.0.x64.msi
-2. `Docker Desktop Installer.exe` — https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe
+1. `wsl.3.0.3.0.x64.msi`
+2. `Docker Desktop Installer.exe`
 
-`Xentrix-init.bat` tidak mengunduh apa pun. WSL dan Docker Desktop harus sudah ada di `installers/` bila belum terpasang di PC. Image Postgres, runtime Java, dan nginx ada di `images/*.tar` dan dimuat secara lokal. Ikon Xentrix di Desktop juga tidak mengunduh apa pun.
+`Xentrix-init.bat` tidak mengunduh apa pun. WSL dan Docker Desktop harus ada di `installers/` bila belum terpasang di PC. Image Postgres, runtime Java, dan nginx ada di `images/*.tar` dan dimuat secara lokal. Ikon Xentrix di Desktop juga tidak mengunduh apa pun.
 
 ### Jalankan di PC server Windows
 

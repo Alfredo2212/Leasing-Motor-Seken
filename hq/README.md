@@ -9,7 +9,7 @@ Auth **terpisah total** dari user CORE. Playbook: Section 17 · Blueprint: `BLUE
 - `frontend/` — Vite + React, branding **Xentrix HQ**
 
 Lab awal–akhir (DB, kunci, Full zip, tes UI): [`docs/lab-hq/01-persiapan-hq.md`](../docs/lab-hq/01-persiapan-hq.md).  
-Skrip mesin: `./scripts/prepare-hq-lab.sh` (tambah `--with-full-zip` untuk membuat `Xentrix-full-{VERSION}.zip`).
+Skrip mesin: `./scripts/prepare-hq-lab.sh` (tambah `--with-full-zip` untuk membuat `Xentrix-full-{VERSION}.zip` dengan root folder `Xentrix/`). Unduhan Full lewat UI selalu **`Xentrix.zip`**.
 
 ## Boot cepat (dev)
 

@@ -23,9 +23,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class HqPackageService {
 
   public static final String FULL_INSTRUCTION =
-      "Init / loncat / repair = paket FULL + Xentrix-init.bat. "
-          + "Jangan menimpa .env / data buyer saat overlay. "
-          + "Loncat versi: pakai FULL, jangan rantai delta otomatis.";
+      "Init / loncat / repair = paket FULL. Unduhan selalu Xentrix.zip — extract ke C:\\ "
+          + "(folder hasil = Xentrix). Saat diminta replace: OK to all. .env tidak ikut zip "
+          + "(password aman). installers WSL+Docker ikut supaya init pertama lengkap. "
+          + "Lalu jalankan Xentrix-init.bat. Update rutin berikutnya = Delta + "
+          + "Xentrix-update.bat (bukan Full). Loncat versi: pakai FULL, jangan rantai delta.";
 
   private final HqPackageArchiveCatalog catalog;
   private final HqPackageRequestRepository requestRepository;
@@ -125,7 +127,9 @@ public class HqPackageService {
                 + version
                 + ".zip ke releases/patches/archive/.");
       }
-      filename = "Xentrix-full-" + version + ".zip";
+      // Nama unduhan buyer selalu Xentrix.zip agar Extract All → folder Xentrix
+      // (arsip di disk tetap Xentrix-full-{ver}.zip untuk katalog HQ).
+      filename = "Xentrix.zip";
       bytes = materialize(entry);
       instruction = FULL_INSTRUCTION;
     }

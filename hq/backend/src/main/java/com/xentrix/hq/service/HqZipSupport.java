@@ -30,7 +30,8 @@ final class HqZipSupport {
               if (name.endsWith(".DS_Store") || name.contains("__MACOSX")) {
                 return FileVisitResult.CONTINUE;
               }
-              // Tolak .env di payload (selaras NOTES)
+              // Staging = Delta: jangan sertakan .env / installers.
+              // Full HQ memakai arsip zip siap-pakai (termasuk installers), bukan folder ini.
               if (name.equals(".env")
                   || name.endsWith("/.env")
                   || name.startsWith("payload/.env")

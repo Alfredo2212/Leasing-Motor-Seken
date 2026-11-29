@@ -498,7 +498,7 @@ function Import-MissingBundledImages($dockerCli, $installRoot) {
 
 function Start-OfflineCompose($dockerCli) {
   $env:COMPOSE_PROGRESS = "plain"
-  & $dockerCli compose --progress=plain build --pull never
+  & $dockerCli compose --progress=plain build
   if ($LASTEXITCODE -ne 0) {
     throw "Gagal menyusun aplikasi dari jar lokal. Tidak ada unduhan."
   }

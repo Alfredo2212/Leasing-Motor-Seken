@@ -2,6 +2,8 @@
 
 Update rutin memakai **`Xentrix-update.bat`**, bukan `Xentrix-init.bat`.
 
+**Full / init:** arsip HQ = `archive/Xentrix-full-{ver}.zip` (isi dengan root folder `Xentrix/`). Unduhan lewat HQ selalu **`Xentrix.zip`** → buyer extract ke `C:\` (OK to all). Update rutin tetap Delta di bawah.
+
 Patch di folder ini = **satu langkah** (`from` → `to`). Tiap naik versi **wajib** buat patch baru **dan simpan arsip** patch lama.
 
 - Buyer stuck di `1.0.4` yang mau ke `1.0.6` → kirim rantai zip **`1.0.5` lalu `1.0.6`** (jalankan update berurutan).

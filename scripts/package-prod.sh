@@ -99,6 +99,8 @@ docker save -o "$dest/images/postgres-16.tar" postgres:16
 rm -rf "$dest/backend/src" "$dest/frontend"
 rm -f "$dest/backend/pom.xml" "$dest/backend/Dockerfile" "$dest/deploy/Dockerfile.web"
 
+"$root/scripts/ensure-windows-installers.sh"
+
 echo
 echo "Paket offline siap:"
 echo "  $dest"
@@ -106,10 +108,13 @@ echo "  Versi produk: $version"
 echo "  app/backend/app.jar"
 echo "  app/web/dist/"
 echo "  images/*.tar  (runtime, nginx, postgres — linux/amd64)"
+echo "  installers/  (WSL MSI + Docker Desktop — untuk init pertama)"
 echo
-echo "PC buyer tidak mengunduh Maven, npm, atau image."
-echo "Salin seluruh folder Xentrix ke C:\\Xentrix. Jangan salin .env laptop."
-echo "Biarkan .env dan installers yang sudah ada bila ini perbaikan."
+echo "PC buyer tidak mengunduh Maven, npm, image, WSL, atau Docker."
+echo "Full ke HQ: zip folder Xentrix/ (root di dalam zip) → archive/Xentrix-full-{ver}.zip"
+echo "  Sertakan installers/; jangan sertakan .env."
+echo "  Unduhan buyer lewat HQ = Xentrix.zip → extract ke C:\\ (OK to all)."
+echo "  Overlay: .env tidak di zip jadi password aman. Delta tidak menimpa installers."
 echo
-echo "Update berurutan: payload = app/backend/app.jar + app/web/dist/"
+echo "Update berurutan (Delta): payload = app/backend/app.jar + app/web/dist/"
 echo "Sertakan images/*.tar di payload hanya jika runtime (torch, nginx, postgres) berubah."

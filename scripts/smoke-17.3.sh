@@ -33,14 +33,19 @@ grep -q 'Xentrix-full-' \
   || ko "jangan spawn git/process per request"
 ok "katalog arsip"
 
-echo "[3] Zip skip .env + instruksi Full"
+echo "[3] Zip skip .env + instruksi Full + unduhan Xentrix.zip"
 grep -q '\.env' hq/backend/src/main/java/com/xentrix/hq/service/HqZipSupport.java \
   || ko "skip .env hilang"
 grep -q 'Xentrix-init.bat' hq/backend/src/main/java/com/xentrix/hq/service/HqPackageService.java \
   || ko "instruksi init hilang"
-grep -q 'menimpa .env' hq/backend/src/main/java/com/xentrix/hq/service/HqPackageService.java \
-  || ko "peringatan .env hilang"
-ok "full instruction + .env"
+grep -q 'Xentrix.zip' hq/backend/src/main/java/com/xentrix/hq/service/HqPackageService.java \
+  || ko "unduh Full harus Xentrix.zip"
+grep -q "filename = \"Xentrix.zip\"" \
+  hq/backend/src/main/java/com/xentrix/hq/service/HqPackageService.java \
+  || ko "assignment filename Full hilang"
+grep -q 'Xentrix-update.bat' hq/backend/src/main/java/com/xentrix/hq/service/HqPackageService.java \
+  || ko "arahkan update rutin ke Delta hilang"
+ok "full instruction + .env + Xentrix.zip"
 
 echo "[4] API + UI wajib perusahaan"
 grep -q '/catalog' hq/backend/src/main/java/com/xentrix/hq/web/PackageController.java || ko "catalog API hilang"

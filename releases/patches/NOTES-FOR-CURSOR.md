@@ -47,9 +47,11 @@ Saat diminta bump ke `X.Y.Z` (contoh `1.0.6`), prev = versi di `VERSION` / `app.
 | --- | --- |
 | `1.0.5`, mau `1.0.6` | 1 zip: update `1.0.6` |
 | `1.0.4`, mau `1.0.6` | 2 zip berurutan: `1.0.5` lalu `1.0.6` (masing-masing `Xentrix-update.bat`) |
-| Sangat ketinggalan / rusak | Full `package-prod` + `Xentrix-init.bat` |
+| Sangat ketinggalan / rusak | Full `package-prod` + unduh HQ sebagai `Xentrix.zip` + `Xentrix-init.bat` |
 
-Instruksi buyer per zip:
+**Full (init / loncat / repair):** arsip disk = `Xentrix-full-{ver}.zip` (root folder `Xentrix/` di dalam zip). Unduhan HQ = **`Xentrix.zip`**. Buyer extract ke `C:\` (OK to all replace). `.env` tidak di zip. `installers/` (WSL + Docker) **ikut** supaya init pertama lengkap. Lalu `Xentrix-init.bat`. Update rutin = Delta, bukan Full.
+
+Instruksi buyer per zip **Delta**:
 
 1. Extract ke `C:\Xentrix\updates\<to>\`
 2. Jalankan `C:\Xentrix\Xentrix-update.bat` (atau bat di folder patch)

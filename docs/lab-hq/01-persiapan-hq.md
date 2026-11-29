@@ -103,15 +103,17 @@ releases/patches/
 # PC buyer memuat tar itu secara lokal, tanpa Maven/npm/pull.
 
 mkdir -p releases/patches/archive
-cd Xentrix
-zip -r ../releases/patches/archive/Xentrix-full-1.0.5.zip . \
-  -x "*.DS_Store" -x "**/.DS_Store" -x "__MACOSX/*" -x ".env" -x "installers/*"
+# Root folder Xentrix/ di dalam zip (bukan flat) agar extract → folder Xentrix
+zip -r releases/patches/archive/Xentrix-full-1.0.5.zip Xentrix \
+  -x "*.DS_Store" -x "**/.DS_Store" -x "__MACOSX/*" \
+  -x "Xentrix/.env"
 ```
 
-Zip ini **besar** (image runtime termasuk PyTorch CPU, sering lebih dari 1 GB). Jangan commit ke git.
+Zip ini **besar** (image runtime + pemasang WSL/Docker). Jangan commit ke git.  
+Arsip di disk tetap `Xentrix-full-{ver}.zip`; **unduh lewat HQ** selalu bernama `Xentrix.zip`.
 
 - [ ] `releases/patches/archive/Xentrix-full-1.0.5.zip` ada
-- [ ] Isi zip **tanpa** `.env` laptop
+- [ ] Isi zip punya root `Xentrix/`, **dengan** `installers/` (WSL + Docker), **tanpa** `.env` laptop
 
 ### 4.2 Delta (opsional, jangan dicampur Full)
 
@@ -218,13 +220,14 @@ Kalau lewat 1 jam: Generate lagi di HQ (baris riwayat baru).
 3. Jenis **Full**
 4. Dropdown versi **1.0.5** (dari zip langkah 4.1)
 5. Generate / unduh
-6. Cek file `Xentrix-full-1.0.5.zip` di Downloads
-7. Cek riwayat request di tab yang sama
-8. Baca instruksi: init = Full + `Xentrix-init.bat`; **jangan timpa `.env`**
+6. Cek file **`Xentrix.zip`** di Downloads (bukan `Xentrix-full-…`)
+7. Extract ke `C:\` → folder `C:\Xentrix`; jika sudah ada: **OK to all** (`.env` aman — tidak di zip; `installers/` ikut Full untuk init pertama)
+8. Cek riwayat request di tab yang sama
+9. Baca instruksi: init = Full + `Xentrix-init.bat`; update rutin berikutnya = Delta + `Xentrix-update.bat`
 
 - [ ] Dropdown Full tidak kosong
-- [ ] Unduhan sukses
-- [ ] Baris `hq_package_requests` / riwayat UI ada
+- [ ] Unduhan sukses sebagai `Xentrix.zip`
+- [ ] Baris `hq_package_requests` / riwayat UI ada (`artifactName` = `Xentrix.zip`)
 - [ ] Pesan UI bahasa Indonesia
 
 Kalau dropdown kosong: zip belum di `archive/` dengan nama `Xentrix-full-{ver}.zip`, atau HQ di-start sebelum zip diletakkan (refresh halaman).
