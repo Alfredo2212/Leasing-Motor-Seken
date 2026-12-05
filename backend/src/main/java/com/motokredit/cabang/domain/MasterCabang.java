@@ -17,6 +17,18 @@ public class MasterCabang {
   @Column(length = 128)
   private String nama;
 
+  @Column(length = 128)
+  private String pengurus;
+
+  @Column(name = "no_sk_pengurus", length = 64)
+  private String noSkPengurus;
+
+  @Column(name = "telp_kantor", length = 100)
+  private String telpKantor;
+
+  @Column(length = 300)
+  private String alamat;
+
   @Column(nullable = false)
   private boolean aktif = false;
 
@@ -44,6 +56,38 @@ public class MasterCabang {
 
   public void setNama(String nama) {
     this.nama = nama;
+  }
+
+  public String getPengurus() {
+    return pengurus;
+  }
+
+  public void setPengurus(String pengurus) {
+    this.pengurus = pengurus;
+  }
+
+  public String getNoSkPengurus() {
+    return noSkPengurus;
+  }
+
+  public void setNoSkPengurus(String noSkPengurus) {
+    this.noSkPengurus = noSkPengurus;
+  }
+
+  public String getTelpKantor() {
+    return telpKantor;
+  }
+
+  public void setTelpKantor(String telpKantor) {
+    this.telpKantor = telpKantor;
+  }
+
+  public String getAlamat() {
+    return alamat;
+  }
+
+  public void setAlamat(String alamat) {
+    this.alamat = alamat;
   }
 
   public boolean isAktif() {

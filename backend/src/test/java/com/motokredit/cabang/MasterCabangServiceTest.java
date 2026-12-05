@@ -88,11 +88,27 @@ class MasterCabangServiceTest {
 
   @Test
   void isiNamaLaluAktifkanOk() {
-    service.update("002", new UpdateMasterCabangRequest("Cabang Satu", null));
+    service.update("002", profil("Cabang Satu", null));
     var aktif = service.update("002", new UpdateMasterCabangRequest(null, true));
     assertEquals("Cabang Satu", aktif.nama());
+    assertEquals("Budi Santoso", aktif.pengurus());
+    assertEquals("SK-001/2026", aktif.noSkPengurus());
+    assertEquals("021-5550101", aktif.telpKantor());
+    assertEquals("Jl. Merdeka No. 1", aktif.alamat());
     assertTrue(aktif.aktif());
     assertTrue(store.get("002").isAktif());
+  }
+
+  @Test
+  void aktifTanpaProfilDitolak() {
+    service.update("002", new UpdateMasterCabangRequest("Cabang Satu", null));
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () -> service.update("002", new UpdateMasterCabangRequest(null, true)));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    assertTrue(ex.getMessage().contains("pengurus"));
+    assertFalse(store.get("002").isAktif());
   }
 
   @Test
@@ -119,8 +135,24 @@ class MasterCabangServiceTest {
   }
 
   @Test
+  void profilBisaDiubahSaatNamaTerkunci() {
+    service.update("002", profil("Cabang Satu", null));
+    jurnalTagged.add("002");
+    var saved =
+        service.update(
+            "002",
+            new UpdateMasterCabangRequest(
+                "Cabang Satu", null, "Siti Aminah", "SK-009/2026", "022-100", "Jl. Asia Afrika 9"));
+    assertEquals("Cabang Satu", saved.nama());
+    assertEquals("Siti Aminah", saved.pengurus());
+    assertEquals("SK-009/2026", saved.noSkPengurus());
+    assertEquals("022-100", saved.telpKantor());
+    assertEquals("Jl. Asia Afrika 9", saved.alamat());
+  }
+
+  @Test
   void nonaktifLaluAktifkanLagiOk() {
-    service.update("002", new UpdateMasterCabangRequest("Cabang Satu", true));
+    service.update("002", profil("Cabang Satu", true));
     service.update("002", new UpdateMasterCabangRequest(null, false));
     assertFalse(store.get("002").isAktif());
     var again = service.update("002", new UpdateMasterCabangRequest(null, true));
@@ -129,7 +161,7 @@ class MasterCabangServiceTest {
 
   @Test
   void assertAktifUntukJurnalMenolakNonaktif() {
-    service.update("002", new UpdateMasterCabangRequest("Cabang Satu", true));
+    service.update("002", profil("Cabang Satu", true));
     service.update("002", new UpdateMasterCabangRequest(null, false));
     ApiException ex =
         assertThrows(ApiException.class, () -> service.assertAktifUntukJurnal("002"));
@@ -139,7 +171,7 @@ class MasterCabangServiceTest {
 
   @Test
   void loginDitolakJikaHomeNonaktif() {
-    service.update("002", new UpdateMasterCabangRequest("Cabang Satu", true));
+    service.update("002", profil("Cabang Satu", true));
     service.update("002", new UpdateMasterCabangRequest(null, false));
     ApiException ex =
         assertThrows(ApiException.class, () -> service.assertHomeBranchAllowsLogin("002"));
@@ -153,11 +185,16 @@ class MasterCabangServiceTest {
         assertThrows(ApiException.class, () -> service.requireAktifBerNama("002"));
     assertEquals(HttpStatus.BAD_REQUEST, tanpaNama.getStatus());
 
-    service.update("002", new UpdateMasterCabangRequest("Cabang Satu", true));
+    service.update("002", profil("Cabang Satu", true));
     service.update("002", new UpdateMasterCabangRequest(null, false));
     ApiException nonaktif =
         assertThrows(ApiException.class, () -> service.requireAktifBerNama("002"));
     assertEquals(HttpStatus.BAD_REQUEST, nonaktif.getStatus());
+  }
+
+  private static UpdateMasterCabangRequest profil(String nama, Boolean aktif) {
+    return new UpdateMasterCabangRequest(
+        nama, aktif, "Budi Santoso", "SK-001/2026", "021-5550101", "Jl. Merdeka No. 1");
   }
 
   @SuppressWarnings("unchecked")

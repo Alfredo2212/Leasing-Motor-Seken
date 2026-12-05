@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { App, Button, Form, Input, Modal, Space, Table, Tag, Typography } from 'antd'
+import { App, Button, Form, Input, Modal, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   listMasterCabang,
+  profilCabangLengkap,
   updateMasterCabang,
   type MasterCabang,
 } from '../../api/masterCabang'
@@ -11,7 +12,18 @@ import { hasMenu } from '../../access/menuCatalog'
 
 const { Text, Paragraph } = Typography
 
-type FormValues = { nama: string }
+type FormValues = {
+  nama: string
+  pengurus: string
+  noSkPengurus: string
+  telpKantor: string
+  alamat: string
+}
+
+function teksAtauKosong(value: string | null | undefined) {
+  const trimmed = value?.trim()
+  return trimmed ? <Text>{trimmed}</Text> : <Text type="secondary">(kosong)</Text>
+}
 
 export function MasterCabangPage() {
   const { message, modal } = App.useApp()
@@ -39,25 +51,39 @@ export function MasterCabangPage() {
     void load()
   }, [])
 
+  useEffect(() => {
+    if (!editing) return
+    form.setFieldsValue({
+      nama: editing.nama ?? '',
+      pengurus: editing.pengurus ?? '',
+      noSkPengurus: editing.noSkPengurus ?? '',
+      telpKantor: editing.telpKantor ?? '',
+      alamat: editing.alamat ?? '',
+    })
+  }, [editing, form])
+
   const openEdit = (row: MasterCabang) => {
     setEditing(row)
-    form.setFieldsValue({ nama: row.nama ?? '' })
   }
 
-  const onSaveNama = async () => {
+  const onSave = async () => {
     if (!editing) return
     try {
       const values = await form.validateFields()
       setSaving(true)
       const result = await updateMasterCabang(editing.kodeCabang, {
-        nama: values.nama.trim(),
+        nama: editing.namaTerkunci ? (editing.nama ?? '').trim() : values.nama.trim(),
+        pengurus: values.pengurus.trim(),
+        noSkPengurus: values.noSkPengurus.trim(),
+        telpKantor: values.telpKantor.trim(),
+        alamat: values.alamat.trim(),
       })
       message.success(result.message)
       setEditing(null)
       await load()
     } catch (err) {
       if (err && typeof err === 'object' && 'errorFields' in err) return
-      message.error(err instanceof Error ? err.message : 'Gagal menyimpan nama cabang')
+      message.error(err instanceof Error ? err.message : 'Gagal menyimpan data cabang')
     } finally {
       setSaving(false)
     }
@@ -87,62 +113,103 @@ export function MasterCabangPage() {
   }
 
   const columns: ColumnsType<MasterCabang> = [
-    { title: 'Kode', dataIndex: 'kodeCabang', width: 90 },
+    { title: 'Kode', dataIndex: 'kodeCabang', width: 80, fixed: 'left' },
     {
       title: 'Nama',
       dataIndex: 'nama',
+      width: 200,
       render: (nama: string | null, row) => (
         <Space>
-          <Text>{nama?.trim() ? nama : <Text type="secondary">(kosong)</Text>}</Text>
+          {teksAtauKosong(nama)}
           {row.namaTerkunci ? <Tag>Nama terkunci</Tag> : null}
         </Space>
       ),
     },
     {
+      title: 'Pengurus',
+      dataIndex: 'pengurus',
+      width: 180,
+      ellipsis: true,
+      render: (value: string | null) => teksAtauKosong(value),
+    },
+    {
+      title: 'No SK Pengurus',
+      dataIndex: 'noSkPengurus',
+      width: 160,
+      ellipsis: true,
+      render: (value: string | null) => teksAtauKosong(value),
+    },
+    {
+      title: 'Telp Kantor',
+      dataIndex: 'telpKantor',
+      width: 150,
+      render: (value: string | null) => teksAtauKosong(value),
+    },
+    {
+      title: 'Alamat',
+      dataIndex: 'alamat',
+      width: 260,
+      ellipsis: true,
+      render: (value: string | null) => teksAtauKosong(value),
+    },
+    {
       title: 'Status',
       dataIndex: 'aktif',
-      width: 120,
+      width: 110,
       render: (aktif: boolean) =>
         aktif ? <Tag color="success">AKTIF</Tag> : <Tag>NONAKTIF</Tag>,
     },
     {
       title: 'Aksi',
       key: 'aksi',
-      width: 280,
-      render: (_, row) => (
-        <Space wrap>
-          <Button size="small" disabled={!canEdit || row.namaTerkunci} onClick={() => openEdit(row)}>
-            Ubah nama
+      width: 220,
+      fixed: 'right',
+      render: (_, row) => {
+        const lengkap = profilCabangLengkap(row)
+        const tombolAktifkan = (
+          <Button
+            size="small"
+            type="primary"
+            disabled={!canEdit || !lengkap}
+            onClick={() => setAktif(row, true)}
+          >
+            Aktifkan
           </Button>
-          {row.aktif ? (
-            <Button
-              size="small"
-              danger
-              disabled={!canEdit || !row.dapatDinonaktifkan}
-              onClick={() => setAktif(row, false)}
-            >
-              Nonaktifkan
+        )
+        return (
+          <Space wrap>
+            <Button size="small" disabled={!canEdit} onClick={() => openEdit(row)}>
+              Ubah data
             </Button>
-          ) : (
-            <Button
-              size="small"
-              type="primary"
-              disabled={!canEdit || !(row.nama && row.nama.trim())}
-              onClick={() => setAktif(row, true)}
-            >
-              Aktifkan
-            </Button>
-          )}
-        </Space>
-      ),
+            {row.aktif ? (
+              <Button
+                size="small"
+                danger
+                disabled={!canEdit || !row.dapatDinonaktifkan}
+                onClick={() => setAktif(row, false)}
+              >
+                Nonaktifkan
+              </Button>
+            ) : lengkap ? (
+              tombolAktifkan
+            ) : (
+              <Tooltip title="Isi nama, pengurus, no SK pengurus, telp kantor, dan alamat terlebih dahulu.">
+                <span>{tombolAktifkan}</span>
+              </Tooltip>
+            )}
+          </Space>
+        )
+      },
     },
   ]
 
   return (
     <div>
       <Paragraph type="secondary" style={{ marginTop: 0 }}>
-        Slot cabang dibuat lewat Pengaturan → Lisensi → BRANCH. Isi nama lalu aktifkan. Pusat (001)
-        tidak boleh dinonaktifkan. Setelah ada jurnal bertag kode cabang, nama terkunci.
+        Slot cabang dibuat lewat Pengaturan → Lisensi → BRANCH. Isi nama, pengurus, no SK
+        pengurus, telp kantor, dan alamat, lalu aktifkan. Pusat (001) tidak boleh dinonaktifkan.
+        Setelah ada jurnal bertag kode cabang, nama terkunci; data pengurus dan alamat tetap bisa
+        diubah.
       </Paragraph>
       <Table
         rowKey="kodeCabang"
@@ -151,13 +218,14 @@ export function MasterCabangPage() {
         dataSource={rows}
         pagination={false}
         size="middle"
+        scroll={{ x: 1360 }}
       />
 
       <Modal
-        title={editing ? `Ubah nama cabang ${editing.kodeCabang}` : 'Ubah nama'}
+        title={editing ? `Data cabang ${editing.kodeCabang}` : 'Data cabang'}
         open={editing != null}
         onCancel={() => setEditing(null)}
-        onOk={() => void onSaveNama()}
+        onOk={() => void onSave()}
         confirmLoading={saving}
         okText="Simpan"
         cancelText="Batal"
@@ -166,10 +234,52 @@ export function MasterCabangPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="nama"
-            label="Nama cabang"
-            rules={[{ required: true, message: 'Nama cabang wajib diisi' }]}
+            label="Nama"
+            rules={[{ required: true, whitespace: true, message: 'Nama cabang wajib diisi' }]}
+            extra={
+              editing?.namaTerkunci
+                ? 'Nama terkunci karena sudah ada jurnal bertag kode ini.'
+                : undefined
+            }
           >
-            <Input maxLength={128} placeholder="Contoh: Cabang Bandung" />
+            <Input
+              maxLength={128}
+              placeholder="Contoh: Cabang Bandung"
+              disabled={editing?.namaTerkunci}
+            />
+          </Form.Item>
+          <Form.Item
+            name="pengurus"
+            label="Pengurus"
+            rules={[{ required: true, whitespace: true, message: 'Pengurus wajib diisi' }]}
+          >
+            <Input maxLength={128} placeholder="Nama pengurus cabang" />
+          </Form.Item>
+          <Form.Item
+            name="noSkPengurus"
+            label="No SK Pengurus"
+            rules={[{ required: true, whitespace: true, message: 'No SK pengurus wajib diisi' }]}
+          >
+            <Input maxLength={64} placeholder="Contoh: SK-001/2026" />
+          </Form.Item>
+          <Form.Item
+            name="telpKantor"
+            label="Telp Kantor"
+            rules={[{ required: true, whitespace: true, message: 'Telp kantor wajib diisi' }]}
+          >
+            <Input maxLength={100} placeholder="Contoh: 022-5550101" />
+          </Form.Item>
+          <Form.Item
+            name="alamat"
+            label="Alamat"
+            rules={[{ required: true, whitespace: true, message: 'Alamat wajib diisi' }]}
+          >
+            <Input.TextArea
+              maxLength={300}
+              rows={3}
+              placeholder="Alamat kantor cabang"
+              showCount
+            />
           </Form.Item>
         </Form>
       </Modal>

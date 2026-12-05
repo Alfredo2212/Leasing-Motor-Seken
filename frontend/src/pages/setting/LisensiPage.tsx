@@ -74,7 +74,7 @@ export function LisensiPage() {
       await refreshLicense()
       if (activeTab === 'BRANCH' && next.branchLicensed) {
         message.success(
-          `Lisensi Cabang berhasil. Slot ${formatSeat(next.branchSlotCount)} ditambahkan (NONAKTIF). Isi nama di Master Operasional → Cabang.`,
+          `Lisensi Cabang berhasil. Slot ${formatSeat(next.branchSlotCount)} ditambahkan (NONAKTIF). Isi data di Master Operasional → Cabang.`,
         )
       } else if (next.edgeLicensed && activeTab === 'EDGE') {
         message.success('Lisensi EDGE berhasil diaktifkan.')
@@ -173,7 +173,7 @@ export function LisensiPage() {
               />
             ) : (
               <RedeemPanel
-                hint={`Tempel token lisensi Cabang (kind=BRANCH, seat=${formatSeat(nextBranchSeat)}). Tiap kode menambah 1 slot Master Cabang (NONAKTIF, nama kosong). Nonaktif cabang tidak mengembalikan seat.`}
+                hint={`Tempel token lisensi Cabang (kind=BRANCH, seat=${formatSeat(nextBranchSeat)}). Tiap kode menambah 1 slot Master Cabang (NONAKTIF, data kosong). Isi nama, pengurus, no SK, telp kantor, dan alamat di Master Operasional → Cabang, lalu aktifkan. Nonaktif cabang tidak mengembalikan seat.`}
                 token={token}
                 onTokenChange={setToken}
                 submitting={submitting}

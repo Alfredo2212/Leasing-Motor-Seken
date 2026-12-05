@@ -42,12 +42,12 @@ export const MASTER_OPERASIONAL_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Daftar unit `kode_cabang` (001 pusat dan slot cabang dari redeem lisensi BRANCH). Slot baru dari redeem: kode otomatis, nama kosong, status NONAKTIF — SA mengisi nama lalu mengaktifkan.',
+          text: 'Daftar unit `kode_cabang` (001 pusat dan slot cabang dari redeem lisensi BRANCH). Slot baru dari redeem: kode otomatis, data kosong, status NONAKTIF — isi nama, pengurus, no SK pengurus, telp kantor, dan alamat, lalu aktifkan.',
         },
         {
           type: 'ul',
           items: [
-            'Rename nama hanya selama belum pernah ada jurnal bertag kode itu.',
+            'Rename nama hanya selama belum pernah ada jurnal bertag kode itu. Pengurus, no SK, telp kantor, dan alamat tetap bisa diubah.',
             'Nonaktif mengikuti aturan Cabang §1 (bukan syarat RAK=0).',
             'Home user dan penomoran memakai kode cabang aktif; lihat juga Setting → Penomoran.',
           ],

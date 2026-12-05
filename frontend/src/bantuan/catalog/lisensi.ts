@@ -23,7 +23,7 @@ export const LISENSI_GUIDE: HelpGuide = {
           items: [
             'CORE — buka kunci aplikasi (UNLOCKED). Redeem pertama memicu factory wipe operasional.',
             'EDGE — aktifkan modul Edge (butuh CORE sudah UNLOCKED).',
-            'BRANCH — tambah slot cabang di Master Operasional → Cabang (kode auto, NONAKTIF, nama kosong).',
+            'BRANCH — tambah slot cabang di Master Operasional → Cabang (kode auto, NONAKTIF, data kosong). Isi nama, pengurus, no SK pengurus, telp kantor, dan alamat, lalu aktifkan.',
           ],
         },
       ],
@@ -52,7 +52,7 @@ export const LISENSI_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Status menampilkan jumlah slot dan seat berikutnya. Setelah redeem sukses: “Lisensi Cabang berhasil. Slot … ditambahkan (NONAKTIF). Isi nama di Master Operasional → Cabang.”',
+          text: 'Status menampilkan jumlah slot dan seat berikutnya. Setelah redeem sukses: “Lisensi Cabang berhasil. Slot … ditambahkan (NONAKTIF). Isi data di Master Operasional → Cabang.”',
         },
       ],
     },

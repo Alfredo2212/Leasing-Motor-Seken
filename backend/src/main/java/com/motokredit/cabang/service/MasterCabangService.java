@@ -128,13 +128,25 @@ public class MasterCabangService {
 
   @Transactional
   public MasterCabangResponse update(String kodeCabang, UpdateMasterCabangRequest request) {
-    if (request == null || (request.nama() == null && request.aktif() == null)) {
+    if (request == null || !hasPerubahan(request)) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Tidak ada perubahan yang dikirim.");
     }
     MasterCabang row = require(kodeCabang);
 
     if (request.nama() != null) {
       applyNama(row, request.nama());
+    }
+    if (request.pengurus() != null) {
+      row.setPengurus(normalizeText(request.pengurus()));
+    }
+    if (request.noSkPengurus() != null) {
+      row.setNoSkPengurus(normalizeText(request.noSkPengurus()));
+    }
+    if (request.telpKantor() != null) {
+      row.setTelpKantor(normalizeText(request.telpKantor()));
+    }
+    if (request.alamat() != null) {
+      row.setAlamat(normalizeText(request.alamat()));
     }
     if (request.aktif() != null) {
       applyAktif(row, request.aktif());
@@ -215,12 +227,13 @@ public class MasterCabangService {
       notifyKehadiranAktifChanged(row.getKodeCabang(), false);
       return;
     }
-    if (!hasNama(row.getNama())) {
+    if (!profilLengkap(row)) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
           "Cabang "
               + row.getKodeCabang()
-              + " belum diberi nama. Isi nama terlebih dahulu sebelum mengaktifkan.");
+              + " belum lengkap. Isi nama, pengurus, no SK pengurus, telp kantor, dan alamat"
+              + " sebelum mengaktifkan.");
     }
     row.setAktif(true);
     notifyKehadiranAktifChanged(row.getKodeCabang(), true);
@@ -251,11 +264,32 @@ public class MasterCabangService {
     return MasterCabangResponse.of(row, jurnalTagProbe.hasJurnalBertag(row.getKodeCabang()));
   }
 
+  private static boolean hasPerubahan(UpdateMasterCabangRequest request) {
+    return request.nama() != null
+        || request.aktif() != null
+        || request.pengurus() != null
+        || request.noSkPengurus() != null
+        || request.telpKantor() != null
+        || request.alamat() != null;
+  }
+
+  private static boolean profilLengkap(MasterCabang row) {
+    return hasNama(row.getNama())
+        && hasNama(row.getPengurus())
+        && hasNama(row.getNoSkPengurus())
+        && hasNama(row.getTelpKantor())
+        && hasNama(row.getAlamat());
+  }
+
   private static boolean hasNama(String nama) {
     return nama != null && !nama.isBlank();
   }
 
   private static String normalizeNama(String raw) {
+    return normalizeText(raw);
+  }
+
+  private static String normalizeText(String raw) {
     if (raw == null) {
       return null;
     }
