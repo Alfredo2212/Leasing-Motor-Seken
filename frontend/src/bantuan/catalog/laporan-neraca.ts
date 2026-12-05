@@ -30,25 +30,8 @@ export const LAPORAN_NERACA_GUIDE: HelpGuide = {
     },
     {
       id: 'alert-filter',
-      title: 'Alert posisi, filter, validasi',
+      title: 'Filter dan validasi',
       blocks: [
-        {
-          type: 'table',
-          headers: ['Alert posisi (info)', 'Teks exact (pola)'],
-          rows: [
-            ['Message (loading)', 'Memuat tanggal sistem…'],
-            ['Message (kosong)', 'Tanggal sistem belum tersedia'],
-            ['Message (periode = sistem)', 'Posisi per tanggal sistem: {DD/MM/YYYY}'],
-            [
-              'Message (periode ≠ sistem)',
-              'Tanggal sistem: {sistem} · Menampilkan posisi per {periode}',
-            ],
-            [
-              'Description',
-              'Nominal posisi per tanggal Periode (dan Pembanding bila diisi). Tanggal setelah tanggal sistem tidak diizinkan.',
-            ],
-          ],
-        },
         {
           type: 'table',
           headers: ['Alert balance (warning)', 'Teks'],

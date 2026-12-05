@@ -74,13 +74,6 @@ function formatRpParen(n: number | null | undefined) {
   return <span className={styles.amountCell}>{text}</span>
 }
 
-function formatDateId(iso: string | null | undefined) {
-  if (!iso) return '—'
-  const [y, m, d] = iso.split('-')
-  if (!y || !m || !d) return iso
-  return `${d}/${m}/${y}`
-}
-
 function pctOf(selisih: number, pembanding: number): number | null {
   if (pembanding === 0) return selisih === 0 ? 0 : null
   return (selisih / pembanding) * 100
@@ -482,17 +475,6 @@ export function LaporanNeracaPage() {
       ]
     : []
 
-  const posisiMessage = (() => {
-    if (!data?.tanggalSistem) {
-      return loading ? 'Memuat tanggal sistem…' : 'Tanggal sistem belum tersedia'
-    }
-    const sistem = formatDateId(data.tanggalSistem)
-    if (display?.periode && display.periode !== data.tanggalSistem) {
-      return `Tanggal sistem: ${sistem} · Menampilkan posisi per ${formatDateId(display.periode)}`
-    }
-    return `Posisi per tanggal sistem: ${sistem}`
-  })()
-
   return (
     <div className={shared.page}>
       <div className={shared.header}>
@@ -515,14 +497,6 @@ export function LaporanNeracaPage() {
           </Button>
         </Dropdown>
       </div>
-
-      <Alert
-        type="info"
-        showIcon
-        className={shared.posisiAlert}
-        message={posisiMessage}
-        description="Nominal posisi per tanggal Periode (dan Pembanding bila diisi). Tanggal setelah tanggal sistem tidak diizinkan."
-      />
 
       {data && !data.balanced ? (
         <Alert

@@ -1,8 +1,6 @@
 package com.motokredit.accounting.service;
 
 import com.motokredit.cabang.service.MasterCabangService;
-import com.motokredit.cabang.service.RakGateService;
-import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -13,25 +11,22 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 /**
- * PHASE 12.4 — Aturan tampilan RAK di neraca (Cabang §4 / §4.1 / §4.2).
+ * Aturan tampilan RAK di neraca.
  *
  * <ul>
- *   <li>Slice satu cabang: sembunyikan pasangan RAK milik sendiri; RAK unit lain no-minus
+ *   <li>Slice satu cabang: saldo RAK milik cabang itu tetap tampil di akun RAK-nya. Pasangan
+ *       aktiva/passiva di-no-minus supaya satu sisi terisi dan sisi lawan nol.
  *   <li>Konsolidasi / mode {@code 000}: eliminasi min(aktiva, passiva) per unit
  * </ul>
  *
- * <p>Bukan rumus Gate B/C — hanya transformasi tampilan untuk pixel §19.2.
+ * <p>Bukan rumus Gate B/C — hanya transformasi tampilan laporan.
  */
 @Service
 public class RakNeracaDisplayHelper {
 
   public static final String MODE_KONSOLIDASI = "000";
 
-  private final RakGateService rakGateService;
-
-  public RakNeracaDisplayHelper(RakGateService rakGateService) {
-    this.rakGateService = rakGateService;
-  }
+  public RakNeracaDisplayHelper() {}
 
   /**
    * @param viewKodeCabang kode slice ({@code 001}…) atau {@link #MODE_KONSOLIDASI}
@@ -57,30 +52,18 @@ public class RakNeracaDisplayHelper {
     if (MODE_KONSOLIDASI.equals(view)) {
       return applyEliminasiKonsolidasi(byCoa);
     }
-    return applySliceCabang(view, byCoa);
+    return applySliceCabang(byCoa);
   }
 
-  private List<RakDisplayRow> applySliceCabang(String view, Map<Long, RakDisplayRow> byCoa) {
-    Long hideAktivaId = null;
-    Long hidePassivaId = null;
-    try {
-      hideAktivaId = rakGateService.requireRakAktiva(view).getId();
-      hidePassivaId = rakGateService.requireRakPassiva(view).getId();
-    } catch (ApiException ignored) {
-      // Unit tanpa RAK — tidak ada yang disembunyikan
-    }
-
-    // Kumpulkan unit RAK lain dari baris yang isRak
-    Map<String, PairIds> otherPairs = new HashMap<>();
+  private List<RakDisplayRow> applySliceCabang(Map<Long, RakDisplayRow> byCoa) {
+    // Semua pasangan RAK yang saldonya ada di slice ini, termasuk RAK milik cabang yang dibuka.
+    Map<String, PairIds> pairs = new HashMap<>();
     for (RakDisplayRow r : byCoa.values()) {
       if (!r.rak() || r.rakKodeCabang() == null || r.rakKodeCabang().isBlank()) {
         continue;
       }
       String unit = r.rakKodeCabang().trim();
-      if (unit.equals(view)) {
-        continue;
-      }
-      PairIds p = otherPairs.computeIfAbsent(unit, u -> new PairIds());
+      PairIds p = pairs.computeIfAbsent(unit, u -> new PairIds());
       char root = NeracaService.rootDigit(r.kode());
       if (root == '1') {
         p.aktivaId = r.coaId();
@@ -89,16 +72,10 @@ public class RakNeracaDisplayHelper {
       }
     }
 
-    List<RakDisplayRow> out = new ArrayList<>();
-    for (RakDisplayRow r : byCoa.values()) {
-      if (Objects.equals(r.coaId(), hideAktivaId) || Objects.equals(r.coaId(), hidePassivaId)) {
-        continue; // hide own pair
-      }
-      out.add(r);
-    }
+    List<RakDisplayRow> out = new ArrayList<>(byCoa.values());
 
-    // No-minus untuk pasangan RAK unit lain: satu sisi terisi, sisi lawan 0 / hilang jika 0
-    for (PairIds pair : otherPairs.values()) {
+    // No-minus: satu sisi terisi, sisi lawan 0 / hilang jika 0
+    for (PairIds pair : pairs.values()) {
       if (pair.aktivaId == null || pair.passivaId == null) {
         continue;
       }

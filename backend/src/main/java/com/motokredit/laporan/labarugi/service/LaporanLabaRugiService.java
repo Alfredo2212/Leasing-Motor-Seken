@@ -312,8 +312,8 @@ public class LaporanLabaRugiService {
   }
 
   /**
-   * §19.3: mode {@code 000} tanpa eliminasi RAK; satu {@code 00X} hide-own jika baris RAK ikut
-   * tampil (§18.3 kolom kiri).
+   * Mode {@code 000} tanpa eliminasi RAK. Satu cabang memakai no-minus yang sama dengan neraca,
+   * dan saldo RAK milik cabang itu tetap di akunnya.
    */
   private void applyRakDisplayLabaRugi(
       Map<Long, BigDecimal> leafNet, Map<Long, ChartOfAccount> byId, String viewCabang) {
