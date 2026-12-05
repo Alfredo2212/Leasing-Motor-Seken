@@ -23,5 +23,8 @@ class FactoryWipeClearTablesTest {
     assertTrue(clear.contains("journal_entries"));
     assertTrue(clear.contains("transaksi_persediaan"));
     assertTrue(clear.contains("transaksi_persediaan_foto"));
+    // FK ke debitur / otorisasi_requests — wajib ikut TRUNCATE (unlock CORE 500 jika absen)
+    assertTrue(clear.contains("denah_lokasi_titik"));
+    assertTrue(clear.contains("otorisasi_edge_sync"));
   }
 }

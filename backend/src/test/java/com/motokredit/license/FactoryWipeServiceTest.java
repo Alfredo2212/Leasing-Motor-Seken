@@ -203,5 +203,7 @@ class FactoryWipeServiceTest {
     assertTrue(clear.contains("transaksi_deposits"));
     assertTrue(clear.contains("transaksi_persediaan"));
     assertTrue(clear.contains("transaksi_persediaan_foto"));
+    assertTrue(clear.contains("denah_lokasi_titik"));
+    assertTrue(clear.contains("otorisasi_edge_sync"));
   }
 }
