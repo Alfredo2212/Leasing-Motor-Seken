@@ -10,6 +10,7 @@ import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.pembukuan.persediaan.service.TransaksiPersediaanService;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.CreatePersediaanRequest;
+import com.motokredit.pembukuan.persediaan.web.dto.PostPersediaanMutasiRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.TransaksiPersediaanResponse;
@@ -130,6 +131,15 @@ public class TransaksiPersediaanController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_PERSEDIAAN);
     UpdatePersediaanRequest request = parseUpdate(dataJson);
     return ResponseEntity.ok(persediaanService.update(principal.getUser(), id, request, foto));
+  }
+
+  @PostMapping(path = "/{id}/mutasi", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<PersediaanMutationResponse> mutasi(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable Long id,
+      @RequestBody PostPersediaanMutasiRequest request) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_PERSEDIAAN);
+    return ResponseEntity.ok(persediaanService.postMutasi(principal.getUser(), id, request));
   }
 
   @PostMapping(path = "/{id}/convert", consumes = MediaType.APPLICATION_JSON_VALUE)

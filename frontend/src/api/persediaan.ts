@@ -24,6 +24,7 @@ export type PersediaanListItem = {
   ringkasan: string
   kodeCabang: string
   jumlahFoto: number
+  kuantitas: number | null
 }
 
 export type PersediaanDetail = {
@@ -196,6 +197,29 @@ export type ConvertPersediaanPayload = {
   pengkinianAssigneeUserId: number
   pengkinianJalur: 'REMOTE' | 'MEJA'
   pengkinianPassword?: string
+}
+
+export type PostPersediaanMutasiPayload = {
+  arah: 'TAMBAH' | 'JUAL'
+  kuantitas: number
+  hargaTotal: number
+  coaLawanId: number
+  assigneeUserId?: number
+  jalur?: 'REMOTE' | 'MEJA'
+  password?: string
+}
+
+export async function postPersediaanMutasi(
+  id: number,
+  payload: PostPersediaanMutasiPayload,
+): Promise<{ message: string; persediaan: PersediaanDetail }> {
+  const response = await fetch(`/api/pembukuan/persediaan/${id}/mutasi`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  return readJsonOrThrow(response, 'Gagal memposting stok Persediaan')
 }
 
 export async function convertPersediaan(

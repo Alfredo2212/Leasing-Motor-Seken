@@ -19,6 +19,8 @@ public final class JournalEventTypes {
   public static final String PERSEDIAAN_ADJUST = "PERSEDIAAN_ADJUST";
   /** Convert Persediaan Kendaraan → Agunan (PHASE 9.4). */
   public static final String PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
+  /** Tambah / jual stok Persediaan Lainnya. Jurnal baru, bukan edit create. */
+  public static final String PERSEDIAAN_MUTASI = "PERSEDIAAN_MUTASI";
   /** EOD Pair 2 — amortisasi flat Inventaris (per baris jadwal JT). */
   public static final String INVENTARIS_AMORT = "INVENTARIS_AMORT";
   /** Penyelesaian Inventaris — catch-up / residual Pair 2 (bukan EOD). */
@@ -55,6 +57,7 @@ public final class JournalEventTypes {
   public static final String SRC_TRANSAKSI_PERSEDIAAN = "TRANSAKSI_PERSEDIAAN";
   public static final String SRC_PERSEDIAAN_ADJUST = "PERSEDIAAN_ADJUST";
   public static final String SRC_PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
+  public static final String SRC_PERSEDIAAN_MUTASI = "PERSEDIAAN_MUTASI";
   public static final String SRC_INVENTARIS_AMOR_LINE = "INVENTARIS_AMOR_LINE";
   /** Source = transaksi_inventaris.id — penyelesaian (Pair 2 catch-up / residual). */
   public static final String SRC_INVENTARIS_SETTLE_PAIR2 = "INVENTARIS_SETTLE_PAIR2";

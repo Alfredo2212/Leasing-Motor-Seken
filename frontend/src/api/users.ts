@@ -14,6 +14,7 @@ export type UserLimits = {
   limitReversal: number | null
   limitInventaris: number | null
   limitBdd: number | null
+  limitPersediaan: number | null
 }
 
 /** jenis hak → list kode_cabang konkret */

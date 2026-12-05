@@ -340,12 +340,15 @@ public class OtorisasiInboxService {
               null);
     } else if (HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(req.getJenis())) {
       boolean convert = persediaanOtorService.isConvert(req);
+      boolean mutasi = persediaanOtorService.isMutasi(req);
       persediaanOtorService.discardStaged(req);
       response =
           new OtorisasiMutationResponse(
               convert
                   ? "Permintaan convert Persediaan → Agunan dicabut. Stok tidak berubah."
-                  : "Permintaan pengkinian Persediaan dicabut. Data tidak berubah.",
+                  : mutasi
+                      ? "Permintaan posting stok Persediaan dicabut. Stok tidak berubah."
+                      : "Permintaan pengkinian Persediaan dicabut. Data tidak berubah.",
               toRequestResponse(req),
               null);
     } else {
@@ -776,6 +779,7 @@ public class OtorisasiInboxService {
   private OtorisasiMutationResponse putusanSetujuPersediaan(
       OtorisasiRequest req, UserAccount actor, String keterangan) {
     boolean convert = persediaanOtorService.isConvert(req);
+    boolean mutasi = persediaanOtorService.isMutasi(req);
     Instant now = Instant.now();
     req.setStatus(OtorisasiRequestStatus.DISETUJUI);
     req.setKeterangan(blankToNull(keterangan));
@@ -788,7 +792,9 @@ public class OtorisasiInboxService {
     return new OtorisasiMutationResponse(
         convert
             ? "Convert Persediaan → Agunan disetujui. Jurnal keluar diposting; Agunan COMPLETE dibuat."
-            : "Pengkinian Persediaan disetujui. Data dan jurnal Δ harga (bila ada) diterapkan.",
+            : mutasi
+                ? "Posting stok Persediaan disetujui. Jurnal diposting dan stok diperbarui."
+                : "Pengkinian Persediaan disetujui. Data dan jurnal Δ harga (bila ada) diterapkan.",
         toRequestResponse(req),
         null);
   }
@@ -796,6 +802,7 @@ public class OtorisasiInboxService {
   private OtorisasiMutationResponse putusanTolakPersediaan(
       OtorisasiRequest req, UserAccount actor, String keterangan) {
     boolean convert = persediaanOtorService.isConvert(req);
+    boolean mutasi = persediaanOtorService.isMutasi(req);
     String ket = requireKeterangan(keterangan, "Tolak");
     Instant now = Instant.now();
     req.setStatus(OtorisasiRequestStatus.DITOLAK);
@@ -808,7 +815,9 @@ public class OtorisasiInboxService {
     return new OtorisasiMutationResponse(
         convert
             ? "Convert Persediaan → Agunan ditolak. Stok tidak berubah."
-            : "Pengkinian Persediaan ditolak. Data tidak berubah.",
+            : mutasi
+                ? "Posting stok Persediaan ditolak. Stok tidak berubah."
+                : "Pengkinian Persediaan ditolak. Data tidak berubah.",
         toRequestResponse(req),
         null);
   }
@@ -816,6 +825,7 @@ public class OtorisasiInboxService {
   private OtorisasiMutationResponse putusanRevisiPersediaan(
       OtorisasiRequest req, UserAccount actor, String keterangan) {
     boolean convert = persediaanOtorService.isConvert(req);
+    boolean mutasi = persediaanOtorService.isMutasi(req);
     String ket = requireKeterangan(keterangan, "Revisi");
     Instant now = Instant.now();
     req.setStatus(OtorisasiRequestStatus.REVISI);
@@ -828,7 +838,9 @@ public class OtorisasiInboxService {
     return new OtorisasiMutationResponse(
         convert
             ? "Convert Persediaan → Agunan diminta revisi. Stok tidak berubah."
-            : "Pengkinian Persediaan diminta revisi. Data tidak berubah.",
+            : mutasi
+                ? "Posting stok Persediaan diminta revisi. Stok tidak berubah."
+                : "Pengkinian Persediaan diminta revisi. Data tidak berubah.",
         toRequestResponse(req),
         null);
   }

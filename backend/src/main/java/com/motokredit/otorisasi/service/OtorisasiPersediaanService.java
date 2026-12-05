@@ -38,6 +38,7 @@ import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaanFoto;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanFotoRepository;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.pembukuan.persediaan.service.PersediaanFileStorageService;
+import com.motokredit.pembukuan.persediaan.service.PersediaanMutasiPoster;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.UpdatePersediaanRequest;
 import java.math.BigDecimal;
@@ -65,6 +66,7 @@ public class OtorisasiPersediaanService {
   private static final String MSG_BUKAN_PERSEDIAAN = "Snapshot bukan pengkinian Persediaan.";
   private static final String SUBJEK = "PERSEDIAAN";
   private static final String SUBJEK_CONVERT = "PERSEDIAAN_CONVERT";
+  private static final String SUBJEK_MUTASI = "PERSEDIAAN_MUTASI";
   private static final String KET_ADJUST = "Persediaan — penyesuaian harga";
   private static final String KET_CONVERT = "Persediaan — convert ke Agunan";
   private static final int MAX_FOTO = 12;
@@ -87,6 +89,7 @@ public class OtorisasiPersediaanService {
   private final AgunanRepository agunanRepository;
   private final AgunanFotoRepository agunanFotoRepository;
   private final AgunanFileStorageService agunanFileStorage;
+  private final PersediaanMutasiPoster persediaanMutasiPoster;
 
   public OtorisasiPersediaanService(
       OtorisasiRequestRepository requestRepository,
@@ -106,7 +109,8 @@ public class OtorisasiPersediaanService {
       LoanContractRepository loanContractRepository,
       AgunanRepository agunanRepository,
       AgunanFotoRepository agunanFotoRepository,
-      AgunanFileStorageService agunanFileStorage) {
+      AgunanFileStorageService agunanFileStorage,
+      PersediaanMutasiPoster persediaanMutasiPoster) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.persediaanRepository = persediaanRepository;
@@ -125,6 +129,7 @@ public class OtorisasiPersediaanService {
     this.agunanRepository = agunanRepository;
     this.agunanFotoRepository = agunanFotoRepository;
     this.agunanFileStorage = agunanFileStorage;
+    this.persediaanMutasiPoster = persediaanMutasiPoster;
   }
 
   public record AjukanResult(String message, Long otorisasiRequestId) {}
@@ -136,6 +141,18 @@ public class OtorisasiPersediaanService {
     return persediaanId != null
         && requestRepository.existsByPersediaanIdAndJenisAndStatus(
             persediaanId, HakOtorisasiCodes.OTOR_PERSEDIAAN, OtorisasiRequestStatus.MENUNGGU);
+  }
+
+  public boolean isMutasi(OtorisasiRequest req) {
+    if (req == null || req.getSnapshotRingkas() == null || req.getSnapshotRingkas().isBlank()) {
+      return false;
+    }
+    try {
+      JsonNode root = objectMapper.readTree(req.getSnapshotRingkas());
+      return SUBJEK_MUTASI.equals(text(root, "subjek"));
+    } catch (Exception e) {
+      return false;
+    }
   }
 
   public boolean isConvert(OtorisasiRequest req) {
@@ -161,6 +178,10 @@ public class OtorisasiPersediaanService {
         JsonNode root = objectMapper.readTree(req.getSnapshotRingkas());
         String label = text(root, "label");
         if (label != null && !label.isBlank()) {
+          if (SUBJEK_MUTASI.equals(text(root, "subjek"))) {
+            String arah = text(root, "arah");
+            return ("JUAL".equalsIgnoreCase(arah) ? "Jual stok: " : "Tambah stok: ") + label;
+          }
           return isConvert(req) ? "Convert → Agunan: " + label : label;
         }
         String subjek = text(root, "subjek");
@@ -315,6 +336,10 @@ public class OtorisasiPersediaanService {
       applyConvert(req, root);
       return;
     }
+    if (SUBJEK_MUTASI.equals(subjek)) {
+      applyMutasi(req, root);
+      return;
+    }
     if (!SUBJEK.equals(subjek)) {
       throw new ApiException(HttpStatus.CONFLICT, MSG_BUKAN_PERSEDIAAN);
     }
@@ -415,6 +440,126 @@ public class OtorisasiPersediaanService {
     }
     otorisasiEmailService.sendRequestCore(saved);
     return new AjukanResult("Convert Persediaan → Agunan menunggu otorisasi.", saved.getId());
+  }
+
+  @Transactional
+  public AjukanResult ajukanMutasi(
+      TransaksiPersediaan live,
+      String arah,
+      Integer kuantitas,
+      BigDecimal hargaTotal,
+      Long coaLawanId,
+      UserAccount pengaju,
+      Long assigneeUserId,
+      String jalurRaw,
+      String password) {
+    if (live == null) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Persediaan tidak ditemukan.");
+    }
+    if (isMenunggu(live.getId())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Sudah ada permintaan otorisasi Persediaan yang menunggu untuk baris ini.");
+    }
+    amorSupport.requireFreeLeaf(coaLawanId, "lawan");
+    if (Objects.equals(coaLawanId, live.getCoaDebetId())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "COA lawan tidak boleh sama dengan COA Persediaan.");
+    }
+    String jalur = normalizeJalur(jalurRaw);
+    UserAccount assignee = requireAssignee(assigneeUserId, pengaju);
+    boolean meja = OtorisasiJalur.MEJA.equals(jalur);
+    if (meja) {
+      passwordAuthGuard.requirePassword(
+          assignee,
+          password,
+          "Password tukang otor wajib diisi.",
+          "Password tukang otor salah.");
+    }
+    boolean jual = "JUAL".equalsIgnoreCase(arah);
+    ObjectNode root = objectMapper.createObjectNode();
+    root.put("jenis", HakOtorisasiCodes.OTOR_PERSEDIAAN);
+    root.put("subjek", SUBJEK_MUTASI);
+    root.put("persediaanId", live.getId());
+    root.put("arah", jual ? "JUAL" : "TAMBAH");
+    root.put("kuantitas", kuantitas);
+    root.put("hargaTotal", hargaTotal == null ? "" : hargaTotal.toPlainString());
+    root.put("coaLawanId", coaLawanId);
+    root.put("coaPersediaanId", live.getCoaDebetId());
+    root.put("label", labelOf(live));
+    String snapshot;
+    try {
+      snapshot = objectMapper.writeValueAsString(root);
+    } catch (Exception e) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal menulis snapshot posting stok.");
+    }
+
+    Instant now = Instant.now();
+    OtorisasiRequest req = new OtorisasiRequest();
+    req.setJenis(HakOtorisasiCodes.OTOR_PERSEDIAAN);
+    req.setStatus(meja ? OtorisasiRequestStatus.DISETUJUI : OtorisasiRequestStatus.MENUNGGU);
+    req.setJalur(jalur);
+    req.setPersediaanId(live.getId());
+    req.setUserPengajuId(pengaju.getId());
+    req.setAssigneeUserId(assignee.getId());
+    req.setSnapshotRingkas(snapshot);
+    if (meja) {
+      req.setDecidedAt(now);
+    }
+    OtorisasiRequest saved;
+    try {
+      saved = requestRepository.saveAndFlush(req);
+    } catch (DataIntegrityViolationException ex) {
+      if (isMenunggu(live.getId())) {
+        throw new ApiException(
+            HttpStatus.CONFLICT,
+            "Sudah ada permintaan otorisasi Persediaan yang menunggu untuk baris ini.");
+      }
+      throw ex;
+    }
+    if (meja) {
+      writeKeputusanSnapshot(saved, pengaju.getId(), assignee.getId(), null);
+      apply(saved);
+      otorisasiEmailService.sendStatusCore(saved);
+      return new AjukanResult(
+          jual
+              ? "Penjualan stok disetujui dan diposting."
+              : "Penambahan stok disetujui dan diposting.",
+          saved.getId());
+    }
+    otorisasiEmailService.sendRequestCore(saved);
+    return new AjukanResult(
+        jual ? "Penjualan stok menunggu otorisasi." : "Penambahan stok menunggu otorisasi.",
+        saved.getId());
+  }
+
+  private void applyMutasi(OtorisasiRequest req, JsonNode root) {
+    Long persediaanId =
+        root.path("persediaanId").isNumber()
+            ? root.get("persediaanId").longValue()
+            : req.getPersediaanId();
+    TransaksiPersediaan live =
+        persediaanRepository
+            .findById(persediaanId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Persediaan tidak ditemukan."));
+    Integer kuantitas = root.path("kuantitas").isNumber() ? root.get("kuantitas").intValue() : null;
+    String hargaTxt = text(root, "hargaTotal");
+    BigDecimal hargaTotal;
+    try {
+      hargaTotal = hargaTxt == null || hargaTxt.isBlank() ? null : new BigDecimal(hargaTxt);
+    } catch (NumberFormatException ex) {
+      throw new ApiException(HttpStatus.CONFLICT, "Snapshot posting stok tidak memuat harga.");
+    }
+    Long coaLawanId = root.path("coaLawanId").isNumber() ? root.get("coaLawanId").longValue() : null;
+    persediaanMutasiPoster.apply(
+        live,
+        text(root, "arah"),
+        kuantitas,
+        hargaTotal,
+        coaLawanId,
+        req.getUserPengajuId(),
+        req.getAssigneeUserId());
   }
 
   private void applyConvert(OtorisasiRequest req, JsonNode root) {

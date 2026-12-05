@@ -13,6 +13,8 @@ public final class LimitJenisCodes {
   public static final String REVERSAL = "REVERSAL";
   public static final String INVENTARIS = "INVENTARIS";
   public static final String BDD = "BDD";
+  /** Dibaca untuk posting Lainnya. Bukan limitJenis OTOR_TRANSAKSI. */
+  public static final String PERSEDIAAN = "PERSEDIAAN";
 
   private LimitJenisCodes() {}
 

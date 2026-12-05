@@ -13,6 +13,7 @@ export type UserLimits = {
   limitReversal: number | null
   limitInventaris: number | null
   limitBdd: number | null
+  limitPersediaan: number | null
 }
 
 export type AccountStatusMe = 'ACTIVE' | 'INACTIVE' | 'LOCKED'

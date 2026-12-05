@@ -177,6 +177,7 @@ public class HakLimitService {
       case LimitJenisCodes.REVERSAL -> lim.limitReversal();
       case LimitJenisCodes.INVENTARIS -> lim.limitInventaris();
       case LimitJenisCodes.BDD -> lim.limitBdd();
+      case LimitJenisCodes.PERSEDIAAN -> lim.limitPersediaan();
       default -> throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis limit tidak dikenal: " + limitJenis);
     };
   }
@@ -356,6 +357,7 @@ public class HakLimitService {
     validateNonNegative(src.limitReversal(), "Limit reversal");
     validateNonNegative(src.limitInventaris(), "Limit inventaris");
     validateNonNegative(src.limitBdd(), "Limit BDD");
+    validateNonNegative(src.limitPersediaan(), "Limit persediaan");
 
     UserLimits row =
         limitsRepository
@@ -371,6 +373,7 @@ public class HakLimitService {
     row.setLimitReversal(src.limitReversal());
     row.setLimitInventaris(src.limitInventaris());
     row.setLimitBdd(src.limitBdd());
+    row.setLimitPersediaan(src.limitPersediaan());
     row.touchUpdatedAt();
     return toDto(limitsRepository.save(row));
   }
@@ -401,7 +404,7 @@ public class HakLimitService {
   }
 
   private UserLimitsDto emptyLimits() {
-    return new UserLimitsDto(null, null, null, null, null, null, null, null, null, null);
+    return new UserLimitsDto(null, null, null, null, null, null, null, null, null, null, null);
   }
 
   private UserLimitsDto toDto(UserLimits row) {
@@ -415,6 +418,7 @@ public class HakLimitService {
         row.getLimitLedger(),
         row.getLimitReversal(),
         row.getLimitInventaris(),
-        row.getLimitBdd());
+        row.getLimitBdd(),
+        row.getLimitPersediaan());
   }
 }

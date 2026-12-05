@@ -118,7 +118,7 @@ public class UserAdminService {
     }
     hakLimitService.upsertLimits(
         saved.getId(),
-        new UserLimitsDto(null, null, null, null, null, null, null, null, null, null));
+        new UserLimitsDto(null, null, null, null, null, null, null, null, null, null, null));
     laporanScopeService.onUserCreated(saved);
     securityAuditService.record(
         SecurityAuditEventTypes.USER_CREATED_TEMP_PASSWORD,

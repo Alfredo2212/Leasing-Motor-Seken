@@ -51,6 +51,9 @@ public class UserLimits {
   @Column(name = "limit_bdd", precision = 18, scale = 2)
   private BigDecimal limitBdd;
 
+  @Column(name = "limit_persediaan", precision = 18, scale = 2)
+  private BigDecimal limitPersediaan;
+
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt = Instant.now();
 
@@ -147,6 +150,14 @@ public class UserLimits {
 
   public void setLimitBdd(BigDecimal limitBdd) {
     this.limitBdd = limitBdd;
+  }
+
+  public BigDecimal getLimitPersediaan() {
+    return limitPersediaan;
+  }
+
+  public void setLimitPersediaan(BigDecimal limitPersediaan) {
+    this.limitPersediaan = limitPersediaan;
   }
 
   public Instant getUpdatedAt() {

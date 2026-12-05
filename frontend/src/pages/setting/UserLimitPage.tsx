@@ -60,6 +60,7 @@ const LIMIT_FIELDS: { name: keyof UserLimits; label: string }[] = [
   { name: 'limitReversal', label: 'Limit Reversal' },
   { name: 'limitInventaris', label: 'Limit Transaksi Inventaris' },
   { name: 'limitBdd', label: 'Limit Transaksi BDD' },
+  { name: 'limitPersediaan', label: 'Limit Persediaan' },
 ]
 
 function emptyLimits(): UserLimits {
@@ -74,6 +75,7 @@ function emptyLimits(): UserLimits {
     limitReversal: null,
     limitInventaris: null,
     limitBdd: null,
+    limitPersediaan: null,
   }
 }
 
@@ -224,6 +226,7 @@ export function UserLimitPage() {
           limitReversal: row.limitReversal ?? null,
           limitInventaris: row.limitInventaris ?? null,
           limitBdd: row.limitBdd ?? null,
+          limitPersediaan: row.limitPersediaan ?? null,
         }
       }
       const result = await updateUserLimits(editing.id, payload)

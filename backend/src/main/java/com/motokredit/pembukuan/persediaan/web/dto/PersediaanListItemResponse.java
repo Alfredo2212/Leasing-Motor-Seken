@@ -11,4 +11,5 @@ public record PersediaanListItemResponse(
     LocalDate tanggalSet,
     String ringkasan,
     String kodeCabang,
-    int jumlahFoto) {}
+    int jumlahFoto,
+    Integer kuantitas) {}

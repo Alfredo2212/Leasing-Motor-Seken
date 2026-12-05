@@ -8,7 +8,7 @@ export const PERSEDIAAN_GUIDE: HelpGuide = {
   route: '/pembukuan/persediaan',
   menuCode: 'PEMBUKUAN_PERSEDIAAN',
   summary:
-    'Catat persediaan Kendaraan/Lainnya, pengkinian harga, dan convert Kendaraan → Agunan (otor OTOR_PERSEDIAAN).',
+    'Catat persediaan Kendaraan/Lainnya. Kendaraan: pengkinian dan Jadikan Agunan. Lainnya: posting tambah/jual stok. Otor OTOR_PERSEDIAAN.',
   sections: [
     {
       id: 'ringkasan',
@@ -22,8 +22,8 @@ export const PERSEDIAAN_GUIDE: HelpGuide = {
           type: 'ul',
           items: [
             'Create: langsung (tanpa otor); pilih leaf Debet/Kredit; jurnal Pair.',
-            'Pengkinian harga: Δ ke COA yang sama; butuh otor OTOR_PERSEDIAAN bila di luar limit.',
-            'Convert Kendaraan → Agunan: wajib kontrak + taksasi + otor OTOR_PERSEDIAAN.',
+            'Lainnya: double-click posting tambah/jual. Nama dan keterangan terkunci. Dalam Limit Persediaan langsung posting; di atas limit OTOR_PERSEDIAAN.',
+            'Kendaraan: pengkinian dan Jadikan Agunan tetap OTOR_PERSEDIAAN.',
             'Tag jurnal mengikuti aturan Cabang (home pengaju / konteks trx).',
           ],
         },

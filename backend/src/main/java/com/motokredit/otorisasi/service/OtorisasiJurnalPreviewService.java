@@ -153,6 +153,20 @@ public class OtorisasiJurnalPreviewService {
       Map<String, Object> map =
           objectMapper.readValue(req.getSnapshotRingkas(), new TypeReference<>() {});
       Object subjek = map.get("subjek");
+      if ("PERSEDIAAN_MUTASI".equals(subjek == null ? null : String.valueOf(subjek))) {
+        String arah = String.valueOf(map.get("arah"));
+        String nominal = map.get("hargaTotal") == null ? "" : String.valueOf(map.get("hargaTotal"));
+        String jurnal =
+            "JUAL".equalsIgnoreCase(arah)
+                ? "Dr COA lawan / Cr COA Persediaan"
+                : "Dr COA Persediaan / Cr COA lawan";
+        return OtorisasiJurnalBlockResponse.none(
+            "Setelah Setuju akan diposting jurnal baru "
+                + jurnal
+                + " sebesar Rp "
+                + nominal
+                + ". Stok belum berubah.");
+      }
       if ("PERSEDIAAN_CONVERT".equals(subjek == null ? null : String.valueOf(subjek))) {
         BigDecimal harga = toBd(map.get("harga"));
         String hargaTxt = harga == null ? "harga stok" : "Rp " + harga.toPlainString();

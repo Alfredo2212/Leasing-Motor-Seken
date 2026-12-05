@@ -1,5 +1,6 @@
 package com.motokredit.pembukuan.persediaan.service;
 
+import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.service.OperasionalListCabangSupport;
 import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
@@ -24,6 +25,7 @@ import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.otorisasi.service.OtorisasiPersediaanService;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.CreatePersediaanRequest;
+import com.motokredit.pembukuan.persediaan.web.dto.PostPersediaanMutasiRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanFotoItem;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
@@ -59,6 +61,8 @@ public class TransaksiPersediaanService {
   private final PersediaanFileStorageService fileStorage;
   private final OtorisasiPersediaanService otorisasiPersediaanService;
   private final CabangTrxJurnalService cabangTrxJurnalService;
+  private final HakLimitService hakLimitService;
+  private final PersediaanMutasiPoster persediaanMutasiPoster;
 
   public TransaksiPersediaanService(
       TransaksiPersediaanRepository persediaanRepository,
@@ -71,7 +75,9 @@ public class TransaksiPersediaanService {
       JurnalService jurnalService,
       PersediaanFileStorageService fileStorage,
       OtorisasiPersediaanService otorisasiPersediaanService,
-      CabangTrxJurnalService cabangTrxJurnalService) {
+      CabangTrxJurnalService cabangTrxJurnalService,
+      HakLimitService hakLimitService,
+      PersediaanMutasiPoster persediaanMutasiPoster) {
     this.persediaanRepository = persediaanRepository;
     this.fotoRepository = fotoRepository;
     this.amorSupport = amorSupport;
@@ -83,6 +89,8 @@ public class TransaksiPersediaanService {
     this.fileStorage = fileStorage;
     this.otorisasiPersediaanService = otorisasiPersediaanService;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
+    this.hakLimitService = hakLimitService;
+    this.persediaanMutasiPoster = persediaanMutasiPoster;
   }
 
   @Transactional(readOnly = true)
@@ -119,7 +127,8 @@ public class TransaksiPersediaanService {
               row.getTanggalSet(),
               ringkasan(row),
               row.getKodeCabang(),
-              fotoCount));
+              fotoCount,
+              row.getKuantitas()));
     }
     return out;
   }
@@ -244,6 +253,11 @@ public class TransaksiPersediaanService {
     if (!PersediaanStatus.AKTIF.equals(live.getStatus())) {
       throw new ApiException(HttpStatus.CONFLICT, "Hanya Persediaan AKTIF yang dapat dikinikan.");
     }
+    if (PersediaanJenis.LAINNYA.name().equals(live.getJenis())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Pengkinian tidak tersedia untuk Persediaan Lainnya. Gunakan Posting untuk menambah atau menjual stok.");
+    }
     assertMutasiHomePersediaan(live, pengaju);
     OtorisasiPersediaanService.AjukanResult result =
         otorisasiPersediaanService.ajukan(live, request, fotosBaru, pengaju);
@@ -265,6 +279,70 @@ public class TransaksiPersediaanService {
         otorisasiPersediaanService.ajukanConvert(live, request, pengaju);
     TransaksiPersediaan refreshed = persediaanRepository.findById(id).orElse(live);
     return new PersediaanMutationResponse(result.message(), toResponse(refreshed));
+  }
+
+  @Transactional
+  public PersediaanMutationResponse postMutasi(
+      UserAccount teller, Long id, PostPersediaanMutasiRequest request) {
+    if (request == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Request posting Persediaan wajib diisi.");
+    }
+    TransaksiPersediaan live =
+        persediaanRepository
+            .findById(id)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Persediaan tidak ditemukan."));
+    if (!PersediaanJenis.LAINNYA.name().equals(live.getJenis())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Posting tambah/jual hanya untuk Persediaan Lainnya.");
+    }
+    if (!PersediaanStatus.AKTIF.equals(live.getStatus())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Hanya Persediaan AKTIF yang dapat diposting.");
+    }
+    assertMutasiHomePersediaan(live, teller);
+    if (otorisasiPersediaanService.isMenunggu(live.getId())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Sudah ada permintaan otorisasi Persediaan yang menunggu untuk baris ini.");
+    }
+
+    PersediaanLainnyaMutasi.Arah arah = PersediaanLainnyaMutasi.parseArah(request.arah());
+    PersediaanLainnyaMutasi.hitung(
+        live.getKuantitas(), live.getHarga(), arah, request.kuantitas(), request.hargaTotal());
+    BigDecimal hargaTotal = request.hargaTotal().stripTrailingZeros();
+    boolean otor =
+        PersediaanLainnyaMutasi.wajibOtorisasi(
+            hakLimitService.resolveLimits(teller.getId()).limitPersediaan(), hargaTotal);
+    if (otor) {
+      OtorisasiPersediaanService.AjukanResult result =
+          otorisasiPersediaanService.ajukanMutasi(
+              live,
+              arah.name(),
+              request.kuantitas(),
+              hargaTotal,
+              request.coaLawanId(),
+              teller,
+              request.assigneeUserId(),
+              request.jalur(),
+              request.password());
+      TransaksiPersediaan refreshed = persediaanRepository.findById(id).orElse(live);
+      return new PersediaanMutationResponse(result.message(), toResponse(refreshed));
+    }
+
+    persediaanMutasiPoster.apply(
+        live,
+        arah.name(),
+        request.kuantitas(),
+        hargaTotal,
+        request.coaLawanId(),
+        teller.getId(),
+        null);
+    TransaksiPersediaan refreshed = persediaanRepository.findById(id).orElse(live);
+    String message =
+        arah == PersediaanLainnyaMutasi.Arah.TAMBAH
+            ? "Penambahan stok berhasil diposting."
+            : "Penjualan stok berhasil diposting.";
+    return new PersediaanMutationResponse(message, toResponse(refreshed));
   }
 
   @Transactional(readOnly = true)

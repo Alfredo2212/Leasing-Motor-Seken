@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchLaporanFilterScope } from '../../api/laporanScope'
+import { useAuth } from '../../auth/AuthContext'
+import { formatRp } from '../../utils/formatMoney'
 import {
   Alert,
   App,
@@ -39,6 +41,7 @@ import {
   listPersediaanDebetOptions,
   listPersediaanKreditOptions,
   persediaanFotoUrl,
+  postPersediaanMutasi,
   updatePersediaan,
   type CoaOption,
   type CreatePersediaanPayload,
@@ -50,7 +53,7 @@ import {
 const { Title, Paragraph, Text } = Typography
 
 type FormValues = {
-  harga?: number
+  harga?: number | null
   coaDebetId?: number
   coaKreditId?: number
   jenisKendaraan?: string
@@ -70,7 +73,33 @@ type FormValues = {
   bpkbPemilik?: string
   keterangan?: string
   nama?: string
-  kuantitas?: number
+  kuantitas?: number | null
+  coaLawanId?: number
+}
+
+function needsOtor(limit: number | null | undefined, nominal: number): boolean {
+  if (limit == null) return true
+  return nominal > limit
+}
+
+function persediaanCoaBadge(
+  detail: { coaDebetId: number; coaDebetLabel: string | null },
+  options: CoaOption[],
+): string {
+  const opt = options.find((o) => o.id === detail.coaDebetId)
+  if (opt) return `${opt.nama} ${opt.kode}`
+  const label = detail.coaDebetLabel?.trim()
+  if (!label) return 'COA Persediaan'
+  const parts = label.split(' — ')
+  if (parts.length >= 2) {
+    return `${parts.slice(1).join(' — ')} ${parts[0]}`
+  }
+  return label
+}
+
+function stokHabis(detail: { kuantitas: number | null; harga: number } | null): boolean {
+  if (!detail) return false
+  return (detail.kuantitas ?? 0) <= 0 && Number(detail.harga) <= 0
 }
 
 function toIsoDate(value: unknown): string | null {
@@ -83,6 +112,8 @@ function toIsoDate(value: unknown): string | null {
 
 export function TransaksiPersediaanPage() {
   const { message } = App.useApp()
+  const { user } = useAuth()
+  const limitPersediaan = user?.limits?.limitPersediaan ?? null
   const [jenis, setJenis] = useState<PersediaanJenis>('KENDARAAN')
   const [master, setMaster] = useState<MasterPembukuanPersediaan | null>(null)
   const [debetOptions, setDebetOptions] = useState<CoaOption[]>([])
@@ -96,6 +127,8 @@ export function TransaksiPersediaanPage() {
   const [hapusFotoIds, setHapusFotoIds] = useState<number[]>([])
   const [editing, setEditing] = useState<PersediaanDetail | null>(null)
   const [otorOpen, setOtorOpen] = useState(false)
+  const [otorMode, setOtorMode] = useState<'PENGKINIAN' | 'MUTASI'>('PENGKINIAN')
+  const [arah, setArah] = useState<'TAMBAH' | 'JUAL'>('TAMBAH')
   const [convertOpen, setConvertOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [assigneeId, setAssigneeId] = useState<number | null>(null)
@@ -120,7 +153,9 @@ export function TransaksiPersediaanPage() {
   const masterOk =
     jenis === 'KENDARAAN' ? Boolean(master?.kendaraanLengkap) : Boolean(master?.lainnyaLengkap)
   const isEdit = editing != null
+  const isLainnyaPost = isEdit && jenis === 'LAINNYA'
   const editLocked = Boolean(editing?.pengkinianMenunggu)
+  const habis = isLainnyaPost && stokHabis(editing)
 
   const reloadMaster = useCallback(async () => {
     setLoadingMaster(true)
@@ -147,19 +182,16 @@ export function TransaksiPersediaanPage() {
   }, [jenis, message])
 
   const reloadCoa = useCallback(async () => {
-    if (!masterOk) {
-      setDebetOptions([])
-      setKreditOptions([])
-      return
-    }
     setLoadingCoa(true)
     try {
-      const [debet, kredit] = await Promise.all([
-        listPersediaanDebetOptions(jenis),
-        listPersediaanKreditOptions(),
-      ])
-      setDebetOptions(debet)
+      const kredit = await listPersediaanKreditOptions()
       setKreditOptions(kredit)
+      if (!masterOk) {
+        setDebetOptions([])
+        return
+      }
+      const debet = await listPersediaanDebetOptions(jenis)
+      setDebetOptions(debet)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat opsi COA')
       setDebetOptions([])
@@ -206,6 +238,22 @@ export function TransaksiPersediaanPage() {
         return
       }
       setEditing(d)
+      if (d.jenis === 'LAINNYA') {
+        setArah('TAMBAH')
+        form.setFieldsValue({
+          nama: d.nama ?? undefined,
+          keterangan: d.keterangan ?? undefined,
+          kuantitas: null,
+          harga: null,
+          coaLawanId: undefined,
+        })
+        setFotoList([])
+        setHapusFotoIds([])
+        if (d.pengkinianMenunggu) {
+          message.warning('Posting stok menunggu otorisasi — form dikunci.')
+        }
+        return
+      }
       form.setFieldsValue({
         harga: Number(d.harga),
         coaDebetId: d.coaDebetId,
@@ -250,6 +298,7 @@ export function TransaksiPersediaanPage() {
 
   const clearEdit = () => {
     setEditing(null)
+    setArah('TAMBAH')
     form.resetFields()
     setFotoList([])
     setHapusFotoIds([])
@@ -281,6 +330,7 @@ export function TransaksiPersediaanPage() {
       setAssigneeId(null)
       setJalur('REMOTE')
       setPassword('')
+      setOtorMode('PENGKINIAN')
       setOtorOpen(true)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat kandidat otor')
@@ -489,6 +539,106 @@ export function TransaksiPersediaanPage() {
     }
   }
 
+  const lawanSelect = useMemo(
+    () =>
+      kreditSelect.filter((o) => o.value !== editing?.coaDebetId),
+    [kreditSelect, editing?.coaDebetId],
+  )
+
+  const submitMutasi = async (otor?: {
+    assigneeUserId: number
+    jalur: 'REMOTE' | 'MEJA'
+    password?: string
+  }) => {
+    if (!editing || editing.jenis !== 'LAINNYA') return
+    const values = await form.validateFields(['kuantitas', 'harga', 'coaLawanId'])
+    if (!values.kuantitas || values.kuantitas < 1) {
+      message.error('Kuantitas wajib diisi (minimal 1).')
+      return
+    }
+    if (!values.harga || values.harga <= 0) {
+      message.error('Harga total harus lebih dari 0.')
+      return
+    }
+    if (!values.coaLawanId) {
+      message.error('COA lawan wajib dipilih.')
+      return
+    }
+    if (values.coaLawanId === editing.coaDebetId) {
+      message.error('COA lawan tidak boleh sama dengan COA Persediaan.')
+      return
+    }
+    if (habis && arah === 'JUAL') {
+      message.error('Stok dan harga sudah habis. Hanya penambahan yang dapat dilakukan.')
+      return
+    }
+    setSaving(true)
+    try {
+      const res = await postPersediaanMutasi(editing.id, {
+        arah,
+        kuantitas: values.kuantitas,
+        hargaTotal: values.harga,
+        coaLawanId: values.coaLawanId,
+        assigneeUserId: otor?.assigneeUserId,
+        jalur: otor?.jalur,
+        password: otor?.password,
+      })
+      message.success(res.message)
+      setOtorOpen(false)
+      clearEdit()
+      await reloadList()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const onPosting = async () => {
+    if (!editing) return
+    try {
+      const values = await form.validateFields(['kuantitas', 'harga', 'coaLawanId'])
+      if (!values.harga || values.harga <= 0) {
+        message.error('Harga total harus lebih dari 0.')
+        return
+      }
+      if (needsOtor(limitPersediaan, values.harga)) {
+        const list = await listKandidat('OTOR_PERSEDIAAN')
+        setKandidat(list)
+        setAssigneeId(null)
+        setJalur('REMOTE')
+        setPassword('')
+        setOtorMode('MUTASI')
+        setOtorOpen(true)
+        message.info('Harga total melebihi Limit Persediaan. Pilih petugas otorisasi.')
+        return
+      }
+      await submitMutasi()
+    } catch (err) {
+      if (err && typeof err === 'object' && 'errorFields' in err) return
+      message.error(err instanceof Error ? err.message : 'Gagal memposting stok')
+    }
+  }
+
+  const onConfirmMutasi = async () => {
+    if (!assigneeId) {
+      message.error('Pilih petugas otorisasi.')
+      return
+    }
+    if (jalur === 'MEJA' && !password.trim()) {
+      message.error('Password tukang otor wajib diisi.')
+      return
+    }
+    try {
+      await submitMutasi({
+        assigneeUserId: assigneeId,
+        jalur,
+        password: jalur === 'MEJA' ? password : undefined,
+      })
+    } catch (err) {
+      if (err && typeof err === 'object' && 'errorFields' in err) return
+      message.error(err instanceof Error ? err.message : 'Gagal memposting stok')
+    }
+  }
+
   const columns: ColumnsType<PersediaanListItem> = [
     { title: 'ID', dataIndex: 'id', width: 70 },
     { title: 'Tanggal', dataIndex: 'tanggalSet', width: 120 },
@@ -502,10 +652,21 @@ export function TransaksiPersediaanPage() {
     },
     { title: 'Cabang', dataIndex: 'kodeCabang', width: 80 },
     { title: 'Foto', dataIndex: 'jumlahFoto', width: 70 },
+    {
+      title: 'Kuantitas',
+      dataIndex: 'kuantitas',
+      width: 110,
+      align: 'right',
+      render: (v: number | null) => (jenis === 'KENDARAAN' ? 1 : v ?? '—'),
+    },
   ]
 
   const formDisabled =
     (!isEdit && (!masterOk || loadingMaster || loadingCoa)) || editLocked
+  const coaBadge =
+    isLainnyaPost && editing
+      ? persediaanCoaBadge(editing, [...debetOptions, ...kreditOptions])
+      : ''
 
   return (
     <div style={{ padding: 16 }}>
@@ -513,8 +674,9 @@ export function TransaksiPersediaanPage() {
         Persediaan
       </Title>
       <Paragraph type="secondary">
-        Create langsung tanpa otorisasi. Pengkinian field/harga/foto dan convert Kendaraan → Agunan
-        wajib OTOR_PERSEDIAAN — live tidak berubah sampai Setuju. COA create terkunci.
+        Create langsung tanpa otorisasi. Kendaraan: pengkinian dan Jadikan Agunan wajib
+        OTOR_PERSEDIAAN. Lainnya: double-click untuk tambah atau jual stok. Di dalam Limit
+        Persediaan langsung posting; di atas limit menunggu Setuju. Baris tetap AKTIF.
       </Paragraph>
 
       <Alert
@@ -538,6 +700,22 @@ export function TransaksiPersediaanPage() {
       />
 
       <Form form={form} layout="vertical" disabled={formDisabled} style={{ maxWidth: 960 }}>
+        {isLainnyaPost && editing ? (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 12,
+              gap: 12,
+            }}
+          >
+            <Text strong>ID {editing.id}</Text>
+            <Text strong style={{ color: '#237804' }}>
+              {coaBadge}
+            </Text>
+          </div>
+        ) : null}
         {jenis === 'KENDARAAN' ? (
           <>
             <Row gutter={12}>
@@ -647,15 +825,19 @@ export function TransaksiPersediaanPage() {
                 label="Nama"
                 rules={[{ required: true, message: 'Nama wajib diisi' }]}
               >
-                <Input allowClear />
+                <Input allowClear disabled={isLainnyaPost} />
               </Form.Item>
             </Col>
             <Col xs={24} md={6}>
               <Form.Item
                 name="kuantitas"
                 label="Kuantitas"
-                rules={[{ required: true, message: 'Kuantitas wajib diisi' }]}
-                extra="Pencatatan saja — tidak mengalikan harga."
+                rules={[{ required: true, message: 'Kuantitas wajib diisi (minimal 1)' }]}
+                extra={
+                  isLainnyaPost
+                    ? 'Jumlah yang ditambah atau dijual.'
+                    : 'Pencatatan saja — tidak mengalikan harga.'
+                }
               >
                 <InputNumber style={{ width: '100%' }} min={1} precision={0} />
               </Form.Item>
@@ -664,7 +846,7 @@ export function TransaksiPersediaanPage() {
         )}
 
         <Form.Item name="keterangan" label="Keterangan">
-          <Input.TextArea rows={2} maxLength={1000} showCount />
+          <Input.TextArea rows={2} maxLength={1000} showCount disabled={isLainnyaPost} />
         </Form.Item>
 
         <Row gutter={12}>
@@ -677,52 +859,149 @@ export function TransaksiPersediaanPage() {
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Col>
-          <Col xs={24} md={8}>
-            <Form.Item
-              name="coaDebetId"
-              label="COA Debet"
-              rules={isEdit ? undefined : [{ required: true, message: 'COA Debet wajib dipilih' }]}
-              extra={
-                isEdit
-                  ? 'Terkunci (tidak bisa diganti di pengkinian).'
-                  : 'Leaf di bawah induk Master Persediaan.'
-              }
-            >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                options={debetSelect}
-                placeholder={masterOk ? 'Pilih leaf Debet' : 'COA Belum diatur'}
-                loading={loadingCoa}
-                disabled={isEdit}
-              />
-            </Form.Item>
-          </Col>
-          <Col xs={24} md={8}>
-            <Form.Item
-              name="coaKreditId"
-              label="COA Kredit"
-              rules={isEdit ? undefined : [{ required: true, message: 'COA Kredit wajib dipilih' }]}
-              extra={
-                isEdit
-                  ? 'Terkunci (tidak bisa diganti di pengkinian).'
-                  : 'Leaf bebas (bukan Titipan/Kas).'
-              }
-            >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                options={kreditSelect}
-                placeholder={masterOk ? 'Pilih leaf Kredit' : 'COA Belum diatur'}
-                loading={loadingCoa}
-                disabled={isEdit}
-              />
-            </Form.Item>
-          </Col>
+          {!isLainnyaPost ? (
+            <>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  name="coaDebetId"
+                  label="COA Debet"
+                  rules={
+                    isEdit ? undefined : [{ required: true, message: 'COA Debet wajib dipilih' }]
+                  }
+                  extra={
+                    isEdit
+                      ? 'Terkunci (tidak bisa diganti di pengkinian).'
+                      : 'Leaf di bawah induk Master Persediaan.'
+                  }
+                >
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    options={debetSelect}
+                    placeholder={masterOk ? 'Pilih leaf Debet' : 'COA Belum diatur'}
+                    loading={loadingCoa}
+                    disabled={isEdit}
+                  />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={8}>
+                <Form.Item
+                  name="coaKreditId"
+                  label="COA Kredit"
+                  rules={
+                    isEdit ? undefined : [{ required: true, message: 'COA Kredit wajib dipilih' }]
+                  }
+                  extra={
+                    isEdit
+                      ? 'Terkunci (tidak bisa diganti di pengkinian).'
+                      : 'Leaf bebas (bukan Titipan/Kas).'
+                  }
+                >
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    options={kreditSelect}
+                    placeholder={masterOk ? 'Pilih leaf Kredit' : 'COA Belum diatur'}
+                    loading={loadingCoa}
+                    disabled={isEdit}
+                  />
+                </Form.Item>
+              </Col>
+            </>
+          ) : null}
         </Row>
+
+        {isLainnyaPost ? (
+          <>
+            <Form.Item label="Arah" required>
+              <Radio.Group
+                value={arah}
+                onChange={(e) => setArah(e.target.value as 'TAMBAH' | 'JUAL')}
+              >
+                <Radio value="TAMBAH">Tambah stok</Radio>
+                <Radio value="JUAL" disabled={habis}>
+                  Jual stok
+                </Radio>
+              </Radio.Group>
+            </Form.Item>
+            {habis ? (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 16 }}
+                message="Stok dan harga sudah habis. Hanya penambahan yang dapat dilakukan."
+              />
+            ) : null}
+            <Row gutter={12}>
+              <Col xs={24} md={12}>
+                {arah === 'TAMBAH' ? (
+                  <Form.Item label="COA Debet" extra="COA Persediaan terkunci.">
+                    <Input value={coaBadge} disabled />
+                  </Form.Item>
+                ) : (
+                  <Form.Item
+                    name="coaLawanId"
+                    label="COA Debet"
+                    rules={[{ required: true, message: 'COA lawan wajib dipilih' }]}
+                    extra="Leaf bebas (bukan Titipan/Kas)."
+                  >
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      options={lawanSelect}
+                      placeholder="Pilih COA lawan"
+                      loading={loadingCoa}
+                    />
+                  </Form.Item>
+                )}
+              </Col>
+              <Col xs={24} md={12}>
+                {arah === 'JUAL' ? (
+                  <Form.Item label="COA Kredit" extra="COA Persediaan terkunci.">
+                    <Input value={coaBadge} disabled />
+                  </Form.Item>
+                ) : (
+                  <Form.Item
+                    name="coaLawanId"
+                    label="COA Kredit"
+                    rules={[{ required: true, message: 'COA lawan wajib dipilih' }]}
+                    extra="Leaf bebas (bukan Titipan/Kas)."
+                  >
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      options={lawanSelect}
+                      placeholder="Pilih COA lawan"
+                      loading={loadingCoa}
+                    />
+                  </Form.Item>
+                )}
+              </Col>
+            </Row>
+          </>
+        ) : null}
 
         <Space style={{ marginBottom: 24 }} wrap>
           {isEdit ? (
+            isLainnyaPost ? (
+              <>
+                <Button
+                  type="primary"
+                  loading={saving}
+                  disabled={formDisabled}
+                  onClick={() => void onPosting()}
+                >
+                  Posting
+                </Button>
+                <Button onClick={clearEdit}>Batal</Button>
+                <Text type="secondary">
+                  Limit Persediaan Anda:{' '}
+                  {limitPersediaan == null
+                    ? 'kosong (semua wajib otor)'
+                    : formatRp(limitPersediaan)}
+                </Text>
+              </>
+            ) : (
             <>
               <Button
                 type="primary"
@@ -747,6 +1026,7 @@ export function TransaksiPersediaanPage() {
                 {editLocked ? ' — menunggu otorisasi' : ''}
               </Text>
             </>
+            )
           ) : (
             <>
               <Button
@@ -764,10 +1044,14 @@ export function TransaksiPersediaanPage() {
       </Form>
 
       <Modal
-        title="Window otor — Pengkinian Persediaan"
+        title={
+          otorMode === 'MUTASI'
+            ? 'Window otor — Posting Persediaan'
+            : 'Window otor — Pengkinian Persediaan'
+        }
         open={otorOpen}
         onCancel={() => setOtorOpen(false)}
-        onOk={() => void onConfirmPengkinian()}
+        onOk={() => void (otorMode === 'MUTASI' ? onConfirmMutasi() : onConfirmPengkinian())}
         okText="Kirim"
         cancelText="Batal"
         confirmLoading={saving}
@@ -917,8 +1201,9 @@ export function TransaksiPersediaanPage() {
         })}
       />
       <Paragraph type="secondary" style={{ marginTop: 8 }}>
-        Double-click baris untuk pengkinian (COA tetap terkunci). Tab Kendaraan: tombol Jadikan
-        Agunan saat edit.
+        {jenis === 'KENDARAAN'
+          ? 'Double-click baris untuk pengkinian (COA tetap terkunci). Tombol Jadikan Agunan saat edit.'
+          : 'Double-click baris untuk posting tambah atau jual. Nama dan keterangan terkunci. Kuantitas 0 tetap tampil.'}
       </Paragraph>
     </div>
   )
