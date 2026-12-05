@@ -49,6 +49,13 @@ public class ChartOfAccount {
   @Column(name = "is_coa_laba_rugi_tahun_lalu", nullable = false)
   private boolean coaLabaRugiTahunLalu = false;
 
+  /**
+   * Leaf-only: transaksi tetap boleh diposting menjadi jurnal meski saldo akun ini 0 atau tidak
+   * cukup (saldo nature boleh negatif).
+   */
+  @Column(name = "is_transaksi_saldo_nol", nullable = false)
+  private boolean transaksiSaldoNol = false;
+
   /** Leaf-only: Rekening Antar Kantor (Cabang §3). Tidak mewarisi. */
   @Column(name = "is_rak", nullable = false)
   private boolean rak = false;
@@ -143,6 +150,14 @@ public class ChartOfAccount {
 
   public void setCoaLabaRugiTahunLalu(boolean coaLabaRugiTahunLalu) {
     this.coaLabaRugiTahunLalu = coaLabaRugiTahunLalu;
+  }
+
+  public boolean isTransaksiSaldoNol() {
+    return transaksiSaldoNol;
+  }
+
+  public void setTransaksiSaldoNol(boolean transaksiSaldoNol) {
+    this.transaksiSaldoNol = transaksiSaldoNol;
   }
 
   public boolean isRak() {

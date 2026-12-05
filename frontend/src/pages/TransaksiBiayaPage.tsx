@@ -100,12 +100,15 @@ export function TransaksiBiayaPage() {
   const [sumberOptions, setSumberOptions] = useState<{ value: number; label: string }[]>([])
   const [sumberLoading, setSumberLoading] = useState(false)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [kasTellerSaldoNol, setKasTellerSaldoNol] = useState(false)
   const [hasKasTeller, setHasKasTeller] = useState(true)
   const [saldoGiro, setSaldoGiro] = useState<number | null>(null)
+  const [giroSaldoNol, setGiroSaldoNol] = useState(false)
   const [namaGiro, setNamaGiro] = useState<string | null>(null)
   const [kodeGiro, setKodeGiro] = useState<string | null>(null)
   const [loadingGiro, setLoadingGiro] = useState(false)
   const [saldoSumber, setSaldoSumber] = useState<number | null>(null)
+  const [sumberSaldoNol, setSumberSaldoNol] = useState(false)
   const [namaSumber, setNamaSumber] = useState<string | null>(null)
   const [kodeSumber, setKodeSumber] = useState<string | null>(null)
   const [loadingSumberSaldo, setLoadingSumberSaldo] = useState(false)
@@ -139,11 +142,13 @@ export function TransaksiBiayaPage() {
   const insufficientTunai =
     channel === 'TUNAI' &&
     hasKasTeller &&
+    !kasTellerSaldoNol &&
     nominal > 0 &&
     saldoKasTeller != null &&
     nominal > saldoKasTeller
   const insufficientGiro =
     channel === 'NON_TUNAI' &&
+    !giroSaldoNol &&
     nominal > 0 &&
     saldoGiro != null &&
     nominal > saldoGiro
@@ -154,6 +159,7 @@ export function TransaksiBiayaPage() {
     nominal > lookup.saldoTitipan
   const insufficientSumber =
     coaSumberId != null &&
+    !sumberSaldoNol &&
     nominal > 0 &&
     wouldGoNegative(saldoSumber, kodeSumber, nominal, 0)
   const insufficient =
@@ -170,13 +176,16 @@ export function TransaksiBiayaPage() {
       if (res.coaId == null) {
         setHasKasTeller(false)
         setSaldoKasTeller(null)
+        setKasTellerSaldoNol(false)
       } else {
         setHasKasTeller(true)
         setSaldoKasTeller(res.saldo)
+        setKasTellerSaldoNol(res.transaksiSaldoNol === true)
       }
     } catch (err) {
       setHasKasTeller(false)
       setSaldoKasTeller(null)
+      setKasTellerSaldoNol(false)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
     }
   }
@@ -186,10 +195,12 @@ export function TransaksiBiayaPage() {
     try {
       const res = await fetchCoaSaldo(coaId)
       setSaldoGiro(res.saldo)
+      setGiroSaldoNol(res.transaksiSaldoNol === true)
       setNamaGiro(res.nama ?? res.kode ?? `COA #${coaId}`)
       setKodeGiro(res.kode)
     } catch (err) {
       setSaldoGiro(null)
+      setGiroSaldoNol(false)
       setNamaGiro(null)
       setKodeGiro(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo giro')
@@ -200,6 +211,7 @@ export function TransaksiBiayaPage() {
 
   const clearSaldoGiro = () => {
     setSaldoGiro(null)
+    setGiroSaldoNol(false)
     setNamaGiro(null)
     setKodeGiro(null)
     setLoadingGiro(false)
@@ -210,10 +222,12 @@ export function TransaksiBiayaPage() {
     try {
       const res = await fetchCoaSaldo(coaId)
       setSaldoSumber(res.saldo)
+      setSumberSaldoNol(res.transaksiSaldoNol === true)
       setNamaSumber(res.nama ?? res.kode ?? `COA #${coaId}`)
       setKodeSumber(res.kode)
     } catch (err) {
       setSaldoSumber(null)
+      setSumberSaldoNol(false)
       setNamaSumber(null)
       setKodeSumber(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo COA sumber')
@@ -224,6 +238,7 @@ export function TransaksiBiayaPage() {
 
   const clearSaldoSumber = () => {
     setSaldoSumber(null)
+    setSumberSaldoNol(false)
     setNamaSumber(null)
     setKodeSumber(null)
     setLoadingSumberSaldo(false)
@@ -240,6 +255,7 @@ export function TransaksiBiayaPage() {
     }
     if (
       ch === 'TUNAI' &&
+      !kasTellerSaldoNol &&
       values.nominal > 0 &&
       saldoKasTeller != null &&
       values.nominal > saldoKasTeller
@@ -249,6 +265,7 @@ export function TransaksiBiayaPage() {
     }
     if (
       ch === 'NON_TUNAI' &&
+      !giroSaldoNol &&
       values.nominal > 0 &&
       saldoGiro != null &&
       values.nominal > saldoGiro
@@ -268,6 +285,7 @@ export function TransaksiBiayaPage() {
     }
     if (
       values.coaSumberId != null &&
+      !sumberSaldoNol &&
       values.nominal > 0 &&
       wouldGoNegative(saldoSumber, kodeSumber, values.nominal, 0)
     ) {

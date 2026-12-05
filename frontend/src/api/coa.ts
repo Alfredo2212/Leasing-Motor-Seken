@@ -11,6 +11,8 @@ export type CoaNode = {
   coaLabaRugi: boolean
   /** Laba / Rugi Tahun Lalu */
   coaLabaRugiTahunLalu: boolean
+  /** Leaf: jurnal boleh diposting meski saldo 0 / tidak cukup */
+  transaksiSaldoNol: boolean
   /** RAK leaf (Cabang §3) */
   rak: boolean
   /** Unit yang di-bind ke leaf RAK */
@@ -253,6 +255,7 @@ export async function updateCoa(
     amortisasi?: boolean
     coaLabaRugi?: boolean
     coaLabaRugiTahunLalu?: boolean
+    transaksiSaldoNol?: boolean
     rak?: boolean
     rakKodeCabang?: string | null
     aktif?: boolean

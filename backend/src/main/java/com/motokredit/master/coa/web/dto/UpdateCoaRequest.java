@@ -14,6 +14,11 @@ public record UpdateCoaRequest(
     Boolean coaLabaRugi,
     /** Laba / Rugi Tahun Lalu — leaf level 5; singleton; mutually exclusive dengan Tahun Berjalan. */
     Boolean coaLabaRugiTahunLalu,
+    /**
+     * Transaksi dengan saldo 0 — leaf level 5. Jika true, gate saldo tidak cukup tidak menolak
+     * jurnal pada akun ini.
+     */
+    Boolean transaksiSaldoNol,
     /** RAK — leaf level 5 saja; wajib {@code rakKodeCabang} jika true (Cabang §3). */
     Boolean rak,
     /** Unit RAK (`001`…); null/blank saat {@code rak=false}. */

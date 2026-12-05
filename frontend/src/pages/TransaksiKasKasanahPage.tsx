@@ -59,23 +59,27 @@ export function TransaksiKasKasanahPage() {
   const [pendingJenis, setPendingJenis] = useState<'PENERIMAAN' | 'PENGEMBALIAN' | null>(null)
   const [pendingValues, setPendingValues] = useState<FormValues | null>(null)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [kasTellerSaldoNol, setKasTellerSaldoNol] = useState(false)
   const [saldoKasKasanah, setSaldoKasKasanah] = useState<number | null>(null)
+  const [kasKasanahSaldoNol, setKasKasanahSaldoNol] = useState(false)
   const [form] = Form.useForm<FormValues>()
   const [otorForm] = Form.useForm<OtorForm>()
   const limitKasKasanah = user?.limits?.limitKasKasanah ?? null
   const nominalWatch = Form.useWatch('nominal', form)
   const nominal = typeof nominalWatch === 'number' ? nominalWatch : 0
   const insufficientPenerimaan =
-    nominal > 0 && saldoKasKasanah != null && nominal > saldoKasKasanah
+    !kasKasanahSaldoNol && nominal > 0 && saldoKasKasanah != null && nominal > saldoKasKasanah
   const insufficientPengembalian =
-    nominal > 0 && saldoKasTeller != null && nominal > saldoKasTeller
+    !kasTellerSaldoNol && nominal > 0 && saldoKasTeller != null && nominal > saldoKasTeller
 
   const loadSaldoKasTeller = async () => {
     try {
       const res = await fetchKasTellerSaldo()
       setSaldoKasTeller(res.coaId == null ? null : res.saldo)
+      setKasTellerSaldoNol(res.transaksiSaldoNol === true)
     } catch (err) {
       setSaldoKasTeller(null)
+      setKasTellerSaldoNol(false)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
     }
   }
@@ -84,8 +88,10 @@ export function TransaksiKasKasanahPage() {
     try {
       const res = await fetchKasKasanahSaldo()
       setSaldoKasKasanah(res.saldo)
+      setKasKasanahSaldoNol(res.transaksiSaldoNol === true)
     } catch (err) {
       setSaldoKasKasanah(null)
+      setKasKasanahSaldoNol(false)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas kasanah')
     }
   }
@@ -113,6 +119,7 @@ export function TransaksiKasKasanahPage() {
   const assertSaldoCukup = (jenis: 'PENERIMAAN' | 'PENGEMBALIAN', values: FormValues): boolean => {
     if (jenis === 'PENERIMAAN') {
       if (
+        !kasKasanahSaldoNol &&
         values.nominal > 0 &&
         saldoKasKasanah != null &&
         values.nominal > saldoKasKasanah
@@ -123,6 +130,7 @@ export function TransaksiKasKasanahPage() {
       return true
     }
     if (
+      !kasTellerSaldoNol &&
       values.nominal > 0 &&
       saldoKasTeller != null &&
       values.nominal > saldoKasTeller

@@ -11,6 +11,8 @@ public record CoaNodeResponse(
     boolean amortisasi,
     boolean coaLabaRugi,
     boolean coaLabaRugiTahunLalu,
+    /** Leaf: jurnal boleh diposting meski saldo akun 0 / tidak cukup. */
+    boolean transaksiSaldoNol,
     boolean rak,
     String rakKodeCabang,
     boolean usedFlag,

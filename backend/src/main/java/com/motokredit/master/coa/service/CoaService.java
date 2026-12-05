@@ -190,6 +190,7 @@ public class CoaService {
     child.setAmortisasi(amor);
     child.setCoaLabaRugi(false);
     child.setCoaLabaRugiTahunLalu(false);
+    child.setTransaksiSaldoNol(false);
     child.setUsedFlag(false);
     child.setAktif(true);
     return toResponse(repository.save(child));
@@ -222,6 +223,11 @@ public class CoaService {
         throw new ApiException(
             HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang RAK.");
       }
+      if (request.transaksiSaldoNol() != null && request.transaksiSaldoNol()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Root COA tidak dapat dicentang Transaksi dengan saldo 0.");
+      }
       if (request.aktif() != null && !request.aktif()) {
         throw new ApiException(
             HttpStatus.BAD_REQUEST, "Root COA selalu aktif dan tidak dapat dinonaktifkan.");
@@ -251,6 +257,7 @@ public class CoaService {
 
       applyLabaRugiFlagsFromRequest(coa, request);
       applyRakFlagsFromRequest(coa, request);
+      applyTransaksiSaldoNolFromRequest(coa, request);
 
       if (request.aktif() != null) {
         applyAktif(coa, request.aktif());
@@ -561,6 +568,22 @@ public class CoaService {
     coa.setCoaLabaRugiTahunLalu(next);
   }
 
+  private void applyTransaksiSaldoNolFromRequest(ChartOfAccount coa, UpdateCoaRequest request) {
+    if (request.transaksiSaldoNol() == null) {
+      return;
+    }
+    boolean next = request.transaksiSaldoNol();
+    if (coa.getLevel() != LEVEL_LEAF) {
+      if (next) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Flag Transaksi dengan saldo 0 hanya untuk leaf (level 5).");
+      }
+      return;
+    }
+    coa.setTransaksiSaldoNol(next);
+  }
+
   private void applyRakFlagsFromRequest(ChartOfAccount coa, UpdateCoaRequest request) {
     if (request.rak() == null && request.rakKodeCabang() == null) {
       return;
@@ -762,6 +785,7 @@ public class CoaService {
         c.isAmortisasi(),
         c.isCoaLabaRugi(),
         c.isCoaLabaRugiTahunLalu(),
+        c.isTransaksiSaldoNol(),
         c.isRak(),
         c.getRakKodeCabang(),
         c.isUsedFlag(),

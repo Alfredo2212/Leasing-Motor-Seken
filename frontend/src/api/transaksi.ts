@@ -537,6 +537,8 @@ export type KasTellerSaldo = {
   saldo: number | null
   kode: string | null
   nama: string | null
+  /** Leaf dicentang Transaksi dengan saldo 0. */
+  transaksiSaldoNol?: boolean
 }
 
 /** Alias generik untuk saldo COA leaf (kas/giro). */

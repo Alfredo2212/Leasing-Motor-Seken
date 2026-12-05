@@ -73,8 +73,10 @@ export function TransaksiPenarikanPage() {
   const [bankOptions, setBankOptions] = useState<{ value: number; label: string }[]>([])
   const [bankLoadError, setBankLoadError] = useState<string | null>(null)
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
+  const [kasTellerSaldoNol, setKasTellerSaldoNol] = useState(false)
   const [hasKasTeller, setHasKasTeller] = useState(true)
   const [saldoGiro, setSaldoGiro] = useState<number | null>(null)
+  const [giroSaldoNol, setGiroSaldoNol] = useState(false)
   const [namaGiro, setNamaGiro] = useState<string | null>(null)
   const [loadingGiro, setLoadingGiro] = useState(false)
   const coaBankLeafId = Form.useWatch('coaBankLeafId', form)
@@ -85,11 +87,13 @@ export function TransaksiPenarikanPage() {
   const insufficientTunai =
     metode === 'TUNAI' &&
     hasKasTeller &&
+    !kasTellerSaldoNol &&
     nominal > 0 &&
     saldoKasTeller != null &&
     nominal > saldoKasTeller
   const insufficientGiro =
     metode === 'NON_TUNAI' &&
+    !giroSaldoNol &&
     nominal > 0 &&
     saldoGiro != null &&
     nominal > saldoGiro
@@ -103,13 +107,16 @@ export function TransaksiPenarikanPage() {
       if (res.coaId == null) {
         setHasKasTeller(false)
         setSaldoKasTeller(null)
+        setKasTellerSaldoNol(false)
       } else {
         setHasKasTeller(true)
         setSaldoKasTeller(res.saldo)
+        setKasTellerSaldoNol(res.transaksiSaldoNol === true)
       }
     } catch (err) {
       setHasKasTeller(false)
       setSaldoKasTeller(null)
+      setKasTellerSaldoNol(false)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo kas teller')
     }
   }
@@ -119,9 +126,11 @@ export function TransaksiPenarikanPage() {
     try {
       const res = await fetchCoaSaldo(coaId)
       setSaldoGiro(res.saldo)
+      setGiroSaldoNol(res.transaksiSaldoNol === true)
       setNamaGiro(res.nama ?? res.kode ?? `COA #${coaId}`)
     } catch (err) {
       setSaldoGiro(null)
+      setGiroSaldoNol(false)
       setNamaGiro(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo giro')
     } finally {
@@ -131,6 +140,7 @@ export function TransaksiPenarikanPage() {
 
   const clearSaldoGiro = () => {
     setSaldoGiro(null)
+    setGiroSaldoNol(false)
     setNamaGiro(null)
     setLoadingGiro(false)
   }
@@ -143,6 +153,7 @@ export function TransaksiPenarikanPage() {
     }
     if (
       m === 'TUNAI' &&
+      !kasTellerSaldoNol &&
       values.nominal > 0 &&
       saldoKasTeller != null &&
       values.nominal > saldoKasTeller
@@ -152,6 +163,7 @@ export function TransaksiPenarikanPage() {
     }
     if (
       m === 'NON_TUNAI' &&
+      !giroSaldoNol &&
       values.nominal > 0 &&
       saldoGiro != null &&
       values.nominal > saldoGiro

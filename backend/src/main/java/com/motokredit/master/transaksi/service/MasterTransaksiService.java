@@ -281,7 +281,7 @@ public class MasterTransaksiService {
   public KasTellerSaldoResponse getKasTellerSaldo(Long userId) {
     Long coaId = kasTellerCoaIdOrNull(userId);
     if (coaId == null) {
-      return new KasTellerSaldoResponse(null, null, null, null);
+      return new KasTellerSaldoResponse(null, null, null, null, false);
     }
     ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
     return buildCoaSaldo(coaId, coa == null ? null : coa.getKode(), coa == null ? null : coa.getNama());
@@ -290,7 +290,10 @@ public class MasterTransaksiService {
   /** Gate uang keluar dari Kas Teller — 400 jika belum di-bind atau saldo kurang dari nominal. */
   @Transactional(readOnly = true)
   public void requireSaldoKasTellerCukup(Long userId, BigDecimal nominal) {
-    requireKasTransaksiCoaId(userId);
+    Long coaId = requireKasTransaksiCoaId(userId);
+    if (allowsTransaksiSaldoNol(coaId)) {
+      return;
+    }
     BigDecimal saldo = saldoKasTeller(userId);
     if (saldo.compareTo(nominal) < 0) {
       throw new ApiException(
@@ -311,6 +314,9 @@ public class MasterTransaksiService {
   public void requireSaldoTidakNegatifSetelahJurnal(
       Long userId, Long coaId, BigDecimal sumDebet, BigDecimal sumKredit) {
     if (coaId == null) {
+      return;
+    }
+    if (allowsTransaksiSaldoNol(coaId)) {
       return;
     }
     BigDecimal d = sumDebet == null ? BigDecimal.ZERO : sumDebet;
@@ -405,6 +411,10 @@ public class MasterTransaksiService {
   /** Gate uang keluar dari Kas Kasanah (Penerimaan) — 400 jika saldo kurang dari nominal. */
   @Transactional(readOnly = true)
   public void requireSaldoKasKasanahCukup(Long userId, BigDecimal nominal) {
+    Long coaId = requireKasKasanahCoaId(userId);
+    if (allowsTransaksiSaldoNol(coaId)) {
+      return;
+    }
     BigDecimal saldo = getKasKasanahSaldo(userId).saldo();
     if (saldo.compareTo(nominal) < 0) {
       throw new ApiException(
@@ -430,6 +440,9 @@ public class MasterTransaksiService {
   /** Gate uang keluar dari leaf bank/giro — 400 jika saldo kurang dari nominal. */
   @Transactional(readOnly = true)
   public void requireSaldoGiroCukup(Long coaId, BigDecimal nominal) {
+    if (allowsTransaksiSaldoNol(coaId)) {
+      return;
+    }
     BigDecimal saldo = getCoaLeafSaldo(coaId).saldo();
     if (saldo.compareTo(nominal) < 0) {
       throw new ApiException(
@@ -449,7 +462,17 @@ public class MasterTransaksiService {
     BigDecimal kredit =
         bal == null || bal.getSaldoKredit() == null ? BigDecimal.ZERO : bal.getSaldoKredit();
     BigDecimal saldo = NeracaService.natureNet(NeracaService.rootDigit(kode), debet, kredit);
-    return new KasTellerSaldoResponse(coaId, saldo, kode, nama);
+    boolean transaksiSaldoNol =
+        coaId != null && coaRepository.findById(coaId).map(ChartOfAccount::isTransaksiSaldoNol).orElse(false);
+    return new KasTellerSaldoResponse(coaId, saldo, kode, nama, transaksiSaldoNol);
+  }
+
+  /** Leaf dicentang Transaksi dengan saldo 0: jurnal boleh meski saldo tidak cukup. */
+  private boolean allowsTransaksiSaldoNol(Long coaId) {
+    if (coaId == null) {
+      return false;
+    }
+    return coaRepository.findById(coaId).map(ChartOfAccount::isTransaksiSaldoNol).orElse(false);
   }
 
   /** Gate mutasi Kas Kasanah ↔ Kas Teller. */

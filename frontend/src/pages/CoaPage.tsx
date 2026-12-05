@@ -242,6 +242,7 @@ export function CoaPage() {
       amortisasi: selected.amortisasi,
       coaLabaRugi: selected.coaLabaRugi,
       coaLabaRugiTahunLalu: selected.coaLabaRugiTahunLalu,
+      transaksiSaldoNol: selected.transaksiSaldoNol,
       rak: selected.rak,
       rakKodeCabang: selected.rakKodeCabang ?? undefined,
       aktif: selected.aktif,
@@ -295,6 +296,8 @@ export function CoaPage() {
           selected.level === 5 ? Boolean(values.coaLabaRugi) : undefined,
         coaLabaRugiTahunLalu:
           selected.level === 5 ? Boolean(values.coaLabaRugiTahunLalu) : undefined,
+        transaksiSaldoNol:
+          selected.level === 5 ? Boolean(values.transaksiSaldoNol) : undefined,
         rak: canBeRakLeaf(selected) ? Boolean(values.rak) : undefined,
         rakKodeCabang: canBeRakLeaf(selected)
           ? values.rak
@@ -471,6 +474,9 @@ export function CoaPage() {
   }
   if (selected?.coaLabaRugiTahunLalu) {
     badges.push(<Tag key="laba-lalu" color="cyan">Laba / Rugi Tahun Lalu</Tag>)
+  }
+  if (selected?.transaksiSaldoNol) {
+    badges.push(<Tag key="saldo-nol" color="gold">Transaksi dengan saldo 0</Tag>)
   }
   if (selected?.rak) {
     badges.push(
@@ -765,6 +771,15 @@ export function CoaPage() {
                       </Checkbox>
                     </Form.Item>
                   ) : null}
+                  {selected.level === 5 ? (
+                    <Form.Item
+                      name="transaksiSaldoNol"
+                      valuePropName="checked"
+                      extra="Jika dicentang, transaksi pada akun ini tetap bisa diposting menjadi jurnal meski saldo 0 atau tidak cukup."
+                    >
+                      <Checkbox>Transaksi dengan saldo 0</Checkbox>
+                    </Form.Item>
+                  ) : null}
                   {canBeRakLeaf(selected) ? (
                     <>
                       <Form.Item name="rak" valuePropName="checked">
@@ -839,6 +854,7 @@ export function CoaPage() {
                       amortisasi: selected.amortisasi,
                       coaLabaRugi: selected.coaLabaRugi,
                       coaLabaRugiTahunLalu: selected.coaLabaRugiTahunLalu,
+                      transaksiSaldoNol: selected.transaksiSaldoNol,
                       rak: selected.rak,
                       rakKodeCabang: selected.rakKodeCabang ?? undefined,
                       aktif: selected.aktif,

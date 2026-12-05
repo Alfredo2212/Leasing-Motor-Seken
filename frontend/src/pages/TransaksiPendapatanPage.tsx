@@ -104,6 +104,7 @@ export function TransaksiPendapatanPage() {
   const [saldoKasTeller, setSaldoKasTeller] = useState<number | null>(null)
   const [hasKasTeller, setHasKasTeller] = useState(true)
   const [saldoGiro, setSaldoGiro] = useState<number | null>(null)
+  const [giroSaldoNol, setGiroSaldoNol] = useState(false)
   const [namaGiro, setNamaGiro] = useState<string | null>(null)
   const [kodeGiro, setKodeGiro] = useState<string | null>(null)
   const [loadingGiro, setLoadingGiro] = useState(false)
@@ -142,6 +143,7 @@ export function TransaksiPendapatanPage() {
   const missingKasTeller = channel === 'TUNAI' && !hasKasTeller
   const insufficientGiro =
     channel === 'NON_TUNAI' &&
+    !giroSaldoNol &&
     nominal > 0 &&
     wouldGoNegative(saldoGiro, kodeGiro, nominal, 0)
   const insufficient = insufficientTitipan || missingKasTeller || insufficientGiro
@@ -168,10 +170,12 @@ export function TransaksiPendapatanPage() {
     try {
       const res = await fetchCoaSaldo(coaId)
       setSaldoGiro(res.saldo)
+      setGiroSaldoNol(res.transaksiSaldoNol === true)
       setNamaGiro(res.nama ?? res.kode ?? `COA #${coaId}`)
       setKodeGiro(res.kode)
     } catch (err) {
       setSaldoGiro(null)
+      setGiroSaldoNol(false)
       setNamaGiro(null)
       setKodeGiro(null)
       message.error(err instanceof Error ? err.message : 'Gagal memuat saldo COA')
@@ -182,6 +186,7 @@ export function TransaksiPendapatanPage() {
 
   const clearSaldoGiro = () => {
     setSaldoGiro(null)
+    setGiroSaldoNol(false)
     setNamaGiro(null)
     setKodeGiro(null)
     setLoadingGiro(false)
@@ -377,6 +382,7 @@ export function TransaksiPendapatanPage() {
     }
     if (
       ch === 'NON_TUNAI' &&
+      !giroSaldoNol &&
       values.coaBankLeafId != null &&
       wouldGoNegative(saldoGiro, kodeGiro, values.nominal, 0)
     ) {

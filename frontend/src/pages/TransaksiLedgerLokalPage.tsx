@@ -401,7 +401,10 @@ export function TransaksiLedgerLokalPage() {
       const meta = coaSaldoById[coaId]
       const kode = meta?.kode ?? leaves.find((l) => l.id === coaId)?.kode
       const saldo = meta?.saldo ?? null
-      if (wouldGoNegative(saldo, kode, mut.debet, mut.kredit)) {
+      const allowZero =
+        meta?.transaksiSaldoNol === true ||
+        leaves.find((l) => l.id === coaId)?.transaksiSaldoNol === true
+      if (!allowZero && wouldGoNegative(saldo, kode, mut.debet, mut.kredit)) {
         bad.add(coaId)
       }
     }
