@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { App, Button, Form, InputNumber, type FormRule } from 'antd'
+import { App, Button, Form, InputNumber, Select, type FormRule } from 'antd'
 import { ArrowLeftOutlined, WalletOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import { listMasterCabang, type MasterCabang } from '../../api/masterCabang'
@@ -112,6 +112,7 @@ export function UserLimitPage() {
   const [saving, setSaving] = useState(false)
   const [editing, setEditing] = useState<UserDetail | null>(null)
   const [cabangs, setCabangs] = useState<MasterCabang[]>([])
+  const [selectedKode, setSelectedKode] = useState<string>(KODE_KONSOL)
 
   const concreteKodes = useMemo(
     () => cabangs.map((c) => c.kodeCabang).sort(),
@@ -122,6 +123,26 @@ export function UserLimitPage() {
     () => (showKonsol ? [KODE_KONSOL, ...concreteKodes] : concreteKodes),
     [showKonsol, concreteKodes],
   )
+  const cabangNama = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const cabang of cabangs) {
+      const nama = cabang.nama?.trim()
+      if (nama) names.set(cabang.kodeCabang, nama)
+    }
+    return names
+  }, [cabangs])
+  const cabangOptions = useMemo(
+    () =>
+      displayKodes.map((kode) => {
+        if (kode === KODE_KONSOL) {
+          return { value: kode, label: '000 — Isi cepat (salin ke semua cabang)' }
+        }
+        const nama = cabangNama.get(kode)
+        return { value: kode, label: nama ? `${kode} — ${nama}` : kode }
+      }),
+    [cabangNama, displayKodes],
+  )
+  const showCabangPicker = cabangOptions.length > 1
 
   useEffect(() => {
     if (Number.isNaN(userId)) {
@@ -145,6 +166,7 @@ export function UserLimitPage() {
         }
         setEditing(detail)
         setCabangs(cabangList)
+        setSelectedKode(kodes.length > 1 ? KODE_KONSOL : (kodes[0] ?? KODE_KONSOL))
         form.setFieldsValue(shape)
       } catch (err) {
         if (!cancelled) {
@@ -160,6 +182,18 @@ export function UserLimitPage() {
       cancelled = true
     }
   }, [form, navigate, userId, message])
+
+  const onSelectCabang = (kode: string) => {
+    if (kode === KODE_KONSOL && showKonsol) {
+      const values = form.getFieldsValue(true) as FormShape
+      const byCabang: LimitsByCabang = {}
+      for (const k of concreteKodes) {
+        byCabang[k] = { ...emptyLimits(), ...(values[k] ?? {}) }
+      }
+      form.setFieldValue(KODE_KONSOL, deriveKonsol(byCabang, concreteKodes))
+    }
+    setSelectedKode(kode)
+  }
 
   const onKonsolFieldChange = (field: keyof UserLimits, value: number | null) => {
     if (!showKonsol) return
@@ -222,7 +256,7 @@ export function UserLimitPage() {
         { label: editing?.username ?? '…' },
       ]}
       title={editing ? `Limit Transaksi — ${editing.username}` : 'Limit Transaksi'}
-      description="Kosong (null) = wajib otorisasi. Isi 000 sekali untuk menyalin ke semua cabang; cek overlimit memakai home pengaju."
+      description="Kosong (null) = wajib otorisasi. Pilih cabang di dropdown. Isi 000 sekali untuk menyalin ke semua cabang; cek overlimit memakai home pengaju."
       icon={<WalletOutlined />}
       actions={
         <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/setting/limit')}>
@@ -236,13 +270,36 @@ export function UserLimitPage() {
             {editing.fullName} (@{editing.username}) — home {editing.homeBranch}
           </div>
         ) : null}
-        <Form form={form} layout="vertical" disabled={loading}>
+        <Form form={form} layout="vertical" disabled={loading} preserve>
+          {showCabangPicker ? (
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>Cabang</div>
+              <Select
+                style={{ width: '100%' }}
+                value={selectedKode}
+                options={cabangOptions}
+                showSearch
+                optionFilterProp="label"
+                onChange={onSelectCabang}
+              />
+              {selectedKode === KODE_KONSOL ? (
+                <p className={styles.hint} style={{ marginTop: 8 }}>
+                  Nilai yang diisi di sini disalin ke semua cabang.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           {displayKodes.map((kode) => (
-            <div key={kode} style={{ marginBottom: 24 }}>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>
-                Cabang {kode}
-                {kode === KODE_KONSOL ? ' (isi cepat — salin ke semua)' : ''}
-              </div>
+            <div
+              key={kode}
+              style={{ display: kode === selectedKode ? 'block' : 'none', marginBottom: 8 }}
+            >
+              {showCabangPicker ? null : (
+                <div style={{ fontWeight: 700, marginBottom: 8 }}>
+                  Cabang {kode}
+                  {cabangNama.get(kode) ? ` — ${cabangNama.get(kode)}` : ''}
+                </div>
+              )}
               {LIMIT_FIELDS.map(({ name, label }) => (
                 <Form.Item
                   key={`${kode}-${name}`}

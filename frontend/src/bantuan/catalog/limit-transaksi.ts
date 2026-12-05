@@ -63,6 +63,10 @@ export const LIMIT_TRANSAKSI_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
+          text: 'Jika ada lebih dari satu cabang, pilih cabang lewat dropdown. Hanya limit cabang yang dipilih yang tampil. Opsi 000 menyalin isian ke semua cabang konkret (001, 002, dan seterusnya). Satu cabang saja tidak menampilkan dropdown.',
+        },
+        {
+          type: 'p',
           text: 'Setiap field berupa angka (minimal 0). Placeholder “Kosong = null”. Field kosong disimpan sebagai null.',
         },
       ],
