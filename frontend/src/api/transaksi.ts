@@ -537,7 +537,7 @@ export type KasTellerSaldo = {
   saldo: number | null
   kode: string | null
   nama: string | null
-  /** Leaf dicentang Transaksi dengan saldo 0. */
+  /** Leaf dicentang Allow Negative Saldo. */
   transaksiSaldoNol?: boolean
 }
 

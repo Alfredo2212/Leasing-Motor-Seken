@@ -163,7 +163,7 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
               'Sama; centang meniadakan Tahun Berjalan. Hanya satu leaf global per flag.',
             ],
             [
-              'Transaksi dengan saldo 0',
+              'Allow Negative Saldo',
               'Ya di leaf',
               'Jika dicentang, transaksi pada akun ini tetap bisa diposting menjadi jurnal meski saldo 0 atau tidak cukup. Tombol posting tidak dinonaktifkan oleh peringatan saldo tidak cukup.',
             ],

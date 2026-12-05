@@ -8,5 +8,5 @@ public record KasTellerSaldoResponse(
     BigDecimal saldo,
     String kode,
     String nama,
-    /** True jika leaf dicentang Transaksi dengan saldo 0 (jurnal boleh meski saldo tidak cukup). */
+    /** True jika leaf dicentang Allow Negative Saldo (jurnal boleh meski saldo tidak cukup). */
     boolean transaksiSaldoNol) {}

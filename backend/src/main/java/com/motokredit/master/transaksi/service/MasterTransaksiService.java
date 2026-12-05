@@ -467,7 +467,7 @@ public class MasterTransaksiService {
     return new KasTellerSaldoResponse(coaId, saldo, kode, nama, transaksiSaldoNol);
   }
 
-  /** Leaf dicentang Transaksi dengan saldo 0: jurnal boleh meski saldo tidak cukup. */
+  /** Leaf dicentang Allow Negative Saldo: jurnal boleh meski saldo tidak cukup. */
   private boolean allowsTransaksiSaldoNol(Long coaId) {
     if (coaId == null) {
       return false;

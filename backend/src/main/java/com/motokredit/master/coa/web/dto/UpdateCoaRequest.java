@@ -15,7 +15,7 @@ public record UpdateCoaRequest(
     /** Laba / Rugi Tahun Lalu — leaf level 5; singleton; mutually exclusive dengan Tahun Berjalan. */
     Boolean coaLabaRugiTahunLalu,
     /**
-     * Transaksi dengan saldo 0 — leaf level 5. Jika true, gate saldo tidak cukup tidak menolak
+     * Allow Negative Saldo — leaf level 5. Jika true, gate saldo tidak cukup tidak menolak
      * jurnal pada akun ini.
      */
     Boolean transaksiSaldoNol,

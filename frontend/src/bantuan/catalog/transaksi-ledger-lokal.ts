@@ -50,11 +50,11 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
           rows: [
             [
               'Tone merah pada strip COA',
-              'Mutasi Debet+Kredit pada COA itu akan membuat saldo negatif menurut wouldGoNegative (nature kode COA). Tidak berlaku jika leaf dicentang Transaksi dengan saldo 0.',
+              'Mutasi Debet+Kredit pada COA itu akan membuat saldo negatif menurut wouldGoNegative (nature kode COA). Tidak berlaku jika leaf dicentang Allow Negative Saldo.',
             ],
             [
               'Teks *Saldo tidak cukup',
-              'Muncul di bawah strip jika ada minimal satu COA insufficient yang tidak dicentang Transaksi dengan saldo 0 — tombol Posting disabled. COA yang dicentang tetap bisa diposting menjadi jurnal.',
+              'Muncul di bawah strip jika ada minimal satu COA insufficient yang tidak dicentang Allow Negative Saldo — tombol Posting disabled. COA yang dicentang tetap bisa diposting menjadi jurnal.',
             ],
           ],
         },
@@ -212,13 +212,13 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Tombol: Posting. formReady = Balance! + semua baris lengkap (termasuk field buka/tutup/deposito) + tidak ada COA insufficient (kecuali leaf dicentang Transaksi dengan saldo 0) + tidak ada duplikat pencairan.',
+          text: 'Tombol: Posting. formReady = Balance! + semua baris lengkap (termasuk field buka/tutup/deposito) + tidak ada COA insufficient (kecuali leaf dicentang Allow Negative Saldo) + tidak ada duplikat pencairan.',
         },
         {
           type: 'ol',
           items: [
             'Validasi form Ant Design.',
-            'Cek duplikat pencairan & insufficient (jika ada COA tanpa centang Transaksi dengan saldo 0, stop).',
+            'Cek duplikat pencairan & insufficient (jika ada COA tanpa centang Allow Negative Saldo, stop).',
             'Bangun payload lines (side D/C + coa + nominal + keterangan + flag ABA).',
             'Jika total > limitLedger atau limit null → modal otor; else create.',
           ],

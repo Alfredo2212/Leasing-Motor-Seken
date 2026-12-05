@@ -476,7 +476,7 @@ export function CoaPage() {
     badges.push(<Tag key="laba-lalu" color="cyan">Laba / Rugi Tahun Lalu</Tag>)
   }
   if (selected?.transaksiSaldoNol) {
-    badges.push(<Tag key="saldo-nol" color="gold">Transaksi dengan saldo 0</Tag>)
+    badges.push(<Tag key="saldo-nol" color="gold">Allow Negative Saldo</Tag>)
   }
   if (selected?.rak) {
     badges.push(
@@ -777,7 +777,7 @@ export function CoaPage() {
                       valuePropName="checked"
                       extra="Jika dicentang, transaksi pada akun ini tetap bisa diposting menjadi jurnal meski saldo 0 atau tidak cukup."
                     >
-                      <Checkbox>Transaksi dengan saldo 0</Checkbox>
+                      <Checkbox>Allow Negative Saldo</Checkbox>
                     </Form.Item>
                   ) : null}
                   {canBeRakLeaf(selected) ? (

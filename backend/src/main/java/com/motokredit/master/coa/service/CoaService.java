@@ -226,7 +226,7 @@ public class CoaService {
       if (request.transaksiSaldoNol() != null && request.transaksiSaldoNol()) {
         throw new ApiException(
             HttpStatus.BAD_REQUEST,
-            "Root COA tidak dapat dicentang Transaksi dengan saldo 0.");
+            "Root COA tidak dapat dicentang Allow Negative Saldo.");
       }
       if (request.aktif() != null && !request.aktif()) {
         throw new ApiException(
@@ -577,7 +577,7 @@ public class CoaService {
       if (next) {
         throw new ApiException(
             HttpStatus.BAD_REQUEST,
-            "Flag Transaksi dengan saldo 0 hanya untuk leaf (level 5).");
+            "Flag Allow Negative Saldo hanya untuk leaf (level 5).");
       }
       return;
     }
