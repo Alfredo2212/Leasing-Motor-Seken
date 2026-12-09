@@ -22,6 +22,7 @@ public interface LaporanPersediaanRepository extends JpaRepository<TransaksiPers
         t.tipe,
         t.nomorPolisi,
         t.nama,
+        t.kuantitas,
         t.coaDebetId,
         t.coaKreditId,
         t.userTransaksiId,

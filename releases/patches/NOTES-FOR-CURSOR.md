@@ -35,7 +35,7 @@ Saat diminta bump ke `X.Y.Z` (contoh `1.0.6`), prev = versi di `VERSION` / `app.
 - [ ] Set keduanya ke versi **baru**
 - [ ] Copy `releases/patches/_template/` → `releases/patches/staging/<to>/`
 - [ ] `manifest.json`: `"from": ["<prev>"]`, `"to": "<to>"`
-- [ ] Isi `payload/` dari hasil `./scripts/package-prod.sh`: `app/backend/app.jar` + `app/web/dist/` (path sama seperti di `C:\Xentrix\`). Bukan sumber Java/frontend. `images/*.tar` hanya jika runtime berubah.
+- [ ] Isi `payload/` dari hasil `./scripts/package-prod.sh`: `app/backend/app.jar` (jar tipis, kelas aplikasi) + `app/web/dist/`. Bukan sumber Java/frontend. `app/backend/lib/` + `app/backend/Dockerfile` wajib pada Delta pertama ke jar tipis, dan lagi hanya jika dependency atau cara start berubah. `images/*.tar` hanya jika runtime berubah.
 - [ ] Pastikan bat + `Update-Server.ps1` ikut di staging (dari template / `Xentrix/`)
 - [ ] Ingatkan user: **zip** staging (tanpa `__MACOSX`) dan **simpan arsip** patch prev→new di HQ
 - [ ] Ingatkan: buyer stuck di versi lebih lama butuh **semua** patch di antaranya (bukan hanya patch terakhir)

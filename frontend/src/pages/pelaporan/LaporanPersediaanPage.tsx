@@ -116,7 +116,7 @@ function buildColumnMap(
       width: 110,
       render: (v: string) => formatDateId(v),
     },
-    { title: 'Ringkasan', dataIndex: 'ringkasan', ellipsis: true },
+    { title: 'Ringkasan', dataIndex: 'ringkasan' },
     {
       title: 'Harga',
       dataIndex: 'harga',

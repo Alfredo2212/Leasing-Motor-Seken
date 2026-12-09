@@ -132,7 +132,11 @@ public class LaporanPersediaanService {
 
   private static String ringkasan(LaporanPersediaanListRow row) {
     if (PersediaanJenis.LAINNYA.name().equals(row.jenis())) {
-      return row.nama() == null ? "—" : row.nama();
+      String nama = row.nama() == null || row.nama().isBlank() ? "—" : row.nama().trim();
+      if (row.kuantitas() != null && row.kuantitas() > 0) {
+        return nama + " (" + row.kuantitas() + ")";
+      }
+      return nama;
     }
     String joined =
         String.join(

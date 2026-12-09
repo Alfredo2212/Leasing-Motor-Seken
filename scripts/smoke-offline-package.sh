@@ -45,7 +45,14 @@ shopt -u nullglob
 [[ ${#jars[@]} -gt 0 ]] || ko "jar tidak terbentuk"
 mkdir -p "$dest/app/backend"
 cp "${jars[0]}" "$dest/app/backend/app.jar"
-ok "app.jar ($(du -h "$dest/app/backend/app.jar" | awk '{print $1}'))"
+[[ -d "$root/backend/target/lib" ]] || ko "target/lib tidak ada"
+if unzip -l "${jars[0]}" | grep 'BOOT-INF/lib/.*\.jar' | grep -vq 'spring-boot-jarmode-tools'; then
+  ko "app.jar masih berisi library"
+fi
+rm -rf "$dest/app/backend/lib"
+mkdir -p "$dest/app/backend/lib"
+cp "$root/backend/target/lib/"*.jar "$dest/app/backend/lib/"
+ok "app.jar ($(du -h "$dest/app/backend/app.jar" | awk '{print $1}')) + lib ($(du -sh "$dest/app/backend/lib" | awk '{print $1}'))"
 
 echo "[3] Tampilan"
 (cd "$root/frontend" && npm ci --no-fund --no-audit && npm run build)
@@ -94,8 +101,8 @@ docker run --rm --platform "$platform" --entrypoint sh xentrix-backend-runtime:o
   -c "java -version && python3 -c 'import torch,PIL; print(torch.__version__)' && test -f /opt/xentrix/foto_agunan.py"
 ok "runtime: java, torch, foto_agunan.py"
 docker run --rm --platform "$platform" --entrypoint python3 xentrix-api:offline \
-  -c 'import zipfile; names=zipfile.ZipFile("/app/app.jar").namelist(); assert any(n.endswith("app.version") for n in names)'
-ok "api: app.jar berisi app.version"
+  -c 'import os,zipfile; names=zipfile.ZipFile("/app/app.jar").namelist(); assert any(n.endswith("app.version") for n in names); assert not any(n.startswith("BOOT-INF/lib/") for n in names); assert any(n.endswith(".jar") for n in os.listdir("/app/lib"))'
+ok "api: app.jar tipis berisi app.version, library di /app/lib"
 docker run --rm --platform "$platform" --entrypoint sh xentrix-web:offline \
   -c "test -s /usr/share/nginx/html/index.html"
 ok "web: index.html"

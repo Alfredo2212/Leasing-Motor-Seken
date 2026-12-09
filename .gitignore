@@ -75,6 +75,7 @@ Xentrix/backend/src/
 Xentrix/backend/pom.xml
 Xentrix/frontend/
 Xentrix/app/backend/app.jar
+Xentrix/app/backend/lib/
 Xentrix/app/web/dist/
 Xentrix/images/*.tar
 Xentrix/installers/*.msi

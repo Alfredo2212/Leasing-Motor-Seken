@@ -49,6 +49,13 @@ fi
 jar="${jars[0]}"
 mkdir -p "$dest/app/backend"
 cp "$jar" "$dest/app/backend/app.jar"
+if [[ ! -d "$root/backend/target/lib" ]]; then
+  echo "Folder library backend/target/lib tidak ada. Jar tipis butuh salinan dependency." >&2
+  exit 1
+fi
+rm -rf "$dest/app/backend/lib"
+mkdir -p "$dest/app/backend/lib"
+cp "$root/backend/target/lib/"*.jar "$dest/app/backend/lib/"
 
 echo "== tampilan web =="
 (cd "$root/frontend" && npm ci --no-fund --no-audit && npm run build)
@@ -105,7 +112,8 @@ echo
 echo "Paket offline siap:"
 echo "  $dest"
 echo "  Versi produk: $version"
-echo "  app/backend/app.jar"
+echo "  app/backend/app.jar  (kelas aplikasi, tanpa library)"
+echo "  app/backend/lib/     (library; ikut Full, dan ikut Delta hanya saat pertama kali atau saat dependency berubah)"
 echo "  app/web/dist/"
 echo "  images/*.tar  (runtime, nginx, postgres — linux/amd64)"
 echo "  installers/  (WSL MSI + Docker Desktop — untuk init pertama)"
@@ -117,4 +125,6 @@ echo "  Unduhan buyer lewat HQ = Xentrix.zip → extract ke C:\\ (OK to all)."
 echo "  Overlay: .env tidak di zip jadi password aman. Delta tidak menimpa installers."
 echo
 echo "Update berurutan (Delta): payload = app/backend/app.jar + app/web/dist/"
+echo "Delta pertama setelah jar tipis juga wajib membawa app/backend/lib/ dan app/backend/Dockerfile."
+echo "Delta berikutnya tidak mengirim lib/ lagi, kecuali dependency berubah."
 echo "Sertakan images/*.tar di payload hanya jika runtime (torch, nginx, postgres) berubah."

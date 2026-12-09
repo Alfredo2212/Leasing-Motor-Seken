@@ -1,5 +1,5 @@
 {
   "from": ["1.0.9"],
   "to": "1.1.0",
-  "notes": "Ganti from/to sesuai rilis. Payload: app/backend/app.jar dan app/web/dist dari package-prod.sh."
+  "notes": "Ganti from/to sesuai rilis. Payload: app/backend/app.jar (jar tipis) dan app/web/dist dari package-prod.sh. lib/ hanya saat pertama atau dependency berubah."
 }

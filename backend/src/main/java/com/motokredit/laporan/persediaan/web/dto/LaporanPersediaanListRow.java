@@ -15,6 +15,7 @@ public record LaporanPersediaanListRow(
     String tipe,
     String nomorPolisi,
     String nama,
+    Integer kuantitas,
     Long coaDebetId,
     Long coaKreditId,
     Long userTransaksiId,
