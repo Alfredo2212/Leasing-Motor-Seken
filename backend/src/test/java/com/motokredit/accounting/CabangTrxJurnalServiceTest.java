@@ -187,16 +187,18 @@ class CabangTrxJurnalServiceTest {
 
   @Test
   void ledgerLokalDuaCabangNetRak() {
+    // BNI @001 → BCA @002: blok Dr–Cr per cabang (konsolidasi mudah dibaca)
     List<MultiLineSpec> user =
         List.of(
             spec(10L, JournalLine.SIDE_DEBET, new BigDecimal("100"), "ket", "user", "001"),
             spec(20L, JournalLine.SIDE_KREDIT, new BigDecimal("100"), "ket", "user", "002"));
     List<MultiLineSpec> lines = service.augmentWithNetRakPerCabang(user);
     assertEquals(4, lines.size());
+    // Dr BNI @001, Cr RAK passiva 001, Dr RAK aktiva 002, Cr BCA @002
     assertLine(lines.get(0), 10L, JournalLine.SIDE_DEBET, "001", "100");
-    assertLine(lines.get(1), 20L, JournalLine.SIDE_KREDIT, "002", "100");
-    assertLine(lines.get(2), 201L, JournalLine.SIDE_KREDIT, "001", "100");
-    assertLine(lines.get(3), 102L, JournalLine.SIDE_DEBET, "002", "100");
+    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "001", "100");
+    assertLine(lines.get(2), 102L, JournalLine.SIDE_DEBET, "002", "100");
+    assertLine(lines.get(3), 20L, JournalLine.SIDE_KREDIT, "002", "100");
     BigDecimal rakDr =
         lines.stream()
             .filter(l -> JournalLine.SIDE_DEBET.equals(l.side()) && l.coaId() >= 100L && l.coaId() < 200L)
@@ -211,6 +213,27 @@ class CabangTrxJurnalServiceTest {
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     assertEquals(0, rakDr.compareTo(rakCr));
     assertEquals(0, new BigDecimal("100").compareTo(rakDr));
+  }
+
+  @Test
+  void ledgerLokalMmBlokPerCabangUrutanKemunculan() {
+    cabang.put("003", new MasterCabang("003", "Cabang Dua", true));
+    rakAktiva.put("003", leaf(103L, "109903"));
+    rakPassiva.put("003", leaf(203L, "209903"));
+    // Dr 001 + Dr 002 + Cr 003 — RAK sisip di dalam blok cabang, bukan append ekor
+    List<MultiLineSpec> user =
+        List.of(
+            spec(10L, JournalLine.SIDE_DEBET, new BigDecimal("40"), "ket", null, "001"),
+            spec(11L, JournalLine.SIDE_DEBET, new BigDecimal("60"), "ket", null, "002"),
+            spec(20L, JournalLine.SIDE_KREDIT, new BigDecimal("100"), "ket", null, "003"));
+    List<MultiLineSpec> lines = service.augmentWithNetRakPerCabang(user);
+    assertEquals(6, lines.size());
+    assertLine(lines.get(0), 10L, JournalLine.SIDE_DEBET, "001", "40");
+    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "001", "40");
+    assertLine(lines.get(2), 11L, JournalLine.SIDE_DEBET, "002", "60");
+    assertLine(lines.get(3), 202L, JournalLine.SIDE_KREDIT, "002", "60");
+    assertLine(lines.get(4), 103L, JournalLine.SIDE_DEBET, "003", "100");
+    assertLine(lines.get(5), 20L, JournalLine.SIDE_KREDIT, "003", "100");
   }
 
   private static MultiLineSpec spec(

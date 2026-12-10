@@ -14,11 +14,9 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -496,53 +494,62 @@ public class CabangTrxJurnalService {
   }
 
   /**
-   * Ledger Lokal (Cabang §13.6): tambah baris RAK net-per-cabang setelah baris user seimbang
-   * global. Satu cabang semua baris → tanpa RAK.
+   * Ledger Lokal (Cabang §13.6): sisip RAK net-per-cabang agar tiap slice cabang seimbang.
+   * Urutan keluaran = blok per cabang (urutan kemunculan pertama di baris user) supaya
+   * konsolidasi terbaca sebagai pasangan Dr–Cr beruntun: neto>0 → baris user lalu Cr RAK
+   * passiva; neto<0 → Dr RAK aktiva lalu baris user. Satu cabang semua baris → tanpa RAK.
    */
   @Transactional(readOnly = true)
   public List<MultiLineSpec> augmentWithNetRakPerCabang(List<MultiLineSpec> userLines) {
     if (userLines == null || userLines.isEmpty()) {
       return List.of();
     }
-    Set<String> distinctCabang = new LinkedHashSet<>();
+    Map<String, List<MultiLineSpec>> linesByCabang = new LinkedHashMap<>();
     for (MultiLineSpec spec : userLines) {
       String tag = requireKode(spec.kodeCabang(), "Cabang baris jurnal");
-      distinctCabang.add(tag);
+      linesByCabang.computeIfAbsent(tag, k -> new ArrayList<>()).add(spec);
     }
-    if (distinctCabang.size() <= 1) {
+    if (linesByCabang.size() <= 1) {
       return new ArrayList<>(userLines);
     }
 
     Map<String, BigDecimal> netByCabang = new LinkedHashMap<>();
-    for (MultiLineSpec spec : userLines) {
-      String tag = requireKode(spec.kodeCabang(), "Cabang baris jurnal");
+    for (Map.Entry<String, List<MultiLineSpec>> e : linesByCabang.entrySet()) {
+      String tag = e.getKey();
       assertCabangSiapUntukTag(tag);
-      String side = normalizeJournalSide(spec.side());
-      BigDecimal amt = normalizePositive(spec.nominal());
-      if (JournalLine.SIDE_DEBET.equals(side)) {
-        netByCabang.merge(tag, amt, BigDecimal::add);
-      } else {
-        netByCabang.merge(tag, amt.negate(), BigDecimal::add);
+      BigDecimal net = BigDecimal.ZERO;
+      for (MultiLineSpec spec : e.getValue()) {
+        String side = normalizeJournalSide(spec.side());
+        BigDecimal amt = normalizePositive(spec.nominal());
+        if (JournalLine.SIDE_DEBET.equals(side)) {
+          net = net.add(amt);
+        } else {
+          net = net.subtract(amt);
+        }
       }
+      netByCabang.put(tag, net);
     }
 
     String ketSys = userLines.get(0).keteranganSistem();
     String ketUser = userLines.get(0).keteranganUser();
-    List<MultiLineSpec> result = new ArrayList<>(userLines);
-    for (Map.Entry<String, BigDecimal> e : netByCabang.entrySet()) {
+    List<MultiLineSpec> result = new ArrayList<>(userLines.size() + linesByCabang.size());
+    for (Map.Entry<String, List<MultiLineSpec>> e : linesByCabang.entrySet()) {
       String cabang = e.getKey();
-      BigDecimal net = e.getValue().setScale(2, RoundingMode.HALF_UP);
-      if (net.compareTo(BigDecimal.ZERO) == 0) {
-        continue;
-      }
-      BigDecimal abs = net.abs();
-      if (net.compareTo(BigDecimal.ZERO) > 0) {
+      List<MultiLineSpec> cabangLines = e.getValue();
+      BigDecimal net = netByCabang.get(cabang).setScale(2, RoundingMode.HALF_UP);
+      if (net.compareTo(BigDecimal.ZERO) < 0) {
+        BigDecimal abs = net.abs();
+        ChartOfAccount rakAktiva = rakGateService.requireRakAktiva(cabang);
+        result.add(spec(rakAktiva.getId(), JournalLine.SIDE_DEBET, abs, ketSys, ketUser, cabang));
+        result.addAll(cabangLines);
+      } else if (net.compareTo(BigDecimal.ZERO) > 0) {
+        result.addAll(cabangLines);
+        BigDecimal abs = net.abs();
         ChartOfAccount rakPassiva = rakGateService.requireRakPassiva(cabang);
         result.add(
             spec(rakPassiva.getId(), JournalLine.SIDE_KREDIT, abs, ketSys, ketUser, cabang));
       } else {
-        ChartOfAccount rakAktiva = rakGateService.requireRakAktiva(cabang);
-        result.add(spec(rakAktiva.getId(), JournalLine.SIDE_DEBET, abs, ketSys, ketUser, cabang));
+        result.addAll(cabangLines);
       }
     }
     return result;

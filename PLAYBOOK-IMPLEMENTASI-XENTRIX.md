@@ -1082,7 +1082,7 @@ Prasyarat: 12.2; 12.1
 In scope:
   - Multi Debet/Kredit; tiap baris pilih leaf + dropdown cabang (default home)
   - **Larang** pilih leaf Titipan Nasabah & leaf RAK secara manual
-  - RAK **auto** net-per-cabang (bukan pairwise) + **preview wajib** sebelum post
+  - RAK **auto** net-per-cabang (bukan pairwise); urutan keluaran = blok Dr–Cr per cabang (konsolidasi) + **preview wajib** sebelum post
   - Tidak mengubah saldo titipan norek
   - Overlimit → OTOR_TRANSAKSI + limit LEDGER
   - Cap kartu ABA saat penempatan LL = home (selaras §19.7 / 15.10)
