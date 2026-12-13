@@ -1146,10 +1146,16 @@ export function TransaksiPersediaanPage() {
                   <div>
                     COA:{' '}
                     {convertTitipan.coaTitipanLabel?.trim() || 'Titipan Nasabah'}
+                    {convertTitipan.kodeCabangNorek?.trim()
+                      ? ` · Cabang ${convertTitipan.kodeCabangNorek.trim()}`
+                      : ''}
                   </div>
                   <div>Saldo titipan: {formatRp(convertTitipan.saldoTitipan)}</div>
                   <div>Nominal jurnal (harga buku): {formatRp(editing?.harga ?? 0)}</div>
-                  <div>Kredit: {editing?.coaDebetLabel?.trim() || 'Leaf persediaan'}</div>
+                  <div>
+                    Kredit: {editing?.coaDebetLabel?.trim() || 'Leaf persediaan'}
+                    {editing?.kodeCabang?.trim() ? ` · Cabang ${editing.kodeCabang.trim()}` : ''}
+                  </div>
                 </div>
               }
             />

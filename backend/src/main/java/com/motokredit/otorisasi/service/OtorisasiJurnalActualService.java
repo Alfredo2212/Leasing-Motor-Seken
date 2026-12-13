@@ -379,7 +379,8 @@ public class OtorisasiJurnalActualService {
                 ln.getKeteranganSistem(),
                 ln.getKeteranganUser(),
                 e.getEventType(),
-                groupKey));
+                groupKey,
+                ln.getKodeCabang()));
       }
     }
     return out;

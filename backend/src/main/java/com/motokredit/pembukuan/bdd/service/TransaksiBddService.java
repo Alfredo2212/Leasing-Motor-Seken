@@ -260,7 +260,8 @@ public class TransaksiBddService {
             plan.keterangan(),
             JournalEventTypes.TRANSAKSI_BDD,
             "BDD",
-            false));
+            false,
+            previewHomeCabang(req.getUserPengajuId())));
   }
 
   @Transactional(readOnly = true)
@@ -339,6 +340,19 @@ public class TransaksiBddService {
         userId, plan.coaPair1DebetId(), plan.nominal(), BigDecimal.ZERO);
     masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
         userId, plan.coaPair1KreditId(), BigDecimal.ZERO, plan.nominal());
+  }
+
+  /** Tag yang sama dengan posting Pair 1, tanpa gate assert — preview tetap tampil. */
+  private String previewHomeCabang(Long userId) {
+    if (userId == null) {
+      return null;
+    }
+    UserAccount poster = userAccountRepository.findById(userId).orElse(null);
+    if (poster == null) {
+      return null;
+    }
+    String home = cabangTrxJurnalService.resolveHomePoster(poster);
+    return home == null || home.isBlank() ? null : home.trim();
   }
 
   private String resolveHomeCabang(UserAccount poster) {

@@ -10,4 +10,6 @@ public record LaporanTransaksiJournalLineResponse(
     String side,
     BigDecimal nominal,
     String keteranganSistem,
-    String keteranganUser) {}
+    String keteranganUser,
+    /** Tag cabang baris jurnal. Null bila baris belum bertag. */
+    String kodeCabang) {}

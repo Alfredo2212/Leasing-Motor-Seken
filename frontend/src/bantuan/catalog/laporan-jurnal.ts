@@ -78,6 +78,7 @@ export const LAPORAN_JURNAL_GUIDE: HelpGuide = {
               'Jika user = SISTEM → -; selain itu authorizedByUsername atau -.',
             ],
             ['coa — COA', '{kode} — {nama}; warna dari preferensi warna COA level 5 bila ada.'],
+            ['cabang — Cabang', 'Tag kode cabang baris jurnal, atau —.'],
             ['debet — Debet', 'Rp jika side D; selainnya —.'],
             ['kredit — Kredit', 'Rp jika side C/K; selainnya —.'],
             ['keteranganSistem — Keterangan Sistem', 'Teks clamped, atau kosong.'],

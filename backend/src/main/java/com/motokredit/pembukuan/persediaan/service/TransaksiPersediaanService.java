@@ -143,7 +143,10 @@ public class TransaksiPersediaanService {
         debitur == null ? null : debitur.getNamaLengkap(),
         balance.getSaldoTitipan(),
         titipanCoaId,
-        titipan.titipanNasabahCoaLabel());
+        titipan.titipanNasabahCoaLabel(),
+        loan.getKodeCabang() == null || loan.getKodeCabang().isBlank()
+            ? null
+            : loan.getKodeCabang().trim());
   }
 
   @Transactional(readOnly = true)

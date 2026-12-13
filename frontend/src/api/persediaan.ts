@@ -215,6 +215,7 @@ export type PersediaanConvertTitipan = {
   saldoTitipan: number
   coaTitipanId: number
   coaTitipanLabel: string | null
+  kodeCabangNorek?: string | null
 }
 
 export async function lookupPersediaanConvertTitipan(

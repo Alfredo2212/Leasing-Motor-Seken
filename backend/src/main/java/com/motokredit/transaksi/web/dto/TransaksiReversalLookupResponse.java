@@ -31,4 +31,8 @@ public record TransaksiReversalLookupResponse(
     String ineligibleReason,
     Instant createdAt,
     /** Baris sumber multi-line (Ledger Lokal); kosong untuk transaksi 1:1. */
-    List<TransaksiReversalLookupLineResponse> lines) {}
+    List<TransaksiReversalLookupLineResponse> lines,
+    /** Tag cabang baris debet header, bila jurnal sumber punya satu tag untuk COA debet. */
+    String kodeCabangDebit,
+    /** Tag cabang baris kredit header, bila jurnal sumber punya satu tag untuk COA kredit. */
+    String kodeCabangKredit) {}

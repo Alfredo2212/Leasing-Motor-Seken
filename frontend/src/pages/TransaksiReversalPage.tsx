@@ -221,7 +221,15 @@ export function TransaksiReversalPage() {
               </Descriptions.Item>
             ) : (
               <Descriptions.Item label="COA Debit / Kredit">
-                {detail.coaDebitId ?? '-'} / {detail.coaCreditId ?? '-'}
+                {detail.coaDebitId ?? '-'}
+                {detail.kodeCabangDebit?.trim()
+                  ? ` (cabang ${detail.kodeCabangDebit.trim()})`
+                  : ''}
+                {' / '}
+                {detail.coaCreditId ?? '-'}
+                {detail.kodeCabangKredit?.trim()
+                  ? ` (cabang ${detail.kodeCabangKredit.trim()})`
+                  : ''}
               </Descriptions.Item>
             )}
             <Descriptions.Item label="Keterangan transaksi">{detail.keterangan}</Descriptions.Item>
@@ -244,6 +252,12 @@ export function TransaksiReversalPage() {
                   render: (s: string) => sideLabel(s),
                 },
                 { title: 'COA ID', dataIndex: 'coaId', width: 90 },
+                {
+                  title: 'Cabang',
+                  dataIndex: 'kodeCabang',
+                  width: 80,
+                  render: (v: string | null | undefined) => v?.trim() || '—',
+                },
                 {
                   title: 'Nominal',
                   dataIndex: 'nominal',

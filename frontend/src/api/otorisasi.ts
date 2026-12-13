@@ -42,6 +42,8 @@ export type OtorisasiJurnalLine = {
   eventType: string | null
   /** Pengelompokan pasangan (mis. pencairan / PPKA / Pair1). */
   groupKey: string | null
+  /** Tag cabang baris jurnal. */
+  kodeCabang?: string | null
 }
 
 /**

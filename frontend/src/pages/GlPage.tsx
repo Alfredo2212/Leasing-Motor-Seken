@@ -228,22 +228,15 @@ function buildBukuBesarColumnMap(): Record<string, ColumnsType<TableRow>[number]
   }
 }
 
-function columnsFromPrefs(
-  defs: ResolvedReportColumn[],
-  showKolomCabang: boolean,
-): ColumnsType<TableRow> {
+function columnsFromPrefs(defs: ResolvedReportColumn[]): ColumnsType<TableRow> {
   const map = buildBukuBesarColumnMap()
-  const fromPrefs = defs
+  return defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<TableRow>
-  if (showKolomCabang && map.cabang) {
-    return [map.cabang, ...fromPrefs]
-  }
-  return fromPrefs
 }
 
 export function GlPage() {
@@ -393,18 +386,17 @@ export function GlPage() {
   )
 
   const columns: ColumnsType<TableRow> = useMemo(
-    () => columnsFromPrefs(prefCols, cabangFilter.showKolomCabang),
-    [prefCols, cabangFilter.showKolomCabang],
+    () => columnsFromPrefs(prefCols),
+    [prefCols],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
-          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
       ),
-    [prefCols, cabangFilter.showKolomCabang],
+    [prefCols],
   )
 
   const exportMeta = (): BukuBesarExportMeta => ({

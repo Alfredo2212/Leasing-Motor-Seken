@@ -573,6 +573,19 @@ public class TransaksiInventarisService {
         userId, coaKreditId, BigDecimal.ZERO, amount);
   }
 
+  /** Tag yang sama dengan posting Pair 1, tanpa gate assert — preview tetap tampil. */
+  private String previewHomeCabang(Long userId) {
+    if (userId == null) {
+      return null;
+    }
+    UserAccount poster = userAccountRepository.findById(userId).orElse(null);
+    if (poster == null) {
+      return null;
+    }
+    String home = cabangTrxJurnalService.resolveHomePoster(poster);
+    return home == null || home.isBlank() ? null : home.trim();
+  }
+
   private String resolveHomeCabang(UserAccount poster) {
     String home = cabangTrxJurnalService.resolveHomePoster(poster);
     cabangTrxJurnalService.assertCabangSiapUntukTag(home);
@@ -706,7 +719,8 @@ public class TransaksiInventarisService {
             plan.keterangan(),
             JournalEventTypes.TRANSAKSI_INVENTARIS,
             "INVENTARIS",
-            false));
+            false,
+            previewHomeCabang(req.getUserPengajuId())));
   }
 
   @Transactional(readOnly = true)

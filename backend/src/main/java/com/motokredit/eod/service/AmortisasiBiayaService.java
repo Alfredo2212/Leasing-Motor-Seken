@@ -239,6 +239,7 @@ public class AmortisasiBiayaService {
         stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
             loanContractId, BigDecimal.ZERO);
     List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
+    String kodeCabang = resolveKodeCabangKontrak(loanContractId);
     int n = 0;
     for (LoanFeeAmortState state : states) {
       BigDecimal sisa = nz(state.getSisaBelumDiamor());
@@ -261,7 +262,8 @@ public class AmortisasiBiayaService {
               null,
               JournalEventTypes.LOAN_FEE_AMORT,
               "AMORT_PELUNASAN#" + n,
-              false));
+              false,
+              kodeCabang));
     }
     return lines;
   }

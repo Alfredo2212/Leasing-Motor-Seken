@@ -112,6 +112,7 @@ export const LAPORAN_BUKU_BESAR_GUIDE: HelpGuide = {
               'keteranganUser — Keterangan User',
               'SALDO_AWAL = —; selainnya teks clamped.',
             ],
+            ['cabang — Cabang', 'Tag kode cabang mutasi, atau —. Saldo awal = —.'],
             ['debet — Debet', 'Rp; SALDO_AWAL / null = —.'],
             ['kredit — Kredit', 'Rp; SALDO_AWAL / null = —.'],
             ['saldo — Saldo', 'saldoRunning Rp (termasuk baris saldo awal).'],

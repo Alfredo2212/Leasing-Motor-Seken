@@ -392,7 +392,8 @@ public class LaporanTransaksiService {
               ln.getSide(),
               ln.getNominal(),
               ln.getKeteranganSistem(),
-              ln.getKeteranganUser()));
+              ln.getKeteranganUser(),
+              ln.getKodeCabang()));
     }
     return out;
   }

@@ -198,7 +198,8 @@ public class OtorisasiJurnalPreviewService {
               pair.keteranganUser(),
               pair.eventType(),
               PersediaanJurnalPreviewPlan.GROUP_KEY,
-              false));
+              false,
+              persediaanPreviewCabang(map)));
     } catch (ApiException ex) {
       String msg = ex.getMessage();
       if (msg == null || msg.isBlank()) {
@@ -217,6 +218,24 @@ public class OtorisasiJurnalPreviewService {
     }
     String text = String.valueOf(raw).trim();
     return text.isEmpty() ? null : text;
+  }
+
+  /** Tag cabang stok: snapshot bila ada, selain itu cabang baris persediaan yang akan diposting. */
+  private String persediaanPreviewCabang(Map<String, Object> map) {
+    String tagged = textCabang(map.get("kodeCabangPersediaan"));
+    if (tagged != null) {
+      return tagged;
+    }
+    Long persediaanId = PersediaanJurnalPreviewPlan.toLong(map.get("persediaanId"));
+    if (persediaanId == null) {
+      return null;
+    }
+    return persediaanRepository
+        .findById(persediaanId)
+        .map(TransaksiPersediaan::getKodeCabang)
+        .map(String::trim)
+        .filter(s -> !s.isEmpty())
+        .orElse(null);
   }
 
   private String mutasiKeterangan(Map<String, Object> map) {
@@ -260,7 +279,8 @@ public class OtorisasiJurnalPreviewService {
         throw new ApiException(
             HttpStatus.CONFLICT, "Kredit tidak terhubung ke permintaan otorisasi dropping.");
       }
-      return droppingAktivasiService.previewJurnalAktivasi(req.getLoanContractId());
+      return droppingAktivasiService.previewJurnalAktivasi(
+          req.getLoanContractId(), req.getUserPengajuId());
     }
     if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(jenis)) {
       return buildOtorTransaksiPreview(req);
@@ -358,7 +378,8 @@ public class OtorisasiJurnalPreviewService {
               d.keteranganSistem(),
               d.keteranganUser(),
               d.eventType(),
-              d.groupKey()));
+              d.groupKey(),
+              d.kodeCabang()));
     }
     return out;
   }

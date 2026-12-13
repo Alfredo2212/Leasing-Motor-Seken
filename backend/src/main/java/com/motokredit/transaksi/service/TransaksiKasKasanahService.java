@@ -254,6 +254,9 @@ public class TransaksiKasKasanahService {
       txnCode = txnCodeOf(jenis);
     }
     long[] pair = masterTransaksiService.resolveKasKasanahPair(req.getUserPengajuId(), jenis);
+    UserAccount pengaju = userAccountRepository.findById(req.getUserPengajuId()).orElse(null);
+    String home =
+        pengaju == null ? null : cabangTrxJurnalService.resolveHomePoster(pengaju);
     return new ArrayList<>(
         jurnalPreviewHelper.fromPair(
             pair[0],
@@ -263,7 +266,8 @@ public class TransaksiKasKasanahService {
             keterangan.trim(),
             JournalEventTypes.TRANSAKSI_KAS_KASANAH,
             "KAS_KASANAH",
-            false));
+            false,
+            home == null || home.isBlank() ? null : home.trim()));
   }
 
   @Transactional(readOnly = true)

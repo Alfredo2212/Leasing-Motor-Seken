@@ -9,4 +9,6 @@ public record PersediaanConvertTitipanResponse(
     String debtorNama,
     BigDecimal saldoTitipan,
     Long coaTitipanId,
-    String coaTitipanLabel) {}
+    String coaTitipanLabel,
+    /** Cabang kontrak / rekening yang akan didebet. */
+    String kodeCabangNorek) {}

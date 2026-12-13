@@ -139,6 +139,12 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
    */
   @Transactional(readOnly = true)
   public List<JurnalPreviewHelper.PreviewLine> previewJurnalAktivasi(Long loanContractId) {
+    return previewJurnalAktivasi(loanContractId, null);
+  }
+
+  @Transactional(readOnly = true)
+  public List<JurnalPreviewHelper.PreviewLine> previewJurnalAktivasi(
+      Long loanContractId, Long pengajuUserId) {
     LoanContract loan =
         loanContractRepository
             .findById(loanContractId)
@@ -155,6 +161,7 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
     String ketPencairan = keteranganPencairanDropping(loan);
     String ketPpka = keteranganPpkaDrop(loan);
     String anDebitur = jurnalKeteranganHelper.anDebitur(loan);
+    String kodeCabang = previewKodeCabangKontrak(pengajuUserId);
     List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
     lines.addAll(
         jurnalPreviewHelper.fromPair(
@@ -165,7 +172,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
             null,
             JournalEventTypes.LOAN_DISBURSED,
             ActivationStubJournal.JENIS_LOAN_DISBURSED,
-            false));
+            false,
+            kodeCabang));
 
     BigDecimal targetPpka = hitungPpkaAwal(loan.getPlafon());
     if (targetPpka.compareTo(BigDecimal.ZERO) > 0) {
@@ -185,7 +193,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
               null,
               JournalEventTypes.PPKA_FORM,
               ActivationStubJournal.JENIS_PPKA_AWAL,
-              false));
+              false,
+              kodeCabang));
     }
 
     List<LoanContractBiaya> biayaList =
@@ -216,7 +225,8 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
               null,
               JournalEventTypes.LOAN_FEE_PAIR1,
               ActivationStubJournal.JENIS_PAIR1_BIAYA + "#" + idx,
-              false));
+              false,
+              kodeCabang));
     }
     return lines;
   }
@@ -632,6 +642,25 @@ public class DroppingAktivasiService implements DroppingAktivasiHook {
         .findById(otorisasiRequestId)
         .map(OtorisasiRequest::getUserPengajuId)
         .orElse(null);
+  }
+
+  /**
+   * Tag preview = cabang yang akan dipakai posting bila home pengaju valid. Null bila belum
+   * bisa ditentukan, supaya preview jurnal tetap tampil.
+   */
+  private String previewKodeCabangKontrak(Long pengajuUserId) {
+    if (pengajuUserId == null) {
+      return null;
+    }
+    UserAccount pengaju = userAccountRepository.findById(pengajuUserId).orElse(null);
+    if (pengaju == null || pengaju.getHomeBranch() == null || pengaju.getHomeBranch().isBlank()) {
+      return null;
+    }
+    try {
+      return masterCabangService.requireAktifBerNama(pengaju.getHomeBranch()).getKodeCabang();
+    } catch (ApiException ex) {
+      return null;
+    }
   }
 
   /** Cabang kontrak = home pengaju Dropping (Cabang §5 / §13.8). Tag semua jurnal aktivasi. */

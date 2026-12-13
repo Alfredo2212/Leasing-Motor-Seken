@@ -227,6 +227,12 @@ export function LaporanTransaksiDetailPage() {
       render: (v: string | null) => renderClampedText(v),
     },
     {
+      title: 'Cabang',
+      dataIndex: 'kodeCabang',
+      width: 80,
+      render: (v: string | null) => dash(v),
+    },
+    {
       title: 'Debit',
       width: 150,
       align: 'right',
@@ -535,18 +541,18 @@ export function LaporanTransaksiDetailPage() {
                     dataSource={lines}
                     pagination={false}
                     size="small"
-                    scroll={{ x: 660 }}
+                    scroll={{ x: 740 }}
                     summary={() => (
                       <Table.Summary.Row>
-                        <Table.Summary.Cell index={0} colSpan={3}>
+                        <Table.Summary.Cell index={0} colSpan={4}>
                           <Text strong>Total</Text>
                         </Table.Summary.Cell>
-                        <Table.Summary.Cell index={3} align="right">
+                        <Table.Summary.Cell index={4} align="right">
                           <Text strong className={journalDenseStyles.amountCell}>
                             {formatRp(totalDebit)}
                           </Text>
                         </Table.Summary.Cell>
-                        <Table.Summary.Cell index={4} align="right">
+                        <Table.Summary.Cell index={5} align="right">
                           <Text strong className={journalDenseStyles.amountCell}>
                             {formatRp(totalKredit)}
                           </Text>

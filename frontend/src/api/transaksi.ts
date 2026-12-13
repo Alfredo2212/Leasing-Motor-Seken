@@ -52,6 +52,7 @@ export type TransaksiReversalLookupLine = {
   coaId: number
   nominal: number
   keterangan: string
+  kodeCabang?: string | null
 }
 
 export type TransaksiReversalLookup = {
@@ -80,6 +81,8 @@ export type TransaksiReversalLookup = {
   createdAt: string
   /** Baris multi-line (Ledger Lokal); kosong/undefined untuk transaksi 1:1. */
   lines?: TransaksiReversalLookupLine[] | null
+  kodeCabangDebit?: string | null
+  kodeCabangKredit?: string | null
 }
 
 export type TransaksiReversal = {

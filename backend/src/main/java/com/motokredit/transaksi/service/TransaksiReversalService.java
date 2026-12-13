@@ -785,13 +785,22 @@ public class TransaksiReversalService {
         }
       }
     }
+    List<JournalLine> journalLines = journalLinesOf(src);
     List<TransaksiReversalLookupLineResponse> lookupLines =
         src.lines().stream()
             .map(
                 l ->
                     new TransaksiReversalLookupLineResponse(
-                        l.lineNo(), l.side(), l.coaId(), l.nominal(), l.keterangan()))
+                        l.lineNo(),
+                        l.side(),
+                        l.coaId(),
+                        l.nominal(),
+                        l.keterangan(),
+                        cabangIfLineMatches(journalLines, l)))
             .toList();
+    String kodeCabangDebit = singleCabangFor(journalLines, src.coaDebitId(), JournalLine.SIDE_DEBET);
+    String kodeCabangKredit =
+        singleCabangFor(journalLines, src.coaCreditId(), JournalLine.SIDE_KREDIT);
     return new TransaksiReversalLookupResponse(
         src.kodeTransaksi(),
         src.txnCode(),
@@ -816,7 +825,61 @@ public class TransaksiReversalService {
         src.eligible(),
         src.ineligibleReason(),
         src.createdAt(),
-        lookupLines);
+        lookupLines,
+        kodeCabangDebit,
+        kodeCabangKredit);
+  }
+
+  private List<JournalLine> journalLinesOf(SourceCtx src) {
+    if (src.sourceTable() == null || src.sourceId() == null) {
+      return List.of();
+    }
+    return journalEntryRepository
+        .findFirstBySourceTypeAndSourceIdOrderByIdAsc(src.sourceTable(), src.sourceId())
+        .map(entry -> journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId()))
+        .orElse(List.of());
+  }
+
+  /** Cabang hanya bila nomor baris jurnal sama dan COA serta sisi cocok. */
+  private static String cabangIfLineMatches(List<JournalLine> journalLines, SourceLine line) {
+    for (JournalLine journalLine : journalLines) {
+      if (journalLine.getLineNo() != line.lineNo()) {
+        continue;
+      }
+      if (journalLine.getCoaId() == null || !journalLine.getCoaId().equals(line.coaId())) {
+        return null;
+      }
+      if (journalLine.getSide() == null || !journalLine.getSide().equals(line.side())) {
+        return null;
+      }
+      String tag = journalLine.getKodeCabang();
+      return tag == null || tag.isBlank() ? null : tag.trim();
+    }
+    return null;
+  }
+
+  /** Satu tag bila semua baris sisi+COA itu sama. Lebih dari satu tag → null. */
+  private static String singleCabangFor(List<JournalLine> journalLines, Long coaId, String side) {
+    if (coaId == null || journalLines.isEmpty()) {
+      return null;
+    }
+    String found = null;
+    for (JournalLine journalLine : journalLines) {
+      if (!coaId.equals(journalLine.getCoaId()) || !side.equals(journalLine.getSide())) {
+        continue;
+      }
+      String tag = journalLine.getKodeCabang();
+      tag = tag == null || tag.isBlank() ? null : tag.trim();
+      if (tag == null) {
+        continue;
+      }
+      if (found == null) {
+        found = tag;
+      } else if (!found.equals(tag)) {
+        return null;
+      }
+    }
+    return found;
   }
 
   private OtorisasiRequest createRequest(

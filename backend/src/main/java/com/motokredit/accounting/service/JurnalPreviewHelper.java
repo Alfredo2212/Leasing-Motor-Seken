@@ -37,6 +37,32 @@ public class JurnalPreviewHelper {
       String eventType,
       String groupKey,
       boolean allowSameCoa) {
+    return fromPair(
+        coaDebetId,
+        coaKreditId,
+        nominal,
+        keteranganSistem,
+        keteranganUser,
+        eventType,
+        groupKey,
+        allowSameCoa,
+        null);
+  }
+
+  /**
+   * Sama {@link #fromPair}, plus tag cabang yang sama pada kedua sisi. {@code kodeCabang}
+   * null/kosong dibiarkan kosong di preview — tidak mengarang tag.
+   */
+  public List<PreviewLine> fromPair(
+      Long coaDebetId,
+      Long coaKreditId,
+      BigDecimal nominal,
+      String keteranganSistem,
+      String keteranganUser,
+      String eventType,
+      String groupKey,
+      boolean allowSameCoa,
+      String kodeCabang) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return List.of();
     }
@@ -64,7 +90,8 @@ public class JurnalPreviewHelper {
             keteranganSistem,
             keteranganUser,
             eventType,
-            groupKey));
+            groupKey,
+            kodeCabang));
     out.add(
         line(
             kredit,
@@ -73,7 +100,8 @@ public class JurnalPreviewHelper {
             keteranganSistem,
             keteranganUser,
             eventType,
-            groupKey));
+            groupKey,
+            kodeCabang));
     return out;
   }
 
@@ -109,7 +137,8 @@ public class JurnalPreviewHelper {
               spec.keteranganSistem(),
               spec.keteranganUser(),
               eventType,
-              groupKey));
+              groupKey,
+              spec.kodeCabang()));
     }
     if (sumDebet.compareTo(BigDecimal.ZERO) <= 0
         || sumKredit.compareTo(BigDecimal.ZERO) <= 0
@@ -126,7 +155,9 @@ public class JurnalPreviewHelper {
       String keteranganSistem,
       String keteranganUser,
       String eventType,
-      String groupKey) {
+      String groupKey,
+      String kodeCabang) {
+    String tag = kodeCabang == null || kodeCabang.isBlank() ? null : kodeCabang.trim();
     return new PreviewLine(
         coa.getId(),
         coa.getKode(),
@@ -136,7 +167,8 @@ public class JurnalPreviewHelper {
         keteranganSistem,
         keteranganUser,
         eventType,
-        groupKey);
+        groupKey,
+        tag);
   }
 
   private static String normalizeSide(String side) {
@@ -171,5 +203,7 @@ public class JurnalPreviewHelper {
       String keteranganSistem,
       String keteranganUser,
       String eventType,
-      String groupKey) {}
+      String groupKey,
+      /** Tag cabang baris, sama dengan yang akan diposting. Null bila belum diketahui. */
+      String kodeCabang) {}
 }

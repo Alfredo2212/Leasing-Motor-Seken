@@ -199,20 +199,15 @@ function buildJurnalColumnMap(
 function columnsFromPrefs(
   defs: ResolvedReportColumn[],
   colorFor: (kode: string, level: number) => string | undefined,
-  showKolomCabang: boolean,
 ): ColumnsType<JournalLineRow> {
   const map = buildJurnalColumnMap(colorFor)
-  const fromPrefs = defs
+  return defs
     .map((d) => {
       const col = map[d.key]
       if (!col) return null
       return { ...col, title: d.label }
     })
     .filter(Boolean) as ColumnsType<JournalLineRow>
-  if (showKolomCabang && map.cabang) {
-    return [map.cabang, ...fromPrefs]
-  }
-  return fromPrefs
 }
 
 export function JurnalPage() {
@@ -315,18 +310,17 @@ export function JurnalPage() {
   }, [ready, cabangFilter.loading, cabangFilter.cabang, cabangFilter.empty])
 
   const columns: ColumnsType<JournalLineRow> = useMemo(
-    () => columnsFromPrefs(prefCols, colorFor, cabangFilter.showKolomCabang),
-    [prefCols, colorFor, cabangFilter.showKolomCabang],
+    () => columnsFromPrefs(prefCols, colorFor),
+    [prefCols, colorFor],
   )
 
   const scrollX = useMemo(
     () =>
       Math.max(
         800,
-        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0) +
-          (cabangFilter.showKolomCabang ? COLUMN_WIDTHS.cabang : 0),
+        prefCols.reduce((sum, c) => sum + (COLUMN_WIDTHS[c.key] ?? 140), 0),
       ),
-    [prefCols, cabangFilter.showKolomCabang],
+    [prefCols],
   )
 
   const exportMeta = () => {

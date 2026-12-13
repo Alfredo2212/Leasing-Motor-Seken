@@ -205,7 +205,7 @@ export const OTORISASI_PENDING_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Kolom baris: Kode/No COA, Nama COA, Debet, Kredit, Keterangan sistem, Keterangan user. Debet/Kredit memakai nominal sisi itu; 0 atau kosong tampil —. Jika baris punya groupKey, tiap kelompok dapat tag teks kunci itu (misalnya pencairan, PPKA, Pair1). Satu kelompok tanpa kunci tidak diberi tag.',
+          text: 'Kolom baris: Kode/No COA, Nama COA, Cabang, Debet, Kredit, Keterangan sistem, Keterangan user. Cabang = tag baris jurnal, atau — bila belum ada. Debet/Kredit memakai nominal sisi itu; 0 atau kosong tampil —. Jika baris punya groupKey, tiap kelompok dapat tag teks kunci itu (misalnya pencairan, PPKA, Pair1). Satu kelompok tanpa kunci tidak diberi tag.',
         },
       ],
     },

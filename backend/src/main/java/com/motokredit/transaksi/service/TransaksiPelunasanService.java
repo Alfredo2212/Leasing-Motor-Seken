@@ -365,6 +365,7 @@ public class TransaksiPelunasanService {
     ProductCoaPair bunga = coaBundle.bungaBayar();
     ProductCoaPair penalty = coaBundle.penaltyPelunasan();
     ProductCoaPair denda = coaBundle.dendaBayar();
+    String kodeCabangKontrak = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
 
     List<JurnalPreviewHelper.PreviewLine> lines = new ArrayList<>();
     lines.addAll(
@@ -374,7 +375,8 @@ public class TransaksiPelunasanService {
             "PELUNASAN_POKOK",
             pokok,
             pending.getPokokComponent(),
-            loan));
+            loan,
+            kodeCabangKontrak));
     lines.addAll(
         previewKomponenPelunasan(
             JournalEventTypes.EARLY_PAYOFF_BUNGA,
@@ -382,7 +384,8 @@ public class TransaksiPelunasanService {
             "PELUNASAN_BUNGA",
             bunga,
             pending.getBungaComponent(),
-            loan));
+            loan,
+            kodeCabangKontrak));
     lines.addAll(
         previewKomponenPelunasan(
             JournalEventTypes.EARLY_PAYOFF_PENALTY,
@@ -390,7 +393,8 @@ public class TransaksiPelunasanService {
             "PELUNASAN_PENALTY",
             penalty,
             pending.getPenaltyAmount(),
-            loan));
+            loan,
+            kodeCabangKontrak));
     lines.addAll(
         previewKomponenPelunasan(
             JournalEventTypes.EARLY_PAYOFF_DENDA,
@@ -398,7 +402,8 @@ public class TransaksiPelunasanService {
             "PELUNASAN_DENDA",
             denda,
             pending.getDendaComponent(),
-            loan));
+            loan,
+            kodeCabangKontrak));
 
     BigDecimal ppkaSebelum =
         loan.getSaldoPpkaTercatat() == null ? BigDecimal.ZERO : loan.getSaldoPpkaTercatat();
@@ -419,7 +424,8 @@ public class TransaksiPelunasanService {
               null,
               JournalEventTypes.PPKA_ADJUST,
               "PPKA_MUNTAH",
-              false));
+              false,
+              kodeCabangKontrak));
     }
     lines.addAll(amortisasiBiayaService.previewRemainingOnPayoff(loan.getId()));
     if (lines.isEmpty()) {
@@ -435,7 +441,8 @@ public class TransaksiPelunasanService {
       String groupKey,
       ProductCoaPair pair,
       BigDecimal nominal,
-      LoanContract loan) {
+      LoanContract loan,
+      String kodeCabang) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       return List.of();
     }
@@ -447,7 +454,8 @@ public class TransaksiPelunasanService {
         null,
         eventType,
         groupKey,
-        false);
+        false,
+        kodeCabang);
   }
 
   private String pelunasanKomponenKeterangan(String komponen, LoanContract loan) {

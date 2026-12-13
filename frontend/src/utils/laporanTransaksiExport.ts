@@ -316,6 +316,7 @@ const LINE_HEADERS = [
   'No',
   'Kode COA',
   'Nama COA',
+  'Cabang',
   'Debit',
   'Kredit',
   'Keterangan sistem',
@@ -341,6 +342,7 @@ function lineBodyRow(
     index + 1,
     line.coaKode ?? '',
     line.coaNama ?? '',
+    line.kodeCabang?.trim() || '',
     line.side === 'D' ? formatRpPlain(line.nominal) : '',
     line.side === 'C' ? formatRpPlain(line.nominal) : '',
     line.keteranganSistem ?? '',
@@ -353,6 +355,7 @@ function linePdfRow(line: LaporanTransaksiJournalLine, index: number): string[] 
     String(index + 1),
     line.coaKode ?? '—',
     line.coaNama ?? '—',
+    line.kodeCabang?.trim() || '—',
     line.side === 'D' ? formatRp(line.nominal) : '—',
     line.side === 'C' ? formatRp(line.nominal) : '—',
     line.keteranganSistem ?? '—',
@@ -510,12 +513,12 @@ export async function exportLaporanTransaksiDetailExcel(
   ]
 
   if (lines.length === 0) {
-    meta.push(['Tidak ada baris posting', '', '', '', '', '', ''])
+    meta.push(['Tidak ada baris posting', '', '', '', '', '', '', ''])
   } else {
     for (let i = 0; i < lines.length; i++) {
       meta.push(lineBodyRow(lines[i], i))
     }
-    meta.push(['', '', 'Total', formatRpPlain(debit), formatRpPlain(kredit), '', ''])
+    meta.push(['', '', 'Total', '', formatRpPlain(debit), formatRpPlain(kredit), '', ''])
   }
 
   const sheet = XLSX.utils.aoa_to_sheet(meta)
@@ -564,15 +567,16 @@ export async function exportLaporanTransaksiDetailPdf(
       head: [[...LINE_HEADERS]],
       body: [
         ...lines.map((r, i) => linePdfRow(r, i)),
-        ['', '', 'Total', formatRp(debit), formatRp(kredit), '', ''],
+        ['', '', 'Total', '', formatRp(debit), formatRp(kredit), '', ''],
       ],
       styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
       headStyles: { fillColor: [25, 103, 210], textColor: 255 },
       alternateRowStyles: { fillColor: [245, 247, 250] },
       columnStyles: {
-        0: { halign: 'center', cellWidth: 40 },
-        3: { halign: 'right' },
+        0: { halign: 'center', cellWidth: 36 },
+        3: { halign: 'center', cellWidth: 48 },
         4: { halign: 'right' },
+        5: { halign: 'right' },
       },
     })
   } else {

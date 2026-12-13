@@ -16,4 +16,6 @@ public record OtorisasiJurnalLineResponse(
     String keteranganUser,
     String eventType,
     /** Pengelompokan pasangan (mis. pencairan / PPKA / Pair1). */
-    String groupKey) {}
+    String groupKey,
+    /** Tag cabang baris. Null bila preview/aktual belum punya tag. */
+    String kodeCabang) {}

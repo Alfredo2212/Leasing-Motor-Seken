@@ -324,6 +324,12 @@ function JournalPanel({ jurnal }: { jurnal: OtorisasiJurnalBlock | null | undefi
       render: (v: string | null) => renderClampedText(v),
     },
     {
+      title: 'Cabang',
+      dataIndex: 'kodeCabang',
+      width: 72,
+      render: (v: string | null) => dash(v),
+    },
+    {
       title: 'Debet',
       width: 128,
       align: 'right',

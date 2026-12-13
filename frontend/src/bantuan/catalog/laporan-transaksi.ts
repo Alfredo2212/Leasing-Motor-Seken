@@ -208,7 +208,7 @@ export const LAPORAN_TRANSAKSI_GUIDE: HelpGuide = {
             ],
             [
               'Posting COA',
-              'User jurnal (kosong → SISTEM); Otor (SISTEM → -; selain itu username atau -). Tabel: No; Kode COA; Nama COA; Debit; Kredit; Keterangan sistem; Keterangan User. Summary Total Debit/Kredit. Kosong: Tidak ada baris posting (+ deskripsi tergantung journalMissing).',
+              'User jurnal (kosong → SISTEM); Otor (SISTEM → -; selain itu username atau -). Tabel: No; Kode COA; Nama COA; Cabang; Debit; Kredit; Keterangan sistem; Keterangan User. Cabang = tag baris jurnal, atau —. Summary Total Debit/Kredit. Kosong: Tidak ada baris posting (+ deskripsi tergantung journalMissing).',
             ],
           ],
         },

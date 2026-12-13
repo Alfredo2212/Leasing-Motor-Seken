@@ -99,6 +99,8 @@ export type LaporanTransaksiJournalLine = {
   nominal: number
   keteranganSistem: string | null
   keteranganUser: string | null
+  /** Tag cabang baris jurnal. */
+  kodeCabang?: string | null
 }
 
 export type LaporanTransaksiDetail = {
