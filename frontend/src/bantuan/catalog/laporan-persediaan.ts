@@ -22,6 +22,7 @@ export const LAPORAN_PERSEDIAAN_GUIDE: HelpGuide = {
           type: 'ul',
           items: [
             'Scope kosong → data kosong + pesan minta SA atur Master Laporan.',
+            'Filter status: AKTIF (default), DIPINDAHKAN_AGUNAN, TERJUAL, SEMUA.',
             'Filter `cabang=001|000` selaras laporan operasional lain.',
             'Data master mapping tidak dihapus factory wipe; baris transaksi persediaan ikut wipe.',
           ],

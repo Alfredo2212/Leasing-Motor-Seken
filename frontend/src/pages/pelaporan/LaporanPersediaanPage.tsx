@@ -44,6 +44,7 @@ const STATUS_SEMUA = 'SEMUA'
 const STATUS_OPTIONS = [
   { value: 'AKTIF', label: 'Aktif' },
   { value: 'DIPINDAHKAN_AGUNAN', label: 'Dipindahkan Agunan' },
+  { value: 'TERJUAL', label: 'Terjual' },
   { value: STATUS_SEMUA, label: 'Semua' },
 ]
 
@@ -68,12 +69,14 @@ function userDisplay(row: LaporanPersediaanListItem) {
 function statusTag(status: string) {
   if (status === 'AKTIF') return <Tag color="success">AKTIF</Tag>
   if (status === 'DIPINDAHKAN_AGUNAN') return <Tag color="default">DIPINDAHKAN_AGUNAN</Tag>
+  if (status === 'TERJUAL') return <Tag color="blue">TERJUAL</Tag>
   return <Tag>{status}</Tag>
 }
 
 function statusFilterLabel(status: string | undefined) {
   if (status === 'AKTIF') return 'Aktif'
   if (status === 'DIPINDAHKAN_AGUNAN') return 'Dipindahkan Agunan'
+  if (status === 'TERJUAL') return 'Terjual'
   return 'Semua'
 }
 
