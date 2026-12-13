@@ -1,11 +1,13 @@
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type {
-  LaporanNeracaLayer1,
-  LaporanNeracaLayer2,
-  LaporanNeracaRow,
-  LaporanNeracaTreeNode,
+import {
+  SISA_RAK_KONSOLIDASI_LABEL,
+  sisaRakTerlihat,
+  type LaporanNeracaLayer1,
+  type LaporanNeracaLayer2,
+  type LaporanNeracaRow,
+  type LaporanNeracaTreeNode,
 } from '../api/laporanNeraca'
 import type { LetterheadAssets } from './companyLetterhead'
 import {
@@ -86,6 +88,8 @@ function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
     footerLabel: string,
     footerSaldo: number,
     footerSaldoPembanding: number | null,
+    sisaSaldo: number | null = null,
+    sisaPembanding: number | null = null,
   ) => {
     out.push({ kode: '', uraian: title, saldo: 0, saldoPembanding: null, kind: 'section' })
     for (const r of rows) {
@@ -97,6 +101,15 @@ function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
         kind: 'row',
       })
     }
+    if (sisaRakTerlihat(sisaSaldo, sisaPembanding)) {
+      out.push({
+        kode: '',
+        uraian: SISA_RAK_KONSOLIDASI_LABEL,
+        saldo: sisaSaldo ?? 0,
+        saldoPembanding: sisaPembanding ?? null,
+        kind: 'synthetic',
+      })
+    }
     out.push({
       kode: '',
       uraian: footerLabel,
@@ -106,13 +119,23 @@ function buildFlatRows(data: LaporanNeracaLayer1): FlatRow[] {
     })
   }
 
-  pushSection('ASET', data.asetRows, 'TOTAL ASET', data.totalAset, data.totalAsetPembanding)
+  pushSection(
+    'ASET',
+    data.asetRows,
+    'TOTAL ASET',
+    data.totalAset,
+    data.totalAsetPembanding,
+    data.sisaRakAktiva,
+    data.sisaRakAktivaPembanding,
+  )
   pushSection(
     'KEWAJIBAN',
     data.kewajibanRows,
     'TOTAL KEWAJIBAN',
     data.totalKewajiban,
     data.totalKewajibanPembanding,
+    data.sisaRakPassiva,
+    data.sisaRakPassivaPembanding,
   )
 
   out.push({ kode: '', uraian: 'EKUITAS', saldo: 0, saldoPembanding: null, kind: 'section' })
@@ -350,17 +373,25 @@ function buildLayer2FlatRows(data: LaporanNeracaLayer2): Layer2FlatRow[] {
       kind: 'synthetic',
     })
   }
+  if (sisaRakTerlihat(data.sisaRak, data.sisaRakPembanding)) {
+    out.push({
+      level: 0,
+      kode: '',
+      uraian: SISA_RAK_KONSOLIDASI_LABEL,
+      saldo: data.sisaRak ?? 0,
+      saldoPembanding: data.sisaRakPembanding,
+      kind: 'synthetic',
+    })
+  }
   const sectionTitle = SECTION_TITLE[data.section] ?? data.section.toUpperCase()
-  const totalSaldo =
-    isModal && data.labaTahunBerjalan != null
-      ? data.totalSaldo + data.labaTahunBerjalan
-      : data.totalSaldo
+  const labaSaldo = isModal && data.labaTahunBerjalan != null ? data.labaTahunBerjalan : 0
+  const labaPembanding =
+    isModal && data.labaTahunBerjalanPembanding != null ? data.labaTahunBerjalanPembanding : 0
+  const totalSaldo = data.totalSaldo + labaSaldo + (data.sisaRak ?? 0)
   const totalSaldoPembanding =
     data.totalSaldoPembanding == null
       ? null
-      : isModal && data.labaTahunBerjalanPembanding != null
-        ? data.totalSaldoPembanding + data.labaTahunBerjalanPembanding
-        : data.totalSaldoPembanding
+      : data.totalSaldoPembanding + labaPembanding + (data.sisaRakPembanding ?? 0)
   out.push({
     level: 0,
     kode: '',
@@ -531,6 +562,8 @@ function pushConsoleSection(
   footerLabel: string,
   footerSaldo: number,
   footerSaldoPembanding: number | null,
+  sisaSaldo: number | null = null,
+  sisaPembanding: number | null = null,
 ) {
   out.push({
     kode: '',
@@ -548,6 +581,16 @@ function pushConsoleSection(
       saldoPembanding: n.saldoPembanding,
       kind: 'node',
       level: n.level,
+    })
+  }
+  if (sisaRakTerlihat(sisaSaldo, sisaPembanding)) {
+    out.push({
+      kode: '',
+      uraian: SISA_RAK_KONSOLIDASI_LABEL,
+      saldo: sisaSaldo ?? 0,
+      saldoPembanding: sisaPembanding ?? null,
+      kind: 'synthetic',
+      level: 0,
     })
   }
   out.push({
@@ -573,6 +616,8 @@ function buildConsoleLeftRows(
     'TOTAL ASET',
     layer1.totalAset,
     layer1.totalAsetPembanding,
+    layer1.sisaRakAktiva,
+    layer1.sisaRakAktivaPembanding,
   )
   return out
 }
@@ -590,6 +635,8 @@ function buildConsoleRightRows(
     'TOTAL KEWAJIBAN',
     layer1.totalKewajiban,
     layer1.totalKewajibanPembanding,
+    layer1.sisaRakPassiva,
+    layer1.sisaRakPassivaPembanding,
   )
 
   out.push({
@@ -650,6 +697,8 @@ function buildConsoleVerticalRows(
     'TOTAL ASET',
     layer1.totalAset,
     layer1.totalAsetPembanding,
+    layer1.sisaRakAktiva,
+    layer1.sisaRakAktivaPembanding,
   )
   pushConsoleSection(
     out,
@@ -658,6 +707,8 @@ function buildConsoleVerticalRows(
     'TOTAL KEWAJIBAN',
     layer1.totalKewajiban,
     layer1.totalKewajibanPembanding,
+    layer1.sisaRakPassiva,
+    layer1.sisaRakPassivaPembanding,
   )
 
   out.push({

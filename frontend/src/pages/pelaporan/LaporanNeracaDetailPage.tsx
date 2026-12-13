@@ -17,6 +17,8 @@ import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/id'
 import {
   getLaporanNeracaLayer2,
+  SISA_RAK_KONSOLIDASI_LABEL,
+  sisaRakTerlihat,
   type LaporanNeracaLayer2,
   type LaporanNeracaTreeNode,
   type NeracaSection,
@@ -469,16 +471,29 @@ export function LaporanNeracaDetailPage() {
         kind: 'synthetic',
       })
     }
-    const totalSaldo =
-      sectionKey === 'modal' && data.labaTahunBerjalan != null
-        ? data.totalSaldo + data.labaTahunBerjalan
-        : data.totalSaldo
+    if (sisaRakTerlihat(data.sisaRak, data.sisaRakPembanding)) {
+      rows.push({
+        key: 'sisa-rak-konsolidasi',
+        kode: '',
+        uraian: SISA_RAK_KONSOLIDASI_LABEL,
+        level: 0,
+        depth: 0,
+        saldo: data.sisaRak ?? 0,
+        saldoPembanding: data.sisaRakPembanding,
+        kind: 'synthetic',
+      })
+    }
+    const labaSaldo =
+      sectionKey === 'modal' && data.labaTahunBerjalan != null ? data.labaTahunBerjalan : 0
+    const labaPembanding =
+      sectionKey === 'modal' && data.labaTahunBerjalanPembanding != null
+        ? data.labaTahunBerjalanPembanding
+        : 0
+    const totalSaldo = data.totalSaldo + labaSaldo + (data.sisaRak ?? 0)
     const totalSaldoPembanding =
       data.totalSaldoPembanding == null
         ? null
-        : sectionKey === 'modal' && data.labaTahunBerjalanPembanding != null
-          ? data.totalSaldoPembanding + data.labaTahunBerjalanPembanding
-          : data.totalSaldoPembanding
+        : data.totalSaldoPembanding + labaPembanding + (data.sisaRakPembanding ?? 0)
     rows.push({
       key: 'total-section',
       kode: '',

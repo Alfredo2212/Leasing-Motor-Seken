@@ -18,6 +18,8 @@ import 'dayjs/locale/id'
 import {
   getLaporanNeracaLayer1,
   getLaporanNeracaLayer2,
+  SISA_RAK_KONSOLIDASI_LABEL,
+  sisaRakTerlihat,
   type LaporanNeracaLayer1,
   type LaporanNeracaRow,
   type NeracaSection,
@@ -113,6 +115,27 @@ function mapDataRows(rows: LaporanNeracaRow[]): TableRow[] {
     saldoPembanding: r.saldoPembanding,
     kind: 'data' as const,
   }))
+}
+
+function withSisaRak(
+  rows: TableRow[],
+  key: string,
+  saldo: number | null | undefined,
+  saldoPembanding: number | null | undefined,
+): TableRow[] {
+  if (!sisaRakTerlihat(saldo, saldoPembanding)) return rows
+  return [
+    ...rows,
+    {
+      key,
+      kode: '',
+      uraian: SISA_RAK_KONSOLIDASI_LABEL,
+      level: 0,
+      saldo: saldo ?? 0,
+      saldoPembanding: saldoPembanding ?? null,
+      kind: 'synthetic' as const,
+    },
+  ]
 }
 
 function accentText(value: string, accent: string | undefined) {
@@ -458,8 +481,22 @@ export function LaporanNeracaPage() {
     return current.isAfter(dayjs(data.tanggalSistem), 'day')
   }
 
-  const asetRows = data ? mapDataRows(data.asetRows) : []
-  const kewajibanRows = data ? mapDataRows(data.kewajibanRows) : []
+  const asetRows = data
+    ? withSisaRak(
+        mapDataRows(data.asetRows),
+        'sisa-rak-aset',
+        data.sisaRakAktiva,
+        data.sisaRakAktivaPembanding,
+      )
+    : []
+  const kewajibanRows = data
+    ? withSisaRak(
+        mapDataRows(data.kewajibanRows),
+        'sisa-rak-kewajiban',
+        data.sisaRakPassiva,
+        data.sisaRakPassivaPembanding,
+      )
+    : []
   const modalRows = data
     ? [
         ...mapDataRows(data.modalRows),

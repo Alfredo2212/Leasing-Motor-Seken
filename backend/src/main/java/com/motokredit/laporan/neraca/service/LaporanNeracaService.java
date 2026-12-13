@@ -4,6 +4,7 @@ import com.motokredit.access.service.LaporanScopeService;
 import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.accounting.service.RakNeracaDisplayHelper;
+import com.motokredit.accounting.service.RakNeracaDisplayHelper.RakDisplayResult;
 import com.motokredit.accounting.service.RakNeracaDisplayHelper.RakDisplayRow;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
@@ -97,8 +98,9 @@ public class LaporanNeracaService {
     BigDecimal laba = labaTahunBerjalan(periodeSnap);
     BigDecimal labaPembanding = pembandingSnap == null ? null : labaTahunBerjalan(pembandingSnap);
 
-    BigDecimal totalAset = periodeSnap.rollup(rootAset.getId());
-    BigDecimal totalKewajiban = periodeSnap.rollup(rootKewajiban.getId());
+    BigDecimal totalAset = periodeSnap.rollup(rootAset.getId()).add(periodeSnap.sisaRakAktiva());
+    BigDecimal totalKewajiban =
+        periodeSnap.rollup(rootKewajiban.getId()).add(periodeSnap.sisaRakPassiva());
     BigDecimal totalModalCoa = periodeSnap.rollup(rootModal.getId());
     BigDecimal totalModal = totalModalCoa.add(laba);
     BigDecimal totalKewajibanDanModal = totalKewajiban.add(totalModal);
@@ -106,9 +108,13 @@ public class LaporanNeracaService {
     boolean balanced = selisih.compareTo(BigDecimal.ZERO) == 0;
 
     BigDecimal totalAsetPembanding =
-        pembandingSnap == null ? null : pembandingSnap.rollup(rootAset.getId());
+        pembandingSnap == null
+            ? null
+            : pembandingSnap.rollup(rootAset.getId()).add(pembandingSnap.sisaRakAktiva());
     BigDecimal totalKewajibanPembanding =
-        pembandingSnap == null ? null : pembandingSnap.rollup(rootKewajiban.getId());
+        pembandingSnap == null
+            ? null
+            : pembandingSnap.rollup(rootKewajiban.getId()).add(pembandingSnap.sisaRakPassiva());
     BigDecimal totalModalPembanding =
         pembandingSnap == null
             ? null
@@ -134,7 +140,11 @@ public class LaporanNeracaService {
         totalKewajibanDanModal,
         totalKewajibanDanModalPembanding,
         balanced,
-        selisih);
+        selisih,
+        periodeSnap.sisaRakAktiva(),
+        pembandingSnap == null ? null : pembandingSnap.sisaRakAktiva(),
+        periodeSnap.sisaRakPassiva(),
+        pembandingSnap == null ? null : pembandingSnap.sisaRakPassiva());
   }
 
   @Transactional(readOnly = true)
@@ -187,7 +197,9 @@ public class LaporanNeracaService {
         totalSaldo,
         totalSaldoPembanding,
         laba,
-        labaPembanding);
+        labaPembanding,
+        sisaRakPeriode(section, periodeSnap),
+        pembandingSnap == null ? null : sisaRakPeriode(section, pembandingSnap));
   }
 
   private ResolvedDates resolveDates(LocalDate periodeParam, LocalDate pembandingParam) {
@@ -342,9 +354,19 @@ public class LaporanNeracaService {
       leafNet.put(c.getId(), NeracaService.natureNet(root, debet, kredit));
     }
 
-    applyRakDisplay(leafNet, byId, viewCabang);
+    RakDisplayResult rak = applyRakDisplay(leafNet, byId, viewCabang);
 
-    return new Snapshot(byId, byKode, childrenByParent, leafNet);
+    return new Snapshot(
+        byId, byKode, childrenByParent, leafNet, rak.sisaAktiva(), rak.sisaPassiva());
+  }
+
+  /** Sisa RAK konsolidasi untuk seksi ini. Modal tidak membawa sisa. */
+  private static BigDecimal sisaRakPeriode(String section, Snapshot snap) {
+    return switch (section) {
+      case SECTION_ASET -> snap.sisaRakAktiva();
+      case SECTION_KEWAJIBAN -> snap.sisaRakPassiva();
+      default -> null;
+    };
   }
 
   private Set<String> allowedCabangTags(String viewCabang, List<String> scopeCabangs) {
@@ -357,7 +379,7 @@ public class LaporanNeracaService {
     return allowed;
   }
 
-  private void applyRakDisplay(
+  private RakDisplayResult applyRakDisplay(
       Map<Long, BigDecimal> leafNet, Map<Long, ChartOfAccount> byId, String viewCabang) {
     List<RakDisplayRow> rows = new ArrayList<>();
     for (Map.Entry<Long, BigDecimal> e : leafNet.entrySet()) {
@@ -367,9 +389,9 @@ public class LaporanNeracaService {
       }
       rows.add(RakDisplayRow.fromCoa(c, e.getValue()));
     }
-    List<RakDisplayRow> adjusted = rakNeracaDisplayHelper.apply(viewCabang, rows);
+    RakDisplayResult adjusted = rakNeracaDisplayHelper.present(viewCabang, rows);
     Map<Long, BigDecimal> byCoa = new HashMap<>();
-    for (RakDisplayRow r : adjusted) {
+    for (RakDisplayRow r : adjusted.rows()) {
       byCoa.put(r.coaId(), r.saldoNet());
     }
     for (Map.Entry<Long, BigDecimal> e : leafNet.entrySet()) {
@@ -384,6 +406,7 @@ public class LaporanNeracaService {
         leafNet.put(e.getKey(), BigDecimal.ZERO);
       }
     }
+    return adjusted;
   }
 
   private String requireViewCabang(String viewCabang, List<String> scopeCabangs) {
@@ -412,7 +435,11 @@ public class LaporanNeracaService {
         BigDecimal.ZERO,
         null,
         true,
-        BigDecimal.ZERO);
+        BigDecimal.ZERO,
+        BigDecimal.ZERO,
+        null,
+        BigDecimal.ZERO,
+        null);
   }
 
   private LaporanNeracaLayer2Response emptyLayer2(ResolvedDates dates, String section) {
@@ -426,6 +453,8 @@ public class LaporanNeracaService {
         "",
         List.of(),
         BigDecimal.ZERO,
+        null,
+        null,
         null,
         null,
         null);
@@ -453,17 +482,31 @@ public class LaporanNeracaService {
     private final Map<String, ChartOfAccount> byKode;
     private final Map<Long, List<ChartOfAccount>> childrenByParent;
     private final Map<Long, BigDecimal> leafNet;
+    private final BigDecimal sisaRakAktiva;
+    private final BigDecimal sisaRakPassiva;
     private final Map<Long, BigDecimal> rollupCache = new HashMap<>();
 
     private Snapshot(
         Map<Long, ChartOfAccount> byId,
         Map<String, ChartOfAccount> byKode,
         Map<Long, List<ChartOfAccount>> childrenByParent,
-        Map<Long, BigDecimal> leafNet) {
+        Map<Long, BigDecimal> leafNet,
+        BigDecimal sisaRakAktiva,
+        BigDecimal sisaRakPassiva) {
       this.byId = byId;
       this.byKode = byKode;
       this.childrenByParent = childrenByParent;
       this.leafNet = leafNet;
+      this.sisaRakAktiva = nz(sisaRakAktiva);
+      this.sisaRakPassiva = nz(sisaRakPassiva);
+    }
+
+    private BigDecimal sisaRakAktiva() {
+      return sisaRakAktiva;
+    }
+
+    private BigDecimal sisaRakPassiva() {
+      return sisaRakPassiva;
     }
 
     private List<ChartOfAccount> childrenOf(Long parentId) {

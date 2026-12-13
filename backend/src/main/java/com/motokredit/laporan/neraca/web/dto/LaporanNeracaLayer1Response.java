@@ -10,6 +10,10 @@ import java.util.List;
  * <p>{@code balanced} / {@code selisihNeraca} memakai persamaan yang sama dengan {@code
  * NeracaService.check}: A = K + M + (P − B), dihitung atas posisi {@code periode}.
  *
+ * <p>Mode {@code 000}: total aset/kewajiban sudah memuat {@code sisaRakAktiva} / {@code
+ * sisaRakPassiva} (satu sisi 0 bila klop, sisi yang menang membawa selisih). Leaf RAK di pohon
+ * bernilai 0.
+ *
  * <p>Field {@code *Pembanding} diisi hanya jika query {@code pembanding} ada; selain itu {@code
  * null}.
  */
@@ -31,4 +35,8 @@ public record LaporanNeracaLayer1Response(
     BigDecimal totalKewajibanDanModal,
     BigDecimal totalKewajibanDanModalPembanding,
     boolean balanced,
-    BigDecimal selisihNeraca) {}
+    BigDecimal selisihNeraca,
+    BigDecimal sisaRakAktiva,
+    BigDecimal sisaRakAktivaPembanding,
+    BigDecimal sisaRakPassiva,
+    BigDecimal sisaRakPassivaPembanding) {}

@@ -51,6 +51,12 @@ export type LaporanNeracaLayer1 = {
   totalKewajibanDanModalPembanding: number | null
   balanced: boolean
   selisihNeraca: number
+  /** Sisa RAK konsolidasi di sisi aset. 0 bila klop atau bukan mode 000. */
+  sisaRakAktiva: number
+  sisaRakAktivaPembanding: number | null
+  /** Sisa RAK konsolidasi di sisi kewajiban. 0 bila klop atau bukan mode 000. */
+  sisaRakPassiva: number
+  sisaRakPassivaPembanding: number | null
 }
 
 export type NeracaSection = 'aset' | 'kewajiban' | 'modal'
@@ -80,6 +86,19 @@ export type LaporanNeracaLayer2 = {
   totalSaldoPembanding: number | null
   labaTahunBerjalan: number | null
   labaTahunBerjalanPembanding: number | null
+  /** Sisa RAK konsolidasi seksi ini. Null pada modal. 0 bila klop. */
+  sisaRak: number | null
+  sisaRakPembanding: number | null
+}
+
+export const SISA_RAK_KONSOLIDASI_LABEL = 'Sisa RAK konsolidasi'
+
+/** Baris sisa tampil bila periode atau pembanding tidak nol. */
+export function sisaRakTerlihat(
+  saldo: number | null | undefined,
+  pembanding: number | null | undefined,
+): boolean {
+  return (saldo != null && saldo !== 0) || (pembanding != null && pembanding !== 0)
 }
 
 export type NeracaQueryParams = {

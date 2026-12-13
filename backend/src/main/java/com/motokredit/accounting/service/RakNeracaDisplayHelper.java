@@ -16,7 +16,10 @@ import org.springframework.stereotype.Service;
  * <ul>
  *   <li>Slice satu cabang: saldo RAK milik cabang itu tetap tampil di akun RAK-nya. Pasangan
  *       aktiva/passiva di-no-minus supaya satu sisi terisi dan sisi lawan nol.
- *   <li>Konsolidasi / mode {@code 000}: eliminasi min(aktiva, passiva) per unit
+ *   <li>Konsolidasi / mode {@code 000}: semua leaf RAK (lintas unit) digabung jadi dua keranjang.
+ *       Leaf RAK ditampilkan 0. Sisa {@code |aktiva − passiva|} dibawa satu angka di sisi yang
+ *       menang ({@link RakDisplayResult#sisaAktiva()} atau {@link RakDisplayResult#sisaPassiva()}).
+ *       Klop → kedua sisa 0.
  * </ul>
  *
  * <p>Bukan rumus Gate B/C — hanya transformasi tampilan laporan.
@@ -33,8 +36,15 @@ public class RakNeracaDisplayHelper {
    * @param rows baris saldo leaf (coa + net nature); akan di-copy, input tidak dimutasi
    */
   public List<RakDisplayRow> apply(String viewKodeCabang, List<RakDisplayRow> rows) {
+    return present(viewKodeCabang, rows).rows();
+  }
+
+  /**
+   * Sama dengan {@link #apply}, plus sisa konsolidasi. Pada slice satu cabang kedua sisa selalu 0.
+   */
+  public RakDisplayResult present(String viewKodeCabang, List<RakDisplayRow> rows) {
     if (rows == null || rows.isEmpty()) {
-      return List.of();
+      return RakDisplayResult.empty();
     }
     String view =
         viewKodeCabang == null || viewKodeCabang.isBlank()
@@ -52,7 +62,7 @@ public class RakNeracaDisplayHelper {
     if (MODE_KONSOLIDASI.equals(view)) {
       return applyEliminasiKonsolidasi(byCoa);
     }
-    return applySliceCabang(byCoa);
+    return new RakDisplayResult(applySliceCabang(byCoa), BigDecimal.ZERO, BigDecimal.ZERO);
   }
 
   private List<RakDisplayRow> applySliceCabang(Map<Long, RakDisplayRow> byCoa) {
@@ -98,55 +108,40 @@ public class RakNeracaDisplayHelper {
     return out;
   }
 
-  private List<RakDisplayRow> applyEliminasiKonsolidasi(Map<Long, RakDisplayRow> byCoa) {
-    Map<String, PairIds> pairs = new HashMap<>();
+  /**
+   * Mode {@code 000}: keranjang semua RAK aktiva vs semua RAK passiva, bukan per {@code rakKodeCabang}.
+   * Setiap leaf RAK dikeluarkan (pemanggil menampilkan 0). Sisa positif hanya di sisi yang lebih besar.
+   */
+  private RakDisplayResult applyEliminasiKonsolidasi(Map<Long, RakDisplayRow> byCoa) {
+    BigDecimal posA = BigDecimal.ZERO;
+    BigDecimal posP = BigDecimal.ZERO;
     for (RakDisplayRow r : byCoa.values()) {
-      if (!r.rak() || r.rakKodeCabang() == null || r.rakKodeCabang().isBlank()) {
+      if (!r.rak()) {
         continue;
       }
-      String unit = r.rakKodeCabang().trim();
-      PairIds p = pairs.computeIfAbsent(unit, u -> new PairIds());
+      BigDecimal net = nz(r.saldoNet());
+      if (net.signum() < 0) {
+        net = BigDecimal.ZERO;
+      }
       char root = NeracaService.rootDigit(r.kode());
       if (root == '1') {
-        p.aktivaId = r.coaId();
+        posA = posA.add(net);
       } else if (root == '2') {
-        p.passivaId = r.coaId();
+        posP = posP.add(net);
       }
     }
-
-    Map<Long, BigDecimal> adjusted = new HashMap<>();
-    for (RakDisplayRow r : byCoa.values()) {
-      adjusted.put(r.coaId(), nz(r.saldoNet()));
-    }
-
-    for (PairIds pair : pairs.values()) {
-      if (pair.aktivaId == null || pair.passivaId == null) {
-        continue;
-      }
-      BigDecimal netA = adjusted.getOrDefault(pair.aktivaId, BigDecimal.ZERO);
-      BigDecimal netP = adjusted.getOrDefault(pair.passivaId, BigDecimal.ZERO);
-      if (netA.signum() < 0) {
-        netA = BigDecimal.ZERO;
-      }
-      if (netP.signum() < 0) {
-        netP = BigDecimal.ZERO;
-      }
-      BigDecimal elim = netA.min(netP);
-      if (elim.signum() > 0) {
-        adjusted.put(pair.aktivaId, netA.subtract(elim));
-        adjusted.put(pair.passivaId, netP.subtract(elim));
-      }
-    }
+    BigDecimal elim = posA.min(posP);
+    BigDecimal sisaA = posA.subtract(elim);
+    BigDecimal sisaP = posP.subtract(elim);
 
     List<RakDisplayRow> out = new ArrayList<>();
     for (RakDisplayRow r : byCoa.values()) {
-      BigDecimal net = adjusted.getOrDefault(r.coaId(), BigDecimal.ZERO);
-      if (r.rak() && net.compareTo(BigDecimal.ZERO) == 0) {
+      if (r.rak()) {
         continue;
       }
-      out.add(r.withSaldoNet(net));
+      out.add(r);
     }
-    return out;
+    return new RakDisplayResult(out, sisaA, sisaP);
   }
 
   /** Pure helper: no-minus dua sisi RAK (Cabang §4.1). */
@@ -183,6 +178,23 @@ public class RakNeracaDisplayHelper {
   }
 
   public record NoMinusResult(BigDecimal aktiva, BigDecimal passiva) {}
+
+  /**
+   * Hasil tampilan RAK. {@code sisaAktiva} dan {@code sisaPassiva} hanya terisi di mode {@code 000};
+   * salah satu selalu 0. Keduanya 0 bila keranjang klop.
+   */
+  public record RakDisplayResult(List<RakDisplayRow> rows, BigDecimal sisaAktiva, BigDecimal sisaPassiva) {
+
+    public RakDisplayResult {
+      rows = rows == null ? List.of() : List.copyOf(rows);
+      sisaAktiva = sisaAktiva == null ? BigDecimal.ZERO : sisaAktiva;
+      sisaPassiva = sisaPassiva == null ? BigDecimal.ZERO : sisaPassiva;
+    }
+
+    public static RakDisplayResult empty() {
+      return new RakDisplayResult(List.of(), BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+  }
 
   public record RakDisplayRow(
       Long coaId,
