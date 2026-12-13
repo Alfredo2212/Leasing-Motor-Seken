@@ -7,7 +7,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Space,
   Table,
@@ -21,6 +20,10 @@ import { useBusinessDay } from '../businessDay/BusinessDayContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import type { CoaNode } from '../api/coa'
 import { LongLabelSelect } from '../components/form/LongLabelSelect'
+import {
+  OtorisasiRequestModal,
+  type OtorisasiRequestSubmitValues,
+} from '../components/otorisasi/OtorisasiRequestModal'
 import {
   createLedgerLokal,
   fetchCoaSaldo,
@@ -61,11 +64,6 @@ type LineForm = {
 type FormValues = {
   debet: LineForm[]
   kredit: LineForm[]
-}
-
-type OtorForm = {
-  assigneeUserId?: number
-  password?: string
 }
 
 type PendingPayload = {
@@ -343,7 +341,6 @@ export function TransaksiLedgerLokalPage() {
   const [kasTellerMeta, setKasTellerMeta] = useState<CoaSaldo | null>(null)
   const [hasKasTeller, setHasKasTeller] = useState(true)
   const [form] = Form.useForm<FormValues>()
-  const [otorForm] = Form.useForm<OtorForm>()
   const [cabangList, setCabangList] = useState<MasterCabang[]>([])
   const limitLedger = user?.limits?.limitLedger ?? null
   const defaultKodeCabang = (user?.homeBranch?.trim() || '001') as string
@@ -591,7 +588,6 @@ export function TransaksiLedgerLokalPage() {
       const list = await listKandidat('OTOR_TRANSAKSI', payload.total, 'LEDGER')
       setKandidat(list)
       setPending(payload)
-      otorForm.resetFields()
       setOtorOpen(true)
       if (list.length === 0) {
         message.warning('Tidak ada tukang otor dengan limit mencukupi.')
@@ -637,12 +633,12 @@ export function TransaksiLedgerLokalPage() {
     }
   }
 
-  const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
+  const submitWithOtor = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
     if (!pending) return
     try {
-      const fields =
-        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
-      const v = await otorForm.validateFields([...fields])
       setSaving(true)
       const res = await createLedgerLokal({
         lines: pending.lines,
@@ -1305,13 +1301,16 @@ export function TransaksiLedgerLokalPage() {
         }}
       />
 
-      <Modal
+      <OtorisasiRequestModal
         title="Window otor — Ledger Lokal"
         open={otorOpen}
         onCancel={() => setOtorOpen(false)}
-        footer={null}
-        destroyOnClose
         width={640}
+        kandidat={kandidat}
+        loading={saving}
+        assigneePlaceholder="User ber-hak otorisasi transaksi + limit Ledger ≥ total"
+        onRemote={(v) => void submitWithOtor('REMOTE', v)}
+        onMeja={(v) => void submitWithOtor('MEJA', v)}
       >
         <Paragraph type="secondary" style={{ marginBottom: 8 }}>
           Total: {pending ? formatRp(pending.total) : '-'}
@@ -1362,51 +1361,7 @@ export function TransaksiLedgerLokalPage() {
             ]}
           />
         )}
-        <Form form={otorForm} layout="vertical">
-          <Form.Item
-            name="assigneeUserId"
-            label="Tukang otor"
-            rules={[{ required: true, message: 'Pilih assignee' }]}
-          >
-            <LongLabelSelect
-              options={kandidat.map((k) => ({
-                value: k.userId,
-                label: `${k.fullName} (${k.username})`,
-              }))}
-              placeholder={
-                kandidat.length === 0
-                  ? 'Tidak ada tukang otor dengan limit mencukupi'
-                  : 'User ber-hak otorisasi transaksi + limit Ledger ≥ total'
-              }
-              disabled={kandidat.length === 0}
-            />
-          </Form.Item>
-          <Button
-            type="default"
-            loading={saving}
-            disabled={kandidat.length === 0}
-            onClick={() => void submitWithOtor('REMOTE')}
-            block
-          >
-            Minta Otorisasi
-          </Button>
-          <Title level={5} style={{ marginTop: 16 }}>
-            Otorisasi langsung
-          </Title>
-          <Form.Item name="password" label="Password login assignee">
-            <Input.Password />
-          </Form.Item>
-          <Button
-            type="primary"
-            loading={saving}
-            disabled={kandidat.length === 0}
-            onClick={() => void submitWithOtor('MEJA')}
-            block
-          >
-            Setuju
-          </Button>
-        </Form>
-      </Modal>
+      </OtorisasiRequestModal>
     </div>
   )
 }
