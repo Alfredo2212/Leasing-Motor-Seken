@@ -40,6 +40,7 @@ import { RekeningKreditSearchInput } from '../../components/form/RekeningKreditS
 import {
   coaLabel,
   convertPersediaan,
+  lookupPersediaanConvertTitipan,
   createPersediaan,
   getPersediaan,
   listPersediaan,
@@ -50,6 +51,7 @@ import {
   updatePersediaan,
   type CoaOption,
   type CreatePersediaanPayload,
+  type PersediaanConvertTitipan,
   type PersediaanDetail,
   type PersediaanJenis,
   type PersediaanListItem,
@@ -139,7 +141,8 @@ export function TransaksiPersediaanPage() {
   const [convertLoanId, setConvertLoanId] = useState<number | null>(null)
   const [convertNorek, setConvertNorek] = useState('')
   const [convertTaksasi, setConvertTaksasi] = useState<number | null>(null)
-  const [convertCoaDebetKeluarId, setConvertCoaDebetKeluarId] = useState<number | null>(null)
+  const [convertTitipan, setConvertTitipan] = useState<PersediaanConvertTitipan | null>(null)
+  const [convertTitipanLoading, setConvertTitipanLoading] = useState(false)
   const [form] = Form.useForm<FormValues>()
   const hargaWatch = Form.useWatch('harga', form)
   const [userHome, setUserHome] = useState<string | null>(null)
@@ -349,21 +352,31 @@ export function TransaksiPersediaanPage() {
       setConvertLoanId(null)
       setConvertNorek('')
       setConvertTaksasi(null)
-      setConvertCoaDebetKeluarId(null)
+      setConvertTitipan(null)
       setConvertOpen(true)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat kandidat otor')
     }
   }
 
-  const onKreditPickedConvert = (item: KreditListItem) => {
+  const onKreditPickedConvert = async (item: KreditListItem) => {
     setConvertLoanId(item.id)
     setConvertNorek(item.nomorRekeningKredit?.trim() ?? '')
+    setConvertTitipan(null)
+    setConvertTitipanLoading(true)
+    try {
+      setConvertTitipan(await lookupPersediaanConvertTitipan(item.id))
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal memuat rekening titipan')
+    } finally {
+      setConvertTitipanLoading(false)
+    }
   }
 
   const clearKreditConvert = () => {
     setConvertLoanId(null)
     setConvertNorek('')
+    setConvertTitipan(null)
   }
 
   const onConfirmConvert = async (
@@ -379,12 +392,18 @@ export function TransaksiPersediaanPage() {
       message.error('Nilai taksasi wajib diisi.')
       return
     }
-    if (convertCoaDebetKeluarId == null) {
-      message.error('COA Debet keluar wajib dipilih.')
+    if (convertTitipanLoading) {
+      message.warning('Rekening titipan masih dimuat.')
       return
     }
-    if (convertCoaDebetKeluarId === editing.coaDebetId) {
-      message.error('COA Debet keluar tidak boleh sama dengan leaf Persediaan.')
+    if (convertTitipan == null || convertTitipan.loanContractId !== convertLoanId) {
+      message.error('Rekening titipan kontrak ini belum siap.')
+      return
+    }
+    if (Number(convertTitipan.saldoTitipan) < Number(editing.harga)) {
+      message.error(
+        `Saldo titipan tidak mencukupi. Saldo: ${formatRp(convertTitipan.saldoTitipan)}, nominal: ${formatRp(editing.harga)}.`,
+      )
       return
     }
     if (!v.assigneeUserId) {
@@ -400,7 +419,6 @@ export function TransaksiPersediaanPage() {
       const res = await convertPersediaan(editing.id, {
         loanContractId: convertLoanId,
         nilaiTaksasi: convertTaksasi,
-        coaDebetKeluarId: convertCoaDebetKeluarId,
         pengkinianAssigneeUserId: v.assigneeUserId,
         pengkinianJalur: jalur,
         pengkinianPassword: jalur === 'MEJA' ? v.password : undefined,
@@ -1089,44 +1107,66 @@ export function TransaksiPersediaanPage() {
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="One-way: setelah Setuju, stok keluar (DIPINDAHKAN_AGUNAN) dan Agunan COMPLETE terikat kontrak."
+          message="Setelah Setuju, stok keluar (DIPINDAHKAN_AGUNAN) dan Agunan terikat kontrak. Jurnal: Debet rekening titipan kontrak ini, Kredit leaf persediaan, sebesar harga buku. Nilai taksasi hanya masuk data Agunan."
         />
         <Form layout="vertical">
           <Form.Item
             label="Kontrak kredit (ACTIVE)"
             required
-            extra="Cari no. rekening / nama / CIF."
+            extra="Cari no. rekening / nama / CIF. Debet mengikuti rekening titipan kontrak ini."
           >
             <RekeningKreditSearchInput
               value={convertNorek}
               onChange={setConvertNorek}
               onPicked={onKreditPickedConvert}
               onCleared={clearKreditConvert}
+              loading={convertTitipanLoading}
               activeOnly
               placeholder="Cari no. rekening / nama / CIF"
             />
           </Form.Item>
-          <Form.Item label="Nilai taksasi" required>
+          {convertTitipan ? (
+            <Alert
+              type={
+                editing && Number(convertTitipan.saldoTitipan) < Number(editing.harga)
+                  ? 'warning'
+                  : 'success'
+              }
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                editing && Number(convertTitipan.saldoTitipan) < Number(editing.harga)
+                  ? `Saldo titipan tidak mencukupi. Saldo: ${formatRp(convertTitipan.saldoTitipan)}, nominal: ${formatRp(editing.harga)}.`
+                  : 'Debet terkunci ke rekening titipan kontrak ini.'
+              }
+              description={
+                <div>
+                  <div>
+                    Rekening: {convertTitipan.nomorRekeningKredit}
+                    {convertTitipan.debtorNama ? ` a/n ${convertTitipan.debtorNama}` : ''}
+                  </div>
+                  <div>
+                    COA:{' '}
+                    {convertTitipan.coaTitipanLabel?.trim() || 'Titipan Nasabah'}
+                  </div>
+                  <div>Saldo titipan: {formatRp(convertTitipan.saldoTitipan)}</div>
+                  <div>Nominal jurnal (harga buku): {formatRp(editing?.harga ?? 0)}</div>
+                  <div>Kredit: {editing?.coaDebetLabel?.trim() || 'Leaf persediaan'}</div>
+                </div>
+              }
+            />
+          ) : null}
+          <Form.Item
+            label="Nilai taksasi"
+            required
+            extra="Nilai agunan di kredit. Tidak mengubah nominal jurnal."
+          >
             <InputNumber
               style={{ width: '100%' }}
               min={1}
               precision={0}
               value={convertTaksasi ?? undefined}
               onChange={(v) => setConvertTaksasi(typeof v === 'number' ? v : null)}
-            />
-          </Form.Item>
-          <Form.Item
-            label="COA Debet keluar"
-            required
-            extra="Leaf bebas (bukan leaf Persediaan create)."
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="Pilih leaf Debet keluar"
-              value={convertCoaDebetKeluarId ?? undefined}
-              onChange={(v) => setConvertCoaDebetKeluarId(v)}
-              options={kreditSelect.filter((o) => o.value !== editing?.coaDebetId)}
             />
           </Form.Item>
         </Form>

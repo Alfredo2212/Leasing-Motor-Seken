@@ -89,11 +89,11 @@ class PersediaanJurnalPreviewPlanTest {
   }
 
   @Test
-  void convertDebetKeluarKreditPersediaan() {
+  void convertDebetTitipanKreditPersediaan() {
     Map<String, Object> snap = new HashMap<>();
     snap.put("subjek", "PERSEDIAAN_CONVERT");
     snap.put("persediaanId", 9L);
-    snap.put("coaDebetKeluarId", 44);
+    snap.put("coaTitipanId", 44);
     snap.put("coaKreditPersediaanId", 11);
     snap.put("harga", "2500000");
 
@@ -104,6 +104,20 @@ class PersediaanJurnalPreviewPlanTest {
     assertEquals(PersediaanJurnalPreviewPlan.KET_CONVERT, pair.keteranganSistem());
     assertEquals("Convert Persediaan #9 → Agunan", pair.keteranganUser());
     assertEquals(JournalEventTypes.PERSEDIAAN_CONVERT, pair.eventType());
+  }
+
+  @Test
+  void convertLamaTetapMembacaCoaDebetKeluar() {
+    Map<String, Object> snap = new HashMap<>();
+    snap.put("subjek", "PERSEDIAAN_CONVERT");
+    snap.put("persediaanId", 9L);
+    snap.put("coaDebetKeluarId", 44);
+    snap.put("coaKreditPersediaanId", 11);
+    snap.put("harga", "2500000");
+
+    PersediaanJurnalPreviewPlan.Pair pair = PersediaanJurnalPreviewPlan.fromSnapshot(snap, null).pair();
+    assertEquals(44L, pair.debetId());
+    assertEquals(11L, pair.kreditId());
   }
 
   @Test

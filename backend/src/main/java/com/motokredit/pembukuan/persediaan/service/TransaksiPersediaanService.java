@@ -8,12 +8,20 @@ import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.debitur.domain.Debitur;
+import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.loan.domain.ContractBalance;
+import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.repo.ContractBalanceRepository;
+import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.pembukuan.domain.MasterPembukuanJenis;
 import com.motokredit.master.pembukuan.service.MasterPembukuanService;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
+import com.motokredit.master.transaksi.web.dto.MasterTransaksiTitipanResponse;
 import com.motokredit.eod.service.SystemDateService;
 import com.motokredit.pembukuan.amor.service.AmorFlatTransaksiSupport;
 import com.motokredit.pembukuan.persediaan.domain.PersediaanJenis;
@@ -26,6 +34,7 @@ import com.motokredit.otorisasi.service.OtorisasiPersediaanService;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.CreatePersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PostPersediaanMutasiRequest;
+import com.motokredit.pembukuan.persediaan.web.dto.PersediaanConvertTitipanResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanFotoItem;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
@@ -63,6 +72,9 @@ public class TransaksiPersediaanService {
   private final CabangTrxJurnalService cabangTrxJurnalService;
   private final HakLimitService hakLimitService;
   private final PersediaanMutasiPoster persediaanMutasiPoster;
+  private final LoanContractRepository loanContractRepository;
+  private final ContractBalanceRepository balanceRepository;
+  private final DebiturRepository debiturRepository;
 
   public TransaksiPersediaanService(
       TransaksiPersediaanRepository persediaanRepository,
@@ -77,7 +89,10 @@ public class TransaksiPersediaanService {
       OtorisasiPersediaanService otorisasiPersediaanService,
       CabangTrxJurnalService cabangTrxJurnalService,
       HakLimitService hakLimitService,
-      PersediaanMutasiPoster persediaanMutasiPoster) {
+      PersediaanMutasiPoster persediaanMutasiPoster,
+      LoanContractRepository loanContractRepository,
+      ContractBalanceRepository balanceRepository,
+      DebiturRepository debiturRepository) {
     this.persediaanRepository = persediaanRepository;
     this.fotoRepository = fotoRepository;
     this.amorSupport = amorSupport;
@@ -91,6 +106,43 @@ public class TransaksiPersediaanService {
     this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.hakLimitService = hakLimitService;
     this.persediaanMutasiPoster = persediaanMutasiPoster;
+    this.loanContractRepository = loanContractRepository;
+    this.balanceRepository = balanceRepository;
+    this.debiturRepository = debiturRepository;
+  }
+
+  @Transactional(readOnly = true)
+  public PersediaanConvertTitipanResponse lookupConvertTitipan(Long loanContractId) {
+    if (loanContractId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kontrak kredit wajib dipilih.");
+    }
+    LoanContract loan =
+        loanContractRepository
+            .findById(loanContractId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kontrak tidak ditemukan."));
+    if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kontrak harus berstatus ACTIVE.");
+    }
+    ContractBalance balance =
+        balanceRepository
+            .findById(loan.getId())
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.CONFLICT, "Saldo titipan belum tersedia untuk kredit ini."));
+    Long titipanCoaId = masterTransaksiService.requireTitipanNasabahCoaId();
+    MasterTransaksiTitipanResponse titipan = masterTransaksiService.getTitipanNasabah();
+    Debitur debitur =
+        loan.getDebtorId() == null
+            ? null
+            : debiturRepository.findById(loan.getDebtorId()).orElse(null);
+    return new PersediaanConvertTitipanResponse(
+        loan.getId(),
+        loan.getNomorRekeningKredit(),
+        debitur == null ? null : debitur.getNamaLengkap(),
+        balance.getSaldoTitipan(),
+        titipanCoaId,
+        titipan.titipanNasabahCoaLabel());
   }
 
   @Transactional(readOnly = true)

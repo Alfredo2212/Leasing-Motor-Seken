@@ -6,8 +6,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.access.LimitJenisCodes;
 import com.motokredit.accounting.domain.JournalLine;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalAttributionHelper;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
+import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -70,6 +72,7 @@ public class OtorisasiJurnalPreviewService {
   private final UserAccountRepository userAccountRepository;
   private final ObjectMapper objectMapper;
   private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
   private final TransaksiPersediaanRepository persediaanRepository;
 
   public OtorisasiJurnalPreviewService(
@@ -89,6 +92,7 @@ public class OtorisasiJurnalPreviewService {
       UserAccountRepository userAccountRepository,
       ObjectMapper objectMapper,
       JurnalPreviewHelper jurnalPreviewHelper,
+      CabangTrxJurnalService cabangTrxJurnalService,
       TransaksiPersediaanRepository persediaanRepository) {
     this.droppingAktivasiService = droppingAktivasiService;
     this.setoranService = setoranService;
@@ -106,6 +110,7 @@ public class OtorisasiJurnalPreviewService {
     this.userAccountRepository = userAccountRepository;
     this.objectMapper = objectMapper;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.persediaanRepository = persediaanRepository;
   }
 
@@ -163,6 +168,26 @@ public class OtorisasiJurnalPreviewService {
                 : message);
       }
       PersediaanJurnalPreviewPlan.Pair pair = outcome.pair();
+      if ("PERSEDIAAN_CONVERT".equals(String.valueOf(map.get("subjek")))
+          && PersediaanJurnalPreviewPlan.toLong(map.get("coaTitipanId")) != null) {
+        String home = textCabang(map.get("kodeCabangPersediaan"));
+        String norek = textCabang(map.get("kodeCabangNorek"));
+        if (home != null && norek != null) {
+          List<JurnalService.MultiLineSpec> lines =
+              cabangTrxJurnalService.buildPenarikanLines(
+                  home,
+                  norek,
+                  pair.kreditId(),
+                  pair.debetId(),
+                  pair.nominal(),
+                  pair.keteranganSistem(),
+                  pair.keteranganUser());
+          return toPreviewBlock(
+              req,
+              jurnalPreviewHelper.fromMulti(
+                  lines, pair.eventType(), PersediaanJurnalPreviewPlan.GROUP_KEY));
+        }
+      }
       return toPreviewBlock(
           req,
           jurnalPreviewHelper.fromPair(
@@ -184,6 +209,14 @@ public class OtorisasiJurnalPreviewService {
       return OtorisasiJurnalBlockResponse.previewUnavailable(
           "Preview jurnal gagal dibangun karena data tidak lengkap.");
     }
+  }
+
+  private static String textCabang(Object raw) {
+    if (raw == null) {
+      return null;
+    }
+    String text = String.valueOf(raw).trim();
+    return text.isEmpty() ? null : text;
   }
 
   private String mutasiKeterangan(Map<String, Object> map) {

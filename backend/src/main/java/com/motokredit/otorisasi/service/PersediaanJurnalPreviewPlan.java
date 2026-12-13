@@ -84,7 +84,10 @@ final class PersediaanJurnalPreviewPlan {
   }
 
   private static Outcome convert(Map<String, Object> map) {
-    Long debetId = toLong(map.get("coaDebetKeluarId"));
+    Long debetId = toLong(map.get("coaTitipanId"));
+    if (debetId == null) {
+      debetId = toLong(map.get("coaDebetKeluarId"));
+    }
     Long kreditId = toLong(map.get("coaKreditPersediaanId"));
     BigDecimal nominal = requireNominal(map.get("harga"), "Snapshot convert tidak memuat harga stok.");
     Long id = toLong(map.get("persediaanId"));

@@ -193,10 +193,28 @@ export async function updatePersediaan(
 export type ConvertPersediaanPayload = {
   loanContractId: number
   nilaiTaksasi: number
-  coaDebetKeluarId: number
   pengkinianAssigneeUserId: number
   pengkinianJalur: 'REMOTE' | 'MEJA'
   pengkinianPassword?: string
+}
+
+export type PersediaanConvertTitipan = {
+  loanContractId: number
+  nomorRekeningKredit: string
+  debtorNama: string | null
+  saldoTitipan: number
+  coaTitipanId: number
+  coaTitipanLabel: string | null
+}
+
+export async function lookupPersediaanConvertTitipan(
+  loanContractId: number,
+): Promise<PersediaanConvertTitipan> {
+  const qs = new URLSearchParams({ loanContractId: String(loanContractId) })
+  const response = await fetch(`/api/pembukuan/persediaan/convert-titipan?${qs}`, {
+    credentials: 'include',
+  })
+  return readJsonOrThrow(response, 'Gagal memuat rekening titipan')
 }
 
 export type PostPersediaanMutasiPayload = {

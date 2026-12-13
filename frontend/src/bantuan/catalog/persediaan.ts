@@ -23,7 +23,7 @@ export const PERSEDIAAN_GUIDE: HelpGuide = {
           items: [
             'Create: langsung (tanpa otor); pilih leaf Debet/Kredit; jurnal Pair.',
             'Lainnya: double-click posting tambah/jual. Nama dan keterangan terkunci. Dalam Limit Persediaan langsung posting; di atas limit OTOR_PERSEDIAAN.',
-            'Kendaraan: pengkinian dan Jadikan Agunan tetap OTOR_PERSEDIAAN.',
+            'Kendaraan: pengkinian dan Jadikan Agunan tetap OTOR_PERSEDIAAN. Jadikan Agunan mendebet rekening titipan kontrak yang dipilih sebesar harga buku, dan mengkredit leaf persediaan. Nilai taksasi masuk ke Agunan. Saldo titipan harus cukup.',
             'Tag jurnal mengikuti aturan Cabang (home pengaju / konteks trx).',
           ],
         },

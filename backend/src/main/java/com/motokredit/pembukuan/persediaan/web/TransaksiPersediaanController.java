@@ -11,6 +11,7 @@ import com.motokredit.pembukuan.persediaan.service.TransaksiPersediaanService;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.CreatePersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PostPersediaanMutasiRequest;
+import com.motokredit.pembukuan.persediaan.web.dto.PersediaanConvertTitipanResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.TransaksiPersediaanResponse;
@@ -71,6 +72,13 @@ public class TransaksiPersediaanController {
       @RequestParam(required = false) String status) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_PERSEDIAAN);
     return ResponseEntity.ok(persediaanService.list(jenis, status));
+  }
+
+  @GetMapping("/convert-titipan")
+  public ResponseEntity<PersediaanConvertTitipanResponse> convertTitipan(
+      @AuthenticationPrincipal AppUserDetails principal, @RequestParam Long loanContractId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_PERSEDIAAN);
+    return ResponseEntity.ok(persediaanService.lookupConvertTitipan(loanContractId));
   }
 
   @GetMapping("/{id}")

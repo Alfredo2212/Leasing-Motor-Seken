@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.motokredit.access.HakOtorisasiCodes;
+import com.motokredit.accounting.domain.JournalEntry;
 import com.motokredit.accounting.domain.JournalEventTypes;
+import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.agunan.domain.Agunan;
 import com.motokredit.agunan.domain.AgunanFoto;
@@ -18,11 +20,13 @@ import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.loan.domain.ContractBalance;
 import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
+import com.motokredit.loan.repo.ContractBalanceRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
-import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
+import com.motokredit.master.transaksi.web.dto.MasterTransaksiTitipanResponse;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
@@ -86,6 +90,8 @@ public class OtorisasiPersediaanService {
   private final OtorisasiEmailService otorisasiEmailService;
   private final AmorFlatTransaksiSupport amorSupport;
   private final LoanContractRepository loanContractRepository;
+  private final ContractBalanceRepository balanceRepository;
+  private final CabangTrxJurnalService cabangTrxJurnalService;
   private final AgunanRepository agunanRepository;
   private final AgunanFotoRepository agunanFotoRepository;
   private final AgunanFileStorageService agunanFileStorage;
@@ -107,6 +113,8 @@ public class OtorisasiPersediaanService {
       OtorisasiEmailService otorisasiEmailService,
       AmorFlatTransaksiSupport amorSupport,
       LoanContractRepository loanContractRepository,
+      ContractBalanceRepository balanceRepository,
+      CabangTrxJurnalService cabangTrxJurnalService,
       AgunanRepository agunanRepository,
       AgunanFotoRepository agunanFotoRepository,
       AgunanFileStorageService agunanFileStorage,
@@ -126,6 +134,8 @@ public class OtorisasiPersediaanService {
     this.otorisasiEmailService = otorisasiEmailService;
     this.amorSupport = amorSupport;
     this.loanContractRepository = loanContractRepository;
+    this.balanceRepository = balanceRepository;
+    this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.agunanRepository = agunanRepository;
     this.agunanFotoRepository = agunanFotoRepository;
     this.agunanFileStorage = agunanFileStorage;
@@ -373,12 +383,29 @@ public class OtorisasiPersediaanService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Kontrak harus berstatus ACTIVE.");
     }
     BigDecimal taksasi = AmorFlatTransaksiSupport.requireIntegerRupiah(request.nilaiTaksasi());
-    ChartOfAccount debetKeluar =
-        amorSupport.requireFreeLeaf(request.coaDebetKeluarId(), "COA Debet keluar");
-    if (Objects.equals(debetKeluar.getId(), live.getCoaDebetId())) {
+    Long titipanCoaId = masterTransaksiService.requireTitipanNasabahCoaId();
+    if (Objects.equals(titipanCoaId, live.getCoaDebetId())) {
       throw new ApiException(
-          HttpStatus.BAD_REQUEST, "COA Debet keluar tidak boleh sama dengan leaf Persediaan.");
+          HttpStatus.BAD_REQUEST, "COA Titipan Nasabah tidak boleh sama dengan leaf Persediaan.");
     }
+    BigDecimal harga = live.getHarga();
+    requireSaldoTitipanCukup(loan.getId(), harga);
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        pengaju.getId(), titipanCoaId, harga, BigDecimal.ZERO);
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        pengaju.getId(), live.getCoaDebetId(), BigDecimal.ZERO, harga);
+    String kodeCabangPersediaan = requireKodeCabangPersediaan(live);
+    String kodeCabangNorek = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+    String ketUser = keteranganConvert(live);
+    cabangTrxJurnalService.buildPenarikanLines(
+        kodeCabangPersediaan,
+        kodeCabangNorek,
+        live.getCoaDebetId(),
+        titipanCoaId,
+        harga,
+        KET_CONVERT,
+        ketUser);
+    MasterTransaksiTitipanResponse titipan = masterTransaksiService.getTitipanNasabah();
 
     String jalur = normalizeJalur(request.pengkinianJalur());
     UserAccount assignee = requireAssignee(request.pengkinianAssigneeUserId(), pengaju);
@@ -397,9 +424,13 @@ public class OtorisasiPersediaanService {
     root.put("persediaanId", live.getId());
     root.put("loanContractId", loan.getId());
     root.put("nilaiTaksasi", taksasi);
-    root.put("coaDebetKeluarId", debetKeluar.getId());
+    root.put("coaTitipanId", titipanCoaId);
+    root.put("coaTitipanLabel", titipan.titipanNasabahCoaLabel());
+    root.put("nomorRekeningKredit", loan.getNomorRekeningKredit());
+    root.put("kodeCabangPersediaan", kodeCabangPersediaan);
+    root.put("kodeCabangNorek", kodeCabangNorek);
     root.put("coaKreditPersediaanId", live.getCoaDebetId());
-    root.put("harga", live.getHarga());
+    root.put("harga", harga);
     root.put("label", labelOf(live));
     String snapshot;
     try {
@@ -590,30 +621,34 @@ public class OtorisasiPersediaanService {
           HttpStatus.CONFLICT, "Kontrak harus berstatus ACTIVE saat convert diterapkan.");
     }
     BigDecimal taksasi = new BigDecimal(text(root, "nilaiTaksasi"));
-    Long coaDebetKeluarId = root.path("coaDebetKeluarId").asLong();
-    Long coaKreditPersediaanId = root.path("coaKreditPersediaanId").asLong();
     BigDecimal harga = live.getHarga();
-
-    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
-        req.getUserPengajuId(), coaDebetKeluarId, harga, BigDecimal.ZERO);
-    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
-        req.getUserPengajuId(), coaKreditPersediaanId, BigDecimal.ZERO, harga);
-
-    jurnalService.postPair(
-        systemDateService.current(),
-        JournalEventTypes.PERSEDIAAN_CONVERT,
-        KET_CONVERT,
-        "Convert Persediaan #" + live.getId() + " → Agunan",
-        coaDebetKeluarId,
-        coaKreditPersediaanId,
-        harga,
-        JournalEventTypes.SRC_PERSEDIAAN_CONVERT,
-        live.getId(),
-        loanId,
-        null,
-        req.getUserPengajuId(),
-        req.getAssigneeUserId(),
-        false);
+    Long coaKreditPersediaanId = live.getCoaDebetId();
+    Long coaTitipanId =
+        root.path("coaTitipanId").isNumber() ? root.get("coaTitipanId").longValue() : null;
+    if (coaTitipanId != null) {
+      postConvertTitipan(req, live, loan, coaTitipanId, coaKreditPersediaanId, harga);
+    } else {
+      Long coaDebetKeluarId = root.path("coaDebetKeluarId").asLong();
+      masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+          req.getUserPengajuId(), coaDebetKeluarId, harga, BigDecimal.ZERO);
+      masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+          req.getUserPengajuId(), coaKreditPersediaanId, BigDecimal.ZERO, harga);
+      jurnalService.postPair(
+          systemDateService.current(),
+          JournalEventTypes.PERSEDIAAN_CONVERT,
+          KET_CONVERT,
+          keteranganConvert(live),
+          coaDebetKeluarId,
+          coaKreditPersediaanId,
+          harga,
+          JournalEventTypes.SRC_PERSEDIAAN_CONVERT,
+          live.getId(),
+          loanId,
+          null,
+          req.getUserPengajuId(),
+          req.getAssigneeUserId(),
+          false);
+    }
 
     Agunan a = new Agunan();
     a.setLoanContractId(loanId);
@@ -654,6 +689,96 @@ public class OtorisasiPersediaanService {
     live.setStatus(PersediaanStatus.DIPINDAHKAN_AGUNAN);
     live.touchUpdatedAt();
     persediaanRepository.save(live);
+  }
+
+  /**
+   * Debet leaf Titipan Nasabah (rekening kontrak) / Kredit leaf persediaan = harga buku.
+   * Cabang sama: 2 baris. Lintas: pola penarikan + RAK, sisi kas diganti leaf persediaan.
+   */
+  private void postConvertTitipan(
+      OtorisasiRequest req,
+      TransaksiPersediaan live,
+      LoanContract loan,
+      Long snapshotTitipanId,
+      Long coaPersediaanId,
+      BigDecimal harga) {
+    Long titipanCoaId = masterTransaksiService.requireTitipanNasabahCoaId();
+    if (!titipanCoaId.equals(snapshotTitipanId)) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "COA Titipan Nasabah berubah sejak pengajuan. Ajukan convert ulang.");
+    }
+    if (Objects.equals(titipanCoaId, coaPersediaanId)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "COA Titipan Nasabah tidak boleh sama dengan leaf Persediaan.");
+    }
+    requireSaldoTitipanCukup(loan.getId(), harga);
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        req.getUserPengajuId(), titipanCoaId, harga, BigDecimal.ZERO);
+    masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
+        req.getUserPengajuId(), coaPersediaanId, BigDecimal.ZERO, harga);
+
+    String kodeCabangPersediaan = requireKodeCabangPersediaan(live);
+    String kodeCabangNorek = cabangTrxJurnalService.resolveKodeCabangNorek(loan);
+    String ketUser = keteranganConvert(live);
+    JournalEntry entry =
+        cabangTrxJurnalService.postPenarikan(
+            systemDateService.current(),
+            JournalEventTypes.PERSEDIAAN_CONVERT,
+            KET_CONVERT,
+            ketUser,
+            kodeCabangPersediaan,
+            kodeCabangNorek,
+            coaPersediaanId,
+            titipanCoaId,
+            harga,
+            JournalEventTypes.SRC_PERSEDIAAN_CONVERT,
+            live.getId(),
+            loan.getId(),
+            req.getUserPengajuId(),
+            req.getAssigneeUserId());
+    if (entry == null) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal posting jurnal Persediaan.");
+    }
+
+    ContractBalance balance = requireBalance(loan.getId());
+    balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(harga));
+    balance.touchUpdatedAt();
+    balanceRepository.save(balance);
+  }
+
+  private void requireSaldoTitipanCukup(Long loanContractId, BigDecimal harga) {
+    ContractBalance balance = requireBalance(loanContractId);
+    if (harga == null || balance.getSaldoTitipan().compareTo(harga) < 0) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Saldo titipan tidak mencukupi. Saldo: "
+              + balance.getSaldoTitipan().toPlainString()
+              + ", nominal: "
+              + (harga == null ? "0" : harga.toPlainString())
+              + ".");
+    }
+  }
+
+  private ContractBalance requireBalance(Long loanContractId) {
+    return balanceRepository
+        .findById(loanContractId)
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    HttpStatus.CONFLICT, "Saldo titipan belum tersedia untuk kredit ini."));
+  }
+
+  private static String requireKodeCabangPersediaan(TransaksiPersediaan live) {
+    String kode = live.getKodeCabang() == null ? "" : live.getKodeCabang().trim();
+    if (kode.isBlank()) {
+      throw new ApiException(HttpStatus.CONFLICT, "Cabang Persediaan kosong.");
+    }
+    return kode;
+  }
+
+  private static String keteranganConvert(TransaksiPersediaan live) {
+    return "Convert Persediaan #" + live.getId() + " → Agunan";
   }
 
   private void applyPengkinian(OtorisasiRequest req, JsonNode root) {
