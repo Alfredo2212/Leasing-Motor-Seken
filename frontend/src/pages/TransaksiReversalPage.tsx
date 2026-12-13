@@ -6,28 +6,25 @@ import {
   Descriptions,
   Form,
   Input,
-  Modal,
   Space,
   Table,
   Typography,
 } from 'antd'
 import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
-import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import {
   createReversal,
   lookupReversal,
   type TransaksiReversalLookup,
 } from '../api/transaksi'
+import {
+  OtorisasiRequestModal,
+  type OtorisasiRequestSubmitValues,
+} from '../components/otorisasi/OtorisasiRequestModal'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph } = Typography
-
-type OtorForm = {
-  assigneeUserId?: number
-  password?: string
-}
 
 function needsOtor(limitReversal: number | null | undefined, nominal: number): boolean {
   if (limitReversal == null) return true
@@ -50,7 +47,6 @@ export function TransaksiReversalPage() {
   const [saving, setSaving] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
-  const [otorForm] = Form.useForm<OtorForm>()
 
   const limitReversal = user?.limits?.limitReversal ?? null
   const multiLines = detail?.lines && detail.lines.length > 0 ? detail.lines : null
@@ -81,7 +77,6 @@ export function TransaksiReversalPage() {
     try {
       const list = await listKandidat('OTOR_REVERSAL', row.nominal)
       setKandidat(list)
-      otorForm.resetFields()
       setAlasan(alasanText)
       setOtorOpen(true)
       if (list.length === 0) {
@@ -127,12 +122,12 @@ export function TransaksiReversalPage() {
     }
   }
 
-  const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
+  const submitWithOtor = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
     if (!detail) return
     try {
-      const fields =
-        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
-      const v = await otorForm.validateFields([...fields])
       setSaving(true)
       const res = await createReversal({
         kode: detail.kodeTransaksi,
@@ -290,63 +285,22 @@ export function TransaksiReversalPage() {
         </>
       ) : null}
 
-      <Modal
+      <OtorisasiRequestModal
         title="Window otor — Reversal overlimit"
         open={otorOpen}
         onCancel={() => setOtorOpen(false)}
-        footer={null}
-        destroyOnClose
+        kandidat={kandidat}
+        loading={saving}
+        assigneePlaceholder="User ber-HAK OTOR_REVERSAL + limit ≥ nominal"
+        onRemote={(v) => void submitWithOtor('REMOTE', v)}
+        onMeja={(v) => void submitWithOtor('MEJA', v)}
       >
         <Paragraph type="secondary">
           Nominal: {detail ? formatRp(detail.nominal) : '-'} · Kode:{' '}
           {detail?.kodeTransaksi ?? '-'}
           {multiLines ? ` · ${multiLines.length} baris jurnal` : ''}
         </Paragraph>
-        <Form form={otorForm} layout="vertical">
-          <Form.Item
-            name="assigneeUserId"
-            label="Tukang otor"
-            rules={[{ required: true, message: 'Pilih assignee' }]}
-          >
-            <LongLabelSelect
-              options={kandidat.map((k) => ({
-                value: k.userId,
-                label: `${k.fullName} (${k.username})`,
-              }))}
-              placeholder={
-                kandidat.length === 0
-                  ? 'Tidak ada tukang otor dengan limit mencukupi'
-                  : 'User ber-HAK OTOR_REVERSAL + limit ≥ nominal'
-              }
-              disabled={kandidat.length === 0}
-            />
-          </Form.Item>
-          <Button
-            type="default"
-            loading={saving}
-            disabled={kandidat.length === 0}
-            onClick={() => void submitWithOtor('REMOTE')}
-            block
-          >
-            Minta Otorisasi
-          </Button>
-          <Title level={5} style={{ marginTop: 16 }}>
-            Otorisasi langsung
-          </Title>
-          <Form.Item name="password" label="Password login assignee">
-            <Input.Password />
-          </Form.Item>
-          <Button
-            type="primary"
-            loading={saving}
-            disabled={kandidat.length === 0}
-            onClick={() => void submitWithOtor('MEJA')}
-            block
-          >
-            Setuju
-          </Button>
-        </Form>
-      </Modal>
+      </OtorisasiRequestModal>
     </div>
   )
 }
