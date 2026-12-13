@@ -49,6 +49,12 @@ public class AmorFlatTransaksiSupport {
     this.masterTransaksiService = masterTransaksiService;
   }
 
+  /** Status induk yang sudah disimpan di Master — tidak mensyaratkan menu Master Pembukuan. */
+  @Transactional(readOnly = true)
+  public boolean isIndukLengkap(MasterPembukuanJenis jenis) {
+    return masterPembukuanService.isLengkap(jenis);
+  }
+
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listPair1DebetOptions(MasterPembukuanJenis jenis) {
     Long parentId = masterPembukuanService.requireParentCoaId(jenis);

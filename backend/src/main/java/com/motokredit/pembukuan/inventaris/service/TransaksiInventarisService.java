@@ -45,6 +45,7 @@ import com.motokredit.pembukuan.inventaris.domain.TransaksiInventarisAmorLine;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisAmorLineRepository;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.pembukuan.inventaris.web.dto.CreateInventarisRequest;
+import com.motokredit.pembukuan.inventaris.web.dto.InventarisIndukResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanJadwalRow;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanResponse;
@@ -136,6 +137,13 @@ public class TransaksiInventarisService {
     this.authorizedByResolver = authorizedByResolver;
     this.coaRepository = coaRepository;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
+  }
+
+  @Transactional(readOnly = true)
+  public InventarisIndukResponse indukStatus() {
+    return new InventarisIndukResponse(
+        amorSupport.isIndukLengkap(InventarisJenis.BERWUJUD.toMasterJenis()),
+        amorSupport.isIndukLengkap(InventarisJenis.TIDAK_BERWUJUD.toMasterJenis()));
   }
 
   @Transactional(readOnly = true)

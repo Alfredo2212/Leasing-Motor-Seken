@@ -12,6 +12,7 @@ import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.CreatePersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PostPersediaanMutasiRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanConvertTitipanResponse;
+import com.motokredit.pembukuan.persediaan.web.dto.PersediaanIndukResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.TransaksiPersediaanResponse;
@@ -49,6 +50,14 @@ public class TransaksiPersediaanController {
     this.persediaanService = persediaanService;
     this.menuAccessService = menuAccessService;
     this.objectMapper = objectMapper;
+  }
+
+  /** Status induk COA yang sudah disimpan. Cukup menu transaksi, bukan menu Master Pembukuan. */
+  @GetMapping("/induk")
+  public ResponseEntity<PersediaanIndukResponse> induk(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_PERSEDIAAN);
+    return ResponseEntity.ok(persediaanService.indukStatus());
   }
 
   @GetMapping("/debet-options")

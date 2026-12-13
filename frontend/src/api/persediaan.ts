@@ -2,6 +2,11 @@ import { readJsonOrThrow } from './http'
 
 export type PersediaanJenis = 'KENDARAAN' | 'LAINNYA'
 
+export type PersediaanInduk = {
+  kendaraanLengkap: boolean
+  lainnyaLengkap: boolean
+}
+
 export type CoaOption = {
   id: number
   kode: string
@@ -92,6 +97,11 @@ export type CreatePersediaanPayload = {
 
 function coaLabel(o: CoaOption) {
   return `${o.kode} — ${o.nama}`
+}
+
+export async function getPersediaanInduk(): Promise<PersediaanInduk> {
+  const response = await fetch('/api/pembukuan/persediaan/induk', { credentials: 'include' })
+  return readJsonOrThrow<PersediaanInduk>(response, 'Gagal memuat status COA Persediaan')
 }
 
 export async function listPersediaanDebetOptions(jenis: PersediaanJenis): Promise<CoaOption[]> {

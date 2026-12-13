@@ -25,10 +25,6 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { UploadFile } from 'antd/es/upload/interface'
 import dayjs from 'dayjs'
-import {
-  getMasterPembukuanPersediaan,
-  type MasterPembukuanPersediaan,
-} from '../../api/masterPembukuan'
 import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
 import { OtorisasiRequestForm } from '../../components/otorisasi/OtorisasiRequestForm'
 import {
@@ -43,6 +39,7 @@ import {
   lookupPersediaanConvertTitipan,
   createPersediaan,
   getPersediaan,
+  getPersediaanInduk,
   listPersediaan,
   listPersediaanDebetOptions,
   listPersediaanKreditOptions,
@@ -53,6 +50,7 @@ import {
   type CreatePersediaanPayload,
   type PersediaanConvertTitipan,
   type PersediaanDetail,
+  type PersediaanInduk,
   type PersediaanJenis,
   type PersediaanListItem,
 } from '../../api/persediaan'
@@ -122,7 +120,7 @@ export function TransaksiPersediaanPage() {
   const { user } = useAuth()
   const limitPersediaan = user?.limits?.limitPersediaan ?? null
   const [jenis, setJenis] = useState<PersediaanJenis>('KENDARAAN')
-  const [master, setMaster] = useState<MasterPembukuanPersediaan | null>(null)
+  const [induk, setInduk] = useState<PersediaanInduk | null>(null)
   const [debetOptions, setDebetOptions] = useState<CoaOption[]>([])
   const [kreditOptions, setKreditOptions] = useState<CoaOption[]>([])
   const [list, setList] = useState<PersediaanListItem[]>([])
@@ -157,7 +155,7 @@ export function TransaksiPersediaanPage() {
   )
 
   const masterOk =
-    jenis === 'KENDARAAN' ? Boolean(master?.kendaraanLengkap) : Boolean(master?.lainnyaLengkap)
+    jenis === 'KENDARAAN' ? Boolean(induk?.kendaraanLengkap) : Boolean(induk?.lainnyaLengkap)
   const isEdit = editing != null
   const isLainnyaPost = isEdit && jenis === 'LAINNYA'
   const editLocked = Boolean(editing?.pengkinianMenunggu)
@@ -166,10 +164,10 @@ export function TransaksiPersediaanPage() {
   const reloadMaster = useCallback(async () => {
     setLoadingMaster(true)
     try {
-      const data = await getMasterPembukuanPersediaan()
-      setMaster(data)
+      const data = await getPersediaanInduk()
+      setInduk(data)
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Gagal memuat Master Persediaan')
+      message.error(err instanceof Error ? err.message : 'Gagal memuat status COA Persediaan')
     } finally {
       setLoadingMaster(false)
     }

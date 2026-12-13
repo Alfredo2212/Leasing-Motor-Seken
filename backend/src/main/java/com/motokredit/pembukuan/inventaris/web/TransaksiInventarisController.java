@@ -7,6 +7,7 @@ import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
 import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
 import com.motokredit.pembukuan.inventaris.web.dto.CreateInventarisRequest;
+import com.motokredit.pembukuan.inventaris.web.dto.InventarisIndukResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
@@ -33,6 +34,14 @@ public class TransaksiInventarisController {
       TransaksiInventarisService inventarisService, MenuAccessService menuAccessService) {
     this.inventarisService = inventarisService;
     this.menuAccessService = menuAccessService;
+  }
+
+  /** Status induk COA yang sudah disimpan. Cukup menu transaksi, bukan menu Master Pembukuan. */
+  @GetMapping("/induk")
+  public ResponseEntity<InventarisIndukResponse> induk(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_INVENTARIS);
+    return ResponseEntity.ok(inventarisService.indukStatus());
   }
 
   /** Leaf Pair 1 Debet di bawah induk Master Inventaris (Berwujud / Tidak Berwujud). */

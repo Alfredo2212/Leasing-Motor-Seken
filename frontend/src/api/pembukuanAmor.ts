@@ -53,8 +53,22 @@ export type BddPreviewRequest = {
 
 export type { CoaNode }
 
+export type InventarisInduk = {
+  berwujudLengkap: boolean
+  tidakBerwujudLengkap: boolean
+}
+
+export type BddInduk = {
+  lengkap: boolean
+}
+
 function toCoaList(body: unknown): CoaNode[] {
   return Array.isArray(body) ? (body as CoaNode[]) : []
+}
+
+export async function getInventarisInduk(): Promise<InventarisInduk> {
+  const response = await fetch('/api/pembukuan/inventaris/induk', { credentials: 'include' })
+  return readJsonOrThrow<InventarisInduk>(response, 'Gagal memuat status COA Inventaris')
 }
 
 export async function listInventarisPair1DebetOptions(
@@ -86,6 +100,11 @@ export async function previewInventaris(
     body: JSON.stringify(payload),
   })
   return readJsonOrThrow<AmorFlatPreviewResponse>(response, 'Gagal memuat preview Inventaris')
+}
+
+export async function getBddInduk(): Promise<BddInduk> {
+  const response = await fetch('/api/pembukuan/bdd/induk', { credentials: 'include' })
+  return readJsonOrThrow<BddInduk>(response, 'Gagal memuat status COA BDD')
 }
 
 export async function listBddPair1DebetOptions(): Promise<CoaNode[]> {

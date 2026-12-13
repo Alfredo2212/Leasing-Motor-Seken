@@ -42,6 +42,7 @@ import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
 import com.motokredit.pembukuan.bdd.domain.TransaksiBddAmorLine;
 import com.motokredit.pembukuan.bdd.repo.TransaksiBddAmorLineRepository;
 import com.motokredit.pembukuan.bdd.repo.TransaksiBddRepository;
+import com.motokredit.pembukuan.bdd.web.dto.BddIndukResponse;
 import com.motokredit.pembukuan.bdd.web.dto.BddMutationResponse;
 import com.motokredit.pembukuan.bdd.web.dto.BddPreviewRequest;
 import com.motokredit.pembukuan.bdd.web.dto.CreateBddRequest;
@@ -117,6 +118,11 @@ public class TransaksiBddService {
     this.masterTransaksiService = masterTransaksiService;
     this.authorizedByResolver = authorizedByResolver;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
+  }
+
+  @Transactional(readOnly = true)
+  public BddIndukResponse indukStatus() {
+    return new BddIndukResponse(amorSupport.isIndukLengkap(MasterPembukuanJenis.BDD));
   }
 
   @Transactional(readOnly = true)

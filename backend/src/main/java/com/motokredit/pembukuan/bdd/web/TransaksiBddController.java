@@ -6,6 +6,7 @@ import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
 import com.motokredit.pembukuan.bdd.service.TransaksiBddService;
+import com.motokredit.pembukuan.bdd.web.dto.BddIndukResponse;
 import com.motokredit.pembukuan.bdd.web.dto.BddMutationResponse;
 import com.motokredit.pembukuan.bdd.web.dto.BddPreviewRequest;
 import com.motokredit.pembukuan.bdd.web.dto.CreateBddRequest;
@@ -30,6 +31,14 @@ public class TransaksiBddController {
       TransaksiBddService bddService, MenuAccessService menuAccessService) {
     this.bddService = bddService;
     this.menuAccessService = menuAccessService;
+  }
+
+  /** Status induk COA yang sudah disimpan. Cukup menu transaksi, bukan menu Master Pembukuan. */
+  @GetMapping("/induk")
+  public ResponseEntity<BddIndukResponse> induk(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.PEMBUKUAN_BDD);
+    return ResponseEntity.ok(bddService.indukStatus());
   }
 
   /** Leaf Pair 1 Debet di bawah induk Master BDD. */

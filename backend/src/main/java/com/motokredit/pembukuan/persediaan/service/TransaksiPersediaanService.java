@@ -35,6 +35,7 @@ import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.CreatePersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PostPersediaanMutasiRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanConvertTitipanResponse;
+import com.motokredit.pembukuan.persediaan.web.dto.PersediaanIndukResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanFotoItem;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
@@ -143,6 +144,13 @@ public class TransaksiPersediaanService {
         balance.getSaldoTitipan(),
         titipanCoaId,
         titipan.titipanNasabahCoaLabel());
+  }
+
+  @Transactional(readOnly = true)
+  public PersediaanIndukResponse indukStatus() {
+    return new PersediaanIndukResponse(
+        masterPembukuanService.isPersediaanKendaraanLengkap(),
+        masterPembukuanService.isPersediaanLainnyaLengkap());
   }
 
   @Transactional(readOnly = true)

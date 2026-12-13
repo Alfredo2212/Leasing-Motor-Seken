@@ -3,18 +3,16 @@ import { App, Button, Form, Input, Space, Tabs, Typography } from 'antd'
 import { useAuth } from '../../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
 import {
-  getMasterPembukuanInventaris,
-  type MasterPembukuanInventaris,
-} from '../../api/masterPembukuan'
-import {
   createInventaris,
   getInventarisByNomor,
+  getInventarisInduk,
   listInventarisLeafOptions,
   listInventarisPair1DebetOptions,
   previewInventaris,
   settleInventaris,
   type AmorFlatPreviewResponse,
   type CoaNode,
+  type InventarisInduk,
   type InventarisJenis,
   type InventarisPengaturanResponse,
 } from '../../api/pembukuanAmor'
@@ -111,7 +109,7 @@ export function TransaksiInventarisPage() {
   const limitInventaris = user?.limits?.limitInventaris ?? null
 
   const [jenis, setJenis] = useState<InventarisJenis>('BERWUJUD')
-  const [master, setMaster] = useState<MasterPembukuanInventaris | null>(null)
+  const [induk, setInduk] = useState<InventarisInduk | null>(null)
   const [pair1DebetOptions, setPair1DebetOptions] = useState<CoaNode[]>([])
   const [leafOptions, setLeafOptions] = useState<CoaNode[]>([])
   const [optionsLoading, setOptionsLoading] = useState(false)
@@ -139,9 +137,7 @@ export function TransaksiInventarisPage() {
   const isPengaturan = pengaturan != null
 
   const masterLengkap =
-    jenis === 'BERWUJUD'
-      ? Boolean(master?.berwujudLengkap)
-      : Boolean(master?.tidakBerwujudLengkap)
+    jenis === 'BERWUJUD' ? Boolean(induk?.berwujudLengkap) : Boolean(induk?.tidakBerwujudLengkap)
 
   const masterIncomplete = !masterLengkap || coaGateError === 'COA Belum diatur'
 
@@ -168,12 +164,12 @@ export function TransaksiInventarisPage() {
       setOptionsLoading(true)
       setCoaGateError(null)
       try {
-        const masterData = await getMasterPembukuanInventaris()
-        setMaster(masterData)
+        const indukData = await getInventarisInduk()
+        setInduk(indukData)
         const lengkap =
           activeJenis === 'BERWUJUD'
-            ? masterData.berwujudLengkap
-            : masterData.tidakBerwujudLengkap
+            ? indukData.berwujudLengkap
+            : indukData.tidakBerwujudLengkap
         if (!lengkap) {
           setPair1DebetOptions([])
           setLeafOptions([])

@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { App, Form, Typography } from 'antd'
 import { useAuth } from '../../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
-import { getMasterPembukuanBdd, type MasterPembukuanBdd } from '../../api/masterPembukuan'
 import {
   createBdd,
+  getBddInduk,
   listBddLeafOptions,
   listBddPair1DebetOptions,
   previewBdd,
   type AmorFlatPreviewResponse,
+  type BddInduk,
   type CoaNode,
 } from '../../api/pembukuanAmor'
 import {
@@ -38,7 +39,7 @@ export function TransaksiBddPage() {
   const { user } = useAuth()
   const limitBdd = user?.limits?.limitBdd ?? null
 
-  const [master, setMaster] = useState<MasterPembukuanBdd | null>(null)
+  const [induk, setInduk] = useState<BddInduk | null>(null)
   const [pair1DebetOptions, setPair1DebetOptions] = useState<CoaNode[]>([])
   const [leafOptions, setLeafOptions] = useState<CoaNode[]>([])
   const [optionsLoading, setOptionsLoading] = useState(false)
@@ -55,7 +56,7 @@ export function TransaksiBddPage() {
   const [previewData, setPreviewData] = useState<AmorFlatPreviewResponse | null>(null)
   const [previewKeterangan, setPreviewKeterangan] = useState<string | null>(null)
 
-  const masterIncomplete = !master?.lengkap || coaGateError === 'COA Belum diatur'
+  const masterIncomplete = !induk?.lengkap || coaGateError === 'COA Belum diatur'
 
   const masterAlertMessage = masterIncomplete
     ? 'COA Belum diatur — atur induk BDD di Master Pembukuan → BDD sebelum transaksi.'
@@ -73,9 +74,9 @@ export function TransaksiBddPage() {
     setOptionsLoading(true)
     setCoaGateError(null)
     try {
-      const masterData = await getMasterPembukuanBdd()
-      setMaster(masterData)
-      if (!masterData.lengkap) {
+      const indukData = await getBddInduk()
+      setInduk(indukData)
+      if (!indukData.lengkap) {
         setPair1DebetOptions([])
         setLeafOptions([])
         return
