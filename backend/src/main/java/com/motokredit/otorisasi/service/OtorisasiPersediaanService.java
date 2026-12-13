@@ -45,6 +45,7 @@ import com.motokredit.pembukuan.persediaan.service.PersediaanFileStorageService;
 import com.motokredit.pembukuan.persediaan.service.PersediaanMutasiPoster;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.UpdatePersediaanRequest;
+import com.motokredit.transaksi.service.PersediaanJualMenungguQuery;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -67,6 +68,8 @@ public class OtorisasiPersediaanService {
 
   private static final String MSG_SUDAH_MENUNGGU =
       "Sudah ada pengkinian / convert Persediaan yang menunggu otorisasi.";
+  private static final String MSG_JUAL_MENUNGGU =
+      "Unit sedang menunggu jual di Ledger Lokal.";
   private static final String MSG_BUKAN_PERSEDIAAN = "Snapshot bukan pengkinian Persediaan.";
   private static final String SUBJEK = "PERSEDIAAN";
   private static final String SUBJEK_CONVERT = "PERSEDIAAN_CONVERT";
@@ -96,6 +99,7 @@ public class OtorisasiPersediaanService {
   private final AgunanFotoRepository agunanFotoRepository;
   private final AgunanFileStorageService agunanFileStorage;
   private final PersediaanMutasiPoster persediaanMutasiPoster;
+  private final PersediaanJualMenungguQuery persediaanJualMenungguQuery;
 
   public OtorisasiPersediaanService(
       OtorisasiRequestRepository requestRepository,
@@ -118,7 +122,8 @@ public class OtorisasiPersediaanService {
       AgunanRepository agunanRepository,
       AgunanFotoRepository agunanFotoRepository,
       AgunanFileStorageService agunanFileStorage,
-      PersediaanMutasiPoster persediaanMutasiPoster) {
+      PersediaanMutasiPoster persediaanMutasiPoster,
+      PersediaanJualMenungguQuery persediaanJualMenungguQuery) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.persediaanRepository = persediaanRepository;
@@ -140,6 +145,7 @@ public class OtorisasiPersediaanService {
     this.agunanFotoRepository = agunanFotoRepository;
     this.agunanFileStorage = agunanFileStorage;
     this.persediaanMutasiPoster = persediaanMutasiPoster;
+    this.persediaanJualMenungguQuery = persediaanJualMenungguQuery;
   }
 
   public record AjukanResult(String message, Long otorisasiRequestId) {}
@@ -151,6 +157,12 @@ public class OtorisasiPersediaanService {
     return persediaanId != null
         && requestRepository.existsByPersediaanIdAndJenisAndStatus(
             persediaanId, HakOtorisasiCodes.OTOR_PERSEDIAAN, OtorisasiRequestStatus.MENUNGGU);
+  }
+
+  private void tolakJikaJualLedgerLokalMenunggu(Long persediaanId) {
+    if (persediaanJualMenungguQuery.isJualMenunggu(persediaanId, null)) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_JUAL_MENUNGGU);
+    }
   }
 
   public boolean isMutasi(OtorisasiRequest req) {
@@ -241,6 +253,7 @@ public class OtorisasiPersediaanService {
     if (isMenunggu(live.getId())) {
       throw new ApiException(HttpStatus.CONFLICT, MSG_SUDAH_MENUNGGU);
     }
+    tolakJikaJualLedgerLokalMenunggu(live.getId());
 
     BigDecimal hargaBaru =
         request.harga() == null
@@ -372,6 +385,7 @@ public class OtorisasiPersediaanService {
     if (isMenunggu(live.getId())) {
       throw new ApiException(HttpStatus.CONFLICT, MSG_SUDAH_MENUNGGU);
     }
+    tolakJikaJualLedgerLokalMenunggu(live.getId());
     if (request.loanContractId() == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Kontrak kredit wajib dipilih.");
     }
