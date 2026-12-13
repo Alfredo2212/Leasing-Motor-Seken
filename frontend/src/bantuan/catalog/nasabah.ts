@@ -48,9 +48,13 @@ export const NASABAH_GUIDE: HelpGuide = {
           rows: [
             [
               'Cari',
-              'Filter lokal (client): CIF, NIK, nama, atau HP. Placeholder: Cari CIF, NIK, nama, atau HP…',
+              'Filter lokal (client): CIF, cabang, NIK, nama, atau HP. Placeholder: Cari CIF, cabang, NIK, nama, atau HP…',
             ],
             ['CIF', 'Nomor CIF debitur.'],
+            [
+              'Cabang',
+              'Kode cabang pembuat CIF (001, 002, …) = home user saat nasabah dibuat. Tidak berubah saat edit dari cabang lain. Data lama diisi 001.',
+            ],
             ['NIK', 'NIK 16 digit.'],
             ['Nama Lengkap', 'Nama; draft tanpa nama final bisa tampil “Draft — {NIK}” dari server.'],
             ['HP', 'Nomor handphone (boleh kosong).'],

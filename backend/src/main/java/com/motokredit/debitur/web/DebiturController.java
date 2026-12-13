@@ -113,7 +113,8 @@ public class DebiturController {
       @RequestParam(defaultValue = "false") boolean asDraft,
       @RequestBody CreateDebiturRequest request) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.NASABAH);
-    DebiturResponse created = debiturService.create(request, null, null, null, null, null, null, asDraft);
+    DebiturResponse created =
+        debiturService.create(request, null, null, null, null, null, null, asDraft, actor(principal));
     String msg =
         asDraft
             ? "Draft nasabah disimpan. CIF: " + created.cif()
@@ -145,7 +146,8 @@ public class DebiturController {
             fotoLokasiKtp,
             fotoLokasiDom,
             fotoLokasiKantor,
-            asDraft);
+            asDraft,
+            actor(principal));
     String msg =
         asDraft
             ? "Draft nasabah disimpan. CIF: " + created.cif()

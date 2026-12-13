@@ -357,6 +357,7 @@ export function NasabahPage() {
     return rows.filter(
       (r) =>
         r.cif.toLowerCase().includes(q) ||
+        (r.kodeCabang ?? '').toLowerCase().includes(q) ||
         r.nik.toLowerCase().includes(q) ||
         r.namaLengkap.toLowerCase().includes(q) ||
         (r.nomorHandphone ?? '').toLowerCase().includes(q),
@@ -976,6 +977,12 @@ export function NasabahPage() {
 
   const columns: ColumnsType<DebiturListItem> = [
     { title: 'CIF', dataIndex: 'cif', width: 90 },
+    {
+      title: 'Cabang',
+      dataIndex: 'kodeCabang',
+      width: 88,
+      render: (v: string | null | undefined) => (v && v.trim() ? v : '—'),
+    },
     { title: 'NIK', dataIndex: 'nik', width: 160 },
     { title: 'Nama Lengkap', dataIndex: 'namaLengkap' },
     { title: 'HP', dataIndex: 'nomorHandphone', width: 140 },
@@ -1839,7 +1846,7 @@ export function NasabahPage() {
       <div className={styles.listToolbar}>
         <Input.Search
           allowClear
-          placeholder="Cari CIF, NIK, nama, atau HP…"
+          placeholder="Cari CIF, cabang, NIK, nama, atau HP…"
           style={{ maxWidth: 360 }}
           value={listQ}
           onChange={(e) => setListQ(e.target.value)}

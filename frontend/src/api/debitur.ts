@@ -1,6 +1,8 @@
 export type DebiturListItem = {
   id: number
   cif: string
+  /** Kode cabang pembuat CIF (001, 002, …). */
+  kodeCabang: string
   nik: string
   namaLengkap: string
   nomorHandphone: string | null

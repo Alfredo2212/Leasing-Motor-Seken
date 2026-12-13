@@ -144,6 +144,7 @@ public class DebiturService {
     return new DebiturListItemResponse(
         d.getId(),
         d.getCif(),
+        d.getKodeCabang(),
         d.getNik(),
         d.getNamaLengkap(),
         d.getNomorHandphone(),
@@ -161,7 +162,8 @@ public class DebiturService {
       MultipartFile fotoLokasiKtp,
       MultipartFile fotoLokasiDom,
       MultipartFile fotoLokasiKantor,
-      boolean asDraft) {
+      boolean asDraft,
+      UserAccount actor) {
     String nik = blankToNull(request.nik());
     String nama = blankToNull(request.namaLengkap());
     if (nik == null) {
@@ -187,6 +189,7 @@ public class DebiturService {
     String cif = nextCif();
     Debitur d = new Debitur();
     d.setCif(cif);
+    d.setKodeCabang(kodeCabangPembuat(actor));
     d.setNik(nik);
     d.setNamaLengkap(nama);
     d.setStatus(asDraft ? "DRAFT" : "COMPLETE");
@@ -323,6 +326,18 @@ public class DebiturService {
     d.setAktif(aktif);
     d.touchUpdatedAt();
     return toResponse(debiturRepository.save(d));
+  }
+
+  /** Home cabang user saat CIF dibuat. Tidak diubah oleh edit / pengkinian. */
+  private static String kodeCabangPembuat(UserAccount actor) {
+    if (actor == null) {
+      throw new ApiException(HttpStatus.UNAUTHORIZED, "Sesi login tidak valid.");
+    }
+    String kode = actor.getHomeBranch() == null ? "" : actor.getHomeBranch().trim();
+    if (!kode.matches("\\d{3}")) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Home cabang pengguna tidak valid.");
+    }
+    return kode;
   }
 
   private String nextCif() {

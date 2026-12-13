@@ -306,6 +306,7 @@ export function KreditPage() {
     const debtor: DebiturListItem = {
       id: detail.debtorId,
       cif: detail.debtorCif ?? '',
+      kodeCabang: '',
       nik: detail.debtorNik ?? '',
       namaLengkap: detail.debtorNama ?? '',
       nomorHandphone: null,

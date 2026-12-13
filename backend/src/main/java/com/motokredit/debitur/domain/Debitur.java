@@ -246,6 +246,10 @@ public class Debitur {
   @Column(nullable = false, length = 16)
   private String status = "COMPLETE";
 
+  /** Cabang pembuat CIF = home user saat create. Tidak berubah saat edit. */
+  @Column(name = "kode_cabang", nullable = false, length = 3)
+  private String kodeCabang = "001";
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -806,6 +810,14 @@ public class Debitur {
 
   public void setStatus(String status) {
     this.status = status;
+  }
+
+  public String getKodeCabang() {
+    return kodeCabang;
+  }
+
+  public void setKodeCabang(String kodeCabang) {
+    this.kodeCabang = kodeCabang;
   }
 
   public Instant getCreatedAt() {
