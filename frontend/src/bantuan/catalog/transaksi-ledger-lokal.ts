@@ -8,7 +8,7 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
   route: '/transaksi/ledger-lokal',
   menuCode: 'TRANSAKSI_LEDGER_LOKAL',
   summary:
-    'Jurnal lokal multi Debet / multi Kredit pada COA leaf: harus klop, dengan opsi buka/tutup Tabungan-Giro dan penempatan/pencairan Deposito.',
+    'Jurnal lokal multi Debet / multi Kredit pada COA leaf: harus klop, dengan opsi buka/tutup Tabungan-Giro, penempatan/pencairan Deposito, dan jual tunai kendaraan.',
   sections: [
     {
       id: 'ringkasan',
@@ -31,7 +31,7 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
           items: [
             'Limit: limitLedger (dibandingkan dengan total Debet). Null = semua wajib otor.',
             'Kandidat otor: OTOR_TRANSAKSI + LEDGER.',
-            'Tombol Posting disabled sampai form “siap” (klop + baris lengkap + tanpa saldo negatif + tanpa duplikat pencairan).',
+            'Tombol Posting disabled sampai form “siap” (klop + baris lengkap + tanpa saldo negatif + tanpa duplikat pencairan atau unit jual).',
           ],
         },
       ],
@@ -207,18 +207,37 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
       ],
     },
     {
+      id: 'jual-kendaraan',
+      title: 'Jual tunai kendaraan',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Kredit pada leaf di bawah induk Persediaan Kendaraan memuat persediaan-hint dan menampilkan pemilih satu motor AKTIF. Memilih unit mengunci nominal ke harga buku dan kode cabang baris ke cabang unit. Sisi Debet pada leaf yang sama tidak menampilkan pemilih; server menolak pendebetan dan pesannya tampil apa adanya.',
+        },
+        {
+          type: 'ul',
+          items: [
+            'Beberapa motor dalam satu jurnal boleh, tiap unit paling sekali. Unit yang sama pada dua baris Kredit ditolak di form sebelum submit.',
+            'Laba atau rugi tidak disisipkan otomatis. User menambah Kredit pendapatan atau Debet beban sampai total seimbang. Jual pas harga buku: Debet kas = Kredit persediaan.',
+            'Otorisasi tetap limit Ledger Lokal (OTOR_TRANSAKSI pada total Debet). Status TERJUAL ditulis saat posting final.',
+            'Pratinjau otor menandai baris itu: Jual unit #id. Histori hari ini menandai baris bila respons membawa persediaanId.',
+          ],
+        },
+      ],
+    },
+    {
       id: 'submit',
       title: 'Tombol Posting & alur',
       blocks: [
         {
           type: 'p',
-          text: 'Tombol: Posting. formReady = Balance! + semua baris lengkap (termasuk field buka/tutup/deposito) + tidak ada COA insufficient (kecuali leaf dicentang Allow Negative Saldo) + tidak ada duplikat pencairan.',
+          text: 'Tombol: Posting. formReady = Balance! + semua baris lengkap (termasuk field buka/tutup/deposito/jual unit) + tidak ada COA insufficient (kecuali leaf dicentang Allow Negative Saldo) + tidak ada duplikat pencairan atau unit jual.',
         },
         {
           type: 'ol',
           items: [
             'Validasi form Ant Design.',
-            'Cek duplikat pencairan & insufficient (jika ada COA tanpa centang Allow Negative Saldo, stop).',
+            'Cek duplikat pencairan, duplikat unit jual, & insufficient (jika ada COA tanpa centang Allow Negative Saldo, stop).',
             'Bangun payload lines (side D/C + coa + nominal + keterangan + flag ABA).',
             'Jika total > limitLedger atau limit null → modal otor; else create.',
           ],
@@ -265,7 +284,7 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
             ],
             [
               'Tabel preview',
-              'Sisi · COA · Nominal · Keterangan · ABA (marker: Buka norek / Penutupan / Penempatan norek / Pencairan #id / -)',
+              'Sisi · COA · Nominal · Keterangan · ABA (marker: Buka norek / Penutupan / Penempatan norek / Pencairan #id / Jual unit #id / -)',
             ],
             [
               'Tukang otor',
@@ -334,6 +353,10 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
             [
               'Deposito yang sama tidak boleh dicairkan lebih dari sekali dalam satu jurnal.',
               'Duplikat rincianAbaId di Kredit',
+            ],
+            [
+              'Unit yang sama tidak boleh dijual lebih dari sekali dalam satu jurnal.',
+              'Duplikat persediaanId di Kredit',
             ],
             [
               'Baris Debet ke-n: Nomor rekening wajib diisi (Transaksi Pembukaan Rekening …).',

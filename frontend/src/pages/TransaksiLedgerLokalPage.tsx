@@ -30,6 +30,7 @@ import {
   fetchKasTellerSaldo,
   fetchLedgerLokalDemandHint,
   fetchLedgerLokalDepositoHint,
+  fetchLedgerLokalPersediaanHint,
   listLedgerLokalCoaLeaves,
   listLedgerLokalHistori,
   type CoaSaldo,
@@ -37,6 +38,7 @@ import {
   type LedgerLokalDepositoAktifOption,
   type LedgerLokalDepositoHint,
   type LedgerLokalLinePayload,
+  type LedgerLokalPersediaanHint,
   type TransaksiLedgerLokal,
   type TransaksiLedgerLokalLine,
 } from '../api/transaksi'
@@ -45,6 +47,15 @@ import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip
 import { wouldGoNegative } from '../utils/coaSaldoNature'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { formatRp } from '../utils/formatMoney'
+import {
+  PESAN_DUPLIKAT_JUAL,
+  applyJualKreditLine,
+  duplicateJualIds,
+  findUnitOption,
+  isJualPersediaan,
+  jualKreditComplete,
+  jualUnitMarker,
+} from './ledgerLokalPersediaanJual'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -59,6 +70,7 @@ type LineForm = {
   jangkaWaktuBulan?: number
   tanggalBuka?: Dayjs | null
   rincianAbaId?: number
+  persediaanId?: number
 }
 
 type FormValues = {
@@ -83,6 +95,7 @@ function emptyLine(defaultKodeCabang: string): LineForm {
     jangkaWaktuBulan: undefined,
     tanggalBuka: undefined,
     rincianAbaId: undefined,
+    persediaanId: undefined,
   }
 }
 
@@ -216,6 +229,7 @@ function rowsComplete(
   side: 'D' | 'C',
   hints: Record<number, LedgerLokalDemandHint | undefined>,
   depositoHints: Record<number, LedgerLokalDepositoHint | undefined>,
+  persediaanHints: Record<number, LedgerLokalPersediaanHint | undefined>,
 ): boolean {
   if (!rows?.length) return false
   return rows.every((r) => {
@@ -252,6 +266,10 @@ function rowsComplete(
       if (!opted) return false
       return money(r.nominal) === money(opted.nominal)
     }
+    const pHint = persediaanHints[r.coaId]
+    if (isJualPersediaan(pHint, side)) {
+      return jualKreditComplete(r, pHint)
+    }
     if (isPembukaan(hints[r.coaId], side)) {
       const norek = typeof r.nomorRekening === 'string' ? r.nomorRekening.trim() : ''
       if (!norek) return false
@@ -267,6 +285,7 @@ function toLinesPayload(
   values: FormValues,
   hints: Record<number, LedgerLokalDemandHint | undefined>,
   depositoHints: Record<number, LedgerLokalDepositoHint | undefined>,
+  persediaanHints: Record<number, LedgerLokalPersediaanHint | undefined>,
 ): PendingPayload['lines'] {
   const debet = (values.debet ?? []).map((r) => {
     const coaId = r.coaId as number
@@ -304,6 +323,9 @@ function toLinesPayload(
       base.rincianAbaId = r.rincianAbaId as number
       return base
     }
+    if (isJualPersediaan(persediaanHints[coaId], 'C')) {
+      return applyJualKreditLine(base, r.persediaanId, persediaanHints[coaId])
+    }
     if (canShowPenutupan(hints[coaId], 'C', nominal) && r.penutupanRekening) {
       base.penutupanRekening = true
     }
@@ -313,6 +335,8 @@ function toLinesPayload(
 }
 
 function abaMarker(ln: LedgerLokalLinePayload): string {
+  const jual = jualUnitMarker(ln.persediaanId)
+  if (jual) return jual
   if (ln.rincianAbaId != null) return `Pencairan #${ln.rincianAbaId}`
   if (ln.jangkaWaktuBulan != null && ln.nomorRekening) {
     return `Penempatan ${ln.nomorRekening}`
@@ -335,6 +359,9 @@ export function TransaksiLedgerLokalPage() {
   const [hints, setHints] = useState<Record<number, LedgerLokalDemandHint | undefined>>({})
   const [depositoHints, setDepositoHints] = useState<
     Record<number, LedgerLokalDepositoHint | undefined>
+  >({})
+  const [persediaanHints, setPersediaanHints] = useState<
+    Record<number, LedgerLokalPersediaanHint | undefined>
   >({})
   const [coaSaldoById, setCoaSaldoById] = useState<Record<number, CoaSaldo | undefined>>({})
   const [loadingSaldoIds, setLoadingSaldoIds] = useState<Record<number, boolean>>({})
@@ -362,6 +389,7 @@ export function TransaksiLedgerLokalPage() {
     () => duplicatePencairanIds(watchedKredit),
     [watchedKredit],
   )
+  const jualDupIds = useMemo(() => duplicateJualIds(watchedKredit), [watchedKredit])
 
   const selectedCoaIds = useMemo(() => {
     const ids: number[] = []
@@ -411,9 +439,10 @@ export function TransaksiLedgerLokalPage() {
   const formReady =
     balance.klop &&
     pencairanDupIds.size === 0 &&
+    jualDupIds.size === 0 &&
     insufficientCoaIds.size === 0 &&
-    rowsComplete(watchedDebet, 'D', hints, depositoHints) &&
-    rowsComplete(watchedKredit, 'C', hints, depositoHints)
+    rowsComplete(watchedDebet, 'D', hints, depositoHints, persediaanHints) &&
+    rowsComplete(watchedKredit, 'C', hints, depositoHints, persediaanHints)
 
   const leafOptions = useMemo(
     () =>
@@ -456,6 +485,13 @@ export function TransaksiLedgerLokalPage() {
       } catch (err) {
         setDepositoHints((prev) => ({ ...prev, [coaId]: undefined }))
         message.error(err instanceof Error ? err.message : 'Gagal memuat hint Deposito')
+      }
+      try {
+        const hint = await fetchLedgerLokalPersediaanHint(coaId)
+        setPersediaanHints((prev) => ({ ...prev, [coaId]: hint }))
+      } catch (err) {
+        setPersediaanHints((prev) => ({ ...prev, [coaId]: undefined }))
+        message.error(err instanceof Error ? err.message : 'Gagal memuat hint persediaan')
       }
     },
     [message],
@@ -534,7 +570,7 @@ export function TransaksiLedgerLokalPage() {
     })
   }, [watchedKredit, hints, form])
 
-  // Default tanggal buka penempatan = tanggal sistem; bersihkan pick pencairan usang.
+  // Default tanggal buka penempatan = tanggal sistem; bersihkan pick pencairan / jual yang usang.
   useEffect(() => {
     const defaultTgl =
       tanggalSistem && dayjs(tanggalSistem).isValid() ? dayjs(tanggalSistem) : null
@@ -552,20 +588,45 @@ export function TransaksiLedgerLokalPage() {
         if (row.rincianAbaId != null) {
           form.setFieldValue(['kredit', index, 'rincianAbaId'], undefined)
         }
+      } else if (row.rincianAbaId != null) {
+        const opted = findAktifOption(dHint, row.rincianAbaId)
+        if (!opted) {
+          form.setFieldValue(['kredit', index, 'rincianAbaId'], undefined)
+          form.setFieldValue(['kredit', index, 'nominal'], undefined)
+        } else if (
+          typeof row.nominal !== 'number' ||
+          money(row.nominal) !== money(opted.nominal)
+        ) {
+          form.setFieldValue(['kredit', index, 'nominal'], money(opted.nominal))
+        }
+      }
+
+      const pHint = persediaanHints[row.coaId]
+      if (!isJualPersediaan(pHint, 'C')) {
+        if (row.persediaanId != null) {
+          form.setFieldValue(['kredit', index, 'persediaanId'], undefined)
+          form.setFieldValue(['kredit', index, 'kodeCabang'], defaultKodeCabang)
+        }
         return
       }
-      if (row.rincianAbaId == null) return
-      const opted = findAktifOption(dHint, row.rincianAbaId)
-      if (!opted) {
-        form.setFieldValue(['kredit', index, 'rincianAbaId'], undefined)
+      if (row.persediaanId == null) return
+      const unit = findUnitOption(pHint, row.persediaanId)
+      if (!unit || !Number.isFinite(unit.harga)) {
+        form.setFieldValue(['kredit', index, 'persediaanId'], undefined)
         form.setFieldValue(['kredit', index, 'nominal'], undefined)
+        form.setFieldValue(['kredit', index, 'kodeCabang'], defaultKodeCabang)
         return
       }
-      if (typeof row.nominal !== 'number' || money(row.nominal) !== money(opted.nominal)) {
-        form.setFieldValue(['kredit', index, 'nominal'], money(opted.nominal))
+      const harga = money(unit.harga)
+      if (typeof row.nominal !== 'number' || money(row.nominal) !== harga) {
+        form.setFieldValue(['kredit', index, 'nominal'], harga)
+      }
+      const cabang = unit.kodeCabang.trim()
+      if ((row.kodeCabang ?? '').trim() !== cabang) {
+        form.setFieldValue(['kredit', index, 'kodeCabang'], cabang)
       }
     })
-  }, [watchedDebet, watchedKredit, depositoHints, tanggalSistem, form])
+  }, [watchedDebet, watchedKredit, depositoHints, persediaanHints, tanggalSistem, defaultKodeCabang, form])
 
   const resetForm = () => {
     form.setFieldsValue({
@@ -579,6 +640,7 @@ export function TransaksiLedgerLokalPage() {
     resetForm()
     setHints({})
     setDepositoHints({})
+    setPersediaanHints({})
     setCoaSaldoById({})
     await loadKasTellerMeta()
   }
@@ -607,10 +669,14 @@ export function TransaksiLedgerLokalPage() {
       )
       return
     }
+    if (duplicateJualIds(values.kredit).size > 0) {
+      message.error(PESAN_DUPLIKAT_JUAL)
+      return
+    }
     if (insufficientCoaIds.size > 0) {
       return
     }
-    const lines = toLinesPayload(values, hints, depositoHints)
+    const lines = toLinesPayload(values, hints, depositoHints, persediaanHints)
     const total = sumNominal(values.debet)
     if (!balance.klop || total <= 0) {
       message.error('Jumlah Debet dan Kredit harus sama dan lebih dari 0')
@@ -655,6 +721,7 @@ export function TransaksiLedgerLokalPage() {
         resetForm()
         setHints({})
         setDepositoHints({})
+        setPersediaanHints({})
       }
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
@@ -669,13 +736,18 @@ export function TransaksiLedgerLokalPage() {
     form.setFieldValue([listName, index, 'jangkaWaktuBulan'], undefined)
     form.setFieldValue([listName, index, 'tanggalBuka'], undefined)
     form.setFieldValue([listName, index, 'rincianAbaId'], undefined)
+    form.setFieldValue([listName, index, 'persediaanId'], undefined)
     form.setFieldValue([listName, index, 'penutupanRekening'], false)
   }
 
   const onCoaChange = (listName: 'debet' | 'kredit', index: number, coaId: number | null) => {
+    const hadUnit = form.getFieldValue([listName, index, 'persediaanId']) != null
     clearDepositoFields(listName, index)
+    if (hadUnit) {
+      form.setFieldValue([listName, index, 'kodeCabang'], defaultKodeCabang)
+    }
     if (listName === 'kredit') {
-      // Nominal pencairan terkunci ke pilihan lama — reset saat COA berganti.
+      // Nominal pencairan / jual terkunci ke pilihan lama — reset saat COA berganti.
       form.setFieldValue([listName, index, 'nominal'], undefined)
     }
     void loadHint(coaId)
@@ -698,6 +770,25 @@ export function TransaksiLedgerLokalPage() {
     }
   }
 
+  const onJualPick = (
+    index: number,
+    persediaanId: number | null,
+    hint: LedgerLokalPersediaanHint | undefined,
+  ) => {
+    if (persediaanId == null) {
+      form.setFieldValue(['kredit', index, 'persediaanId'], undefined)
+      form.setFieldValue(['kredit', index, 'nominal'], undefined)
+      form.setFieldValue(['kredit', index, 'kodeCabang'], defaultKodeCabang)
+      return
+    }
+    const unit = findUnitOption(hint, persediaanId)
+    form.setFieldValue(['kredit', index, 'persediaanId'], persediaanId)
+    if (unit && Number.isFinite(unit.harga)) {
+      form.setFieldValue(['kredit', index, 'nominal'], money(unit.harga))
+      form.setFieldValue(['kredit', index, 'kodeCabang'], unit.kodeCabang.trim())
+    }
+  }
+
   const renderLineBlock = (name: 'debet' | 'kredit', title: string) => {
     const side: 'D' | 'C' = name === 'debet' ? 'D' : 'C'
     const watched = name === 'debet' ? watchedDebet : watchedKredit
@@ -713,6 +804,7 @@ export function TransaksiLedgerLokalPage() {
                 const row = watched?.[field.name]
                 const hint = row?.coaId != null ? hints[row.coaId] : undefined
                 const dHint = row?.coaId != null ? depositoHints[row.coaId] : undefined
+                const pHint = row?.coaId != null ? persediaanHints[row.coaId] : undefined
                 // Demand open/close (Tabungan|Giro) never on Deposito leaves.
                 const showOpen = isPembukaan(hint, side) && !dHint?.leafUnderDeposito
                 const showClose =
@@ -720,7 +812,9 @@ export function TransaksiLedgerLokalPage() {
                 const demandLabel = demandJenisLabel(hint?.jenis ?? null)
                 const showPenempatan = isPenempatanDeposito(dHint, side)
                 const showPencairan = isPencairanDeposito(dHint, side)
+                const showJual = isJualPersediaan(pHint, side)
                 const selectedAktif = findAktifOption(dHint, row?.rincianAbaId)
+                const selectedUnit = findUnitOption(pHint, row?.persediaanId)
                 const pencairanOptions = (dHint?.aktif ?? []).map((a) => {
                   const takenElsewhere = (watchedKredit ?? []).some(
                     (other, oi) => oi !== field.name && other?.rincianAbaId === a.id,
@@ -731,6 +825,24 @@ export function TransaksiLedgerLokalPage() {
                     disabled: takenElsewhere,
                   }
                 })
+                const jualOptions = (pHint?.units ?? []).map((u) => {
+                  const takenElsewhere = (watchedKredit ?? []).some(
+                    (other, oi) => oi !== field.name && other?.persediaanId === u.id,
+                  )
+                  return {
+                    value: u.id,
+                    label: `${u.ringkasan} — ${formatRp(u.harga)}`,
+                    disabled: takenElsewhere,
+                  }
+                })
+                const kodeUnit = selectedUnit?.kodeCabang.trim()
+                const cabangOptionsForRow =
+                  kodeUnit && !cabangLineOptions.some((o) => o.value === kodeUnit)
+                    ? [...cabangLineOptions, { value: kodeUnit, label: kodeUnit }]
+                    : cabangLineOptions
+                const nominalTerkunci =
+                  (showPencairan && row?.rincianAbaId != null) ||
+                  (showJual && row?.persediaanId != null)
                 return (
                   <div key={field.key} style={{ marginBottom: 12 }}>
                     <div
@@ -767,8 +879,9 @@ export function TransaksiLedgerLokalPage() {
                         <Select
                           showSearch
                           optionFilterProp="label"
-                          options={cabangLineOptions}
+                          options={cabangOptionsForRow}
                           placeholder="Cabang"
+                          disabled={showJual && row?.persediaanId != null}
                         />
                       </Form.Item>
                       <Form.Item
@@ -783,7 +896,7 @@ export function TransaksiLedgerLokalPage() {
                           step={1000}
                           precision={2}
                           placeholder="Nominal"
-                          disabled={showPencairan && row?.rincianAbaId != null}
+                          disabled={nominalTerkunci}
                         />
                       </Form.Item>
                       <Form.Item
@@ -1085,6 +1198,75 @@ export function TransaksiLedgerLokalPage() {
                         )}
                       </div>
                     )}
+
+                    {showJual && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          padding: '8px 12px',
+                          background: 'rgba(19, 194, 194, 0.1)',
+                          borderRadius: 6,
+                        }}
+                      >
+                        <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                          Jual kendaraan
+                        </Text>
+                        <Form.Item
+                          {...field}
+                          name={[field.name, 'persediaanId']}
+                          rules={[
+                            {
+                              required: true,
+                              message: 'Unit kendaraan wajib dipilih (Jual Tunai)',
+                            },
+                            {
+                              validator: async (_, v: number | undefined) => {
+                                if (v == null) return
+                                const usedElsewhere = (watchedKredit ?? []).some(
+                                  (other, oi) =>
+                                    oi !== field.name && other?.persediaanId === v,
+                                )
+                                if (usedElsewhere) {
+                                  throw new Error(PESAN_DUPLIKAT_JUAL)
+                                }
+                              },
+                            },
+                          ]}
+                          style={{ marginBottom: selectedUnit ? 8 : 0, maxWidth: 480 }}
+                        >
+                          <LongLabelSelect
+                            showSearch
+                            optionFilterProp="label"
+                            allowClear
+                            placeholder={
+                              (pHint?.units?.length ?? 0) === 0
+                                ? 'Tidak ada unit AKTIF pada leaf ini'
+                                : 'Pilih unit kendaraan AKTIF'
+                            }
+                            options={jualOptions}
+                            disabled={(pHint?.units?.length ?? 0) === 0}
+                            onChange={(v) =>
+                              onJualPick(
+                                field.name,
+                                typeof v === 'number' ? v : null,
+                                pHint,
+                              )
+                            }
+                          />
+                        </Form.Item>
+                        {selectedUnit && (
+                          <div style={{ fontSize: 13, lineHeight: 1.6 }}>
+                            <div>Unit: {selectedUnit.ringkasan}</div>
+                            <div>Harga buku: {formatRp(selectedUnit.harga)}</div>
+                            <div>Cabang: {selectedUnit.kodeCabang}</div>
+                            <Text type="secondary">
+                              Nominal Kredit terkunci ke harga buku. Cabang baris terkunci ke
+                              cabang unit.
+                            </Text>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )
               })}
@@ -1238,6 +1420,7 @@ export function TransaksiLedgerLokalPage() {
               Deposito yang sama tidak boleh dicairkan lebih dari sekali dalam satu jurnal.
             </Text>
           )}
+          {jualDupIds.size > 0 && <Text type="danger">{PESAN_DUPLIKAT_JUAL}</Text>}
         </Space>
 
         <Button
@@ -1294,6 +1477,15 @@ export function TransaksiLedgerLokalPage() {
                   title: 'Keterangan',
                   dataIndex: 'keterangan',
                   ellipsis: true,
+                  render: (v: string, ln: TransaksiLedgerLokalLine) => {
+                    const mark = jualUnitMarker(ln.persediaanId)
+                    if (!mark) return v
+                    return (
+                      <>
+                        {v} <Text type="secondary">({mark})</Text>
+                      </>
+                    )
+                  },
                 },
               ]}
             />
@@ -1339,6 +1531,12 @@ export function TransaksiLedgerLokalPage() {
                 render: (id: number) => coaLabel(id),
               },
               {
+                title: 'Cabang',
+                dataIndex: 'kodeCabang',
+                width: 80,
+                render: (v: string | null | undefined) => v?.trim() || '—',
+              },
+              {
                 title: 'Nominal',
                 dataIndex: 'nominal',
                 width: 150,
@@ -1355,7 +1553,7 @@ export function TransaksiLedgerLokalPage() {
               {
                 title: 'ABA',
                 key: 'aba',
-                width: 160,
+                width: 180,
                 render: (_: unknown, ln: LedgerLokalLinePayload) => abaMarker(ln),
               },
             ]}

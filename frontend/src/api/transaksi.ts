@@ -607,6 +607,8 @@ export type TransaksiLedgerLokalLine = {
   coaId: number
   nominal: number
   keterangan: string
+  /** Ada bila baris jurnal membawa id unit jual. Histori terposting biasanya tidak menyimpannya. */
+  persediaanId?: number | null
 }
 
 export type TransaksiLedgerLokal = {
@@ -686,6 +688,19 @@ export type LedgerLokalDepositoHint = {
   aktif: LedgerLokalDepositoAktifOption[]
 }
 
+export type LedgerLokalPersediaanUnitOption = {
+  id: number
+  ringkasan: string
+  harga: number
+  kodeCabang: string
+}
+
+export type LedgerLokalPersediaanHint = {
+  coaId: number
+  leafUnderPersediaanKendaraan: boolean
+  units: LedgerLokalPersediaanUnitOption[]
+}
+
 export type LedgerLokalLinePayload = {
   side: 'D' | 'C'
   coaId: number
@@ -701,6 +716,8 @@ export type LedgerLokalLinePayload = {
   tanggalBuka?: string | null
   /** Pencairan Deposito (Kredit leaf Deposito) — id baris Rincian ABA AKTIF. */
   rincianAbaId?: number | null
+  /** Jual tunai kendaraan (Kredit leaf persediaan) — id baris TransaksiPersediaan. */
+  persediaanId?: number | null
 }
 
 /** Hint UI buka/tutup — shared by Tabungan & Giro (BE /demand-hint). */
@@ -742,6 +759,29 @@ export async function fetchLedgerLokalDepositoHint(
     throw new Error((body.message as string) ?? 'Gagal memuat hint Deposito')
   }
   return body as unknown as LedgerLokalDepositoHint
+}
+
+export async function fetchLedgerLokalPersediaanHint(
+  coaId: number,
+): Promise<LedgerLokalPersediaanHint> {
+  const response = await fetch(`/api/transaksi/ledger-lokal/persediaan-hint/${coaId}`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat hint persediaan')
+  }
+  const hint = body as unknown as LedgerLokalPersediaanHint
+  return {
+    coaId: hint.coaId,
+    leafUnderPersediaanKendaraan: !!hint.leafUnderPersediaanKendaraan,
+    units: (hint.units ?? []).map((u) => ({
+      id: Number(u.id),
+      ringkasan: u.ringkasan ?? '',
+      harga: typeof u.harga === 'number' ? u.harga : Number(u.harga),
+      kodeCabang: String(u.kodeCabang ?? '').trim(),
+    })),
+  }
 }
 
 export async function createLedgerLokal(payload: {
