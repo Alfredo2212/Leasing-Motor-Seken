@@ -193,8 +193,15 @@ function Test-PathDenied($relativePath) {
 }
 
 function Copy-Payload($payloadRoot, $installRoot) {
+  $distPayload = Join-Path $payloadRoot "app\web\dist"
+  if (Test-Path -LiteralPath $distPayload) {
+    $destDist = Join-Path $installRoot "app\web\dist"
+    if (Test-Path -LiteralPath $destDist) {
+      Remove-Item -LiteralPath $destDist -Recurse -Force
+    }
+  }
   $files = Get-ChildItem -LiteralPath $payloadRoot -Recurse -File -Force -ErrorAction Stop
-  $copied = 0
+  $copiedRels = @()
   $skipped = 0
   $payloadBase = $payloadRoot.TrimEnd('\', '/')
   foreach ($file in $files) {
@@ -213,9 +220,10 @@ function Copy-Payload($payloadRoot, $installRoot) {
       [System.IO.Directory]::CreateDirectory($destDir) | Out-Null
     }
     Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
-    $copied++
+    $copiedRels += $rel
   }
-  Write-Info "File disalin: $copied. Dilewati: $skipped."
+  Write-Info "File disalin: $($copiedRels.Count). Dilewati: $skipped."
+  return @($copiedRels)
 }
 
 function Refresh-Path {
@@ -269,12 +277,49 @@ function Wait-DockerReady {
   throw "Docker Desktop belum Running setelah 5 menit."
 }
 
-function Invoke-Rebuild($installRoot, $dockerCli) {
-  Write-Step "Membangun ulang aplikasi"
-  Write-Info "Ini bisa lama (kompilasi Java + tampilan). Data database dan upload tidak dihapus."
+function Import-ImageTar($dockerCli, $tarPath) {
+  Write-Info "Memuat image lokal: $(Split-Path -Leaf $tarPath)"
+  & $dockerCli load -i $tarPath
+  if ($LASTEXITCODE -ne 0) {
+    throw "Gagal memuat $(Split-Path -Leaf $tarPath). Berkas image rusak atau tidak lengkap."
+  }
+}
+
+function Import-MissingBundledImages($dockerCli, $installRoot) {
+  $pairs = @(
+    @{ Tar = "postgres-16.tar"; Image = "postgres:16" },
+    @{ Tar = "xentrix-backend-runtime.tar"; Image = "xentrix-backend-runtime:offline" },
+    @{ Tar = "xentrix-web-runtime.tar"; Image = "xentrix-web-runtime:offline" }
+  )
+  foreach ($pair in $pairs) {
+    & $dockerCli image inspect $pair.Image 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { continue }
+    $tar = Join-Path $installRoot ("images\" + $pair.Tar)
+    if (-not (Test-Path -LiteralPath $tar)) {
+      throw "Image $($pair.Image) belum ada dan images\$($pair.Tar) tidak ditemukan. Update tidak mengunduh image dari internet."
+    }
+    Import-ImageTar $dockerCli $tar
+  }
+}
+
+function Invoke-Rebuild($installRoot, $dockerCli, $copiedRels) {
+  Write-Step "Memasang aplikasi"
+  Write-Info "Jar dan tampilan sudah dibangun di paket. PC ini tidak mengunduh. Data database dan upload tidak dihapus."
   Set-Location -LiteralPath $installRoot
+  foreach ($rel in @($copiedRels)) {
+    if ([string]::IsNullOrWhiteSpace([string]$rel)) { continue }
+    $norm = ([string]$rel) -replace '/', '\'
+    if ($norm -match '(?i)^images\\.+\.tar$') {
+      Import-ImageTar $dockerCli (Join-WindowsPath $installRoot $norm)
+    }
+  }
+  Import-MissingBundledImages $dockerCli $installRoot
   $env:COMPOSE_PROGRESS = "plain"
-  & $dockerCli compose --progress=plain up -d --build --wait --wait-timeout 1200
+  & $dockerCli compose --progress=plain build
+  if ($LASTEXITCODE -ne 0) {
+    throw "Gagal menyusun aplikasi dari jar lokal. Tidak ada unduhan."
+  }
+  & $dockerCli compose --progress=plain up -d --pull never --wait --wait-timeout 1200
   if ($LASTEXITCODE -ne 0) {
     Write-Err "Build/update gagal. Cuplikan log API:"
     & $dockerCli compose logs --tail 80 backend
@@ -364,7 +409,7 @@ Jika perlu loncat versi, pakai paket penuh + Xentrix-init.bat (bukan update beru
 
   Write-Step "Menyalin file patch"
   $payloadRoot = (Resolve-Path -LiteralPath (Join-Path $patchRoot "payload")).Path
-  Copy-Payload $payloadRoot $installRoot
+  $copied = @(Copy-Payload $payloadRoot $installRoot)
 
   $versionOut = Join-Path $installRoot "VERSION"
   Set-Content -LiteralPath $versionOut -Value $to -Encoding ASCII
@@ -374,7 +419,7 @@ Jika perlu loncat versi, pakai paket penuh + Xentrix-init.bat (bukan update beru
   }
 
   $dockerCli = Wait-DockerReady
-  Invoke-Rebuild $installRoot $dockerCli
+  Invoke-Rebuild $installRoot $dockerCli $copied
 
   $envFile = Join-Path $installRoot ".env"
   Set-DotEnvValue $envFile "MOTOKREDIT_INSTALLED_VERSION" $to
