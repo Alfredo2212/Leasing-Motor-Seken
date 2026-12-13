@@ -8,6 +8,9 @@ public interface TransaksiPersediaanRepository extends JpaRepository<TransaksiPe
 
   List<TransaksiPersediaan> findByJenisAndStatusOrderByIdDesc(String jenis, String status);
 
+  List<TransaksiPersediaan> findByJenisAndStatusAndCoaDebetIdOrderByIdDesc(
+      String jenis, String status, Long coaDebetId);
+
   List<TransaksiPersediaan> findByJenisOrderByIdDesc(String jenis);
 
   List<TransaksiPersediaan> findByStatusOrderByIdDesc(String status);

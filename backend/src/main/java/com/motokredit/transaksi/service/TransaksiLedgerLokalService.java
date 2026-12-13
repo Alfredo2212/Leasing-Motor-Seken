@@ -12,6 +12,8 @@ import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.master.coa.domain.ChartOfAccount;
+import com.motokredit.master.pembukuan.service.MasterPembukuanService;
+import com.motokredit.master.pembukuan.web.dto.MasterPembukuanPersediaanResponse;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
@@ -29,7 +31,12 @@ import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
+import com.motokredit.otorisasi.service.OtorisasiPersediaanService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanJenis;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanStatus;
+import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
+import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaJenis;
 import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
@@ -42,6 +49,7 @@ import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
 import com.motokredit.transaksi.web.dto.LedgerLokalLineRequest;
 import com.motokredit.transaksi.web.dto.LedgerLokalDemandHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalDepositoHintResponse;
+import com.motokredit.transaksi.web.dto.LedgerLokalPersediaanHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalTabunganHintResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalLineResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
@@ -55,6 +63,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -85,6 +94,10 @@ public class TransaksiLedgerLokalService {
   private final RincianAbaService rincianAbaService;
   private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final OtorisasiPersediaanService otorisasiPersediaanService;
+  private final PersediaanJualMenungguQuery persediaanJualMenungguQuery;
+  private final TransaksiPersediaanRepository persediaanRepository;
+  private final MasterPembukuanService masterPembukuanService;
 
   public TransaksiLedgerLokalService(
       TransaksiLedgerLokalRepository repository,
@@ -103,7 +116,11 @@ public class TransaksiLedgerLokalService {
       JurnalPreviewHelper jurnalPreviewHelper,
       RincianAbaService rincianAbaService,
       MasterTransaksiService masterTransaksiService,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      OtorisasiPersediaanService otorisasiPersediaanService,
+      PersediaanJualMenungguQuery persediaanJualMenungguQuery,
+      TransaksiPersediaanRepository persediaanRepository,
+      MasterPembukuanService masterPembukuanService) {
     this.repository = repository;
     this.lineRepository = lineRepository;
     this.coaService = coaService;
@@ -121,6 +138,10 @@ public class TransaksiLedgerLokalService {
     this.rincianAbaService = rincianAbaService;
     this.masterTransaksiService = masterTransaksiService;
     this.authorizedByResolver = authorizedByResolver;
+    this.otorisasiPersediaanService = otorisasiPersediaanService;
+    this.persediaanJualMenungguQuery = persediaanJualMenungguQuery;
+    this.persediaanRepository = persediaanRepository;
+    this.masterPembukuanService = masterPembukuanService;
   }
 
   /**
@@ -176,6 +197,33 @@ public class TransaksiLedgerLokalService {
             : List.of();
     BigDecimal saldo = masterTransaksiService.getCoaLeafSaldo(coaId).saldo();
     return new LedgerLokalDepositoHintResponse(coaId, under, aktif.size(), saldo, aktif);
+  }
+
+  /**
+   * Hint UI jual tunai: leaf di bawah induk Persediaan Kendaraan, plus unit yang boleh dipilih.
+   * Induk belum diisi → bukan persediaan kendaraan dan daftar kosong.
+   */
+  @Transactional(readOnly = true)
+  public LedgerLokalPersediaanHintResponse persediaanHint(Long coaId) {
+    if (coaId == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "COA wajib dipilih.");
+    }
+    coaService.requireLeafForTransaksi(coaId, "COA");
+    if (!isLeafUnderPersediaanKendaraan(coaId)) {
+      return new LedgerLokalPersediaanHintResponse(coaId, false, List.of());
+    }
+    List<LedgerLokalPersediaanHintResponse.UnitOption> units =
+        persediaanRepository
+            .findByJenisAndStatusAndCoaDebetIdOrderByIdDesc(
+                PersediaanJenis.KENDARAAN.name(), PersediaanStatus.AKTIF, coaId)
+            .stream()
+            .filter(u -> unitBolehDipilih(u, coaId))
+            .map(
+                u ->
+                    new LedgerLokalPersediaanHintResponse.UnitOption(
+                        u.getId(), ringkasanKendaraan(u), u.getHarga(), u.getKodeCabang().trim()))
+            .toList();
+    return new LedgerLokalPersediaanHintResponse(coaId, true, units);
   }
 
   @Transactional(readOnly = true)
@@ -273,7 +321,7 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
     }
     Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
-    List<NormalizedLine> lines = parseLinesFromSnapshot(req.getUserPengajuId(), payload);
+    List<NormalizedLine> lines = parseLinesFromSnapshot(req.getUserPengajuId(), payload, req.getId());
     String txnCode = stringVal(payload, "txnCode");
     if (txnCode == null || txnCode.isBlank()) {
       txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
@@ -289,7 +337,7 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Request bukan otorisasi transaksi.");
     }
     Map<String, Object> payload = parseSnapshot(req.getSnapshotRingkas());
-    List<NormalizedLine> lines = parseLinesFromSnapshot(req.getUserPengajuId(), payload);
+    List<NormalizedLine> lines = parseLinesFromSnapshot(req.getUserPengajuId(), payload, req.getId());
     String txnCode = stringVal(payload, "txnCode");
     if (txnCode == null || txnCode.isBlank()) {
       txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
@@ -365,6 +413,7 @@ public class TransaksiLedgerLokalService {
         userTransaksiId,
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
+    applyPersediaanTerjual(lines);
     applyRincianAbaDemand(lines, saved.getId(), userTransaksiId);
     applyRincianAbaDeposito(lines, saved.getId(), userTransaksiId);
     return toResponse(saved, savedLines);
@@ -421,6 +470,11 @@ public class TransaksiLedgerLokalService {
 
   private List<NormalizedLine> normalizeAndValidateLines(
       Long tellerUserId, List<LedgerLokalLineRequest> raw) {
+    return normalizeAndValidateLines(tellerUserId, raw, null);
+  }
+
+  private List<NormalizedLine> normalizeAndValidateLines(
+      Long tellerUserId, List<LedgerLokalLineRequest> raw, Long excludeRequestId) {
     if (raw == null || raw.isEmpty()) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Minimal satu baris Debet dan satu baris Kredit.");
@@ -471,7 +525,11 @@ public class TransaksiLedgerLokalService {
           r.kodeCabang() == null || r.kodeCabang().isBlank()
               ? homeCabang
               : r.kodeCabang().trim();
-      cabangTrxJurnalService.assertCabangSiapUntukTag(kodeCabang);
+      // Kredit persediaan: cabang klien diabaikan dan ditimpa dari unit saat aturan jual.
+      if (!(TransaksiLedgerLokalLine.SIDE_KREDIT.equals(side)
+          && isLeafUnderPersediaanKendaraan(coaId))) {
+        cabangTrxJurnalService.assertCabangSiapUntukTag(kodeCabang);
+      }
       boolean penutupan = Boolean.TRUE.equals(r.penutupanRekening());
       String norek = r.nomorRekening() == null ? null : r.nomorRekening().trim();
       if (norek != null && norek.isEmpty()) {
@@ -493,7 +551,8 @@ public class TransaksiLedgerLokalService {
               r.tanggalBuka(),
               r.rincianAbaId(),
               false,
-              false));
+              false,
+              r.persediaanId()));
       if (TransaksiLedgerLokalLine.SIDE_DEBET.equals(side)) {
         sumDebet = sumDebet.add(nominal);
         countDebet++;
@@ -512,7 +571,9 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Total Debet dan Kredit harus sama dan lebih dari 0.");
     }
-    List<NormalizedLine> normalized = applyDepositoRules(applyDemandDepositRules(out));
+    List<NormalizedLine> normalized =
+        applyPersediaanJualRules(
+            applyDepositoRules(applyDemandDepositRules(out)), excludeRequestId);
     requireSumberTidakNegatif(tellerUserId, normalized);
     return normalized;
   }
@@ -667,7 +728,8 @@ public class TransaksiLedgerLokalService {
               l.tanggalBuka(),
               l.rincianAbaId(),
               false,
-              false));
+              false,
+              l.persediaanId()));
     }
     return out;
   }
@@ -813,14 +875,232 @@ public class TransaksiLedgerLokalService {
               tglBuka,
               rincianAbaId,
               penempatan,
-              pencairan));
+              pencairan,
+              l.persediaanId()));
     }
     return out;
   }
 
+  /**
+   * Jual tunai kendaraan. Debet leaf di bawah induk persediaan ditolak. Kredit mewajibkan satu
+   * unit AKTIF, nominal = harga buku, dan cabang baris ditimpa dari unit. Dipanggil ulang saat
+   * preview dan Setuju; {@code excludeRequestId} supaya jurnal MENUNGGU tidak mengunci dirinya.
+   */
+  private List<NormalizedLine> applyPersediaanJualRules(
+      List<NormalizedLine> lines, Long excludeRequestId) {
+    Long parentId = persediaanKendaraanParentId();
+    Set<Long> tree =
+        parentId == null ? Set.of() : coaService.collectSelfAndDescendantIds(parentId);
+    Set<Long> pickedUnitIds = new HashSet<>();
+    List<NormalizedLine> out = new ArrayList<>(lines.size());
+    int idx = 0;
+    for (NormalizedLine l : lines) {
+      idx++;
+      final int baris = idx;
+      boolean under = isLeafUnderPersediaanKendaraan(l.coaId(), parentId, tree);
+      Long persediaanId = l.persediaanId();
+      String kodeCabang = l.kodeCabang();
+
+      if (under && TransaksiLedgerLokalLine.SIDE_DEBET.equals(l.side())) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Baris Debet ke-"
+                + idx
+                + ": Debet ke Persediaan Kendaraan ditolak. Stok masuk hanya lewat catat motor.");
+      }
+      if (under && TransaksiLedgerLokalLine.SIDE_KREDIT.equals(l.side())) {
+        if (persediaanId == null) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-" + idx + ": Unit kendaraan wajib dipilih (Jual Tunai).");
+        }
+        TransaksiPersediaan unit =
+            persediaanRepository
+                .findById(persediaanId)
+                .orElseThrow(
+                    () ->
+                        new ApiException(
+                            HttpStatus.BAD_REQUEST,
+                            "Baris Kredit ke-" + baris + ": Unit kendaraan tidak ditemukan."));
+        if (!PersediaanJenis.KENDARAAN.name().equals(unit.getJenis())) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-" + idx + ": Hanya unit kendaraan yang boleh dijual di sini.");
+        }
+        if (!PersediaanStatus.AKTIF.equals(unit.getStatus())) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Unit kendaraan harus berstatus AKTIF.");
+        }
+        if (!Objects.equals(unit.getCoaDebetId(), l.coaId())) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-" + idx + ": Unit kendaraan tidak berada pada COA baris ini.");
+        }
+        if (otorisasiPersediaanService.isMenunggu(unit.getId())) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Unit sedang menunggu otorisasi Persediaan.");
+        }
+        if (persediaanJualMenungguQuery.isJualMenunggu(unit.getId(), excludeRequestId)) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Unit sedang menunggu jual di permintaan Ledger Lokal lain.");
+        }
+        if (unit.getHarga() == null || unit.getHarga().compareTo(l.nominal()) != 0) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Nominal harus sama dengan harga buku unit.");
+        }
+        String kodeUnit = unit.getKodeCabang() == null ? "" : unit.getKodeCabang().trim();
+        if (kodeUnit.isEmpty()) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-" + idx + ": Kode cabang unit kosong.");
+        }
+        if (!pickedUnitIds.add(unit.getId())) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Baris Kredit ke-"
+                  + idx
+                  + ": Unit yang sama tidak boleh dijual lebih dari sekali dalam satu jurnal.");
+        }
+        try {
+          cabangTrxJurnalService.assertCabangSiapUntukTag(kodeUnit);
+        } catch (ApiException ex) {
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST, "Baris Kredit ke-" + idx + ": " + ex.getMessage());
+        }
+        kodeCabang = kodeUnit;
+      } else {
+        persediaanId = null;
+      }
+
+      out.add(
+          new NormalizedLine(
+              l.side(),
+              l.coaId(),
+              l.nominal(),
+              l.keterangan(),
+              kodeCabang,
+              l.nomorRekening(),
+              l.bungaPa(),
+              l.penutupanRekening(),
+              l.pembukaanRekening(),
+              l.demandJenis(),
+              l.jangkaWaktuBulan(),
+              l.tanggalBuka(),
+              l.rincianAbaId(),
+              l.penempatanDeposito(),
+              l.pencairanDeposito(),
+              persediaanId));
+    }
+    return out;
+  }
+
+  /** Tulis TERJUAL setelah jurnal final sukses. Satu kegagalan membatalkan seluruh posting. */
+  private void applyPersediaanTerjual(List<NormalizedLine> lines) {
+    for (NormalizedLine nl : lines) {
+      if (nl.persediaanId() == null) {
+        continue;
+      }
+      TransaksiPersediaan unit =
+          persediaanRepository
+              .findById(nl.persediaanId())
+              .orElseThrow(
+                  () ->
+                      new ApiException(
+                          HttpStatus.CONFLICT,
+                          "Unit kendaraan tidak ditemukan. Penjualan dibatalkan."));
+      if (!PersediaanJenis.KENDARAAN.name().equals(unit.getJenis())
+          || !PersediaanStatus.AKTIF.equals(unit.getStatus())) {
+        throw new ApiException(
+            HttpStatus.CONFLICT,
+            "Unit kendaraan tidak lagi dapat dijual. Penjualan dibatalkan.");
+      }
+      unit.setStatus(PersediaanStatus.TERJUAL);
+      unit.touchUpdatedAt();
+      persediaanRepository.save(unit);
+    }
+  }
+
+  private boolean unitBolehDipilih(TransaksiPersediaan unit, Long coaId) {
+    if (unit == null || unit.getId() == null) {
+      return false;
+    }
+    if (!PersediaanJenis.KENDARAAN.name().equals(unit.getJenis())) {
+      return false;
+    }
+    if (!PersediaanStatus.AKTIF.equals(unit.getStatus())) {
+      return false;
+    }
+    if (!Objects.equals(coaId, unit.getCoaDebetId())) {
+      return false;
+    }
+    if (unit.getHarga() == null || unit.getHarga().compareTo(BigDecimal.ZERO) <= 0) {
+      return false;
+    }
+    if (unit.getKodeCabang() == null || unit.getKodeCabang().isBlank()) {
+      return false;
+    }
+    if (otorisasiPersediaanService.isMenunggu(unit.getId())) {
+      return false;
+    }
+    return !persediaanJualMenungguQuery.isJualMenunggu(unit.getId(), null);
+  }
+
+  private boolean isLeafUnderPersediaanKendaraan(Long leafId) {
+    Long parentId = persediaanKendaraanParentId();
+    if (parentId == null) {
+      return false;
+    }
+    return isLeafUnderPersediaanKendaraan(
+        leafId, parentId, coaService.collectSelfAndDescendantIds(parentId));
+  }
+
+  private static boolean isLeafUnderPersediaanKendaraan(
+      Long leafId, Long parentId, Set<Long> tree) {
+    if (leafId == null || parentId == null || tree == null) {
+      return false;
+    }
+    if (Objects.equals(parentId, leafId)) {
+      return false;
+    }
+    return tree.contains(leafId);
+  }
+
+  private Long persediaanKendaraanParentId() {
+    MasterPembukuanPersediaanResponse cfg = masterPembukuanService.getPersediaan();
+    return cfg == null ? null : cfg.kendaraanCoaId();
+  }
+
+  private static String ringkasanKendaraan(TransaksiPersediaan row) {
+    String joined =
+        String.join(
+            " ",
+            nullToEmpty(row.getJenisKendaraan()),
+            nullToEmpty(row.getMerk()),
+            nullToEmpty(row.getTipe()),
+            nullToEmpty(row.getNomorPolisi()));
+    String trimmed = joined.trim();
+    return trimmed.isEmpty() ? "Kendaraan #" + row.getId() : trimmed;
+  }
+
+  private static String nullToEmpty(String value) {
+    return value == null ? "" : value.trim();
+  }
+
   @SuppressWarnings("unchecked")
   private List<NormalizedLine> parseLinesFromSnapshot(
-      Long tellerUserId, Map<String, Object> payload) {
+      Long tellerUserId, Map<String, Object> payload, Long excludeRequestId) {
     Object raw = payload.get("lines");
     if (!(raw instanceof List<?> list) || list.isEmpty()) {
       throw new ApiException(
@@ -846,6 +1126,7 @@ public class TransaksiLedgerLokalService {
       LocalDate tanggalBuka = optionalLocalDateVal(map, "tanggalBuka");
       Long rincianAbaId = optionalLongVal(map, "rincianAbaId");
       String kodeCabang = stringVal(map, "kodeCabang");
+      Long persediaanId = optionalLongVal(map, "persediaanId");
       requests.add(
           new LedgerLokalLineRequest(
               side,
@@ -858,9 +1139,10 @@ public class TransaksiLedgerLokalService {
               jangkaWaktuBulan,
               tanggalBuka,
               rincianAbaId,
-              kodeCabang));
+              kodeCabang,
+              persediaanId));
     }
-    return normalizeAndValidateLines(tellerUserId, requests);
+    return normalizeAndValidateLines(tellerUserId, requests, excludeRequestId);
   }
 
   private Long requireLeafId(Long tellerUserId, Long coaId, String label) {
@@ -964,6 +1246,9 @@ public class TransaksiLedgerLokalService {
       if (l.pencairanDeposito()) {
         lm.put("pencairanDeposito", true);
         lm.put("rincianAbaId", l.rincianAbaId());
+      }
+      if (l.persediaanId() != null) {
+        lm.put("persediaanId", l.persediaanId());
       }
       lineMaps.add(lm);
     }
@@ -1191,5 +1476,6 @@ public class TransaksiLedgerLokalService {
       LocalDate tanggalBuka,
       Long rincianAbaId,
       boolean penempatanDeposito,
-      boolean pencairanDeposito) {}
+      boolean pencairanDeposito,
+      Long persediaanId) {}
 }

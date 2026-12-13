@@ -17,6 +17,9 @@ import java.time.LocalDate;
  * <p>Opsional Deposito (Rincian ABA): Debet leaf Deposito = penempatan ({@code nomorRekening},
  * {@code bungaPa}, {@code jangkaWaktuBulan}, {@code tanggalBuka}); Kredit leaf Deposito =
  * pencairan ({@code rincianAbaId} wajib; nominal harus sama dengan penempatan AKTIF).
+ *
+ * <p>Opsional jual tunai kendaraan: Kredit leaf di bawah induk Persediaan Kendaraan wajib
+ * {@code persediaanId}. Nominal terkunci = harga buku. Di luar baris itu field dikosongkan.
  */
 public record LedgerLokalLineRequest(
     @NotBlank(message = "Sisi baris wajib diisi (D atau C)")
@@ -36,4 +39,5 @@ public record LedgerLokalLineRequest(
     Integer jangkaWaktuBulan,
     LocalDate tanggalBuka,
     Long rincianAbaId,
-    @Size(max = 3, message = "Kode cabang maksimal 3 karakter") String kodeCabang) {}
+    @Size(max = 3, message = "Kode cabang maksimal 3 karakter") String kodeCabang,
+    Long persediaanId) {}

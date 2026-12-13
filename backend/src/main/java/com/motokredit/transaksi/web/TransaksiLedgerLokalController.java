@@ -8,6 +8,7 @@ import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiLedgerLokalRequest;
 import com.motokredit.transaksi.web.dto.LedgerLokalDemandHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalDepositoHintResponse;
+import com.motokredit.transaksi.web.dto.LedgerLokalPersediaanHintResponse;
 import com.motokredit.transaksi.web.dto.LedgerLokalTabunganHintResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiLedgerLokalResponse;
@@ -80,6 +81,14 @@ public class TransaksiLedgerLokalController {
       @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long coaId) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
     return ResponseEntity.ok(tellerLedgerLokalService.depositoHint(coaId));
+  }
+
+  /** Hint UI jual tunai kendaraan untuk satu leaf COA di bawah Persediaan Kendaraan. */
+  @GetMapping("/persediaan-hint/{coaId}")
+  public ResponseEntity<LedgerLokalPersediaanHintResponse> persediaanHint(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long coaId) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_LEDGER_LOKAL);
+    return ResponseEntity.ok(tellerLedgerLokalService.persediaanHint(coaId));
   }
 
   @PostMapping
