@@ -177,7 +177,7 @@ function PengkinianNasabahPanel({ snap }: { snap: Record<string, unknown> | null
     <>
       <p className={styles.hint}>
         {persediaan
-          ? 'Data hidup berubah hanya setelah Setuju. Jika harga berubah, jurnal PERSEDIAAN_ADJUST diposting ke leaf create yang sama (lihat panel Jurnal).'
+          ? 'Data hidup berubah hanya setelah Setuju. Jika harga berubah, pasangan Dr/Cr tampil di panel Preview Jurnal dan diposting ke leaf create yang sama saat Setuju.'
           : 'Pengkinian data tidak memposting jurnal. Data hidup berubah hanya setelah Setuju.'}
       </p>
       <div className={styles.kvGrid}>
@@ -433,6 +433,7 @@ export function OtorisasiDetailSections({
     detail.jenis === 'PENGKINIAN_DATA' || detail.jenis === 'OTOR_PERSEDIAAN'
   const subjek = typeof snap?.subjek === 'string' ? snap.subjek : ''
   const isConvertPersediaan = subjek === 'PERSEDIAAN_CONVERT'
+  const isMutasiPersediaan = subjek === 'PERSEDIAAN_MUTASI'
   const isPengkinianPanel =
     isPengkinian &&
     !isConvertPersediaan &&
@@ -505,7 +506,7 @@ export function OtorisasiDetailSections({
     ? [perubahanItem, jurnalItem]
     : isPengkinianPanel
       ? [perubahanItem]
-      : isConvertPersediaan
+      : isConvertPersediaan || isMutasiPersediaan
         ? [transaksiItem, jurnalItem, snapshotItem]
         : isPengkinian
           ? [transaksiItem, snapshotItem]

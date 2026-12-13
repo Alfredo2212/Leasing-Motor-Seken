@@ -18,6 +18,8 @@ import com.motokredit.otorisasi.web.dto.OtorisasiJurnalBlockResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiJurnalLineResponse;
 import com.motokredit.pembukuan.bdd.service.TransaksiBddService;
 import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
+import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
+import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.transaksi.service.TransaksiBiayaService;
 import com.motokredit.transaksi.service.TransaksiKasKasanahService;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
@@ -67,6 +69,8 @@ public class OtorisasiJurnalPreviewService {
   private final OtorisasiJurnalActualService jurnalActualService;
   private final UserAccountRepository userAccountRepository;
   private final ObjectMapper objectMapper;
+  private final JurnalPreviewHelper jurnalPreviewHelper;
+  private final TransaksiPersediaanRepository persediaanRepository;
 
   public OtorisasiJurnalPreviewService(
       DroppingAktivasiService droppingAktivasiService,
@@ -83,7 +87,9 @@ public class OtorisasiJurnalPreviewService {
       TransaksiPelunasanService pelunasanService,
       OtorisasiJurnalActualService jurnalActualService,
       UserAccountRepository userAccountRepository,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      JurnalPreviewHelper jurnalPreviewHelper,
+      TransaksiPersediaanRepository persediaanRepository) {
     this.droppingAktivasiService = droppingAktivasiService;
     this.setoranService = setoranService;
     this.penarikanService = penarikanService;
@@ -99,6 +105,8 @@ public class OtorisasiJurnalPreviewService {
     this.jurnalActualService = jurnalActualService;
     this.userAccountRepository = userAccountRepository;
     this.objectMapper = objectMapper;
+    this.jurnalPreviewHelper = jurnalPreviewHelper;
+    this.persediaanRepository = persediaanRepository;
   }
 
   @Transactional(readOnly = true)
@@ -111,28 +119,13 @@ public class OtorisasiJurnalPreviewService {
     }
     if (HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(req.getJenis())
         && OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
-      return previewPersediaanAdjust(req);
+      return previewPersediaan(req);
     }
     if (!OtorisasiRequestStatus.MENUNGGU.equals(req.getStatus())) {
       return jurnalActualService.buildForDetail(req);
     }
     try {
-      List<JurnalPreviewHelper.PreviewLine> drafts = buildPreviewLines(req);
-      if (drafts == null || drafts.isEmpty()) {
-        return OtorisasiJurnalBlockResponse.previewUnavailable(
-            "Tidak ada baris jurnal yang dapat di-preview untuk permintaan ini.");
-      }
-      // PREVIEW: User = pengaju, Otor = assignee (kandidat otor).
-      Long createdByUserId = req.getUserPengajuId();
-      Long authorizedByUserId = req.getAssigneeUserId();
-      Map<Long, String> usernameById = loadUsernames(createdByUserId, authorizedByUserId);
-      return OtorisasiJurnalBlockResponse.preview(
-          toResponseLines(drafts),
-          createdByUserId,
-          JurnalAttributionHelper.createdByUsername(createdByUserId, usernameById),
-          authorizedByUserId,
-          JurnalAttributionHelper.authorizedByUsername(
-              createdByUserId, authorizedByUserId, usernameById));
+      return toPreviewBlock(req, buildPreviewLines(req));
     } catch (ApiException ex) {
       String msg = ex.getMessage();
       if (msg == null || msg.isBlank()) {
@@ -148,62 +141,79 @@ public class OtorisasiJurnalPreviewService {
     }
   }
 
-  private OtorisasiJurnalBlockResponse previewPersediaanAdjust(OtorisasiRequest req) {
+  /**
+   * MENUNGGU Persediaan: pasangan Dr/Cr seperti mutasi Ledger. Pengkinian tanpa Δ harga tetap
+   * {@code NONE}.
+   */
+  private OtorisasiJurnalBlockResponse previewPersediaan(OtorisasiRequest req) {
     try {
+      if (req.getSnapshotRingkas() == null || req.getSnapshotRingkas().isBlank()) {
+        return OtorisasiJurnalBlockResponse.previewUnavailable(
+            "Snapshot otorisasi Persediaan tidak valid.");
+      }
       Map<String, Object> map =
           objectMapper.readValue(req.getSnapshotRingkas(), new TypeReference<>() {});
-      Object subjek = map.get("subjek");
-      if ("PERSEDIAAN_MUTASI".equals(subjek == null ? null : String.valueOf(subjek))) {
-        String arah = String.valueOf(map.get("arah"));
-        String nominal = map.get("hargaTotal") == null ? "" : String.valueOf(map.get("hargaTotal"));
-        String jurnal =
-            "JUAL".equalsIgnoreCase(arah)
-                ? "Dr COA lawan / Cr COA Persediaan"
-                : "Dr COA Persediaan / Cr COA lawan";
+      PersediaanJurnalPreviewPlan.Outcome outcome =
+          PersediaanJurnalPreviewPlan.fromSnapshot(map, mutasiKeterangan(map));
+      if (!outcome.hasPair()) {
+        String message = outcome.noneMessage();
         return OtorisasiJurnalBlockResponse.none(
-            "Setelah Setuju akan diposting jurnal baru "
-                + jurnal
-                + " sebesar Rp "
-                + nominal
-                + ". Stok belum berubah.");
+            message == null || message.isBlank()
+                ? PersediaanJurnalPreviewPlan.NONE_TANPA_DELTA
+                : message);
       }
-      if ("PERSEDIAAN_CONVERT".equals(subjek == null ? null : String.valueOf(subjek))) {
-        BigDecimal harga = toBd(map.get("harga"));
-        String hargaTxt = harga == null ? "harga stok" : "Rp " + harga.toPlainString();
-        return OtorisasiJurnalBlockResponse.none(
-            "Setelah Setuju akan diposting jurnal PERSEDIAAN_CONVERT: Dr COA keluar / Cr leaf"
-                + " Persediaan ("
-                + hargaTxt
-                + "), lalu buat Agunan COMPLETE.");
+      PersediaanJurnalPreviewPlan.Pair pair = outcome.pair();
+      return toPreviewBlock(
+          req,
+          jurnalPreviewHelper.fromPair(
+              pair.debetId(),
+              pair.kreditId(),
+              pair.nominal(),
+              pair.keteranganSistem(),
+              pair.keteranganUser(),
+              pair.eventType(),
+              PersediaanJurnalPreviewPlan.GROUP_KEY,
+              false));
+    } catch (ApiException ex) {
+      String msg = ex.getMessage();
+      if (msg == null || msg.isBlank()) {
+        msg = "Preview jurnal tidak dapat dibangun.";
       }
-      BigDecimal lama = toBd(map.get("hargaLama"));
-      BigDecimal baru = toBd(map.get("hargaBaru"));
-      if (lama == null || baru == null || lama.compareTo(baru) == 0) {
-        return OtorisasiJurnalBlockResponse.none(
-            "Pengkinian Persediaan tanpa perubahan harga — tidak ada jurnal Δ.");
-      }
-      BigDecimal delta = baru.subtract(lama);
-      String arah =
-          delta.compareTo(BigDecimal.ZERO) > 0
-              ? "naik Rp " + delta.toPlainString() + " (Dr leaf Persediaan / Cr leaf Kredit create)"
-              : "turun Rp " + delta.abs().toPlainString() + " (Cr leaf Persediaan / Dr leaf Kredit create)";
-      return OtorisasiJurnalBlockResponse.none(
-          "Setelah Setuju akan diposting jurnal PERSEDIAAN_ADJUST: harga " + arah + ".");
-    } catch (Exception e) {
-      return OtorisasiJurnalBlockResponse.none(
-          "Pengkinian Persediaan — jurnal Δ harga diposting saat Setuju bila harga berubah.");
+      return OtorisasiJurnalBlockResponse.previewUnavailable(msg);
+    } catch (Exception ex) {
+      return OtorisasiJurnalBlockResponse.previewUnavailable(
+          "Preview jurnal gagal dibangun karena data tidak lengkap.");
     }
   }
 
-  private static BigDecimal toBd(Object v) {
-    if (v == null) {
+  private String mutasiKeterangan(Map<String, Object> map) {
+    if (!"PERSEDIAAN_MUTASI".equals(String.valueOf(map.get("subjek")))) {
       return null;
     }
-    try {
-      return new BigDecimal(String.valueOf(v));
-    } catch (Exception e) {
+    Long id = PersediaanJurnalPreviewPlan.toLong(map.get("persediaanId"));
+    if (id == null) {
       return null;
     }
+    return persediaanRepository.findById(id).map(TransaksiPersediaan::getKeterangan).orElse(null);
+  }
+
+  /** PREVIEW: User = pengaju, Otor = assignee (kandidat otor). */
+  private OtorisasiJurnalBlockResponse toPreviewBlock(
+      OtorisasiRequest req, List<JurnalPreviewHelper.PreviewLine> drafts) {
+    if (drafts == null || drafts.isEmpty()) {
+      return OtorisasiJurnalBlockResponse.previewUnavailable(
+          "Tidak ada baris jurnal yang dapat di-preview untuk permintaan ini.");
+    }
+    Long createdByUserId = req.getUserPengajuId();
+    Long authorizedByUserId = req.getAssigneeUserId();
+    Map<Long, String> usernameById = loadUsernames(createdByUserId, authorizedByUserId);
+    return OtorisasiJurnalBlockResponse.preview(
+        toResponseLines(drafts),
+        createdByUserId,
+        JurnalAttributionHelper.createdByUsername(createdByUserId, usernameById),
+        authorizedByUserId,
+        JurnalAttributionHelper.authorizedByUsername(
+            createdByUserId, authorizedByUserId, usernameById));
   }
 
   private List<JurnalPreviewHelper.PreviewLine> buildPreviewLines(OtorisasiRequest req) {

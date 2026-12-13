@@ -180,7 +180,7 @@ export const OTORISASI_PENDING_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Pengkinian dengan subjek lain tetap memakai Info Transaksi + Ringkasan Snapshot, tanpa panel jurnal.',
+          text: 'Subjek pengkinian selain NASABAH, AGUNAN, dan PERSEDIAAN tetap memakai Info Transaksi + Ringkasan Snapshot, tanpa panel jurnal. OTOR_PERSEDIAAN tambah/jual stok (PERSEDIAAN_MUTASI) dan convert (PERSEDIAAN_CONVERT) menambah panel Preview Jurnal: pasangan Dr/Cr dry-run, belum memotong saldo. Pengkinian harga yang berubah menampilkan pasangan yang sama. Tanpa perubahan harga: Pengkinian Persediaan tanpa perubahan harga — tidak ada jurnal Δ.',
         },
       ],
     },
