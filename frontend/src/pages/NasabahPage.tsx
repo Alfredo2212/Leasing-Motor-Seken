@@ -17,7 +17,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Row,
   Select,
   Space,
@@ -49,6 +48,10 @@ import {
   type Wilayah,
 } from '../api/debitur'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
+import {
+  OtorisasiRequestModal,
+  type OtorisasiRequestSubmitValues,
+} from '../components/otorisasi/OtorisasiRequestModal'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import styles from './NasabahPage.module.css'
 
@@ -63,15 +66,6 @@ function toIsoDate(value: unknown): string | null {
     return value.isValid() ? value.format('YYYY-MM-DD') : null
   }
   return null
-}
-
-function isFormValidateError(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err != null &&
-    'errorFields' in err &&
-    Array.isArray((err as { errorFields?: unknown }).errorFields)
-  )
 }
 
 const JENIS_KELAMIN = [
@@ -295,7 +289,6 @@ export function NasabahPage() {
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [form] = Form.useForm<FormValues>()
-  const [otorForm] = Form.useForm<{ assigneeUserId?: number; password?: string }>()
 
   const [provinsi, setProvinsi] = useState<Wilayah[]>([])
   const [provinsiLoading, setProvinsiLoading] = useState(true)
@@ -938,7 +931,6 @@ export function NasabahPage() {
         })
         return
       }
-      otorForm.resetFields()
       setOtorOpen(true)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal memuat petugas otorisasi')
@@ -947,27 +939,22 @@ export function NasabahPage() {
     }
   }
 
-  const submitPengkinian = async (jalur: 'REMOTE' | 'MEJA') => {
-    try {
-      const fields = jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
-      const v = await otorForm.validateFields([...fields])
-      await persist({
-        asDraft: false,
-        otor: {
-          assigneeUserId: v.assigneeUserId!,
-          jalur,
-          password: v.password,
-        },
-      })
-    } catch (err) {
-      if (isFormValidateError(err)) {
-        message.warning(
-          jalur === 'MEJA'
-            ? 'Lengkapi petugas otorisasi dan password login.'
-            : 'Pilih petugas otorisasi terlebih dahulu.',
-        )
-      }
+  const submitPengkinian = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
+    if (jalur === 'MEJA' && !v.password) {
+      message.warning('Lengkapi petugas otorisasi dan password login.')
+      return
     }
+    await persist({
+      asDraft: false,
+      otor: {
+        assigneeUserId: v.assigneeUserId,
+        jalur,
+        password: v.password,
+      },
+    })
   }
 
   const onSimpanDraft = () => void persist({ asDraft: true, leaveToList: true })
@@ -1815,61 +1802,22 @@ export function NasabahPage() {
             </div>
           </Form>
 
-          <Modal
+          <OtorisasiRequestModal
             title="Otorisasi pengkinian data"
             open={otorOpen}
             onCancel={() => setOtorOpen(false)}
-            footer={null}
-            destroyOnClose
             maskClosable={false}
+            kandidat={kandidat}
+            loading={saving}
+            assigneePlaceholder="User ber-HAK Pengkinian Data"
+            onRemote={(v) => void submitPengkinian('REMOTE', v)}
+            onMeja={(v) => void submitPengkinian('MEJA', v)}
           >
             <Typography.Paragraph type="secondary">
               Perubahan nasabah COMPLETE tidak langsung disimpan. Pilih petugas otorisasi, lalu minta
               otorisasi atau setujui langsung di meja.
             </Typography.Paragraph>
-            <Form form={otorForm} layout="vertical">
-              <Form.Item
-                name="assigneeUserId"
-                label="Petugas otorisasi"
-                rules={[{ required: true, message: 'Pilih petugas otorisasi' }]}
-              >
-                <Select
-                  options={kandidat.map((k) => ({
-                    value: k.userId,
-                    label: `${k.fullName} (${k.username})`,
-                  }))}
-                  placeholder="User ber-HAK Pengkinian Data"
-                />
-              </Form.Item>
-              <Button
-                htmlType="button"
-                loading={saving}
-                onClick={() => void submitPengkinian('REMOTE')}
-                block
-              >
-                Minta Otorisasi
-              </Button>
-              <Typography.Title level={5} style={{ marginTop: 16 }}>
-                Otorisasi langsung
-              </Typography.Title>
-              <Form.Item
-                name="password"
-                label="Password login petugas"
-                rules={[{ required: true, message: 'Password petugas wajib diisi' }]}
-              >
-                <Input.Password />
-              </Form.Item>
-              <Button
-                htmlType="button"
-                type="primary"
-                loading={saving}
-                onClick={() => void submitPengkinian('MEJA')}
-                block
-              >
-                Setuju Langsung
-              </Button>
-            </Form>
-          </Modal>
+          </OtorisasiRequestModal>
         </div>
       </SettingPageLayout>
     )

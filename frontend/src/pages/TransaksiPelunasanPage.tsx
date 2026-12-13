@@ -6,17 +6,18 @@ import {
   Button,
   Descriptions,
   Form,
-  Input,
   InputNumber,
-  Modal,
   Table,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { type KreditListItem } from '../api/kredit'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
-import { LongLabelSelect } from '../components/form/LongLabelSelect'
 import { RekeningKreditSearchInput } from '../components/form/RekeningKreditSearchInput'
+import {
+  OtorisasiRequestModal,
+  type OtorisasiRequestSubmitValues,
+} from '../components/otorisasi/OtorisasiRequestModal'
 import {
   createPelunasan,
   previewPelunasan,
@@ -28,11 +29,6 @@ import journalDenseStyles from '../components/table/journalDenseTable.module.css
 import { formatRp } from '../utils/formatMoney'
 
 const { Paragraph, Text } = Typography
-
-type OtorForm = {
-  assigneeUserId?: number
-  password?: string
-}
 
 /** Samakan dengan EarlyPayoffCalculator.roundRp (HALF_UP ke rupiah). */
 function roundRp(n: number) {
@@ -122,7 +118,6 @@ export function TransaksiPelunasanPage() {
   const [saving, setSaving] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
-  const [otorForm] = Form.useForm<OtorForm>()
 
   const doPreview = async (pct?: number | null, norekOverride?: string) => {
     const key = (norekOverride ?? norek).trim()
@@ -210,7 +205,6 @@ export function TransaksiPelunasanPage() {
     try {
       const list = await listKandidat('OTOR_PELUNASAN_DIPERCEPAT')
       setKandidat(list)
-      otorForm.resetFields()
       setOtorOpen(true)
       if (list.length === 0) {
         message.warning('Tidak ada tukang otor dengan HAK OTOR_PELUNASAN_DIPERCEPAT.')
@@ -222,19 +216,19 @@ export function TransaksiPelunasanPage() {
     }
   }
 
-  const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
+  const submitWithOtor = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
     if (!preview || penaltyPct == null || bungaComponent == null || dendaComponent == null) return
     try {
-      const fields =
-        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
-      const v = await otorForm.validateFields([...fields])
       setSaving(true)
       const res = await createPelunasan({
         nomorRekeningKredit: preview.nomorRekeningKredit,
         penaltyPct,
         bungaComponent,
         dendaComponent,
-        assigneeUserId: v.assigneeUserId!,
+        assigneeUserId: v.assigneeUserId,
         jalur,
         password: v.password,
       })
@@ -448,44 +442,24 @@ export function TransaksiPelunasanPage() {
         </>
       )}
 
-      <Modal
+      <OtorisasiRequestModal
         title="Otorisasi pelunasan dipercepat"
         open={otorOpen}
         onCancel={() => setOtorOpen(false)}
-        footer={null}
-        destroyOnClose
+        kandidat={kandidat}
+        loading={saving}
+        assigneePlaceholder="Pilih tukang otor"
+        emptyPlaceholder="Tidak ada tukang otor dengan HAK OTOR_PELUNASAN_DIPERCEPAT."
+        formatOptionLabel={(k) =>
+          `${k.fullName} (${k.username})${k.online ? '' : ' — offline'}`
+        }
+        onRemote={(v) => void submitWithOtor('REMOTE', v)}
+        onMeja={(v) => void submitWithOtor('MEJA', v)}
       >
         <Paragraph type="secondary">
           Selalu wajib otor (tanpa limit). Pilih tukang otor, lalu Minta Otorisasi atau otor di meja.
         </Paragraph>
-        <Form form={otorForm} layout="vertical">
-          <Form.Item
-            name="assigneeUserId"
-            label="Tukang otor"
-            rules={[{ required: true, message: 'Tukang otor wajib dipilih' }]}
-          >
-            <LongLabelSelect
-              placeholder="Pilih tukang otor"
-              options={kandidat.map((k) => ({
-                value: k.userId,
-                label: `${k.fullName} (${k.username})${k.online ? '' : ' — offline'}`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="password" label="Password tukang otor (untuk otor di meja)">
-            <Input.Password placeholder="Wajib jika otor di meja" />
-          </Form.Item>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <Button onClick={() => setOtorOpen(false)}>Batal</Button>
-            <Button loading={saving} onClick={() => void submitWithOtor('REMOTE')}>
-              Minta Otorisasi
-            </Button>
-            <Button type="primary" loading={saving} onClick={() => void submitWithOtor('MEJA')}>
-              Otor di Meja
-            </Button>
-          </div>
-        </Form>
-      </Modal>
+      </OtorisasiRequestModal>
     </SettingPageLayout>
   )
 }

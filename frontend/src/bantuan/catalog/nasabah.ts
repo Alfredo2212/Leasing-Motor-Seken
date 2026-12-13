@@ -430,20 +430,20 @@ export const NASABAH_GUIDE: HelpGuide = {
           headers: ['Kontrol', 'Arti'],
           rows: [
             [
-              'Petugas otorisasi',
-              'Wajib. Opsi dari listKandidat(PENGKINIAN_DATA). Label: {fullName} ({username}). Placeholder: User ber-HAK Pengkinian Data. Validasi: Pilih petugas otorisasi.',
+              'Tukang otor',
+              'Wajib. Opsi dari listKandidat(PENGKINIAN_DATA). Label: {fullName} ({username}). Placeholder: User ber-HAK Pengkinian Data. Validasi field: Pilih assignee. maskClosable false; tutup lewat X.',
             ],
             [
               'Minta Otorisasi',
-              'Jalur REMOTE. Hanya assignee. Warning validasi: Pilih petugas otorisasi terlebih dahulu.',
+              'Jalur REMOTE. Hanya assignee. Password tidak ikut divalidasi.',
             ],
             [
-              'Password login petugas',
-              'Wajib untuk Setuju Langsung. Rules: Password petugas wajib diisi.',
+              'Password login assignee',
+              'Bukan rule wajib pada field, supaya REMOTE tetap jalan. Setuju (MEJA) menolak password kosong di handler.',
             ],
             [
-              'Setuju Langsung',
-              'Jalur MEJA + password. Warning: Lengkapi petugas otorisasi dan password login.',
+              'Setuju',
+              'Jalur MEJA + password. Warning jika password kosong: Lengkapi petugas otorisasi dan password login.',
             ],
           ],
         },

@@ -283,20 +283,20 @@ export const AGUNAN_GUIDE: HelpGuide = {
           headers: ['Kontrol', 'Arti'],
           rows: [
             [
-              'Petugas otorisasi',
-              'listKandidat(PENGKINIAN_DATA). Placeholder: User ber-HAK Pengkinian Data. Rules: Pilih petugas otorisasi.',
+              'Tukang otor',
+              'listKandidat(PENGKINIAN_DATA). Placeholder: User ber-HAK Pengkinian Data. Validasi field: Pilih assignee. maskClosable false; tutup lewat X.',
             ],
             [
               'Minta Otorisasi',
-              'Jalur REMOTE. Warning: Pilih petugas otorisasi terlebih dahulu.',
+              'Jalur REMOTE. Hanya assignee. Nonaktif saat dialog agunan ganda terbuka.',
             ],
             [
-              'Password login petugas',
-              'Wajib MEJA. Password petugas wajib diisi.',
+              'Password login assignee',
+              'Bukan rule wajib pada field, supaya REMOTE tetap jalan. Setuju (MEJA) menolak password kosong di handler.',
             ],
             [
-              'Setuju Langsung',
-              'Jalur MEJA. Warning: Lengkapi petugas otorisasi dan password login.',
+              'Setuju',
+              'Jalur MEJA + password. Warning jika password kosong: Lengkapi petugas otorisasi dan password login. Nonaktif saat dialog agunan ganda terbuka.',
             ],
           ],
         },

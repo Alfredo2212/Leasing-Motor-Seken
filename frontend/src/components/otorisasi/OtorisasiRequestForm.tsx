@@ -25,6 +25,8 @@ export type OtorisasiRequestFormProps = {
   assigneePlaceholder: string
   /** Placeholder select saat kandidat kosong. */
   emptyPlaceholder?: string
+  /** Label opsi. Default: `{fullName} ({username})`. */
+  formatOptionLabel?: (kandidat: OtorisasiKandidat) => string
   onRemote: (values: OtorisasiRequestSubmitValues) => void | Promise<void>
   onMeja: (values: OtorisasiRequestSubmitValues) => void | Promise<void>
 }
@@ -39,6 +41,7 @@ export function OtorisasiRequestForm({
   disabled,
   assigneePlaceholder,
   emptyPlaceholder = DEFAULT_EMPTY_PLACEHOLDER,
+  formatOptionLabel = (k) => `${k.fullName} (${k.username})`,
   onRemote,
   onMeja,
 }: OtorisasiRequestFormProps) {
@@ -76,7 +79,7 @@ export function OtorisasiRequestForm({
         <LongLabelSelect
           options={kandidat.map((k) => ({
             value: k.userId,
-            label: `${k.fullName} (${k.username})`,
+            label: formatOptionLabel(k),
           }))}
           placeholder={noKandidat ? emptyPlaceholder : assigneePlaceholder}
           disabled={controlsDisabled}

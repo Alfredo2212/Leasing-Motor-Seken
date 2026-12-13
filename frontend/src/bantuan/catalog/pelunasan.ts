@@ -182,20 +182,23 @@ export const PELUNASAN_GUIDE: HelpGuide = {
           text: 'Judul modal: Otorisasi pelunasan dipercepat. Teks: Selalu wajib otor (tanpa limit). Pilih tukang otor, lalu Minta Otorisasi atau otor di meja.',
         },
         {
+          type: 'p',
+          text: 'Tutup lewat X. Tidak ada tombol Batal. Tombol tersusun vertikal: Minta Otorisasi, lalu blok Otorisasi langsung (password + Setuju).',
+        },
+        {
           type: 'table',
           headers: ['Field / tombol', 'Arti'],
           rows: [
             [
               'Tukang otor',
-              'Wajib. Pesan: Tukang otor wajib dipilih. Placeholder: Pilih tukang otor. Label opsi: {nama} ({username}), ditambah — offline jika tidak online. Offline tetap bisa dipilih.',
+              'Wajib. Pesan: Pilih assignee. Placeholder jika ada kandidat: Pilih tukang otor. Jika kosong: Tidak ada tukang otor dengan HAK OTOR_PELUNASAN_DIPERCEPAT. Label opsi: {nama} ({username}), ditambah — offline jika tidak online. Offline tetap bisa dipilih. Select dan kedua tombol nonaktif jika tidak ada kandidat.',
             ],
             [
-              'Password tukang otor (untuk otor di meja)',
-              'Placeholder: Wajib jika otor di meja. Dipakai hanya tombol Otor di Meja. Form tidak menolak kosong di klien; server menolak.',
+              'Password login assignee',
+              'Untuk Setuju (MEJA). Form tidak menolak kosong di klien; server menolak.',
             ],
-            ['Batal', 'Menutup modal.'],
             ['Minta Otorisasi', 'Jalur REMOTE. Password tidak dikirim.'],
-            ['Otor di Meja', 'Jalur MEJA. Mengirim password tukang otor yang dipilih.'],
+            ['Setuju', 'Jalur MEJA. Mengirim password tukang otor yang dipilih.'],
           ],
         },
         {
