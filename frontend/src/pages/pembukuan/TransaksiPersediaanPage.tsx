@@ -30,6 +30,11 @@ import {
   type MasterPembukuanPersediaan,
 } from '../../api/masterPembukuan'
 import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
+import { OtorisasiRequestForm } from '../../components/otorisasi/OtorisasiRequestForm'
+import {
+  OtorisasiRequestModal,
+  type OtorisasiRequestSubmitValues,
+} from '../../components/otorisasi/OtorisasiRequestModal'
 import { type KreditListItem } from '../../api/kredit'
 import { RekeningKreditSearchInput } from '../../components/form/RekeningKreditSearchInput'
 import {
@@ -131,14 +136,12 @@ export function TransaksiPersediaanPage() {
   const [arah, setArah] = useState<'TAMBAH' | 'JUAL'>('TAMBAH')
   const [convertOpen, setConvertOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
-  const [assigneeId, setAssigneeId] = useState<number | null>(null)
-  const [jalur, setJalur] = useState<'REMOTE' | 'MEJA'>('REMOTE')
-  const [password, setPassword] = useState('')
   const [convertLoanId, setConvertLoanId] = useState<number | null>(null)
   const [convertNorek, setConvertNorek] = useState('')
   const [convertTaksasi, setConvertTaksasi] = useState<number | null>(null)
   const [convertCoaDebetKeluarId, setConvertCoaDebetKeluarId] = useState<number | null>(null)
   const [form] = Form.useForm<FormValues>()
+  const hargaWatch = Form.useWatch('harga', form)
   const [userHome, setUserHome] = useState<string | null>(null)
 
   const canMutateRow = useCallback(
@@ -327,9 +330,6 @@ export function TransaksiPersediaanPage() {
     try {
       const list = await listKandidat('OTOR_PERSEDIAAN')
       setKandidat(list)
-      setAssigneeId(null)
-      setJalur('REMOTE')
-      setPassword('')
       setOtorMode('PENGKINIAN')
       setOtorOpen(true)
     } catch (err) {
@@ -346,9 +346,6 @@ export function TransaksiPersediaanPage() {
     try {
       const list = await listKandidat('OTOR_PERSEDIAAN')
       setKandidat(list)
-      setAssigneeId(null)
-      setJalur('REMOTE')
-      setPassword('')
       setConvertLoanId(null)
       setConvertNorek('')
       setConvertTaksasi(null)
@@ -369,7 +366,10 @@ export function TransaksiPersediaanPage() {
     setConvertNorek('')
   }
 
-  const onConfirmConvert = async () => {
+  const onConfirmConvert = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
     if (!editing) return
     if (convertLoanId == null) {
       message.error('Kontrak kredit wajib dipilih.')
@@ -387,11 +387,11 @@ export function TransaksiPersediaanPage() {
       message.error('COA Debet keluar tidak boleh sama dengan leaf Persediaan.')
       return
     }
-    if (!assigneeId) {
+    if (!v.assigneeUserId) {
       message.error('Pilih petugas otorisasi.')
       return
     }
-    if (jalur === 'MEJA' && !password.trim()) {
+    if (jalur === 'MEJA' && !v.password?.trim()) {
       message.error('Password tukang otor wajib diisi.')
       return
     }
@@ -401,9 +401,9 @@ export function TransaksiPersediaanPage() {
         loanContractId: convertLoanId,
         nilaiTaksasi: convertTaksasi,
         coaDebetKeluarId: convertCoaDebetKeluarId,
-        pengkinianAssigneeUserId: assigneeId,
+        pengkinianAssigneeUserId: v.assigneeUserId,
         pengkinianJalur: jalur,
-        pengkinianPassword: jalur === 'MEJA' ? password : undefined,
+        pengkinianPassword: jalur === 'MEJA' ? v.password : undefined,
       })
       message.success(res.message)
       setConvertOpen(false)
@@ -495,13 +495,16 @@ export function TransaksiPersediaanPage() {
     }
   }
 
-  const onConfirmPengkinian = async () => {
+  const onConfirmPengkinian = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
     if (!editing) return
-    if (!assigneeId) {
+    if (!v.assigneeUserId) {
       message.error('Pilih petugas otorisasi.')
       return
     }
-    if (jalur === 'MEJA' && !password.trim()) {
+    if (jalur === 'MEJA' && !v.password?.trim()) {
       message.error('Password tukang otor wajib diisi.')
       return
     }
@@ -520,9 +523,9 @@ export function TransaksiPersediaanPage() {
         editing.id,
         {
           ...buildFieldPayload(values),
-          pengkinianAssigneeUserId: assigneeId,
+          pengkinianAssigneeUserId: v.assigneeUserId,
           pengkinianJalur: jalur,
-          pengkinianPassword: jalur === 'MEJA' ? password : undefined,
+          pengkinianPassword: jalur === 'MEJA' ? v.password : undefined,
           hapusFotoIds: hapusFotoIds.length ? hapusFotoIds : undefined,
         },
         files.length ? files : undefined,
@@ -603,9 +606,6 @@ export function TransaksiPersediaanPage() {
       if (needsOtor(limitPersediaan, values.harga)) {
         const list = await listKandidat('OTOR_PERSEDIAAN')
         setKandidat(list)
-        setAssigneeId(null)
-        setJalur('REMOTE')
-        setPassword('')
         setOtorMode('MUTASI')
         setOtorOpen(true)
         message.info('Harga total melebihi Limit Persediaan. Pilih petugas otorisasi.')
@@ -618,20 +618,23 @@ export function TransaksiPersediaanPage() {
     }
   }
 
-  const onConfirmMutasi = async () => {
-    if (!assigneeId) {
+  const onConfirmMutasi = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
+    if (!v.assigneeUserId) {
       message.error('Pilih petugas otorisasi.')
       return
     }
-    if (jalur === 'MEJA' && !password.trim()) {
+    if (jalur === 'MEJA' && !v.password?.trim()) {
       message.error('Password tukang otor wajib diisi.')
       return
     }
     try {
       await submitMutasi({
-        assigneeUserId: assigneeId,
+        assigneeUserId: v.assigneeUserId,
         jalur,
-        password: jalur === 'MEJA' ? password : undefined,
+        password: jalur === 'MEJA' ? v.password : undefined,
       })
     } catch (err) {
       if (err && typeof err === 'object' && 'errorFields' in err) return
@@ -1043,7 +1046,7 @@ export function TransaksiPersediaanPage() {
         </Space>
       </Form>
 
-      <Modal
+      <OtorisasiRequestModal
         title={
           otorMode === 'MUTASI'
             ? 'Window otor — Posting Persediaan'
@@ -1051,52 +1054,34 @@ export function TransaksiPersediaanPage() {
         }
         open={otorOpen}
         onCancel={() => setOtorOpen(false)}
-        onOk={() => void (otorMode === 'MUTASI' ? onConfirmMutasi() : onConfirmPengkinian())}
-        okText="Kirim"
-        cancelText="Batal"
-        confirmLoading={saving}
-        destroyOnClose
+        kandidat={kandidat}
+        loading={saving}
+        assigneePlaceholder="User ber-HAK Otorisasi Persediaan"
+        onRemote={(v) =>
+          void (otorMode === 'MUTASI'
+            ? onConfirmMutasi('REMOTE', v)
+            : onConfirmPengkinian('REMOTE', v))
+        }
+        onMeja={(v) =>
+          void (otorMode === 'MUTASI'
+            ? onConfirmMutasi('MEJA', v)
+            : onConfirmPengkinian('MEJA', v))
+        }
       >
-        <Form layout="vertical">
-          <Form.Item label="Petugas otorisasi" required>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="User ber-HAK Otorisasi Persediaan"
-              value={assigneeId ?? undefined}
-              onChange={(v) => setAssigneeId(v)}
-              options={kandidat.map((k) => ({
-                value: k.userId,
-                label: `${k.fullName} (${k.username})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item label="Jalur">
-            <Radio.Group
-              value={jalur}
-              onChange={(e) => setJalur(e.target.value as 'REMOTE' | 'MEJA')}
-              options={[
-                { value: 'REMOTE', label: 'Remote' },
-                { value: 'MEJA', label: 'Meja' },
-              ]}
-            />
-          </Form.Item>
-          {jalur === 'MEJA' ? (
-            <Form.Item label="Password tukang otor" required>
-              <Input.Password value={password} onChange={(e) => setPassword(e.target.value)} />
-            </Form.Item>
-          ) : null}
-        </Form>
-      </Modal>
+        <Paragraph type="secondary">
+          {otorMode === 'MUTASI' ? 'Harga total' : 'Harga'}: {formatRp(hargaWatch)}
+        </Paragraph>
+      </OtorisasiRequestModal>
 
       <Modal
         title="Jadikan Agunan — Convert Persediaan"
         open={convertOpen}
         onCancel={() => setConvertOpen(false)}
-        onOk={() => void onConfirmConvert()}
-        okText="Ajukan Convert"
-        cancelText="Batal"
-        confirmLoading={saving}
+        footer={
+          <Button onClick={() => setConvertOpen(false)} disabled={saving}>
+            Batal
+          </Button>
+        }
         destroyOnClose
         width={560}
       >
@@ -1144,35 +1129,14 @@ export function TransaksiPersediaanPage() {
               options={kreditSelect.filter((o) => o.value !== editing?.coaDebetId)}
             />
           </Form.Item>
-          <Form.Item label="Petugas otorisasi" required>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="User ber-HAK Otorisasi Persediaan"
-              value={assigneeId ?? undefined}
-              onChange={(v) => setAssigneeId(v)}
-              options={kandidat.map((k) => ({
-                value: k.userId,
-                label: `${k.fullName} (${k.username})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item label="Jalur">
-            <Radio.Group
-              value={jalur}
-              onChange={(e) => setJalur(e.target.value as 'REMOTE' | 'MEJA')}
-              options={[
-                { value: 'REMOTE', label: 'Remote' },
-                { value: 'MEJA', label: 'Meja' },
-              ]}
-            />
-          </Form.Item>
-          {jalur === 'MEJA' ? (
-            <Form.Item label="Password tukang otor" required>
-              <Input.Password value={password} onChange={(e) => setPassword(e.target.value)} />
-            </Form.Item>
-          ) : null}
         </Form>
+        <OtorisasiRequestForm
+          kandidat={kandidat}
+          loading={saving}
+          assigneePlaceholder="User ber-HAK Otorisasi Persediaan"
+          onRemote={(v) => void onConfirmConvert('REMOTE', v)}
+          onMeja={(v) => void onConfirmConvert('MEJA', v)}
+        />
       </Modal>
 
       <Space style={{ marginBottom: 8 }}>
