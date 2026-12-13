@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, App, Button, Drawer, Form, Input, Select, Space, Table, Typography } from 'antd'
+import { Alert, App, Button, Drawer, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { listKredit, type KreditListItem } from '../api/kredit'
 import {
@@ -11,25 +11,15 @@ import {
   type OtorisasiKandidat,
 } from '../api/otorisasi'
 import { JadwalNotebookPreview } from '../components/JadwalNotebookPreview'
+import {
+  OtorisasiRequestForm,
+  type OtorisasiRequestSubmitValues,
+} from '../components/otorisasi/OtorisasiRequestForm'
 import { usePeringatanKolGrup } from '../components/peringatan/usePeringatanKolGrup'
 import { CabangFilterSelect } from '../components/CabangFilterSelect'
 import { useCabangFilter } from '../hooks/useCabangFilter'
 
 const { Title, Text } = Typography
-
-type OtorForm = {
-  assigneeUserId?: number
-  password?: string
-}
-
-function isFormValidateError(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err != null &&
-    'errorFields' in err &&
-    Array.isArray((err as { errorFields?: unknown }).errorFields)
-  )
-}
 
 /** Dropping — list draft + panel otor kompak (non-blocking) + preview jadwal. */
 export function DroppingPage() {
@@ -49,7 +39,7 @@ export function DroppingPage() {
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
   const [busy, setBusy] = useState(false)
   const [openingOtorId, setOpeningOtorId] = useState<number | null>(null)
-  const [form] = Form.useForm<OtorForm>()
+  const [otorFormKey, setOtorFormKey] = useState(0)
   const [previewLoanId, setPreviewLoanId] = useState<number | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   const { denganPeringatan, modal: peringatanKolModal, terbuka: peringatanKolTerbuka } =
@@ -103,7 +93,7 @@ export function DroppingPage() {
       }
       setLoanId(row.id)
       setLoanRef(row.noReferensiInternal)
-      form.resetFields()
+      setOtorFormKey((n) => n + 1)
       setOtorOpen(true)
     } catch (err) {
       const text = err instanceof Error ? err.message : 'Tidak bisa buka panel otor'
@@ -137,35 +127,29 @@ export function DroppingPage() {
     }
   }
 
-  const onMinta = async () => {
+  const onMinta = async (v: OtorisasiRequestSubmitValues) => {
     if (loanId == null) return
     try {
-      const v = await form.validateFields(['assigneeUserId'])
       setBusy(true)
-      const res = await mintaOtorisasi(loanId, v.assigneeUserId!)
+      const res = await mintaOtorisasi(loanId, v.assigneeUserId)
       message.success(
         `${res.message} Buka menu Otorisasi → Otorisasi Pending untuk memeriksa atau memutus.`,
       )
       setOtorOpen(false)
       await load()
     } catch (err) {
-      if (isFormValidateError(err)) {
-        message.warning('Pilih tukang otor terlebih dahulu.')
-        return
-      }
       message.error(err instanceof Error ? err.message : 'Gagal minta otorisasi')
     } finally {
       setBusy(false)
     }
   }
 
-  const jalankanSetuju = async () => {
+  const jalankanSetuju = async (v: OtorisasiRequestSubmitValues) => {
     if (loanId == null || setujuLock.current) return
     setujuLock.current = true
     try {
-      const v = await form.validateFields(['assigneeUserId', 'password'])
       setBusy(true)
-      const res = await setujuLangsung(loanId, v.assigneeUserId!, v.password!)
+      const res = await setujuLangsung(loanId, v.assigneeUserId, v.password!)
       setOtorOpen(false)
       modal.success({
         title: 'Dropping disetujui — kredit aktif',
@@ -175,10 +159,6 @@ export function DroppingPage() {
       message.success(res.message)
       await load()
     } catch (err) {
-      if (isFormValidateError(err)) {
-        message.warning('Lengkapi tukang otor dan password login assignee.')
-        return
-      }
       message.error(err instanceof Error ? err.message : 'Gagal otorisasi langsung')
     } finally {
       setujuLock.current = false
@@ -186,19 +166,9 @@ export function DroppingPage() {
     }
   }
 
-  const onSetujuLangsung = async () => {
+  const onSetujuLangsung = async (v: OtorisasiRequestSubmitValues) => {
     if (loanId == null || busy || peringatanKolTerbuka || setujuLock.current) return
-    try {
-      await form.validateFields(['assigneeUserId', 'password'])
-    } catch (err) {
-      if (isFormValidateError(err)) {
-        message.warning('Lengkapi tukang otor dan password login assignee.')
-        return
-      }
-      message.error(err instanceof Error ? err.message : 'Gagal otorisasi langsung')
-      return
-    }
-    await denganPeringatan(loanId, jalankanSetuju)
+    await denganPeringatan(loanId, () => jalankanSetuju(v))
   }
 
   const onCabut = async (row: KreditListItem) => {
@@ -330,40 +300,16 @@ export function DroppingPage() {
           Tutup panel tanpa otor langsung: permintaan masuk Otorisasi Pending (pengaju & tukang
           otor melihat layar yang sama).
         </Text>
-        <Form form={form} layout="vertical" size="small">
-          <Form.Item
-            name="assigneeUserId"
-            label="Tukang otor"
-            rules={[{ required: true, message: 'Pilih assignee' }]}
-          >
-            <Select
-              options={kandidat.map((k) => ({
-                value: k.userId,
-                label: `${k.fullName} (${k.username})`,
-              }))}
-              placeholder="User ber-HAK DROPPING_KREDIT"
-            />
-          </Form.Item>
-          <Button htmlType="button" type="default" loading={busy} onClick={() => void onMinta()} block>
-            Minta Otorisasi
-          </Button>
-          <Title level={5} style={{ marginTop: 16, marginBottom: 8 }}>
-            Otorisasi langsung
-          </Title>
-          <Form.Item name="password" label="Password login assignee">
-            <Input.Password />
-          </Form.Item>
-          <Button
-            htmlType="button"
-            type="primary"
-            loading={busy}
-            disabled={peringatanKolTerbuka}
-            onClick={() => void onSetujuLangsung()}
-            block
-          >
-            Setuju
-          </Button>
-        </Form>
+        <OtorisasiRequestForm
+          key={otorFormKey}
+          kandidat={kandidat}
+          loading={busy}
+          mejaDisabled={peringatanKolTerbuka}
+          assigneePlaceholder="User ber-HAK DROPPING_KREDIT"
+          emptyPlaceholder="Tidak ada user ber-HAK DROPPING_KREDIT"
+          onRemote={(v) => void onMinta(v)}
+          onMeja={(v) => void onSetujuLangsung(v)}
+        />
       </Drawer>
 
       <JadwalNotebookPreview

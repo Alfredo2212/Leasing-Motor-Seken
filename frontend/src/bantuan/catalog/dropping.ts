@@ -170,7 +170,7 @@ export const DROPPING_GUIDE: HelpGuide = {
           rows: [
             [
               'Tukang otor',
-              'Wajib. Opsi kandidat DROPPING_KREDIT: {fullName} ({username}). Placeholder: User ber-HAK DROPPING_KREDIT. Rules: Pilih assignee. Warning FE: Pilih tukang otor terlebih dahulu.',
+              'Wajib. Opsi kandidat DROPPING_KREDIT: {fullName} ({username}). Placeholder: User ber-HAK DROPPING_KREDIT. Jika panel terbuka tanpa kandidat (list MENUNGGU kosong): placeholder Tidak ada user ber-HAK DROPPING_KREDIT; select dan kedua tombol nonaktif. Pesan wajib di kolom: Pilih assignee.',
             ],
             [
               'Minta Otorisasi',
@@ -182,7 +182,7 @@ export const DROPPING_GUIDE: HelpGuide = {
             ],
             [
               'Setuju',
-              'Otorisasi langsung meja. Validasi: Lengkapi tukang otor dan password login assignee. BE password: Password tukang otor wajib diisi. / Password tukang otor salah.',
+              'Otorisasi langsung meja. Assignee wajib (Pilih assignee). Password tidak wajib di form. BE password: Password tukang otor wajib diisi. / Password tukang otor salah. Tombol Setuju nonaktif selama modal peringatan KOL terbuka; Minta Otorisasi tetap bisa diklik.',
             ],
           ],
         },

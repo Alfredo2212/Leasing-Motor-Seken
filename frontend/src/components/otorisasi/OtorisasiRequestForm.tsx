@@ -21,6 +21,8 @@ export type OtorisasiRequestFormProps = {
   loading?: boolean
   /** Extra disable (pengaturan, modal lain terbuka, dll.) — select + kedua tombol. */
   disabled?: boolean
+  /** Disable tombol Setuju saja (mis. peringatan KOL terbuka). Select dan Minta Otorisasi tetap. */
+  mejaDisabled?: boolean
   /** Placeholder select saat ada kandidat. */
   assigneePlaceholder: string
   /** Placeholder select saat kandidat kosong. */
@@ -39,6 +41,7 @@ export function OtorisasiRequestForm({
   kandidat,
   loading,
   disabled,
+  mejaDisabled,
   assigneePlaceholder,
   emptyPlaceholder = DEFAULT_EMPTY_PLACEHOLDER,
   formatOptionLabel = (k) => `${k.fullName} (${k.username})`,
@@ -50,6 +53,7 @@ export function OtorisasiRequestForm({
   const controlsDisabled = noKandidat || Boolean(disabled)
 
   const submit = async (jalur: 'REMOTE' | 'MEJA') => {
+    if (jalur === 'MEJA' && mejaDisabled) return
     try {
       const fields =
         jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
@@ -103,7 +107,7 @@ export function OtorisasiRequestForm({
       <Button
         type="primary"
         loading={loading}
-        disabled={controlsDisabled}
+        disabled={controlsDisabled || Boolean(mejaDisabled)}
         onClick={() => void submit('MEJA')}
         block
       >
