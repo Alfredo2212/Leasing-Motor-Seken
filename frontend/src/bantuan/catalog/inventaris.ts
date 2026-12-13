@@ -226,7 +226,7 @@ export const INVENTARIS_GUIDE: HelpGuide = {
               'Untuk otor meja. Server: Password tukang otor wajib diisi. / Password tukang otor salah.',
             ],
             [
-              'Setuju langsung (MEJA)',
+              'Setuju',
               'Jalur MEJA — assignee + password → langsung AKTIF jika lolos. Disabled jika kandidat kosong.',
             ],
           ],

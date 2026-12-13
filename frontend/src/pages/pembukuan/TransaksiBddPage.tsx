@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { App, Button, Form, Input, Modal, Typography } from 'antd'
+import { App, Form, Typography } from 'antd'
 import { useAuth } from '../../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
 import { getMasterPembukuanBdd, type MasterPembukuanBdd } from '../../api/masterPembukuan'
@@ -16,15 +16,13 @@ import {
   type AmorFlatFormValues,
 } from '../../components/pembukuan/AmorFlatTransaksiForm'
 import { AmorFlatPreviewModal } from '../../components/pembukuan/AmorFlatPreviewModal'
-import { LongLabelSelect } from '../../components/form/LongLabelSelect'
+import {
+  OtorisasiRequestModal,
+  type OtorisasiRequestSubmitValues,
+} from '../../components/otorisasi/OtorisasiRequestModal'
 import { formatRp } from '../../utils/formatMoney'
 
 const { Title, Paragraph } = Typography
-
-type OtorForm = {
-  assigneeUserId?: number
-  password?: string
-}
 
 function needsOtor(limit: number | null | undefined, nominal: number): boolean {
   if (limit == null) return true
@@ -47,7 +45,6 @@ export function TransaksiBddPage() {
   const [coaGateError, setCoaGateError] = useState<string | null>(null)
 
   const [form] = Form.useForm<AmorFlatFormValues>()
-  const [otorForm] = Form.useForm<OtorForm>()
   const [saving, setSaving] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
@@ -148,7 +145,6 @@ export function TransaksiBddPage() {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'BDD')
       setKandidat(list)
       setPendingValues(values)
-      otorForm.resetFields()
       setOtorOpen(true)
       if (list.length === 0) {
         message.warning('Tidak ada tukang otor dengan limit BDD mencukupi.')
@@ -179,12 +175,12 @@ export function TransaksiBddPage() {
     }
   }
 
-  const submitWithOtor = async (jalur: 'REMOTE' | 'MEJA') => {
+  const submitWithOtor = async (
+    jalur: 'REMOTE' | 'MEJA',
+    v: OtorisasiRequestSubmitValues,
+  ) => {
     if (!pendingValues) return
     try {
-      const fields =
-        jalur === 'MEJA' ? (['assigneeUserId', 'password'] as const) : (['assigneeUserId'] as const)
-      const v = await otorForm.validateFields([...fields])
       setSaving(true)
       const res = await createBdd({
         ...buildPayload(pendingValues),
@@ -197,9 +193,7 @@ export function TransaksiBddPage() {
       setPendingValues(null)
       resetFormAfterSuccess()
     } catch (err) {
-      if (err instanceof Error && !('errorFields' in err)) {
-        message.error(err.message)
-      }
+      if (err instanceof Error) message.error(err.message)
     } finally {
       setSaving(false)
     }
@@ -238,61 +232,20 @@ export function TransaksiBddPage() {
         onClose={() => setPreviewOpen(false)}
       />
 
-      <Modal
+      <OtorisasiRequestModal
         title="Window otor — BDD"
         open={otorOpen}
         onCancel={() => setOtorOpen(false)}
-        footer={null}
-        destroyOnClose
+        kandidat={kandidat}
+        loading={saving}
+        assigneePlaceholder="User ber-hak otorisasi transaksi + limit BDD ≥ nominal"
+        onRemote={(v) => void submitWithOtor('REMOTE', v)}
+        onMeja={(v) => void submitWithOtor('MEJA', v)}
       >
         <Paragraph type="secondary">
           Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
         </Paragraph>
-        <Form form={otorForm} layout="vertical">
-          <Form.Item
-            name="assigneeUserId"
-            label="Tukang otor"
-            rules={[{ required: true, message: 'Pilih assignee' }]}
-          >
-            <LongLabelSelect
-              options={kandidat.map((k) => ({
-                value: k.userId,
-                label: `${k.fullName} (${k.username})`,
-              }))}
-              placeholder={
-                kandidat.length === 0
-                  ? 'Tidak ada tukang otor dengan limit mencukupi'
-                  : 'User ber-hak otorisasi transaksi + limit BDD ≥ nominal'
-              }
-              disabled={kandidat.length === 0}
-            />
-          </Form.Item>
-          <Button
-            type="default"
-            loading={saving}
-            disabled={kandidat.length === 0}
-            onClick={() => void submitWithOtor('REMOTE')}
-            block
-          >
-            Minta Otorisasi
-          </Button>
-          <Title level={5} style={{ marginTop: 16 }}>
-            Otorisasi langsung
-          </Title>
-          <Form.Item name="password" label="Password login assignee">
-            <Input.Password />
-          </Form.Item>
-          <Button
-            type="primary"
-            loading={saving}
-            disabled={kandidat.length === 0}
-            onClick={() => void submitWithOtor('MEJA')}
-            block
-          >
-            Setuju langsung (MEJA)
-          </Button>
-        </Form>
-      </Modal>
+      </OtorisasiRequestModal>
     </div>
   )
 }
