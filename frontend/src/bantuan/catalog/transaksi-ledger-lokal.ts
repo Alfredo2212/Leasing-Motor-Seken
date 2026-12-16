@@ -152,8 +152,8 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
           rows: [
             [
               'Baris Debet + leaf Tabungan/Giro + belum ada rekening AKTIF',
-              'Pembukaan rekening Tabungan / Giro — field Nomor rekening + Bunga % p.a.',
-              'Jurnal Debet ini sekaligus membuka rekening demand-deposit baru di Rincian ABA.',
+              'Pembukaan rekening Tabungan / Giro — field Nomor rekening + Bunga % p.a. Hint: Cabang baris Debet = cabang kartu Rincian ABA.',
+              'Jurnal Debet ini sekaligus membuka rekening demand-deposit baru di Rincian ABA. Cap cabang kartu = Cabang baris Debet (sumber dana Kredit boleh beda).',
             ],
             [
               'Baris Kredit + leaf Tabungan/Giro + ada AKTIF + nominal Kredit = saldo COA',
@@ -166,6 +166,7 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
           type: 'ul',
           items: [
             'Pembukaan: nomor rekening & bunga wajib; norek unik dalam leaf.',
+            'Cabang baris Debet = cabang pemilik kartu Rincian ABA; baris Kredit (sumber dana) boleh cabang lain.',
             'Tidak boleh membuka rekening jenis yang sama (leaf sama) lebih dari sekali dalam satu jurnal.',
             'Penutupan hanya di Kredit; tidak boleh digabung dengan baris lain pada COA yang sama; nominal harus = saldo COA.',
           ],
@@ -187,7 +188,7 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
             [
               'Debet + leaf Deposito',
               'Penempatan Deposito',
-              'Nomor rekening deposito, Bunga % p.a., Jangka waktu (bulan) min 1, Tanggal buka. Preview: Jatuh tempo (otomatis) = tanggal buka + jangka bulan.',
+              'Nomor rekening deposito, Bunga % p.a., Jangka waktu (bulan) min 1, Tanggal buka. Preview: Jatuh tempo (otomatis) = tanggal buka + jangka bulan. Cap cabang kartu = Cabang baris Debet.',
             ],
             [
               'Kredit + leaf Deposito',

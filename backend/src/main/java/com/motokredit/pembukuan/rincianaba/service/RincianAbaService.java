@@ -399,7 +399,7 @@ public class RincianAbaService {
 
   /**
    * Thin wrapper Tabungan — buka rekening setelah post Ledger Lokal. Prefer {@link
-   * #openFromLedger(Long, String, String, BigDecimal, String, String, Long, Long)}.
+   * #openFromLedger(Long, String, String, BigDecimal, String, String, Long, Long, String)}.
    */
   @Transactional
   public RincianAba openFromLedger(
@@ -409,7 +409,8 @@ public class RincianAbaService {
       String keteranganUser,
       String sourceTxnType,
       Long sourceTxnId,
-      Long actorUserId) {
+      Long actorUserId,
+      String kodeCabang) {
     return openFromLedger(
         coaId,
         RincianAbaJenis.TABUNGAN,
@@ -418,12 +419,14 @@ public class RincianAbaService {
         keteranganUser,
         sourceTxnType,
         sourceTxnId,
-        actorUserId);
+        actorUserId,
+        kodeCabang);
   }
 
   /**
    * Internal — buka rekening demand-deposit setelah post Ledger Lokal (debit leaf tanpa AKTIF).
-   * Nominal diisi dari saldo COA setelah posting. shared by Tabungan & Giro.
+   * Nominal diisi dari saldo COA setelah posting. Cap cabang kartu = {@code kodeCabang} baris Debet
+   * (bukan home pengaju). shared by Tabungan & Giro.
    */
   @Transactional
   public RincianAba openFromLedger(
@@ -434,7 +437,8 @@ public class RincianAbaService {
       String keteranganUser,
       String sourceTxnType,
       Long sourceTxnId,
-      Long actorUserId) {
+      Long actorUserId,
+      String kodeCabang) {
     requireDemandJenis(jenis);
     ChartOfAccount leaf = requireLeafUnderDemand(coaId, jenis);
     if (repository.existsByJenisAndCoaIdAndStatus(jenis, leaf.getId(), RincianAbaStatus.AKTIF)) {
@@ -470,7 +474,7 @@ public class RincianAbaService {
     row.setSourceTxnId(sourceTxnId);
     row.setCreatedBy(actorUserId);
     row.setUpdatedBy(actorUserId);
-    row.setKodeCabang(resolveKodeCabangCap(actorUserId));
+    row.setKodeCabang(requireKodeCabangCapFromLine(kodeCabang));
     return repository.save(row);
   }
 
@@ -662,7 +666,8 @@ public class RincianAbaService {
 
   /**
    * Internal — penempatan Deposito setelah post Ledger Lokal (setiap Debet leaf Deposito). Nominal
-   * tetap = nominal Debet; tidak disinkron dari saldo COA.
+   * tetap = nominal Debet; tidak disinkron dari saldo COA. Cap cabang kartu = {@code kodeCabang}
+   * baris Debet (bukan home pengaju).
    */
   @Transactional
   public RincianAba openDepositoFromLedger(
@@ -675,7 +680,8 @@ public class RincianAbaService {
       String keteranganUser,
       String sourceTxnType,
       Long sourceTxnId,
-      Long actorUserId) {
+      Long actorUserId,
+      String kodeCabang) {
     ChartOfAccount leaf = requireLeafUnderDeposito(coaId);
     String norek = nomorRekening == null ? "" : nomorRekening.trim();
     if (norek.isBlank()) {
@@ -717,7 +723,7 @@ public class RincianAbaService {
     row.setSourceTxnId(sourceTxnId);
     row.setCreatedBy(actorUserId);
     row.setUpdatedBy(actorUserId);
-    row.setKodeCabang(resolveKodeCabangCap(actorUserId));
+    row.setKodeCabang(requireKodeCabangCapFromLine(kodeCabang));
     return repository.save(row);
   }
 
@@ -853,6 +859,22 @@ public class RincianAbaService {
     return rows.stream().filter(r -> kode.equals(r.getKodeCabang())).toList();
   }
 
+  /**
+   * Cap kartu ABA dari tag cabang baris Debet pembukaan/penempatan (bukan home pengaju). Sumber dana
+   * di sisi Kredit boleh beda cabang.
+   */
+  private String requireKodeCabangCapFromLine(String kodeCabang) {
+    if (kodeCabang == null || kodeCabang.isBlank()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Cabang baris Debet wajib diisi — menjadi cabang kartu Rincian ABA.");
+    }
+    String kode = kodeCabang.trim();
+    cabangTrxJurnalService.assertCabangSiapUntukTag(kode);
+    return kode;
+  }
+
+  /** Home pengaju — dipakai gate mutasi (edit/tutup/perpanjang) vs cap kartu. */
   private String resolveKodeCabangCap(Long actorUserId) {
     if (actorUserId == null) {
       return cabangTrxJurnalService.resolveHomePoster(null);

@@ -33,13 +33,15 @@ grep -q 'rincian-aba-\${jenis}-\${cab}' frontend/src/utils/rincianAbaExport.ts \
   || ko "Filename pola hilang"
 ok "Export meta/filename"
 
-echo "[4] Non-home view-only + mode 000 kolom + aksi home-only"
+echo "[4] Non-home view-only + kolom Cabang selalu + aksi home-only"
 grep -q 'canMutateRow' frontend/src/pages/pembukuan/RincianAbaPage.tsx || ko "canMutateRow hilang"
-grep -q 'showKolomCabang' frontend/src/pages/pembukuan/RincianAbaPage.tsx || ko "Kolom 000 hilang"
+grep -q 'showKolomCabang' frontend/src/pages/pembukuan/RincianAbaPage.tsx || ko "showKolomCabang hilang"
+grep -q 'const showKolomCabang = true' frontend/src/pages/pembukuan/RincianAbaPage.tsx \
+  || ko "Kolom Cabang belum selalu tampil"
 grep -q 'homeBranch' frontend/src/api/laporanScope.ts || ko "homeBranch UI hilang"
-ok "View-only / 000 / home-only aksi"
+ok "View-only / kolom Cabang / home-only aksi"
 
-echo "[5] BE scope ML + kode_cabang kartu + gate mutasi"
+echo "[5] BE scope ML + kode_cabang kartu (cap Debet) + gate mutasi"
 grep -q 'laporanScopeService' \
   backend/src/main/java/com/motokredit/pembukuan/rincianaba/web/RincianAbaController.java \
   || ko "Controller tanpa scope ML"
@@ -48,13 +50,16 @@ grep -q 'kode_cabang' backend/src/main/resources/db/migration/V137__rincian_aba_
 grep -q 'sliceCabang' \
   backend/src/main/java/com/motokredit/pembukuan/rincianaba/service/RincianAbaService.java \
   || ko "Service tanpa slice cabang"
+grep -q 'requireKodeCabangCapFromLine' \
+  backend/src/main/java/com/motokredit/pembukuan/rincianaba/service/RincianAbaService.java \
+  || ko "Cap dari baris Debet hilang"
 grep -q 'assertMutasiHome' \
   backend/src/main/java/com/motokredit/pembukuan/rincianaba/service/RincianAbaService.java \
   || ko "Gate mutasi non-home hilang"
 grep -q 'kodeCabang' \
   backend/src/main/java/com/motokredit/pembukuan/rincianaba/web/dto/RincianAbaRowResponse.java \
   || ko "DTO tanpa kodeCabang"
-ok "BE cabang + home cap"
+ok "BE cabang + cap Debet"
 
 echo "[6] Scope kosong → pesan §18.2"
 grep -q 'emptyMessage' frontend/src/pages/pembukuan/RincianAbaPage.tsx || ko "Pesan scope kosong hilang"

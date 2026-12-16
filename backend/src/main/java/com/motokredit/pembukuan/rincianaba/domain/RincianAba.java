@@ -70,7 +70,10 @@ public class RincianAba {
   @Column(name = "updated_by")
   private Long updatedBy;
 
-  /** Home cabang pengaju saat kartu dibuka — tidak berubah saat tag Ledger Lokal berbeda. */
+  /**
+   * Cap cabang kartu = tag cabang baris Debet pembukaan/penempatan (Ledger Lokal). Sumber dana di
+   * Kredit boleh beda cabang; gate mutasi tetap membandingkan ke home pengaju.
+   */
   @Column(name = "kode_cabang", nullable = false, length = 3)
   private String kodeCabang = "001";
 

@@ -936,8 +936,12 @@ export function TransaksiLedgerLokalPage() {
                           borderRadius: 6,
                         }}
                       >
-                        <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                        <Text strong style={{ display: 'block', marginBottom: 4 }}>
                           Pembukaan rekening {demandLabel}
+                        </Text>
+                        <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
+                          Cabang baris Debet = cabang kartu Rincian ABA (sumber dana di Kredit boleh
+                          beda cabang).
                         </Text>
                         <div
                           style={{
@@ -1018,8 +1022,12 @@ export function TransaksiLedgerLokalPage() {
                           borderRadius: 6,
                         }}
                       >
-                        <Text strong style={{ display: 'block', marginBottom: 8 }}>
+                        <Text strong style={{ display: 'block', marginBottom: 4 }}>
                           Penempatan Deposito
+                        </Text>
+                        <Text type="secondary" style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>
+                          Cabang baris Debet = cabang kartu Rincian ABA (sumber dana di Kredit boleh
+                          beda cabang).
                         </Text>
                         <div
                           style={{

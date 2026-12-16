@@ -21,7 +21,7 @@ import type { MenuProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CabangFilterSelect } from '../../components/CabangFilterSelect'
 import { CABANG_KONSOL, useCabangFilter } from '../../hooks/useCabangFilter'
@@ -105,21 +105,28 @@ function balanceBadgeDeposito(leaf: RincianAbaDepositoLeaf) {
 /**
  * Filter status + search (AND). Balance opsional — hanya Deposito (Tabungan & Giro selalu balance).
  * Search norek mengacu ke baris setelah filter status.
+ * Guard cabang: filter 00X hanya tampilkan row.kodeCabang === filter (defense in depth vs API).
  */
 function filterLeaves<T extends { coaKode: string; coaNama: string; balance: boolean | null; rows: RincianAbaRow[] }>(
   leaves: T[],
   statusFilter: StatusFilter,
   search: string,
   balanceFilter: BalanceFilter = 'SEMUA',
+  filterCabang: string | null = null,
 ): T[] {
   const q = search.trim().toLowerCase()
+  const cabang =
+    filterCabang && filterCabang !== CABANG_KONSOL ? filterCabang.trim() : null
 
   return leaves
     .map((leaf) => {
-      const rows =
-        statusFilter === 'SEMUA'
-          ? leaf.rows
-          : leaf.rows.filter((r) => r.status === statusFilter)
+      let rows = leaf.rows
+      if (cabang) {
+        rows = rows.filter((r) => (r.kodeCabang ?? '').trim() === cabang)
+      }
+      if (statusFilter !== 'SEMUA') {
+        rows = rows.filter((r) => r.status === statusFilter)
+      }
       return { ...leaf, rows }
     })
     .filter((leaf) => {
@@ -268,6 +275,7 @@ type DemandTabContentProps = {
   cabangFilter: ReturnType<typeof useCabangFilter>
   onReset: () => void
   canMutateRow: (row: RincianAbaRow) => boolean
+  showKolomCabang: boolean
 }
 
 /** Panel tree demand-deposit — shared by Tabungan & Giro (tanpa filter Balance). */
@@ -287,11 +295,12 @@ function DemandTabContent({
   cabangFilter,
   onReset,
   canMutateRow,
+  showKolomCabang,
 }: DemandTabContentProps) {
   const leafColumns = useMemo(() => demandLeafColumns(), [])
   const rowColumns = useMemo(
-    () => demandRowColumns(onEditBunga, canMutateRow, cabangFilter.showKolomCabang),
-    [onEditBunga, canMutateRow, cabangFilter.showKolomCabang],
+    () => demandRowColumns(onEditBunga, canMutateRow, showKolomCabang),
+    [onEditBunga, canMutateRow, showKolomCabang],
   )
 
   return (
@@ -432,6 +441,9 @@ export function RincianAbaPage() {
 
   const userHome = cabangFilter.scope?.homeBranch ?? null
   const filterCabang = cabangFilter.cabang
+  /** Kolom Cabang selalu tampil agar cap 00X terlihat di setiap filter. */
+  const showKolomCabang = true
+  const loadGenRef = useRef(0)
 
   const canMutateRow = useCallback(
     (row: RincianAbaRow) => {
@@ -479,55 +491,65 @@ export function RincianAbaPage() {
   const [savingPerpanjangan, setSavingPerpanjangan] = useState(false)
   const [bungaPerpanjang, setBungaPerpanjang] = useState<number | null>(null)
 
-  const loadTabungan = async (cabang: string | null = cabangFilter.cabang) => {
+  const loadTabungan = async (cabang: string | null = cabangFilter.cabang, gen?: number) => {
     if (cabangFilter.empty || !cabang) {
       setTreeTabungan(null)
       return
     }
     setLoadingTabungan(true)
     try {
-      setTreeTabungan(await fetchRincianAbaTabungan(cabang))
+      const tree = await fetchRincianAbaTabungan(cabang)
+      if (gen != null && gen !== loadGenRef.current) return
+      setTreeTabungan(tree)
     } catch (err) {
+      if (gen != null && gen !== loadGenRef.current) return
       message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Tabungan')
     } finally {
-      setLoadingTabungan(false)
+      if (gen == null || gen === loadGenRef.current) setLoadingTabungan(false)
     }
   }
 
-  const loadGiro = async (cabang: string | null = cabangFilter.cabang) => {
+  const loadGiro = async (cabang: string | null = cabangFilter.cabang, gen?: number) => {
     if (cabangFilter.empty || !cabang) {
       setTreeGiro(null)
       return
     }
     setLoadingGiro(true)
     try {
-      setTreeGiro(await fetchRincianAbaGiro(cabang))
+      const tree = await fetchRincianAbaGiro(cabang)
+      if (gen != null && gen !== loadGenRef.current) return
+      setTreeGiro(tree)
     } catch (err) {
+      if (gen != null && gen !== loadGenRef.current) return
       message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Giro')
     } finally {
-      setLoadingGiro(false)
+      if (gen == null || gen === loadGenRef.current) setLoadingGiro(false)
     }
   }
 
-  const loadDeposito = async (cabang: string | null = cabangFilter.cabang) => {
+  const loadDeposito = async (cabang: string | null = cabangFilter.cabang, gen?: number) => {
     if (cabangFilter.empty || !cabang) {
       setTreeDeposito(null)
       return
     }
     setLoadingDeposito(true)
     try {
-      setTreeDeposito(await fetchRincianAbaDeposito(cabang))
+      const tree = await fetchRincianAbaDeposito(cabang)
+      if (gen != null && gen !== loadGenRef.current) return
+      setTreeDeposito(tree)
     } catch (err) {
+      if (gen != null && gen !== loadGenRef.current) return
       message.error(err instanceof Error ? err.message : 'Gagal memuat Rincian ABA Deposito')
     } finally {
-      setLoadingDeposito(false)
+      if (gen == null || gen === loadGenRef.current) setLoadingDeposito(false)
     }
   }
 
   const reloadAll = useCallback(() => {
-    void loadTabungan()
-    void loadGiro()
-    void loadDeposito()
+    const gen = ++loadGenRef.current
+    void loadTabungan(cabangFilter.cabang, gen)
+    void loadGiro(cabangFilter.cabang, gen)
+    void loadDeposito(cabangFilter.cabang, gen)
   }, [cabangFilter.cabang, cabangFilter.empty])
 
   useEffect(() => {
@@ -548,8 +570,15 @@ export function RincianAbaPage() {
   }
 
   const filteredTabunganLeaves = useMemo(
-    () => filterLeaves(treeTabungan?.leaves ?? [], statusFilterTabungan, searchTabungan),
-    [treeTabungan, statusFilterTabungan, searchTabungan],
+    () =>
+      filterLeaves(
+        treeTabungan?.leaves ?? [],
+        statusFilterTabungan,
+        searchTabungan,
+        'SEMUA',
+        filterCabang,
+      ),
+    [treeTabungan, statusFilterTabungan, searchTabungan, filterCabang],
   )
 
   const filteredTabunganRowCount = useMemo(
@@ -558,8 +587,15 @@ export function RincianAbaPage() {
   )
 
   const filteredGiroLeaves = useMemo(
-    () => filterLeaves(treeGiro?.leaves ?? [], statusFilterGiro, searchGiro),
-    [treeGiro, statusFilterGiro, searchGiro],
+    () =>
+      filterLeaves(
+        treeGiro?.leaves ?? [],
+        statusFilterGiro,
+        searchGiro,
+        'SEMUA',
+        filterCabang,
+      ),
+    [treeGiro, statusFilterGiro, searchGiro, filterCabang],
   )
 
   const filteredGiroRowCount = useMemo(
@@ -574,8 +610,9 @@ export function RincianAbaPage() {
         statusFilterDeposito,
         searchDeposito,
         balanceFilterDeposito,
+        filterCabang,
       ),
-    [treeDeposito, statusFilterDeposito, balanceFilterDeposito, searchDeposito],
+    [treeDeposito, statusFilterDeposito, balanceFilterDeposito, searchDeposito, filterCabang],
   )
 
   const filteredDepositoRowCount = useMemo(
@@ -986,7 +1023,7 @@ export function RincianAbaPage() {
         s === 'AKTIF' ? <Tag color="processing">AKTIF</Tag> : <Tag>NONAKTIF</Tag>,
     },
   ]
-    if (cabangFilter.showKolomCabang) {
+    if (showKolomCabang) {
       cols.splice(1, 0, {
         title: 'Cabang',
         dataIndex: 'kodeCabang',
@@ -1026,7 +1063,7 @@ export function RincianAbaPage() {
       },
     })
     return cols
-  }, [cabangFilter.showKolomCabang, canMutateRow])
+  }, [showKolomCabang, canMutateRow])
 
   const tabunganContent = (
     <DemandTabContent
@@ -1045,6 +1082,7 @@ export function RincianAbaPage() {
       cabangFilter={cabangFilter}
       onReset={onResetFilters}
       canMutateRow={canMutateRow}
+      showKolomCabang={showKolomCabang}
     />
   )
 
@@ -1065,6 +1103,7 @@ export function RincianAbaPage() {
       cabangFilter={cabangFilter}
       onReset={onResetFilters}
       canMutateRow={canMutateRow}
+      showKolomCabang={showKolomCabang}
     />
   )
 

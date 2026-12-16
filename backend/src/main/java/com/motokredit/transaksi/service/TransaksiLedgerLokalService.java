@@ -436,7 +436,8 @@ public class TransaksiLedgerLokalService {
             nl.keterangan(),
             sourceType,
             ledgerId,
-            actorUserId);
+            actorUserId,
+            nl.kodeCabang());
       } else if (nl.penutupanRekening()) {
         rincianAbaService.closeFromLedger(
             nl.coaId(), nl.demandJenis(), sourceType, ledgerId, actorUserId);
@@ -460,7 +461,8 @@ public class TransaksiLedgerLokalService {
             nl.keterangan(),
             sourceType,
             ledgerId,
-            actorUserId);
+            actorUserId,
+            nl.kodeCabang());
       } else if (nl.pencairanDeposito()) {
         rincianAbaService.closeDepositoFromLedger(
             nl.rincianAbaId(), nl.coaId(), sourceType, ledgerId, actorUserId);

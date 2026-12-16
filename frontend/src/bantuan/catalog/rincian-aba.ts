@@ -24,6 +24,7 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
             'Tiga tab: Tabungan, Giro, Deposito. Query ?tab=tabungan|giro|deposito disimpan di URL; default Tabungan.',
             'Induk COA berasal dari Master Transaksi → Non Tunai (bukan Master Pembukuan Inventaris). Jika induk belum ada: alert Induk {Tabungan|Giro|Deposito} belum diatur.',
             'Tidak ada tombol buka rekening / tambah penempatan di halaman ini. Pembukaan lewat Transaksi Ledger Lokal.',
+            'Cap cabang kartu = Cabang baris Debet saat buka/penempatan (bukan home user). Filter 001 hanya baris 001; 000 = semua di scope. Kolom Cabang selalu tampil di expand baris.',
           ],
         },
       ],
@@ -74,6 +75,7 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
           headers: ['Kolom baris (expand)', 'Arti'],
           rows: [
             ['Nomor Rekening', 'Norek.'],
+            ['Cabang', 'kodeCabang kartu (selalu tampil).'],
             ['Nominal', 'Rp.'],
             ['Bunga (% p.a.)', 'Angka id-ID, maks. 4 desimal.'],
             ['Tanggal Buka', 'DD/MM/YYYY, atau —.'],
@@ -190,6 +192,7 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
           headers: ['Kolom baris', 'Arti'],
           rows: [
             ['No Rek', 'Norek.'],
+            ['Cabang', 'kodeCabang kartu (selalu tampil).'],
             ['Nominal', 'Rp.'],
             ['Bunga (% p.a.)', 'Angka.'],
             ['Jangka Waktu (bln)', 'Angka, atau —.'],
