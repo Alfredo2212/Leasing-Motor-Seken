@@ -60,6 +60,10 @@ public class ChartOfAccount {
   @Column(name = "is_rak", nullable = false)
   private boolean rak = false;
 
+  /** Singleton leaf: Kas Khasanah. Satu leaf untuk semua cabang. */
+  @Column(name = "is_khasanah", nullable = false)
+  private boolean khasanah = false;
+
   /** Unit yang di-bind ke leaf RAK ini (`001`, `002`, …). Null jika bukan RAK. */
   @Column(name = "rak_kode_cabang", length = 3)
   private String rakKodeCabang;
@@ -166,6 +170,14 @@ public class ChartOfAccount {
 
   public void setRak(boolean rak) {
     this.rak = rak;
+  }
+
+  public boolean isKhasanah() {
+    return khasanah;
+  }
+
+  public void setKhasanah(boolean khasanah) {
+    this.khasanah = khasanah;
   }
 
   public String getRakKodeCabang() {

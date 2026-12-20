@@ -1,5 +1,6 @@
 package com.motokredit.master.coa.service;
 
+import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
@@ -8,12 +9,16 @@ import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.coa.web.dto.CreateCoaRequest;
 import com.motokredit.master.coa.web.dto.SuggestChildKodeResponse;
 import com.motokredit.master.coa.web.dto.UpdateCoaRequest;
+import com.motokredit.master.transaksi.domain.MasterTransaksiCoaMap;
+import com.motokredit.master.transaksi.domain.MasterTransaksiMappingCodes;
+import com.motokredit.master.transaksi.repo.MasterTransaksiCoaMapRepository;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,21 +35,38 @@ public class CoaService {
 
   public static final short LEVEL_LEAF = 5;
   public static final short LEVEL_PARENT_PICKER = 4;
+  public static final String MSG_COA_KHASANAH_BELUM_DIATUR = "COA Belum diatur";
+  public static final String MSG_KHASANAH_TERKUNCI_JURNAL =
+      "Centang Khasanah terkunci karena akun sudah pernah dijurnal.";
 
   private final ChartOfAccountRepository repository;
   private final MasterCabangService masterCabangService;
+  private final JournalLineRepository journalLineRepository;
+  private final MasterTransaksiCoaMapRepository masterTransaksiCoaMapRepository;
 
   @Autowired
   public CoaService(
-      ChartOfAccountRepository repository, MasterCabangService masterCabangService) {
+      ChartOfAccountRepository repository,
+      MasterCabangService masterCabangService,
+      JournalLineRepository journalLineRepository,
+      MasterTransaksiCoaMapRepository masterTransaksiCoaMapRepository) {
     this.repository = repository;
     this.masterCabangService = masterCabangService;
+    this.journalLineRepository = journalLineRepository;
+    this.masterTransaksiCoaMapRepository = masterTransaksiCoaMapRepository;
   }
 
   /** Tes tanpa Spring — RAK binding unit tidak divalidasi ke Master Cabang. */
   public CoaService(ChartOfAccountRepository repository) {
-    this.repository = repository;
-    this.masterCabangService = null;
+    this(repository, null, null, null);
+  }
+
+  /** Tes tanpa Spring dengan dependensi Khasanah (jurnal + mapping Kas Teller). */
+  public CoaService(
+      ChartOfAccountRepository repository,
+      JournalLineRepository journalLineRepository,
+      MasterTransaksiCoaMapRepository masterTransaksiCoaMapRepository) {
+    this(repository, null, journalLineRepository, masterTransaksiCoaMapRepository);
   }
 
   @Transactional(readOnly = true)
@@ -191,6 +213,8 @@ public class CoaService {
     child.setCoaLabaRugi(false);
     child.setCoaLabaRugiTahunLalu(false);
     child.setTransaksiSaldoNol(false);
+    child.setRak(false);
+    child.setKhasanah(false);
     child.setUsedFlag(false);
     child.setAktif(true);
     return toResponse(repository.save(child));
@@ -222,6 +246,10 @@ public class CoaService {
       if (request.rak() != null && request.rak()) {
         throw new ApiException(
             HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang RAK.");
+      }
+      if (request.khasanah() != null && request.khasanah()) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Root COA tidak dapat dicentang Khasanah.");
       }
       if (request.transaksiSaldoNol() != null && request.transaksiSaldoNol()) {
         throw new ApiException(
@@ -255,9 +283,15 @@ public class CoaService {
         }
       }
 
+      if (request.khasanah() != null && !request.khasanah()) {
+        applyKhasanah(coa, false);
+      }
       applyLabaRugiFlagsFromRequest(coa, request);
       applyRakFlagsFromRequest(coa, request);
       applyTransaksiSaldoNolFromRequest(coa, request);
+      if (request.khasanah() != null && request.khasanah()) {
+        applyKhasanah(coa, true);
+      }
 
       if (request.aktif() != null) {
         applyAktif(coa, request.aktif());
@@ -332,6 +366,31 @@ public class CoaService {
   @Transactional(readOnly = true)
   public boolean isLabaRugiExcludedFromTransaksi(Long coaId) {
     return isCoaLabaRugi(coaId) || isCoaLabaRugiTahunLalu(coaId);
+  }
+
+  /** Leaf Khasanah tercentang, jika ada. */
+  @Transactional(readOnly = true)
+  public Optional<ChartOfAccount> findKhasanahLeaf() {
+    return repository.findFirstByKhasanahTrue();
+  }
+
+  /**
+   * Leaf Khasanah tercentang. Jika belum ada, tolak dengan pesan {@link
+   * #MSG_COA_KHASANAH_BELUM_DIATUR}.
+   */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireKhasanahLeaf() {
+    return findKhasanahLeaf()
+        .orElseThrow(
+            () -> new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_KHASANAH_BELUM_DIATUR));
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isKhasanahLeaf(Long coaId) {
+    if (coaId == null) {
+      return false;
+    }
+    return repository.findById(coaId).map(ChartOfAccount::isKhasanah).orElse(false);
   }
 
   /**
@@ -538,6 +597,11 @@ public class CoaService {
           HttpStatus.BAD_REQUEST,
           "Akun tidak dapat dicentang Laba / Rugi Tahun Berjalan dan Tahun Lalu sekaligus.");
     }
+    if (next && coa.isKhasanah()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Akun Khasanah tidak dapat dicentang Laba / Rugi Tahun Berjalan.");
+    }
     if (next && repository.existsByCoaLabaRugiTrueAndIdNot(coa.getId())) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
@@ -559,6 +623,11 @@ public class CoaService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
           "Akun tidak dapat dicentang Laba / Rugi Tahun Berjalan dan Tahun Lalu sekaligus.");
+    }
+    if (next && coa.isKhasanah()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Akun Khasanah tidak dapat dicentang Laba / Rugi Tahun Lalu.");
     }
     if (next && repository.existsByCoaLabaRugiTahunLaluTrueAndIdNot(coa.getId())) {
       throw new ApiException(
@@ -609,6 +678,10 @@ public class CoaService {
       coa.setRakKodeCabang(null);
       return;
     }
+    if (coa.isKhasanah()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Akun Khasanah tidak dapat dicentang RAK.");
+    }
     String sisi = coa.getKode() == null || coa.getKode().isEmpty() ? "" : coa.getKode().substring(0, 1);
     if (!"1".equals(sisi) && !"2".equals(sisi)) {
       throw new ApiException(
@@ -639,6 +712,81 @@ public class CoaService {
     }
     coa.setRak(true);
     coa.setRakKodeCabang(unit);
+  }
+
+  /**
+   * Centang Khasanah: hanya L5, singleton, MECE vs RAK / Laba Rugi / Kas Teller. Sebelum ada jurnal
+   * pada leaf tercentang, pindah centang otomatis melepas leaf lama. Setelah ada jurnal, centang
+   * terkunci.
+   */
+  private void applyKhasanah(ChartOfAccount coa, boolean next) {
+    if (coa.getLevel() != LEVEL_LEAF) {
+      if (next) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Flag Khasanah hanya untuk leaf (level 5).");
+      }
+      return;
+    }
+    if (coa.isKhasanah() == next) {
+      return;
+    }
+    if (coa.isKhasanah() && leafHasJurnal(coa.getId())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_KHASANAH_TERKUNCI_JURNAL);
+    }
+    if (!next) {
+      coa.setKhasanah(false);
+      return;
+    }
+    if (coa.isRak()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Akun RAK tidak dapat dicentang Khasanah.");
+    }
+    if (coa.isCoaLabaRugi()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Akun Laba / Rugi Tahun Berjalan tidak dapat dicentang Khasanah.");
+    }
+    if (coa.isCoaLabaRugiTahunLalu()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Akun Laba / Rugi Tahun Lalu tidak dapat dicentang Khasanah.");
+    }
+    if (isAssignedKasTeller(coa.getId())) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Leaf yang sudah dipakai sebagai Kas Teller tidak dapat dicentang Khasanah.");
+    }
+    Optional<ChartOfAccount> current = repository.findFirstByKhasanahTrue();
+    if (current.isPresent() && !Objects.equals(current.get().getId(), coa.getId())) {
+      ChartOfAccount previous = current.get();
+      if (leafHasJurnal(previous.getId())) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_KHASANAH_TERKUNCI_JURNAL);
+      }
+      previous.setKhasanah(false);
+      previous.touchUpdatedAt();
+      repository.saveAndFlush(previous);
+    }
+    coa.setKhasanah(true);
+  }
+
+  private boolean leafHasJurnal(Long coaId) {
+    if (coaId == null || journalLineRepository == null) {
+      return false;
+    }
+    return journalLineRepository.existsByCoaId(coaId);
+  }
+
+  private boolean isAssignedKasTeller(Long coaId) {
+    if (coaId == null || masterTransaksiCoaMapRepository == null) {
+      return false;
+    }
+    for (MasterTransaksiCoaMap row :
+        masterTransaksiCoaMapRepository.findByMappingCode(MasterTransaksiMappingCodes.KAS_TELLER)) {
+      if (Objects.equals(row.getCoaDebitId(), coaId) || Objects.equals(row.getCoaCreditId(), coaId)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private void assertNotLabaRugiExcluded(ChartOfAccount coa, String label) {
@@ -788,6 +936,7 @@ public class CoaService {
         c.isTransaksiSaldoNol(),
         c.isRak(),
         c.getRakKodeCabang(),
+        c.isKhasanah(),
         c.isUsedFlag(),
         c.isAktif());
   }

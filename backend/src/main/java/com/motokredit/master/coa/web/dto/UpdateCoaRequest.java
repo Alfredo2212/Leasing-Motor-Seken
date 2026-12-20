@@ -23,4 +23,6 @@ public record UpdateCoaRequest(
     Boolean rak,
     /** Unit RAK (`001`…); null/blank saat {@code rak=false}. */
     @Size(max = 3, message = "Kode cabang RAK maksimal 3 karakter") String rakKodeCabang,
+    /** Khasanah — leaf level 5; singleton; MECE vs RAK / Laba Rugi. */
+    Boolean khasanah,
     Boolean aktif) {}

@@ -16,6 +16,8 @@ public interface JournalLineRepository extends JpaRepository<JournalLine, Long> 
 
   boolean existsByKodeCabang(String kodeCabang);
 
+  boolean existsByCoaId(Long coaId);
+
   /** Gate A (12.3): jumlah baris tanpa tag + tanggal bisnis paling awal. */
   @Query(
       """

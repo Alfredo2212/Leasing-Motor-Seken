@@ -35,4 +35,10 @@ public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, 
 
   boolean existsByRakTrueAndRakKodeCabangAndKodeStartingWithAndIdNot(
       String rakKodeCabang, String kodePrefix, Long id);
+
+  boolean existsByKhasanahTrue();
+
+  boolean existsByKhasanahTrueAndIdNot(Long id);
+
+  Optional<ChartOfAccount> findFirstByKhasanahTrue();
 }

@@ -15,5 +15,7 @@ public record CoaNodeResponse(
     boolean transaksiSaldoNol,
     boolean rak,
     String rakKodeCabang,
+    /** Singleton leaf Kas Khasanah (DB: is_khasanah). */
+    boolean khasanah,
     boolean usedFlag,
     boolean aktif) {}
