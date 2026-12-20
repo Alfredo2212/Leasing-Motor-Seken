@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Mapping Master Transaksi per user (Kas) + global (Titipan Nasabah, Non Tunai 3 induk).
+ * Mapping Master Transaksi per user (Kas Teller) + global (Titipan Nasabah, Non Tunai 3 induk).
+ * Kas Kasanah tidak lagi dipilih per user — runtime memakai leaf COA yang dicentang Khasanah.
  * Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller per user.
  * Non Tunai: tiga induk L2–L4 global (Tabungan / Giro / Deposito); leaf L5 dipilih di transaksi.
  */
@@ -25,7 +26,10 @@ public final class MasterTransaksiMappingCodes {
   public static final String KAS_KASANAH = "KAS_KASANAH";
   public static final String KAS_TELLER = "KAS_TELLER";
 
-  /** Mapping per-user di {@code master_transaksi_coa_maps}. */
+  /**
+   * Mapping per-user di {@code master_transaksi_coa_maps}. Baris {@code KAS_KASANAH} tetap ada
+   * untuk kompatibilitas klien lama; runtime mengabaikannya.
+   */
   public static final List<String> ALL = List.of(KAS_KASANAH, KAS_TELLER);
 
   public static final Set<String> DEBIT_ALLOWS_PARENT = Set.of();

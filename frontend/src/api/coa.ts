@@ -154,6 +154,12 @@ export type MasterTransaksiMapping = {
   fullName: string
   mappings: MasterTransaksiMappingItem[]
   updatedAt: string
+  /** Home cabang user yang mapping-nya sedang dibuka. */
+  homeBranch?: string | null
+  /** Saldo leaf Khasanah pada slice home cabang user terpilih. */
+  kasKasanahSaldo?: number | null
+  kasKasanahKode?: string | null
+  kasKasanahNama?: string | null
 }
 
 export type MasterTransaksiTitipan = {

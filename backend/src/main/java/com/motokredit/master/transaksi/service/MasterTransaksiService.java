@@ -2,9 +2,11 @@ package com.motokredit.master.transaksi.service;
 
 import com.motokredit.accounting.domain.GlBalance;
 import com.motokredit.accounting.repo.GlBalanceRepository;
+import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
@@ -41,7 +43,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Master Transaksi — mapping per user + Titipan Nasabah / Non Tunai global.
+ * Master Transaksi — mapping Kas Teller per user + Titipan Nasabah / Non Tunai global.
+ * Kas Kasanah memakai leaf COA yang dicentang Khasanah; saldo = slice home cabang user.
  * Jurnal AUTO = Module 6.3.
  */
 @Service
@@ -59,6 +62,10 @@ public class MasterTransaksiService {
   /** Gate picker transaksi: Kas Teller sibling / assign orang lain. */
   public static final String MSG_KAS_TELLER_COA_TERLARANG =
       "COA Kas Teller milik teller lain tidak dapat dipilih.";
+
+  /** Gate assign Kas Teller — leaf Khasanah tidak boleh dipakai sebagai Kas Teller. */
+  public static final String MSG_KAS_TELLER_KHASANAH_TERLARANG =
+      "Leaf Khasanah tidak dapat dipilih sebagai Kas Teller.";
 
   /** Gate Ledger Lokal — COA Titipan Nasabah global tidak boleh dipilih. */
   public static final String MSG_TITIPAN_COA_TERLARANG_LEDGER =
@@ -78,6 +85,7 @@ public class MasterTransaksiService {
   private final CoaService coaService;
   private final UserAccountRepository userAccountRepository;
   private final GlBalanceRepository glBalanceRepository;
+  private final JournalLineRepository journalLineRepository;
 
   public MasterTransaksiService(
       MasterTransaksiCoaMapRepository mapRepository,
@@ -85,13 +93,15 @@ public class MasterTransaksiService {
       ChartOfAccountRepository coaRepository,
       CoaService coaService,
       UserAccountRepository userAccountRepository,
-      GlBalanceRepository glBalanceRepository) {
+      GlBalanceRepository glBalanceRepository,
+      JournalLineRepository journalLineRepository) {
     this.mapRepository = mapRepository;
     this.globalRepository = globalRepository;
     this.coaRepository = coaRepository;
     this.coaService = coaService;
     this.userAccountRepository = userAccountRepository;
     this.glBalanceRepository = glBalanceRepository;
+    this.journalLineRepository = journalLineRepository;
   }
 
   @Transactional(readOnly = true)
@@ -387,28 +397,30 @@ public class MasterTransaksiService {
     }
   }
 
-  /** COA Kas Kasanah per user — mutasi Penerimaan/Pengembalian. */
+  /**
+   * Leaf Kas Kasanah = COA yang dicentang Khasanah (singleton). Mapping per user diabaikan.
+   * {@code userId} dipertahankan agar pemanggil lama tidak berubah.
+   */
   @Transactional(readOnly = true)
   public Long requireKasKasanahCoaId(Long userId) {
-    MasterTransaksiCoaMap row =
-        mapRepository
-            .findByUserIdAndMappingCode(userId, MasterTransaksiMappingCodes.KAS_KASANAH)
-            .orElse(null);
-    if (row == null || row.getCoaDebitId() == null) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_COA_BELUM_DIATUR);
-    }
-    return row.getCoaDebitId();
+    return coaService.requireKhasanahLeaf().getId();
   }
 
-  /** Saldo Kas Kasanah + meta COA untuk UI teller (bentuk sama KasTellerSaldoResponse). */
+  /**
+   * Saldo Kas Kasanah slice home cabang {@code userId} + meta leaf tercentang. Bentuk sama
+   * KasTellerSaldoResponse.
+   */
   @Transactional(readOnly = true)
   public KasTellerSaldoResponse getKasKasanahSaldo(Long userId) {
-    Long coaId = requireKasKasanahCoaId(userId);
-    ChartOfAccount coa = coaRepository.findById(coaId).orElse(null);
-    return buildCoaSaldo(coaId, coa == null ? null : coa.getKode(), coa == null ? null : coa.getNama());
+    ChartOfAccount coa = coaService.requireKhasanahLeaf();
+    UserAccount user = requireUser(userId);
+    return buildKasKasanahSaldoSlice(coa, resolveHomeBranch(user));
   }
 
-  /** Gate uang keluar dari Kas Kasanah (Penerimaan) — 400 jika saldo kurang dari nominal. */
+  /**
+   * Gate uang keluar dari Kas Kasanah (Penerimaan) — 400 jika slice home cabang user kurang dari
+   * nominal. Hormati Allow Negative Saldo pada leaf tercentang.
+   */
   @Transactional(readOnly = true)
   public void requireSaldoKasKasanahCukup(Long userId, BigDecimal nominal) {
     Long coaId = requireKasKasanahCoaId(userId);
@@ -416,6 +428,9 @@ public class MasterTransaksiService {
       return;
     }
     BigDecimal saldo = getKasKasanahSaldo(userId).saldo();
+    if (saldo == null) {
+      saldo = BigDecimal.ZERO;
+    }
     if (saldo.compareTo(nominal) < 0) {
       throw new ApiException(
           HttpStatus.BAD_REQUEST,
@@ -565,13 +580,13 @@ public class MasterTransaksiService {
     return new long[] {titipanId, requireKasTransaksiCoaId(userId)};
   }
 
-  /** Kas Kasanah leaf per user — null jika belum di-mapping (exclude opsional). */
+  /**
+   * Leaf Kas Kasanah tercentang — null jika belum ada. Mapping per user diabaikan. {@code userId}
+   * dipertahankan agar pemanggil lama tidak berubah.
+   */
   @Transactional(readOnly = true)
   public Long kasKasanahCoaIdOrNull(Long userId) {
-    return mapRepository
-        .findByUserIdAndMappingCode(userId, MasterTransaksiMappingCodes.KAS_KASANAH)
-        .map(MasterTransaksiCoaMap::getCoaDebitId)
-        .orElse(null);
+    return coaService.findKhasanahLeaf().map(ChartOfAccount::getId).orElse(null);
   }
 
   /** Kas Teller leaf per user — null jika belum di-mapping. */
@@ -596,22 +611,20 @@ public class MasterTransaksiService {
     return ids;
   }
 
-  /** Semua COA yang sudah di-assign sebagai KAS_KASANAH ke user mana pun. */
+  /** Leaf Khasanah tercentang (paling banyak satu). Mapping KAS_KASANAH per user diabaikan. */
   @Transactional(readOnly = true)
   public Set<Long> collectAssignedKasKasanahCoaIds() {
     Set<Long> ids = new HashSet<>();
-    for (MasterTransaksiCoaMap row :
-        mapRepository.findByMappingCode(MasterTransaksiMappingCodes.KAS_KASANAH)) {
-      if (row.getCoaDebitId() != null) {
-        ids.add(row.getCoaDebitId());
-      }
+    Long khasanahId = kasKasanahCoaIdOrNull(null);
+    if (khasanahId != null) {
+      ids.add(khasanahId);
     }
     return ids;
   }
 
   /**
-   * COA terlarang untuk free slot Inventaris/BDD: Titipan Nasabah, semua Kas Kasanah + Kas Teller
-   * (semua user). Non Tunai Tabungan/Giro/Deposito boleh dipilih.
+   * COA terlarang untuk free slot Inventaris/BDD: Titipan Nasabah, leaf Khasanah tercentang, dan
+   * semua Kas Teller (semua user). Non Tunai Tabungan/Giro/Deposito boleh dipilih.
    */
   @Transactional(readOnly = true)
   public Set<Long> collectReservedCoaIdsForAmorFreeSlots() {
@@ -968,6 +981,10 @@ public class MasterTransaksiService {
       if (!MasterTransaksiMappingCodes.ALL.contains(code)) {
         throw new ApiException(HttpStatus.BAD_REQUEST, "Kode mapping tidak dikenal: " + code);
       }
+      if (MasterTransaksiMappingCodes.KAS_KASANAH.equals(code)) {
+        // Klien lama masih boleh mengirim KAS_KASANAH; runtime memakai leaf Khasanah tercentang.
+        continue;
+      }
       MasterTransaksiCoaMap row = byCode.get(code);
       if (row == null) {
         throw new ApiException(
@@ -1001,6 +1018,11 @@ public class MasterTransaksiService {
                   "Kredit " + code,
                   MasterTransaksiMappingCodes.creditAllowsParent(code))
               : null);
+      if (MasterTransaksiMappingCodes.KAS_TELLER.equals(code)
+          && row.getCoaDebitId() != null
+          && coaService.isKhasanahLeaf(row.getCoaDebitId())) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_KAS_TELLER_KHASANAH_TERLARANG);
+      }
       row.setUpdatedBy(actorUserId);
       row.touchUpdatedAt();
       coaService.markUsed(row.getCoaDebitId());
@@ -1157,10 +1179,15 @@ public class MasterTransaksiService {
         latest = row.getUpdatedAt();
       }
     }
+    Long khasanahId = kasKasanahCoaIdOrNull(user.getId());
     for (String code : MasterTransaksiMappingCodes.ALL) {
       MasterTransaksiCoaMap row = byCode.get(code);
       Long debitId = row == null ? null : row.getCoaDebitId();
       Long creditId = row == null ? null : row.getCoaCreditId();
+      if (MasterTransaksiMappingCodes.KAS_KASANAH.equals(code)) {
+        debitId = khasanahId;
+        creditId = null;
+      }
       boolean lengkap = MasterTransaksiMappingCodes.isLengkap(code, debitId, creditId);
       items.add(
           new MasterTransaksiMappingItemResponse(
@@ -1178,12 +1205,74 @@ public class MasterTransaksiService {
               MasterTransaksiMappingCodes.creditUsesGlobalTitipan(code),
               lengkap));
     }
+    String homeBranch = resolveHomeBranch(user);
+    BigDecimal kasKasanahSaldo = null;
+    String kasKasanahKode = null;
+    String kasKasanahNama = null;
+    if (khasanahId != null) {
+      ChartOfAccount khasanah = coaRepository.findById(khasanahId).orElse(null);
+      if (khasanah != null) {
+        KasTellerSaldoResponse slice = buildKasKasanahSaldoSlice(khasanah, homeBranch);
+        kasKasanahSaldo = slice.saldo();
+        kasKasanahKode = slice.kode();
+        kasKasanahNama = slice.nama();
+      }
+    }
     return new MasterTransaksiMappingResponse(
         user.getId(),
         user.getUsername(),
         user.getFullName(),
         items,
-        latest == null ? Instant.now() : latest);
+        latest == null ? Instant.now() : latest,
+        homeBranch,
+        kasKasanahSaldo,
+        kasKasanahKode,
+        kasKasanahNama);
+  }
+
+  /** Home cabang user; kosong → pusat {@code 001}. */
+  private String resolveHomeBranch(UserAccount user) {
+    if (user == null || user.getHomeBranch() == null || user.getHomeBranch().isBlank()) {
+      return MasterCabangService.KODE_PUSAT;
+    }
+    return user.getHomeBranch().trim();
+  }
+
+  /**
+   * Nature net leaf Khasanah hanya dari jurnal bertag {@code homeBranch}. Tidak memakai {@code
+   * gl_balances} global.
+   */
+  private KasTellerSaldoResponse buildKasKasanahSaldoSlice(ChartOfAccount coa, String homeBranch) {
+    BigDecimal[] dk = sumDebetKreditCurrentForCabang(coa.getId(), homeBranch);
+    BigDecimal saldo =
+        NeracaService.natureNet(NeracaService.rootDigit(coa.getKode()), dk[0], dk[1]);
+    return new KasTellerSaldoResponse(
+        coa.getId(), saldo, coa.getKode(), coa.getNama(), coa.isTransaksiSaldoNol());
+  }
+
+  private BigDecimal[] sumDebetKreditCurrentForCabang(Long coaId, String cabang) {
+    if (coaId == null || cabang == null || cabang.isBlank()) {
+      return new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO};
+    }
+    List<Object[]> rows = journalLineRepository.sumDebetKreditCurrentForCabang(coaId, cabang);
+    if (rows == null || rows.isEmpty() || rows.get(0) == null) {
+      return new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO};
+    }
+    Object[] row = rows.get(0);
+    return new BigDecimal[] {toBigDecimal(row[0]), toBigDecimal(row[1])};
+  }
+
+  private static BigDecimal toBigDecimal(Object value) {
+    if (value == null) {
+      return BigDecimal.ZERO;
+    }
+    if (value instanceof BigDecimal bd) {
+      return bd;
+    }
+    if (value instanceof Number n) {
+      return new BigDecimal(n.toString());
+    }
+    return new BigDecimal(String.valueOf(value));
   }
 
   private String labelOf(Long coaId) {

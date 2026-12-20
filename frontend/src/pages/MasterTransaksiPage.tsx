@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Alert, App, Button, Form, Select, Space, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useLocation, useSearchParams } from 'react-router-dom'
+import { formatRp } from '../utils/formatMoney'
 import {
   getMasterTransaksiMapping,
   getMasterTransaksiNonTunai,
@@ -35,7 +36,7 @@ const KAS_CODES = ['KAS_KASANAH', 'KAS_TELLER']
 const TAB_DESCRIPTIONS: Record<TransaksiTab, string> = {
   'titipan-nasabah':
     'COA Titipan Nasabah bersifat global (satu untuk semua). Dipakai otomatis pada Setoran, Penarikan, Pemindahbukuan, dan mutasi titipan pendapatan/biaya.',
-  kas: 'Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
+  kas: 'Kas Kasanah otomatis memakai leaf COA yang dicentang Khasanah (satu untuk semua user). Saldo yang tampil = home cabang user yang dipilih. Kas Teller tetap per user. Tunai memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
   'non-tunai':
     'Tiga induk L2–L4 global (Tabungan, Giro, Deposito) untuk semua user. Leaf bank di transaksi Non Tunai = gabungan turunan L5 dari ketiga induk.',
 }
@@ -184,6 +185,12 @@ export function MasterTransaksiPage() {
     value: l.id,
     label: `${l.kode} — ${l.nama}`,
   }))
+  const kasTellerLeafOptions = leaves
+    .filter((l) => !l.khasanah)
+    .map((l) => ({
+      value: l.id,
+      label: `${l.kode} — ${l.nama}`,
+    }))
   const parentOptions = parents.map((l) => ({
     value: l.id,
     label: `${l.kode} — ${l.nama} (L${l.level})`,
@@ -233,14 +240,16 @@ export function MasterTransaksiPage() {
     try {
       const res = await updateMasterTransaksiMapping(
         userId,
-        rows.map((r) => {
-          const meta = visibleMappings.find((m) => m.mappingCode === r.mappingCode)
-          return {
-            mappingCode: r.mappingCode,
-            coaDebitId: meta?.debitRequired ? (r.coaDebitId ?? null) : null,
-            coaCreditId: meta?.creditRequired ? (r.coaCreditId ?? null) : null,
-          }
-        }),
+        rows
+          .filter((r) => r.mappingCode !== 'KAS_KASANAH')
+          .map((r) => {
+            const meta = visibleMappings.find((m) => m.mappingCode === r.mappingCode)
+            return {
+              mappingCode: r.mappingCode,
+              coaDebitId: meta?.debitRequired ? (r.coaDebitId ?? null) : null,
+              coaCreditId: meta?.creditRequired ? (r.coaCreditId ?? null) : null,
+            }
+          }),
       )
       setMapping(res.mapping)
       setRows(
@@ -291,13 +300,24 @@ export function MasterTransaksiPage() {
         if (hint) {
           return <Text type="secondary">{hint}</Text>
         }
+        if (row.mappingCode === 'KAS_KASANAH') {
+          return (
+            <Text type={row.coaDebitLabel ? undefined : 'warning'}>
+              {row.coaDebitLabel ?? 'COA Belum diatur'}
+            </Text>
+          )
+        }
         return (
           <Select
             allowClear
             showSearch
             optionFilterProp="label"
             style={{ width: '100%', minWidth: 220 }}
-            options={optionsFor(row.debitAllowsParent)}
+            options={
+              row.mappingCode === 'KAS_TELLER'
+                ? kasTellerLeafOptions
+                : optionsFor(row.debitAllowsParent)
+            }
             value={formRow?.coaDebitId ?? undefined}
             placeholder={row.debitAllowsParent ? 'Pilih induk L2–L4' : 'Pilih leaf'}
             onChange={(v) => updateRow(row.mappingCode, { coaDebitId: v ?? null })}
@@ -476,7 +496,7 @@ export function MasterTransaksiPage() {
           message={
             tabLengkap
               ? 'Kas Kasanah + Kas Teller lengkap.'
-              : 'Kas belum lengkap — isi Kas Teller (wajib untuk transaksi Tunai) dan Kas Kasanah.'
+              : 'Kas belum lengkap — centang leaf Khasanah di COA dan isi Kas Teller user ini.'
           }
         />
       )}
@@ -495,6 +515,19 @@ export function MasterTransaksiPage() {
           />
         </Form.Item>
       </Form>
+
+      {isKasTab && mapping && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={
+            mapping.kasKasanahKode
+              ? `Kas Kasanah ${mapping.kasKasanahKode} — ${mapping.kasKasanahNama ?? ''} · Home cabang ${mapping.homeBranch ?? '—'} · Saldo ${formatRp(mapping.kasKasanahSaldo ?? 0)}`
+              : 'Kas Kasanah belum diatur — centang satu leaf Khasanah di Master COA. Transaksi Kas Kasanah akan ditolak: COA Belum diatur.'
+          }
+        />
+      )}
 
       <Table
         rowKey="mappingCode"

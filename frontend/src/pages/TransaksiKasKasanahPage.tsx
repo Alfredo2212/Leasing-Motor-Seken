@@ -268,8 +268,9 @@ export function TransaksiKasKasanahPage() {
         />
       </div>
       <Paragraph type="secondary">
-        Mutasi antara Kas Kasanah dan Kas Teller (COA dari Master Transaksi). Penerimaan: Dr Kas Teller /
-        Cr Kas Kasanah. Pengembalian: sebaliknya. Limit Kas Kasanah Anda:{' '}
+        Mutasi antara Kas Kasanah cabang Anda dan Kas Teller. Kas Kasanah memakai leaf COA yang
+        dicentang Khasanah; saldo strip = home cabang Anda. Kas Teller dari Master Transaksi.
+        Penerimaan: Dr Kas Teller / Cr Kas Kasanah. Pengembalian: sebaliknya. Limit Kas Kasanah Anda:{' '}
         {limitKasKasanah == null ? 'kosong (semua wajib otor)' : formatRp(limitKasKasanah)}
       </Paragraph>
 

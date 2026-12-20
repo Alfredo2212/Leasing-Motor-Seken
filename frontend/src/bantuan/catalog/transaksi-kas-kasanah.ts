@@ -20,11 +20,11 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Fungsi menu: memindahkan uang tunai antara Kas Kasanah dan Kas Teller milik user login. Tidak ada nomor rekening nasabah dan tidak ada COA bank — pasangan COA diambil dari Master Transaksi → tab Kas (mapping Kas Teller + Kas Kasanah per user).',
+          text: 'Fungsi menu: memindahkan uang tunai antara Kas Kasanah home cabang user login dan Kas Teller milik user login. Tidak ada nomor rekening nasabah dan tidak ada COA bank — Kas Kasanah memakai leaf COA yang dicentang Khasanah; Kas Teller diambil dari Master Transaksi → tab Kas.',
         },
         {
           type: 'p',
-          text: 'Teks sekunder halaman: Mutasi antara Kas Kasanah dan Kas Teller (COA dari Master Transaksi). Penerimaan: Dr Kas Teller / Cr Kas Kasanah. Pengembalian: sebaliknya. Limit Kas Kasanah Anda: nilai rupiah atau “kosong (semua wajib otor)”.',
+          text: 'Teks sekunder halaman: Mutasi antara Kas Kasanah cabang Anda dan Kas Teller. Kas Kasanah memakai leaf COA yang dicentang Khasanah; saldo strip = home cabang Anda. Kas Teller dari Master Transaksi. Penerimaan: Dr Kas Teller / Cr Kas Kasanah. Pengembalian: sebaliknya. Limit Kas Kasanah Anda: nilai rupiah atau “kosong (semua wajib otor)”.',
         },
         {
           type: 'ul',
@@ -84,14 +84,14 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
             ],
             [
               'Saldo Kas Kasanah',
-              'Nominal > saldo Kas Kasanah',
+              'Nominal > saldo Kas Kasanah home cabang teller login',
               'Penerimaan disabled',
             ],
           ],
         },
         {
           type: 'note',
-          text: 'Jika mapping Kas Teller belum ada, saldo strip bisa null; server tetap menolak create dengan COA Belum diatur. Gagal muat: Gagal memuat saldo kas teller / Gagal memuat saldo kas kasanah.',
+          text: 'Saldo Kas Kasanah adalah slice home cabang teller yang login, bukan saldo leaf global. Dua teller di cabang yang sama berbagi satu Khasanah cabang itu. Teller cabang lain tidak melihat atau menarik saldo cabang ini. Jika Kas Teller belum di-assign atau leaf Khasanah belum dicentang, server menolak create dengan COA Belum diatur. Gagal muat: Gagal memuat saldo kas teller / Gagal memuat saldo kas kasanah.',
         },
       ],
     },
@@ -115,7 +115,7 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Tidak ada field norek, bank, atau picker COA di halaman ini — mapping sudah dari Master Transaksi tab Kas.',
+          text: 'Tidak ada field norek, bank, atau picker COA di halaman ini — Kas Kasanah otomatis dari leaf Khasanah; Kas Teller dari Master Transaksi tab Kas.',
         },
       ],
     },
@@ -261,7 +261,7 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
           type: 'table',
           headers: ['Pesan', 'Kapan'],
           rows: [
-            ['COA Belum diatur', 'Kas Teller / Kas Kasanah user belum di-mapping'],
+            ['COA Belum diatur', 'Kas Teller user belum di-assign, atau leaf Khasanah belum dicentang di COA'],
             [
               'Saldo kas kasanah tidak mencukupi',
               'Penerimaan — FE assert / alert',

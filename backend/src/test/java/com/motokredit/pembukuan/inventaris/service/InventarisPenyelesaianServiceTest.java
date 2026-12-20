@@ -311,7 +311,7 @@ class InventarisPenyelesaianServiceTest {
 
   private static final class StubMasterTransaksi extends MasterTransaksiService {
     StubMasterTransaksi() {
-      super(null, null, null, null, null, null);
+      super(null, null, null, null, null, null, null);
     }
 
     @Override

@@ -8,7 +8,7 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
   route: '/master/transaksi',
   menuCode: 'MASTER_TRANSAKSI',
   summary:
-    'COA Titipan Nasabah global, Kas per user, dan tiga induk Non Tunai global.',
+    'COA Titipan Nasabah global, Kas Kasanah otomatis dari leaf Khasanah, Kas Teller per user, dan tiga induk Non Tunai global.',
   sections: [
     {
       id: 'ringkasan',
@@ -20,13 +20,13 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Deskripsi grup: Titipan Nasabah global, Kas per user, dan tiga induk COA Bank Non Tunai global (Tabungan / Giro / Deposito) untuk Setoran / Penarikan / Pendapatan / Biaya.',
+          text: 'Deskripsi grup: Titipan Nasabah global, Kas Kasanah otomatis dari leaf Khasanah, Kas Teller per user, dan tiga induk COA Bank Non Tunai global (Tabungan / Giro / Deposito) untuk Setoran / Penarikan / Pendapatan / Biaya.',
         },
         {
           type: 'ul',
           items: [
             'Titipan Nasabah — /master/transaksi/titipan-nasabah (global, satu COA leaf)',
-            'Kas — /master/transaksi/kas (per user: Kas Kasanah + Kas Teller)',
+            'Kas — /master/transaksi/kas (Kas Kasanah otomatis dari leaf Khasanah; Kas Teller per user)',
             'Non Tunai — /master/transaksi/non-tunai (global: tiga induk L2–L4)',
           ],
         },
@@ -77,13 +77,14 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Deskripsi tab: Kas Kasanah & Kas Teller per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
+          text: 'Deskripsi tab: Kas Kasanah otomatis memakai leaf COA yang dicentang Khasanah (satu untuk semua user). Saldo yang tampil = home cabang user yang dipilih. Kas Teller tetap per user. Tunai (setoran/penarikan/pendapatan/biaya) memakai Kas Teller. Mutasi Penerimaan/Pengembalian: menu Transaksi Kas Kasanah.',
         },
         {
           type: 'ul',
           items: [
             'Alert hijau: Kas Kasanah + Kas Teller lengkap.',
-            'Alert kuning: Kas belum lengkap — isi Kas Teller (wajib untuk transaksi Tunai) dan Kas Kasanah.',
+            'Alert kuning: Kas belum lengkap — centang leaf Khasanah di COA dan isi Kas Teller user ini.',
+            'Alert info: kode+nama leaf Khasanah, home cabang user terpilih, dan saldo Kas Kasanah slice cabang itu. Contoh: SA home 001 membuka user home 002 → saldo yang tampil adalah slice 002.',
           ],
         },
         {
@@ -106,13 +107,13 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
           rows: [
             [
               'Kas Kasanah',
-              'Select leaf searchable; placeholder Pilih leaf. allowClear.',
+              'Read-only: kode + nama leaf yang dicentang Khasanah di Master COA. Tidak ada dropdown per user. Jika belum dicentang: “COA Belum diatur”.',
               'Teks “—” (sisi kredit tidak dipakai / tidak required).',
-              'COA Debet terisi',
+              'Ada leaf Khasanah tercentang',
             ],
             [
               'Kas Teller',
-              'Select leaf searchable; placeholder Pilih leaf. allowClear.',
+              'Select leaf searchable; placeholder Pilih leaf. allowClear. Leaf Khasanah tidak muncul di daftar.',
               'Teks “—”',
               'COA Debet terisi',
             ],
@@ -125,13 +126,13 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
         {
           type: 'ul',
           items: [
-            'Simpan — hanya menyimpan dua mapping Kas untuk user yang dipilih (bukan Titipan/Non Tunai).',
+            'Simpan — hanya menyimpan Kas Teller user yang dipilih. Kas Kasanah tidak disimpan per user.',
             'Teks bantuan: Simpan hanya mapping tab ini. Pindah tab tanpa simpan akan membuang perubahan yang belum disimpan.',
           ],
         },
         {
           type: 'note',
-          text: 'Di layar Master Transaksi Anda bebas memilih leaf untuk assign. Saat transaksi Tunai / picker terkait, sistem menyembunyikan leaf Kas Teller milik user lain (atau sibling di bawah induk yang sama setelah user punya assign sendiri). Jika tetap dipakai: “COA Kas Teller milik teller lain tidak dapat dipilih.”',
+          text: 'Kas Teller dipilih per user. Leaf Khasanah tidak boleh dipilih sebagai Kas Teller (“Leaf Khasanah tidak dapat dipilih sebagai Kas Teller.”). Saat transaksi Tunai / picker terkait, sistem menyembunyikan leaf Kas Teller milik user lain (atau sibling di bawah induk yang sama setelah user punya assign sendiri). Jika tetap dipakai: “COA Kas Teller milik teller lain tidak dapat dipilih.”',
         },
       ],
     },

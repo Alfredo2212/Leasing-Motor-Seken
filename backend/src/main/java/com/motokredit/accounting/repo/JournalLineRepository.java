@@ -18,6 +18,20 @@ public interface JournalLineRepository extends JpaRepository<JournalLine, Long> 
 
   boolean existsByCoaId(Long coaId);
 
+  /**
+   * Saldo berjalan satu leaf pada satu tag cabang. Satu baris {@code [sumDebet, sumKredit]}.
+   */
+  @Query(
+      """
+      SELECT COALESCE(SUM(CASE WHEN l.side = 'D' THEN l.nominal ELSE 0 END), 0),
+             COALESCE(SUM(CASE WHEN l.side = 'C' THEN l.nominal ELSE 0 END), 0)
+      FROM JournalLine l
+      WHERE l.coaId = :coaId
+        AND l.kodeCabang = :cabang
+      """)
+  List<Object[]> sumDebetKreditCurrentForCabang(
+      @Param("coaId") Long coaId, @Param("cabang") String cabang);
+
   /** Gate A (12.3): jumlah baris tanpa tag + tanggal bisnis paling awal. */
   @Query(
       """
