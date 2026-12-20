@@ -47,7 +47,15 @@ public class PackageController {
     return ResponseEntity.ok()
         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dl.filename() + "\"")
         .header("X-HQ-Package-Request-Id", String.valueOf(dl.requestId()))
-        .header("X-HQ-Package-Kind", body.kind() == null ? "" : body.kind().trim().toUpperCase())
+        .header("X-HQ-Package-Kind", dl.resolvedKind())
+        .header("X-HQ-Package-To", dl.versionLabel())
+        .header(
+            "X-HQ-Package-From", dl.fromVersion() == null ? "" : dl.fromVersion())
+        .header("X-HQ-Package-Range", dl.rangeLabel() == null ? "" : dl.rangeLabel())
+        .header(
+            "Access-Control-Expose-Headers",
+            "Content-Disposition, X-HQ-Package-Request-Id, X-HQ-Package-Kind, "
+                + "X-HQ-Package-From, X-HQ-Package-To, X-HQ-Package-Range")
         .contentType(MediaType.APPLICATION_OCTET_STREAM)
         .body(dl.bytes());
   }

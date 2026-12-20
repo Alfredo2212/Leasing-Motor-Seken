@@ -2,17 +2,21 @@ package com.xentrix.hq.service;
 
 import com.xentrix.hq.config.HqProperties;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import org.springframework.stereotype.Component;
 
 /**
@@ -50,7 +54,8 @@ public class HqPackageArchiveCatalog {
           Matcher m = DELTA_ZIP.matcher(zip.getFileName().toString());
           if (m.matches()) {
             String ver = m.group(1);
-            byVer.put(ver, new ArchiveEntry("DELTA", ver, "archive-zip", zip, null));
+            byVer.put(
+                ver, new ArchiveEntry("DELTA", ver, "archive-zip", zip, readFromHintFromZip(zip)));
           }
         }
       } catch (IOException ignored) {
@@ -118,22 +123,78 @@ public class HqPackageArchiveCatalog {
 
   static String readFromHint(Path manifest) {
     try {
-      String text = Files.readString(manifest, StandardCharsets.UTF_8);
-      // sangat sederhana: cari "from": ["x"]
-      int idx = text.indexOf("\"from\"");
-      if (idx < 0) {
-        return null;
-      }
-      int bracket = text.indexOf('[', idx);
-      int end = text.indexOf(']', bracket);
-      if (bracket < 0 || end < 0) {
-        return null;
-      }
-      String inner = text.substring(bracket + 1, end).replace("\"", "").trim();
-      return inner.isEmpty() ? null : inner;
+      return parseFromHint(Files.readString(manifest, StandardCharsets.UTF_8));
     } catch (IOException ex) {
       return null;
     }
+  }
+
+  static String readFromHintFromZip(Path zip) {
+    try (ZipFile zf = new ZipFile(zip.toFile())) {
+      ZipEntry entry = zf.getEntry("manifest.json");
+      if (entry == null) {
+        return null;
+      }
+      try (InputStream in = zf.getInputStream(entry)) {
+        String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        return parseFromHint(text);
+      }
+    } catch (IOException ex) {
+      return null;
+    }
+  }
+
+  /** True jika {@code fromVersion} termasuk daftar izin di hint manifest. */
+  public static boolean fromHintAllows(String fromHint, String fromVersion) {
+    if (fromHint == null || fromVersion == null) {
+      return false;
+    }
+    String want = fromVersion.trim();
+    if (want.isEmpty()) {
+      return false;
+    }
+    return Arrays.stream(fromHint.split(","))
+        .map(String::trim)
+        .filter(s -> !s.isEmpty())
+        .anyMatch(want::equals);
+  }
+
+  static String parseFromHint(String text) {
+    if (text == null) {
+      return null;
+    }
+    int idx = text.indexOf("\"from\"");
+    if (idx < 0) {
+      return null;
+    }
+    int colon = text.indexOf(':', idx);
+    if (colon < 0) {
+      return null;
+    }
+    int i = colon + 1;
+    while (i < text.length() && Character.isWhitespace(text.charAt(i))) {
+      i++;
+    }
+    if (i >= text.length()) {
+      return null;
+    }
+    if (text.charAt(i) == '[') {
+      int end = text.indexOf(']', i);
+      if (end < 0) {
+        return null;
+      }
+      String inner = text.substring(i + 1, end).replace("\"", "").trim();
+      return inner.isEmpty() ? null : inner;
+    }
+    if (text.charAt(i) == '"') {
+      int end = text.indexOf('"', i + 1);
+      if (end < 0) {
+        return null;
+      }
+      String inner = text.substring(i + 1, end).trim();
+      return inner.isEmpty() ? null : inner;
+    }
+    return null;
   }
 
   private Path resolveRoot() {

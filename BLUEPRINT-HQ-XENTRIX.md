@@ -139,7 +139,7 @@ Alur layar generate lisensi (hari-1):
 | `hq_users` | Login internal |
 | `hq_companies` | Nama, kontak/notes |
 | `hq_license_issues` | company_id, kind, mid, seat (nullable), nonce (atau hash), nbf, exp, issued_at, issued_by, notes |
-| `hq_package_requests` | company_id, kind (`DELTA` \| `FULL`), version_label (versi patch atau versi full Y), issued_at, issued_by, notes, path/nama artefak zip (opsional) |
+| `hq_package_requests` | company_id, kind (`DELTA` \| `FULL`), version_label (To), from_version (opsional; Update From→To), issued_at, issued_by, notes, path/nama artefak zip (opsional) |
 | `hq_package_archives` | (arah) katalog arsip tersedia: jenis, version_label, `from` tertanam (delta), lokasi file di mesin HQ |
 | Audit | Boleh = baris issue/request + issuer; atau tabel audit terpisah later |
 
@@ -156,27 +156,28 @@ Referensi proses manual: `releases/patches/NOTES-FOR-CURSOR.md`, `releases/patch
 
 | Jenis | UI operator | Artefak | Buyer |
 | --- | --- | --- | --- |
-| **Delta** | Perusahaan + **pilih satu versi patch** (mis. `1.0.5`) — **tanpa** picker `from`/`to` | Zip update satu tangga dari arsip | `Xentrix-update.bat` |
-| **Full** | Perusahaan + **pilih versi Y** | Zip full @ Y dari arsip/build | Pasang baru / repair / **loncat** → `Xentrix-init.bat` (dan aturan jangan timpa `.env` bila overlay) |
+| **Update (From→To)** | Perusahaan + **From** + **To** | Server resolve: satu tangga cocok manifest → **Delta**; loncat → **satu Full @ To** (bukan rantai delta) | Delta: `Xentrix-update.bat` · Loncat Full: `Xentrix-init.bat` |
+| **Full** | Perusahaan + **pilih versi Y** | Zip full @ Y dari arsip/build | Pasang baru / repair → `Xentrix-init.bat` (jangan timpa `.env` bila overlay) |
 
-**Bukan jenis ketiga:** “Init perusahaan baru” = pakai **Full** + instruksi init. Jangan tombol/SKU terpisah di MVP.
+**Bukan jenis ketiga:** “Init perusahaan baru” = pakai **Full** + instruksi init. Jangan tombol/SKU terpisah di MVP. Unduhan Full ke buyer tetap **`Xentrix.zip`** (label From→To di UI/riwayat/instruksi, bukan nama file).
 
-### 6.2 Delta — detail
+### 6.2 Update From→To — detail
 
 | Topik | Keputusan |
 | --- | --- |
-| Pilihan UI | Hanya **versi patch yang sudah ada di arsip** (label = `to`, contoh `1.0.5`) |
-| `from` | **Tidak** dipilih operator — sudah di `manifest.json` arsip saat bump (contoh `from: ["1.0.4"]`, `to: "1.0.5"`) |
-| Contoh | Buyer di `1.0.4` → HQ keluarkan delta **`1.0.5`** → buyer update sekali → jadi `1.0.5` |
-| Naik lagi | Request delta **`1.0.6`** terpisah (satu request = satu zip) |
-| Loncat (`1.0.4` → ingin `1.0.6` tanpa unduh dua kali) | **Jangan** rantai zip otomatis di HQ — sarankan / pakai **Full @ 1.0.6** |
-| Isi zip | Selaras README patch: `manifest.json` + `payload/` (tanpa `.env` / `installers/`) + bat + `Update-Server.ps1` |
+| Pilihan UI | **From** (versi buyer sekarang) + **To** (tujuan) dari katalog arsip |
+| Resolve otomatis | Jika ada Delta `to` dengan `manifest.from` berisi From → unduh **Delta**; selain itu (loncat) → **Full @ To** bila arsip full ada |
+| `from` di artefak Delta | Tetap dari `manifest.json` arsip saat bump — operator tidak mengarang payload |
+| Contoh satu tangga | Buyer `1.0.8` → To `1.0.9` → satu zip `Xentrix-update-1.0.9.zip` |
+| Contoh loncat | Buyer `1.0.8` → To `1.0.12` → **satu** zip Full (`Xentrix.zip`); **jangan** rantai 09…12 |
+| Riwayat DB | Simpan `from_version` + `version_label` (To) + kind ter-resolve (`DELTA`/`FULL`) |
+| Isi zip Delta | Selaras README patch: `manifest.json` + `payload/` (tanpa `.env` / `installers/`) + bat + `Update-Server.ps1` |
 
 ### 6.3 Full — detail
 
 | Topik | Keputusan |
 | --- | --- |
-| Kapan | Perusahaan baru; instalasi rusak; **loncat versi**; atau operator sengaja kirim full |
+| Kapan | Perusahaan baru; instalasi rusak; atau operator sengaja kirim full. Loncat versi biasanya lewat **Update From→To** (resolve ke Full), atau Full langsung |
 | Pilihan UI | Perusahaan + versi **Y** yang ada full-arsip / bisa di-package |
 | Init vs repair | **Satu** jenis zip Full; beda = instruksi / bat di sisi buyer (`Xentrix-init.bat` vs prosedur overlay). Apply **tidak** menimpa `.env` / data |
 | Sumber | Arah: hasil `package-prod` / snapshot full per versi Y disimpan di arsip HQ (sama prinsip: buat saat rilis, bukan diff tiap request) |
@@ -195,10 +196,10 @@ Wajib (selaras NOTES / rule Cursor):
 
 1. Login HQ  
 2. Pilih **perusahaan** (wajib)  
-3. Pilih jenis: **Delta** \| **Full**  
-4. Delta → dropdown **versi patch** · Full → dropdown **versi Y**  
-5. Generate / unduh zip  
-6. Catat `hq_package_requests` (perusahaan, jenis, versi, siapa, kapan)
+3. Pilih jenis: **Update (From→To)** \| **Full**  
+4. Update → dropdown **From** + **To** (preview Delta vs Full) · Full → dropdown **versi Y**  
+5. Generate / unduh zip (satu artefak; Full = `Xentrix.zip`)  
+6. Catat `hq_package_requests` (perusahaan, kind ter-resolve, from, to, siapa, kapan)
 
 ### 6.6 Riwayat package
 

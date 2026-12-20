@@ -71,7 +71,15 @@ public class HqPackageService {
     return new HqPackageCatalogResponse(delta, full);
   }
 
-  public record PackageDownload(String filename, byte[] bytes, String instruction, Long requestId) {}
+  public record PackageDownload(
+      String filename,
+      byte[] bytes,
+      String instruction,
+      Long requestId,
+      String resolvedKind,
+      String fromVersion,
+      String versionLabel,
+      String rangeLabel) {}
 
   @Transactional
   public PackageDownload download(HttpServletRequest request, HqPackageRequestDto body) {
@@ -91,60 +99,174 @@ public class HqPackageService {
           HttpStatus.BAD_REQUEST, "Perusahaan nonaktif tidak bisa request package.");
     }
 
-    String kind = body.kind() == null ? "" : body.kind().trim().toUpperCase();
-    if (!kind.equals("DELTA") && !kind.equals("FULL")) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "Jenis package harus DELTA atau FULL.");
-    }
-    String version =
-        body.versionLabel() == null ? "" : body.versionLabel().trim();
-    if (version.isEmpty()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Versi package wajib dipilih.");
-    }
-
-    byte[] bytes;
-    String filename;
-    String instruction = null;
-    if (kind.equals("DELTA")) {
-      ArchiveEntry entry = catalog.findDelta(version);
-      if (entry == null) {
-        throw new ResponseStatusException(
-            HttpStatus.NOT_FOUND,
-            "Arsip delta versi " + version + " belum tersedia di mesin HQ.");
-      }
-      filename = "Xentrix-update-" + version + ".zip";
-      bytes = materialize(entry);
-      instruction =
-          "Buyer: extract lalu jalankan Xentrix-update.bat. Satu zip = satu tangga versi.";
-    } else {
-      ArchiveEntry entry = catalog.findFull(version);
-      if (entry == null) {
-        throw new ResponseStatusException(
-            HttpStatus.NOT_FOUND,
-            "Arsip full versi "
-                + version
-                + " belum tersedia di mesin HQ. Simpan Xentrix-full-"
-                + version
-                + ".zip ke releases/patches/archive/.");
-      }
-      // Nama unduhan buyer selalu Xentrix.zip agar Extract All → folder Xentrix
-      // (arsip di disk tetap Xentrix-full-{ver}.zip untuk katalog HQ).
-      filename = "Xentrix.zip";
-      bytes = materialize(entry);
-      instruction = FULL_INSTRUCTION;
-    }
+    ResolvedPackage resolved = resolveRequest(body);
+    byte[] bytes = materialize(resolved.entry());
+    String filename = resolved.filename();
+    String instruction = resolved.instruction();
 
     HqPackageRequest row = new HqPackageRequest();
     row.setCompany(company);
-    row.setKind(kind);
-    row.setVersionLabel(version);
+    row.setKind(resolved.kind());
+    row.setVersionLabel(resolved.toVersion());
+    row.setFromVersion(resolved.fromVersion());
     row.setArtifactName(filename);
     row.setIssuedAt(OffsetDateTime.now(ZoneOffset.UTC));
     row.setIssuedBy(issuer);
     row.setNotes(HqCompanyService.normalizeNotes(body.notes()));
     HqPackageRequest saved = requestRepository.save(row);
 
-    return new PackageDownload(filename, bytes, instruction, saved.getId());
+    return new PackageDownload(
+        filename,
+        bytes,
+        instruction,
+        saved.getId(),
+        resolved.kind(),
+        resolved.fromVersion(),
+        resolved.toVersion(),
+        resolved.rangeLabel());
+  }
+
+  record ResolvedPackage(
+      String kind,
+      String fromVersion,
+      String toVersion,
+      String filename,
+      String instruction,
+      String rangeLabel,
+      ArchiveEntry entry) {}
+
+  ResolvedPackage resolveRequest(HqPackageRequestDto body) {
+    String kindRaw = body.kind() == null ? "" : body.kind().trim().toUpperCase();
+    String to =
+        body.versionLabel() == null ? "" : body.versionLabel().trim();
+    String from =
+        body.fromVersion() == null || body.fromVersion().isBlank()
+            ? null
+            : body.fromVersion().trim();
+
+    if (to.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Versi tujuan (To) wajib dipilih.");
+    }
+
+    if (kindRaw.equals("UPDATE")) {
+      return resolveUpdate(from, to);
+    }
+    if (kindRaw.equals("DELTA")) {
+      return resolveLegacyDelta(from, to);
+    }
+    if (kindRaw.equals("FULL")) {
+      return resolveFull(from, to, from != null);
+    }
+    throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST,
+        "Jenis package harus UPDATE, FULL, atau DELTA.");
+  }
+
+  private ResolvedPackage resolveUpdate(String from, String to) {
+    if (from == null || from.isBlank()) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Update From→To wajib memilih versi From.");
+    }
+    if (from.equals(to)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Versi From dan To tidak boleh sama.");
+    }
+
+    ArchiveEntry delta = catalog.findDelta(to);
+    if (delta != null && HqPackageArchiveCatalog.fromHintAllows(delta.fromHint(), from)) {
+      return new ResolvedPackage(
+          "DELTA",
+          from,
+          to,
+          "Xentrix-update-" + to + ".zip",
+          "Buyer: extract lalu jalankan Xentrix-update.bat. Satu tangga: "
+              + from
+              + " → "
+              + to
+              + ".",
+          from + " → " + to,
+          delta);
+    }
+
+    ArchiveEntry full = catalog.findFull(to);
+    if (full != null) {
+      String range = from + " → " + to;
+      String instruction =
+          "Loncat/update via FULL "
+              + range
+              + ". Unduhan = Xentrix.zip (extract ke C:\\ → folder Xentrix). "
+              + FULL_INSTRUCTION;
+      return new ResolvedPackage("FULL", from, to, "Xentrix.zip", instruction, range, full);
+    }
+
+    if (delta != null) {
+      String expected =
+          delta.fromHint() == null || delta.fromHint().isBlank()
+              ? "(from di manifest tidak terbaca)"
+              : delta.fromHint();
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "Delta "
+              + to
+              + " hanya untuk from "
+              + expected
+              + ", bukan "
+              + from
+              + ". Loncat butuh arsip Full: Xentrix-full-"
+              + to
+              + ".zip di releases/patches/archive/.");
+    }
+    throw new ResponseStatusException(
+        HttpStatus.NOT_FOUND,
+        "Tidak ada Delta cocok maupun Full @ "
+            + to
+            + ". Siapkan arsip update atau Xentrix-full-"
+            + to
+            + ".zip.");
+  }
+
+  private ResolvedPackage resolveLegacyDelta(String from, String to) {
+    ArchiveEntry entry = catalog.findDelta(to);
+    if (entry == null) {
+      throw new ResponseStatusException(
+          HttpStatus.NOT_FOUND, "Arsip delta versi " + to + " belum tersedia di mesin HQ.");
+    }
+    String fromStored =
+        from != null
+            ? from
+            : (entry.fromHint() == null || entry.fromHint().isBlank()
+                ? null
+                : entry.fromHint().split(",")[0].trim());
+    String range = fromStored == null ? to : fromStored + " → " + to;
+    return new ResolvedPackage(
+        "DELTA",
+        fromStored,
+        to,
+        "Xentrix-update-" + to + ".zip",
+        "Buyer: extract lalu jalankan Xentrix-update.bat. Satu zip = satu tangga versi"
+            + (fromStored == null ? "." : ": " + range + "."),
+        range,
+        entry);
+  }
+
+  private ResolvedPackage resolveFull(String from, String to, boolean loncatLabel) {
+    ArchiveEntry entry = catalog.findFull(to);
+    if (entry == null) {
+      throw new ResponseStatusException(
+          HttpStatus.NOT_FOUND,
+          "Arsip full versi "
+              + to
+              + " belum tersedia di mesin HQ. Simpan Xentrix-full-"
+              + to
+              + ".zip ke releases/patches/archive/.");
+    }
+    String range = from == null ? to : from + " → " + to;
+    String instruction =
+        loncatLabel && from != null
+            ? "FULL " + range + ". " + FULL_INSTRUCTION
+            : FULL_INSTRUCTION;
+    // Nama unduhan buyer selalu Xentrix.zip agar Extract All → folder Xentrix
+    return new ResolvedPackage("FULL", from, to, "Xentrix.zip", instruction, range, entry);
   }
 
   @Transactional(readOnly = true)

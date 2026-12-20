@@ -9,18 +9,26 @@ public record HqPackageHistoryResponse(
     String companyNama,
     String kind,
     String versionLabel,
+    String fromVersion,
+    String rangeLabel,
     String artifactName,
     OffsetDateTime issuedAt,
     String issuedByUsername,
     String notes) {
 
   public static HqPackageHistoryResponse from(HqPackageRequest row) {
+    String from = row.getFromVersion();
+    String to = row.getVersionLabel();
+    String range =
+        from == null || from.isBlank() ? to : from.trim() + " → " + to;
     return new HqPackageHistoryResponse(
         row.getId(),
         row.getCompany().getId(),
         row.getCompany().getNama(),
         row.getKind(),
-        row.getVersionLabel(),
+        to,
+        from,
+        range,
         row.getArtifactName(),
         row.getIssuedAt(),
         row.getIssuedBy().getUsername(),

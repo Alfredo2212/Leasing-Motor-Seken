@@ -45,10 +45,14 @@ type PackageHistory = {
   companyNama: string
   kind: string
   versionLabel: string
+  fromVersion?: string | null
+  rangeLabel?: string | null
   artifactName?: string | null
   issuedAt: string
   issuedByUsername: string
 }
+
+type PkgMode = 'UPDATE' | 'FULL'
 
 async function readJson<T>(res: Response): Promise<T> {
   const body = (await res.json()) as T & { message?: string }
@@ -86,14 +90,90 @@ export function App() {
   const [issuing, setIssuing] = useState(false)
 
   const [pkgCompanyId, setPkgCompanyId] = useState<number | ''>('')
-  const [pkgKind, setPkgKind] = useState<'DELTA' | 'FULL'>('DELTA')
-  const [pkgVersion, setPkgVersion] = useState('')
+  const [pkgMode, setPkgMode] = useState<PkgMode>('UPDATE')
+  const [pkgFrom, setPkgFrom] = useState('')
+  const [pkgTo, setPkgTo] = useState('')
   const [pkgNotes, setPkgNotes] = useState('')
   const [catalogDelta, setCatalogDelta] = useState<CatalogItem[]>([])
   const [catalogFull, setCatalogFull] = useState<CatalogItem[]>([])
   const [pkgHistory, setPkgHistory] = useState<PackageHistory[]>([])
   const [pkgInstruction, setPkgInstruction] = useState('')
   const [pkgDownloading, setPkgDownloading] = useState(false)
+
+  const knownVersions = (() => {
+    const set = new Set<string>()
+    for (const i of catalogDelta) {
+      set.add(i.versionLabel)
+      if (i.fromHint) {
+        for (const part of i.fromHint.split(',')) {
+          const v = part.trim()
+          if (v) set.add(v)
+        }
+      }
+    }
+    for (const i of catalogFull) set.add(i.versionLabel)
+    return Array.from(set).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+  })()
+
+  const toVersions =
+    pkgMode === 'UPDATE'
+      ? Array.from(
+          new Set([
+            ...catalogDelta.map((i) => i.versionLabel),
+            ...catalogFull.map((i) => i.versionLabel),
+          ]),
+        ).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      : catalogFull.map((i) => i.versionLabel)
+
+  const previewPackage = (() => {
+    if (pkgMode === 'FULL') {
+      if (!pkgTo) return null
+      return {
+        kind: 'FULL' as const,
+        label: pkgTo,
+        detail: `Full @ ${pkgTo} → unduhan Xentrix.zip (init / repair)`,
+      }
+    }
+    if (!pkgFrom || !pkgTo) return null
+    if (pkgFrom === pkgTo) {
+      return { kind: 'ERR' as const, label: '', detail: 'From dan To tidak boleh sama.' }
+    }
+    const delta = catalogDelta.find((i) => i.versionLabel === pkgTo)
+    const fromOk =
+      !!delta &&
+      !!delta.fromHint &&
+      delta.fromHint
+        .split(',')
+        .map((s) => s.trim())
+        .includes(pkgFrom)
+    if (fromOk) {
+      return {
+        kind: 'DELTA' as const,
+        label: `${pkgFrom} → ${pkgTo}`,
+        detail: `Satu tangga Delta → Xentrix-update-${pkgTo}.zip`,
+      }
+    }
+    const hasFull = catalogFull.some((i) => i.versionLabel === pkgTo)
+    if (hasFull) {
+      return {
+        kind: 'FULL' as const,
+        label: `${pkgFrom} → ${pkgTo}`,
+        detail: `Loncat → satu zip Full @ ${pkgTo} (Xentrix.zip)`,
+      }
+    }
+    if (delta) {
+      return {
+        kind: 'ERR' as const,
+        label: '',
+        detail: `Delta ${pkgTo} hanya untuk from ${delta.fromHint ?? '?'}; loncat butuh Full @ ${pkgTo}.`,
+      }
+    }
+    return {
+      kind: 'ERR' as const,
+      label: '',
+      detail: `Belum ada Delta cocok maupun Full @ ${pkgTo}.`,
+    }
+  })()
 
   const refreshSession = async () => {
     const body = await readJson<HqSession>(
@@ -122,10 +202,6 @@ export function App() {
     )
     setCatalogDelta(body.delta)
     setCatalogFull(body.full)
-    const list = pkgKind === 'DELTA' ? body.delta : body.full
-    if (list.length > 0 && !list.some((i) => i.versionLabel === pkgVersion)) {
-      setPkgVersion(list[0].versionLabel)
-    }
     const instr = await readJson<{ message: string }>(
       await fetch('/api/packages/instruction-full', { credentials: 'include' }),
     )
@@ -215,12 +291,17 @@ export function App() {
   }, [session?.authenticated, tab, pkgCompanyId])
 
   useEffect(() => {
-    const list = pkgKind === 'DELTA' ? catalogDelta : catalogFull
-    if (list.length > 0 && !list.some((i) => i.versionLabel === pkgVersion)) {
-      setPkgVersion(list[0].versionLabel)
+    if (knownVersions.length === 0) {
+      setPkgFrom('')
+    } else if (!knownVersions.includes(pkgFrom)) {
+      setPkgFrom(knownVersions[knownVersions.length - 1] ?? '')
     }
-    if (list.length === 0) setPkgVersion('')
-  }, [pkgKind, catalogDelta, catalogFull])
+    if (toVersions.length === 0) {
+      setPkgTo('')
+    } else if (!toVersions.includes(pkgTo)) {
+      setPkgTo(toVersions[0] ?? '')
+    }
+  }, [pkgMode, catalogDelta, catalogFull])
 
   useEffect(() => {
     if (!session?.authenticated || licKind !== 'BRANCH' || licCompanyId === '') return
@@ -393,8 +474,16 @@ export function App() {
       setError('Perusahaan wajib dipilih.')
       return
     }
-    if (!pkgVersion) {
-      setError('Versi package wajib dipilih. Pastikan arsip ada di releases/patches.')
+    if (!pkgTo) {
+      setError('Versi tujuan (To) wajib dipilih. Pastikan arsip ada di releases/patches.')
+      return
+    }
+    if (pkgMode === 'UPDATE' && !pkgFrom) {
+      setError('Versi From wajib dipilih untuk Update.')
+      return
+    }
+    if (previewPackage?.kind === 'ERR') {
+      setError(previewPackage.detail)
       return
     }
     setPkgDownloading(true)
@@ -406,8 +495,9 @@ export function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           companyId: pkgCompanyId,
-          kind: pkgKind,
-          versionLabel: pkgVersion,
+          kind: pkgMode,
+          versionLabel: pkgTo,
+          fromVersion: pkgMode === 'UPDATE' ? pkgFrom : null,
           notes: pkgNotes,
         }),
       })
@@ -418,9 +508,12 @@ export function App() {
       const blob = await res.blob()
       const cd = res.headers.get('Content-Disposition') ?? ''
       const match = /filename="([^"]+)"/.exec(cd)
+      const resolvedKind = res.headers.get('X-HQ-Package-Kind') ?? ''
       const filename =
         match?.[1] ??
-        (pkgKind === 'FULL' ? 'Xentrix.zip' : `Xentrix-update-${pkgVersion}.zip`)
+        (resolvedKind === 'FULL' || pkgMode === 'FULL'
+          ? 'Xentrix.zip'
+          : `Xentrix-update-${pkgTo}.zip`)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -798,8 +891,8 @@ export function App() {
               <div>
                 <h2>Package zip</h2>
                 <p>
-                  Delta = pilih versi patch dari arsip. Full = pilih versi Y (init/loncat/repair). Tidak
-                  ada git-diff live per request.
+                  Update = pilih From → To (satu tangga = Delta; loncat = satu Full @ To). Full =
+                  init/repair (hanya To). Unduhan Full tetap Xentrix.zip. Tidak ada git-diff live.
                 </p>
               </div>
             </div>
@@ -827,45 +920,95 @@ export function App() {
                       ))}
                   </select>
 
-                  <label htmlFor="pkgKind">Jenis</label>
+                  <label htmlFor="pkgMode">Jenis</label>
                   <select
-                    id="pkgKind"
-                    value={pkgKind}
-                    onChange={(e) => setPkgKind(e.target.value as 'DELTA' | 'FULL')}
+                    id="pkgMode"
+                    value={pkgMode}
+                    onChange={(e) => setPkgMode(e.target.value as PkgMode)}
                   >
-                    <option value="DELTA">Delta (update berurutan)</option>
-                    <option value="FULL">Full (init / loncat / repair)</option>
+                    <option value="UPDATE">Update (From → To)</option>
+                    <option value="FULL">Full (init / repair)</option>
                   </select>
 
-                  <label htmlFor="pkgVersion">
-                    {pkgKind === 'DELTA' ? 'Versi patch (to)' : 'Versi full Y'}
-                  </label>
-                  <select
-                    id="pkgVersion"
-                    value={pkgVersion}
-                    onChange={(e) => setPkgVersion(e.target.value)}
-                    required
-                  >
-                    <option value="">— pilih arsip —</option>
-                    {(pkgKind === 'DELTA' ? catalogDelta : catalogFull).map((i) => (
-                      <option key={i.versionLabel} value={i.versionLabel}>
-                        {i.versionLabel}
-                        {i.fromHint ? ` (from ${i.fromHint})` : ''} [{i.source}]
-                      </option>
-                    ))}
-                  </select>
+                  {pkgMode === 'UPDATE' ? (
+                    <>
+                      <label htmlFor="pkgFrom">From (versi buyer sekarang)</label>
+                      <select
+                        id="pkgFrom"
+                        value={pkgFrom}
+                        onChange={(e) => setPkgFrom(e.target.value)}
+                        required
+                      >
+                        <option value="">— pilih —</option>
+                        {knownVersions.map((v) => (
+                          <option key={v} value={v}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
 
-                  {(pkgKind === 'DELTA' ? catalogDelta : catalogFull).length === 0 ? (
+                      <label htmlFor="pkgTo">To (versi tujuan)</label>
+                      <select
+                        id="pkgTo"
+                        value={pkgTo}
+                        onChange={(e) => setPkgTo(e.target.value)}
+                        required
+                      >
+                        <option value="">— pilih —</option>
+                        {toVersions.map((v) => (
+                          <option key={v} value={v}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <>
+                      <label htmlFor="pkgTo">Versi full Y</label>
+                      <select
+                        id="pkgTo"
+                        value={pkgTo}
+                        onChange={(e) => setPkgTo(e.target.value)}
+                        required
+                      >
+                        <option value="">— pilih arsip —</option>
+                        {catalogFull.map((i) => (
+                          <option key={i.versionLabel} value={i.versionLabel}>
+                            {i.versionLabel} [{i.source}]
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+
+                  {previewPackage ? (
                     <p className="hint-inline">
-                      Belum ada arsip di{' '}
-                      <code>releases/patches/archive/</code>
-                      {pkgKind === 'DELTA'
-                        ? ' (Xentrix-update-*.zip) atau staging/&lt;ver&gt;/.'
-                        : ' (Xentrix-full-*.zip). Unduhan buyer = Xentrix.zip.'}
+                      {previewPackage.kind === 'ERR' ? (
+                        previewPackage.detail
+                      ) : (
+                        <>
+                          Akan unduh: <strong>{previewPackage.kind}</strong>
+                          {previewPackage.label ? ` · ${previewPackage.label}` : ''} —{' '}
+                          {previewPackage.detail}
+                        </>
+                      )}
                     </p>
                   ) : null}
 
-                  {pkgKind === 'FULL' && pkgInstruction ? (
+                  {pkgMode === 'UPDATE' && knownVersions.length === 0 ? (
+                    <p className="hint-inline">
+                      Belum ada arsip di <code>releases/patches/archive/</code> atau{' '}
+                      <code>staging/</code>.
+                    </p>
+                  ) : null}
+
+                  {pkgMode === 'FULL' && catalogFull.length === 0 ? (
+                    <p className="hint-inline">
+                      Belum ada arsip <code>Xentrix-full-*.zip</code>. Unduhan buyer = Xentrix.zip.
+                    </p>
+                  ) : null}
+
+                  {pkgMode === 'FULL' && pkgInstruction ? (
                     <p className="hint-inline">{pkgInstruction}</p>
                   ) : null}
 
@@ -877,7 +1020,11 @@ export function App() {
                     maxLength={1000}
                   />
 
-                  <button className="btn-primary" type="submit" disabled={pkgDownloading}>
+                  <button
+                    className="btn-primary"
+                    type="submit"
+                    disabled={pkgDownloading || previewPackage?.kind === 'ERR'}
+                  >
                     {pkgDownloading ? 'Menyiapkan zip…' : 'Generate / unduh zip'}
                   </button>
                 </form>
@@ -893,7 +1040,7 @@ export function App() {
                       <tr>
                         <th>Waktu</th>
                         <th>Jenis</th>
-                        <th>Versi</th>
+                        <th>From → To</th>
                         <th>Issuer</th>
                       </tr>
                     </thead>
@@ -904,7 +1051,7 @@ export function App() {
                           <td>
                             <span className="badge">{h.kind}</span>
                           </td>
-                          <td>{h.versionLabel}</td>
+                          <td>{h.rangeLabel ?? h.versionLabel}</td>
                           <td>{h.issuedByUsername}</td>
                         </tr>
                       ))}

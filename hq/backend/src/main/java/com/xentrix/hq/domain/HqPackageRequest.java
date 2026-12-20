@@ -29,6 +29,10 @@ public class HqPackageRequest {
   @Column(name = "version_label", nullable = false, length = 64)
   private String versionLabel;
 
+  /** Versi asal buyer (Update From→To); null untuk Full init/repair tanpa From. */
+  @Column(name = "from_version", length = 64)
+  private String fromVersion;
+
   @Column(name = "artifact_name", length = 256)
   private String artifactName;
 
@@ -68,6 +72,14 @@ public class HqPackageRequest {
 
   public void setVersionLabel(String versionLabel) {
     this.versionLabel = versionLabel;
+  }
+
+  public String getFromVersion() {
+    return fromVersion;
+  }
+
+  public void setFromVersion(String fromVersion) {
+    this.fromVersion = fromVersion;
   }
 
   public String getArtifactName() {

@@ -78,6 +78,7 @@ Token copy-paste = raw `payload.sig` (claim `kind` di JSON) — selaras CORE ver
 | `GET /api/packages` | cookie | Riwayat request |
 | `GET /api/packages/instruction-full` | cookie | Instruksi Full/init |
 
-Sumber: `releases/patches/archive/Xentrix-update-*.zip`, `Xentrix-full-*.zip`, atau `staging/<ver>/`.  
+Sumber: `releases/patches/archive/Xentrix-update-*.zip`, `Xentrix-full-*.zip`, atau `staging/<ver>/`.
+UI Package: **Update (From→To)** resolve otomatis Delta (satu tangga) atau Full (loncat); **Full** = init/repair. Unduhan Full tetap `Xentrix.zip`; rentang From→To terlihat di preview/riwayat.  
 Bukan git-diff per request.  
 Init buyer memakai Full `Xentrix-full-1.0.7.zip` (unduh HQ = `Xentrix.zip`). Zip itu harus dibuat ulang setelah `package-prod.sh` pada `VERSION` 1.0.7; jar lama 1.0.6 gagal start karena siklus bean. Delta buyer yang sudah di 1.0.6: `staging/1.0.7/` lalu `Xentrix-update.bat`.
