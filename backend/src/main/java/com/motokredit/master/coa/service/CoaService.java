@@ -937,6 +937,7 @@ public class CoaService {
         c.isRak(),
         c.getRakKodeCabang(),
         c.isKhasanah(),
+        c.isKhasanah() && leafHasJurnal(c.getId()),
         c.isUsedFlag(),
         c.isAktif());
   }

@@ -17,5 +17,7 @@ public record CoaNodeResponse(
     String rakKodeCabang,
     /** Singleton leaf Kas Khasanah (DB: is_khasanah). */
     boolean khasanah,
+    /** True jika centang Khasanah leaf ini terkunci karena sudah pernah dijurnal. */
+    boolean khasanahLocked,
     boolean usedFlag,
     boolean aktif) {}

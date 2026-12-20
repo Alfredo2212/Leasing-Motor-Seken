@@ -245,6 +245,7 @@ export function CoaPage() {
       transaksiSaldoNol: selected.transaksiSaldoNol,
       rak: selected.rak,
       rakKodeCabang: selected.rakKodeCabang ?? undefined,
+      khasanah: selected.khasanah,
       aktif: selected.aktif,
     })
   }, [selected, form, nodes])
@@ -304,6 +305,7 @@ export function CoaPage() {
             ? (values.rakKodeCabang as string | undefined) ?? null
             : null
           : undefined,
+        khasanah: selected.level === 5 ? Boolean(values.khasanah) : undefined,
         aktif: selected.rootLocked ? true : Boolean(values.aktif),
       })
       message.success(res.message)
@@ -485,6 +487,13 @@ export function CoaPage() {
       </Tag>,
     )
   }
+  if (selected?.khasanah) {
+    badges.push(
+      <Tag key="khasanah" color="magenta">
+        Khasanah
+      </Tag>,
+    )
+  }
 
   const labaRugiBerjalanTakenByOther = nodes.some(
     (n) => n.coaLabaRugi && n.id !== selected?.id,
@@ -500,6 +509,12 @@ export function CoaPage() {
     selected != null &&
     selected.level === 5 &&
     (selected.coaLabaRugiTahunLalu || !labaRugiTahunLaluTakenByOther)
+  const khasanahTakenByOther = nodes.some((n) => n.khasanah && n.id !== selected?.id)
+  const khasanahSingletonLocked = nodes.some((n) => n.khasanah && n.khasanahLocked)
+  const showKhasanahCheckbox =
+    selected != null &&
+    selected.level === 5 &&
+    (selected.khasanah || !khasanahTakenByOther)
 
   return (
     <div className={styles.page}>
@@ -746,29 +761,45 @@ export function CoaPage() {
                     </Text>
                   ) : null}
                   {showLabaRugiBerjalanCheckbox ? (
-                    <Form.Item name="coaLabaRugi" valuePropName="checked">
-                      <Checkbox
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            form.setFieldValue('coaLabaRugiTahunLalu', false)
-                          }
-                        }}
-                      >
-                        Laba / Rugi Tahun Berjalan
-                      </Checkbox>
+                    <Form.Item
+                      noStyle
+                      shouldUpdate={(prev, next) => prev.khasanah !== next.khasanah}
+                    >
+                      {() => (
+                        <Form.Item name="coaLabaRugi" valuePropName="checked">
+                          <Checkbox
+                            disabled={Boolean(form.getFieldValue('khasanah'))}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                form.setFieldValue('coaLabaRugiTahunLalu', false)
+                              }
+                            }}
+                          >
+                            Laba / Rugi Tahun Berjalan
+                          </Checkbox>
+                        </Form.Item>
+                      )}
                     </Form.Item>
                   ) : null}
                   {showLabaRugiTahunLaluCheckbox ? (
-                    <Form.Item name="coaLabaRugiTahunLalu" valuePropName="checked">
-                      <Checkbox
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            form.setFieldValue('coaLabaRugi', false)
-                          }
-                        }}
-                      >
-                        Laba / Rugi Tahun Lalu
-                      </Checkbox>
+                    <Form.Item
+                      noStyle
+                      shouldUpdate={(prev, next) => prev.khasanah !== next.khasanah}
+                    >
+                      {() => (
+                        <Form.Item name="coaLabaRugiTahunLalu" valuePropName="checked">
+                          <Checkbox
+                            disabled={Boolean(form.getFieldValue('khasanah'))}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                form.setFieldValue('coaLabaRugi', false)
+                              }
+                            }}
+                          >
+                            Laba / Rugi Tahun Lalu
+                          </Checkbox>
+                        </Form.Item>
+                      )}
                     </Form.Item>
                   ) : null}
                   {selected.level === 5 ? (
@@ -782,16 +813,24 @@ export function CoaPage() {
                   ) : null}
                   {canBeRakLeaf(selected) ? (
                     <>
-                      <Form.Item name="rak" valuePropName="checked">
-                        <Checkbox
-                          onChange={(e) => {
-                            if (!e.target.checked) {
-                              form.setFieldValue('rakKodeCabang', undefined)
-                            }
-                          }}
-                        >
-                          RAK (Rekening Antar Kantor)
-                        </Checkbox>
+                      <Form.Item
+                        noStyle
+                        shouldUpdate={(prev, next) => prev.khasanah !== next.khasanah}
+                      >
+                        {() => (
+                          <Form.Item name="rak" valuePropName="checked">
+                            <Checkbox
+                              disabled={Boolean(form.getFieldValue('khasanah'))}
+                              onChange={(e) => {
+                                if (!e.target.checked) {
+                                  form.setFieldValue('rakKodeCabang', undefined)
+                                }
+                              }}
+                            >
+                              RAK (Rekening Antar Kantor)
+                            </Checkbox>
+                          </Form.Item>
+                        )}
                       </Form.Item>
                       <Form.Item
                         noStyle
@@ -821,6 +860,56 @@ export function CoaPage() {
                         }
                       </Form.Item>
                     </>
+                  ) : null}
+                  {showKhasanahCheckbox ? (
+                    <Form.Item
+                      noStyle
+                      shouldUpdate={(prev, next) =>
+                        prev.rak !== next.rak ||
+                        prev.coaLabaRugi !== next.coaLabaRugi ||
+                        prev.coaLabaRugiTahunLalu !== next.coaLabaRugiTahunLalu ||
+                        prev.khasanah !== next.khasanah
+                      }
+                    >
+                      {() => {
+                        const rakOn = Boolean(form.getFieldValue('rak'))
+                        const labaOn =
+                          Boolean(form.getFieldValue('coaLabaRugi')) ||
+                          Boolean(form.getFieldValue('coaLabaRugiTahunLalu'))
+                        const khasanahChecked = Boolean(form.getFieldValue('khasanah'))
+                        const locked = Boolean(selected.khasanahLocked) || khasanahSingletonLocked
+                        const meceBlocked = rakOn || labaOn
+                        const disabled = locked || (!khasanahChecked && meceBlocked)
+                        let extra: string | undefined
+                        if (locked) {
+                          extra =
+                            'Centang Khasanah terkunci karena akun sudah pernah dijurnal.'
+                        } else if (rakOn) {
+                          extra = 'Akun RAK tidak dapat dicentang Khasanah.'
+                        } else if (labaOn) {
+                          extra =
+                            'Akun Laba / Rugi tidak dapat dicentang Khasanah.'
+                        } else {
+                          extra =
+                            'Hanya satu leaf Khasanah untuk semua cabang. Dipakai transaksi Kas Kasanah.'
+                        }
+                        return (
+                          <Form.Item
+                            name="khasanah"
+                            valuePropName="checked"
+                            extra={extra}
+                          >
+                            <Checkbox disabled={disabled}>Khasanah</Checkbox>
+                          </Form.Item>
+                        )
+                      }}
+                    </Form.Item>
+                  ) : selected.level === 5 && khasanahTakenByOther ? (
+                    <p className={styles.fieldHint}>
+                      {khasanahSingletonLocked
+                        ? 'Centang Khasanah terkunci karena akun sudah pernah dijurnal.'
+                        : 'Sudah ada leaf Khasanah. Hapus centang di akun yang ada terlebih dahulu.'}
+                    </p>
                   ) : null}
                 </Form>
               </div>
@@ -857,6 +946,7 @@ export function CoaPage() {
                       transaksiSaldoNol: selected.transaksiSaldoNol,
                       rak: selected.rak,
                       rakKodeCabang: selected.rakKodeCabang ?? undefined,
+                      khasanah: selected.khasanah,
                       aktif: selected.aktif,
                     })
                   }}

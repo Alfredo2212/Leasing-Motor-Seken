@@ -17,6 +17,10 @@ export type CoaNode = {
   rak: boolean
   /** Unit yang di-bind ke leaf RAK */
   rakKodeCabang: string | null
+  /** Singleton leaf Kas Khasanah (DB: is_khasanah) */
+  khasanah: boolean
+  /** True jika centang Khasanah terkunci karena leaf sudah pernah dijurnal */
+  khasanahLocked: boolean
   usedFlag: boolean
   aktif: boolean
 }
@@ -258,6 +262,7 @@ export async function updateCoa(
     transaksiSaldoNol?: boolean
     rak?: boolean
     rakKodeCabang?: string | null
+    khasanah?: boolean
     aktif?: boolean
   },
 ): Promise<{ message: string; coa: CoaNode }> {

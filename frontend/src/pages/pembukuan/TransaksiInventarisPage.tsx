@@ -65,6 +65,8 @@ function ensureCoaOption(
       transaksiSaldoNol: false,
       rak: false,
       rakKodeCabang: null,
+      khasanah: false,
+      khasanahLocked: false,
       usedFlag: true,
       aktif: true,
     },

@@ -112,8 +112,18 @@ class CoaServiceKhasanahTest {
     coas.get(15L).setKhasanah(true);
     CoaNodeResponse res = service.update(15L, req("KAS KHASANAH", null));
     assertTrue(res.khasanah());
+    assertFalse(res.khasanahLocked());
     assertTrue(service.isKhasanahLeaf(15L));
     assertEquals(15L, service.requireKhasanahLeaf().getId());
+  }
+
+  @Test
+  void responseMengirimKhasanahLockedJikaSudahDijurnal() {
+    coas.get(15L).setKhasanah(true);
+    journaledCoaIds.add(15L);
+    CoaNodeResponse res = service.update(15L, req("KAS KHASANAH", null));
+    assertTrue(res.khasanah());
+    assertTrue(res.khasanahLocked());
   }
 
   @Test

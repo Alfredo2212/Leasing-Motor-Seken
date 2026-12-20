@@ -129,7 +129,7 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Badge opsional di atas form: Terkunci, Akun Header/Detail, Terpakai, Amortisasi, Laba / Rugi Tahun Berjalan, Laba / Rugi Tahun Lalu.',
+          text: 'Badge opsional di atas form: Terkunci, Akun Header/Detail, Terpakai, Amortisasi, Laba / Rugi Tahun Berjalan, Laba / Rugi Tahun Lalu, RAK, Khasanah.',
         },
         {
           type: 'table',
@@ -167,6 +167,11 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
               'Ya di leaf',
               'Jika dicentang, transaksi pada akun ini tetap bisa diposting menjadi jurnal meski saldo 0 atau tidak cukup. Tombol posting tidak dinonaktifkan oleh peringatan saldo tidak cukup.',
             ],
+            [
+              'Khasanah',
+              'Ya di leaf (eksklusif)',
+              'Hanya level 5. Tepat satu leaf untuk semua cabang (seed: 111101 KAS KHASANAH). Tidak boleh bersamaan dengan RAK atau Laba / Rugi. Setelah akun dijurnal, centang terkunci.',
+            ],
           ],
         },
       ],
@@ -178,7 +183,7 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
         {
           type: 'ul',
           items: [
-            'Simpan — menyimpan nama, keterangan, amortisasi (jika boleh), flag laba/rugi (jika leaf), status (jika boleh).',
+            'Simpan — menyimpan nama, keterangan, amortisasi (jika boleh), flag laba/rugi, RAK, dan Khasanah (jika leaf), status (jika boleh).',
             'Batal — mengembalikan isian ke nilai akun terpilih tanpa reload server.',
             'Hapus — konfirmasi “Hapus COA?” + nama akun; okText Hapus (danger). Diblokir jika Terkunci (“Root COA terkunci dan tidak dapat dihapus.”) atau Terpakai (“COA sudah pernah dipakai, tidak dapat dihapus”). Tidak dapat dibatalkan setelah sukses.',
           ],
