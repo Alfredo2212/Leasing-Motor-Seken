@@ -68,7 +68,7 @@ Siap dipakai (user home, COA/RAK, kehadiran, penomoran, …)
 | 22 | Struktur kode | Tetap **6 digit** di leaf. Hierarki level 1–5 CORE **tidak berubah**. Unik kode tetap di level pohon (bukan per cabang) |
 | 23 | Seed / instalasi | Pohon COA dibuat sekali (seperti sekarang). Instalasi awal operasional = pusat `001` |
 | 23a | Cabang baru aktif | Wajib lengkapi **pasangan RAK saja** (aktiva 1xxxxx + passiva 2xxxxx, MECE §3) + lolos gate §3.1. **Tidak** clone / gandakan tree |
-| 24 | Master Transaksi | Menu runtime = **`MASTER_TRANSAKSI`** (nama lama “Master Teller” di CORE §12.14 = **usang**). Dropdown leaf = **semua leaf** pohon tunggal. Isi: Titipan Nasabah (**global**); Kas Teller + Kas Kasanah (**per user**); 3 induk Non Tunai (**global**). Kas per kantor = setup SA (boleh leaf berbeda per teller) — **bukan** filter otomatis “leaf milik home cabang user” |
+| 24 | Master Transaksi | Menu runtime = **`MASTER_TRANSAKSI`** (nama lama “Master Teller” di CORE §12.14 = **usang**). Dropdown leaf = **semua leaf** pohon tunggal. Isi: Titipan Nasabah (**global**); Kas Teller (**per user**); Kas Kasanah = **satu leaf Khasanah tercentang**; 3 induk Non Tunai (**global**). Kas Teller per kantor = setup SA (boleh leaf berbeda per teller) — **bukan** filter otomatis “leaf milik home cabang user” |
 | 25 | Master Kredit / mapping lain | Tetap pilih leaf dari pohon tunggal; konteks `kode_cabang` posting ditentukan saat transaksi (kontrak / home / aturan menu — dibahas per menu §13) |
 | 26 | Bukan opsi | Gandakan pohon per cabang; tag UUID `organization_unit_id` sebagai kunci spek (pakai **`kode_cabang`** saja) |
 
@@ -252,7 +252,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Lisensi BRANCH | Blueprint; UI tab belum | **Murni redeem** → +1 slot Master Cabang (kode auto, NONAKTIF) | Must | §0 v0.4 terkunci |
 | COA | Global, tanpa RAK/unit | **Satu pohon**; flag RAK + dropdown unit; jurnal tag `kode_cabang` | Must | §2–§3 **v0.5 terkunci** |
 | Master Transaksi (Titipan / Non Tunai) | Singleton global | Mapping leaf (pohon tunggal); tag cabang saat posting | Must | Resolve per menu §13 |
-| Kas Teller / Kas Kasanah | Per-user → leaf global | SA pilih leaf kas; tag `kode_cabang` di jurnal | Must | §2 no.24; **§13.10** |
+| Kas Teller / Kas Kasanah | Per-user → leaf global | Kas Teller per user; Kas Kasanah = satu leaf Khasanah tercentang; tag `kode_cabang` di jurnal | Must | §2 no.24; **§13.10** |
 | Master Kredit (produk/biaya/PPKA COA) | Global | Leaf dari pohon tunggal; tag dari cabang kontrak | Must | §13.8 + **§13.9**; EOD menyusul |
 | Master Pembukuan Inventaris/BDD | Global | Leaf pohon tunggal + tag cabang | Later/Must | Ikuti §2 |
 | Hari Libur | Global | Tetap global (default) | Later | Default stay global |
@@ -288,7 +288,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 | Setoran / penarikan / pendapatan / biaya | Titipan + kas global | Leaf mapping + tag `kode_cabang`; gate RAK | Must (fondasi) | Gate §3; resolve → **§13** |
 | Pemindahbukuan | Same COA titipan | Lintas cabang → pola §3.2 + tag | Must | Resolve → **§13** |
 | Reversal / pelunasan / manual debet | Lookup norek global | Tag dari konteks trx/kontrak | Must | §13.7 / **§13.9**; Manual Debet **wipe** (CORE) |
-| Kas Kasanah / ledger lokal | Leaf user | SA mapping leaf; tag home/konteks | Must | **§13.10** + §13.6 |
+| Kas Kasanah / ledger lokal | Leaf user | Kas Kasanah = leaf Khasanah tercentang; Ledger Lokal hide/tolak leaf itu; tag home/konteks | Must | **§13.10** + §13.6 |
 | Absen user lintas kantor | — | Absen boleh (§7); trx vs RAK per menu | — | §7 + §13 |
 
 ### 9.5 COA / jurnal / neraca / laporan keuangan
@@ -391,7 +391,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 **Tertutup v0.5:** teknik COA (satu pohon + tag `kode_cabang`; bukan gandakan leaf).  
 **Tertutup v0.11:** seq `XXXX`/`YYYYY` **global**; Dropping §13.8; Hak/Limit otor × cabang §14.  
 **Tertutup v0.12:** Pelunasan dipercepat §13.9 (tag cabang kontrak; tanpa RAK; tidak bisa reverse).  
-**Tertutup v0.13:** Kas Kasanah §13.10 (tag home teller; tanpa RAK; saldo UI net leaf global).  
+**Tertutup v0.13:** Kas Kasanah §13.10 (satu leaf Khasanah; tag home teller; tanpa RAK; saldo UI/gate = slice home teller).  
 **Tertutup v0.14:** EOD closeout lunas alami §13.11 + policy `PAID_OFF` titipan (uang masuk tolak / uang keluar boleh); **Manual Debet di-wipe** (lihat CORE) — tidak spek Cabang menu itu.  
 **Tertutup v0.15:** **§13.12** tag EOD + Gate A (null tag di mana pun) → B (neraca per cabang) → C (konsolidasi); SOD pour per tag; header SISTEM; trx tidak diblok karena tag kosong.  
 **Tertutup v0.16:** **§16 CIF** (company-wide) + **§17 Master Laporan** (scope + filter operasional/laporan TERBATAS).  
@@ -459,7 +459,7 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - **Reversal:** mirror penuh jurnal asal (termasuk tag + RAK); UI tetap input kode; cabang **tidak** dipilih ulang. **Pengecualian:** Pelunasan dipercepat **tidak** dapat di-reversal (§13.9).
 - **Dropping Setuju:** cabang kontrak = **home pengaju**; semua jurnal aktivasi tag cabang itu; **tanpa RAK**; nomor §5 saat Setuju.
 - **Pelunasan dipercepat:** channel TITIPAN; semua jurnal tag **cabang kontrak**; tanpa RAK; perilaku bisnis = runtime; otor §14 home pengaju; **tidak** bisa reverse.
-- **Kas Kasanah:** kedua sisi kas tag **home teller**; selalu same-home **tanpa RAK**; saldo UI/gate tetap **net leaf global**; otor §14 + limit `KAS_KASANAH`.
+- **Kas Kasanah:** satu leaf Khasanah tercentang untuk semua cabang; kedua sisi kas tag **home teller**; selalu same-home **tanpa RAK**; saldo UI/gate = **slice home teller**; mapping per user dihapus; leaf itu diblok di transaksi lain; otor §14 + limit `KAS_KASANAH`.
 - **EOD closeout lunas alami:** setelah auto debet, jika **semua** baris jadwal `PAID` → `PAID_OFF` + `saldo_berjalan=0` + PPKA muntah + Pair 2; **titipan boleh sisa** (§13.11).
 - **`PAID_OFF` + titipan:** **tolak semua uang masuk** ke titipan norek itu; **boleh semua uang keluar** (Penarikan, PB sebagai sumber, dll.) (§13.11).
 - **Manual Debet:** **wipe** (CORE) — bukan jalur produksi; lunas alami = EOD.
@@ -822,35 +822,37 @@ Cr  Pendapatan pemulihan               saldo     tag 002
 RAK: tidak ada
 ```
 
-### 13.10 Kas Kasanah — terkunci v0.13
+### 13.10 Kas Kasanah — terkunci v0.13 (revisi Khasanah per cabang)
 
 Menu: **Transaksi → Kas Kasanah** (`/transaksi/kas-kasanah`).
 
 | Topik | Keputusan |
 | --- | --- |
-| Perilaku bisnis | **Tidak diubah** — mutasi Kas Kasanah ↔ Kas Teller milik user; jenis `PENERIMAAN` \| `PENGEMBALIAN`; hanya akomodasi tag `kode_cabang` + gate cabang |
+| Perilaku bisnis | Mutasi Kas Kasanah ↔ Kas Teller milik user; jenis `PENERIMAAN` \| `PENGEMBALIAN`; tag `kode_cabang` + gate cabang |
 | Tag jurnal | **Kedua** sisi (Dr & Cr) = **home cabang teller yang posting** |
 | RAK | **Tidak ada** — selalu same-home (2 baris). **Tidak boleh** lintas cabang / “kasanah cabang lain” |
-| Leaf | Master Transaksi per user: **Kas Kasanah** + **Kas Teller**. Leaf boleh beda antar user; **bukan** sumber tag. Asumsi ops SA: leaf Kas Teller 1:1 teller; leaf Kas Kasanah tidak di-share lintas home |
-| Saldo UI / gate | Tetap **net leaf global** (`GlBalance` leaf) seperti runtime — **tidak** slice by tag di strip saldo menu |
+| Leaf | **Satu** leaf L5 dicentang **Khasanah** (singleton) untuk semua cabang. Seed innate: `111101` KAS KHASANAH. Mapping Kas Kasanah **per user dihapus**. Kas Teller tetap per user. Unik per cabang lewat tag jurnal `kode_cabang` + home teller |
+| Saldo UI / gate | Slice home cabang teller/user terkait. Dua teller di cabang yang sama berbagi satu Khasanah cabang itu. Master Transaksi: jika SA memilih user X, saldo = Khasanah home cabang user X |
 | Home / created_by | Home = sumber tag + patokan otor §14; `created_by` = teller posting |
 | Otor | Overlimit → `OTOR_TRANSAKSI` + `limitJenis=KAS_KASANAH`. Limit & kandidat dicek di **home pengaju** (§14). Inbox tanpa filter cabang |
-| Gate | Mapping Kas Kasanah + Kas Teller user lengkap + gate RAK §3.1 + home aktif (home nonaktif → login sudah ditolak §1 no.19b) |
+| Gate | Leaf Khasanah tercentang + Kas Teller user lengkap + gate RAK §3.1 + home aktif. Belum ada leaf tercentang → **COA Belum diatur** |
+| Blok leaf | Leaf Khasanah **hanya** boleh dijurnal dari Transaksi Kas Kasanah + reversal transaksi itu. Jalur lain (Ledger Lokal, pendapatan, biaya, dropping, pelunasan, inventaris, BDD, persediaan, ABA, Master Kredit mapping, EOD, jurnal bebas) **wajib menolak** |
 | Nonaktif | Unit home yang akan bertag nonaktif → transaksi ditolak (§1 no.19) |
-| **Reversal** | **Boleh** — mirror penuh §13.7 (tag ikut; tanpa RAK di dokumen asal) |
-| UI ID (arah) | Exact string menyusul; arah: COA kas belum diatur / RAK belum lengkap / cabang nonaktif / saldo tidak cukup |
+| **Reversal** | **Boleh** — mirror penuh §13.7 (tag ikut; tanpa RAK di dokumen asal); membalik slice cabang yang sama |
+| Laporan | Neraca, Buku Besar, Jurnal, Laba Rugi: Khasanah ikut filter cabang yang sudah ada (`001` / `002` / `000`) |
+| UI ID (arah) | COA Belum diatur / RAK belum lengkap / cabang nonaktif / saldo tidak cukup / COA Khasanah hanya dapat digunakan di Transaksi Kas Kasanah |
 
 **Penerimaan — contoh home `002`:**
 
 ```text
 Dr  Kas Teller (leaf user)     nominal   tag 002
-Cr  Kas Kasanah (leaf user)    nominal   tag 002
+Cr  Kas Kasanah (leaf Khasanah) nominal   tag 002
 ```
 
 **Pengembalian — contoh home `002`:**
 
 ```text
-Dr  Kas Kasanah (leaf user)    nominal   tag 002
+Dr  Kas Kasanah (leaf Khasanah) nominal   tag 002
 Cr  Kas Teller (leaf user)     nominal   tag 002
 ```
 
@@ -1509,7 +1511,7 @@ Isi kolom list/detail/export = **EDGE §4.6** (1 row/CIF ≥1 feedback; double-c
 | 0.10 | 2026-11-18 | **§13.7 Reversal**: mirror penuh (tag+RAK); hanya pengaju asal; semua jenis via input kode; cabang tidak dipilih ulang; antrian berikutnya = Pelunasan dipercepat |
 | 0.11 | 2026-11-18 | **§13.8 Dropping**: cabang kontrak=home pengaju; nomor+tag saat Setuju; tanpa RAK. **§5** seq `XXXX`/`YYYYY` **global**. **§14** Hak/Limit otor per cabang (`000`=fast-input; cek=home pengaju). **§15** inventaris Pengaturan/Master/Admin Kredit sebelum laporan. Antrian berikutnya = Pelunasan dipercepat |
 | 0.12 | 2026-11-18 | **§13.9 Pelunasan dipercepat**: tag semua jurnal = cabang kontrak; tanpa RAK; channel TITIPAN; PPKA+Pair2 tetap di alur; otor §14 home pengaju; lookup global; **tidak dapat reverse** (pengecualian §13.7). Antrian berikutnya = EOD |
-| 0.13 | 2026-11-18 | **§13.10 Kas Kasanah**: tag kedua sisi = home teller; tanpa RAK / tanpa lintas; saldo UI & gate tetap net leaf global; otor §14 + limit `KAS_KASANAH`; reverse mirror §13.7. Antrian berikutnya = Manual Debet → EOD |
+| 0.13 | 2026-11-18 | **§13.10 Kas Kasanah**: tag kedua sisi = home teller; tanpa RAK / tanpa lintas; otor §14 + limit `KAS_KASANAH`; reverse mirror §13.7. Revisi Khasanah per cabang: satu leaf tercentang; saldo UI/gate = slice home teller; mapping per user dihapus; leaf diblok di transaksi lain. Antrian berikutnya = Manual Debet → EOD |
 | 0.14 | 2026-11-18 | **§13.11** EOD closeout lunas alami (semua jadwal PAID → PAID_OFF; `saldo_berjalan=0`; titipan boleh sisa; PPKA+Pair2). Policy `PAID_OFF`: tolak uang masuk / izinkan uang keluar titipan. **Manual Debet = wipe** (CORE). Antrian berikutnya = tag EOD sisa + CIF/isolasi/closing |
 | 0.15 | 2026-11-19 | **§13.12** EOD tag + gate: pra = RAK/COA lalu Gate A (null/blank tag di mana pun; pesan N + earliest `business_date`); pasca pipeline = Gate B neraca per cabang + Gate C konsolidasi; matriks tag (kontrak / home pengaju / §13.x); SOD pour per tag; header SISTEM; trx tidak diblok karena tag kosong. Antrian berikutnya = CIF + Master Laporan |
 | 0.16 | 2026-11-19 | **§16 CIF** company-wide (list semua; tambah/edit bebas; kredit/norek = home; KOL CIF agregat tanpa ubah rumus). **§17 Master Laporan** (`MASTER_LAPORAN`, SA only; `000`/persistensi = §14; default/migrasi HOME; SA innate `000` + auto cabang baru). Scope satu untuk list operasional + laporan TERBATAS; BEBAS = nasabah saja; Kehadiran = titik absen; filter default home / fallback kode terkecil; scope kosong = kosong. Antrian berikutnya = pixel UI filter laporan + sync EDGE Kehadiran |

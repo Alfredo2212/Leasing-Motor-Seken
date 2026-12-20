@@ -59,6 +59,13 @@ class CoaServiceKhasanahTest {
               if ("findById".equals(name)) {
                 return Optional.ofNullable(coas.get((Long) args[0]));
               }
+              if ("findByLevelOrderByKodeAsc".equals(name)) {
+                short level = ((Number) args[0]).shortValue();
+                return coas.values().stream()
+                    .filter(c -> c.getLevel() == level)
+                    .sorted((a, b) -> a.getKode().compareTo(b.getKode()))
+                    .toList();
+              }
               if ("save".equals(name) || "saveAndFlush".equals(name)) {
                 ChartOfAccount c = (ChartOfAccount) args[0];
                 coas.put(c.getId(), c);
@@ -203,6 +210,28 @@ class CoaServiceKhasanahTest {
   void requireKhasanahLeafJikaBelumDiatur() {
     ApiException ex = assertThrows(ApiException.class, () -> service.requireKhasanahLeaf());
     assertEquals(CoaService.MSG_COA_KHASANAH_BELUM_DIATUR, ex.getMessage());
+  }
+
+  @Test
+  void pickerTransaksiMenyembunyikanLeafKhasanah() {
+    coas.get(15L).setKhasanah(true);
+    List<CoaNodeResponse> picker = service.listLeavesForTransaksi();
+    assertTrue(picker.stream().noneMatch(n -> n.id().equals(15L)));
+    assertTrue(picker.stream().anyMatch(n -> n.id().equals(38L)));
+    assertTrue(service.listLeaves().stream().anyMatch(n -> n.id().equals(15L)));
+  }
+
+  @Test
+  void requireLeafForTransaksiDanMappingMenolakKhasanah() {
+    coas.get(15L).setKhasanah(true);
+    ApiException trx =
+        assertThrows(ApiException.class, () -> service.requireLeafForTransaksi(15L, "COA"));
+    assertEquals(CoaService.MSG_KHASANAH_HANYA_KAS_KASANAH, trx.getMessage());
+    ApiException mapping =
+        assertThrows(ApiException.class, () -> service.requireLeafForMapping(15L, "COA"));
+    assertEquals(CoaService.MSG_KHASANAH_HANYA_KAS_KASANAH, mapping.getMessage());
+    assertEquals(15L, service.requireLeaf(15L, "COA").getId());
+    assertEquals(15L, service.requireKhasanahLeaf().getId());
   }
 
   @Test

@@ -2,6 +2,7 @@ package com.motokredit.accounting.service;
 
 import com.motokredit.accounting.domain.GlBalance;
 import com.motokredit.accounting.domain.JournalEntry;
+import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.domain.JournalLine;
 import com.motokredit.accounting.repo.GlBalanceRepository;
 import com.motokredit.accounting.repo.JournalEntryRepository;
@@ -12,9 +13,12 @@ import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.service.CoaService;
 import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
+import com.motokredit.transaksi.domain.TransaksiReversal;
+import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -35,6 +39,8 @@ public class JurnalService {
   public static final String MSG_MULTI_EMPTY = "Baris jurnal multi-line wajib diisi.";
   public static final String MSG_MULTI_UNBALANCED =
       "Total Debet dan Kredit harus sama dan lebih dari 0.";
+  public static final String MSG_KHASANAH_HANYA_KAS_KASANAH =
+      "COA Khasanah hanya dapat digunakan di Transaksi Kas Kasanah.";
 
   private final JournalEntryRepository entryRepository;
   private final JournalLineRepository lineRepository;
@@ -42,6 +48,7 @@ public class JurnalService {
   private final CoaService coaService;
   private final RincianAbaService rincianAbaService;
   private final RakGateService rakGateService;
+  private final TransaksiReversalRepository reversalRepository;
 
   @Autowired
   public JurnalService(
@@ -50,13 +57,15 @@ public class JurnalService {
       GlBalanceRepository glRepository,
       CoaService coaService,
       RincianAbaService rincianAbaService,
-      RakGateService rakGateService) {
+      RakGateService rakGateService,
+      TransaksiReversalRepository reversalRepository) {
     this.entryRepository = entryRepository;
     this.lineRepository = lineRepository;
     this.glRepository = glRepository;
     this.coaService = coaService;
     this.rincianAbaService = rincianAbaService;
     this.rakGateService = rakGateService;
+    this.reversalRepository = reversalRepository;
   }
 
   /** Tes / wiring lama tanpa gate RAK. */
@@ -66,12 +75,32 @@ public class JurnalService {
       GlBalanceRepository glRepository,
       CoaService coaService,
       RincianAbaService rincianAbaService) {
-    this.entryRepository = entryRepository;
-    this.lineRepository = lineRepository;
-    this.glRepository = glRepository;
-    this.coaService = coaService;
-    this.rincianAbaService = rincianAbaService;
-    this.rakGateService = null;
+    this(
+        entryRepository,
+        lineRepository,
+        glRepository,
+        coaService,
+        rincianAbaService,
+        null,
+        null);
+  }
+
+  /** Tes / wiring lama dengan gate RAK, tanpa lookup reversal. */
+  public JurnalService(
+      JournalEntryRepository entryRepository,
+      JournalLineRepository lineRepository,
+      GlBalanceRepository glRepository,
+      CoaService coaService,
+      RincianAbaService rincianAbaService,
+      RakGateService rakGateService) {
+    this(
+        entryRepository,
+        lineRepository,
+        glRepository,
+        coaService,
+        rincianAbaService,
+        rakGateService,
+        null);
   }
 
   /**
@@ -256,6 +285,13 @@ public class JurnalService {
         coaDebetId.equals(coaKreditId)
             ? debet
             : coaService.requireLeaf(coaKreditId, "COA Kredit");
+    requireKhasanahJournalAllowed(
+        eventType,
+        sourceType,
+        sourceId,
+        debet.getId().equals(kredit.getId())
+            ? Set.of(debet.getId())
+            : Set.of(debet.getId(), kredit.getId()));
     String tag = normalizeTag(kodeCabang);
 
     JournalEntry entry = new JournalEntry();
@@ -468,6 +504,16 @@ public class JurnalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MULTI_UNBALANCED);
     }
 
+    Set<Long> coaIds = new HashSet<>();
+    for (MultiLineSpec spec : lines) {
+      ChartOfAccount coa =
+          allowInactiveLeaf
+              ? coaService.requireLeafAllowInactive(spec.coaId(), "COA")
+              : coaService.requireLeaf(spec.coaId(), "COA");
+      coaIds.add(coa.getId());
+    }
+    requireKhasanahJournalAllowed(eventType, sourceType, sourceId, coaIds);
+
     JournalEntry entry = new JournalEntry();
     entry.setBusinessDate(businessDate);
     entry.setEventType(eventType.trim());
@@ -554,6 +600,48 @@ public class JurnalService {
     if (rakGateService != null) {
       rakGateService.requireSemuaUnitAktifLengkap();
     }
+  }
+
+  /**
+   * Leaf Khasanah hanya boleh dijurnal dari Transaksi Kas Kasanah, plus reversal transaksi itu.
+   * Reversal memakai event {@code TRANSAKSI_REVERSAL}; sumber asal dicek di {@code
+   * transaksi_reversals.source_table}.
+   */
+  private void requireKhasanahJournalAllowed(
+      String eventType, String sourceType, Long sourceId, Collection<Long> coaIds) {
+    if (coaIds == null || coaIds.isEmpty()) {
+      return;
+    }
+    boolean usesKhasanah = false;
+    for (Long coaId : coaIds) {
+      if (coaService.isKhasanahLeaf(coaId)) {
+        usesKhasanah = true;
+        break;
+      }
+    }
+    if (!usesKhasanah) {
+      return;
+    }
+    String event = eventType == null ? "" : eventType.trim();
+    if (JournalEventTypes.TRANSAKSI_KAS_KASANAH.equals(event)) {
+      return;
+    }
+    if (JournalEventTypes.TRANSAKSI_REVERSAL.equals(event) && isKasKasanahReversal(sourceType, sourceId)) {
+      return;
+    }
+    throw new ApiException(HttpStatus.BAD_REQUEST, MSG_KHASANAH_HANYA_KAS_KASANAH);
+  }
+
+  private boolean isKasKasanahReversal(String sourceType, Long sourceId) {
+    if (reversalRepository == null
+        || sourceId == null
+        || !JournalEventTypes.SRC_TRANSAKSI_REVERSAL.equals(sourceType)) {
+      return false;
+    }
+    return reversalRepository
+        .findById(sourceId)
+        .map(rev -> TransaksiReversal.SRC_KAS_KASANAH.equals(rev.getSourceTable()))
+        .orElse(false);
   }
 
   private void syncRincianAbaNominal(Set<Long> coaIds) {

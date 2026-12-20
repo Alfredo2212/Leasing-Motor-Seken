@@ -81,7 +81,7 @@ export const MASTER_KREDIT_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Blok COA (semua Select leaf searchable, format “kode — nama”, boleh dikosongkan di form):',
+          text: 'Blok COA (semua Select leaf searchable, format “kode — nama”, boleh dikosongkan di form). Leaf Khasanah (Kas Kasanah) tidak muncul dan ditolak server:',
         },
         {
           type: 'table',

@@ -109,10 +109,12 @@ export function PelunasanPage() {
     }
   }
 
-  const leafOptions = leaves.map((l) => ({
-    value: l.id,
-    label: `${l.kode} — ${l.nama}`,
-  }))
+  const leafOptions = leaves
+    .filter((l) => !l.khasanah)
+    .map((l) => ({
+      value: l.id,
+      label: `${l.kode} — ${l.nama}`,
+    }))
 
   return (
     <div className={`${styles.panel} ${styles.panelNarrow}`}>

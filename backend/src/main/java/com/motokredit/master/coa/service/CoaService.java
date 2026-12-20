@@ -38,6 +38,8 @@ public class CoaService {
   public static final String MSG_COA_KHASANAH_BELUM_DIATUR = "COA Belum diatur";
   public static final String MSG_KHASANAH_TERKUNCI_JURNAL =
       "Centang Khasanah terkunci karena akun sudah pernah dijurnal.";
+  public static final String MSG_KHASANAH_HANYA_KAS_KASANAH =
+      "COA Khasanah hanya dapat digunakan di Transaksi Kas Kasanah.";
 
   private final ChartOfAccountRepository repository;
   private final MasterCabangService masterCabangService;
@@ -127,15 +129,18 @@ public class CoaService {
         .toList();
   }
 
-  /** Anak aktif untuk picker Menu Transaksi — exclude leaf Laba / Rugi (Berjalan & Tahun Lalu). */
+  /**
+   * Anak aktif untuk picker Menu Transaksi — exclude leaf Laba / Rugi (Berjalan & Tahun Lalu) dan
+   * leaf Khasanah.
+   */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listChildrenForTransaksi(Long parentId) {
-    return listChildren(parentId).stream().filter(n -> !isLabaRugiExcluded(n)).toList();
+    return listChildren(parentId).stream().filter(n -> !isExcludedFromTransaksiPicker(n)).toList();
   }
 
   /**
    * Semua leaf L5 aktif di bawah ancestor (keturunan, bukan hanya anak langsung) — picker bank
-   * Non Tunai. Exclude akun Laba / Rugi (Berjalan & Tahun Lalu).
+   * Non Tunai. Exclude akun Laba / Rugi (Berjalan & Tahun Lalu) dan leaf Khasanah.
    */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listDescendantLeavesForTransaksi(Long ancestorId) {
@@ -144,15 +149,18 @@ public class CoaService {
     return repository.findByLevelOrderByKodeAsc(LEVEL_LEAF).stream()
         .filter(ChartOfAccount::isAktif)
         .filter(c -> treeIds.contains(c.getId()))
-        .filter(c -> !c.isCoaLabaRugi() && !c.isCoaLabaRugiTahunLalu())
+        .filter(c -> !c.isCoaLabaRugi() && !c.isCoaLabaRugiTahunLalu() && !c.isKhasanah())
         .map(this::toResponse)
         .toList();
   }
 
-  /** Leaf aktif untuk picker Menu Transaksi — exclude akun Laba / Rugi (Berjalan & Tahun Lalu). */
+  /**
+   * Leaf aktif untuk picker Menu Transaksi — exclude akun Laba / Rugi (Berjalan & Tahun Lalu) dan
+   * leaf Khasanah. Kas Kasanah runtime memakai {@link #requireKhasanahLeaf()}, bukan daftar ini.
+   */
   @Transactional(readOnly = true)
   public List<CoaNodeResponse> listLeavesForTransaksi() {
-    return listLeaves().stream().filter(n -> !isLabaRugiExcluded(n)).toList();
+    return listLeaves().stream().filter(n -> !isExcludedFromTransaksiPicker(n)).toList();
   }
 
   @Transactional(readOnly = true)
@@ -319,6 +327,17 @@ public class CoaService {
     repository.delete(coa);
   }
 
+  /**
+   * Leaf mapping Master Kredit / Produk / PPKA / Titipan — sama {@link #requireLeaf} + tolak leaf
+   * Khasanah. Runtime Kas Kasanah tidak memakai method ini.
+   */
+  @Transactional(readOnly = true)
+  public ChartOfAccount requireLeafForMapping(Long coaId, String label) {
+    ChartOfAccount coa = requireLeaf(coaId, label);
+    assertNotKhasanah(coa);
+    return coa;
+  }
+
   /** Validasi leaf postable (level 5 + aktif) — dipakai Master Transaksi / Master Kredit. */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLeaf(Long coaId, String label) {
@@ -337,12 +356,13 @@ public class CoaService {
 
   /**
    * Leaf untuk Menu Transaksi — sama {@link #requireLeaf} + tolak akun Laba / Rugi (Berjalan &
-   * Tahun Lalu).
+   * Tahun Lalu) dan leaf Khasanah. Kas Kasanah runtime memakai {@link #requireKhasanahLeaf()}.
    */
   @Transactional(readOnly = true)
   public ChartOfAccount requireLeafForTransaksi(Long coaId, String label) {
     ChartOfAccount coa = requireLeaf(coaId, label);
     assertNotLabaRugiExcluded(coa, label);
+    assertNotKhasanah(coa);
     return coa;
   }
 
@@ -808,6 +828,16 @@ public class CoaService {
 
   private static boolean isLabaRugiExcluded(CoaNodeResponse n) {
     return n.coaLabaRugi() || n.coaLabaRugiTahunLalu();
+  }
+
+  private static boolean isExcludedFromTransaksiPicker(CoaNodeResponse n) {
+    return isLabaRugiExcluded(n) || n.khasanah();
+  }
+
+  private void assertNotKhasanah(ChartOfAccount coa) {
+    if (coa != null && coa.isKhasanah()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_KHASANAH_HANYA_KAS_KASANAH);
+    }
   }
 
   private boolean anyDescendantUsed(Long parentId) {

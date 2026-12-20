@@ -1156,6 +1156,10 @@ public class TransaksiLedgerLokalService {
       throw new ApiException(
           HttpStatus.BAD_REQUEST, "Leaf RAK tidak boleh dipilih manual di Ledger Lokal.");
     }
+    if (leaf.isKhasanah()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Leaf Khasanah tidak boleh dipilih manual di Ledger Lokal.");
+    }
     Long leafId = leaf.getId();
     masterTransaksiService.requireKasTellerLeafAllowedForUser(tellerUserId, leafId);
     masterTransaksiService.requireTitipanNasabahLeafNotForLedgerLokal(leafId);

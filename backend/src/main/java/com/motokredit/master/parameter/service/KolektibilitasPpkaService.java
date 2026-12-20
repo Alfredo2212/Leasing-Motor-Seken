@@ -86,7 +86,7 @@ public class KolektibilitasPpkaService {
     if (coaId == null) {
       return null;
     }
-    return coaService.requireLeaf(coaId, label).getId();
+    return coaService.requireLeafForMapping(coaId, label).getId();
   }
 
   private KolektibilitasPpkaResponse toResponse(KolektibilitasPpkaCoa row) {

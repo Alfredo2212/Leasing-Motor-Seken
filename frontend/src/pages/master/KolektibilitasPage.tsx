@@ -113,10 +113,12 @@ export function KolektibilitasPage() {
     }
   }
 
-  const leafOptions = leaves.map((l) => ({
-    value: l.id,
-    label: `${l.kode} — ${l.nama}`,
-  }))
+  const leafOptions = leaves
+    .filter((l) => !l.khasanah)
+    .map((l) => ({
+      value: l.id,
+      label: `${l.kode} — ${l.nama}`,
+    }))
 
   const columns: ColumnsType<KolekRow> = [
     { title: 'KOL', dataIndex: 'kol', width: 70 },

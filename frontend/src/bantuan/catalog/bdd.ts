@@ -88,7 +88,7 @@ export const BDD_GUIDE: HelpGuide = {
             ],
             [
               'Pair 1 Kredit',
-              'Wajib. Leaf bebas tanpa COA Master Transaksi (Titipan Nasabah, Kas). Extra: Leaf bebas — tanpa COA Master Transaksi (Titipan Nasabah, Kas). Pair 1 Kredit wajib dipilih.',
+              'Wajib. Leaf bebas tanpa COA Master Transaksi (Titipan Nasabah, Kas Kasanah/Khasanah, Kas Teller). Extra: Leaf bebas — tanpa COA Master Transaksi (Titipan Nasabah, Kas Kasanah/Khasanah, Kas Teller). Pair 1 Kredit wajib dipilih.',
             ],
             [
               'Pair 2 Debet',

@@ -131,7 +131,9 @@ public class MasterTransaksiService {
     Long coaId =
         request == null || request.titipanNasabahCoaId() == null
             ? null
-            : coaService.requireLeaf(request.titipanNasabahCoaId(), "Titipan Nasabah").getId();
+            : coaService
+                .requireLeafForMapping(request.titipanNasabahCoaId(), "Titipan Nasabah")
+                .getId();
     row.setTitipanNasabahCoaId(coaId);
     row.setUpdatedBy(actorUserId);
     row.touchUpdatedAt();
@@ -713,6 +715,7 @@ public class MasterTransaksiService {
     if (titipan != null) {
       hidden.add(titipan);
     }
+    coaService.findKhasanahLeaf().ifPresent(k -> hidden.add(k.getId()));
     return coaService.listLeavesForTransaksi().stream()
         .filter(n -> !hidden.contains(n.id()))
         .toList();

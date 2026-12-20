@@ -255,7 +255,7 @@ public class ProdukService {
     if (coaId == null) {
       return null;
     }
-    return coaService.requireLeaf(coaId, label).getId();
+    return coaService.requireLeafForMapping(coaId, label).getId();
   }
 
   private String blankToNull(String value) {

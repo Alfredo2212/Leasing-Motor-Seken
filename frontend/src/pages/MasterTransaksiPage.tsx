@@ -181,10 +181,12 @@ export function MasterTransaksiPage() {
     }
   }, [userId, tab, catalogReady, isTitipanTab, isNonTunaiTab, codes.join('|')])
 
-  const leafOptions = leaves.map((l) => ({
-    value: l.id,
-    label: `${l.kode} — ${l.nama}`,
-  }))
+  const leafOptions = leaves
+    .filter((l) => !l.khasanah)
+    .map((l) => ({
+      value: l.id,
+      label: `${l.kode} — ${l.nama}`,
+    }))
   const kasTellerLeafOptions = leaves
     .filter((l) => !l.khasanah)
     .map((l) => ({

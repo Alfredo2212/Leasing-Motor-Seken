@@ -98,10 +98,12 @@ export function MasterKreditPage() {
     }
   }, [modeAmor, modalOpen, pair1Debit, pair1Credit, jenisForm])
 
-  const leafOptions = leaves.map((l) => ({
-    value: l.id,
-    label: `${l.kode} — ${l.nama}${l.amortisasi ? ' (amor)' : ''}`,
-  }))
+  const leafOptions = leaves
+    .filter((l) => !l.khasanah)
+    .map((l) => ({
+      value: l.id,
+      label: `${l.kode} — ${l.nama}${l.amortisasi ? ' (amor)' : ''}`,
+    }))
 
   const openCreate = () => {
     setEditing(null)

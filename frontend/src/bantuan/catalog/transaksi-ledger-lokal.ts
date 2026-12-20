@@ -120,6 +120,7 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
           items: [
             'COA Titipan Nasabah global (Master Transaksi) — tidak boleh di Ledger Lokal.',
             'Kas Teller milik teller lain (sibling/assign orang lain).',
+            'Leaf Khasanah (Kas Kasanah) — hanya boleh dipakai di Transaksi Kas Kasanah.',
           ],
         },
         {
@@ -133,6 +134,10 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
             [
               'COA Kas Teller milik teller lain tidak dapat dipilih.',
               'Leaf Kas Teller orang lain',
+            ],
+            [
+              'COA Khasanah hanya dapat digunakan di Transaksi Kas Kasanah.',
+              'Leaf Khasanah lolos UI / diubah manual',
             ],
           ],
         },

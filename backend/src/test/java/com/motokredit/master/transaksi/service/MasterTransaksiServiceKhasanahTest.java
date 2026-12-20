@@ -84,6 +84,13 @@ class MasterTransaksiServiceKhasanahTest {
               if ("findById".equals(name)) {
                 return Optional.ofNullable(coas.get((Long) args[0]));
               }
+              if ("findByLevelOrderByKodeAsc".equals(name)) {
+                short level = ((Number) args[0]).shortValue();
+                return coas.values().stream()
+                    .filter(c -> c.getLevel() == level)
+                    .sorted((a, b) -> a.getKode().compareTo(b.getKode()))
+                    .toList();
+              }
               if ("save".equals(name) || "saveAndFlush".equals(name)) {
                 ChartOfAccount c = (ChartOfAccount) args[0];
                 coas.put(c.getId(), c);
@@ -263,6 +270,20 @@ class MasterTransaksiServiceKhasanahTest {
     MasterTransaksiMappingResponse res001 = service.getForUser(USER_001);
     assertEquals("001", res001.homeBranch());
     assertEquals(0, new BigDecimal("2000").compareTo(res001.kasKasanahSaldo()));
+  }
+
+  @Test
+  void pickerLedgerLokalDanPendapatanMenolakLeafKhasanah() {
+    assertTrue(
+        service.listLeavesForTransaksiPicker(USER_001).stream()
+            .noneMatch(n -> KHASANAH_ID.equals(n.id())));
+    assertTrue(service.isExcludedPendapatanPenempatan(USER_001, TELLER_A_ID, KHASANAH_ID));
+    assertTrue(service.isExcludedBiayaSumber(USER_001, TELLER_A_ID, KHASANAH_ID));
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () -> service.requirePendapatanPenempatanCoaId(USER_001, TELLER_A_ID, KHASANAH_ID));
+    assertEquals(CoaService.MSG_KHASANAH_HANYA_KAS_KASANAH, ex.getMessage());
   }
 
   @Test

@@ -90,10 +90,12 @@ export function ProdukPage() {
     void load()
   }, [])
 
-  const leafOptions = leaves.map((l) => ({
-    value: l.id,
-    label: `${l.kode} — ${l.nama}`,
-  }))
+  const leafOptions = leaves
+    .filter((l) => !l.khasanah)
+    .map((l) => ({
+      value: l.id,
+      label: `${l.kode} — ${l.nama}`,
+    }))
 
   const fillForm = (row: Produk | null) => {
     form.resetFields()
