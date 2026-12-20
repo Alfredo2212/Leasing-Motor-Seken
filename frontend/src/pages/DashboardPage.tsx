@@ -10,6 +10,7 @@ import type { Dayjs } from 'dayjs'
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   getCalendarAbsensi,
   saveAbsensiAppeal,
@@ -64,6 +65,7 @@ function accountStatusLabel(status?: string | null): string {
 export function DashboardPage() {
   const { message, modal } = App.useApp()
   const { user, avatarRevision, applyUser } = useAuth()
+  const location = useLocation()
   const [form] = Form.useForm<ProfileFormValues>()
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -125,6 +127,11 @@ export function DashboardPage() {
     () => isLiburDay(selectedDate, calendarMeta),
     [selectedDate, calendarMeta],
   )
+
+  useEffect(() => {
+    if (location.hash !== '#profil-saya') return
+    document.getElementById('profil-saya')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [location.hash])
 
   useEffect(() => {
     if (!user) return
@@ -420,7 +427,12 @@ export function DashboardPage() {
       </section>
 
       {/* Slot A — Phase 1: self-service profile + avatar */}
-      <section className={styles.profileSection} data-dashboard-slot="A" aria-label="Profil saya">
+      <section
+        id="profil-saya"
+        className={styles.profileSection}
+        data-dashboard-slot="A"
+        aria-label="Profil saya"
+      >
         <header className={styles.sectionHead}>
           <h3>Profil Saya</h3>
           <span>Data pribadi — sama dengan Setting → Pengguna &amp; Akses</span>

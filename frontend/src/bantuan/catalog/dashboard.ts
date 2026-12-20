@@ -64,6 +64,7 @@ export const DASHBOARD_GUIDE: HelpGuide = {
           items: [
             'Simpan profil — menyimpan perubahan field di atas. NIK harus unik; dikosongkan berarti NIK dihapus.',
             'Ganti foto — unggah JPG atau PNG, maksimal 2MB. Foto langsung diganti tanpa menekan Simpan profil.',
+            'Jika Akses Berakhir terisi, lonceng notifikasi memberi peringatan mulai 10 hari sebelum tanggal itu agar Anda dapat menghubungi Administrator untuk perpanjangan.',
           ],
         },
       ],

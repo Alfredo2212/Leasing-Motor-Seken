@@ -648,6 +648,8 @@ function AppShellInner() {
   const displayName = user?.fullName?.trim() || user?.username || 'Pengguna'
   const roleLabel =
     user?.roleLabel?.trim() || (user?.sa ? 'Super Admin' : 'Pengguna')
+  const homeBranch = user?.homeBranch?.trim()
+  const roleWithBranch = homeBranch ? `${roleLabel} (${homeBranch})` : roleLabel
   const lastLoginLabel = user?.lastLoginAt
     ? dayjs(user.lastLoginAt).format('DD/MM/YYYY HH:mm')
     : null
@@ -827,7 +829,7 @@ function AppShellInner() {
                 />
                 <span className={styles.profileMeta}>
                   <span className={styles.profileName}>{displayName}</span>
-                  <span className={styles.profileRole}>{roleLabel}</span>
+                  <span className={styles.profileRole}>{roleWithBranch}</span>
                   {lastLoginLabel ? (
                     <span className={styles.profileLastLogin}>Login: {lastLoginLabel}</span>
                   ) : null}

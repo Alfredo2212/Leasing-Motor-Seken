@@ -24,6 +24,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -242,6 +243,80 @@ class MeNotificationsServiceTest {
     MeNotificationItemResponse item = service.listForUser(user).items().get(0);
 
     assertTrue(item.message().contains("30 hari"));
+    assertEquals("error", item.severity());
+  }
+
+  @Test
+  void accessEnd_omittedWhenDateEmpty() {
+    user.setAccessEndAt(null);
+
+    MeNotificationsResponse response = service.listForUser(user);
+
+    assertTrue(response.items().isEmpty());
+  }
+
+  @Test
+  void accessEnd_omittedWhenMoreThanTenDaysLeft() {
+    user.setAccessEndAt(LocalDate.now().plusDays(11));
+
+    MeNotificationsResponse response = service.listForUser(user);
+
+    assertTrue(response.items().isEmpty());
+  }
+
+  @Test
+  void accessEnd_warningTenDaysBeforeIncludingSuperAdmin() {
+    user.setSa(true);
+    LocalDate end = LocalDate.now().plusDays(10);
+    user.setAccessEndAt(end);
+
+    MeNotificationsResponse response = service.listForUser(user);
+
+    assertEquals(1, response.items().size());
+    MeNotificationItemResponse item = response.items().get(0);
+    assertEquals(MeNotificationCodes.ACCESS_END, item.code());
+    assertEquals("Akses berakhir", item.title());
+    assertEquals(
+        "Akses Anda akan berakhir dalam 10 hari ("
+            + end.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            + "). Hubungi Administrator untuk perpanjangan.",
+        item.message());
+    assertEquals("warning", item.severity());
+    assertEquals(Integer.valueOf(10), item.count());
+    assertEquals("Lihat profil", item.ctaLabel());
+    assertEquals("/#profil-saya", item.ctaPath());
+  }
+
+  @Test
+  void accessEnd_warningOnLastDay() {
+    LocalDate end = LocalDate.now();
+    user.setAccessEndAt(end);
+
+    MeNotificationItemResponse item = service.listForUser(user).items().get(0);
+
+    assertEquals(MeNotificationCodes.ACCESS_END, item.code());
+    assertEquals(
+        "Akses Anda berakhir hari ini ("
+            + end.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            + "). Hubungi Administrator untuk perpanjangan.",
+        item.message());
+    assertEquals("warning", item.severity());
+    assertEquals(Integer.valueOf(0), item.count());
+  }
+
+  @Test
+  void accessEnd_errorWhenAlreadyPast() {
+    LocalDate end = LocalDate.now().minusDays(1);
+    user.setAccessEndAt(end);
+
+    MeNotificationItemResponse item = service.listForUser(user).items().get(0);
+
+    assertEquals(MeNotificationCodes.ACCESS_END, item.code());
+    assertEquals(
+        "Masa akses Anda telah berakhir ("
+            + end.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            + "). Hubungi Administrator untuk perpanjangan.",
+        item.message());
     assertEquals("error", item.severity());
   }
 

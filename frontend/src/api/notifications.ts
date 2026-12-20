@@ -4,6 +4,7 @@ export type MeNotificationSeverity = 'info' | 'warning' | 'error'
 
 export type MeNotificationCode =
   | 'PASSWORD'
+  | 'ACCESS_END'
   | 'ABA_DEPOSITO_PERPANJANG'
   | 'KREDIT_TANPA_AGUNAN'
 

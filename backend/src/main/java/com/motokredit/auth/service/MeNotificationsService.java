@@ -14,6 +14,9 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaJenis;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaStatus;
 import com.motokredit.pembukuan.rincianaba.repo.RincianAbaRepository;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +29,9 @@ public class MeNotificationsService {
   private static final String SEVERITY_INFO = "info";
   private static final String SEVERITY_WARNING = "warning";
   private static final String SEVERITY_ERROR = "error";
+  static final int ACCESS_END_WARNING_DAYS = 10;
+  private static final DateTimeFormatter ACCESS_DATE_FORMAT =
+      DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
   private final PasswordCredentialService passwordCredentialService;
   private final MenuAccessService menuAccessService;
@@ -53,6 +59,7 @@ public class MeNotificationsService {
   public MeNotificationsResponse listForUser(UserAccount user) {
     List<MeNotificationItemResponse> items = new ArrayList<>();
     passwordItem(user).ifPresent(items::add);
+    accessEndItem(user).ifPresent(items::add);
     if (menuAccessService.hasMenu(user, MenuCodes.PEMBUKUAN_RINCIAN_ABA)) {
       abaDepositoItem(user).ifPresent(items::add);
     }
@@ -97,6 +104,58 @@ public class MeNotificationsService {
             severity,
             "Ganti password",
             "/ganti-password",
+            count));
+  }
+
+  private Optional<MeNotificationItemResponse> accessEndItem(UserAccount user) {
+    LocalDate accessEndAt = user.getAccessEndAt();
+    if (accessEndAt == null) {
+      return Optional.empty();
+    }
+
+    // Same calendar date as login access-window check (AuthController).
+    long daysLeft = ChronoUnit.DAYS.between(LocalDate.now(), accessEndAt);
+    if (daysLeft > ACCESS_END_WARNING_DAYS) {
+      return Optional.empty();
+    }
+
+    String formatted = accessEndAt.format(ACCESS_DATE_FORMAT);
+    String message;
+    String severity;
+    int count;
+    if (daysLeft < 0) {
+      message =
+          "Masa akses Anda telah berakhir ("
+              + formatted
+              + "). Hubungi Administrator untuk perpanjangan.";
+      severity = SEVERITY_ERROR;
+      count = 0;
+    } else if (daysLeft == 0) {
+      message =
+          "Akses Anda berakhir hari ini ("
+              + formatted
+              + "). Hubungi Administrator untuk perpanjangan.";
+      severity = SEVERITY_WARNING;
+      count = 0;
+    } else {
+      message =
+          "Akses Anda akan berakhir dalam "
+              + daysLeft
+              + " hari ("
+              + formatted
+              + "). Hubungi Administrator untuk perpanjangan.";
+      severity = SEVERITY_WARNING;
+      count = (int) daysLeft;
+    }
+
+    return Optional.of(
+        new MeNotificationItemResponse(
+            MeNotificationCodes.ACCESS_END,
+            "Akses berakhir",
+            message,
+            severity,
+            "Lihat profil",
+            "/#profil-saya",
             count));
   }
 
