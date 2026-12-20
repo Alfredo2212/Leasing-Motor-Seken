@@ -198,7 +198,7 @@ export const LAPORAN_NASABAH_GUIDE: HelpGuide = {
             'Meta: Periode {from} – {to} · {n} baris.',
             'Error mutasi: alert Gagal memuat mutasi + Coba lagi; toast fallback Gagal memuat mutasi.',
             'Empty: Tidak ada mutasi pada rentang / filter ini; loading: Memuat mutasi…',
-            'Pagination mutasi: pageSize 20 + showSizeChanger.',
+            'Pagination mutasi: default 20, showSizeChanger 10/20/50/100, showTotal {a}–{b} dari {total} data.',
           ],
         },
         {

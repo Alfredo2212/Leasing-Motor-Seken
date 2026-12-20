@@ -60,7 +60,7 @@ export const LAPORAN_JURNAL_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Satu JournalEntry dipecah jadi beberapa baris (satu per journal line, urut lineNo). Pagination: pageSize 50 + showSizeChanger.',
+          text: 'Satu JournalEntry dipecah jadi beberapa baris (satu per journal line, urut lineNo). Pagination: default 20, showSizeChanger 10/20/50/100, showTotal {a}–{b} dari {total} data.',
         },
         {
           type: 'table',

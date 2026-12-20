@@ -120,7 +120,7 @@ export const LAPORAN_ANGSURAN_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Kolom JTO mengikuti preferensi Setting → Kolom Laporan (kode ANGSURAN). Pagination: pageSize 20 + showSizeChanger. rowKey scheduleId.',
+          text: 'Kolom JTO mengikuti preferensi Setting → Kolom Laporan (kode ANGSURAN). Pagination: default 20, showSizeChanger 10/20/50/100, showTotal {a}–{b} dari {total} data. rowKey scheduleId.',
         },
         {
           type: 'table',
@@ -210,7 +210,7 @@ export const LAPORAN_ANGSURAN_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Pagination: pageSize 20 + showSizeChanger. rowKey loanContractId.',
+          text: 'Pagination: default 20, showSizeChanger 10/20/50/100, showTotal {a}–{b} dari {total} data. rowKey loanContractId.',
         },
         {
           type: 'table',

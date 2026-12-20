@@ -174,7 +174,12 @@ export function LaporanKehadiranPage() {
         dataSource={rows}
         loading={loading}
         size="small"
-        pagination={{ pageSize: 50, showSizeChanger: true }}
+        pagination={{
+          showSizeChanger: true,
+          showTotal: (total, range) => `${range[0]}–${range[1]} dari ${total} data`,
+          defaultPageSize: 20,
+          pageSizeOptions: ['10', '20', '50', '100'],
+        }}
         scroll={{ x: 960 }}
       />
     </div>

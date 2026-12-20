@@ -693,7 +693,12 @@ export function LaporanNasabahDetailPage() {
                       `${r.source ?? 'X'}-${r.id ?? 'awal'}-${r.tanggal ?? ''}-${r.waktu ?? ''}-${r.noBukti ?? ''}`
                     }
                     size="small"
-                    pagination={{ pageSize: 20, showSizeChanger: true }}
+                    pagination={{
+                      showSizeChanger: true,
+                      showTotal: (total, range) => `${range[0]}–${range[1]} dari ${total} data`,
+                      defaultPageSize: 20,
+                      pageSizeOptions: ['10', '20', '50', '100'],
+                    }}
                     columns={mutasiColumns}
                     dataSource={mutasiRows}
                     scroll={{ x: 1320 }}
