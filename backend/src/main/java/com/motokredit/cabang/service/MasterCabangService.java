@@ -6,6 +6,7 @@ import com.motokredit.cabang.web.dto.MasterCabangResponse;
 import com.motokredit.cabang.web.dto.UpdateMasterCabangRequest;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.kehadiran.service.KehadiranPointService;
+import com.motokredit.transaksi.service.KasKasanahDenominasiStokService;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,26 +27,37 @@ public class MasterCabangService {
   private final MasterCabangRepository repository;
   private final CabangJurnalTagProbe jurnalTagProbe;
   private final ObjectProvider<KehadiranPointService> kehadiranPointService;
+  private final ObjectProvider<KasKasanahDenominasiStokService> denomStokService;
 
   @Autowired
   public MasterCabangService(
       MasterCabangRepository repository,
       CabangJurnalTagProbe jurnalTagProbe,
-      ObjectProvider<KehadiranPointService> kehadiranPointService) {
+      ObjectProvider<KehadiranPointService> kehadiranPointService,
+      ObjectProvider<KasKasanahDenominasiStokService> denomStokService) {
     this.repository = repository;
     this.jurnalTagProbe = jurnalTagProbe;
     this.kehadiranPointService = kehadiranPointService;
+    this.denomStokService = denomStokService;
   }
 
   /** Tes / stub probe tanpa Spring (tanpa hook Kehadiran). */
   public MasterCabangService(MasterCabangRepository repository) {
-    this(repository, new CabangJurnalTagProbe(), null);
+    this(repository, new CabangJurnalTagProbe(), null, null);
   }
 
   /** Tes dengan probe jurnal, tanpa hook Kehadiran. */
   public MasterCabangService(
       MasterCabangRepository repository, CabangJurnalTagProbe jurnalTagProbe) {
-    this(repository, jurnalTagProbe, null);
+    this(repository, jurnalTagProbe, null, null);
+  }
+
+  /** Kompatibilitas pemanggil lama 3 argumen. */
+  public MasterCabangService(
+      MasterCabangRepository repository,
+      CabangJurnalTagProbe jurnalTagProbe,
+      ObjectProvider<KehadiranPointService> kehadiranPointService) {
+    this(repository, jurnalTagProbe, kehadiranPointService, null);
   }
 
   @Transactional(readOnly = true)
@@ -122,6 +134,7 @@ public class MasterCabangService {
     }
     MasterCabang row = new MasterCabang(kode, null, false);
     MasterCabang saved = repository.save(row);
+    notifyDenomStokQtyMulaiNol(saved.getKodeCabang());
     notifyKehadiranSlotCreated(saved.getKodeCabang());
     return saved;
   }
@@ -244,6 +257,21 @@ public class MasterCabangService {
     if (svc != null) {
       svc.onBranchSlotCreated(kodeCabang);
     }
+  }
+
+  /** Slot baru: stok denominasi mulai 0, tidak menyalin qty cabang lain. */
+  private void notifyDenomStokQtyMulaiNol(String kodeCabang) {
+    KasKasanahDenominasiStokService svc = denomStokOrNull();
+    if (svc != null) {
+      svc.pastikanQtyMulaiNol(kodeCabang);
+    }
+  }
+
+  private KasKasanahDenominasiStokService denomStokOrNull() {
+    if (denomStokService == null) {
+      return null;
+    }
+    return denomStokService.getIfAvailable();
   }
 
   private void notifyKehadiranAktifChanged(String kodeCabang, boolean aktif) {
