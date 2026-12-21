@@ -16,6 +16,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { MasterKreditPage } from './pages/MasterKreditPage'
 import { MasterTransaksiPage } from './pages/MasterTransaksiPage'
+import { MasterTransaksiDenominasiPage } from './pages/MasterTransaksiDenominasiPage'
 import { KreditPage } from './pages/KreditPage'
 import { AgunanPage } from './pages/AgunanPage'
 import { NasabahPage } from './pages/NasabahPage'
@@ -326,6 +327,7 @@ function App() {
                 <Route index element={<Navigate to="titipan-nasabah" replace />} />
                 <Route path="titipan-nasabah" element={<MasterTransaksiPage />} />
                 <Route path="kas" element={<MasterTransaksiPage />} />
+                <Route path="denominasi" element={<MasterTransaksiDenominasiPage />} />
                 <Route path="non-tunai" element={<MasterTransaksiPage />} />
                 <Route path="setoran" element={<Navigate to="/master/transaksi/non-tunai" replace />} />
                 <Route path="penarikan" element={<Navigate to="/master/transaksi/non-tunai" replace />} />

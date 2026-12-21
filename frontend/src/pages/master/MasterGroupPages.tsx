@@ -99,7 +99,7 @@ export function MasterTransaksiLayout() {
   return (
     <GroupShell
       title="Master Transaksi"
-      description="Titipan Nasabah global, Kas Kasanah otomatis dari leaf Khasanah, Kas Teller per user, dan tiga induk COA Bank Non Tunai global (Tabungan / Giro / Deposito) untuk Setoran / Penarikan / Pendapatan / Biaya"
+      description="Titipan Nasabah global, Kas Kasanah otomatis dari leaf Khasanah, Kas Teller per user, pecahan denominasi Kas Kasanah, dan tiga induk COA Bank Non Tunai global (Tabungan / Giro / Deposito) untuk Setoran / Penarikan / Pendapatan / Biaya"
       icon={<WalletOutlined />}
       tabs={[
         {
@@ -108,6 +108,7 @@ export function MasterTransaksiLayout() {
           label: 'Titipan Nasabah',
         },
         { key: 'kas', path: '/master/transaksi/kas', label: 'Kas' },
+        { key: 'denominasi', path: '/master/transaksi/denominasi', label: 'Denominasi' },
         { key: 'non-tunai', path: '/master/transaksi/non-tunai', label: 'Non Tunai' },
       ]}
     />

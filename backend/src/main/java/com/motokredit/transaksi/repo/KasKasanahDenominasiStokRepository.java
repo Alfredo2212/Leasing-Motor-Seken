@@ -13,5 +13,11 @@ public interface KasKasanahDenominasiStokRepository
   Optional<KasKasanahDenominasiStok> findByKodeCabangAndDenominasiId(
       String kodeCabang, Long denominasiId);
 
+  List<KasKasanahDenominasiStok> findByDenominasiId(Long denominasiId);
+
+  boolean existsByDenominasiIdAndQtyGreaterThan(Long denominasiId, int qty);
+
+  void deleteByDenominasiId(Long denominasiId);
+
   void deleteByKodeCabang(String kodeCabang);
 }

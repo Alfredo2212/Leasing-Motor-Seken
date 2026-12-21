@@ -8,7 +8,7 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
   route: '/master/transaksi',
   menuCode: 'MASTER_TRANSAKSI',
   summary:
-    'COA Titipan Nasabah global, Kas Kasanah otomatis dari leaf Khasanah, Kas Teller per user, dan tiga induk Non Tunai global.',
+    'COA Titipan Nasabah global, Kas Kasanah otomatis dari leaf Khasanah, Kas Teller per user, pecahan denominasi Kas Kasanah, dan tiga induk Non Tunai global.',
   sections: [
     {
       id: 'ringkasan',
@@ -27,6 +27,7 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
           items: [
             'Titipan Nasabah — /master/transaksi/titipan-nasabah (global, satu COA leaf)',
             'Kas — /master/transaksi/kas (Kas Kasanah otomatis dari leaf Khasanah; Kas Teller per user)',
+            'Denominasi — /master/transaksi/denominasi (pecahan global; qty per cabang; Set Denominasi)',
             'Non Tunai — /master/transaksi/non-tunai (global: tiga induk L2–L4)',
           ],
         },
@@ -133,6 +134,27 @@ export const MASTER_TRANSAKSI_GUIDE: HelpGuide = {
         {
           type: 'note',
           text: 'Kas Teller dipilih per user. Leaf Khasanah tidak boleh dipilih sebagai Kas Teller (“Leaf Khasanah tidak dapat dipilih sebagai Kas Teller.”). Saat transaksi Tunai / picker terkait, sistem menyembunyikan leaf Kas Teller milik user lain (atau sibling di bawah induk yang sama setelah user punya assign sendiri). Jika tetap dipakai: “COA Kas Teller milik teller lain tidak dapat dipilih.”',
+        },
+      ],
+    },
+    {
+      id: 'tab-denominasi',
+      title: 'Tab Denominasi',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Daftar pecahan Kas Kasanah bersifat global. Qty disimpan per cabang. Pilih cabang aktif yang sudah ber-nama (001/002/…); tidak ada opsi 000.',
+        },
+        {
+          type: 'ul',
+          items: [
+            'Tambah pecahan: nilai integer rupiah lebih dari 0 dan unik. Cabang baru dan pecahan baru mulai qty 0.',
+            'Hapus pecahan hanya jika semua cabang qty pecahan itu = 0.',
+            'Tampil saldo Kas Kasanah cabang terpilih. Total denominasi dihitung live dari input qty.',
+            'Set Denominasi menyimpan qty cabang itu. Ditolak jika total tidak sama dengan saldo: “Total denominasi harus sama dengan saldo Kas Kasanah.” Recount tidak mengubah jurnal.',
+            'Jika cabang punya otorisasi Kas Kasanah MENUNGGU, qty tidak bisa diubah dan Set Denominasi ditolak. Cabang lain tetap bebas. Tambah/hapus pecahan global tetap boleh.',
+            'Saldo 0 dengan qty 0 sah.',
+          ],
         },
       ],
     },
