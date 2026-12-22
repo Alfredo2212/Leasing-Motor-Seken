@@ -583,9 +583,30 @@ export async function listKasKasanahHistori(): Promise<TransaksiKasKasanah[]> {
   return (await response.json()) as TransaksiKasKasanah[]
 }
 
+export type KasKasanahVaultPecahan = {
+  denominasiId: number
+  nilai: number
+  qty: number
+}
+
+export type KasKasanahVault = {
+  kodeCabang: string
+  pendingOtorKasKasanah: boolean
+  pecahan: KasKasanahVaultPecahan[]
+}
+
+export async function fetchKasKasanahVault(): Promise<KasKasanahVault> {
+  const response = await fetch('/api/transaksi/kas-kasanah/vault', { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal memuat vault Kas Kasanah')
+  }
+  return body as unknown as KasKasanahVault
+}
+
 export async function createKasKasanah(payload: {
   jenis: 'PENERIMAAN' | 'PENGEMBALIAN'
-  nominal: number
+  items: { denominasiId: number; qty: number }[]
   keterangan: string
   assigneeUserId?: number
   jalur?: 'REMOTE' | 'MEJA'

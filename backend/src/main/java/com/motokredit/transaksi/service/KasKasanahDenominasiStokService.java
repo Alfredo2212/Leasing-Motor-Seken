@@ -31,6 +31,8 @@ public class KasKasanahDenominasiStokService {
   public static final String MSG_STOK_TIDAK_KLOP =
       "Total denominasi harus sama dengan saldo Kas Kasanah.";
 
+  public static final String MSG_DENOMINASI_TIDAK_VALID = "Jumlah denominasi tidak valid";
+
   private final KasKasanahDenominasiRepository denominasiRepository;
   private final KasKasanahDenominasiStokRepository stokRepository;
   private final MasterCabangService masterCabangService;
@@ -122,6 +124,66 @@ public class KasKasanahDenominasiStokService {
     ChartOfAccount coa = coaService.requireKhasanahLeaf();
     BigDecimal[] dk = sumDebetKreditCurrentForCabang(coa.getId(), kode);
     return NeracaService.natureNet(NeracaService.rootDigit(coa.getKode()), dk[0], dk[1]);
+  }
+
+  /**
+   * Vault harus punya qty ≥ diminta untuk setiap pecahan. Jika kurang → Jumlah denominasi tidak
+   * valid.
+   */
+  @Transactional(readOnly = true)
+  public void requireVaultCukup(String kodeCabang, Map<Long, Integer> qtyByDenominasiId) {
+    String kode = requireKodeCabangAda(kodeCabang);
+    if (qtyByDenominasiId == null || qtyByDenominasiId.isEmpty()) {
+      return;
+    }
+    Map<Long, Integer> stok = qtyMap(kode);
+    for (Map.Entry<Long, Integer> e : qtyByDenominasiId.entrySet()) {
+      int butuh = e.getValue() == null ? 0 : e.getValue();
+      if (butuh <= 0) {
+        continue;
+      }
+      int punya = stok.getOrDefault(e.getKey(), 0);
+      if (punya < butuh) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DENOMINASI_TIDAK_VALID);
+      }
+    }
+  }
+
+  /** Kurangi qty vault (Penerimaan). Gagal jika stok kurang. */
+  @Transactional
+  public void kurangiQty(String kodeCabang, long denominasiId, int qty) {
+    if (qty <= 0) {
+      return;
+    }
+    String kode = requireKodeCabangAda(kodeCabang);
+    int punya = bacaQtyCabang(kode, denominasiId);
+    if (punya < qty) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_DENOMINASI_TIDAK_VALID);
+    }
+    upsertQty(kode, denominasiId, punya - qty);
+  }
+
+  /** Tambah qty vault (Pengembalian). Tidak mengecek pecahan teller. */
+  @Transactional
+  public void tambahQty(String kodeCabang, long denominasiId, int qty) {
+    if (qty <= 0) {
+      return;
+    }
+    String kode = requireKodeCabangAda(kodeCabang);
+    int punya = bacaQtyCabang(kode, denominasiId);
+    upsertQty(kode, denominasiId, punya + qty);
+  }
+
+  private void upsertQty(String kodeCabang, Long denominasiId, int qty) {
+    KasKasanahDenominasiStok row =
+        stokRepository
+            .findByKodeCabangAndDenominasiId(kodeCabang, denominasiId)
+            .orElseGet(KasKasanahDenominasiStok::new);
+    row.setKodeCabang(kodeCabang);
+    row.setDenominasiId(denominasiId);
+    row.setQty(Math.max(qty, 0));
+    row.touchUpdatedAt();
+    stokRepository.save(row);
   }
 
   private Map<Long, Integer> qtyMap(String kodeCabang) {

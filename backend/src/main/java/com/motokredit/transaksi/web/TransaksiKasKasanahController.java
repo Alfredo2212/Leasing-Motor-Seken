@@ -7,6 +7,7 @@ import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.master.transaksi.web.dto.KasTellerSaldoResponse;
 import com.motokredit.transaksi.service.TransaksiKasKasanahService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiKasKasanahRequest;
+import com.motokredit.transaksi.web.dto.KasKasanahVaultResponse;
 import com.motokredit.transaksi.web.dto.TransaksiKasKasanahMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiKasKasanahResponse;
 import jakarta.validation.Valid;
@@ -43,6 +44,13 @@ public class TransaksiKasKasanahController {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_KAS_KASANAH);
     return ResponseEntity.ok(
         masterTransaksiService.getKasKasanahSaldo(principal.getUser().getId()));
+  }
+
+  @GetMapping("/vault")
+  public ResponseEntity<KasKasanahVaultResponse> vault(
+      @AuthenticationPrincipal AppUserDetails principal) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_KAS_KASANAH);
+    return ResponseEntity.ok(tellerKasKasanahService.vaultHome(principal.getUser()));
   }
 
   @GetMapping

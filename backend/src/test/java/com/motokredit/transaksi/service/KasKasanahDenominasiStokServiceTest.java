@@ -241,6 +241,39 @@ class KasKasanahDenominasiStokServiceTest {
     assertEquals(0, new BigDecimal("200000").compareTo(service.totalRupiahStokCabang("001")));
   }
 
+  @Test
+  void penerimaanKurangiQtyTolakJikaKurang() {
+    addPecahan(1L, 100000);
+    addPecahan(2L, 50000);
+    putStok("001", 1L, 1);
+    putStok("001", 2L, 1);
+
+    Map<Long, Integer> butuh = new HashMap<>();
+    butuh.put(1L, 1);
+    butuh.put(2L, 2);
+    ApiException ex =
+        assertThrows(ApiException.class, () -> service.requireVaultCukup("001", butuh));
+    assertEquals(KasKasanahDenominasiStokService.MSG_DENOMINASI_TIDAK_VALID, ex.getMessage());
+
+    service.kurangiQty("001", 1L, 1);
+    assertEquals(0, service.bacaQtyCabang("001", 1L));
+    assertEquals(1, service.bacaQtyCabang("001", 2L));
+
+    ApiException kurang =
+        assertThrows(ApiException.class, () -> service.kurangiQty("001", 2L, 2));
+    assertEquals(KasKasanahDenominasiStokService.MSG_DENOMINASI_TIDAK_VALID, kurang.getMessage());
+  }
+
+  @Test
+  void pengembalianTambahQtyTanpaCekPecahanTeller() {
+    addPecahan(1L, 100000);
+    assertEquals(0, service.bacaQtyCabang("001", 1L));
+    service.tambahQty("001", 1L, 2);
+    assertEquals(2, service.bacaQtyCabang("001", 1L));
+    service.tambahQty("001", 1L, 1);
+    assertEquals(3, service.bacaQtyCabang("001", 1L));
+  }
+
   private void addPecahan(long id, int nilai) {
     KasKasanahDenominasi row = new KasKasanahDenominasi();
     setId(row, id);

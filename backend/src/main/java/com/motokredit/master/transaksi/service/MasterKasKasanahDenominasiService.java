@@ -229,7 +229,8 @@ public class MasterKasKasanahDenominasiService {
     }
   }
 
-  boolean adaPendingOtorKasKasanah(String kodeCabang) {
+  /** True jika ada OTOR_TRANSAKSI Kas Kasanah berstatus MENUNGGU dari pengaju home cabang ini. */
+  public boolean adaPendingOtorKasKasanah(String kodeCabang) {
     List<OtorisasiRequest> pending =
         otorisasiRequestRepository.findByJenisAndStatus(
             HakOtorisasiCodes.OTOR_TRANSAKSI, OtorisasiRequestStatus.MENUNGGU);

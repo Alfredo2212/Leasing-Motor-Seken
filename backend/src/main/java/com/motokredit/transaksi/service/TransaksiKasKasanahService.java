@@ -12,9 +12,11 @@ import com.motokredit.accounting.service.CabangTrxJurnalService;
 import com.motokredit.accounting.service.JurnalPreviewHelper;
 import com.motokredit.accounting.service.JurnalService;
 import com.motokredit.auth.domain.UserAccount;
+import com.motokredit.auth.password.PasswordAuthGuard;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.service.SystemDateService;
+import com.motokredit.master.transaksi.service.MasterKasKasanahDenominasiService;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.domain.OtorisasiJalur;
 import com.motokredit.otorisasi.domain.OtorisasiKeputusan;
@@ -26,10 +28,16 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.transaksi.domain.KasKasanahDenominasi;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
+import com.motokredit.transaksi.domain.TransaksiKasKasanahDenominasi;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
+import com.motokredit.transaksi.repo.KasKasanahDenominasiRepository;
+import com.motokredit.transaksi.repo.TransaksiKasKasanahDenominasiRepository;
 import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
+import com.motokredit.transaksi.web.dto.CreateTransaksiKasKasanahDenominasiItemRequest;
 import com.motokredit.transaksi.web.dto.CreateTransaksiKasKasanahRequest;
+import com.motokredit.transaksi.web.dto.KasKasanahVaultResponse;
 import com.motokredit.transaksi.web.dto.TransaksiKasKasanahMutationResponse;
 import com.motokredit.transaksi.web.dto.TransaksiKasKasanahResponse;
 import java.math.BigDecimal;
@@ -41,20 +49,37 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
-import com.motokredit.auth.password.PasswordAuthGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Mutasi Kas Kasanah ↔ Kas Teller. Overlimit → OTOR_TRANSAKSI + limitJenis=KAS_KASANAH.
- * PENERIMAAN dicek saldo Kas Kasanah; PENGEMBALIAN dicek saldo Kas Teller (create/Setuju).
+ * Mutasi Kas Kasanah ↔ Kas Teller. Nominal = Σ(qty × pecahan). Overlimit → OTOR_TRANSAKSI +
+ * limitJenis=KAS_KASANAH. PENERIMAAN: cek pecahan vault + saldo Kas Kasanah. PENGEMBALIAN: cek
+ * saldo Kas Teller saja (pecahan teller tidak dicek).
  *
  * <p>PHASE 13.10 — kedua sisi kas tag home teller; 2 baris tanpa RAK (Cabang §13.10).
  */
 @Service
 public class TransaksiKasKasanahService {
 
+  public static final String MSG_PENDING_OTOR_TRX =
+      "Cabang ini memiliki otorisasi Kas Kasanah yang masih menunggu. Transaksi Kas Kasanah baru tidak dapat dilakukan.";
+
+  public static final String MSG_MIN_SATU_PECAHAN =
+      "Minimal satu pecahan dengan qty lebih dari 0.";
+
+  public static final String MSG_PECAHAN_TIDAK_DITEMUKAN = "Pecahan denominasi tidak ditemukan.";
+
+  public static final String MSG_QTY_TIDAK_VALID = "Qty denominasi tidak boleh negatif.";
+
+  public static final String MSG_SNAPSHOT_PECAHAN =
+      "Snapshot Kas Kasanah tidak punya baris pecahan.";
+
   private final TransaksiKasKasanahRepository repository;
+  private final TransaksiKasKasanahDenominasiRepository transaksiDenominasiRepository;
+  private final KasKasanahDenominasiRepository denominasiRepository;
+  private final KasKasanahDenominasiStokService stokService;
+  private final MasterKasKasanahDenominasiService masterDenominasiService;
   private final MasterTransaksiService masterTransaksiService;
   private final HakLimitService hakLimitService;
   private final OtorisasiKandidatService kandidatService;
@@ -71,6 +96,10 @@ public class TransaksiKasKasanahService {
 
   public TransaksiKasKasanahService(
       TransaksiKasKasanahRepository repository,
+      TransaksiKasKasanahDenominasiRepository transaksiDenominasiRepository,
+      KasKasanahDenominasiRepository denominasiRepository,
+      KasKasanahDenominasiStokService stokService,
+      MasterKasKasanahDenominasiService masterDenominasiService,
       MasterTransaksiService masterTransaksiService,
       HakLimitService hakLimitService,
       OtorisasiKandidatService kandidatService,
@@ -85,6 +114,10 @@ public class TransaksiKasKasanahService {
       OtorisasiAuthorizedByResolver authorizedByResolver,
       CabangTrxJurnalService cabangTrxJurnalService) {
     this.repository = repository;
+    this.transaksiDenominasiRepository = transaksiDenominasiRepository;
+    this.denominasiRepository = denominasiRepository;
+    this.stokService = stokService;
+    this.masterDenominasiService = masterDenominasiService;
     this.masterTransaksiService = masterTransaksiService;
     this.hakLimitService = hakLimitService;
     this.kandidatService = kandidatService;
@@ -109,6 +142,16 @@ public class TransaksiKasKasanahService {
         .toList();
   }
 
+  /** Vault home cabang teller login — pecahan + qty + flag pending otor cabang. */
+  @Transactional(readOnly = true)
+  public KasKasanahVaultResponse vaultHome(UserAccount teller) {
+    String home = cabangTrxJurnalService.resolveHomePoster(teller);
+    return new KasKasanahVaultResponse(
+        home,
+        masterDenominasiService.adaPendingOtorKasKasanah(home),
+        stokService.bacaQtyCabang(home));
+  }
+
   @Transactional
   public TransaksiKasKasanahMutationResponse create(
       UserAccount teller, CreateTransaksiKasKasanahRequest request) {
@@ -127,12 +170,14 @@ public class TransaksiKasKasanahService {
       throw new ApiException(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
-    BigDecimal nominal = normalizeNominal(request.nominal());
-    if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
-      masterTransaksiService.requireSaldoKasKasanahCukup(teller.getId(), nominal);
-    } else if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
-      masterTransaksiService.requireSaldoKasTellerCukup(teller.getId(), nominal);
-    }
+    String homeCabang = cabangTrxJurnalService.resolveHomePoster(teller);
+    requireTidakPendingTrx(homeCabang);
+    stokService.requireStokKlopDenganSaldoGl(homeCabang, false);
+
+    List<DenomLine> lines = resolveLines(request.items());
+    BigDecimal nominal = nominalOf(lines);
+    assertSaldoDanPecahan(teller.getId(), homeCabang, jenis, nominal, lines);
+
     long[] pair = masterTransaksiService.resolveKasKasanahPair(teller.getId(), jenis);
     Long coaDebitId = pair[0];
     Long coaCreditId = pair[1];
@@ -140,7 +185,17 @@ public class TransaksiKasKasanahService {
 
     if (!needsOtorisasi(teller.getId(), nominal)) {
       TransaksiKasKasanahResponse movement =
-          postPosted(teller.getId(), jenis, txnCode, nominal, keterangan, coaDebitId, coaCreditId, null);
+          postPosted(
+              teller.getId(),
+              homeCabang,
+              jenis,
+              txnCode,
+              nominal,
+              keterangan,
+              coaDebitId,
+              coaCreditId,
+              lines,
+              null);
       return TransaksiKasKasanahMutationResponse.posted(
           "Transaksi Kas Kasanah berhasil dicatat.", movement);
     }
@@ -164,6 +219,7 @@ public class TransaksiKasKasanahService {
               jenis,
               txnCode,
               keterangan,
+              lines,
               null);
       return TransaksiKasKasanahMutationResponse.menunggu(
           "Permintaan otorisasi Kas Kasanah berhasil dikirim.", toRequestResponse(saved));
@@ -181,12 +237,22 @@ public class TransaksiKasKasanahService {
             jenis,
             txnCode,
             keterangan,
+            lines,
             now);
     writeSnapshot(saved, OtorisasiKeputusan.SETUJU, teller.getId(), assignee.getId(), null);
 
     TransaksiKasKasanahResponse movement =
         postPosted(
-            teller.getId(), jenis, txnCode, nominal, keterangan, coaDebitId, coaCreditId, saved.getId());
+            teller.getId(),
+            homeCabang,
+            jenis,
+            txnCode,
+            nominal,
+            keterangan,
+            coaDebitId,
+            coaCreditId,
+            lines,
+            saved.getId());
     return TransaksiKasKasanahMutationResponse.posted(
         "Otorisasi langsung berhasil (Setuju). Kas Kasanah POSTED.", movement);
   }
@@ -213,21 +279,36 @@ public class TransaksiKasKasanahService {
       txnCode = txnCodeOf(jenis);
     }
 
-    Long pengajuId = req.getUserPengajuId();
-    if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
-      masterTransaksiService.requireSaldoKasKasanahCukup(pengajuId, nominal);
-    } else if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
-      masterTransaksiService.requireSaldoKasTellerCukup(pengajuId, nominal);
+    List<DenomLine> lines = parseSnapshotLines(payload);
+    BigDecimal fromLines = nominalOf(lines);
+    if (fromLines.compareTo(nominal) != 0) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Snapshot Kas Kasanah: nominal tidak sama dengan total pecahan.");
     }
+
+    Long pengajuId = req.getUserPengajuId();
+    UserAccount pengaju =
+        userAccountRepository
+            .findById(pengajuId)
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.BAD_REQUEST, "User transaksi Kas Kasanah tidak ditemukan."));
+    String homeCabang = cabangTrxJurnalService.resolveHomePoster(pengaju);
+    stokService.requireStokKlopDenganSaldoGl(homeCabang, false);
+    assertSaldoDanPecahan(pengajuId, homeCabang, jenis, nominal, lines);
+
     long[] pair = masterTransaksiService.resolveKasKasanahPair(pengajuId, jenis);
     return postPosted(
         pengajuId,
+        homeCabang,
         jenis,
         txnCode,
         nominal,
         keterangan.trim(),
         pair[0],
         pair[1],
+        lines,
         req.getId());
   }
 
@@ -280,14 +361,34 @@ public class TransaksiKasKasanahService {
     return nominal.compareTo(limit) > 0;
   }
 
+  private void assertSaldoDanPecahan(
+      Long tellerUserId,
+      String homeCabang,
+      String jenis,
+      BigDecimal nominal,
+      List<DenomLine> lines) {
+    if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
+      Map<Long, Integer> butuh = new LinkedHashMap<>();
+      for (DenomLine line : lines) {
+        butuh.put(line.denominasiId(), line.qty());
+      }
+      stokService.requireVaultCukup(homeCabang, butuh);
+      masterTransaksiService.requireSaldoKasKasanahCukup(tellerUserId, nominal);
+    } else if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
+      masterTransaksiService.requireSaldoKasTellerCukup(tellerUserId, nominal);
+    }
+  }
+
   private TransaksiKasKasanahResponse postPosted(
       Long userTransaksiId,
+      String homeCabang,
       String jenis,
       String txnCode,
       BigDecimal nominal,
       String keteranganUser,
       Long coaDebitId,
       Long coaCreditId,
+      List<DenomLine> lines,
       Long otorisasiRequestId) {
     TransaksiKasKasanah row = new TransaksiKasKasanah();
     row.setUserTransaksiId(userTransaksiId);
@@ -307,6 +408,9 @@ public class TransaksiKasKasanahService {
             txnCode, saved.getCreatedAt(), saved.getId(), repository::existsByKodeTransaksi));
     saved = repository.save(saved);
 
+    saveDenominasiLines(saved.getId(), lines);
+    applyVaultQty(homeCabang, jenis, lines);
+
     UserAccount teller =
         userAccountRepository
             .findById(userTransaksiId)
@@ -314,8 +418,8 @@ public class TransaksiKasKasanahService {
                 () ->
                     new ApiException(
                         HttpStatus.BAD_REQUEST, "User transaksi Kas Kasanah tidak ditemukan."));
-    String homeCabang = cabangTrxJurnalService.resolveHomePoster(teller);
-    cabangTrxJurnalService.assertCabangSiapUntukTag(homeCabang);
+    String homeResolved = cabangTrxJurnalService.resolveHomePoster(teller);
+    cabangTrxJurnalService.assertCabangSiapUntukTag(homeResolved);
 
     String ketSistem = TransaksiTxnCodes.labelOf(txnCode);
     jurnalService.postPair(
@@ -333,9 +437,115 @@ public class TransaksiKasKasanahService {
         userTransaksiId,
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId),
         false,
-        homeCabang);
+        homeResolved);
 
     return toResponse(saved);
+  }
+
+  private void saveDenominasiLines(Long transaksiId, List<DenomLine> lines) {
+    for (DenomLine line : lines) {
+      TransaksiKasKasanahDenominasi row = new TransaksiKasKasanahDenominasi();
+      row.setTransaksiId(transaksiId);
+      row.setPecahan(line.pecahan());
+      row.setQty(line.qty());
+      transaksiDenominasiRepository.save(row);
+    }
+  }
+
+  private void applyVaultQty(String homeCabang, String jenis, List<DenomLine> lines) {
+    for (DenomLine line : lines) {
+      if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
+        stokService.kurangiQty(homeCabang, line.denominasiId(), line.qty());
+      } else {
+        stokService.tambahQty(homeCabang, line.denominasiId(), line.qty());
+      }
+    }
+  }
+
+  private List<DenomLine> resolveLines(List<CreateTransaksiKasKasanahDenominasiItemRequest> items) {
+    if (items == null || items.isEmpty()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MIN_SATU_PECAHAN);
+    }
+    Map<Long, Integer> qtyById = new LinkedHashMap<>();
+    for (CreateTransaksiKasKasanahDenominasiItemRequest item : items) {
+      if (item == null || item.denominasiId() == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_PECAHAN_TIDAK_DITEMUKAN);
+      }
+      if (item.qty() == null) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_QTY_TIDAK_VALID);
+      }
+      if (item.qty() < 0) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, MSG_QTY_TIDAK_VALID);
+      }
+      if (item.qty() == 0) {
+        continue;
+      }
+      if (qtyById.containsKey(item.denominasiId())) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Pecahan denominasi duplikat.");
+      }
+      qtyById.put(item.denominasiId(), item.qty());
+    }
+    if (qtyById.isEmpty()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_MIN_SATU_PECAHAN);
+    }
+
+    List<DenomLine> lines = new ArrayList<>();
+    for (Map.Entry<Long, Integer> e : qtyById.entrySet()) {
+      KasKasanahDenominasi pecahan =
+          denominasiRepository
+              .findById(e.getKey())
+              .orElseThrow(
+                  () -> new ApiException(HttpStatus.BAD_REQUEST, MSG_PECAHAN_TIDAK_DITEMUKAN));
+      lines.add(new DenomLine(pecahan.getId(), pecahan.getNilai(), e.getValue()));
+    }
+    lines.sort((a, b) -> Integer.compare(b.pecahan(), a.pecahan()));
+    return lines;
+  }
+
+  private List<DenomLine> parseSnapshotLines(Map<String, Object> payload) {
+    Object raw = payload.get("pecahan");
+    if (!(raw instanceof List<?> list) || list.isEmpty()) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_SNAPSHOT_PECAHAN);
+    }
+    List<DenomLine> lines = new ArrayList<>();
+    for (Object el : list) {
+      if (!(el instanceof Map<?, ?> map)) {
+        throw new ApiException(HttpStatus.CONFLICT, MSG_SNAPSHOT_PECAHAN);
+      }
+      Long denominasiId = toLong(map.get("denominasiId"));
+      Integer pecahan = toInt(map.get("pecahan"));
+      Integer qty = toInt(map.get("qty"));
+      if (denominasiId == null || pecahan == null || qty == null || qty <= 0 || pecahan <= 0) {
+        throw new ApiException(HttpStatus.CONFLICT, MSG_SNAPSHOT_PECAHAN);
+      }
+      KasKasanahDenominasi row =
+          denominasiRepository
+              .findById(denominasiId)
+              .orElseThrow(
+                  () -> new ApiException(HttpStatus.CONFLICT, MSG_PECAHAN_TIDAK_DITEMUKAN));
+      if (row.getNilai() != pecahan) {
+        throw new ApiException(HttpStatus.CONFLICT, MSG_SNAPSHOT_PECAHAN);
+      }
+      lines.add(new DenomLine(denominasiId, pecahan, qty));
+    }
+    lines.sort((a, b) -> Integer.compare(b.pecahan(), a.pecahan()));
+    return lines;
+  }
+
+  private static BigDecimal nominalOf(List<DenomLine> lines) {
+    BigDecimal total = BigDecimal.ZERO;
+    for (DenomLine line : lines) {
+      total =
+          total.add(
+              BigDecimal.valueOf(line.pecahan()).multiply(BigDecimal.valueOf(line.qty())));
+    }
+    return normalizeNominal(total);
+  }
+
+  private void requireTidakPendingTrx(String kodeCabang) {
+    if (masterDenominasiService.adaPendingOtorKasKasanah(kodeCabang)) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_PENDING_OTOR_TRX);
+    }
   }
 
   private static String txnCodeOf(String jenis) {
@@ -354,6 +564,7 @@ public class TransaksiKasKasanahService {
       String jenis,
       String txnCode,
       String keterangan,
+      List<DenomLine> lines,
       Instant decidedAt) {
     OtorisasiRequest req = new OtorisasiRequest();
     req.setJenis(HakOtorisasiCodes.OTOR_TRANSAKSI);
@@ -363,7 +574,7 @@ public class TransaksiKasKasanahService {
     req.setUserPengajuId(pengaju.getId());
     req.setAssigneeUserId(assignee.getId());
     req.setSnapshotRingkas(
-        buildSnapshotRingkas(pengaju, assignee, nominal, jenis, txnCode, keterangan));
+        buildSnapshotRingkas(pengaju, assignee, nominal, jenis, txnCode, keterangan, lines));
     if (decidedAt != null) {
       req.setDecidedAt(decidedAt);
     }
@@ -388,7 +599,8 @@ public class TransaksiKasKasanahService {
       BigDecimal nominal,
       String jenis,
       String txnCode,
-      String keterangan) {
+      String keterangan,
+      List<DenomLine> lines) {
     Map<String, Object> map = new LinkedHashMap<>();
     map.put("jenis", HakOtorisasiCodes.OTOR_TRANSAKSI);
     map.put("limitJenis", LimitJenisCodes.KAS_KASANAH);
@@ -397,6 +609,15 @@ public class TransaksiKasKasanahService {
     map.put("nominal", nominal);
     map.put("keterangan", keterangan);
     map.put("tanggalSistem", systemDate().toString());
+    List<Map<String, Object>> pecahan = new ArrayList<>();
+    for (DenomLine line : lines) {
+      Map<String, Object> row = new LinkedHashMap<>();
+      row.put("denominasiId", line.denominasiId());
+      row.put("pecahan", line.pecahan());
+      row.put("qty", line.qty());
+      pecahan.add(row);
+    }
+    map.put("pecahan", pecahan);
     if (pengaju != null) {
       map.put("pengajuId", pengaju.getId());
       map.put("pengajuUsername", pengaju.getUsername());
@@ -444,6 +665,34 @@ public class TransaksiKasKasanahService {
     return new BigDecimal(String.valueOf(v));
   }
 
+  private static Long toLong(Object v) {
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof Number n) {
+      return n.longValue();
+    }
+    try {
+      return Long.valueOf(String.valueOf(v));
+    } catch (NumberFormatException ex) {
+      return null;
+    }
+  }
+
+  private static Integer toInt(Object v) {
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof Number n) {
+      return n.intValue();
+    }
+    try {
+      return Integer.valueOf(String.valueOf(v));
+    } catch (NumberFormatException ex) {
+      return null;
+    }
+  }
+
   private UserAccount requireKandidatAssignee(Long assigneeUserId, BigDecimal nominal) {
     if (!kandidatService.isKandidatDenganLimit(
         assigneeUserId, HakOtorisasiCodes.OTOR_TRANSAKSI, nominal, LimitJenisCodes.KAS_KASANAH)) {
@@ -476,7 +725,7 @@ public class TransaksiKasKasanahService {
     return j;
   }
 
-  private BigDecimal normalizeNominal(BigDecimal nominal) {
+  private static BigDecimal normalizeNominal(BigDecimal nominal) {
     if (nominal == null || nominal.compareTo(BigDecimal.ZERO) <= 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Nominal harus lebih dari 0.");
     }
@@ -516,4 +765,6 @@ public class TransaksiKasKasanahService {
         r.getKodeTransaksi(),
         r.getCreatedAt());
   }
+
+  private record DenomLine(long denominasiId, int pecahan, int qty) {}
 }
