@@ -13,6 +13,9 @@ public interface TransaksiEarlyPayoffRepository extends JpaRepository<TransaksiE
 
   boolean existsByLoanContractIdAndStatusIn(Long loanContractId, Collection<String> statuses);
 
+  List<TransaksiEarlyPayoff> findByLoanContractIdAndStatusIn(
+      Long loanContractId, Collection<String> statuses);
+
   Optional<TransaksiEarlyPayoff> findByOtorisasiRequestId(Long otorisasiRequestId);
 
   @Query(
