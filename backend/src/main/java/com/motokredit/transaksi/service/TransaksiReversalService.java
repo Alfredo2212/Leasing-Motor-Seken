@@ -91,6 +91,7 @@ public class TransaksiReversalService {
   private final TransaksiIncomeRepository incomeRepository;
   private final TransaksiExpenseRepository expenseRepository;
   private final TransaksiKasKasanahRepository kasKasanahRepository;
+  private final TransaksiKasKasanahService kasKasanahService;
   private final TransaksiLedgerLokalRepository ledgerLokalRepository;
   private final TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   private final TransaksiReversalRepository reversalRepository;
@@ -118,6 +119,7 @@ public class TransaksiReversalService {
       TransaksiIncomeRepository incomeRepository,
       TransaksiExpenseRepository expenseRepository,
       TransaksiKasKasanahRepository kasKasanahRepository,
+      TransaksiKasKasanahService kasKasanahService,
       TransaksiLedgerLokalRepository ledgerLokalRepository,
       TransaksiLedgerLokalLineRepository ledgerLokalLineRepository,
       TransaksiReversalRepository reversalRepository,
@@ -143,6 +145,7 @@ public class TransaksiReversalService {
     this.incomeRepository = incomeRepository;
     this.expenseRepository = expenseRepository;
     this.kasKasanahRepository = kasKasanahRepository;
+    this.kasKasanahService = kasKasanahService;
     this.ledgerLokalRepository = ledgerLokalRepository;
     this.ledgerLokalLineRepository = ledgerLokalLineRepository;
     this.reversalRepository = reversalRepository;
@@ -563,6 +566,8 @@ public class TransaksiReversalService {
                     () ->
                         new ApiException(
                             HttpStatus.CONFLICT, "Kas Kasanah sumber tidak ditemukan."));
+        // Mirror pecahan sebelum status REVERSED; gagal → seluruh reverse di-rollback.
+        kasKasanahService.applyReversalDenominasi(row);
         row.setStatus(TransaksiKasKasanah.STATUS_REVERSED);
         row.touchUpdatedAt();
         kasKasanahRepository.save(row);

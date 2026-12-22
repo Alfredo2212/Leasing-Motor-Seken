@@ -75,6 +75,14 @@ public class TransaksiKasKasanahService {
   public static final String MSG_SNAPSHOT_PECAHAN =
       "Snapshot Kas Kasanah tidak punya baris pecahan.";
 
+  /** Reverse ditolak jika transaksi asal tidak punya baris pecahan (data lama / tidak aman). */
+  public static final String MSG_REVERSAL_TANPA_DENOMINASI =
+      "Transaksi Kas Kasanah ini tidak punya data denominasi; tidak dapat di-reversal.";
+
+  /** Reverse ditolak jika nilai pecahan di baris transaksi sudah tidak ada di master. */
+  public static final String MSG_REVERSAL_PECAHAN_HILANG =
+      "Pecahan denominasi transaksi tidak ditemukan; tidak dapat di-reversal.";
+
   private final TransaksiKasKasanahRepository repository;
   private final TransaksiKasKasanahDenominasiRepository transaksiDenominasiRepository;
   private final KasKasanahDenominasiRepository denominasiRepository;
@@ -459,6 +467,57 @@ public class TransaksiKasKasanahService {
       } else {
         stokService.tambahQty(homeCabang, line.denominasiId(), line.qty());
       }
+    }
+  }
+
+  /**
+   * Mirror stok pecahan saat reversal Kas Kasanah POSTED. Penerimaan asal → qty kembali ke vault
+   * home teller asal. Pengembalian asal → qty keluar vault; gagal jika stok kurang. Wajib punya
+   * baris pecahan dan pecahan masih ada di master.
+   */
+  @Transactional
+  public void applyReversalDenominasi(TransaksiKasKasanah row) {
+    if (row == null || row.getId() == null) {
+      throw new ApiException(HttpStatus.CONFLICT, "Kas Kasanah sumber tidak ditemukan.");
+    }
+    List<TransaksiKasKasanahDenominasi> lines =
+        transaksiDenominasiRepository.findByTransaksiIdOrderByPecahanDesc(row.getId());
+    if (lines == null || lines.isEmpty()) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_REVERSAL_TANPA_DENOMINASI);
+    }
+
+    UserAccount teller =
+        userAccountRepository
+            .findById(row.getUserTransaksiId())
+            .orElseThrow(
+                () ->
+                    new ApiException(
+                        HttpStatus.CONFLICT, "User transaksi Kas Kasanah tidak ditemukan."));
+    String homeCabang = cabangTrxJurnalService.resolveHomePoster(teller);
+    String jenis = row.getJenis();
+
+    boolean adaQty = false;
+    for (TransaksiKasKasanahDenominasi line : lines) {
+      if (line == null || line.getQty() <= 0) {
+        continue;
+      }
+      adaQty = true;
+      KasKasanahDenominasi pecahan =
+          denominasiRepository
+              .findByNilai(line.getPecahan())
+              .orElseThrow(
+                  () -> new ApiException(HttpStatus.CONFLICT, MSG_REVERSAL_PECAHAN_HILANG));
+      if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
+        stokService.tambahQty(homeCabang, pecahan.getId(), line.getQty());
+      } else if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
+        stokService.kurangiQty(homeCabang, pecahan.getId(), line.getQty());
+      } else {
+        throw new ApiException(
+            HttpStatus.CONFLICT, "Jenis Kas Kasanah sumber tidak dikenali: " + jenis);
+      }
+    }
+    if (!adaQty) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_REVERSAL_TANPA_DENOMINASI);
     }
   }
 
