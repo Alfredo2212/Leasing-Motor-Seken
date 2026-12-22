@@ -36,7 +36,7 @@ public class LaporanPersediaanController {
 
   /**
    * List Persediaan untuk laporan. {@code jenis} wajib (KENDARAAN|LAINNYA). {@code status}: AKTIF
-   * (default), DIPINDAHKAN_AGUNAN, TERJUAL, atau SEMUA. {@code cabang} = 001|000 — dimensi home pembuat
+   * (default), DIPINDAHKAN_AGUNAN, TERJUAL, REVERSED, atau SEMUA. {@code cabang} = 001|000 — dimensi home pembuat
    * (§17.3 / Persediaan §6).
    */
   @GetMapping

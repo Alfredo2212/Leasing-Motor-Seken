@@ -5,8 +5,10 @@ import com.motokredit.access.service.MenuAccessService;
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.transaksi.service.TransaksiReversalService;
 import com.motokredit.transaksi.web.dto.CreateTransaksiReversalRequest;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKandidatResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalLookupResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalMutationResponse;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -46,6 +48,20 @@ public class TransaksiReversalController {
           tellerReversalService.lookupJenis(principal.getUser(), jenis, identifier));
     }
     return ResponseEntity.ok(tellerReversalService.lookup(principal.getUser(), kode));
+  }
+
+  /**
+   * Daftar posting hari ini milik user untuk jenis + identifier. Dipakai UI jika satu identifier
+   * menghasilkan lebih dari satu posting.
+   */
+  @GetMapping("/lookup/kandidat")
+  public ResponseEntity<List<TransaksiReversalKandidatResponse>> lookupKandidat(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam("jenis") String jenis,
+      @RequestParam("identifier") String identifier) {
+    menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_REVERSAL);
+    return ResponseEntity.ok(
+        tellerReversalService.listKandidatJenis(principal.getUser(), jenis, identifier));
   }
 
   /**

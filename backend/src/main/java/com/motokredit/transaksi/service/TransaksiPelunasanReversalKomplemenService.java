@@ -27,6 +27,7 @@ import com.motokredit.loan.repo.LoanFeeAmortStateRepository;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoffSnapshot;
 import com.motokredit.transaksi.repo.TransaksiEarlyPayoffSnapshotRepository;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKomplemenResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -150,6 +151,68 @@ public class TransaksiPelunasanReversalKomplemenService {
       return MSG_AMORT_TIDAK_PASTI;
     }
     return null;
+  }
+
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKomplemenResponse> previewKomplemen(TransaksiEarlyPayoff payoff) {
+    List<TransaksiReversalKomplemenResponse> out = new ArrayList<>();
+    if (payoff == null || payoff.getId() == null) {
+      return out;
+    }
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Status pelunasan", payoff.getStatus(), TransaksiEarlyPayoff.STATUS_REVERSED));
+    LoanContract loan =
+        payoff.getLoanContractId() == null
+            ? null
+            : loanContractRepository.findById(payoff.getLoanContractId()).orElse(null);
+    ContractBalance balance =
+        payoff.getLoanContractId() == null
+            ? null
+            : balanceRepository.findById(payoff.getLoanContractId()).orElse(null);
+    TransaksiEarlyPayoffSnapshot snap = snapshotRepository.findById(payoff.getId()).orElse(null);
+    if (loan != null) {
+      out.add(
+          new TransaksiReversalKomplemenResponse(
+              "Status kontrak",
+              loan.getStatus(),
+              snap != null && snap.getStatusKontrak() != null
+                  ? snap.getStatusKontrak()
+                  : LoanContractStatus.ACTIVE));
+      out.add(
+          new TransaksiReversalKomplemenResponse(
+              "Saldo PPKA tercatat",
+              money(loan.getSaldoPpkaTercatat()),
+              snap == null ? "snapshot tidak ada" : money(snap.getSaldoPpkaTercatat())));
+    }
+    if (balance != null) {
+      out.add(
+          new TransaksiReversalKomplemenResponse(
+              "Saldo titipan",
+              money(balance.getSaldoTitipan()),
+              snap == null ? "snapshot tidak ada" : money(snap.getSaldoTitipan())));
+      out.add(
+          new TransaksiReversalKomplemenResponse(
+              "Saldo berjalan",
+              money(balance.getSaldoBerjalan()),
+              snap == null ? "snapshot tidak ada" : money(snap.getSaldoBerjalan())));
+    }
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Jadwal angsuran",
+            "status setelah pelunasan",
+            snap == null ? "snapshot tidak ada" : "dikembalikan ke snapshot sebelum lunas"));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Alokasi pelunasan dipercepat", "tercatat", "dibatalkan"));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "KOL CIF", "setelah pelunasan", "dihitung ulang setelah kontrak aktif kembali"));
+    return out;
+  }
+
+  private static String money(BigDecimal value) {
+    return value == null ? "-" : value.toPlainString();
   }
 
   @Transactional(readOnly = true)

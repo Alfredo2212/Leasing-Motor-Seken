@@ -51,6 +51,7 @@ import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiReversalRequest;
+import com.motokredit.transaksi.web.dto.TransaksiReversalLookupResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalMutationResponse;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
@@ -286,6 +287,57 @@ class TransaksiReversalServiceJournalLoadTest {
     assertEquals("Transaksi Reversal (kode 14) tidak dapat di-reversal lagi.", ex.getMessage());
     verify(cabangTrxJurnalService, never())
         .postReversalMirror(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void lookupSetoran_menampilkanSemuaJurnalDanKomplemen() {
+    stubPostedSetoran();
+    stubJournals(List.of(journal(201L), journal(202L)));
+    stubLines(
+        201L,
+        List.of(
+            line(1, 10L, JournalLine.SIDE_DEBET, "50000.00", "001"),
+            line(2, 11L, JournalLine.SIDE_KREDIT, "50000.00", "001")));
+    stubLines(
+        202L,
+        List.of(
+            line(1, 20L, JournalLine.SIDE_DEBET, "25000.00", "002"),
+            line(2, 21L, JournalLine.SIDE_KREDIT, "25000.00", "002")));
+    when(userAccountRepository.findById(USER_ID)).thenReturn(Optional.of(teller));
+
+    TransaksiReversalLookupResponse res = service.lookup(teller, SETORAN_KODE);
+
+    assertTrue(res.eligible());
+    assertEquals("TELLER", res.jenis());
+    assertEquals(SETORAN_KODE, res.identifier());
+    assertEquals(2, res.journals().size());
+    assertEquals(2, res.journals().get(0).lines().size());
+    assertEquals(2, res.journals().get(1).lines().size());
+    assertTrue(
+        res.komplemen().stream()
+            .anyMatch(k -> k.aspek().contains("Saldo titipan") && "0.00".equals(k.sesudah())));
+  }
+
+  @Test
+  void lookupSetoranTurunan_daftarPemblokirTampil() {
+    stubPostedSetoran();
+    stubJournals(List.of(journal(101L)));
+    stubLines(
+        101L,
+        List.of(
+            line(1, 10L, JournalLine.SIDE_DEBET, "100000.00", "001"),
+            line(2, 11L, JournalLine.SIDE_KREDIT, "100000.00", "001")));
+    when(turunanService.alasanTurunan(TransaksiReversal.SRC_DEPOSIT, DEPOSIT_ID))
+        .thenReturn(
+            "Tidak dapat di-reversal karena masih ada transaksi lanjutan: Penarikan Tunai (0312000012222601). Reverse dulu transaksi lanjutan.");
+    when(turunanService.daftarTurunan(TransaksiReversal.SRC_DEPOSIT, DEPOSIT_ID))
+        .thenReturn(List.of("Penarikan Tunai (0312000012222601)"));
+
+    TransaksiReversalLookupResponse res = service.lookup(teller, SETORAN_KODE);
+
+    assertTrue(!res.eligible());
+    assertTrue(res.ineligibleReason().contains("Penarikan Tunai"));
+    assertEquals(List.of("Penarikan Tunai (0312000012222601)"), res.turunan());
   }
 
   @Test

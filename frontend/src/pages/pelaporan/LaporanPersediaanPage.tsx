@@ -45,6 +45,7 @@ const STATUS_OPTIONS = [
   { value: 'AKTIF', label: 'Aktif' },
   { value: 'DIPINDAHKAN_AGUNAN', label: 'Dipindahkan Agunan' },
   { value: 'TERJUAL', label: 'Terjual' },
+  { value: 'REVERSED', label: 'Reversal' },
   { value: STATUS_SEMUA, label: 'Semua' },
 ]
 
@@ -70,6 +71,7 @@ function statusTag(status: string) {
   if (status === 'AKTIF') return <Tag color="success">AKTIF</Tag>
   if (status === 'DIPINDAHKAN_AGUNAN') return <Tag color="default">DIPINDAHKAN_AGUNAN</Tag>
   if (status === 'TERJUAL') return <Tag color="blue">TERJUAL</Tag>
+  if (status === 'REVERSED') return <Tag color="warning">REVERSED</Tag>
   return <Tag>{status}</Tag>
 }
 
@@ -77,6 +79,7 @@ function statusFilterLabel(status: string | undefined) {
   if (status === 'AKTIF') return 'Aktif'
   if (status === 'DIPINDAHKAN_AGUNAN') return 'Dipindahkan Agunan'
   if (status === 'TERJUAL') return 'Terjual'
+  if (status === 'REVERSED') return 'Reversal'
   return 'Semua'
 }
 

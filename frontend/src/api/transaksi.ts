@@ -55,6 +55,30 @@ export type TransaksiReversalLookupLine = {
   kodeCabang?: string | null
 }
 
+export type TransaksiReversalLookupJournal = {
+  journalEntryId: number
+  eventType: string | null
+  keterangan: string | null
+  lines: TransaksiReversalLookupLine[]
+}
+
+export type TransaksiReversalKomplemen = {
+  aspek: string
+  sebelum: string
+  sesudah: string
+}
+
+export type TransaksiReversalKandidat = {
+  jenis: string
+  identifier: string
+  label: string
+  tanggal: string | null
+  nominal: number
+  sourceId: number
+  journalEntryId: number | null
+  status: string
+}
+
 export type TransaksiReversalLookup = {
   kodeTransaksi: string
   txnCode: string
@@ -83,6 +107,13 @@ export type TransaksiReversalLookup = {
   lines?: TransaksiReversalLookupLine[] | null
   kodeCabangDebit?: string | null
   kodeCabangKredit?: string | null
+  jenis?: string | null
+  identifier?: string | null
+  pemilikUsername?: string | null
+  pemilikNama?: string | null
+  journals?: TransaksiReversalLookupJournal[] | null
+  komplemen?: TransaksiReversalKomplemen[] | null
+  turunan?: string[] | null
 }
 
 export type TransaksiReversal = {
@@ -837,8 +868,38 @@ export async function lookupReversal(kode: string): Promise<TransaksiReversalLoo
   return body as unknown as TransaksiReversalLookup
 }
 
+export async function lookupReversalJenis(
+  jenis: string,
+  identifier: string,
+): Promise<TransaksiReversalLookup> {
+  const q = new URLSearchParams({ jenis: jenis.trim(), identifier: identifier.trim() })
+  const response = await fetch(`/api/transaksi/reversal/lookup?${q}`, { credentials: 'include' })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal lookup transaksi')
+  }
+  return body as unknown as TransaksiReversalLookup
+}
+
+export async function listKandidatReversal(
+  jenis: string,
+  identifier: string,
+): Promise<TransaksiReversalKandidat[]> {
+  const q = new URLSearchParams({ jenis: jenis.trim(), identifier: identifier.trim() })
+  const response = await fetch(`/api/transaksi/reversal/lookup/kandidat?${q}`, {
+    credentials: 'include',
+  })
+  const body = await parseJsonSafe(response)
+  if (!response.ok) {
+    throw new Error((body.message as string) ?? 'Gagal lookup transaksi')
+  }
+  return body as unknown as TransaksiReversalKandidat[]
+}
+
 export async function createReversal(payload: {
-  kode: string
+  kode?: string
+  jenis?: string
+  identifier?: string
   alasan: string
   assigneeUserId?: number
   jalur?: 'REMOTE' | 'MEJA'

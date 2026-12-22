@@ -56,6 +56,9 @@ import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiReversalRequest;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKandidatResponse;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKomplemenResponse;
+import com.motokredit.transaksi.web.dto.TransaksiReversalLookupJournalResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalLookupLineResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalLookupResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalMutationResponse;
@@ -204,6 +207,46 @@ public class TransaksiReversalService {
       UserAccount teller, String jenisRaw, String identifierRaw) {
     SourceCtx src = resolveJenis(jenisRaw, identifierRaw, teller.getId(), false, null);
     return toLookup(src);
+  }
+
+  /**
+   * Daftar posting hari ini milik user untuk jenis + identifier. Tidak memilih yang pertama jika
+   * hasil lebih dari satu.
+   */
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKandidatResponse> listKandidatJenis(
+      UserAccount teller, String jenisRaw, String identifierRaw) {
+    if (jenisRaw == null || jenisRaw.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis transaksi wajib diisi.");
+    }
+    if (identifierRaw == null || identifierRaw.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Identifier wajib diisi.");
+    }
+    String jenis = jenisRaw.trim().toUpperCase(Locale.ROOT);
+    Long loginUserId = teller.getId();
+    LocalDate hariIni = systemDate();
+    if (TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT.equals(jenis)) {
+      return listKandidatPelunasan(identifierRaw.trim(), loginUserId, hariIni);
+    }
+    if (TransaksiReversal.JENIS_DROPPING.equals(jenis)) {
+      return listKandidatDropping(identifierRaw.trim(), loginUserId, hariIni);
+    }
+    if (TransaksiPersediaanReversalKomplemenService.isPersediaanJenis(jenis)) {
+      return persediaanKomplemenService.listKandidat(jenis, identifierRaw, loginUserId);
+    }
+    if (TransaksiInventarisBddReversalKomplemenService.isAmorJenis(jenis)) {
+      List<TransaksiReversalKandidatResponse> rows =
+          inventarisBddKomplemenService.listKandidat(jenis, identifierRaw, loginUserId);
+      List<TransaksiReversalKandidatResponse> filtered = new ArrayList<>();
+      for (TransaksiReversalKandidatResponse row : rows) {
+        if (row.tanggal() != null && hariIni.equals(row.tanggal())) {
+          filtered.add(row);
+        }
+      }
+      return filtered;
+    }
+    throw new ApiException(
+        HttpStatus.BAD_REQUEST, "Jenis transaksi tidak dapat di-reversal: " + jenisRaw.trim());
   }
 
   @Transactional
@@ -1172,6 +1215,10 @@ public class TransaksiReversalService {
     String kodeCabangDebit = singleCabangFor(journalLines, src.coaDebitId(), JournalLine.SIDE_DEBET);
     String kodeCabangKredit =
         singleCabangFor(journalLines, src.coaCreditId(), JournalLine.SIDE_KREDIT);
+    UserAccount pemilik =
+        src.userTransaksiId() == null
+            ? null
+            : userAccountRepository.findById(src.userTransaksiId()).orElse(null);
     return new TransaksiReversalLookupResponse(
         src.kodeTransaksi(),
         src.txnCode(),
@@ -1206,7 +1253,266 @@ public class TransaksiReversalService {
         src.createdAt(),
         lookupLines,
         kodeCabangDebit,
-        kodeCabangKredit);
+        kodeCabangKredit,
+        jenisLookup(src),
+        identifierLookup(src),
+        pemilik == null ? null : pemilik.getUsername(),
+        pemilik == null ? null : pemilik.getFullName(),
+        journalsOf(src),
+        komplemenOf(src),
+        turunanOf(src));
+  }
+
+  private String jenisLookup(SourceCtx src) {
+    if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())) {
+      return TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT;
+    }
+    if (TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())) {
+      return TransaksiReversal.JENIS_DROPPING;
+    }
+    if (TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())
+        || TransaksiInventarisBddReversalKomplemenService.isAmorSource(src.sourceTable())) {
+      return src.channelOrMetode();
+    }
+    return "TELLER";
+  }
+
+  private static String identifierLookup(SourceCtx src) {
+    if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable()) && src.sourceId() != null) {
+      return String.valueOf(src.sourceId());
+    }
+    if (src.kodeTransaksi() != null && !src.kodeTransaksi().isBlank()) {
+      return src.kodeTransaksi();
+    }
+    return src.sourceId() == null ? null : String.valueOf(src.sourceId());
+  }
+
+  private List<TransaksiReversalLookupJournalResponse> journalsOf(SourceCtx src) {
+    List<TransaksiReversalLookupJournalResponse> out = new ArrayList<>();
+    for (JournalEntry entry : loadJournalsForSource(src)) {
+      List<JournalLine> lines =
+          journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId());
+      List<TransaksiReversalLookupLineResponse> mapped = new ArrayList<>();
+      if (lines != null) {
+        for (JournalLine line : lines) {
+          String ket = line.getKeteranganSistem();
+          if (ket == null || ket.isBlank()) {
+            ket = line.getKeteranganUser();
+          }
+          mapped.add(
+              new TransaksiReversalLookupLineResponse(
+                  line.getLineNo(),
+                  line.getSide(),
+                  line.getCoaId(),
+                  line.getNominal(),
+                  ket,
+                  line.getKodeCabang()));
+        }
+      }
+      out.add(
+          new TransaksiReversalLookupJournalResponse(
+              entry.getId(), entry.getEventType(), entry.getKeterangan(), mapped));
+    }
+    return out;
+  }
+
+  private List<TransaksiReversalKomplemenResponse> komplemenOf(SourceCtx src) {
+    List<TransaksiReversalKomplemenResponse> out = new ArrayList<>();
+    if (src == null || src.sourceTable() == null) {
+      return out;
+    }
+    switch (src.sourceTable()) {
+      case TransaksiReversal.SRC_DEPOSIT -> {
+        addTitipanPreview(out, src.loanContractId(), src.nominal(), true);
+        out.add(statusSumber(src.status()));
+      }
+      case TransaksiReversal.SRC_WITHDRAWAL -> {
+        addTitipanPreview(out, src.loanContractId(), src.nominal(), false);
+        out.add(statusSumber(src.status()));
+      }
+      case TransaksiReversal.SRC_TRANSFER -> {
+        TransaksiTransfer t = transferRepository.findById(src.sourceId()).orElse(null);
+        if (t != null) {
+          addTitipanPreview(out, t.getLoanContractIdSumber(), t.getNominal(), false);
+          addTitipanPreview(out, t.getLoanContractIdTujuan(), t.getNominal(), true);
+        }
+        out.add(statusSumber(src.status()));
+      }
+      case TransaksiReversal.SRC_INCOME -> {
+        TransaksiIncome row = incomeRepository.findById(src.sourceId()).orElse(null);
+        if (row != null
+            && TransaksiIncome.CHANNEL_TITIPAN.equals(row.getChannel())
+            && row.getLoanContractId() != null) {
+          addTitipanPreview(out, row.getLoanContractId(), row.getNominal(), false);
+        }
+        out.add(statusSumber(src.status()));
+      }
+      case TransaksiReversal.SRC_EXPENSE -> {
+        TransaksiExpense row = expenseRepository.findById(src.sourceId()).orElse(null);
+        if (row != null
+            && TransaksiExpense.CHANNEL_TITIPAN.equals(row.getChannel())
+            && row.getLoanContractId() != null) {
+          addTitipanPreview(out, row.getLoanContractId(), row.getNominal(), false);
+        }
+        out.add(statusSumber(src.status()));
+      }
+      case TransaksiReversal.SRC_KAS_KASANAH -> {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Stok pecahan vault", "setelah posting", "dikembalikan sesuai transaksi sumber"));
+        out.add(statusSumber(src.status()));
+      }
+      case TransaksiReversal.SRC_LEDGER_LOKAL -> {
+        TransaksiLedgerLokal ledger = ledgerLokalRepository.findById(src.sourceId()).orElse(null);
+        List<TransaksiReversalKomplemenResponse> preview =
+            ledgerKomplemenService.previewKomplemen(ledger);
+        if (preview != null) {
+          out.addAll(preview);
+        }
+      }
+      case TransaksiReversal.SRC_EARLY_PAYOFF -> {
+        TransaksiEarlyPayoff payoff = earlyPayoffRepository.findById(src.sourceId()).orElse(null);
+        List<TransaksiReversalKomplemenResponse> preview =
+            pelunasanKomplemenService.previewKomplemen(payoff);
+        if (preview != null) {
+          out.addAll(preview);
+        }
+      }
+      case TransaksiReversal.SRC_LOAN_ACTIVATION -> {
+        List<TransaksiReversalKomplemenResponse> preview =
+            droppingKomplemenService.previewKomplemen(src.sourceId());
+        if (preview != null) {
+          out.addAll(preview);
+        }
+      }
+      default -> {
+        if (TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())) {
+          List<TransaksiReversalKomplemenResponse> preview =
+              persediaanKomplemenService.previewKomplemen(src.sourceTable(), src.sourceId());
+          if (preview != null) {
+            out.addAll(preview);
+          }
+        } else if (TransaksiInventarisBddReversalKomplemenService.isAmorSource(src.sourceTable())) {
+          List<TransaksiReversalKomplemenResponse> preview =
+              inventarisBddKomplemenService.previewKomplemen(src.sourceTable(), src.sourceId());
+          if (preview != null) {
+            out.addAll(preview);
+          }
+        } else {
+          out.add(statusSumber(src.status()));
+        }
+      }
+    }
+    return out;
+  }
+
+  private List<String> turunanOf(SourceCtx src) {
+    List<String> daftar = turunanService.daftarTurunan(src.sourceTable(), src.sourceId());
+    if (daftar != null && !daftar.isEmpty()) {
+      return daftar;
+    }
+    if (src.ineligibleReason() != null
+        && src.ineligibleReason().startsWith(TransaksiReversalTurunanService.MSG_PREFIX)) {
+      return TransaksiReversalTurunanService.pecahDaftar(src.ineligibleReason());
+    }
+    return List.of();
+  }
+
+  private void addTitipanPreview(
+      List<TransaksiReversalKomplemenResponse> out,
+      Long loanContractId,
+      BigDecimal nominal,
+      boolean titipanNaikSaatPosting) {
+    if (loanContractId == null) {
+      return;
+    }
+    ContractBalance bal = balanceRepository.findById(loanContractId).orElse(null);
+    if (bal == null || bal.getSaldoTitipan() == null || nominal == null) {
+      out.add(
+          new TransaksiReversalKomplemenResponse(
+              "Saldo titipan kontrak #" + loanContractId, "-", "dikembalikan"));
+      return;
+    }
+    BigDecimal after =
+        titipanNaikSaatPosting
+            ? bal.getSaldoTitipan().subtract(nominal)
+            : bal.getSaldoTitipan().add(nominal);
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Saldo titipan kontrak #" + loanContractId,
+            bal.getSaldoTitipan().toPlainString(),
+            after.toPlainString()));
+  }
+
+  private static TransaksiReversalKomplemenResponse statusSumber(String status) {
+    return new TransaksiReversalKomplemenResponse("Status sumber", status, "REVERSED");
+  }
+
+  private List<TransaksiReversalKandidatResponse> listKandidatPelunasan(
+      String identifier, Long loginUserId, LocalDate hariIni) {
+    List<TransaksiReversalKandidatResponse> out = new ArrayList<>();
+    List<TransaksiEarlyPayoff> posted =
+        earlyPayoffRepository.findByNomorRekeningKreditAndStatusOrderByIdDesc(
+            identifier, TransaksiEarlyPayoff.STATUS_POSTED);
+    if (posted != null) {
+      for (TransaksiEarlyPayoff row : posted) {
+        if (!loginUserId.equals(row.getUserPengajuId())) {
+          continue;
+        }
+        if (row.getTanggalSistem() == null || !hariIni.equals(row.getTanggalSistem())) {
+          continue;
+        }
+        out.add(kandidatPelunasan(row));
+      }
+    }
+    if (out.isEmpty() && identifier.chars().allMatch(Character::isDigit)) {
+      try {
+        long id = Long.parseLong(identifier);
+        earlyPayoffRepository
+            .findById(id)
+            .filter(row -> loginUserId.equals(row.getUserPengajuId()))
+            .ifPresent(row -> out.add(kandidatPelunasan(row)));
+      } catch (NumberFormatException ignored) {
+        // norek bisa digit panjang
+      }
+    }
+    return out;
+  }
+
+  private static TransaksiReversalKandidatResponse kandidatPelunasan(TransaksiEarlyPayoff row) {
+    return new TransaksiReversalKandidatResponse(
+        TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT,
+        String.valueOf(row.getId()),
+        "Pelunasan dipercepat " + row.getNomorRekeningKredit(),
+        row.getTanggalSistem(),
+        row.getTotal(),
+        row.getId(),
+        null,
+        row.getStatus());
+  }
+
+  private List<TransaksiReversalKandidatResponse> listKandidatDropping(
+      String identifier, Long loginUserId, LocalDate hariIni) {
+    SourceCtx found = findDroppingByIdentifierOrNull(identifier);
+    if (found == null) {
+      return List.of();
+    }
+    if (found.userTransaksiId() == null || !loginUserId.equals(found.userTransaksiId())) {
+      return List.of();
+    }
+    if (found.tanggal() == null || !hariIni.equals(found.tanggal())) {
+      return List.of();
+    }
+    return List.of(
+        new TransaksiReversalKandidatResponse(
+            TransaksiReversal.JENIS_DROPPING,
+            identifierLookup(found),
+            "Dropping / aktivasi kredit",
+            found.tanggal(),
+            found.nominal(),
+            found.sourceId(),
+            null,
+            found.status()));
   }
 
   private List<JournalLine> journalLinesOf(SourceCtx src) {

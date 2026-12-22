@@ -121,7 +121,8 @@ public class LaporanPersediaanService {
     }
     if (PersediaanStatus.AKTIF.equals(t)
         || PersediaanStatus.DIPINDAHKAN_AGUNAN.equals(t)
-        || PersediaanStatus.TERJUAL.equals(t)) {
+        || PersediaanStatus.TERJUAL.equals(t)
+        || PersediaanStatus.REVERSED.equals(t)) {
       return t;
     }
     throw new ApiException(HttpStatus.BAD_REQUEST, "Status filter tidak dikenal.");

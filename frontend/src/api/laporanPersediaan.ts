@@ -28,7 +28,7 @@ export type LaporanPersediaanListResponse = {
 
 export type LaporanPersediaanListParams = {
   jenis: PersediaanJenis
-  /** AKTIF | DIPINDAHKAN_AGUNAN | TERJUAL | SEMUA. Default BE: AKTIF. */
+  /** AKTIF | DIPINDAHKAN_AGUNAN | TERJUAL | REVERSED | SEMUA. Default BE: AKTIF. */
   status?: string
   /** Filter cabang 001|000 — dimensi home pembuat. */
   cabang: string

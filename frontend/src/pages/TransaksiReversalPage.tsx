@@ -6,6 +6,7 @@ import {
   Descriptions,
   Form,
   Input,
+  Select,
   Space,
   Table,
   Typography,
@@ -14,7 +15,10 @@ import { useAuth } from '../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../api/otorisasi'
 import {
   createReversal,
+  listKandidatReversal,
   lookupReversal,
+  lookupReversalJenis,
+  type TransaksiReversalKandidat,
   type TransaksiReversalLookup,
 } from '../api/transaksi'
 import {
@@ -24,7 +28,22 @@ import {
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { formatRp } from '../utils/formatMoney'
 
-const { Title, Paragraph } = Typography
+const { Title, Paragraph, Text } = Typography
+
+const JENIS_TELLER = 'TELLER'
+
+const JENIS_OPTIONS = [
+  { value: JENIS_TELLER, label: 'Teller (kode 16 digit)' },
+  { value: 'PELUNASAN_DIPERCEPAT', label: 'Pelunasan dipercepat' },
+  { value: 'DROPPING', label: 'Dropping / aktivasi kredit' },
+  { value: 'PERSEDIAAN_PENGADAAN', label: 'Persediaan — pengadaan' },
+  { value: 'PERSEDIAAN_PENGKINIAN', label: 'Persediaan — pengkinian harga' },
+  { value: 'PERSEDIAAN_CONVERT', label: 'Persediaan — convert agunan' },
+  { value: 'PERSEDIAAN_MUTASI', label: 'Persediaan — tambah/jual stok' },
+  { value: 'INVENTARIS_PENGADAAN', label: 'Inventaris — pengadaan' },
+  { value: 'INVENTARIS_PENYELESAIAN', label: 'Inventaris — penyelesaian' },
+  { value: 'BDD_PENGADAAN', label: 'BDD — pengadaan' },
+]
 
 function needsOtor(limitReversal: number | null | undefined, nominal: number): boolean {
   if (limitReversal == null) return true
@@ -37,10 +56,68 @@ function sideLabel(side: string) {
   return side
 }
 
+function identifierPlaceholder(jenis: string): string {
+  switch (jenis) {
+    case 'PELUNASAN_DIPERCEPAT':
+      return 'Nomor rekening kredit atau id pelunasan'
+    case 'DROPPING':
+      return 'Nomor kontrak atau nomor rekening kredit'
+    case 'PERSEDIAAN_PENGADAAN':
+    case 'PERSEDIAAN_CONVERT':
+      return 'Id persediaan, contoh #123'
+    case 'PERSEDIAAN_PENGKINIAN':
+    case 'PERSEDIAAN_MUTASI':
+      return 'Id persediaan; jika lebih dari satu posting, pilih dari daftar'
+    case 'INVENTARIS_PENGADAAN':
+    case 'INVENTARIS_PENYELESAIAN':
+      return 'Nomor inventaris, contoh INV00021'
+    case 'BDD_PENGADAAN':
+      return 'Id BDD, contoh #45'
+    default:
+      return 'Identifier'
+  }
+}
+
+function pemilikTampil(detail: TransaksiReversalLookup): string {
+  const nama = detail.pemilikNama?.trim()
+  const user = detail.pemilikUsername?.trim()
+  if (nama && user) return `${nama} (${user})`
+  if (nama) return nama
+  if (user) return user
+  return detail.userTransaksiId != null ? `#${detail.userTransaksiId}` : '-'
+}
+
+function createPayload(
+  detail: TransaksiReversalLookup,
+  alasan: string,
+  extra?: {
+    assigneeUserId?: number
+    jalur?: 'REMOTE' | 'MEJA'
+    password?: string
+  },
+) {
+  if (detail.jenis && detail.jenis !== JENIS_TELLER) {
+    return {
+      jenis: detail.jenis,
+      identifier: (detail.identifier ?? '').trim(),
+      alasan,
+      ...extra,
+    }
+  }
+  return {
+    kode: detail.kodeTransaksi,
+    alasan,
+    ...extra,
+  }
+}
+
 export function TransaksiReversalPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const [jenis, setJenis] = useState(JENIS_TELLER)
   const [kode, setKode] = useState('')
+  const [identifier, setIdentifier] = useState('')
+  const [kandidatLookup, setKandidatLookup] = useState<TransaksiReversalKandidat[]>([])
   const [detail, setDetail] = useState<TransaksiReversalLookup | null>(null)
   const [alasan, setAlasan] = useState('')
   const [loading, setLoading] = useState(false)
@@ -49,23 +126,32 @@ export function TransaksiReversalPage() {
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
 
   const limitReversal = user?.limits?.limitReversal ?? null
-  const multiLines = detail?.lines && detail.lines.length > 0 ? detail.lines : null
+  const journals = detail?.journals && detail.journals.length > 0 ? detail.journals : null
+  const komplemen = detail?.komplemen && detail.komplemen.length > 0 ? detail.komplemen : null
+  const turunan = detail?.turunan && detail.turunan.length > 0 ? detail.turunan : null
 
-  const tampakIdentifierInventarisAtauBdd = (raw: string) => {
-    const t = raw.trim()
-    return /^INV/i.test(t) || t.startsWith('#')
+  const resetHasil = () => {
+    setDetail(null)
+    setKandidatLookup([])
+    setAlasan('')
   }
 
-  const onKodeChange = (raw: string) => {
-    if (tampakIdentifierInventarisAtauBdd(raw)) {
-      message.warning(
-        'Halaman ini hanya menerima kode transaksi 16 digit. Identifier Inventaris/BDD memakai jenis + identifier dan belum tersedia di lookup kode.',
-      )
+  const resetForm = () => {
+    resetHasil()
+    setKode('')
+    setIdentifier('')
+    setJenis(JENIS_TELLER)
+  }
+
+  const tampilkanDetail = (res: TransaksiReversalLookup) => {
+    setDetail(res)
+    setAlasan('')
+    if (!res.eligible) {
+      message.warning(res.ineligibleReason ?? 'Transaksi tidak eligible untuk reversal.')
     }
-    setKode(raw.replace(/\D/g, '').slice(0, 16))
   }
 
-  const onLookup = async () => {
+  const onLookupTeller = async () => {
     const k = kode.trim()
     if (!k) {
       message.warning('Masukkan kode transaksi.')
@@ -76,14 +162,54 @@ export function TransaksiReversalPage() {
       return
     }
     setLoading(true)
+    resetHasil()
+    try {
+      tampilkanDetail(await lookupReversal(k))
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal lookup transaksi')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const lookupJenisTerpilih = async (idUnik: string) => {
+    const res = await lookupReversalJenis(jenis, idUnik)
+    tampilkanDetail(res)
+  }
+
+  const onLookupJenis = async () => {
+    const id = identifier.trim()
+    if (!id) {
+      message.warning('Masukkan identifier.')
+      return
+    }
+    setLoading(true)
+    resetHasil()
+    try {
+      const list = await listKandidatReversal(jenis, id)
+      if (list.length > 1) {
+        setKandidatLookup(list)
+        message.info('Ditemukan lebih dari satu posting. Pilih salah satu dari daftar.')
+        return
+      }
+      if (list.length === 1) {
+        await lookupJenisTerpilih(list[0].identifier)
+        return
+      }
+      await lookupJenisTerpilih(id)
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Gagal lookup transaksi')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const onPilihKandidat = async (row: TransaksiReversalKandidat) => {
+    setLoading(true)
     setDetail(null)
     setAlasan('')
     try {
-      const res = await lookupReversal(k)
-      setDetail(res)
-      if (!res.eligible) {
-        message.warning(res.ineligibleReason ?? 'Transaksi tidak eligible untuk reversal.')
-      }
+      await lookupJenisTerpilih(row.identifier)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal lookup transaksi')
     } finally {
@@ -124,15 +250,13 @@ export function TransaksiReversalPage() {
     }
     setSaving(true)
     try {
-      const res = await createReversal({ kode: detail.kodeTransaksi, alasan: alasanText })
+      const res = await createReversal(createPayload(detail, alasanText))
       message.success(
         res.reversal?.kodeTransaksi
           ? `${res.message} Kode bukti: ${res.reversal.kodeTransaksi}`
           : res.message,
       )
-      setDetail(null)
-      setAlasan('')
-      setKode('')
+      resetForm()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal reversal')
     } finally {
@@ -147,22 +271,20 @@ export function TransaksiReversalPage() {
     if (!detail) return
     try {
       setSaving(true)
-      const res = await createReversal({
-        kode: detail.kodeTransaksi,
-        alasan: alasan.trim(),
-        assigneeUserId: v.assigneeUserId,
-        jalur,
-        password: v.password,
-      })
+      const res = await createReversal(
+        createPayload(detail, alasan.trim(), {
+          assigneeUserId: v.assigneeUserId,
+          jalur,
+          password: v.password,
+        }),
+      )
       message.success(
         res.reversal?.kodeTransaksi
           ? `${res.message} Kode bukti: ${res.reversal.kodeTransaksi}`
           : res.message,
       )
       setOtorOpen(false)
-      setDetail(null)
-      setAlasan('')
-      setKode('')
+      resetForm()
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
     } finally {
@@ -176,25 +298,81 @@ export function TransaksiReversalPage() {
         Transaksi — Reversal
       </Title>
       <Paragraph type="secondary">
-        Masukkan kode transaksi penuh (16 digit). Hanya transaksi POSTED tanggal sistem hari ini
-        milik Anda. Reversal Inventaris/BDD memakai jenis + identifier dan belum tersedia di lookup
-        kode halaman ini. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor
-        OTOR_REVERSAL. Limit reversal Anda:{' '}
+        Cari transaksi POSTED tanggal sistem hari ini milik Anda. Teller memakai kode 16 digit.
+        Jenis lain memakai jenis + identifier. Jika satu identifier menghasilkan lebih dari satu
+        posting, pilih dari daftar. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit →
+        window otor OTOR_REVERSAL. Limit reversal Anda:{' '}
         {limitReversal == null ? 'kosong (semua wajib otor)' : formatRp(limitReversal)}
       </Paragraph>
 
-      <Space.Compact style={{ maxWidth: 480, width: '100%', marginBottom: 16 }}>
-        <Input
-          value={kode}
-          onChange={(e) => onKodeChange(e.target.value)}
-          placeholder="Kode transaksi (16 digit)"
-          maxLength={16}
-          onPressEnter={() => void onLookup()}
+      <Space wrap style={{ marginBottom: 16, width: '100%' }}>
+        <Select
+          value={jenis}
+          options={JENIS_OPTIONS}
+          style={{ minWidth: 280 }}
+          onChange={(v) => {
+            setJenis(v)
+            resetHasil()
+          }}
         />
-        <Button type="primary" loading={loading} onClick={() => void onLookup()}>
-          Cari
-        </Button>
-      </Space.Compact>
+        {jenis === JENIS_TELLER ? (
+          <Space.Compact style={{ maxWidth: 480, width: '100%' }}>
+            <Input
+              value={kode}
+              onChange={(e) => setKode(e.target.value.replace(/\D/g, '').slice(0, 16))}
+              placeholder="Kode transaksi (16 digit)"
+              maxLength={16}
+              onPressEnter={() => void onLookupTeller()}
+            />
+            <Button type="primary" loading={loading} onClick={() => void onLookupTeller()}>
+              Cari
+            </Button>
+          </Space.Compact>
+        ) : (
+          <Space.Compact style={{ maxWidth: 560, width: '100%' }}>
+            <Input
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder={identifierPlaceholder(jenis)}
+              onPressEnter={() => void onLookupJenis()}
+            />
+            <Button type="primary" loading={loading} onClick={() => void onLookupJenis()}>
+              Cari
+            </Button>
+          </Space.Compact>
+        )}
+      </Space>
+
+      {kandidatLookup.length > 1 ? (
+        <Table
+          size="small"
+          rowKey={(r) => `${r.jenis}-${r.identifier}-${r.sourceId}`}
+          style={{ maxWidth: 860, marginBottom: 16 }}
+          pagination={false}
+          dataSource={kandidatLookup}
+          columns={[
+            { title: 'Identifier', dataIndex: 'identifier' },
+            { title: 'Keterangan', dataIndex: 'label' },
+            { title: 'Tanggal', dataIndex: 'tanggal', width: 120 },
+            {
+              title: 'Nominal',
+              dataIndex: 'nominal',
+              align: 'right',
+              render: (n: number) => formatRp(n),
+            },
+            { title: 'Status', dataIndex: 'status', width: 110 },
+            {
+              title: 'Pilih',
+              width: 90,
+              render: (_: unknown, row: TransaksiReversalKandidat) => (
+                <Button size="small" onClick={() => void onPilihKandidat(row)}>
+                  Pilih
+                </Button>
+              ),
+            },
+          ]}
+        />
+      ) : null}
 
       {detail ? (
         <>
@@ -202,24 +380,42 @@ export function TransaksiReversalPage() {
             <Alert
               type="warning"
               showIcon
-              style={{ marginBottom: 16, maxWidth: 720 }}
+              style={{ marginBottom: 16, maxWidth: 860 }}
               message={detail.ineligibleReason ?? 'Tidak eligible'}
+            />
+          ) : null}
+          {turunan ? (
+            <Alert
+              type="error"
+              showIcon
+              style={{ marginBottom: 16, maxWidth: 860 }}
+              message="Transaksi lanjutan yang memblokir"
+              description={
+                <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  {turunan.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              }
             />
           ) : null}
           <Descriptions
             bordered
             size="small"
             column={1}
-            style={{ maxWidth: 720, marginBottom: 16 }}
+            style={{ maxWidth: 860, marginBottom: 16 }}
             title="Detail transaksi sumber"
           >
-            <Descriptions.Item label="Kode">{detail.kodeTransaksi}</Descriptions.Item>
             <Descriptions.Item label="Jenis">
-              {detail.txnCode} — {detail.txnLabel}
+              {detail.txnCode ? `${detail.txnCode} — ${detail.txnLabel}` : detail.txnLabel}
+            </Descriptions.Item>
+            <Descriptions.Item label="Identifier">
+              {detail.identifier ?? detail.kodeTransaksi ?? '-'}
             </Descriptions.Item>
             <Descriptions.Item label="Tanggal">{detail.tanggalTransaksi}</Descriptions.Item>
+            <Descriptions.Item label="Pemilik">{pemilikTampil(detail)}</Descriptions.Item>
             <Descriptions.Item label="Status">{detail.status}</Descriptions.Item>
-            <Descriptions.Item label="Nominal">{formatRp(detail.nominal)}</Descriptions.Item>
+            <Descriptions.Item label="Nominal limit">{formatRp(detail.nominal)}</Descriptions.Item>
             <Descriptions.Item label="Channel / metode">
               {detail.channelOrMetode ?? '-'}
             </Descriptions.Item>
@@ -234,62 +430,74 @@ export function TransaksiReversalPage() {
               {detail.debtorCif ?? '-'} — {detail.debtorNama ?? '-'}
             </Descriptions.Item>
             <Descriptions.Item label="Kontrak">{detail.nomorKontrak ?? '-'}</Descriptions.Item>
-            {multiLines ? (
-              <Descriptions.Item label="Jurnal sumber">
-                Multi-line ({multiLines.length} baris) — semua baris akan di-reversal (sisi dibalik)
-              </Descriptions.Item>
-            ) : (
-              <Descriptions.Item label="COA Debit / Kredit">
-                {detail.coaDebitId ?? '-'}
-                {detail.kodeCabangDebit?.trim()
-                  ? ` (cabang ${detail.kodeCabangDebit.trim()})`
-                  : ''}
-                {' / '}
-                {detail.coaCreditId ?? '-'}
-                {detail.kodeCabangKredit?.trim()
-                  ? ` (cabang ${detail.kodeCabangKredit.trim()})`
-                  : ''}
-              </Descriptions.Item>
-            )}
             <Descriptions.Item label="Keterangan transaksi">{detail.keterangan}</Descriptions.Item>
-            <Descriptions.Item label="ID user">{detail.userTransaksiId}</Descriptions.Item>
           </Descriptions>
 
-          {multiLines ? (
+          <Title level={5}>Jurnal sumber</Title>
+          {journals ? (
+            journals.map((jurnal, idx) => (
+              <div key={jurnal.journalEntryId ?? idx} style={{ marginBottom: 16 }}>
+                <Paragraph style={{ marginBottom: 8 }}>
+                  Jurnal #{jurnal.journalEntryId ?? '-'}
+                  {jurnal.eventType ? ` · ${jurnal.eventType}` : ''}
+                  {jurnal.keterangan ? ` · ${jurnal.keterangan}` : ''}
+                </Paragraph>
+                <Table
+                  size="small"
+                  pagination={false}
+                  rowKey={(r) => `${jurnal.journalEntryId}-${r.lineNo}-${r.side}-${r.coaId}`}
+                  style={{ maxWidth: 860 }}
+                  dataSource={jurnal.lines ?? []}
+                  columns={[
+                    { title: '#', dataIndex: 'lineNo', width: 48 },
+                    {
+                      title: 'Sisi',
+                      dataIndex: 'side',
+                      width: 80,
+                      render: (s: string) => sideLabel(s),
+                    },
+                    { title: 'COA ID', dataIndex: 'coaId', width: 90 },
+                    {
+                      title: 'Cabang',
+                      dataIndex: 'kodeCabang',
+                      width: 80,
+                      render: (v: string | null | undefined) => v?.trim() || '—',
+                    },
+                    {
+                      title: 'Nominal',
+                      dataIndex: 'nominal',
+                      width: 150,
+                      align: 'right',
+                      className: journalDenseStyles.amountCell,
+                      onCell: () => ({ className: journalDenseStyles.amountCell }),
+                      render: (n: number) => formatRp(n),
+                    },
+                    { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },
+                  ]}
+                />
+              </div>
+            ))
+          ) : (
+            <Paragraph type="secondary">Jurnal sumber tidak ditemukan.</Paragraph>
+          )}
+
+          <Title level={5}>Komplemen yang akan dikembalikan</Title>
+          {komplemen ? (
             <Table
               size="small"
               pagination={false}
-              rowKey={(r) => `${r.lineNo}-${r.side}-${r.coaId}`}
-              style={{ maxWidth: 720, marginBottom: 16 }}
-              dataSource={multiLines}
+              rowKey={(r) => `${r.aspek}-${r.sebelum}-${r.sesudah}`}
+              style={{ maxWidth: 860, marginBottom: 16 }}
+              dataSource={komplemen}
               columns={[
-                { title: '#', dataIndex: 'lineNo', width: 48 },
-                {
-                  title: 'Sisi',
-                  dataIndex: 'side',
-                  width: 80,
-                  render: (s: string) => sideLabel(s),
-                },
-                { title: 'COA ID', dataIndex: 'coaId', width: 90 },
-                {
-                  title: 'Cabang',
-                  dataIndex: 'kodeCabang',
-                  width: 80,
-                  render: (v: string | null | undefined) => v?.trim() || '—',
-                },
-                {
-                  title: 'Nominal',
-                  dataIndex: 'nominal',
-                  width: 150,
-                  align: 'right',
-                  className: journalDenseStyles.amountCell,
-                  onCell: () => ({ className: journalDenseStyles.amountCell }),
-                  render: (n: number) => formatRp(n),
-                },
-                { title: 'Keterangan', dataIndex: 'keterangan', ellipsis: true },
+                { title: 'Aspek', dataIndex: 'aspek' },
+                { title: 'Sekarang', dataIndex: 'sebelum' },
+                { title: 'Setelah reverse', dataIndex: 'sesudah' },
               ]}
             />
-          ) : null}
+          ) : (
+            <Paragraph type="secondary">Tidak ada komplemen tambahan.</Paragraph>
+          )}
 
           <Form layout="vertical" style={{ maxWidth: 520 }}>
             <Form.Item label="Alasan reversal" required>
@@ -298,11 +506,7 @@ export function TransaksiReversalPage() {
                 maxLength={1000}
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
-                placeholder={
-                  multiLines
-                    ? 'Alasan wajib — diterapkan sebagai keterangan user pada setiap baris jurnal reversal'
-                    : 'Alasan wajib diisi (menjadi keterangan transaksi di jurnal reversal)'
-                }
+                placeholder="Alasan wajib diisi (menjadi keterangan user pada jurnal reversal)"
                 disabled={!detail.eligible}
               />
             </Form.Item>
@@ -329,10 +533,11 @@ export function TransaksiReversalPage() {
         onMeja={(v) => void submitWithOtor('MEJA', v)}
       >
         <Paragraph type="secondary">
-          Nominal: {detail ? formatRp(detail.nominal) : '-'} · Kode:{' '}
-          {detail?.kodeTransaksi ?? '-'}
-          {multiLines ? ` · ${multiLines.length} baris jurnal` : ''}
+          Nominal: {detail ? formatRp(detail.nominal) : '-'} · Identifier:{' '}
+          {detail?.identifier ?? detail?.kodeTransaksi ?? '-'}
+          {journals ? ` · ${journals.length} jurnal sumber` : ''}
         </Paragraph>
+        <Text type="secondary">Alasan: {alasan || '-'}</Text>
       </OtorisasiRequestModal>
     </div>
   )

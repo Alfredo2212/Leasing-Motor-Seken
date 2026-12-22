@@ -8,7 +8,7 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
   route: '/transaksi/reversal',
   menuCode: 'TRANSAKSI_REVERSAL',
   summary:
-    'Batalkan efek jurnal transaksi POSTED milik Anda hari ini: lookup kode 16 digit, isi alasan, lalu post (otor OTOR_REVERSAL jika overlimit).',
+    'Batalkan efek jurnal dan komplemen transaksi POSTED milik Anda hari ini: cari kode 16 digit atau jenis + identifier, tinjau semua jurnal sumber, isi alasan, lalu post (otor OTOR_REVERSAL jika overlimit).',
   sections: [
     {
       id: 'ringkasan',
@@ -20,44 +20,65 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Fungsi menu: membuat transaksi Reversal (kode XX = 14) yang membalik sisi jurnal transaksi sumber. Setelah POSTED, efek saldo/titipan sumber dibatalkan. Bukan edit transaksi lama — sumber tetap ada, ditambah jurnal lawan.',
+          text: 'Fungsi menu: membuat transaksi Reversal (kode XX = 14) yang membalik semua jurnal sumber dan mengembalikan komplemen ke kondisi sebelum posting. Bukan edit transaksi lama — sumber tetap ada dengan status reversed, ditambah jurnal lawan.',
         },
         {
           type: 'p',
-          text: 'Teks sekunder: Masukkan kode transaksi penuh (16 digit). Hanya transaksi POSTED tanggal sistem hari ini milik Anda. Reversal Inventaris/BDD memakai jenis + identifier dan belum tersedia di lookup kode halaman ini. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor OTOR_REVERSAL. Limit reversal Anda: nilai atau “kosong (semua wajib otor)”.',
+          text: 'Hanya transaksi tanggal sistem hari ini milik Anda. SA tidak mendapat pengecualian pemilik. EOD/SOD tidak di-reverse dari halaman ini. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor OTOR_REVERSAL. Limit reversal Anda: nilai atau “kosong (semua wajib otor)”.',
         },
         {
           type: 'ul',
           items: [
-            'Limit: limitReversal (dibandingkan nominal transaksi sumber). Null = semua wajib otor.',
+            'Limit: limitReversal (dibandingkan nominal limit transaksi sumber). Null = semua wajib otor.',
             'Hak otorisasi kandidat: OTOR_REVERSAL (bukan OTOR_TRANSAKSI).',
-            'Tidak ada histori tabel di halaman ini — alur = cari → preview → konfirmasi.',
+            'Tidak ada histori tabel di halaman ini — alur = cari → pilih jika ambigu → preview → konfirmasi.',
           ],
         },
       ],
     },
     {
       id: 'lookup',
-      title: 'Cari kode transaksi',
+      title: 'Cari transaksi sumber',
       blocks: [
         {
           type: 'table',
           headers: ['Kontrol', 'Keterangan'],
           rows: [
+            ['Pemilih jenis', 'Teller (kode 16 digit) atau jenis non-teller.'],
             [
-              'Input kode',
+              'Input kode teller',
               'Hanya digit, maks 16. Placeholder: Kode transaksi (16 digit). Enter = Cari.',
+            ],
+            [
+              'Input identifier',
+              'Untuk pelunasan, dropping, persediaan, inventaris, dan BDD. Placeholder mengikuti jenis.',
             ],
             ['Tombol Cari', 'Lookup API; loading saat request.'],
           ],
         },
         {
+          type: 'table',
+          headers: ['Jenis', 'Identifier'],
+          rows: [
+            ['Teller 01–13 dan 15', 'Kode transaksi 16 digit'],
+            ['Pelunasan dipercepat', 'Nomor rekening kredit atau id pelunasan'],
+            ['Dropping / aktivasi', 'Nomor kontrak atau nomor rekening kredit'],
+            ['Persediaan pengadaan / convert', 'Id persediaan, contoh #123'],
+            ['Persediaan pengkinian / mutasi', 'Id persediaan; jika lebih dari satu posting hari ini, pilih jurnal dari daftar'],
+            ['Inventaris pengadaan / penyelesaian', 'Nomor inventaris'],
+            ['BDD pengadaan', 'Id BDD, contoh #45'],
+          ],
+        },
+        {
           type: 'ul',
           items: [
-            'Kode kosong: Masukkan kode transaksi.',
+            'Kode teller kosong: Masukkan kode transaksi.',
+            'Kode teller tidak 16 digit: Masukkan kode transaksi penuh (16 digit).',
+            'Identifier kosong: Masukkan identifier.',
+            'Jika satu identifier menghasilkan lebih dari satu posting hari ini milik Anda, daftar pilih ditampilkan. Sistem tidak mereverse yang pertama ketemu.',
             'Lookup gagal: toast error (fallback Gagal lookup transaksi).',
             'Setelah lookup: detail ditampilkan; field Alasan di-reset.',
-            'Jika tidak eligible: toast warning + alert kuning memakai ineligibleReason.',
+            'Jika tidak eligible: toast warning + alert kuning memakai ineligibleReason. Detail, jurnal, komplemen, dan turunan tetap tampil.',
           ],
         },
       ],
@@ -76,39 +97,27 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
           rows: [
             [
               'Hanya transaksi milik Anda yang dapat di-reversal.',
-              'userTransaksi ≠ user login',
+              'user transaksi / pengaju ≠ user login',
             ],
             [
               'Transaksi sudah di-reversal atau status tidak eligible.',
-              'Status sumber bukan POSTED',
+              'Status sumber bukan POSTED / eligible',
             ],
             [
               'Reversal hanya untuk transaksi tanggal sistem hari ini.',
               'Tanggal transaksi ≠ tanggal sistem',
             ],
             [
-              'Transaksi tidak punya kode; tidak dapat di-reversal.',
-              'Kode kosong di sumber',
-            ],
-            [
               'Transaksi ini sudah di-reversal atau masih menunggu otorisasi reversal.',
               'Sudah ada reversal POSTED / MENUNGGU untuk sumber yang sama',
             ],
             [
-              'Baris Ledger Lokal sumber tidak lengkap; tidak bisa mirror jurnal.',
-              'Sumber Ledger tanpa lines',
+              'Tidak dapat di-reversal karena masih ada transaksi lanjutan: …',
+              'Ada turunan hidup. Reverse dulu transaksi lanjutan (LIFO).',
             ],
             [
-              'Baris Ledger Lokal sumber harus punya Debet dan Kredit; tidak bisa mirror jurnal.',
-              'Lines tidak punya kedua sisi',
-            ],
-            [
-              'Baris Ledger Lokal sumber tidak seimbang (Σ Debet ≠ Σ Kredit); tidak bisa mirror jurnal.',
-              'Lines sumber tidak klop',
-            ],
-            [
-              'Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.',
-              'coaDebit/coaCredit hilang (transaksi 2-sisi)',
+              'Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.',
+              'Tidak ada jurnal sumber',
             ],
           ],
         },
@@ -126,7 +135,7 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
             ],
             [
               'Transaksi dengan kode tersebut tidak ditemukan. Pastikan kode benar dan transaksi sudah POSTED.',
-              'Kode tidak ada',
+              'Kode teller tidak ada',
             ],
           ],
         },
@@ -134,41 +143,23 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
     },
     {
       id: 'preview',
-      title: 'Detail transaksi sumber',
+      title: 'Preview sebelum konfirmasi',
       blocks: [
         {
           type: 'p',
-          text: 'Judul Descriptions: Detail transaksi sumber. Field yang ditampilkan:',
-        },
-        {
-          type: 'table',
-          headers: ['Label', 'Isi'],
-          rows: [
-            ['Kode', 'kodeTransaksi penuh'],
-            ['Jenis', 'txnCode — txnLabel'],
-            ['Tanggal', 'tanggalTransaksi'],
-            ['Status', 'status sumber'],
-            ['Nominal', 'Rupiah'],
-            ['Channel / metode', 'atau -'],
-            ['No. rekening', 'atau -'],
-            ['Rekening sumber / tujuan', 'untuk transfer dll., atau -'],
-            ['Nasabah', 'CIF — nama'],
-            ['Kontrak', 'nomor kontrak atau -'],
-            [
-              'Jurnal sumber (multi)',
-              'Jika ada lines: Multi-line (n baris) — semua baris akan di-reversal (sisi dibalik)',
-            ],
-            [
-              'COA Debit / Kredit',
-              'Jika bukan multi-line: id Debet / Kredit',
-            ],
-            ['Keterangan transaksi', 'Keterangan sumber'],
-            ['ID user', 'userTransaksiId'],
-          ],
+          text: 'Judul Descriptions: Detail transaksi sumber. Field yang ditampilkan: jenis, identifier, tanggal, pemilik, status, nominal limit, channel/metode, rekening, nasabah, kontrak, keterangan.',
         },
         {
           type: 'p',
-          text: 'Jika multi-line (Ledger Lokal): tabel baris # · Sisi (Debet/Kredit) · COA ID · Nominal · Keterangan. Reversal akan membalik setiap sisi (Debet↔Kredit) dengan nominal sama.',
+          text: 'Bagian Jurnal sumber menampilkan semua journal entry sumber, masing-masing dengan baris Debet/Kredit, COA, cabang, nominal, dan keterangan. Reverse membalik setiap sisi dengan nominal sama.',
+        },
+        {
+          type: 'p',
+          text: 'Bagian Komplemen yang akan dikembalikan menampilkan aspek state: nilai sekarang → nilai setelah reverse (titipan, status unit, kontrak, jadwal, pecahan kas, dan sejenisnya).',
+        },
+        {
+          type: 'p',
+          text: 'Jika ada turunan pemblokir, daftar transaksi lanjutan ditampilkan. Reverse ditolak sampai turunan itu di-reverse dulu.',
         },
       ],
     },
@@ -186,25 +177,15 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
               'TextArea 3 baris maks 1000. Disabled jika tidak eligible.',
             ],
             [
-              'Placeholder (multi-line)',
-              'Alasan wajib — diterapkan sebagai keterangan user pada setiap baris jurnal reversal',
-            ],
-            [
-              'Placeholder (2-sisi)',
-              'Alasan wajib diisi (menjadi keterangan transaksi di jurnal reversal)',
+              'Placeholder',
+              'Alasan wajib diisi (menjadi keterangan user pada jurnal reversal)',
             ],
             [
               'Arti di jurnal',
-              'Disimpan di record reversal; dipakai sebagai keterangan user pada jurnal lawan (bukan menyalin keterangan sumber mentah saja).',
+              'Disimpan di record reversal; dipakai sebagai keterangan user pada jurnal lawan.',
             ],
-            [
-              'Validasi FE kosong',
-              'Alasan reversal wajib diisi.',
-            ],
-            [
-              'Validasi server',
-              'Alasan reversal wajib diisi.',
-            ],
+            ['Validasi FE kosong', 'Alasan reversal wajib diisi.'],
+            ['Validasi server', 'Alasan reversal wajib diisi.'],
           ],
         },
       ],
@@ -215,7 +196,7 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
       blocks: [
         {
           type: 'p',
-          text: 'Tombol: Konfirmasi reversal (disabled jika tidak eligible). Urutan:',
+          text: 'Tombol: Konfirmasi reversal (disabled jika tidak eligible). Create mengirim kode 16 digit untuk teller, atau jenis + identifier unik yang dipilih. Urutan:',
         },
         {
           type: 'ol',
@@ -245,7 +226,7 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Setelah sukses: detail, alasan, dan input kode dikosongkan. Fallback: Gagal reversal.',
+          text: 'Setelah sukses: jenis, identifier/kode, daftar kandidat, detail, dan alasan dikosongkan. Fallback: Gagal reversal.',
         },
       ],
     },
@@ -263,7 +244,7 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
           rows: [
             [
               'Ringkasan',
-              'Nominal · Kode sumber · (opsional) n baris jurnal jika multi-line',
+              'Nominal · Identifier sumber · (opsional) n jurnal sumber · alasan',
             ],
             [
               'Tukang otor',
@@ -284,13 +265,18 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
           type: 'table',
           headers: ['Pesan', 'Kapan'],
           rows: [
-            ['Masukkan kode transaksi.', 'Cari tanpa kode'],
+            ['Masukkan kode transaksi.', 'Cari teller tanpa kode'],
+            ['Masukkan identifier.', 'Cari jenis tanpa identifier'],
             ['Alasan reversal wajib diisi.', 'Konfirmasi tanpa alasan'],
             [
               'Transaksi tidak eligible untuk reversal. / Transaksi tidak eligible.',
               'Fallback jika ineligibleReason kosong',
             ],
             ['Tidak eligible', 'Fallback alert tanpa reason'],
+            [
+              'Ditemukan lebih dari satu posting. Pilih salah satu dari daftar.',
+              'Identifier ambigu',
+            ],
             [
               'Tidak ada tukang otor dengan limit mencukupi.',
               'Kandidat OTOR_REVERSAL kosong',

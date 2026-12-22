@@ -156,6 +156,31 @@ public class TransaksiReversalTurunanService {
     return pesanJikaAda(found);
   }
 
+  /** Daftar tampilan turunan pemblokir; kosong jika tidak ada. Tidak mengubah gate reverse. */
+  @Transactional(readOnly = true)
+  public List<String> daftarTurunan(String sourceTable, Long sourceId) {
+    return pecahDaftar(alasanTurunan(sourceTable, sourceId));
+  }
+
+  static List<String> pecahDaftar(String reason) {
+    if (reason == null || reason.isBlank()) {
+      return List.of();
+    }
+    if (!reason.startsWith(MSG_PREFIX)) {
+      return List.of(reason);
+    }
+    String rest = reason.substring(MSG_PREFIX.length());
+    if (rest.endsWith(MSG_SUFFIX)) {
+      rest = rest.substring(0, rest.length() - MSG_SUFFIX.length());
+    } else if (rest.endsWith(MSG_SUFFIX_TITIPAN_BERLAKU)) {
+      rest = rest.substring(0, rest.length() - MSG_SUFFIX_TITIPAN_BERLAKU.length());
+    }
+    if (rest.isBlank()) {
+      return List.of();
+    }
+    return List.of(rest.split(", "));
+  }
+
   /** Null jika tidak ada turunan hidup yang memblokir. */
   @Transactional(readOnly = true)
   public String alasanTurunan(String sourceTable, Long sourceId) {

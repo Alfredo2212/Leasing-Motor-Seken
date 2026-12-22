@@ -23,6 +23,7 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.repo.LoanFeeAmortStateRepository;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKomplemenResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -177,6 +178,50 @@ public class TransaksiDroppingReversalKomplemenService {
       return MSG_KEHIDUPAN;
     }
     return null;
+  }
+
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKomplemenResponse> previewKomplemen(Long loanContractId) {
+    List<TransaksiReversalKomplemenResponse> out = new ArrayList<>();
+    if (loanContractId == null) {
+      return out;
+    }
+    LoanContract loan = loanContractRepository.findById(loanContractId).orElse(null);
+    if (loan == null) {
+      return out;
+    }
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Status kontrak", loan.getStatus(), LoanContractStatus.REVERSED));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Nomor kontrak / rekening",
+            firstNonBlank(loan.getNomorKontrak(), loan.getNomorRekeningKredit(), "-"),
+            "tetap menempel, tidak dipakai ulang"));
+    List<InstallmentSchedule> jadwal =
+        scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
+    int n = jadwal == null ? 0 : jadwal.size();
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Jadwal angsuran", n + " baris", "dihapus"));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Saldo kontrak aktivasi", "ada", "dihapus jika belum ada mutasi titipan"));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Saldo PPKA tercatat",
+            loan.getSaldoPpkaTercatat() == null ? "-" : loan.getSaldoPpkaTercatat().toPlainString(),
+            "0 / nilai sebelum drop"));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Seed amortisasi biaya", "ada", "dibatalkan"));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Stub aktivasi", "hidup", "ditandai reversed"));
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "KOL CIF", "termasuk kontrak ini", "dihitung ulang tanpa kontrak ini"));
+    return out;
   }
 
   @Transactional(readOnly = true)

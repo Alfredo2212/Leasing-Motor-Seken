@@ -54,6 +54,7 @@ import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiReversalRequest;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKandidatResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalLookupResponse;
 import com.motokredit.transaksi.web.dto.TransaksiReversalMutationResponse;
 import java.lang.reflect.Field;
@@ -207,6 +208,41 @@ class TransaksiReversalPelunasanServiceTest {
     assertEquals(PAYOFF_ID, res.sourceId());
     assertEquals(new BigDecimal("10000.00"), res.nominal());
     assertEquals("Pelunasan dipercepat", res.txnLabel());
+    assertEquals(TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT, res.jenis());
+    assertEquals(String.valueOf(PAYOFF_ID), res.identifier());
+    assertEquals(3, res.journals().size());
+  }
+
+  @Test
+  void listKandidatPelunasan_duaPostedHariIni_tidakMemilihYangPertama() {
+    TransaksiEarlyPayoff a = postedPayoff(PAYOFF_ID, USER_ID);
+    TransaksiEarlyPayoff b = postedPayoff(42L, USER_ID);
+    when(earlyPayoffRepository.findByNomorRekeningKreditAndStatusOrderByIdDesc(
+            NOREK, TransaksiEarlyPayoff.STATUS_POSTED))
+        .thenReturn(List.of(b, a));
+
+    List<TransaksiReversalKandidatResponse> list =
+        service.listKandidatJenis(teller, TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT, NOREK);
+
+    assertEquals(2, list.size());
+    assertEquals("42", list.get(0).identifier());
+    assertEquals(String.valueOf(PAYOFF_ID), list.get(1).identifier());
+  }
+
+  @Test
+  void lookupJenisNorek_duaPosted_tetapMenolakTanpaMemilih() {
+    TransaksiEarlyPayoff a = postedPayoff(PAYOFF_ID, USER_ID);
+    TransaksiEarlyPayoff b = postedPayoff(42L, USER_ID);
+    when(earlyPayoffRepository.findByNomorRekeningKreditAndStatusOrderByIdDesc(
+            NOREK, TransaksiEarlyPayoff.STATUS_POSTED))
+        .thenReturn(List.of(b, a));
+
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () -> service.lookupJenis(teller, TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT, NOREK));
+    assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    assertTrue(ex.getMessage().contains("lebih dari satu pelunasan"));
   }
 
   @Test
@@ -447,18 +483,23 @@ class TransaksiReversalPelunasanServiceTest {
   }
 
   private TransaksiEarlyPayoff stubPostedPayoff() {
-    TransaksiEarlyPayoff ep = new TransaksiEarlyPayoff();
-    setId(ep, PAYOFF_ID);
-    ep.setLoanContractId(CONTRACT_ID);
-    ep.setNomorRekeningKredit(NOREK);
-    ep.setUserPengajuId(USER_ID);
-    ep.setTotal(new BigDecimal("10000.00"));
-    ep.setTanggalSistem(SYSTEM_DATE);
-    ep.setStatus(TransaksiEarlyPayoff.STATUS_POSTED);
+    TransaksiEarlyPayoff ep = postedPayoff(PAYOFF_ID, USER_ID);
     when(earlyPayoffRepository.findById(PAYOFF_ID)).thenReturn(Optional.of(ep));
     when(earlyPayoffRepository.findByNomorRekeningKreditAndStatusOrderByIdDesc(
             NOREK, TransaksiEarlyPayoff.STATUS_POSTED))
         .thenReturn(List.of(ep));
+    return ep;
+  }
+
+  private static TransaksiEarlyPayoff postedPayoff(long id, long userId) {
+    TransaksiEarlyPayoff ep = new TransaksiEarlyPayoff();
+    setId(ep, id);
+    ep.setLoanContractId(CONTRACT_ID);
+    ep.setNomorRekeningKredit(NOREK);
+    ep.setUserPengajuId(userId);
+    ep.setTotal(new BigDecimal("10000.00"));
+    ep.setTanggalSistem(SYSTEM_DATE);
+    ep.setStatus(TransaksiEarlyPayoff.STATUS_POSTED);
     return ep;
   }
 

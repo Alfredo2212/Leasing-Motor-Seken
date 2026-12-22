@@ -19,6 +19,8 @@ import com.motokredit.pembukuan.inventaris.repo.InventarisPenyelesaianJejakRepos
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisAmorLineRepository;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.transaksi.domain.TransaksiReversal;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKandidatResponse;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKomplemenResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -136,6 +138,66 @@ public class TransaksiInventarisBddReversalKomplemenService {
       return resolveBddPengadaan(sourceId);
     }
     throw new ApiException(HttpStatus.NOT_FOUND, MSG_INVENTARIS_TIDAK_DITEMUKAN);
+  }
+
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKandidatResponse> listKandidat(
+      String jenis, String identifierRaw, Long loginUserId) {
+    AmorSource src = resolveJenis(jenis, identifierRaw);
+    if (loginUserId != null && (src.userId() == null || !loginUserId.equals(src.userId()))) {
+      return List.of();
+    }
+    return List.of(
+        new TransaksiReversalKandidatResponse(
+            src.jenis(),
+            src.identifier(),
+            src.keterangan(),
+            src.tanggal(),
+            src.nominal(),
+            src.sourceId(),
+            null,
+            src.status()));
+  }
+
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKomplemenResponse> previewKomplemen(String sourceTable, Long sourceId) {
+    List<TransaksiReversalKomplemenResponse> out = new ArrayList<>();
+    if (TransaksiReversal.SRC_TRANSAKSI_INVENTARIS.equals(sourceTable)) {
+      TransaksiInventaris header = inventarisRepository.findById(sourceId).orElse(null);
+      if (header != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Status inventaris", header.getStatus(), TransaksiAmorStatuses.REVERSED));
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Jadwal amortisasi", "PENDING / hidup", "dibatalkan"));
+      }
+      return out;
+    }
+    if (TransaksiReversal.SRC_INVENTARIS_SETTLE.equals(sourceTable)) {
+      TransaksiInventaris header = inventarisRepository.findById(sourceId).orElse(null);
+      if (header != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Status inventaris", header.getStatus(), TransaksiAmorStatuses.AKTIF));
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Jadwal yang dibatalkan penyelesaian ini", "CANCELLED", "PENDING"));
+      }
+      return out;
+    }
+    if (TransaksiReversal.SRC_TRANSAKSI_BDD.equals(sourceTable)) {
+      TransaksiBdd header = bddRepository.findById(sourceId).orElse(null);
+      if (header != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Status BDD", header.getStatus(), TransaksiAmorStatuses.REVERSED));
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Jadwal amortisasi", "PENDING / hidup", "dibatalkan"));
+      }
+    }
+    return out;
   }
 
   @Transactional(readOnly = true)

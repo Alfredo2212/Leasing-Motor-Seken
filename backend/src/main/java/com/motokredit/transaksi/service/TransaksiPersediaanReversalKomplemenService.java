@@ -38,6 +38,8 @@ import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
 import com.motokredit.transaksi.domain.TransaksiReversal;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKandidatResponse;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKomplemenResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -249,6 +251,176 @@ public class TransaksiPersediaanReversalKomplemenService {
       return;
     }
     throw new ApiException(HttpStatus.CONFLICT, "Jenis sumber reversal tidak dikenali: " + sourceTable);
+  }
+
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKandidatResponse> listKandidat(
+      String jenis, String identifierRaw, Long loginUserId) {
+    if (identifierRaw == null || identifierRaw.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_IDENTIFIER);
+    }
+    ParsedId parsed;
+    try {
+      parsed = parseIdentifier(identifierRaw);
+    } catch (ApiException ex) {
+      return List.of();
+    }
+    LocalDate hariIni = systemDateService.current();
+    List<TransaksiReversalKandidatResponse> out = new ArrayList<>();
+    if (TransaksiReversal.JENIS_PERSEDIAAN_PENGADAAN.equals(jenis)) {
+      PersediaanSource src = resolvePengadaan(parsed.persediaanId());
+      if (milikHariIni(src.userId(), src.tanggal(), loginUserId, hariIni)) {
+        out.add(kandidatOf(src));
+      }
+      return out;
+    }
+    if (TransaksiReversal.JENIS_PERSEDIAAN_CONVERT.equals(jenis)) {
+      PersediaanSource src = resolveConvert(parsed.persediaanId());
+      if (milikHariIni(src.userId(), src.tanggal(), loginUserId, hariIni)) {
+        out.add(kandidatOf(src));
+      }
+      return out;
+    }
+    if (TransaksiReversal.JENIS_PERSEDIAAN_PENGKINIAN.equals(jenis)) {
+      requireUnit(parsed.persediaanId());
+      for (PersediaanPengkinianJejak row :
+          safe(pengkinianRepository.findByPersediaanIdOrderByIdAsc(parsed.persediaanId()))) {
+        if (row.getJournalEntryId() == null || !hariIni.equals(row.getTanggal())) {
+          continue;
+        }
+        if (loginUserId != null && !loginUserId.equals(row.getUserId())) {
+          continue;
+        }
+        if (parsed.journalEntryId() != null
+            && !parsed.journalEntryId().equals(row.getJournalEntryId())) {
+          continue;
+        }
+        out.add(kandidatOf(sourceFromPengkinian(row)));
+      }
+      return out;
+    }
+    if (TransaksiReversal.JENIS_PERSEDIAAN_MUTASI.equals(jenis)) {
+      requireUnit(parsed.persediaanId());
+      for (PersediaanMutasiJejak row :
+          safe(mutasiRepository.findByPersediaanIdOrderByIdAsc(parsed.persediaanId()))) {
+        if (!hariIni.equals(row.getTanggal())) {
+          continue;
+        }
+        if (loginUserId != null && !loginUserId.equals(row.getUserId())) {
+          continue;
+        }
+        if (parsed.journalEntryId() != null
+            && !parsed.journalEntryId().equals(row.getJournalEntryId())) {
+          continue;
+        }
+        out.add(kandidatOf(sourceFromMutasi(row)));
+      }
+      return out;
+    }
+    return out;
+  }
+
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKomplemenResponse> previewKomplemen(String sourceTable, Long sourceId) {
+    List<TransaksiReversalKomplemenResponse> out = new ArrayList<>();
+    if (sourceTable == null || sourceId == null) {
+      return out;
+    }
+    if (TransaksiReversal.SRC_TRANSAKSI_PERSEDIAAN.equals(sourceTable)) {
+      TransaksiPersediaan unit = persediaanRepository.findById(sourceId).orElse(null);
+      if (unit != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Status unit #" + unit.getId(), unit.getStatus(), PersediaanStatus.REVERSED));
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Stok aktif", "tampil sebagai stok", "tidak tampil sebagai stok aktif"));
+      }
+      return out;
+    }
+    if (TransaksiReversal.SRC_PERSEDIAAN_ADJUST.equals(sourceTable)) {
+      PersediaanPengkinianJejak jejak = pengkinianRepository.findById(sourceId).orElse(null);
+      if (jejak != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Harga unit #" + jejak.getPersediaanId(),
+                money(jejak.getHargaBaru()),
+                money(jejak.getHargaLama())));
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Jejak pengkinian", jejak.isReversed() ? "REVERSED" : "POSTED", "REVERSED"));
+      }
+      return out;
+    }
+    if (TransaksiReversal.SRC_PERSEDIAAN_MUTASI.equals(sourceTable)) {
+      PersediaanMutasiJejak jejak = mutasiRepository.findById(sourceId).orElse(null);
+      if (jejak != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Kuantitas unit #" + jejak.getPersediaanId(),
+                jejak.getQtySesudah() == null ? "-" : String.valueOf(jejak.getQtySesudah()),
+                jejak.getQtySebelum() == null ? "-" : String.valueOf(jejak.getQtySebelum())));
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Harga unit #" + jejak.getPersediaanId(),
+                money(jejak.getHargaSesudah()),
+                money(jejak.getHargaSebelum())));
+      }
+      return out;
+    }
+    if (TransaksiReversal.SRC_PERSEDIAAN_CONVERT.equals(sourceTable)) {
+      PersediaanConvertJejak jejak = convertRepository.findById(sourceId).orElse(null);
+      Long unitId = jejak != null ? jejak.getPersediaanId() : sourceId;
+      TransaksiPersediaan unit = persediaanRepository.findById(unitId).orElse(null);
+      if (unit != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Status unit #" + unit.getId(), unit.getStatus(), PersediaanStatus.AKTIF));
+      }
+      if (jejak != null && jejak.getAgunanId() != null) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Agunan hasil convert #" + jejak.getAgunanId(), "COMPLETE", "dibatalkan"));
+      }
+      if (jejak != null && jejak.isJalurTitipan() && jejak.getLoanContractId() != null) {
+        ContractBalance bal = balanceRepository.findById(jejak.getLoanContractId()).orElse(null);
+        String now = bal == null ? "-" : money(bal.getSaldoTitipan());
+        String after =
+            bal == null || jejak.getHarga() == null
+                ? "-"
+                : money(nz(bal.getSaldoTitipan()).add(jejak.getHarga()));
+        out.add(new TransaksiReversalKomplemenResponse("Saldo titipan kontrak", now, after));
+      }
+    }
+    return out;
+  }
+
+  private static boolean milikHariIni(
+      Long userId, LocalDate tanggal, Long loginUserId, LocalDate hariIni) {
+    if (loginUserId != null && (userId == null || !loginUserId.equals(userId))) {
+      return false;
+    }
+    return tanggal != null && tanggal.equals(hariIni);
+  }
+
+  private static TransaksiReversalKandidatResponse kandidatOf(PersediaanSource src) {
+    return new TransaksiReversalKandidatResponse(
+        src.jenis(),
+        src.identifier(),
+        src.keterangan(),
+        src.tanggal(),
+        src.nominal(),
+        src.sourceId(),
+        src.journalEntryId(),
+        src.status());
+  }
+
+  private static String money(BigDecimal value) {
+    return value == null ? "-" : value.toPlainString();
+  }
+
+  private static BigDecimal nz(BigDecimal value) {
+    return value == null ? BigDecimal.ZERO : value;
   }
 
   @Transactional(readOnly = true)

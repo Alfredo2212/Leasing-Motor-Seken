@@ -15,6 +15,7 @@ import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
 import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
 import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
+import com.motokredit.transaksi.web.dto.TransaksiReversalKomplemenResponse;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -116,6 +117,63 @@ public class TransaksiLedgerLokalReversalKomplemenService {
       rincianAbaService.aktifkanDepositoDariReversal(row, actorUserId);
     }
     return plan.coaTutupDemand();
+  }
+
+  /** Preview komplemen ledger tanpa mengubah state. */
+  @Transactional(readOnly = true)
+  public List<TransaksiReversalKomplemenResponse> previewKomplemen(TransaksiLedgerLokal ledger) {
+    List<TransaksiReversalKomplemenResponse> out = new ArrayList<>();
+    if (ledger == null || ledger.getId() == null) {
+      return out;
+    }
+    out.add(
+        new TransaksiReversalKomplemenResponse(
+            "Status ledger", ledger.getStatus(), TransaksiLedgerLokal.STATUS_REVERSED));
+    List<TransaksiLedgerLokalLine> lines =
+        lineRepository.findByLedgerIdOrderByLineNoAsc(ledger.getId());
+    if (lines == null) {
+      return out;
+    }
+    for (TransaksiLedgerLokalLine line : lines) {
+      if (line.getPersediaanId() != null) {
+        TransaksiPersediaan unit = persediaanRepository.findById(line.getPersediaanId()).orElse(null);
+        String now = unit == null ? "tidak ditemukan" : unit.getStatus();
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Unit persediaan #" + line.getPersediaanId(), now, PersediaanStatus.AKTIF));
+      }
+      if (line.isPembukaanRekening()) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Rekening ABA dibuka " + norekOf(line), "AKTIF", "NONAKTIF"));
+      }
+      if (line.isPenutupanRekening()) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Rekening ABA ditutup " + norekOf(line), "NONAKTIF", "AKTIF"));
+      }
+      if (line.isPenempatanDeposito()) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Deposito ditempatkan " + norekOf(line), "AKTIF", "NONAKTIF"));
+      }
+      if (line.isPencairanDeposito()) {
+        out.add(
+            new TransaksiReversalKomplemenResponse(
+                "Deposito dicairkan " + norekOf(line), "NONAKTIF", "AKTIF"));
+      }
+    }
+    return out;
+  }
+
+  private static String norekOf(TransaksiLedgerLokalLine line) {
+    if (line.getNomorRekening() != null && !line.getNomorRekening().isBlank()) {
+      return line.getNomorRekening().trim();
+    }
+    if (line.getRincianAbaId() != null) {
+      return "#" + line.getRincianAbaId();
+    }
+    return "baris " + line.getLineNo();
   }
 
   /** Spek: nominal rekening yang dibuka-kembali di-sync dari saldo COA setelah jurnal lawan. */
