@@ -432,34 +432,48 @@ public class TransaksiReversalService {
     return toResponse(saved);
   }
 
-  /** Baris jurnal posted transaksi sumber (termasuk RAK & tag cabang). */
+  /**
+   * Semua baris jurnal posted transaksi sumber (semua {@code journal_entries} + RAK & tag cabang),
+   * urutan jurnal id lalu {@code line_no}.
+   */
   private List<JurnalService.MultiLineSpec> loadOriginalJournalLines(SourceCtx src) {
-    JournalEntry entry =
-        journalEntryRepository
-            .findFirstBySourceTypeAndSourceIdOrderByIdAsc(src.sourceTable(), src.sourceId())
-            .orElseThrow(
-                () ->
-                    new ApiException(
-                        HttpStatus.CONFLICT,
-                        "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal."));
-    List<JournalLine> lines =
-        journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId());
-    if (lines.isEmpty()) {
+    List<JournalEntry> entries = loadSourceJournals(src.sourceTable(), src.sourceId());
+    if (entries.isEmpty()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.");
+    }
+    List<JurnalService.MultiLineSpec> specs = new ArrayList<>();
+    for (JournalEntry entry : entries) {
+      List<JournalLine> lines =
+          journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId());
+      if (lines.isEmpty()) {
+        throw new ApiException(
+            HttpStatus.CONFLICT, "Baris jurnal sumber kosong; tidak bisa mirror reversal.");
+      }
+      for (JournalLine line : lines) {
+        specs.add(
+            new JurnalService.MultiLineSpec(
+                line.getCoaId(),
+                line.getSide(),
+                line.getNominal(),
+                line.getKeteranganSistem(),
+                line.getKeteranganUser(),
+                line.getKodeCabang()));
+      }
+    }
+    if (specs.isEmpty()) {
       throw new ApiException(
           HttpStatus.CONFLICT, "Baris jurnal sumber kosong; tidak bisa mirror reversal.");
     }
-    List<JurnalService.MultiLineSpec> specs = new ArrayList<>(lines.size());
-    for (JournalLine line : lines) {
-      specs.add(
-          new JurnalService.MultiLineSpec(
-              line.getCoaId(),
-              line.getSide(),
-              line.getNominal(),
-              line.getKeteranganSistem(),
-              line.getKeteranganUser(),
-              line.getKodeCabang()));
-    }
     return specs;
+  }
+
+  private List<JournalEntry> loadSourceJournals(String sourceType, Long sourceId) {
+    if (sourceType == null || sourceId == null) {
+      return List.of();
+    }
+    return journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceType, sourceId);
   }
 
   private static String flipSide(String side) {
@@ -693,9 +707,7 @@ public class TransaksiReversalService {
   }
 
   private boolean hasSourceJournal(SourceCtx found) {
-    return journalEntryRepository
-        .findFirstBySourceTypeAndSourceIdOrderByIdAsc(found.sourceTable(), found.sourceId())
-        .isPresent();
+    return !loadSourceJournals(found.sourceTable(), found.sourceId()).isEmpty();
   }
 
   private SourceCtx findByKode(String kode) {

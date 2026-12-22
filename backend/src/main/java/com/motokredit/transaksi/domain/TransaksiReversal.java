@@ -37,7 +37,8 @@ public class TransaksiReversal {
   @Column(name = "kode_transaksi", nullable = false, length = 16)
   private String kodeTransaksi;
 
-  @Column(name = "source_txn_code", nullable = false, length = 2)
+  /** XX teller; null untuk jenis non-teller (phase berikutnya). */
+  @Column(name = "source_txn_code", length = 2)
   private String sourceTxnCode;
 
   @Column(name = "source_table", nullable = false, length = 32)
@@ -46,7 +47,8 @@ public class TransaksiReversal {
   @Column(name = "source_id", nullable = false)
   private Long sourceId;
 
-  @Column(name = "source_kode_transaksi", nullable = false, length = 16)
+  /** Kode 16 digit teller; null untuk jenis non-teller (phase berikutnya). */
+  @Column(name = "source_kode_transaksi", length = 16)
   private String sourceKodeTransaksi;
 
   @Column(name = "user_pengaju_id", nullable = false)
