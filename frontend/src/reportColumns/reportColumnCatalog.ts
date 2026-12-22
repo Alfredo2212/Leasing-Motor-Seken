@@ -1011,6 +1011,88 @@ export const REPORT_COLUMN_CATALOG: Record<LaporanReportKey, ReportColumnDef[]> 
       positionHint: 'normal',
     },
   ]),
+  KAS_KASANAH: withOrders([
+    {
+      key: 'no',
+      label: 'No',
+      defaultVisible: true,
+      locked: true,
+      exportable: true,
+      positionHint: 'alwaysFirst',
+    },
+    {
+      key: 'waktu',
+      label: 'Waktu',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'tanggal',
+      label: 'Tanggal',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'noTransaksi',
+      label: 'No. Transaksi',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'jenis',
+      label: 'Jenis',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'user',
+      label: 'User',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'otor',
+      label: 'Otor',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'keterangan',
+      label: 'Keterangan',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'nominal',
+      label: 'Nominal',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      defaultVisible: true,
+      locked: false,
+      exportable: true,
+      positionHint: 'normal',
+    },
+  ]),
 }
 
 export const LAPORAN_REPORT_KEYS: LaporanReportKey[] = [
@@ -1024,6 +1106,7 @@ export const LAPORAN_REPORT_KEYS: LaporanReportKey[] = [
   'INVENTARIS',
   'BDD',
   'PERSEDIAAN',
+  'KAS_KASANAH',
 ]
 
 /** Indonesian labels for Setting UI report picker. */
@@ -1038,6 +1121,7 @@ export const LAPORAN_REPORT_LABELS: Record<LaporanReportKey, string> = {
   INVENTARIS: 'Laporan Inventaris',
   BDD: 'Laporan BDD',
   PERSEDIAAN: 'Laporan Persediaan',
+  KAS_KASANAH: 'Laporan Kas Kasanah',
 }
 
 export function getReportColumnCatalog(reportKey: LaporanReportKey): ReportColumnDef[] {

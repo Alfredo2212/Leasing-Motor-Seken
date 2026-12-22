@@ -51,6 +51,7 @@ export type MenuCode =
   | 'LAPORAN_INVENTARIS'
   | 'LAPORAN_BDD'
   | 'LAPORAN_PERSEDIAAN'
+  | 'LAPORAN_KAS_KASANAH'
   | 'LAPORAN_KEHADIRAN'
   | 'LAPORAN_COLLECTOR'
   | 'EOD'
@@ -218,6 +219,11 @@ export const MENU_CATALOG: MenuDef[] = [
     code: 'LAPORAN_PERSEDIAAN',
     path: '/pelaporan/persediaan',
     label: 'Pelaporan / Laporan Persediaan',
+  },
+  {
+    code: 'LAPORAN_KAS_KASANAH',
+    path: '/pelaporan/kas-kasanah',
+    label: 'Pelaporan / Laporan Kas Kasanah',
   },
   {
     code: 'LAPORAN_KEHADIRAN',
@@ -396,6 +402,7 @@ const PELAPORAN_MENU_CODES: MenuCode[] = [
   'LAPORAN_INVENTARIS',
   'LAPORAN_BDD',
   'LAPORAN_PERSEDIAAN',
+  'LAPORAN_KAS_KASANAH',
   'LAPORAN_KEHADIRAN',
   'LAPORAN_COLLECTOR',
 ]
@@ -742,6 +749,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/pelaporan/persediaan' || pathname.startsWith('/pelaporan/persediaan/')) {
     return 'LAPORAN_PERSEDIAAN'
+  }
+  if (pathname === '/pelaporan/kas-kasanah' || pathname.startsWith('/pelaporan/kas-kasanah/')) {
+    return 'LAPORAN_KAS_KASANAH'
   }
   if (pathname === '/pelaporan/kehadiran' || pathname.startsWith('/pelaporan/kehadiran/')) {
     return 'LAPORAN_KEHADIRAN'

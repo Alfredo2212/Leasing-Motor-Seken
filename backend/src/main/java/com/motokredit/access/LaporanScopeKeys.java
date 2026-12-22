@@ -35,6 +35,7 @@ public final class LaporanScopeKeys {
           "AGUNAN",
           "KEHADIRAN",
           "PERSEDIAAN",
+          "KAS_KASANAH",
           "LAPORAN_COLLECTOR");
 
   /** Menu codes runtime yang masuk kelas TERBATAS. */
@@ -52,6 +53,7 @@ public final class LaporanScopeKeys {
           MenuCodes.LAPORAN_AGUNAN,
           MenuCodes.LAPORAN_KEHADIRAN,
           MenuCodes.LAPORAN_PERSEDIAAN,
+          MenuCodes.LAPORAN_KAS_KASANAH,
           MenuCodes.LAPORAN_COLLECTOR,
           MenuCodes.KREDIT,
           MenuCodes.DROPPING,

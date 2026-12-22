@@ -8,4 +8,6 @@ public interface TransaksiKasKasanahDenominasiRepository
     extends JpaRepository<TransaksiKasKasanahDenominasi, Long> {
 
   List<TransaksiKasKasanahDenominasi> findByTransaksiIdOrderByPecahanDesc(Long transaksiId);
+
+  List<TransaksiKasKasanahDenominasi> findByTransaksiIdInOrderByPecahanDesc(List<Long> transaksiIds);
 }

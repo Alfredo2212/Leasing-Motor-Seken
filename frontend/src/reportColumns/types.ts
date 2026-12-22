@@ -10,6 +10,7 @@ export type LaporanReportKey =
   | 'INVENTARIS'
   | 'BDD'
   | 'PERSEDIAAN'
+  | 'KAS_KASANAH'
 
 export type ColumnPositionHint = 'normal' | 'alwaysFirst' | 'alwaysLast'
 

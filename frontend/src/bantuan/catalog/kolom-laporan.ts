@@ -48,6 +48,8 @@ export const KOLOM_LAPORAN_GUIDE: HelpGuide = {
             'Laporan Transaksi',
             'Laporan Inventaris',
             'Laporan BDD',
+            'Laporan Persediaan',
+            'Laporan Kas Kasanah',
           ],
         },
         {

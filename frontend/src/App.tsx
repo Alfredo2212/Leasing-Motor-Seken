@@ -107,6 +107,7 @@ import { NominatifKreditPage } from './pages/pelaporan/NominatifKreditPage'
 import { LaporanInventarisPage } from './pages/pelaporan/LaporanInventarisPage'
 import { LaporanBddPage } from './pages/pelaporan/LaporanBddPage'
 import { LaporanPersediaanPage } from './pages/pelaporan/LaporanPersediaanPage'
+import { LaporanKasKasanahPage } from './pages/pelaporan/LaporanKasKasanahPage'
 import { AuditHubPage } from './pages/audit/AuditHubPage'
 import { AuditLogViewerPage } from './pages/audit/AuditLogViewerPage'
 import { BackupDatabasePage } from './pages/backup/BackupDatabasePage'
@@ -717,6 +718,14 @@ function App() {
                 element={
                   <RequireMenu>
                     <LaporanPersediaanPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pelaporan/kas-kasanah"
+                element={
+                  <RequireMenu>
+                    <LaporanKasKasanahPage />
                   </RequireMenu>
                 }
               />

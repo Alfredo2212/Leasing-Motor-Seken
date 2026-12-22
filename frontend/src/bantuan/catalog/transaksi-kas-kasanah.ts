@@ -8,7 +8,7 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
   route: '/transaksi/kas-kasanah',
   menuCode: 'TRANSAKSI_KAS_KASANAH',
   summary:
-    'Mutasi kas antara Kas Kasanah dan Kas Teller: Penerimaan (ambil dari kasanah) atau Pengembalian (setor ke kasanah).',
+    'Mutasi kas antara Kas Kasanah dan Kas Teller lewat pecahan denominasi: Penerimaan (ambil dari vault) atau Pengembalian (setor ke vault).',
   sections: [
     {
       id: 'ringkasan',
@@ -20,19 +20,20 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Fungsi menu: memindahkan uang tunai antara Kas Kasanah home cabang user login dan Kas Teller milik user login. Tidak ada nomor rekening nasabah dan tidak ada COA bank — Kas Kasanah memakai leaf COA yang dicentang Khasanah; Kas Teller diambil dari Master Transaksi → tab Kas.',
+          text: 'Fungsi menu: memindahkan uang tunai antara Kas Kasanah home cabang user login dan Kas Teller milik user login. Input nominal dihapus — Nominal = label total pecahan yang diisi. Tidak ada nomor rekening nasabah dan tidak ada COA bank — Kas Kasanah memakai leaf COA yang dicentang Khasanah; Kas Teller dari Master Transaksi → tab Kas.',
         },
         {
           type: 'p',
-          text: 'Teks sekunder halaman: Mutasi antara Kas Kasanah cabang Anda dan Kas Teller. Kas Kasanah memakai leaf COA yang dicentang Khasanah; saldo strip = home cabang Anda. Kas Teller dari Master Transaksi. Penerimaan: Dr Kas Teller / Cr Kas Kasanah. Pengembalian: sebaliknya. Limit Kas Kasanah Anda: nilai rupiah atau “kosong (semua wajib otor)”.',
+          text: 'Teks sekunder halaman: Mutasi antara Kas Kasanah cabang Anda dan Kas Teller. Nominal dihitung dari pecahan. Penerimaan: Dr Kas Teller / Cr Kas Kasanah. Pengembalian: sebaliknya. Limit Kas Kasanah Anda: nilai rupiah atau “kosong (semua wajib otor)”.',
         },
         {
           type: 'ul',
           items: [
-            'Dua tombol aksi (bukan satu submit generik): Penerimaan dan Pengembalian.',
-            'Limit: limitKasKasanah. Null = semua wajib otor.',
-            'Kandidat otor: OTOR_TRANSAKSI + KAS_KASANAH.',
-            'Histori: Histori Kas Kasanah hari ini (user login).',
+            'Dua tombol aksi (nama tetap): Penerimaan dan Pengembalian.',
+            'Isi qty pecahan; Nominal tampil sebagai label total.',
+            'Tabel referensi vault home cabang di bawah tombol (tidak bisa lihat cabang lain).',
+            'Limit: limitKasKasanah. Null = semua wajib otor. Kandidat otor: OTOR_TRANSAKSI + KAS_KASANAH.',
+            'Histori Kas Kasanah hari ini (user login) tetap nominal saja — tidak diubah.',
           ],
         },
       ],
@@ -96,26 +97,49 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
       ],
     },
     {
-      id: 'form-fields',
-      title: 'Field form',
+      id: 'form-denominasi',
+      title: 'Input denominasi & keterangan',
       blocks: [
         {
+          type: 'p',
+          text: 'Tabel pecahan global dengan input qty per baris. Nominal = Σ (qty × pecahan) ditampilkan sebagai label (bukan input). Keterangan tetap wajib.',
+        },
+        {
           type: 'table',
-          headers: ['Field', 'Keterangan'],
+          headers: ['Kontrol', 'Keterangan'],
           rows: [
             [
-              'Nominal',
-              'Wajib. InputNumber min 0,01 step 1000. Validasi UI: Nominal wajib diisi. Server: Nominal harus lebih dari 0.',
+              'Qty pecahan',
+              'InputNumber integer ≥ 0. Penerimaan: vault harus punya qty cukup; jika kurang → warning merah “Jumlah denominasi tidak valid” dan baris pecahan itu merah.',
+            ],
+            [
+              'Nominal (label)',
+              'Total otomatis dari pecahan. Tombol disabled jika total ≤ 0.',
             ],
             [
               'Keterangan',
-              'Wajib. TextArea 2 baris maks 1000. Extra: Keterangan transaksi (input Anda). Keterangan sistem dibuat otomatis di jurnal. Validasi UI: Keterangan wajib diisi.',
+              'Wajib. TextArea 2 baris maks 1000. Extra: Keterangan transaksi (input Anda). Keterangan sistem dibuat otomatis di jurnal.',
             ],
           ],
         },
         {
+          type: 'ul',
+          items: [
+            'Pengembalian: cek saldo rupiah Kas Teller saja; pecahan yang diisi masuk ke vault cabang (pecahan teller tidak dicek).',
+            'Jika saldo vault = 0 dan qty semua 0: sah untuk state vault; transaksi baru tetap butuh qty > 0.',
+            'Jika saldo vault > 0 tetapi total denominasi vault ≠ saldo: blok transaksi sampai Set Denominasi di Master Transaksi klop.',
+            'Pending otor Kas Kasanah MENUNGGU di cabang home = hard block transaksi baru di cabang itu.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'referensi-vault',
+      title: 'Tabel referensi vault home',
+      blocks: [
+        {
           type: 'p',
-          text: 'Tidak ada field norek, bank, atau picker COA di halaman ini — Kas Kasanah otomatis dari leaf Khasanah; Kas Teller dari Master Transaksi tab Kas.',
+          text: 'Di bawah tombol Penerimaan/Pengembalian: tabel kecil “Referensi vault cabang XXX” — qty Kas Kasanah home cabang user login. Tidak menampilkan vault cabang lain. Kolom: Pecahan, Qty vault, Nilai (+ total).',
         },
       ],
     },
@@ -157,10 +181,10 @@ export const TRANSAKSI_KAS_KASANAH_GUIDE: HelpGuide = {
         {
           type: 'ol',
           items: [
-            'Validasi form (nominal + keterangan).',
-            'assertSaldoCukup menurut jenis tombol.',
+            'Validasi form (keterangan) + qty pecahan (nominal label > 0).',
+            'Penerimaan: cek pecahan vault cukup; Pengembalian: cek saldo Kas Teller cukup.',
             'Jika overlimit (limit null atau nominal > limitKasKasanah) → modal otor dengan jenis yang dipilih.',
-            'Jika dalam limit → create dengan jenis + nominal + keterangan.',
+            'Jika dalam limit → create dengan jenis + items denominasi + keterangan (nominal dihitung server dari pecahan).',
           ],
         },
         {

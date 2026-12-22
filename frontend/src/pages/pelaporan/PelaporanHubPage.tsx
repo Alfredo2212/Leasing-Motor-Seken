@@ -134,6 +134,16 @@ export function PelaporanHubPage() {
           visible: can('LAPORAN_PERSEDIAAN'),
         },
         {
+          key: 'kas-kasanah',
+          path: '/pelaporan/kas-kasanah',
+          title: 'Laporan Kas Kasanah',
+          description:
+            'Transaksi Kas Kasanah dan posisi denominasi vault per tanggal (live / snapshot EOD).',
+          icon: <WalletOutlined />,
+          tone: 'blue' as const,
+          visible: can('LAPORAN_KAS_KASANAH'),
+        },
+        {
           key: 'kehadiran',
           path: '/pelaporan/kehadiran',
           title: 'Laporan Kehadiran',

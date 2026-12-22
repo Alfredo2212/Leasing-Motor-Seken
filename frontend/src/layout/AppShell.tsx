@@ -266,6 +266,9 @@ function buildPrimaryMenu(
   if (can('LAPORAN_PERSEDIAAN')) {
     pelaporanChildren.push({ key: '/pelaporan/persediaan', label: 'Laporan Persediaan' })
   }
+  if (can('LAPORAN_KAS_KASANAH')) {
+    pelaporanChildren.push({ key: '/pelaporan/kas-kasanah', label: 'Laporan Kas Kasanah' })
+  }
   if (can('LAPORAN_KEHADIRAN')) {
     pelaporanChildren.push({ key: '/pelaporan/kehadiran', label: 'Laporan Kehadiran' })
   }

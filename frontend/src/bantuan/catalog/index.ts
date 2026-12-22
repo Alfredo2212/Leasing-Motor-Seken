@@ -19,6 +19,7 @@ import { LIMIT_TRANSAKSI_GUIDE } from './limit-transaksi'
 import { LISENSI_GUIDE } from './lisensi'
 import { JADWAL_GUIDE } from './jadwal'
 import { LAPORAN_PERSEDIAAN_GUIDE } from './laporan-persediaan'
+import { LAPORAN_KAS_KASANAH_GUIDE } from './laporan-kas-kasanah'
 import { LOG_BACKEND_GUIDE } from './log-backend'
 import { LOG_DATABASE_GUIDE } from './log-database'
 import { LOG_INTERFACE_GUIDE } from './log-interface'
@@ -94,6 +95,7 @@ export const HELP_CATALOG: HelpGuide[] = [
   BDD_GUIDE,
   PERSEDIAAN_GUIDE,
   LAPORAN_PERSEDIAAN_GUIDE,
+  LAPORAN_KAS_KASANAH_GUIDE,
   LAPORAN_JURNAL_GUIDE,
   LAPORAN_BUKU_BESAR_GUIDE,
   LAPORAN_ANGSURAN_GUIDE,

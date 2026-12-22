@@ -11,5 +11,8 @@ public interface KasKasanahDenominasiEodSnapshotRepository
   List<KasKasanahDenominasiEodSnapshot> findByBusinessDateAndKodeCabangOrderByPecahanDesc(
       LocalDate businessDate, String kodeCabang);
 
+  List<KasKasanahDenominasiEodSnapshot> findByBusinessDateAndKodeCabangInOrderByPecahanDesc(
+      LocalDate businessDate, List<String> kodeCabang);
+
   boolean existsByBusinessDate(LocalDate businessDate);
 }

@@ -120,6 +120,8 @@ public final class MenuCodes {
   public static final String LAPORAN_BDD = "LAPORAN_BDD";
   /** Pelaporan / Laporan Persediaan. */
   public static final String LAPORAN_PERSEDIAAN = "LAPORAN_PERSEDIAAN";
+  /** Pelaporan / Laporan Kas Kasanah (denominasi). */
+  public static final String LAPORAN_KAS_KASANAH = "LAPORAN_KAS_KASANAH";
   /** Laporan Kehadiran — gate EDGE. */
   public static final String LAPORAN_KEHADIRAN = "LAPORAN_KEHADIRAN";
   /** Laporan Collector — gate EDGE. */
@@ -271,6 +273,7 @@ public final class MenuCodes {
       LAPORAN_INVENTARIS,
       LAPORAN_BDD,
       LAPORAN_PERSEDIAAN,
+      LAPORAN_KAS_KASANAH,
       LAPORAN_KEHADIRAN,
       LAPORAN_COLLECTOR,
       EOD,
