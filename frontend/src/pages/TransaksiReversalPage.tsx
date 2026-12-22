@@ -51,10 +51,28 @@ export function TransaksiReversalPage() {
   const limitReversal = user?.limits?.limitReversal ?? null
   const multiLines = detail?.lines && detail.lines.length > 0 ? detail.lines : null
 
+  const tampakIdentifierInventarisAtauBdd = (raw: string) => {
+    const t = raw.trim()
+    return /^INV/i.test(t) || t.startsWith('#')
+  }
+
+  const onKodeChange = (raw: string) => {
+    if (tampakIdentifierInventarisAtauBdd(raw)) {
+      message.warning(
+        'Halaman ini hanya menerima kode transaksi 16 digit. Identifier Inventaris/BDD memakai jenis + identifier dan belum tersedia di lookup kode.',
+      )
+    }
+    setKode(raw.replace(/\D/g, '').slice(0, 16))
+  }
+
   const onLookup = async () => {
     const k = kode.trim()
     if (!k) {
       message.warning('Masukkan kode transaksi.')
+      return
+    }
+    if (k.length !== 16) {
+      message.warning('Masukkan kode transaksi penuh (16 digit).')
       return
     }
     setLoading(true)
@@ -159,7 +177,8 @@ export function TransaksiReversalPage() {
       </Title>
       <Paragraph type="secondary">
         Masukkan kode transaksi penuh (16 digit). Hanya transaksi POSTED tanggal sistem hari ini
-        milik Anda. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor
+        milik Anda. Reversal Inventaris/BDD memakai jenis + identifier dan belum tersedia di lookup
+        kode halaman ini. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor
         OTOR_REVERSAL. Limit reversal Anda:{' '}
         {limitReversal == null ? 'kosong (semua wajib otor)' : formatRp(limitReversal)}
       </Paragraph>
@@ -167,7 +186,7 @@ export function TransaksiReversalPage() {
       <Space.Compact style={{ maxWidth: 480, width: '100%', marginBottom: 16 }}>
         <Input
           value={kode}
-          onChange={(e) => setKode(e.target.value.replace(/\D/g, '').slice(0, 16))}
+          onChange={(e) => onKodeChange(e.target.value)}
           placeholder="Kode transaksi (16 digit)"
           maxLength={16}
           onPressEnter={() => void onLookup()}

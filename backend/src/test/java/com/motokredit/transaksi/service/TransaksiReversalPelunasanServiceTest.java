@@ -99,6 +99,7 @@ class TransaksiReversalPelunasanServiceTest {
   @Mock private TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
   @Mock private TransaksiDroppingReversalKomplemenService droppingKomplemenService;
   @Mock private TransaksiPersediaanReversalKomplemenService persediaanKomplemenService;
+  @Mock private TransaksiInventarisBddReversalKomplemenService inventarisBddKomplemenService;
   @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private ContractBalanceRepository balanceRepository;
@@ -140,6 +141,7 @@ class TransaksiReversalPelunasanServiceTest {
             pelunasanKomplemenService,
             droppingKomplemenService,
             persediaanKomplemenService,
+            inventarisBddKomplemenService,
             reversalRepository,
             loanContractRepository,
             balanceRepository,

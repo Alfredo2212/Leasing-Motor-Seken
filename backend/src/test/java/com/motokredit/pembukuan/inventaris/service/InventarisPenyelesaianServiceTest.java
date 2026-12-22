@@ -15,6 +15,7 @@ import com.motokredit.pembukuan.amor.AmorLineStatuses;
 import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
 import com.motokredit.pembukuan.inventaris.domain.TransaksiInventaris;
 import com.motokredit.pembukuan.inventaris.domain.TransaksiInventarisAmorLine;
+import com.motokredit.pembukuan.inventaris.repo.InventarisPenyelesaianJejakRepository;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisAmorLineRepository;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisMutationResponse;
@@ -95,11 +96,22 @@ class InventarisPenyelesaianServiceTest {
               throw unsupported(name);
             });
 
+    InventarisPenyelesaianJejakRepository jejakRepo =
+        proxy(
+            InventarisPenyelesaianJejakRepository.class,
+            (method, args) -> {
+              if ("save".equals(method.getName())) {
+                return args[0];
+              }
+              throw unsupported(method.getName());
+            });
+
     service =
         new TransaksiInventarisService(
             null,
             inventarisRepo,
             amorRepo,
+            jejakRepo,
             null,
             null,
             null,
@@ -152,6 +164,7 @@ class InventarisPenyelesaianServiceTest {
     assertEquals(TransaksiAmorStatuses.SELESAI, header.getStatus());
     assertEquals("Dijual ke pihak ketiga", header.getKeteranganPenyelesaian());
     assertEquals(BIZ, header.getTanggalPenyelesaian());
+    assertEquals(7L, header.getUserPenyelesaianId());
     assertEquals(AmorLineStatuses.CANCELLED, lines.get(1).getStatus());
     assertEquals(AmorLineStatuses.CANCELLED, lines.get(2).getStatus());
     assertEquals(AmorLineStatuses.POSTED, lines.get(0).getStatus());
@@ -345,6 +358,41 @@ class InventarisPenyelesaianServiceTest {
         Long createdByUserId,
         Long authorizedByUserId,
         boolean allowSameCoa) {
+      return postPair(
+          businessDate,
+          eventType,
+          keteranganSistem,
+          keteranganUser,
+          coaDebetId,
+          coaKreditId,
+          nominal,
+          sourceType,
+          sourceId,
+          loanContractId,
+          eodRunId,
+          createdByUserId,
+          authorizedByUserId,
+          allowSameCoa,
+          null);
+    }
+
+    @Override
+    public JournalEntry postPair(
+        LocalDate businessDate,
+        String eventType,
+        String keteranganSistem,
+        String keteranganUser,
+        Long coaDebetId,
+        Long coaKreditId,
+        BigDecimal nominal,
+        String sourceType,
+        Long sourceId,
+        Long loanContractId,
+        Long eodRunId,
+        Long createdByUserId,
+        Long authorizedByUserId,
+        boolean allowSameCoa,
+        String kodeCabang) {
       posts.add(
           new PostCall(
               eventType, keteranganSistem, keteranganUser, coaDebetId, coaKreditId, nominal));

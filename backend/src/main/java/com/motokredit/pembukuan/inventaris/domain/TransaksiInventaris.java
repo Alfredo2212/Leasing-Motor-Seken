@@ -83,6 +83,10 @@ public class TransaksiInventaris {
   @Column(name = "settle_special_journal_entry_id")
   private Long settleSpecialJournalEntryId;
 
+  /** User yang menyelesaikan; null pada data lama sebelum jejak reverse. */
+  @Column(name = "user_penyelesaian_id")
+  private Long userPenyelesaianId;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -251,6 +255,14 @@ public class TransaksiInventaris {
 
   public void setSettleSpecialJournalEntryId(Long settleSpecialJournalEntryId) {
     this.settleSpecialJournalEntryId = settleSpecialJournalEntryId;
+  }
+
+  public Long getUserPenyelesaianId() {
+    return userPenyelesaianId;
+  }
+
+  public void setUserPenyelesaianId(Long userPenyelesaianId) {
+    this.userPenyelesaianId = userPenyelesaianId;
   }
 
   public Instant getCreatedAt() {

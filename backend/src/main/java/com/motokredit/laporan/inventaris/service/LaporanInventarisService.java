@@ -124,6 +124,10 @@ public class LaporanInventarisService {
               linesById.getOrDefault(row.id(), List.of()),
               posisiEfektif,
               tanggalSistem);
+      if (TransaksiAmorStatuses.REVERSED.equals(row.status())
+          || TransaksiAmorStatuses.REVERSED.equals(asOf.statusAsOf())) {
+        continue;
+      }
       if (statusFilter != null && !statusFilter.equals(asOf.statusAsOf())) {
         continue;
       }
@@ -149,6 +153,10 @@ public class LaporanInventarisService {
             .orElseThrow(
                 () ->
                     new ApiException(HttpStatus.NOT_FOUND, "Dokumen inventaris tidak ditemukan."));
+    if (TransaksiAmorStatuses.REVERSED.equals(header.getStatus())) {
+      throw new ApiException(
+          HttpStatus.NOT_FOUND, "Dokumen inventaris sudah di-reversal dan tidak ditampilkan di laporan.");
+    }
 
     List<TransaksiInventarisAmorLine> lines =
         amorLineRepository.findByTransaksiInventarisIdOrderByNoBulanAsc(id);
@@ -390,6 +398,9 @@ public class LaporanInventarisService {
    * header SELESAI dengan penyelesaian setelah posisi → masih AKTIF.
    */
   static String statusAsOf(String headerStatus, LocalDate tanggalPenyelesaian, LocalDate posisi) {
+    if (TransaksiAmorStatuses.REVERSED.equals(headerStatus)) {
+      return TransaksiAmorStatuses.REVERSED;
+    }
     if (tanggalPenyelesaian != null) {
       if (!tanggalPenyelesaian.isAfter(posisi)) {
         return TransaksiAmorStatuses.SELESAI;
@@ -431,6 +442,11 @@ public class LaporanInventarisService {
       String asOfStatus =
           LaporanInventarisService.statusAsOf(headerStatus, tanggalPenyelesaian, posisi);
       BigDecimal n = nominal != null ? nominal : BigDecimal.ZERO;
+
+      if (TransaksiAmorStatuses.REVERSED.equals(asOfStatus)) {
+        return new AsOfProgress(
+            null, null, 0, BigDecimal.ZERO, BigDecimal.ZERO, null, null, asOfStatus);
+      }
 
       if (lines == null || lines.isEmpty()) {
         if (TransaksiAmorStatuses.SELESAI.equals(asOfStatus)) {

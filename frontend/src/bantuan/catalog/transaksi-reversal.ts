@@ -24,7 +24,7 @@ export const TRANSAKSI_REVERSAL_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Teks sekunder: Masukkan kode transaksi penuh (16 digit). Hanya transaksi POSTED tanggal sistem hari ini milik Anda. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor OTOR_REVERSAL. Limit reversal Anda: nilai atau “kosong (semua wajib otor)”.',
+          text: 'Teks sekunder: Masukkan kode transaksi penuh (16 digit). Hanya transaksi POSTED tanggal sistem hari ini milik Anda. Reversal Inventaris/BDD memakai jenis + identifier dan belum tersedia di lookup kode halaman ini. Reversal (kode 14) tidak dapat di-reversal lagi. Overlimit → window otor OTOR_REVERSAL. Limit reversal Anda: nilai atau “kosong (semua wajib otor)”.',
         },
         {
           type: 'ul',

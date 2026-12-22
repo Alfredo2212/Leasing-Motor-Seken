@@ -100,6 +100,7 @@ public class TransaksiReversalService {
   private final TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
   private final TransaksiDroppingReversalKomplemenService droppingKomplemenService;
   private final TransaksiPersediaanReversalKomplemenService persediaanKomplemenService;
+  private final TransaksiInventarisBddReversalKomplemenService inventarisBddKomplemenService;
   private final TransaksiReversalRepository reversalRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
@@ -134,6 +135,7 @@ public class TransaksiReversalService {
       TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService,
       TransaksiDroppingReversalKomplemenService droppingKomplemenService,
       TransaksiPersediaanReversalKomplemenService persediaanKomplemenService,
+      TransaksiInventarisBddReversalKomplemenService inventarisBddKomplemenService,
       TransaksiReversalRepository reversalRepository,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
@@ -166,6 +168,7 @@ public class TransaksiReversalService {
     this.pelunasanKomplemenService = pelunasanKomplemenService;
     this.droppingKomplemenService = droppingKomplemenService;
     this.persediaanKomplemenService = persediaanKomplemenService;
+    this.inventarisBddKomplemenService = inventarisBddKomplemenService;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -382,7 +385,8 @@ public class TransaksiReversalService {
         TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable())
             || TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())
             || TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
-            || TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable());
+            || TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())
+            || TransaksiInventarisBddReversalKomplemenService.isAmorSource(src.sourceTable());
     Long mirrorDebit = multiJournal ? null : src.coaCreditId();
     Long mirrorCredit = multiJournal ? null : src.coaDebitId();
 
@@ -508,6 +512,9 @@ public class TransaksiReversalService {
     }
     if (TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())) {
       return persediaanKomplemenService.loadJournals(src.sourceTable(), src.sourceId());
+    }
+    if (TransaksiInventarisBddReversalKomplemenService.isAmorSource(src.sourceTable())) {
+      return inventarisBddKomplemenService.loadJournals(src.sourceTable(), src.sourceId());
     }
     return loadSourceJournals(src.sourceTable(), src.sourceId());
   }
@@ -658,6 +665,10 @@ public class TransaksiReversalService {
           TransaksiReversal.SRC_PERSEDIAAN_CONVERT,
           TransaksiReversal.SRC_PERSEDIAAN_MUTASI ->
           persediaanKomplemenService.undo(src.sourceTable(), src.sourceId());
+      case TransaksiReversal.SRC_TRANSAKSI_INVENTARIS,
+          TransaksiReversal.SRC_INVENTARIS_SETTLE,
+          TransaksiReversal.SRC_TRANSAKSI_BDD ->
+          inventarisBddKomplemenService.undo(src.sourceTable(), src.sourceId());
       default ->
           throw new ApiException(
               HttpStatus.CONFLICT, "Jenis sumber reversal tidak dikenali: " + src.sourceTable());
@@ -734,6 +745,16 @@ public class TransaksiReversalService {
           requireEligible,
           pending.getId());
     }
+    if (pending != null
+        && TransaksiInventarisBddReversalKomplemenService.isAmorSource(pending.getSourceTable())) {
+      return applyGates(
+          SourceCtx.fromAmor(
+              inventarisBddKomplemenService.resolveBySource(
+                  pending.getSourceTable(), pending.getSourceId())),
+          pending.getUserPengajuId(),
+          requireEligible,
+          pending.getId());
+    }
     return resolveSource(
         pending.getSourceKodeTransaksi(), pending.getUserPengajuId(), requireEligible, pending.getId());
   }
@@ -761,6 +782,13 @@ public class TransaksiReversalService {
           requireEligible,
           ignoreReversalId);
     }
+    if (TransaksiInventarisBddReversalKomplemenService.isAmorJenis(jenis)) {
+      return applyGates(
+          SourceCtx.fromAmor(inventarisBddKomplemenService.resolveJenis(jenis, identifierRaw)),
+          loginUserId,
+          requireEligible,
+          ignoreReversalId);
+    }
     throw new ApiException(
         HttpStatus.BAD_REQUEST, "Jenis transaksi tidak dapat di-reversal: " + jenisRaw.trim());
   }
@@ -771,6 +799,11 @@ public class TransaksiReversalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Kode transaksi wajib diisi.");
     }
     String trimmed = kodeRaw.trim();
+    if (tampakIdentifierInventarisAtauBdd(trimmed)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Halaman ini hanya lookup kode transaksi 16 digit. Identifier Inventaris/BDD memakai jenis + identifier dan belum tersedia di lookup kode.");
+    }
     if (!trimmed.matches("\\d{" + TransaksiTxnKodeHelper.KODE_LENGTH + "}")) {
       return resolvePelunasanIdentifier(trimmed, loginUserId, requireEligible, ignoreReversalId);
     }
@@ -808,6 +841,7 @@ public class TransaksiReversalService {
     boolean pelunasan = TransaksiReversal.SRC_EARLY_PAYOFF.equals(found.sourceTable());
     boolean persediaan =
         TransaksiPersediaanReversalKomplemenService.isPersediaanSource(found.sourceTable());
+    boolean amor = TransaksiInventarisBddReversalKomplemenService.isAmorSource(found.sourceTable());
     if (found.userTransaksiId() == null) {
       reason =
           dropping
@@ -824,6 +858,7 @@ public class TransaksiReversalService {
     } else if (!pelunasan
         && !dropping
         && !persediaan
+        && !amor
         && (found.kodeTransaksi() == null || found.kodeTransaksi().isBlank())) {
       reason = "Transaksi tidak punya kode; tidak dapat di-reversal.";
     } else if (hasBlockingReversal(found.sourceTable(), found.sourceId(), ignoreReversalId)) {
@@ -859,6 +894,12 @@ public class TransaksiReversalService {
       }
     } else if (persediaan) {
       reason = persediaanKomplemenService.alasanTidakDapatDiundo(found.sourceTable(), found.sourceId());
+      if (reason == null && !hasSourceJournal(found)) {
+        reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
+      }
+    } else if (amor) {
+      reason =
+          inventarisBddKomplemenService.alasanTidakDapatDiundo(found.sourceTable(), found.sourceId());
       if (reason == null && !hasSourceJournal(found)) {
         reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
       }
@@ -1003,6 +1044,8 @@ public class TransaksiReversalService {
             : TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
                 ? "Dropping / aktivasi kredit"
                 : TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())
+                        || TransaksiInventarisBddReversalKomplemenService.isAmorSource(
+                            src.sourceTable())
                     ? src.keterangan()
                     : TransaksiTxnCodes.labelOf(src.txnCode());
     String identifier =
@@ -1010,6 +1053,15 @@ public class TransaksiReversalService {
             ? src.kodeTransaksi()
             : String.valueOf(src.sourceId());
     return "Reversal — " + label + " (" + identifier + ")";
+  }
+
+  static boolean tampakIdentifierInventarisAtauBdd(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return false;
+    }
+    String trimmed = raw.trim();
+    String upper = trimmed.toUpperCase(Locale.ROOT);
+    return upper.startsWith("INV") || trimmed.startsWith("#");
   }
 
   private SourceCtx findByKode(String kode) {
@@ -1128,6 +1180,8 @@ public class TransaksiReversalService {
             : TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
                 ? "Dropping / aktivasi kredit"
                 : TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())
+                        || TransaksiInventarisBddReversalKomplemenService.isAmorSource(
+                            src.sourceTable())
                     ? src.keterangan()
                     : TransaksiTxnCodes.labelOf(src.txnCode()),
         src.sourceTable(),
@@ -1161,7 +1215,8 @@ public class TransaksiReversalService {
     }
     if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())
         || TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
-        || TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())) {
+        || TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())
+        || TransaksiInventarisBddReversalKomplemenService.isAmorSource(src.sourceTable())) {
       List<JournalLine> all = new ArrayList<>();
       for (JournalEntry entry : loadJournalsForSource(src)) {
         all.addAll(journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId()));
@@ -1640,6 +1695,30 @@ public class TransaksiReversalService {
           null,
           ep.getLoanContractId(),
           ep.getCreatedAt(),
+          false,
+          null,
+          List.of());
+    }
+
+    static SourceCtx fromAmor(TransaksiInventarisBddReversalKomplemenService.AmorSource src) {
+      return new SourceCtx(
+          src.sourceTable(),
+          src.sourceId(),
+          null,
+          src.identifier(),
+          src.userId(),
+          src.status(),
+          src.tanggal(),
+          src.nominal(),
+          src.keterangan(),
+          src.jenis(),
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          src.createdAt(),
           false,
           null,
           List.of());

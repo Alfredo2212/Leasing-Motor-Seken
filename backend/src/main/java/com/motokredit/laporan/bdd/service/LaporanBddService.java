@@ -119,6 +119,10 @@ public class LaporanBddService {
               linesById.getOrDefault(row.id(), List.of()),
               posisiEfektif,
               tanggalSistem);
+      if (TransaksiAmorStatuses.REVERSED.equals(row.status())
+          || TransaksiAmorStatuses.REVERSED.equals(asOf.statusAsOf())) {
+        continue;
+      }
       if (statusFilter != null && !statusFilter.equals(asOf.statusAsOf())) {
         continue;
       }
@@ -142,6 +146,10 @@ public class LaporanBddService {
             .findById(id)
             .orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, "Dokumen BDD tidak ditemukan."));
+    if (TransaksiAmorStatuses.REVERSED.equals(header.getStatus())) {
+      throw new ApiException(
+          HttpStatus.NOT_FOUND, "Dokumen BDD sudah di-reversal dan tidak ditampilkan di laporan.");
+    }
 
     List<TransaksiBddAmorLine> lines =
         amorLineRepository.findByTransaksiBddIdOrderByNoBulanAsc(id);
@@ -371,6 +379,9 @@ public class LaporanBddService {
       LocalDate tanggalSelesai,
       LocalDate posisi,
       LocalDate maxJtoFallback) {
+    if (TransaksiAmorStatuses.REVERSED.equals(headerStatus)) {
+      return TransaksiAmorStatuses.REVERSED;
+    }
     LocalDate selesaiDate = tanggalSelesai;
     if (selesaiDate == null
         && TransaksiAmorStatuses.SELESAI.equals(headerStatus)
@@ -417,6 +428,11 @@ public class LaporanBddService {
         LocalDate posisi,
         LocalDate tanggalSistem) {
       BigDecimal n = nominal != null ? nominal : BigDecimal.ZERO;
+
+      if (TransaksiAmorStatuses.REVERSED.equals(headerStatus)) {
+        return new AsOfProgress(
+            null, null, 0, BigDecimal.ZERO, BigDecimal.ZERO, null, null, TransaksiAmorStatuses.REVERSED);
+      }
 
       if (lines == null || lines.isEmpty()) {
         String asOfStatus = LaporanBddService.statusAsOf(headerStatus, tanggalSelesai, posisi, null);

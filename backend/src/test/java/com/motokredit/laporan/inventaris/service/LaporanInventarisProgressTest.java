@@ -292,6 +292,25 @@ class LaporanInventarisProgressTest {
         TransaksiAmorStatuses.MENUNGGU_OTOR,
         LaporanInventarisService.statusAsOf(
             TransaksiAmorStatuses.MENUNGGU_OTOR, null, LocalDate.of(2026, 5, 1)));
+    assertEquals(
+        TransaksiAmorStatuses.REVERSED,
+        LaporanInventarisService.statusAsOf(
+            TransaksiAmorStatuses.REVERSED, null, LocalDate.of(2026, 5, 1)));
+  }
+
+  @Test
+  void asOf_reversed_sisaNolDanTidakDianggapAktif() {
+    AsOfProgress p =
+        AsOfProgress.compute(
+            TransaksiAmorStatuses.REVERSED,
+            null,
+            NOMINAL,
+            sampleSchedule(),
+            SISTEM,
+            SISTEM);
+    assertEquals(TransaksiAmorStatuses.REVERSED, p.statusAsOf());
+    assertEquals(0, BigDecimal.ZERO.compareTo(p.sisa()));
+    assertEquals(0, BigDecimal.ZERO.compareTo(p.sudahDiamor()));
   }
 
   @Test

@@ -40,6 +40,12 @@ public class TransaksiReversal {
   public static final String JENIS_PERSEDIAAN_PENGKINIAN = "PERSEDIAAN_PENGKINIAN";
   public static final String JENIS_PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
   public static final String JENIS_PERSEDIAAN_MUTASI = "PERSEDIAAN_MUTASI";
+  public static final String SRC_TRANSAKSI_INVENTARIS = "TRANSAKSI_INVENTARIS";
+  public static final String SRC_INVENTARIS_SETTLE = "INVENTARIS_SETTLE";
+  public static final String SRC_TRANSAKSI_BDD = "TRANSAKSI_BDD";
+  public static final String JENIS_INVENTARIS_PENGADAAN = "INVENTARIS_PENGADAAN";
+  public static final String JENIS_INVENTARIS_PENYELESAIAN = "INVENTARIS_PENYELESAIAN";
+  public static final String JENIS_BDD_PENGADAAN = "BDD_PENGADAAN";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

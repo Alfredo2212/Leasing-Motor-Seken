@@ -40,8 +40,10 @@ import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
 import com.motokredit.pembukuan.amor.service.AmorFlatTransaksiSupport;
 import com.motokredit.pembukuan.amor.web.dto.AmorFlatPreviewResponse;
 import com.motokredit.pembukuan.inventaris.domain.InventarisJenis;
+import com.motokredit.pembukuan.inventaris.domain.InventarisPenyelesaianJejak;
 import com.motokredit.pembukuan.inventaris.domain.TransaksiInventaris;
 import com.motokredit.pembukuan.inventaris.domain.TransaksiInventarisAmorLine;
+import com.motokredit.pembukuan.inventaris.repo.InventarisPenyelesaianJejakRepository;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisAmorLineRepository;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.pembukuan.inventaris.web.dto.CreateInventarisRequest;
@@ -85,6 +87,7 @@ public class TransaksiInventarisService {
   private final AmorFlatTransaksiSupport amorSupport;
   private final TransaksiInventarisRepository inventarisRepository;
   private final TransaksiInventarisAmorLineRepository amorLineRepository;
+  private final InventarisPenyelesaianJejakRepository penyelesaianJejakRepository;
   private final HakLimitService hakLimitService;
   private final OtorisasiKandidatService kandidatService;
   private final OtorisasiRequestRepository requestRepository;
@@ -106,6 +109,7 @@ public class TransaksiInventarisService {
       AmorFlatTransaksiSupport amorSupport,
       TransaksiInventarisRepository inventarisRepository,
       TransaksiInventarisAmorLineRepository amorLineRepository,
+      InventarisPenyelesaianJejakRepository penyelesaianJejakRepository,
       HakLimitService hakLimitService,
       OtorisasiKandidatService kandidatService,
       OtorisasiRequestRepository requestRepository,
@@ -123,6 +127,7 @@ public class TransaksiInventarisService {
     this.amorSupport = amorSupport;
     this.inventarisRepository = inventarisRepository;
     this.amorLineRepository = amorLineRepository;
+    this.penyelesaianJejakRepository = penyelesaianJejakRepository;
     this.hakLimitService = hakLimitService;
     this.kandidatService = kandidatService;
     this.requestRepository = requestRepository;
@@ -503,11 +508,15 @@ public class TransaksiInventarisService {
     }
 
     int cancelled = 0;
+    List<Long> cancelledIds = new ArrayList<>();
     for (TransaksiInventarisAmorLine line : lines) {
       if (AmorLineStatuses.PENDING.equals(line.getStatus())) {
         line.setStatus(AmorLineStatuses.CANCELLED);
         amorLineRepository.save(line);
         cancelled++;
+        if (line.getId() != null) {
+          cancelledIds.add(line.getId());
+        }
       }
     }
 
@@ -516,8 +525,19 @@ public class TransaksiInventarisService {
     header.setTanggalPenyelesaian(businessDate);
     header.setSettlePair2JournalEntryId(settlePair2JournalId);
     header.setSettleSpecialJournalEntryId(specialEntry.getId());
+    header.setUserPenyelesaianId(userId);
     header.touchUpdatedAt();
     TransaksiInventaris saved = inventarisRepository.save(header);
+
+    InventarisPenyelesaianJejak jejak = new InventarisPenyelesaianJejak();
+    jejak.setTransaksiInventarisId(saved.getId());
+    jejak.setUserId(userId);
+    jejak.setTanggal(businessDate);
+    jejak.setCancelledLineIds(joinIds(cancelledIds));
+    jejak.setSettlePair2JournalEntryId(settlePair2JournalId);
+    jejak.setSettleSpecialJournalEntryId(specialEntry.getId());
+    jejak.setReversed(false);
+    penyelesaianJejakRepository.save(jejak);
 
     return InventarisMutationResponse.selesai(
         "Inventaris "
@@ -552,6 +572,23 @@ public class TransaksiInventarisService {
       return catchUp;
     }
     return BigDecimal.ONE;
+  }
+
+  private static String joinIds(List<Long> ids) {
+    if (ids == null || ids.isEmpty()) {
+      return "";
+    }
+    StringBuilder sb = new StringBuilder();
+    for (Long id : ids) {
+      if (id == null) {
+        continue;
+      }
+      if (sb.length() > 0) {
+        sb.append(',');
+      }
+      sb.append(id);
+    }
+    return sb.toString();
   }
 
   private static String normalizeKeteranganPenyelesaian(String raw) {
