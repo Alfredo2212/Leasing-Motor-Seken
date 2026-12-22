@@ -137,6 +137,7 @@ class TransaksiReversalTurunanGateTest {
   @Mock private TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
   @Mock private TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
   @Mock private TransaksiDroppingReversalKomplemenService droppingKomplemenService;
+  @Mock private TransaksiPersediaanReversalKomplemenService persediaanKomplemenService;
   @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private ContractBalanceRepository balanceRepository;
@@ -206,6 +207,7 @@ class TransaksiReversalTurunanGateTest {
             earlyPayoffRepository,
             pelunasanKomplemenService,
             droppingKomplemenService,
+            persediaanKomplemenService,
             reversalRepository,
             loanContractRepository,
             balanceRepository,
@@ -572,7 +574,7 @@ class TransaksiReversalTurunanGateTest {
     assertFalse(lookup.eligible());
     assertTrue(lookup.ineligibleReason().contains("Convert persediaan ke agunan (#" + PERSEDIAAN_ID + ")"));
     assertTrue(
-        lookup.ineligibleReason().endsWith(TransaksiReversalTurunanService.MSG_SUFFIX_TITIPAN_BERLAKU));
+        lookup.ineligibleReason().endsWith(TransaksiReversalTurunanService.MSG_SUFFIX));
   }
 
   @Test

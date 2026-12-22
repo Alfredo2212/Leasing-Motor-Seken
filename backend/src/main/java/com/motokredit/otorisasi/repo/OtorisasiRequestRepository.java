@@ -21,6 +21,8 @@ public interface OtorisasiRequestRepository extends JpaRepository<OtorisasiReque
 
   boolean existsByAgunanIdAndJenisAndStatus(Long agunanId, String jenis, String status);
 
+  boolean existsByAgunanId(Long agunanId);
+
   boolean existsByPersediaanIdAndJenisAndStatus(Long persediaanId, String jenis, String status);
 
   List<OtorisasiRequest> findByJenisAndStatus(String jenis, String status);

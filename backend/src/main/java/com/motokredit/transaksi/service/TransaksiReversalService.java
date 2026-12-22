@@ -99,6 +99,7 @@ public class TransaksiReversalService {
   private final TransaksiEarlyPayoffRepository earlyPayoffRepository;
   private final TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
   private final TransaksiDroppingReversalKomplemenService droppingKomplemenService;
+  private final TransaksiPersediaanReversalKomplemenService persediaanKomplemenService;
   private final TransaksiReversalRepository reversalRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
@@ -132,6 +133,7 @@ public class TransaksiReversalService {
       TransaksiEarlyPayoffRepository earlyPayoffRepository,
       TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService,
       TransaksiDroppingReversalKomplemenService droppingKomplemenService,
+      TransaksiPersediaanReversalKomplemenService persediaanKomplemenService,
       TransaksiReversalRepository reversalRepository,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
@@ -163,6 +165,7 @@ public class TransaksiReversalService {
     this.earlyPayoffRepository = earlyPayoffRepository;
     this.pelunasanKomplemenService = pelunasanKomplemenService;
     this.droppingKomplemenService = droppingKomplemenService;
+    this.persediaanKomplemenService = persediaanKomplemenService;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -378,7 +381,8 @@ public class TransaksiReversalService {
     boolean multiJournal =
         TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable())
             || TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())
-            || TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable());
+            || TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
+            || TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable());
     Long mirrorDebit = multiJournal ? null : src.coaCreditId();
     Long mirrorCredit = multiJournal ? null : src.coaDebitId();
 
@@ -501,6 +505,9 @@ public class TransaksiReversalService {
     }
     if (TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())) {
       return droppingKomplemenService.loadActivationJournals(src.sourceId());
+    }
+    if (TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())) {
+      return persediaanKomplemenService.loadJournals(src.sourceTable(), src.sourceId());
     }
     return loadSourceJournals(src.sourceTable(), src.sourceId());
   }
@@ -646,6 +653,11 @@ public class TransaksiReversalService {
       case TransaksiReversal.SRC_LOAN_ACTIVATION -> {
         droppingKomplemenService.undo(src.sourceId());
       }
+      case TransaksiReversal.SRC_TRANSAKSI_PERSEDIAAN,
+          TransaksiReversal.SRC_PERSEDIAAN_ADJUST,
+          TransaksiReversal.SRC_PERSEDIAAN_CONVERT,
+          TransaksiReversal.SRC_PERSEDIAAN_MUTASI ->
+          persediaanKomplemenService.undo(src.sourceTable(), src.sourceId());
       default ->
           throw new ApiException(
               HttpStatus.CONFLICT, "Jenis sumber reversal tidak dikenali: " + src.sourceTable());
@@ -712,6 +724,16 @@ public class TransaksiReversalService {
           requireEligible,
           pending.getId());
     }
+    if (pending != null
+        && TransaksiPersediaanReversalKomplemenService.isPersediaanSource(pending.getSourceTable())) {
+      return applyGates(
+          SourceCtx.fromPersediaan(
+              persediaanKomplemenService.resolveBySource(
+                  pending.getSourceTable(), pending.getSourceId())),
+          pending.getUserPengajuId(),
+          requireEligible,
+          pending.getId());
+    }
     return resolveSource(
         pending.getSourceKodeTransaksi(), pending.getUserPengajuId(), requireEligible, pending.getId());
   }
@@ -731,6 +753,13 @@ public class TransaksiReversalService {
     }
     if (TransaksiReversal.JENIS_DROPPING.equals(jenis)) {
       return resolveDroppingIdentifier(identifierRaw, loginUserId, requireEligible, ignoreReversalId);
+    }
+    if (TransaksiPersediaanReversalKomplemenService.isPersediaanJenis(jenis)) {
+      return applyGates(
+          SourceCtx.fromPersediaan(persediaanKomplemenService.resolveJenis(jenis, identifierRaw)),
+          loginUserId,
+          requireEligible,
+          ignoreReversalId);
     }
     throw new ApiException(
         HttpStatus.BAD_REQUEST, "Jenis transaksi tidak dapat di-reversal: " + jenisRaw.trim());
@@ -777,6 +806,8 @@ public class TransaksiReversalService {
     String reason = null;
     boolean dropping = TransaksiReversal.SRC_LOAN_ACTIVATION.equals(found.sourceTable());
     boolean pelunasan = TransaksiReversal.SRC_EARLY_PAYOFF.equals(found.sourceTable());
+    boolean persediaan =
+        TransaksiPersediaanReversalKomplemenService.isPersediaanSource(found.sourceTable());
     if (found.userTransaksiId() == null) {
       reason =
           dropping
@@ -792,6 +823,7 @@ public class TransaksiReversalService {
       reason = "Reversal hanya untuk transaksi tanggal sistem hari ini.";
     } else if (!pelunasan
         && !dropping
+        && !persediaan
         && (found.kodeTransaksi() == null || found.kodeTransaksi().isBlank())) {
       reason = "Transaksi tidak punya kode; tidak dapat di-reversal.";
     } else if (hasBlockingReversal(found.sourceTable(), found.sourceId(), ignoreReversalId)) {
@@ -822,6 +854,11 @@ public class TransaksiReversalService {
       }
     } else if (dropping) {
       reason = droppingKomplemenService.alasanTidakDapatDiundo(found.sourceId());
+      if (reason == null && !hasSourceJournal(found)) {
+        reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
+      }
+    } else if (persediaan) {
+      reason = persediaanKomplemenService.alasanTidakDapatDiundo(found.sourceTable(), found.sourceId());
       if (reason == null && !hasSourceJournal(found)) {
         reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
       }
@@ -965,7 +1002,9 @@ public class TransaksiReversalService {
             ? "Pelunasan dipercepat"
             : TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
                 ? "Dropping / aktivasi kredit"
-                : TransaksiTxnCodes.labelOf(src.txnCode());
+                : TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())
+                    ? src.keterangan()
+                    : TransaksiTxnCodes.labelOf(src.txnCode());
     String identifier =
         src.kodeTransaksi() != null && !src.kodeTransaksi().isBlank()
             ? src.kodeTransaksi()
@@ -1088,7 +1127,9 @@ public class TransaksiReversalService {
             ? "Pelunasan dipercepat"
             : TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
                 ? "Dropping / aktivasi kredit"
-                : TransaksiTxnCodes.labelOf(src.txnCode()),
+                : TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())
+                    ? src.keterangan()
+                    : TransaksiTxnCodes.labelOf(src.txnCode()),
         src.sourceTable(),
         src.sourceId(),
         src.status(),
@@ -1119,7 +1160,8 @@ public class TransaksiReversalService {
       return List.of();
     }
     if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())
-        || TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())) {
+        || TransaksiReversal.SRC_LOAN_ACTIVATION.equals(src.sourceTable())
+        || TransaksiPersediaanReversalKomplemenService.isPersediaanSource(src.sourceTable())) {
       List<JournalLine> all = new ArrayList<>();
       for (JournalEntry entry : loadJournalsForSource(src)) {
         all.addAll(journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId()));
@@ -1598,6 +1640,31 @@ public class TransaksiReversalService {
           null,
           ep.getLoanContractId(),
           ep.getCreatedAt(),
+          false,
+          null,
+          List.of());
+    }
+
+    static SourceCtx fromPersediaan(
+        TransaksiPersediaanReversalKomplemenService.PersediaanSource src) {
+      return new SourceCtx(
+          src.sourceTable(),
+          src.sourceId(),
+          null,
+          src.identifier(),
+          src.userId(),
+          src.status(),
+          src.tanggal(),
+          src.nominal(),
+          src.keterangan(),
+          src.jenis(),
+          null,
+          null,
+          null,
+          null,
+          null,
+          src.loanContractId(),
+          src.createdAt(),
           false,
           null,
           List.of());

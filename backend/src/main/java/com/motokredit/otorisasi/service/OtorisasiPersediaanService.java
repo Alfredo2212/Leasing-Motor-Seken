@@ -42,6 +42,7 @@ import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaanFoto;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanFotoRepository;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.pembukuan.persediaan.service.PersediaanFileStorageService;
+import com.motokredit.pembukuan.persediaan.service.PersediaanJejakService;
 import com.motokredit.pembukuan.persediaan.service.PersediaanMutasiPoster;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.UpdatePersediaanRequest;
@@ -100,6 +101,7 @@ public class OtorisasiPersediaanService {
   private final AgunanFileStorageService agunanFileStorage;
   private final PersediaanMutasiPoster persediaanMutasiPoster;
   private final PersediaanJualMenungguQuery persediaanJualMenungguQuery;
+  private final PersediaanJejakService persediaanJejakService;
 
   public OtorisasiPersediaanService(
       OtorisasiRequestRepository requestRepository,
@@ -123,7 +125,8 @@ public class OtorisasiPersediaanService {
       AgunanFotoRepository agunanFotoRepository,
       AgunanFileStorageService agunanFileStorage,
       PersediaanMutasiPoster persediaanMutasiPoster,
-      PersediaanJualMenungguQuery persediaanJualMenungguQuery) {
+      PersediaanJualMenungguQuery persediaanJualMenungguQuery,
+      PersediaanJejakService persediaanJejakService) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.persediaanRepository = persediaanRepository;
@@ -146,6 +149,7 @@ public class OtorisasiPersediaanService {
     this.agunanFileStorage = agunanFileStorage;
     this.persediaanMutasiPoster = persediaanMutasiPoster;
     this.persediaanJualMenungguQuery = persediaanJualMenungguQuery;
+    this.persediaanJejakService = persediaanJejakService;
   }
 
   public record AjukanResult(String message, Long otorisasiRequestId) {}
@@ -639,29 +643,36 @@ public class OtorisasiPersediaanService {
     Long coaKreditPersediaanId = live.getCoaDebetId();
     Long coaTitipanId =
         root.path("coaTitipanId").isNumber() ? root.get("coaTitipanId").longValue() : null;
-    if (coaTitipanId != null) {
-      postConvertTitipan(req, live, loan, coaTitipanId, coaKreditPersediaanId, harga);
+    boolean jalurTitipan = coaTitipanId != null;
+    JournalEntry convertJournal;
+    if (jalurTitipan) {
+      convertJournal =
+          postConvertTitipan(req, live, loan, coaTitipanId, coaKreditPersediaanId, harga);
     } else {
       Long coaDebetKeluarId = root.path("coaDebetKeluarId").asLong();
       masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
           req.getUserPengajuId(), coaDebetKeluarId, harga, BigDecimal.ZERO);
       masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
           req.getUserPengajuId(), coaKreditPersediaanId, BigDecimal.ZERO, harga);
-      jurnalService.postPair(
-          systemDateService.current(),
-          JournalEventTypes.PERSEDIAAN_CONVERT,
-          KET_CONVERT,
-          keteranganConvert(live),
-          coaDebetKeluarId,
-          coaKreditPersediaanId,
-          harga,
-          JournalEventTypes.SRC_PERSEDIAAN_CONVERT,
-          live.getId(),
-          loanId,
-          null,
-          req.getUserPengajuId(),
-          req.getAssigneeUserId(),
-          false);
+      convertJournal =
+          jurnalService.postPair(
+              systemDateService.current(),
+              JournalEventTypes.PERSEDIAAN_CONVERT,
+              KET_CONVERT,
+              keteranganConvert(live),
+              coaDebetKeluarId,
+              coaKreditPersediaanId,
+              harga,
+              JournalEventTypes.SRC_PERSEDIAAN_CONVERT,
+              live.getId(),
+              loanId,
+              null,
+              req.getUserPengajuId(),
+              req.getAssigneeUserId(),
+              false);
+    }
+    if (convertJournal == null || convertJournal.getId() == null) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal posting jurnal Persediaan.");
     }
 
     Agunan a = new Agunan();
@@ -703,13 +714,21 @@ public class OtorisasiPersediaanService {
     live.setStatus(PersediaanStatus.DIPINDAHKAN_AGUNAN);
     live.touchUpdatedAt();
     persediaanRepository.save(live);
+    persediaanJejakService.catatConvert(
+        live,
+        a.getId(),
+        jalurTitipan,
+        loanId,
+        harga,
+        convertJournal.getId(),
+        req.getUserPengajuId());
   }
 
   /**
    * Debet leaf Titipan Nasabah (rekening kontrak) / Kredit leaf persediaan = harga buku.
    * Cabang sama: 2 baris. Lintas: pola penarikan + RAK, sisi kas diganti leaf persediaan.
    */
-  private void postConvertTitipan(
+  private JournalEntry postConvertTitipan(
       OtorisasiRequest req,
       TransaksiPersediaan live,
       LoanContract loan,
@@ -759,6 +778,7 @@ public class OtorisasiPersediaanService {
     balance.setSaldoTitipan(balance.getSaldoTitipan().subtract(harga));
     balance.touchUpdatedAt();
     balanceRepository.save(balance);
+    return entry;
   }
 
   private void requireSaldoTitipanCukup(Long loanContractId, BigDecimal harga) {
@@ -860,9 +880,30 @@ public class OtorisasiPersediaanService {
 
     BigDecimal hargaBaru = live.getHarga();
     BigDecimal delta = hargaBaru.subtract(hargaLama);
+    Long journalEntryId = null;
     if (delta.compareTo(BigDecimal.ZERO) != 0) {
-      postAdjust(live, delta, req.getUserPengajuId(), req.getAssigneeUserId());
+      JournalEntry adjust =
+          postAdjust(live, delta, req.getUserPengajuId(), req.getAssigneeUserId());
+      journalEntryId = adjust == null ? null : adjust.getId();
     }
+    boolean fotoBerubah = fotoBerubah(root);
+    persediaanJejakService.catatPengkinian(
+        live,
+        hargaLama,
+        hargaBaru,
+        perubahan,
+        fotoBerubah,
+        journalEntryId,
+        req.getUserPengajuId());
+  }
+
+  private static boolean fotoBerubah(JsonNode root) {
+    JsonNode hapus = root.get("hapusFotoIds");
+    if (hapus != null && hapus.isArray() && hapus.size() > 0) {
+      return true;
+    }
+    JsonNode staged = root.get("fotoStaged");
+    return staged != null && staged.isArray() && staged.size() > 0;
   }
 
   @Transactional
@@ -887,7 +928,7 @@ public class OtorisasiPersediaanService {
     }
   }
 
-  private void postAdjust(
+  private JournalEntry postAdjust(
       TransaksiPersediaan live, BigDecimal delta, Long createdBy, Long authorizedBy) {
     BigDecimal amount = delta.abs();
     Long debetId;
@@ -903,21 +944,26 @@ public class OtorisasiPersediaanService {
         createdBy, debetId, amount, BigDecimal.ZERO);
     masterTransaksiService.requireSaldoTidakNegatifSetelahJurnal(
         createdBy, kreditId, BigDecimal.ZERO, amount);
-    jurnalService.postPair(
-        systemDateService.current(),
-        JournalEventTypes.PERSEDIAAN_ADJUST,
-        KET_ADJUST,
-        "Δ harga Persediaan #" + live.getId(),
-        debetId,
-        kreditId,
-        amount,
-        JournalEventTypes.SRC_PERSEDIAAN_ADJUST,
-        live.getId(),
-        null,
-        null,
-        createdBy,
-        authorizedBy,
-        false);
+    JournalEntry entry =
+        jurnalService.postPair(
+            systemDateService.current(),
+            JournalEventTypes.PERSEDIAAN_ADJUST,
+            KET_ADJUST,
+            "Δ harga Persediaan #" + live.getId(),
+            debetId,
+            kreditId,
+            amount,
+            JournalEventTypes.SRC_PERSEDIAAN_ADJUST,
+            live.getId(),
+            null,
+            null,
+            createdBy,
+            authorizedBy,
+            false);
+    if (entry == null || entry.getId() == null) {
+      throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Gagal posting jurnal Persediaan.");
+    }
+    return entry;
   }
 
   private void collectPerubahan(

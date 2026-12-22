@@ -141,6 +141,21 @@ public class TransaksiReversalTurunanService {
     this.masterTransaksiGlobalRepository = masterTransaksiGlobalRepository;
   }
 
+  /**
+   * Transaksi titipan hidup pada kontrak yang lebih baru dari {@code waktu}. Dipakai reverse
+   * convert jalur titipan.
+   */
+  @Transactional(readOnly = true)
+  public String alasanTitipanSetelah(Long loanContractId, Instant waktu) {
+    if (loanContractId == null || waktu == null) {
+      return MSG_URUTAN_TIDAK_PASTI;
+    }
+    Map<String, TurunanItem> found = new LinkedHashMap<>();
+    collectTitipanPadaKontrak(
+        found, TransaksiReversal.SRC_PERSEDIAAN_CONVERT, -1L, waktu, loanContractId);
+    return pesanJikaAda(found);
+  }
+
   /** Null jika tidak ada turunan hidup yang memblokir. */
   @Transactional(readOnly = true)
   public String alasanTurunan(String sourceTable, Long sourceId) {
@@ -495,9 +510,10 @@ public class TransaksiReversalTurunanService {
           createdAt)) {
         add(
             found,
-            itemNonReversible(
+            item(
                 journal.getCreatedAt(),
-                "Convert persediaan ke agunan (#" + persediaanId + ")",
+                "Convert persediaan ke agunan",
+                "#" + persediaanId,
                 persediaanId));
       }
     }
@@ -693,9 +709,10 @@ public class TransaksiReversalTurunanService {
           createdAt)) {
         add(
             found,
-            itemNonReversible(
+            item(
                 journal.getCreatedAt(),
-                "Convert persediaan ke agunan (#" + persediaanId + ")",
+                "Convert persediaan ke agunan",
+                "#" + persediaanId,
                 persediaanId));
       }
     }

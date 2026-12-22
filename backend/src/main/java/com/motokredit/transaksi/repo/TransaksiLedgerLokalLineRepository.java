@@ -13,6 +13,8 @@ public interface TransaksiLedgerLokalLineRepository
 
   List<TransaksiLedgerLokalLine> findByLedgerIdOrderByLineNoAsc(Long ledgerId);
 
+  List<TransaksiLedgerLokalLine> findByPersediaanId(Long persediaanId);
+
   List<TransaksiLedgerLokalLine> findByLedgerIdInOrderByLedgerIdAscLineNoAsc(
       Collection<Long> ledgerIds);
 

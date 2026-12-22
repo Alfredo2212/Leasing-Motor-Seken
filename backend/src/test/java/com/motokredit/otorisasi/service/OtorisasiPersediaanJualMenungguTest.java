@@ -34,6 +34,7 @@ import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanFotoRepository;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.pembukuan.persediaan.service.PersediaanFileStorageService;
+import com.motokredit.pembukuan.persediaan.service.PersediaanJejakService;
 import com.motokredit.pembukuan.persediaan.service.PersediaanMutasiPoster;
 import com.motokredit.pembukuan.persediaan.web.dto.ConvertPersediaanRequest;
 import com.motokredit.pembukuan.persediaan.web.dto.UpdatePersediaanRequest;
@@ -74,6 +75,7 @@ class OtorisasiPersediaanJualMenungguTest {
   @Mock private AgunanFileStorageService agunanFileStorage;
   @Mock private PersediaanMutasiPoster persediaanMutasiPoster;
   @Mock private PersediaanJualMenungguQuery jualMenungguQuery;
+  @Mock private PersediaanJejakService persediaanJejakService;
 
   private OtorisasiPersediaanService service;
 
@@ -102,7 +104,8 @@ class OtorisasiPersediaanJualMenungguTest {
             agunanFotoRepository,
             agunanFileStorage,
             persediaanMutasiPoster,
-            jualMenungguQuery);
+            jualMenungguQuery,
+            persediaanJejakService);
   }
 
   @Test

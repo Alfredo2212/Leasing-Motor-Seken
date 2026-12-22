@@ -36,6 +36,7 @@ public class PersediaanMutasiPoster {
   private final JurnalService jurnalService;
   private final SystemDateService systemDateService;
   private final CabangTrxJurnalService cabangTrxJurnalService;
+  private final PersediaanJejakService persediaanJejakService;
 
   public PersediaanMutasiPoster(
       TransaksiPersediaanRepository persediaanRepository,
@@ -43,13 +44,15 @@ public class PersediaanMutasiPoster {
       MasterTransaksiService masterTransaksiService,
       JurnalService jurnalService,
       SystemDateService systemDateService,
-      CabangTrxJurnalService cabangTrxJurnalService) {
+      CabangTrxJurnalService cabangTrxJurnalService,
+      PersediaanJejakService persediaanJejakService) {
     this.persediaanRepository = persediaanRepository;
     this.amorSupport = amorSupport;
     this.masterTransaksiService = masterTransaksiService;
     this.jurnalService = jurnalService;
     this.systemDateService = systemDateService;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
+    this.persediaanJejakService = persediaanJejakService;
   }
 
   @Transactional
@@ -72,9 +75,10 @@ public class PersediaanMutasiPoster {
       throw new ApiException(HttpStatus.CONFLICT, "Hanya Persediaan AKTIF yang dapat diposting.");
     }
     PersediaanLainnyaMutasi.Arah arah = PersediaanLainnyaMutasi.parseArah(arahRaw);
+    Integer qtySebelum = live.getKuantitas();
+    BigDecimal hargaSebelum = live.getHarga();
     PersediaanLainnyaMutasi.Hasil hasil =
-        PersediaanLainnyaMutasi.hitung(
-            live.getKuantitas(), live.getHarga(), arah, kuantitas, hargaTotal);
+        PersediaanLainnyaMutasi.hitung(qtySebelum, hargaSebelum, arah, kuantitas, hargaTotal);
     ChartOfAccount lawan = amorSupport.requireFreeLeaf(coaLawanId, "lawan");
     if (Objects.equals(lawan.getId(), live.getCoaDebetId())) {
       throw new ApiException(
@@ -119,7 +123,19 @@ public class PersediaanMutasiPoster {
     live.setKuantitas(hasil.kuantitas());
     live.setHarga(hasil.harga());
     live.touchUpdatedAt();
-    return persediaanRepository.save(live);
+    TransaksiPersediaan saved = persediaanRepository.save(live);
+    persediaanJejakService.catatMutasi(
+        saved,
+        arah.name(),
+        kuantitas,
+        nominal,
+        qtySebelum,
+        hargaSebelum,
+        hasil.kuantitas(),
+        hasil.harga(),
+        entry.getId(),
+        createdByUserId);
+    return saved;
   }
 
   private static String ketUser(TransaksiPersediaan live) {

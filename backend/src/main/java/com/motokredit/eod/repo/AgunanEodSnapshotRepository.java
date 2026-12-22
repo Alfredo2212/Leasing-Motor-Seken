@@ -9,4 +9,6 @@ public interface AgunanEodSnapshotRepository extends JpaRepository<AgunanEodSnap
 
   List<AgunanEodSnapshot> findByLoanContractIdAndBusinessDateOrderByAgunanIdAsc(
       Long loanContractId, LocalDate businessDate);
+
+  boolean existsByAgunanId(Long agunanId);
 }

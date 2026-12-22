@@ -32,6 +32,14 @@ public class TransaksiReversal {
   /** Jurnal sumber memakai {@code LOAN_ACTIVATION}; {@code source_id} = loan_contracts.id. */
   public static final String SRC_LOAN_ACTIVATION = "LOAN_ACTIVATION";
   public static final String JENIS_DROPPING = "DROPPING";
+  public static final String SRC_TRANSAKSI_PERSEDIAAN = "TRANSAKSI_PERSEDIAAN";
+  public static final String SRC_PERSEDIAAN_ADJUST = "PERSEDIAAN_ADJUST";
+  public static final String SRC_PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
+  public static final String SRC_PERSEDIAAN_MUTASI = "PERSEDIAAN_MUTASI";
+  public static final String JENIS_PERSEDIAAN_PENGADAAN = "PERSEDIAAN_PENGADAAN";
+  public static final String JENIS_PERSEDIAAN_PENGKINIAN = "PERSEDIAAN_PENGKINIAN";
+  public static final String JENIS_PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
+  public static final String JENIS_PERSEDIAAN_MUTASI = "PERSEDIAAN_MUTASI";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
