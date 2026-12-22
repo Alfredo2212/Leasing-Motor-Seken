@@ -28,7 +28,8 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Section 4B.1–4B.5 — Engine EOD: (1) AUTO DEBET + (1b) CLOSEOUT lunas alami + (2) AMORTISASI biaya
  * kredit + Inventaris/BDD +
- * (3)(4) TUNGGAK/DENDA/KOL + (5) PPKA + (6) SNAPSHOT → cek neraca → D+1.
+ * (3)(4) TUNGGAK/DENDA/KOL + (5) PPKA + (6) SNAPSHOT angsuran + (6b) SNAPSHOT denominasi Kas
+ * Kasanah → cek neraca → D+1.
  *
  * <p>Cascade libur: setelah EOD sukses, jika tanggal sistem berikutnya libur → SOD + EOD otomatis
  * sampai hari kerja (CLOSED). Tiap hari di-commit terpisah (tanpa rollback hari sebelumnya).
@@ -54,6 +55,7 @@ public class EodService {
   private final TunggakDendaKolService tunggakDendaKolService;
   private final PpkaEodService ppkaEodService;
   private final SnapshotAngsuranService snapshotAngsuranService;
+  private final KasKasanahDenominasiEodSnapshotService denominasiEodSnapshotService;
   private final EodFailureRecorder failureRecorder;
   private final NeracaService neracaService;
   private final ParameterService parameterService;
@@ -75,6 +77,7 @@ public class EodService {
       TunggakDendaKolService tunggakDendaKolService,
       PpkaEodService ppkaEodService,
       SnapshotAngsuranService snapshotAngsuranService,
+      KasKasanahDenominasiEodSnapshotService denominasiEodSnapshotService,
       EodFailureRecorder failureRecorder,
       NeracaService neracaService,
       ParameterService parameterService,
@@ -93,6 +96,7 @@ public class EodService {
     this.tunggakDendaKolService = tunggakDendaKolService;
     this.ppkaEodService = ppkaEodService;
     this.snapshotAngsuranService = snapshotAngsuranService;
+    this.denominasiEodSnapshotService = denominasiEodSnapshotService;
     this.failureRecorder = failureRecorder;
     this.neracaService = neracaService;
     this.parameterService = parameterService;
@@ -116,6 +120,7 @@ public class EodService {
       TunggakDendaKolService tunggakDendaKolService,
       PpkaEodService ppkaEodService,
       SnapshotAngsuranService snapshotAngsuranService,
+      KasKasanahDenominasiEodSnapshotService denominasiEodSnapshotService,
       EodFailureRecorder failureRecorder,
       NeracaService neracaService,
       ParameterService parameterService,
@@ -133,6 +138,7 @@ public class EodService {
         tunggakDendaKolService,
         ppkaEodService,
         snapshotAngsuranService,
+        denominasiEodSnapshotService,
         failureRecorder,
         neracaService,
         parameterService,
@@ -328,8 +334,11 @@ public class EodService {
               TunggakDendaKolService.Result tunggakResult = tunggakDendaKolService.run(d);
               // (5) PPKA — 4B.5 + jurnal GL
               PpkaEodService.Result ppkaResult = ppkaEodService.run(d);
-              // (6) SNAPSHOT — 4B.5
+              // (6) SNAPSHOT angsuran/kontrak/agunan — 4B.5
               SnapshotAngsuranService.Result snapResult = snapshotAngsuranService.run(d);
+              // (6b) SNAPSHOT denominasi Kas Kasanah — PHASE 5 (beku qty vault per cabang)
+              KasKasanahDenominasiEodSnapshotService.Result denomSnapResult =
+                  denominasiEodSnapshotService.run(d);
 
               // (7) Gate B + Gate C (PHASE 12.3) + neraca GL — gagal → tanggal tidak maju
               if (eodCabangGateService != null) {
@@ -359,6 +368,8 @@ public class EodService {
                       + ppkaResult.stepsToken()
                       + ";"
                       + snapResult.stepsToken()
+                      + ";"
+                      + denomSnapResult.stepsToken()
                       + ";GATE_B=OK;GATE_C=OK;NERACA=OK;ADVANCE=OK;DAY=CLOSED");
               eodRunRepository.save(run);
               autoDebetService.persistAllocations(run.getId(), autoDebetResult);
@@ -366,6 +377,7 @@ public class EodService {
               amortisasiInventarisBddService.persistPosted(run.getId(), amorInvBddResult);
               ppkaEodService.persistJournals(run.getId(), ppkaResult);
               snapshotAngsuranService.persist(run.getId(), snapResult);
+              denominasiEodSnapshotService.persist(denomSnapResult);
               licenseService.recordSuccessfulEod();
 
               DayOutcome ok = DayOutcome.ok(d, next, run.getId(), neraca);

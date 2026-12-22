@@ -53,6 +53,7 @@ class EodServiceAutoBackupHookTest {
   @Mock TunggakDendaKolService tunggakDendaKolService;
   @Mock PpkaEodService ppkaEodService;
   @Mock SnapshotAngsuranService snapshotAngsuranService;
+  @Mock KasKasanahDenominasiEodSnapshotService denominasiEodSnapshotService;
   @Mock EodFailureRecorder failureRecorder;
   @Mock NeracaService neracaService;
   @Mock ParameterService parameterService;
@@ -80,6 +81,7 @@ class EodServiceAutoBackupHookTest {
             tunggakDendaKolService,
             ppkaEodService,
             snapshotAngsuranService,
+            denominasiEodSnapshotService,
             failureRecorder,
             neracaService,
             parameterService,
@@ -146,6 +148,8 @@ class EodServiceAutoBackupHookTest {
     assertTrue(resp.message().contains("auto-backup database gagal"));
     assertTrue(resp.errorMessage().contains("Ruang disk tidak cukup"));
     verify(autoDebetService, never()).run(any());
+    verify(denominasiEodSnapshotService, never()).run(any());
+    verify(denominasiEodSnapshotService, never()).persist(any());
     verify(licenseService, never()).recordSuccessfulEod();
     verify(systemDateService).endEodBusy();
   }
@@ -181,6 +185,8 @@ class EodServiceAutoBackupHookTest {
     verify(autoDatabaseBackupService, times(2)).backupBeforeEndOfDay(any(LocalDateTime.class));
     verify(autoDatabaseBackupService, times(1)).backupBeforeStartOfDay(any(LocalDateTime.class));
     verify(autoDebetService, times(2)).run(any(LocalDate.class));
+    verify(denominasiEodSnapshotService, times(2)).run(any(LocalDate.class));
+    verify(denominasiEodSnapshotService, times(2)).persist(any());
     verify(licenseService, times(2)).recordSuccessfulEod();
     verify(systemDateService).endEodBusy();
     assertEquals(nextWorkday, current.get());
@@ -239,6 +245,8 @@ class EodServiceAutoBackupHookTest {
 
     when(autoDebetService.run(any(LocalDate.class)))
         .thenReturn(new AutoDebetService.Result(0, 0, 0, BigDecimal.ZERO, List.of()));
+    when(eodCloseoutService.run(any(LocalDate.class)))
+        .thenReturn(new EodCloseoutService.Result(0, 0, 0));
     when(amortisasiBiayaService.run(any(LocalDate.class)))
         .thenReturn(new AmortisasiBiayaService.Result(0, 0, 0, BigDecimal.ZERO, List.of()));
     when(amortisasiInventarisBddService.run(any(LocalDate.class)))
@@ -251,6 +259,8 @@ class EodServiceAutoBackupHookTest {
         .thenReturn(new PpkaEodService.Result(0, 0, BigDecimal.ZERO, List.of()));
     when(snapshotAngsuranService.run(any(LocalDate.class)))
         .thenReturn(new SnapshotAngsuranService.Result(0, 0, List.of(), 0, List.of(), List.of()));
+    when(denominasiEodSnapshotService.run(any(LocalDate.class)))
+        .thenReturn(new KasKasanahDenominasiEodSnapshotService.Result(0, 0, 0, List.of()));
     when(neracaService.requireBalanced()).thenReturn(neraca);
     when(neracaService.check()).thenReturn(neraca);
     when(systemDateService.advanceOneDayAndClose())
