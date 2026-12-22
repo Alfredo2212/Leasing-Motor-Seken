@@ -379,6 +379,8 @@ public class TransaksiLedgerLokalService {
     row.setTanggalTransaksi(systemDate());
     row.setStatus(TransaksiLedgerLokal.STATUS_POSTED);
     row.setOtorisasiRequestId(otorisasiRequestId);
+    // Jejak komplemen wajib untuk reverse posting baru; snapshot otor bukan sumber kebenaran.
+    row.setKomplemenJejakTersimpan(true);
     TransaksiLedgerLokal saved = repository.save(row);
 
     saved.setKodeTransaksi(
@@ -396,6 +398,7 @@ public class TransaksiLedgerLokalService {
       line.setCoaId(nl.coaId());
       line.setNominal(nl.nominal());
       line.setKeterangan(nl.keterangan());
+      isiJejakKomplemen(line, nl);
       savedLines.add(lineRepository.save(line));
     }
 
@@ -414,9 +417,25 @@ public class TransaksiLedgerLokalService {
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
     applyPersediaanTerjual(lines);
-    applyRincianAbaDemand(lines, saved.getId(), userTransaksiId);
-    applyRincianAbaDeposito(lines, saved.getId(), userTransaksiId);
+    applyRincianAbaDemand(lines, savedLines, saved.getId(), userTransaksiId);
+    applyRincianAbaDeposito(lines, savedLines, saved.getId(), userTransaksiId);
     return toResponse(saved, savedLines);
+  }
+
+  /** Simpan jejak komplemen di baris ledger saat POSTED. Pola Phase R2: kolom pada baris. */
+  private static void isiJejakKomplemen(TransaksiLedgerLokalLine line, NormalizedLine nl) {
+    line.setPersediaanId(nl.persediaanId());
+    line.setPembukaanRekening(nl.pembukaanRekening());
+    line.setPenutupanRekening(nl.penutupanRekening());
+    line.setPenempatanDeposito(nl.penempatanDeposito());
+    line.setPencairanDeposito(nl.pencairanDeposito());
+    line.setNomorRekening(nl.nomorRekening());
+    line.setRincianAbaId(nl.rincianAbaId());
+    if (nl.penempatanDeposito() || nl.pencairanDeposito()) {
+      line.setAbaJenis(RincianAbaJenis.DEPOSITO);
+    } else {
+      line.setAbaJenis(nl.demandJenis());
+    }
   }
 
   /**
@@ -424,21 +443,38 @@ public class TransaksiLedgerLokalService {
    * Giro.
    */
   private void applyRincianAbaDemand(
-      List<NormalizedLine> lines, Long ledgerId, Long actorUserId) {
+      List<NormalizedLine> lines,
+      List<TransaksiLedgerLokalLine> savedLines,
+      Long ledgerId,
+      Long actorUserId) {
     String sourceType = JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL;
-    for (NormalizedLine nl : lines) {
+    for (int i = 0; i < lines.size(); i++) {
+      NormalizedLine nl = lines.get(i);
+      TransaksiLedgerLokalLine savedLine = savedLines.get(i);
       if (nl.pembukaanRekening()) {
-        rincianAbaService.openFromLedger(
-            nl.coaId(),
-            nl.demandJenis(),
-            nl.nomorRekening(),
-            nl.bungaPa(),
-            nl.keterangan(),
-            sourceType,
-            ledgerId,
-            actorUserId,
-            nl.kodeCabang());
+        RincianAba opened =
+            rincianAbaService.openFromLedger(
+                nl.coaId(),
+                nl.demandJenis(),
+                nl.nomorRekening(),
+                nl.bungaPa(),
+                nl.keterangan(),
+                sourceType,
+                ledgerId,
+                actorUserId,
+                nl.kodeCabang());
+        savedLine.setRincianAbaId(opened.getId());
+        savedLine.setNomorRekening(opened.getNomorRekening());
+        savedLine.setAbaJenis(opened.getJenis());
+        lineRepository.save(savedLine);
       } else if (nl.penutupanRekening()) {
+        RincianAba aktif = rincianAbaService.findAktifDemand(nl.coaId(), nl.demandJenis());
+        if (aktif != null) {
+          savedLine.setRincianAbaId(aktif.getId());
+          savedLine.setNomorRekening(aktif.getNomorRekening());
+          savedLine.setAbaJenis(aktif.getJenis());
+          lineRepository.save(savedLine);
+        }
         rincianAbaService.closeFromLedger(
             nl.coaId(), nl.demandJenis(), sourceType, ledgerId, actorUserId);
       }
@@ -447,23 +483,36 @@ public class TransaksiLedgerLokalService {
 
   /** Penempatan/pencairan Rincian ABA Deposito setelah jurnal FINAL berhasil. */
   private void applyRincianAbaDeposito(
-      List<NormalizedLine> lines, Long ledgerId, Long actorUserId) {
+      List<NormalizedLine> lines,
+      List<TransaksiLedgerLokalLine> savedLines,
+      Long ledgerId,
+      Long actorUserId) {
     String sourceType = JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL;
-    for (NormalizedLine nl : lines) {
+    for (int i = 0; i < lines.size(); i++) {
+      NormalizedLine nl = lines.get(i);
+      TransaksiLedgerLokalLine savedLine = savedLines.get(i);
       if (nl.penempatanDeposito()) {
-        rincianAbaService.openDepositoFromLedger(
-            nl.coaId(),
-            nl.nomorRekening(),
-            nl.bungaPa(),
-            nl.jangkaWaktuBulan(),
-            nl.tanggalBuka(),
-            nl.nominal(),
-            nl.keterangan(),
-            sourceType,
-            ledgerId,
-            actorUserId,
-            nl.kodeCabang());
+        RincianAba opened =
+            rincianAbaService.openDepositoFromLedger(
+                nl.coaId(),
+                nl.nomorRekening(),
+                nl.bungaPa(),
+                nl.jangkaWaktuBulan(),
+                nl.tanggalBuka(),
+                nl.nominal(),
+                nl.keterangan(),
+                sourceType,
+                ledgerId,
+                actorUserId,
+                nl.kodeCabang());
+        savedLine.setRincianAbaId(opened.getId());
+        savedLine.setNomorRekening(opened.getNomorRekening());
+        savedLine.setAbaJenis(RincianAbaJenis.DEPOSITO);
+        lineRepository.save(savedLine);
       } else if (nl.pencairanDeposito()) {
+        savedLine.setRincianAbaId(nl.rincianAbaId());
+        savedLine.setAbaJenis(RincianAbaJenis.DEPOSITO);
+        lineRepository.save(savedLine);
         rincianAbaService.closeDepositoFromLedger(
             nl.rincianAbaId(), nl.coaId(), sourceType, ledgerId, actorUserId);
       }

@@ -41,6 +41,32 @@ public class TransaksiLedgerLokalLine {
   @Column(nullable = false, length = 1000)
   private String keterangan;
 
+  /** Jejak jual kendaraan — wajib untuk reverse posting baru. */
+  @Column(name = "persediaan_id")
+  private Long persediaanId;
+
+  @Column(name = "pembukaan_rekening", nullable = false)
+  private boolean pembukaanRekening = false;
+
+  @Column(name = "penutupan_rekening", nullable = false)
+  private boolean penutupanRekening = false;
+
+  @Column(name = "penempatan_deposito", nullable = false)
+  private boolean penempatanDeposito = false;
+
+  @Column(name = "pencairan_deposito", nullable = false)
+  private boolean pencairanDeposito = false;
+
+  @Column(name = "nomor_rekening", length = 64)
+  private String nomorRekening;
+
+  @Column(name = "rincian_aba_id")
+  private Long rincianAbaId;
+
+  /** TABUNGAN / GIRO / DEPOSITO jika baris menyentuh Rincian ABA. */
+  @Column(name = "aba_jenis", length = 16)
+  private String abaJenis;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -98,5 +124,69 @@ public class TransaksiLedgerLokalLine {
 
   public Instant getCreatedAt() {
     return createdAt;
+  }
+
+  public Long getPersediaanId() {
+    return persediaanId;
+  }
+
+  public void setPersediaanId(Long persediaanId) {
+    this.persediaanId = persediaanId;
+  }
+
+  public boolean isPembukaanRekening() {
+    return pembukaanRekening;
+  }
+
+  public void setPembukaanRekening(boolean pembukaanRekening) {
+    this.pembukaanRekening = pembukaanRekening;
+  }
+
+  public boolean isPenutupanRekening() {
+    return penutupanRekening;
+  }
+
+  public void setPenutupanRekening(boolean penutupanRekening) {
+    this.penutupanRekening = penutupanRekening;
+  }
+
+  public boolean isPenempatanDeposito() {
+    return penempatanDeposito;
+  }
+
+  public void setPenempatanDeposito(boolean penempatanDeposito) {
+    this.penempatanDeposito = penempatanDeposito;
+  }
+
+  public boolean isPencairanDeposito() {
+    return pencairanDeposito;
+  }
+
+  public void setPencairanDeposito(boolean pencairanDeposito) {
+    this.pencairanDeposito = pencairanDeposito;
+  }
+
+  public String getNomorRekening() {
+    return nomorRekening;
+  }
+
+  public void setNomorRekening(String nomorRekening) {
+    this.nomorRekening = nomorRekening;
+  }
+
+  public Long getRincianAbaId() {
+    return rincianAbaId;
+  }
+
+  public void setRincianAbaId(Long rincianAbaId) {
+    this.rincianAbaId = rincianAbaId;
+  }
+
+  public String getAbaJenis() {
+    return abaJenis;
+  }
+
+  public void setAbaJenis(String abaJenis) {
+    this.abaJenis = abaJenis;
   }
 }

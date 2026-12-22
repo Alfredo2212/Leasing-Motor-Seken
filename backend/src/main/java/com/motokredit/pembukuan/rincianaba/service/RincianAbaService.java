@@ -512,6 +512,128 @@ public class RincianAbaService {
   }
 
   /**
+   * Reverse pembukaan Tabungan/Giro: rekening jadi NONAKTIF, nominal 0. Bukan hapus baris —
+   * norek tetap unik lintas status. Keputusan Phase R2.
+   */
+  @Transactional
+  public RincianAba nonaktifkanPembukaanDariReversal(RincianAba row, Long actorUserId) {
+    if (row == null || row.getId() == null) {
+      throw new ApiException(HttpStatus.CONFLICT, "Rekening ABA pembukaan tidak ditemukan.");
+    }
+    if (!isDemandJenis(row.getJenis())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Reverse pembukaan hanya untuk rekening Tabungan atau Giro.");
+    }
+    if (!row.isAktif()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Rekening yang dibuka transaksi ini sudah tidak aktif; reverse ditolak.");
+    }
+    row.setStatus(RincianAbaStatus.NONAKTIF);
+    row.setNominal(BigDecimal.ZERO);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    return repository.save(row);
+  }
+
+  /**
+   * Reverse penutupan Tabungan/Giro: kembali AKTIF. Nominal di-sync setelah jurnal lawan.
+   * Ditolak jika leaf sudah punya rekening AKTIF baru.
+   */
+  @Transactional
+  public RincianAba aktifkanKembaliDariReversalPenutupan(RincianAba row, Long actorUserId) {
+    if (row == null || row.getId() == null) {
+      throw new ApiException(HttpStatus.CONFLICT, "Rekening ABA penutupan tidak ditemukan.");
+    }
+    if (!isDemandJenis(row.getJenis())) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Reverse penutupan hanya untuk rekening Tabungan atau Giro.");
+    }
+    if (row.isAktif()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Rekening yang ditutup transaksi ini sudah aktif kembali.");
+    }
+    if (repository.existsByJenisAndCoaIdAndStatus(
+        row.getJenis(), row.getCoaId(), RincianAbaStatus.AKTIF)) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Tidak dapat di-reversal: sudah ada rekening aktif baru pada COA yang sama.");
+    }
+    row.setStatus(RincianAbaStatus.AKTIF);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    return repository.save(row);
+  }
+
+  /** Reverse penempatan Deposito: deposito jadi NONAKTIF; nominal historis tetap. */
+  @Transactional
+  public RincianAba nonaktifkanDepositoDariReversal(RincianAba row, Long actorUserId) {
+    if (row == null || !RincianAbaJenis.DEPOSITO.equals(row.getJenis())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Deposito penempatan tidak ditemukan.");
+    }
+    if (!row.isAktif()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Deposito yang ditempatkan transaksi ini sudah tidak aktif. Reverse pencairan terlebih dahulu.");
+    }
+    row.setStatus(RincianAbaStatus.NONAKTIF);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    return repository.save(row);
+  }
+
+  /** Reverse pencairan Deposito: kembali AKTIF dengan nominal penempatan yang tersimpan. */
+  @Transactional
+  public RincianAba aktifkanDepositoDariReversal(RincianAba row, Long actorUserId) {
+    if (row == null || !RincianAbaJenis.DEPOSITO.equals(row.getJenis())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Deposito pencairan tidak ditemukan.");
+    }
+    if (row.isAktif()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Deposito yang dicairkan transaksi ini sudah aktif kembali.");
+    }
+    if (row.getNominal() == null || row.getNominal().compareTo(BigDecimal.ZERO) <= 0) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Nominal Deposito tidak tersimpan; reverse pencairan ditolak.");
+    }
+    row.setStatus(RincianAbaStatus.AKTIF);
+    row.setKeteranganSistem(KET_SISTEM_PENEMPATAN_DEPOSITO);
+    row.setUpdatedBy(actorUserId);
+    row.touchUpdatedAt();
+    return repository.save(row);
+  }
+
+  @Transactional(readOnly = true)
+  public RincianAba requireById(Long id) {
+    if (id == null) {
+      throw new ApiException(HttpStatus.CONFLICT, "Rincian ABA tidak ditemukan.");
+    }
+    return repository
+        .findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "Rincian ABA tidak ditemukan."));
+  }
+
+  @Transactional(readOnly = true)
+  public List<RincianAba> findByLedgerSource(Long ledgerId) {
+    if (ledgerId == null) {
+      return List.of();
+    }
+    return repository.findBySourceTxnTypeAndSourceTxnId(
+        com.motokredit.accounting.domain.JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL, ledgerId);
+  }
+
+  @Transactional(readOnly = true)
+  public RincianAba findAktifDemand(Long coaId, String jenis) {
+    if (coaId == null || jenis == null) {
+      return null;
+    }
+    return repository
+        .findByJenisAndCoaIdAndStatus(jenis, coaId, RincianAbaStatus.AKTIF)
+        .orElse(null);
+  }
+
+  /**
    * Internal — sinkron nominal baris AKTIF Tabungan atau Giro ke saldo COA berjalan. No-op jika
    * tidak ada AKTIF demand-deposit. Tidak menyentuh baris DEPOSITO (nominal penempatan bersifat
    * tetap). shared by Tabungan & Giro.

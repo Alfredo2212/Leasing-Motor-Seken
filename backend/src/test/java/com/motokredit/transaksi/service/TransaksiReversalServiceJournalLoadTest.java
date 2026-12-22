@@ -88,6 +88,7 @@ class TransaksiReversalServiceJournalLoadTest {
   @Mock private TransaksiKasKasanahService kasKasanahService;
   @Mock private TransaksiLedgerLokalRepository ledgerLokalRepository;
   @Mock private TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
+  @Mock private TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
   @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private ContractBalanceRepository balanceRepository;
@@ -123,6 +124,7 @@ class TransaksiReversalServiceJournalLoadTest {
             kasKasanahService,
             ledgerLokalRepository,
             ledgerLokalLineRepository,
+            ledgerKomplemenService,
             reversalRepository,
             loanContractRepository,
             balanceRepository,

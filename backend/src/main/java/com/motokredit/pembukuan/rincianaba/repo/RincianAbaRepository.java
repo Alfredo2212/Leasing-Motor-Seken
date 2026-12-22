@@ -35,6 +35,10 @@ public interface RincianAbaRepository extends JpaRepository<RincianAba, Long> {
 
   List<RincianAba> findByJenisAndCoaIdOrderByTanggalBukaDescIdDesc(String jenis, Long coaId);
 
+  List<RincianAba> findBySourceTxnTypeAndSourceTxnId(String sourceTxnType, Long sourceTxnId);
+
+  List<RincianAba> findByCoaIdAndJenisOrderByIdAsc(Long coaId, String jenis);
+
   /**
    * Deposito aktif yang sudah jatuh tempo dan memenuhi syarat perpanjangan
    * (sama logika {@code canPerpanjang} di {@link com.motokredit.pembukuan.rincianaba.service.RincianAbaService}).

@@ -94,6 +94,7 @@ public class TransaksiReversalService {
   private final TransaksiKasKasanahService kasKasanahService;
   private final TransaksiLedgerLokalRepository ledgerLokalRepository;
   private final TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
+  private final TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
   private final TransaksiReversalRepository reversalRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
@@ -122,6 +123,7 @@ public class TransaksiReversalService {
       TransaksiKasKasanahService kasKasanahService,
       TransaksiLedgerLokalRepository ledgerLokalRepository,
       TransaksiLedgerLokalLineRepository ledgerLokalLineRepository,
+      TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService,
       TransaksiReversalRepository reversalRepository,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
@@ -148,6 +150,7 @@ public class TransaksiReversalService {
     this.kasKasanahService = kasKasanahService;
     this.ledgerLokalRepository = ledgerLokalRepository;
     this.ledgerLokalLineRepository = ledgerLokalLineRepository;
+    this.ledgerKomplemenService = ledgerKomplemenService;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -361,7 +364,7 @@ public class TransaksiReversalService {
       String alasan,
       Long otorisasiRequestId,
       TransaksiReversal existingPending) {
-    applySourceEffects(src);
+    List<Long> coaTutupDemand = applySourceEffects(src, pengajuId);
 
     boolean ledgerMulti = TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable());
     Long mirrorDebit = ledgerMulti ? null : src.coaCreditId();
@@ -429,6 +432,10 @@ public class TransaksiReversalService {
         pengajuId,
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
+    if (ledgerMulti) {
+      ledgerKomplemenService.syncNominalSetelahJurnal(coaTutupDemand);
+    }
+
     return toResponse(saved);
   }
 
@@ -486,7 +493,8 @@ public class TransaksiReversalService {
     throw new ApiException(HttpStatus.CONFLICT, "Sisi baris sumber tidak valid: " + side);
   }
 
-  private void applySourceEffects(SourceCtx src) {
+  private List<Long> applySourceEffects(SourceCtx src, Long actorUserId) {
+    List<Long> coaTutupDemand = List.of();
     switch (src.sourceTable()) {
       case TransaksiReversal.SRC_DEPOSIT -> {
         TransaksiDeposit d =
@@ -594,6 +602,8 @@ public class TransaksiReversalService {
                     () ->
                         new ApiException(
                             HttpStatus.CONFLICT, "Ledger Lokal sumber tidak ditemukan."));
+        // Undo komplemen dulu; gagal → reverse utuh rollback, jurnal lawan belum ditulis.
+        coaTutupDemand = ledgerKomplemenService.undo(row, actorUserId);
         row.setStatus(TransaksiLedgerLokal.STATUS_REVERSED);
         row.touchUpdatedAt();
         ledgerLokalRepository.save(row);
@@ -602,6 +612,7 @@ public class TransaksiReversalService {
           throw new ApiException(
               HttpStatus.CONFLICT, "Jenis sumber reversal tidak dikenali: " + src.sourceTable());
     }
+    return coaTutupDemand;
   }
 
   private TransaksiReversal newPending(SourceCtx src, Long pengajuId, String alasan) {
@@ -689,6 +700,12 @@ public class TransaksiReversalService {
             "Baris Ledger Lokal sumber tidak seimbang (Σ Debet ≠ Σ Kredit); tidak bisa mirror jurnal.";
       } else if (!hasSourceJournal(found)) {
         reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
+      } else {
+        TransaksiLedgerLokal ledger =
+            ledgerLokalRepository.findById(found.sourceId()).orElse(null);
+        if (ledger != null) {
+          reason = ledgerKomplemenService.alasanTidakDapatDiundo(ledger);
+        }
       }
     } else if (found.coaDebitId() == null || found.coaCreditId() == null) {
       reason = "Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.";

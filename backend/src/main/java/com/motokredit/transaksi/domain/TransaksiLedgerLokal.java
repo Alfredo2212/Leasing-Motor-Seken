@@ -43,6 +43,13 @@ public class TransaksiLedgerLokal {
   @Column(name = "otorisasi_request_id")
   private Long otorisasiRequestId;
 
+  /**
+   * TRUE jika posting ini menulis jejak komplemen di baris (Phase R2). FALSE = data lama; reverse
+   * hanya jika state sebelum dapat dipastikan unik.
+   */
+  @Column(name = "komplemen_jejak_tersimpan", nullable = false)
+  private boolean komplemenJejakTersimpan = false;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -119,5 +126,13 @@ public class TransaksiLedgerLokal {
 
   public void touchUpdatedAt() {
     this.updatedAt = Instant.now();
+  }
+
+  public boolean isKomplemenJejakTersimpan() {
+    return komplemenJejakTersimpan;
+  }
+
+  public void setKomplemenJejakTersimpan(boolean komplemenJejakTersimpan) {
+    this.komplemenJejakTersimpan = komplemenJejakTersimpan;
   }
 }

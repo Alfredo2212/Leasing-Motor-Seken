@@ -211,6 +211,12 @@ class TransaksiLedgerLokalPersediaanJualTest {
     assertEquals("POSTED", res.status());
     assertEquals(PersediaanStatus.TERJUAL, unit.getStatus());
     assertEquals(COA_STOK, unit.getCoaDebetId());
+    ArgumentCaptor<com.motokredit.transaksi.domain.TransaksiLedgerLokalLine> lineCaptor =
+        ArgumentCaptor.forClass(com.motokredit.transaksi.domain.TransaksiLedgerLokalLine.class);
+    verify(lineRepository, org.mockito.Mockito.atLeastOnce()).save(lineCaptor.capture());
+    assertTrue(
+        lineCaptor.getAllValues().stream()
+            .anyMatch(l -> l.getPersediaanId() != null && l.getPersediaanId() == UNIT_ID));
     List<JurnalService.MultiLineSpec> posted = postedLines();
     assertEquals(2, posted.size());
     assertEquals("001", posted.get(0).kodeCabang());
