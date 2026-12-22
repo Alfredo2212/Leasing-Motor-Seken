@@ -89,6 +89,7 @@ class TransaksiReversalServiceJournalLoadTest {
   @Mock private TransaksiLedgerLokalRepository ledgerLokalRepository;
   @Mock private TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   @Mock private TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
+  @Mock private TransaksiReversalTurunanService turunanService;
   @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private ContractBalanceRepository balanceRepository;
@@ -125,6 +126,7 @@ class TransaksiReversalServiceJournalLoadTest {
             ledgerLokalRepository,
             ledgerLokalLineRepository,
             ledgerKomplemenService,
+            turunanService,
             reversalRepository,
             loanContractRepository,
             balanceRepository,
@@ -174,6 +176,7 @@ class TransaksiReversalServiceJournalLoadTest {
             any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(new JournalEntry());
     lenient().when(authorizedByResolver.resolveAuthorizedByUserId(nullable(Long.class))).thenReturn(null);
+    lenient().when(turunanService.alasanTurunan(anyString(), anyLong())).thenReturn(null);
   }
 
   @Test

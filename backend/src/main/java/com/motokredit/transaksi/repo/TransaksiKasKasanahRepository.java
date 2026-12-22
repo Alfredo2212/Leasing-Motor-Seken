@@ -20,6 +20,8 @@ public interface TransaksiKasKasanahRepository extends JpaRepository<TransaksiKa
   List<TransaksiKasKasanah> findByUserTransaksiIdAndTanggalTransaksiOrderByCreatedAtDesc(
       Long userTransaksiId, LocalDate tanggalTransaksi);
 
+  List<TransaksiKasKasanah> findByStatusOrderByCreatedAtAsc(String status);
+
   @Query(
       """
       SELECT k.status, COUNT(k)

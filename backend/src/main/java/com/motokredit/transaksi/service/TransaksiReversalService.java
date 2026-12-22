@@ -95,6 +95,7 @@ public class TransaksiReversalService {
   private final TransaksiLedgerLokalRepository ledgerLokalRepository;
   private final TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   private final TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
+  private final TransaksiReversalTurunanService turunanService;
   private final TransaksiReversalRepository reversalRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
@@ -124,6 +125,7 @@ public class TransaksiReversalService {
       TransaksiLedgerLokalRepository ledgerLokalRepository,
       TransaksiLedgerLokalLineRepository ledgerLokalLineRepository,
       TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService,
+      TransaksiReversalTurunanService turunanService,
       TransaksiReversalRepository reversalRepository,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
@@ -151,6 +153,7 @@ public class TransaksiReversalService {
     this.ledgerLokalRepository = ledgerLokalRepository;
     this.ledgerLokalLineRepository = ledgerLokalLineRepository;
     this.ledgerKomplemenService = ledgerKomplemenService;
+    this.turunanService = turunanService;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -711,6 +714,10 @@ public class TransaksiReversalService {
       reason = "Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.";
     } else if (!hasSourceJournal(found)) {
       reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
+    }
+
+    if (reason == null) {
+      reason = turunanService.alasanTurunan(found.sourceTable(), found.sourceId());
     }
 
     if (reason != null) {

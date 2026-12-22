@@ -477,6 +477,39 @@ public class TransaksiKasKasanahService {
    */
   @Transactional
   public void applyReversalDenominasi(TransaksiKasKasanah row) {
+    DenominasiReversalPlan plan = rencanaReversalDenominasi(row);
+    for (DenominasiReversalStep step : plan.steps()) {
+      if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(plan.jenis())) {
+        stokService.tambahQty(plan.homeCabang(), step.denominasiId(), step.qty());
+      } else {
+        stokService.kurangiQty(plan.homeCabang(), step.denominasiId(), step.qty());
+      }
+    }
+  }
+
+  /**
+   * Dry-run pecahan reverse. Null jika mirror aman. Dipakai lookup/create sebelum apply; apply tetap
+   * memanggil {@link #applyReversalDenominasi} agar gagal utuh.
+   */
+  @Transactional(readOnly = true)
+  public String alasanReversalDenominasiTidakAman(TransaksiKasKasanah row) {
+    try {
+      DenominasiReversalPlan plan = rencanaReversalDenominasi(row);
+      if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(plan.jenis())) {
+        for (DenominasiReversalStep step : plan.steps()) {
+          int punya = stokService.bacaQtyCabang(plan.homeCabang(), step.denominasiId());
+          if (punya < step.qty()) {
+            return KasKasanahDenominasiStokService.MSG_DENOMINASI_TIDAK_VALID;
+          }
+        }
+      }
+      return null;
+    } catch (ApiException ex) {
+      return ex.getMessage();
+    }
+  }
+
+  private DenominasiReversalPlan rencanaReversalDenominasi(TransaksiKasKasanah row) {
     if (row == null || row.getId() == null) {
       throw new ApiException(HttpStatus.CONFLICT, "Kas Kasanah sumber tidak ditemukan.");
     }
@@ -495,31 +528,34 @@ public class TransaksiKasKasanahService {
                         HttpStatus.CONFLICT, "User transaksi Kas Kasanah tidak ditemukan."));
     String homeCabang = cabangTrxJurnalService.resolveHomePoster(teller);
     String jenis = row.getJenis();
+    if (!TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)
+        && !TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
+      throw new ApiException(
+          HttpStatus.CONFLICT, "Jenis Kas Kasanah sumber tidak dikenali: " + jenis);
+    }
 
-    boolean adaQty = false;
+    List<DenominasiReversalStep> steps = new ArrayList<>();
     for (TransaksiKasKasanahDenominasi line : lines) {
       if (line == null || line.getQty() <= 0) {
         continue;
       }
-      adaQty = true;
       KasKasanahDenominasi pecahan =
           denominasiRepository
               .findByNilai(line.getPecahan())
               .orElseThrow(
                   () -> new ApiException(HttpStatus.CONFLICT, MSG_REVERSAL_PECAHAN_HILANG));
-      if (TransaksiKasKasanah.JENIS_PENERIMAAN.equals(jenis)) {
-        stokService.tambahQty(homeCabang, pecahan.getId(), line.getQty());
-      } else if (TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(jenis)) {
-        stokService.kurangiQty(homeCabang, pecahan.getId(), line.getQty());
-      } else {
-        throw new ApiException(
-            HttpStatus.CONFLICT, "Jenis Kas Kasanah sumber tidak dikenali: " + jenis);
-      }
+      steps.add(new DenominasiReversalStep(pecahan.getId(), line.getQty()));
     }
-    if (!adaQty) {
+    if (steps.isEmpty()) {
       throw new ApiException(HttpStatus.CONFLICT, MSG_REVERSAL_TANPA_DENOMINASI);
     }
+    return new DenominasiReversalPlan(homeCabang, jenis, steps);
   }
+
+  private record DenominasiReversalStep(long denominasiId, int qty) {}
+
+  private record DenominasiReversalPlan(
+      String homeCabang, String jenis, List<DenominasiReversalStep> steps) {}
 
   private List<DenomLine> resolveLines(List<CreateTransaksiKasKasanahDenominasiItemRequest> items) {
     if (items == null || items.isEmpty()) {

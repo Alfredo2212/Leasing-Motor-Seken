@@ -137,6 +137,22 @@ class TransaksiKasKasanahReversalDenominasiTest {
   }
 
   @Test
+  void dryRunPengembalian_stokKurang_mengembalikanAlasan() {
+    TransaksiKasKasanah trx = posted(14L, 7L, TransaksiKasKasanah.JENIS_PENGEMBALIAN);
+    stubTellerHome(7L, "001");
+    when(transaksiDenominasiRepository.findByTransaksiIdOrderByPecahanDesc(14L))
+        .thenReturn(List.of(line(14L, 50_000, 2)));
+    when(denominasiRepository.findByNilai(50_000)).thenReturn(Optional.of(pecahan(6L, 50_000)));
+    when(stokService.bacaQtyCabang("001", 6L)).thenReturn(1);
+
+    String alasan = service.alasanReversalDenominasiTidakAman(trx);
+
+    assertEquals(KasKasanahDenominasiStokService.MSG_DENOMINASI_TIDAK_VALID, alasan);
+    verify(stokService, never()).kurangiQty(eq("001"), anyLong(), org.mockito.ArgumentMatchers.anyInt());
+    verify(stokService, never()).tambahQty(eq("001"), anyLong(), org.mockito.ArgumentMatchers.anyInt());
+  }
+
+  @Test
   void reversePecahanMasterHilang_ditolak() {
     TransaksiKasKasanah trx = posted(13L, 7L, TransaksiKasKasanah.JENIS_PENERIMAAN);
     stubTellerHome(7L, "001");
