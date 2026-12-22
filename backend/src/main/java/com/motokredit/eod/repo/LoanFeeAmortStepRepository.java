@@ -11,4 +11,6 @@ public interface LoanFeeAmortStepRepository extends JpaRepository<LoanFeeAmortSt
       Long loanContractId, LocalDate businessDate, String jenis);
 
   List<LoanFeeAmortStep> findByEarlyPayoffIdOrderByIdAsc(Long earlyPayoffId);
+
+  boolean existsByLoanContractId(Long loanContractId);
 }

@@ -49,6 +49,9 @@ public class ActivationStubJournal {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
+  @Column(nullable = false)
+  private boolean reversed = false;
+
   public Long getId() {
     return id;
   }
@@ -119,5 +122,13 @@ public class ActivationStubJournal {
 
   public Instant getCreatedAt() {
     return createdAt;
+  }
+
+  public boolean isReversed() {
+    return reversed;
+  }
+
+  public void setReversed(boolean reversed) {
+    this.reversed = reversed;
   }
 }

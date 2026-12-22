@@ -29,6 +29,9 @@ public class TransaksiReversal {
   /** Jurnal sumber memakai {@code EARLY_PAYOFF}; samakan agar mirror memuat semua jurnal payoff. */
   public static final String SRC_EARLY_PAYOFF = "EARLY_PAYOFF";
   public static final String JENIS_PELUNASAN_DIPERCEPAT = "PELUNASAN_DIPERCEPAT";
+  /** Jurnal sumber memakai {@code LOAN_ACTIVATION}; {@code source_id} = loan_contracts.id. */
+  public static final String SRC_LOAN_ACTIVATION = "LOAN_ACTIVATION";
+  public static final String JENIS_DROPPING = "DROPPING";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

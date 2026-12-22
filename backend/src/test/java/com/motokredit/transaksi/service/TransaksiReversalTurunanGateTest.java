@@ -136,6 +136,7 @@ class TransaksiReversalTurunanGateTest {
   @Mock private TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   @Mock private TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
   @Mock private TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
+  @Mock private TransaksiDroppingReversalKomplemenService droppingKomplemenService;
   @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private ContractBalanceRepository balanceRepository;
@@ -204,6 +205,7 @@ class TransaksiReversalTurunanGateTest {
             turunanService,
             earlyPayoffRepository,
             pelunasanKomplemenService,
+            droppingKomplemenService,
             reversalRepository,
             loanContractRepository,
             balanceRepository,
@@ -293,6 +295,49 @@ class TransaksiReversalTurunanGateTest {
 
     TransaksiReversalLookupResponse lookup =
         service.lookupJenis(teller, TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT, "123");
+
+    assertFalse(lookup.eligible());
+    assertTrue(lookup.ineligibleReason().startsWith(TransaksiReversalTurunanService.MSG_PREFIX));
+    assertTrue(lookup.ineligibleReason().contains(SETORAN_KODE));
+  }
+
+  @Test
+  void lookupDroppingSetelahSetoran_tidakEligibleKarenaTitipanLebihBaru() {
+    TransaksiDroppingReversalKomplemenService.DroppingSource dropping =
+        new TransaksiDroppingReversalKomplemenService.DroppingSource(
+            CONTRACT_SUMBER,
+            "123",
+            USER_ID,
+            com.motokredit.loan.domain.LoanContractStatus.ACTIVE,
+            SYSTEM_DATE,
+            new BigDecimal("10000000.00"),
+            "123",
+            T0);
+    when(loanContractRepository.findByNomorRekeningKredit("123"))
+        .thenReturn(Optional.of(new com.motokredit.loan.domain.LoanContract()));
+    when(droppingKomplemenService.resolve(any(), eq("123"))).thenReturn(dropping);
+    when(droppingKomplemenService.alasanTidakDapatDiundo(CONTRACT_SUMBER)).thenReturn(null);
+    JournalEntry aktivasi = new JournalEntry();
+    setField(aktivasi, "id", 301L);
+    setField(aktivasi, "createdAt", T0);
+    aktivasi.setSourceType(JournalEventTypes.SRC_LOAN_ACTIVATION);
+    when(droppingKomplemenService.loadActivationJournals(CONTRACT_SUMBER)).thenReturn(List.of(aktivasi));
+    when(journalEntryRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_SUMBER))
+        .thenReturn(List.of(aktivasi));
+    when(journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(301L))
+        .thenReturn(
+            List.of(
+                journalLine(1, 10L, JournalLine.SIDE_DEBET),
+                journalLine(2, 11L, JournalLine.SIDE_KREDIT)));
+
+    TransaksiDeposit later = postedSetoran();
+    setField(later, "createdAt", T2);
+    later.setKodeTransaksi(SETORAN_KODE);
+    when(depositRepository.findByLoanContractIdOrderByCreatedAtDesc(CONTRACT_SUMBER))
+        .thenReturn(List.of(later));
+
+    TransaksiReversalLookupResponse lookup =
+        service.lookupJenis(teller, TransaksiReversal.JENIS_DROPPING, "123");
 
     assertFalse(lookup.eligible());
     assertTrue(lookup.ineligibleReason().startsWith(TransaksiReversalTurunanService.MSG_PREFIX));

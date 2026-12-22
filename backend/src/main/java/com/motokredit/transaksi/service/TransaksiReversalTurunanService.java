@@ -156,6 +156,7 @@ public class TransaksiReversalTurunanService {
       case TransaksiReversal.SRC_KAS_KASANAH -> alasanTurunanKasKasanah(sourceId);
       case TransaksiReversal.SRC_LEDGER_LOKAL -> alasanTurunanLedger(sourceId);
       case TransaksiReversal.SRC_EARLY_PAYOFF -> alasanTurunanPelunasan(sourceId);
+      case TransaksiReversal.SRC_LOAN_ACTIVATION -> alasanTurunanDropping(sourceId);
       default -> null;
     };
   }
@@ -617,6 +618,87 @@ public class TransaksiReversalTurunanService {
         .findById(MasterTransaksiGlobal.SINGLETON_ID)
         .map(MasterTransaksiGlobal::getTitipanNasabahCoaId)
         .orElse(null);
+  }
+
+  private String alasanTurunanDropping(Long loanContractId) {
+    Instant waktu = waktuAktivasiDropping(loanContractId);
+    if (waktu == null) {
+      return MSG_URUTAN_TIDAK_PASTI;
+    }
+    Map<String, TurunanItem> found = new LinkedHashMap<>();
+    collectTellerTitipanPadaKontrak(
+        found, TransaksiReversal.SRC_LOAN_ACTIVATION, loanContractId, waktu, loanContractId);
+    boolean pelunasanPostedMemblokir =
+        collectPelunasanPadaKontrak(
+            found, TransaksiReversal.SRC_LOAN_ACTIVATION, loanContractId, waktu, loanContractId);
+    collectAlokasiDebetPadaKontrak(
+        found,
+        TransaksiReversal.SRC_LOAN_ACTIVATION,
+        loanContractId,
+        waktu,
+        loanContractId,
+        pelunasanPostedMemblokir);
+    collectConvertSemuaPadaKontrak(
+        found, TransaksiReversal.SRC_LOAN_ACTIVATION, loanContractId, waktu, loanContractId);
+    return pesanJikaAda(found);
+  }
+
+  private Instant waktuAktivasiDropping(Long loanContractId) {
+    Instant waktu = null;
+    for (JournalEntry journal :
+        safe(journalEntryRepository.findByLoanContractIdOrderByIdAsc(loanContractId))) {
+      if (journal == null
+          || !JournalEventTypes.SRC_LOAN_ACTIVATION.equals(journal.getSourceType())
+          || journal.getCreatedAt() == null) {
+        continue;
+      }
+      if (waktu == null || journal.getCreatedAt().isBefore(waktu)) {
+        waktu = journal.getCreatedAt();
+      }
+    }
+    if (waktu != null) {
+      return waktu;
+    }
+    for (ActivationStubJournal stub :
+        safe(activationStubJournalRepository.findByLoanContractIdOrderByIdAsc(loanContractId))) {
+      if (stub == null || stub.getCreatedAt() == null) {
+        continue;
+      }
+      if (waktu == null || stub.getCreatedAt().isBefore(waktu)) {
+        waktu = stub.getCreatedAt();
+      }
+    }
+    return waktu;
+  }
+
+  private void collectConvertSemuaPadaKontrak(
+      Map<String, TurunanItem> found,
+      String sourceTable,
+      Long sourceId,
+      Instant createdAt,
+      Long loanContractId) {
+    for (JournalEntry journal :
+        safe(journalEntryRepository.findByLoanContractIdOrderByIdAsc(loanContractId))) {
+      if (!isConvertJournal(journal)) {
+        continue;
+      }
+      Long persediaanId = journal.getSourceId() != null ? journal.getSourceId() : journal.getId();
+      if (hidupLebihBaru(
+          TBL_PERSEDIAAN_CONVERT,
+          journal.getId(),
+          journal.getCreatedAt(),
+          true,
+          sourceTable,
+          sourceId,
+          createdAt)) {
+        add(
+            found,
+            itemNonReversible(
+                journal.getCreatedAt(),
+                "Convert persediaan ke agunan (#" + persediaanId + ")",
+                persediaanId));
+      }
+    }
   }
 
   private String alasanTurunanPelunasan(Long sourceId) {

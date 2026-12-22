@@ -7,6 +7,8 @@ public final class LoanContractStatus {
   public static final String ACTIVE = "ACTIVE";
   public static final String DITOLAK = "DITOLAK";
   public static final String PAID_OFF = "PAID_OFF";
+  /** Dropping/aktivasi di-reverse. Bukan ACTIVE; nomor kontrak/rekening tetap menempel. */
+  public static final String REVERSED = "REVERSED";
 
   private LoanContractStatus() {}
 }
