@@ -313,10 +313,14 @@ public class OtorisasiJurnalActualService {
     Map<Long, String> groupBySourceId = new HashMap<>();
     // Amortisasi penutup ikut di-post saat approve (selaras preview Phase 1).
     List<LoanFeeAmortStep> amortSteps =
-        amortStepRepository.findByLoanContractIdAndBusinessDateAndJenisOrderByIdAsc(
-            ep.getLoanContractId(),
-            ep.getTanggalSistem(),
-            LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN);
+        amortStepRepository.findByEarlyPayoffIdOrderByIdAsc(ep.getId());
+    if (amortSteps == null || amortSteps.isEmpty()) {
+      amortSteps =
+          amortStepRepository.findByLoanContractIdAndBusinessDateAndJenisOrderByIdAsc(
+              ep.getLoanContractId(),
+              ep.getTanggalSistem(),
+              LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN);
+    }
     if (!amortSteps.isEmpty()) {
       List<Long> stepIds = amortSteps.stream().map(LoanFeeAmortStep::getId).toList();
       List<JournalEntry> amortEntries =

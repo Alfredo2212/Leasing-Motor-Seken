@@ -135,6 +135,7 @@ class TransaksiReversalTurunanGateTest {
   @Mock private TransaksiLedgerLokalRepository ledgerLokalRepository;
   @Mock private TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   @Mock private TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
+  @Mock private TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
   @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private ContractBalanceRepository balanceRepository;
@@ -201,6 +202,8 @@ class TransaksiReversalTurunanGateTest {
             ledgerLokalLineRepository,
             ledgerKomplemenService,
             turunanService,
+            earlyPayoffRepository,
+            pelunasanKomplemenService,
             reversalRepository,
             loanContractRepository,
             balanceRepository,
@@ -254,6 +257,46 @@ class TransaksiReversalTurunanGateTest {
     lenient().when(ledgerKomplemenService.alasanTidakDapatDiundo(any())).thenReturn(null);
     stubEmptyTitipanLists();
     stubTitipanCoa();
+  }
+
+  @Test
+  void lookupPelunasanSetelahSetoran_tidakEligibleKarenaTitipanLebihBaru() {
+    TransaksiEarlyPayoff payoff = new TransaksiEarlyPayoff();
+    setField(payoff, "id", PAYOFF_ID);
+    setField(payoff, "createdAt", T0);
+    setField(payoff, "updatedAt", T1);
+    payoff.setLoanContractId(CONTRACT_SUMBER);
+    payoff.setNomorRekeningKredit("123");
+    payoff.setUserPengajuId(USER_ID);
+    payoff.setStatus(TransaksiEarlyPayoff.STATUS_POSTED);
+    payoff.setTotal(new BigDecimal("50000.00"));
+    payoff.setTanggalSistem(SYSTEM_DATE);
+    when(earlyPayoffRepository.findById(PAYOFF_ID)).thenReturn(Optional.of(payoff));
+    when(earlyPayoffRepository.findByNomorRekeningKreditAndStatusOrderByIdDesc(
+            "123", TransaksiEarlyPayoff.STATUS_POSTED))
+        .thenReturn(List.of(payoff));
+    when(pelunasanKomplemenService.alasanTidakDapatDiundo(payoff)).thenReturn(null);
+    JournalEntry payoffJournal = new JournalEntry();
+    setField(payoffJournal, "id", 201L);
+    when(pelunasanKomplemenService.loadPayoffJournals(payoff)).thenReturn(List.of(payoffJournal));
+    when(journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(201L))
+        .thenReturn(
+            List.of(
+                journalLine(1, 10L, JournalLine.SIDE_DEBET),
+                journalLine(2, 11L, JournalLine.SIDE_KREDIT)));
+
+    TransaksiDeposit later = postedSetoran();
+    setField(later, "createdAt", T2);
+    later.setKodeTransaksi(SETORAN_KODE);
+    when(depositRepository.findByLoanContractIdOrderByCreatedAtDesc(CONTRACT_SUMBER))
+        .thenReturn(List.of(later));
+
+    TransaksiReversalLookupResponse lookup =
+        service.lookupJenis(teller, TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT, "123");
+
+    assertFalse(lookup.eligible());
+    assertTrue(lookup.ineligibleReason().startsWith(TransaksiReversalTurunanService.MSG_PREFIX));
+    assertTrue(lookup.ineligibleReason().contains(SETORAN_KODE));
   }
 
   @Test

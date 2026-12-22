@@ -85,6 +85,8 @@ class TransaksiReversalLedgerKomplemenTest {
   @Mock private TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   @Mock private TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
   @Mock private TransaksiReversalTurunanService turunanService;
+  @Mock private com.motokredit.transaksi.repo.TransaksiEarlyPayoffRepository earlyPayoffRepository;
+  @Mock private TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
   @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private ContractBalanceRepository balanceRepository;
@@ -122,6 +124,8 @@ class TransaksiReversalLedgerKomplemenTest {
             ledgerLokalLineRepository,
             ledgerKomplemenService,
             turunanService,
+            earlyPayoffRepository,
+            pelunasanKomplemenService,
             reversalRepository,
             loanContractRepository,
             balanceRepository,

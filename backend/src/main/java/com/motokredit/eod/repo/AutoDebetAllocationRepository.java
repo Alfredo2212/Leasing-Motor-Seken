@@ -14,6 +14,9 @@ public interface AutoDebetAllocationRepository extends JpaRepository<AutoDebetAl
 
   List<AutoDebetAllocation> findByLoanContractIdOrderByBusinessDateAscIdAsc(Long loanContractId);
 
+  List<AutoDebetAllocation> findByLoanContractIdAndSumberAndBusinessDate(
+      Long loanContractId, String sumber, java.time.LocalDate businessDate);
+
   @Query(
       """
       SELECT a FROM AutoDebetAllocation a

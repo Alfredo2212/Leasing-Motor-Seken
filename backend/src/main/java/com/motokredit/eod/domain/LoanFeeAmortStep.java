@@ -55,6 +55,10 @@ public class LoanFeeAmortStep {
   @Column(nullable = false, length = 32)
   private String jenis;
 
+  /** Diisi hanya untuk penutup pelunasan dipercepat — membedakan Pair 2 payoff dari EOD. */
+  @Column(name = "early_payoff_id")
+  private Long earlyPayoffId;
+
   @Column(name = "created_at", nullable = false)
   private Instant createdAt = Instant.now();
 
@@ -140,6 +144,14 @@ public class LoanFeeAmortStep {
 
   public void setJenis(String jenis) {
     this.jenis = jenis;
+  }
+
+  public Long getEarlyPayoffId() {
+    return earlyPayoffId;
+  }
+
+  public void setEarlyPayoffId(Long earlyPayoffId) {
+    this.earlyPayoffId = earlyPayoffId;
   }
 
   public Instant getCreatedAt() {

@@ -155,6 +155,7 @@ public class TransaksiReversalTurunanService {
       case TransaksiReversal.SRC_EXPENSE -> alasanTurunanExpense(sourceId);
       case TransaksiReversal.SRC_KAS_KASANAH -> alasanTurunanKasKasanah(sourceId);
       case TransaksiReversal.SRC_LEDGER_LOKAL -> alasanTurunanLedger(sourceId);
+      case TransaksiReversal.SRC_EARLY_PAYOFF -> alasanTurunanPelunasan(sourceId);
       default -> null;
     };
   }
@@ -405,6 +406,9 @@ public class TransaksiReversalTurunanService {
       }
       String sumber = row.getSumber();
       if (AutoDebetAllocation.SUMBER_PELUNASAN_DIPERCEPAT.equals(sumber)) {
+        if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(sourceTable)) {
+          continue;
+        }
         if (pelunasanPostedMemblokir) {
           continue;
         }
@@ -613,6 +617,25 @@ public class TransaksiReversalTurunanService {
         .findById(MasterTransaksiGlobal.SINGLETON_ID)
         .map(MasterTransaksiGlobal::getTitipanNasabahCoaId)
         .orElse(null);
+  }
+
+  private String alasanTurunanPelunasan(Long sourceId) {
+    TransaksiEarlyPayoff row = earlyPayoffRepository.findById(sourceId).orElse(null);
+    if (row == null) {
+      return null;
+    }
+    Instant waktu = waktuPelunasanUntukUrutan(row);
+    if (waktu == null) {
+      return MSG_URUTAN_TIDAK_PASTI;
+    }
+    Map<String, TurunanItem> found = new LinkedHashMap<>();
+    collectTitipanPadaKontrak(
+        found,
+        TransaksiReversal.SRC_EARLY_PAYOFF,
+        row.getId(),
+        waktu,
+        row.getLoanContractId());
+    return pesanJikaAda(found);
   }
 
   private String alasanTurunanKasKasanah(Long sourceId) {

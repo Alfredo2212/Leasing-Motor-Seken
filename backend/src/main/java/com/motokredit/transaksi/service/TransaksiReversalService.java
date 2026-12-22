@@ -34,6 +34,7 @@ import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
@@ -44,6 +45,7 @@ import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiEarlyPayoffRepository;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
 import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
@@ -79,9 +81,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TransaksiReversalService {
 
-  private static final String MSG_PELUNASAN_NO_REVERSE =
-      "Pelunasan dipercepat tidak dapat di-reversal.";
-
   private static final Set<String> BLOCKING_REV_STATUS =
       Set.of(TransaksiReversal.STATUS_MENUNGGU_OTOR, TransaksiReversal.STATUS_POSTED);
 
@@ -96,6 +95,8 @@ public class TransaksiReversalService {
   private final TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
   private final TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService;
   private final TransaksiReversalTurunanService turunanService;
+  private final TransaksiEarlyPayoffRepository earlyPayoffRepository;
+  private final TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService;
   private final TransaksiReversalRepository reversalRepository;
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
@@ -126,6 +127,8 @@ public class TransaksiReversalService {
       TransaksiLedgerLokalLineRepository ledgerLokalLineRepository,
       TransaksiLedgerLokalReversalKomplemenService ledgerKomplemenService,
       TransaksiReversalTurunanService turunanService,
+      TransaksiEarlyPayoffRepository earlyPayoffRepository,
+      TransaksiPelunasanReversalKomplemenService pelunasanKomplemenService,
       TransaksiReversalRepository reversalRepository,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
@@ -154,6 +157,8 @@ public class TransaksiReversalService {
     this.ledgerLokalLineRepository = ledgerLokalLineRepository;
     this.ledgerKomplemenService = ledgerKomplemenService;
     this.turunanService = turunanService;
+    this.earlyPayoffRepository = earlyPayoffRepository;
+    this.pelunasanKomplemenService = pelunasanKomplemenService;
     this.reversalRepository = reversalRepository;
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
@@ -179,10 +184,21 @@ public class TransaksiReversalService {
     return toLookup(src);
   }
 
+  /**
+   * Lookup jenis non-teller. Phase R4: {@code PELUNASAN_DIPERCEPAT} + id pelunasan atau nomor
+   * rekening. Lookup kode 16 digit teller tidak berubah.
+   */
+  @Transactional(readOnly = true)
+  public TransaksiReversalLookupResponse lookupJenis(
+      UserAccount teller, String jenisRaw, String identifierRaw) {
+    SourceCtx src = resolveJenis(jenisRaw, identifierRaw, teller.getId(), false, null);
+    return toLookup(src);
+  }
+
   @Transactional
   public TransaksiReversalMutationResponse create(
       UserAccount pengaju, CreateTransaksiReversalRequest request) {
-    if (request == null || request.kode() == null || request.kode().isBlank()) {
+    if (request == null) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Kode transaksi wajib diisi.");
     }
     String alasan = request.alasan() == null ? "" : request.alasan().trim();
@@ -190,7 +206,7 @@ public class TransaksiReversalService {
       throw new ApiException(HttpStatus.BAD_REQUEST, "Alasan reversal wajib diisi.");
     }
 
-    SourceCtx src = resolveSource(request.kode(), pengaju.getId(), true);
+    SourceCtx src = resolveCreate(request, pengaju.getId());
 
     if (!needsOtorisasi(pengaju.getId(), src.nominal())) {
       TransaksiReversalResponse body = applyPosted(src, pengaju.getId(), alasan, null, null);
@@ -272,12 +288,7 @@ public class TransaksiReversalService {
 
     // Abaikan pending ini sendiri saat cek blocking — jika tidak, MENUNGGU_OTOR
     // milik request yang sedang di-Setuju akan menolak dirinya sendiri (jalur REMOTE).
-    SourceCtx src =
-        resolveSource(
-            pending.getSourceKodeTransaksi(),
-            pending.getUserPengajuId(),
-            true,
-            pending.getId());
+    SourceCtx src = resolvePending(pending, true);
     return applyPosted(
         src, pending.getUserPengajuId(), pending.getAlasan(), req.getId(), pending);
   }
@@ -304,19 +315,9 @@ public class TransaksiReversalService {
           HttpStatus.CONFLICT,
           "Reversal sudah diproses (status: " + pending.getStatus() + ").");
     }
-    SourceCtx src =
-        resolveSource(
-            pending.getSourceKodeTransaksi(),
-            pending.getUserPengajuId(),
-            true,
-            pending.getId());
+    SourceCtx src = resolvePending(pending, true);
     String alasan = pending.getAlasan();
-    String ketSistem =
-        "Reversal — "
-            + TransaksiTxnCodes.labelOf(src.txnCode())
-            + " ("
-            + src.kodeTransaksi()
-            + ")";
+    String ketSistem = keteranganSistemReversal(src);
     List<JurnalService.MultiLineSpec> original = loadOriginalJournalLines(src);
     List<JurnalService.MultiLineSpec> mirror =
         cabangTrxJurnalService.buildReversalMirrorLines(original, ketSistem, alasan);
@@ -369,9 +370,11 @@ public class TransaksiReversalService {
       TransaksiReversal existingPending) {
     List<Long> coaTutupDemand = applySourceEffects(src, pengajuId);
 
-    boolean ledgerMulti = TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable());
-    Long mirrorDebit = ledgerMulti ? null : src.coaCreditId();
-    Long mirrorCredit = ledgerMulti ? null : src.coaDebitId();
+    boolean multiJournal =
+        TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable())
+            || TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable());
+    Long mirrorDebit = multiJournal ? null : src.coaCreditId();
+    Long mirrorCredit = multiJournal ? null : src.coaDebitId();
 
     TransaksiReversal rev;
     if (existingPending != null) {
@@ -416,12 +419,7 @@ public class TransaksiReversalService {
       saved = reversalRepository.save(saved);
     }
 
-    String ketSistem =
-        "Reversal — "
-            + TransaksiTxnCodes.labelOf(src.txnCode())
-            + " ("
-            + src.kodeTransaksi()
-            + ")";
+    String ketSistem = keteranganSistemReversal(src);
     List<JurnalService.MultiLineSpec> original = loadOriginalJournalLines(src);
     cabangTrxJurnalService.postReversalMirror(
         systemDate(),
@@ -435,7 +433,7 @@ public class TransaksiReversalService {
         pengajuId,
         authorizedByResolver.resolveAuthorizedByUserId(otorisasiRequestId));
 
-    if (ledgerMulti) {
+    if (TransaksiReversal.SRC_LEDGER_LOKAL.equals(src.sourceTable())) {
       ledgerKomplemenService.syncNominalSetelahJurnal(coaTutupDemand);
     }
 
@@ -447,7 +445,7 @@ public class TransaksiReversalService {
    * urutan jurnal id lalu {@code line_no}.
    */
   private List<JurnalService.MultiLineSpec> loadOriginalJournalLines(SourceCtx src) {
-    List<JournalEntry> entries = loadSourceJournals(src.sourceTable(), src.sourceId());
+    List<JournalEntry> entries = loadJournalsForSource(src);
     if (entries.isEmpty()) {
       throw new ApiException(
           HttpStatus.CONFLICT,
@@ -484,6 +482,18 @@ public class TransaksiReversalService {
       return List.of();
     }
     return journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceType, sourceId);
+  }
+
+  private List<JournalEntry> loadJournalsForSource(SourceCtx src) {
+    if (src == null) {
+      return List.of();
+    }
+    if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())) {
+      TransaksiEarlyPayoff payoff =
+          earlyPayoffRepository.findById(src.sourceId()).orElse(null);
+      return pelunasanKomplemenService.loadPayoffJournals(payoff);
+    }
+    return loadSourceJournals(src.sourceTable(), src.sourceId());
   }
 
   private static String flipSide(String side) {
@@ -611,6 +621,19 @@ public class TransaksiReversalService {
         row.touchUpdatedAt();
         ledgerLokalRepository.save(row);
       }
+      case TransaksiReversal.SRC_EARLY_PAYOFF -> {
+        TransaksiEarlyPayoff row =
+            earlyPayoffRepository
+                .findById(src.sourceId())
+                .orElseThrow(
+                    () ->
+                        new ApiException(
+                            HttpStatus.CONFLICT, "Pelunasan sumber tidak ditemukan."));
+        pelunasanKomplemenService.undo(row);
+        row.setStatus(TransaksiEarlyPayoff.STATUS_REVERSED);
+        row.touchUpdatedAt();
+        earlyPayoffRepository.save(row);
+      }
       default ->
           throw new ApiException(
               HttpStatus.CONFLICT, "Jenis sumber reversal tidak dikenali: " + src.sourceTable());
@@ -654,15 +677,54 @@ public class TransaksiReversalService {
    * @param ignoreReversalId jika non-null, abaikan id ini saat cek blocking (pending otor yang
    *     sedang di-Setuju)
    */
+  private SourceCtx resolveCreate(CreateTransaksiReversalRequest request, Long loginUserId) {
+    if (request.jenis() != null && !request.jenis().isBlank()) {
+      return resolveJenis(request.jenis(), request.identifier(), loginUserId, true, null);
+    }
+    if (request.kode() == null || request.kode().isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kode transaksi wajib diisi.");
+    }
+    return resolveSource(request.kode(), loginUserId, true);
+  }
+
+  private SourceCtx resolvePending(TransaksiReversal pending, boolean requireEligible) {
+    if (pending != null && TransaksiReversal.SRC_EARLY_PAYOFF.equals(pending.getSourceTable())) {
+      return resolvePelunasanById(
+          pending.getSourceId(), pending.getUserPengajuId(), requireEligible, pending.getId());
+    }
+    return resolveSource(
+        pending.getSourceKodeTransaksi(), pending.getUserPengajuId(), requireEligible, pending.getId());
+  }
+
+  private SourceCtx resolveJenis(
+      String jenisRaw,
+      String identifierRaw,
+      Long loginUserId,
+      boolean requireEligible,
+      Long ignoreReversalId) {
+    if (jenisRaw == null || jenisRaw.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Jenis transaksi wajib diisi.");
+    }
+    String jenis = jenisRaw.trim().toUpperCase(Locale.ROOT);
+    if (!TransaksiReversal.JENIS_PELUNASAN_DIPERCEPAT.equals(jenis)) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Jenis transaksi tidak dapat di-reversal: " + jenisRaw.trim());
+    }
+    return resolvePelunasanIdentifier(identifierRaw, loginUserId, requireEligible, ignoreReversalId);
+  }
+
   private SourceCtx resolveSource(
       String kodeRaw, Long loginUserId, boolean requireEligible, Long ignoreReversalId) {
-    var parsed = TransaksiTxnKodeHelper.parse(kodeRaw);
-    String kode = parsed.full();
-
-    if (kode != null
-        && kode.trim().toUpperCase(Locale.ROOT).startsWith("PELUNASAN")) {
-      throw new ApiException(HttpStatus.BAD_REQUEST, MSG_PELUNASAN_NO_REVERSE);
+    if (kodeRaw == null || kodeRaw.isBlank()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Kode transaksi wajib diisi.");
     }
+    String trimmed = kodeRaw.trim();
+    if (!trimmed.matches("\\d{" + TransaksiTxnKodeHelper.KODE_LENGTH + "}")) {
+      return resolvePelunasanIdentifier(trimmed, loginUserId, requireEligible, ignoreReversalId);
+    }
+
+    var parsed = TransaksiTxnKodeHelper.parse(trimmed);
+    String kode = parsed.full();
 
     if (TransaksiTxnCodes.REVERSAL.equals(parsed.xx())) {
       throw new ApiException(
@@ -676,11 +738,19 @@ public class TransaksiReversalService {
 
     SourceCtx found = findByKode(kode);
     if (found == null) {
+      SourceCtx pelunasan = findPelunasanByIdentifierOrNull(kode);
+      if (pelunasan != null) {
+        return applyGates(pelunasan, loginUserId, requireEligible, ignoreReversalId);
+      }
       throw new ApiException(
           HttpStatus.NOT_FOUND,
           "Transaksi dengan kode tersebut tidak ditemukan. Pastikan kode benar dan transaksi sudah POSTED.");
     }
+    return applyGates(found, loginUserId, requireEligible, ignoreReversalId);
+  }
 
+  private SourceCtx applyGates(
+      SourceCtx found, Long loginUserId, boolean requireEligible, Long ignoreReversalId) {
     String reason = null;
     if (!loginUserId.equals(found.userTransaksiId())) {
       reason = "Hanya transaksi milik Anda yang dapat di-reversal.";
@@ -688,7 +758,8 @@ public class TransaksiReversalService {
       reason = "Transaksi sudah di-reversal atau status tidak eligible.";
     } else if (found.tanggal() == null || !systemDate().equals(found.tanggal())) {
       reason = "Reversal hanya untuk transaksi tanggal sistem hari ini.";
-    } else if (found.kodeTransaksi() == null || found.kodeTransaksi().isBlank()) {
+    } else if (!TransaksiReversal.SRC_EARLY_PAYOFF.equals(found.sourceTable())
+        && (found.kodeTransaksi() == null || found.kodeTransaksi().isBlank())) {
       reason = "Transaksi tidak punya kode; tidak dapat di-reversal.";
     } else if (hasBlockingReversal(found.sourceTable(), found.sourceId(), ignoreReversalId)) {
       reason = "Transaksi ini sudah di-reversal atau masih menunggu otorisasi reversal.";
@@ -709,6 +780,12 @@ public class TransaksiReversalService {
         if (ledger != null) {
           reason = ledgerKomplemenService.alasanTidakDapatDiundo(ledger);
         }
+      }
+    } else if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(found.sourceTable())) {
+      TransaksiEarlyPayoff payoff = earlyPayoffRepository.findById(found.sourceId()).orElse(null);
+      reason = pelunasanKomplemenService.alasanTidakDapatDiundo(payoff);
+      if (reason == null && !hasSourceJournal(found)) {
+        reason = "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
       }
     } else if (found.coaDebitId() == null || found.coaCreditId() == null) {
       reason = "Snapshot COA transaksi sumber tidak lengkap; tidak bisa mirror jurnal.";
@@ -731,7 +808,77 @@ public class TransaksiReversalService {
   }
 
   private boolean hasSourceJournal(SourceCtx found) {
-    return !loadSourceJournals(found.sourceTable(), found.sourceId()).isEmpty();
+    return !loadJournalsForSource(found).isEmpty();
+  }
+
+  private SourceCtx resolvePelunasanIdentifier(
+      String identifierRaw, Long loginUserId, boolean requireEligible, Long ignoreReversalId) {
+    if (identifierRaw == null || identifierRaw.isBlank()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Identifier pelunasan wajib diisi (id pelunasan atau nomor rekening).");
+    }
+    SourceCtx found = findPelunasanByIdentifierOrNull(identifierRaw.trim());
+    if (found == null) {
+      throw new ApiException(
+          HttpStatus.NOT_FOUND,
+          "Pelunasan dipercepat tidak ditemukan. Pastikan id atau nomor rekening benar dan pelunasan sudah POSTED.");
+    }
+    return applyGates(found, loginUserId, requireEligible, ignoreReversalId);
+  }
+
+  private SourceCtx resolvePelunasanById(
+      Long payoffId, Long loginUserId, boolean requireEligible, Long ignoreReversalId) {
+    if (payoffId == null) {
+      throw new ApiException(HttpStatus.NOT_FOUND, "Pelunasan sumber tidak ditemukan.");
+    }
+    TransaksiEarlyPayoff row =
+        earlyPayoffRepository
+            .findById(payoffId)
+            .orElseThrow(
+                () -> new ApiException(HttpStatus.NOT_FOUND, "Pelunasan sumber tidak ditemukan."));
+    return applyGates(SourceCtx.fromPayoff(row), loginUserId, requireEligible, ignoreReversalId);
+  }
+
+  private SourceCtx findPelunasanByIdentifierOrNull(String identifier) {
+    if (identifier == null || identifier.isBlank()) {
+      return null;
+    }
+    String trimmed = identifier.trim();
+    List<TransaksiEarlyPayoff> posted =
+        earlyPayoffRepository.findByNomorRekeningKreditAndStatusOrderByIdDesc(
+            trimmed, TransaksiEarlyPayoff.STATUS_POSTED);
+    if (posted != null && !posted.isEmpty()) {
+      if (posted.size() > 1) {
+        throw new ApiException(
+            HttpStatus.CONFLICT,
+            "Ditemukan lebih dari satu pelunasan POSTED untuk rekening ini. Gunakan id pelunasan.");
+      }
+      return SourceCtx.fromPayoff(posted.get(0));
+    }
+    if (trimmed.chars().allMatch(Character::isDigit)) {
+      try {
+        long id = Long.parseLong(trimmed);
+        var byId = earlyPayoffRepository.findById(id);
+        if (byId.isPresent()) {
+          return SourceCtx.fromPayoff(byId.get());
+        }
+      } catch (NumberFormatException ignored) {
+        // norek bisa digit panjang
+      }
+    }
+    return null;
+  }
+
+  private static String keteranganSistemReversal(SourceCtx src) {
+    String label =
+        TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())
+            ? "Pelunasan dipercepat"
+            : TransaksiTxnCodes.labelOf(src.txnCode());
+    String identifier =
+        src.kodeTransaksi() != null && !src.kodeTransaksi().isBlank()
+            ? src.kodeTransaksi()
+            : String.valueOf(src.sourceId());
+    return "Reversal — " + label + " (" + identifier + ")";
   }
 
   private SourceCtx findByKode(String kode) {
@@ -845,7 +992,9 @@ public class TransaksiReversalService {
     return new TransaksiReversalLookupResponse(
         src.kodeTransaksi(),
         src.txnCode(),
-        TransaksiTxnCodes.labelOf(src.txnCode()),
+        TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())
+            ? "Pelunasan dipercepat"
+            : TransaksiTxnCodes.labelOf(src.txnCode()),
         src.sourceTable(),
         src.sourceId(),
         src.status(),
@@ -874,6 +1023,13 @@ public class TransaksiReversalService {
   private List<JournalLine> journalLinesOf(SourceCtx src) {
     if (src.sourceTable() == null || src.sourceId() == null) {
       return List.of();
+    }
+    if (TransaksiReversal.SRC_EARLY_PAYOFF.equals(src.sourceTable())) {
+      List<JournalLine> all = new ArrayList<>();
+      for (JournalEntry entry : loadJournalsForSource(src)) {
+        all.addAll(journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(entry.getId()));
+      }
+      return all;
     }
     return journalEntryRepository
         .findFirstBySourceTypeAndSourceIdOrderByIdAsc(src.sourceTable(), src.sourceId())
@@ -1322,6 +1478,34 @@ public class TransaksiReversalService {
           false,
           null,
           Collections.unmodifiableList(mirror));
+    }
+
+    static SourceCtx fromPayoff(TransaksiEarlyPayoff ep) {
+      String identifier =
+          ep.getNomorRekeningKredit() != null && !ep.getNomorRekeningKredit().isBlank()
+              ? ep.getNomorRekeningKredit()
+              : String.valueOf(ep.getId());
+      return new SourceCtx(
+          TransaksiReversal.SRC_EARLY_PAYOFF,
+          ep.getId(),
+          null,
+          identifier,
+          ep.getUserPengajuId(),
+          ep.getStatus(),
+          ep.getTanggalSistem(),
+          ep.getTotal(),
+          "Pelunasan dipercepat",
+          "TITIPAN",
+          ep.getNomorRekeningKredit(),
+          null,
+          null,
+          null,
+          null,
+          ep.getLoanContractId(),
+          ep.getCreatedAt(),
+          false,
+          null,
+          List.of());
     }
   }
 }

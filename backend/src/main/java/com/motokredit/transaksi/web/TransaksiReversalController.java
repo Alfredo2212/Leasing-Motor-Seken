@@ -30,11 +30,21 @@ public class TransaksiReversalController {
     this.menuAccessService = menuAccessService;
   }
 
-  /** Lookup detail transaksi sumber by kode penuh (16 digit). */
+  /**
+   * Lookup detail transaksi sumber. Kode 16 digit tetap untuk teller. Jenis non-teller:
+   * {@code jenis} + {@code identifier}.
+   */
   @GetMapping("/lookup")
   public ResponseEntity<TransaksiReversalLookupResponse> lookup(
-      @AuthenticationPrincipal AppUserDetails principal, @RequestParam("kode") String kode) {
+      @AuthenticationPrincipal AppUserDetails principal,
+      @RequestParam(value = "kode", required = false) String kode,
+      @RequestParam(value = "jenis", required = false) String jenis,
+      @RequestParam(value = "identifier", required = false) String identifier) {
     menuAccessService.requireMenu(principal.getUser(), MenuCodes.TRANSAKSI_REVERSAL);
+    if (jenis != null && !jenis.isBlank()) {
+      return ResponseEntity.ok(
+          tellerReversalService.lookupJenis(principal.getUser(), jenis, identifier));
+    }
     return ResponseEntity.ok(tellerReversalService.lookup(principal.getUser(), kode));
   }
 

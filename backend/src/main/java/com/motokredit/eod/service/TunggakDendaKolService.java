@@ -257,6 +257,48 @@ public class TunggakDendaKolService {
     }
   }
 
+  /**
+   * Setelah kontrak kembali ACTIVE (reverse pelunasan): hitung ulang {@code kol_cif} CIF termasuk
+   * rekening ini.
+   */
+  public void refreshKolCifAfterReenterActive(LoanContract entered) {
+    if (entered == null || entered.getDebtorId() == null) {
+      return;
+    }
+    List<LoanContract> siblings = loanContractRepository.findByDebtorIdOrderByIdAsc(entered.getDebtorId());
+    short maxKol = TunggakDendaKolEngine.KOL_DEFAULT;
+    boolean anyActive = false;
+    List<LoanContract> active = new ArrayList<>();
+    for (LoanContract sibling : siblings) {
+      if (!LoanContractStatus.ACTIVE.equals(sibling.getStatus())) {
+        continue;
+      }
+      active.add(sibling);
+      short siblingKol =
+          sibling.getKolSaatIni() != null
+              ? sibling.getKolSaatIni()
+              : TunggakDendaKolEngine.KOL_DEFAULT;
+      if (!anyActive || siblingKol > maxKol) {
+        maxKol = siblingKol;
+        anyActive = true;
+      }
+    }
+    if (!anyActive) {
+      return;
+    }
+    List<LoanContract> dirty = new ArrayList<>();
+    for (LoanContract sibling : active) {
+      if (sibling.getKolCif() == null || sibling.getKolCif().shortValue() != maxKol) {
+        sibling.setKolCif(maxKol);
+        sibling.touchUpdatedAt();
+        dirty.add(sibling);
+      }
+    }
+    if (!dirty.isEmpty()) {
+      loanContractRepository.saveAll(dirty);
+    }
+  }
+
   /** Mode JTO global (untuk proyeksi as-of). */
   public String requireModeJto() {
     JtoSettings s =

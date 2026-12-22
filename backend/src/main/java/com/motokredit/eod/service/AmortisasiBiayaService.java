@@ -282,6 +282,15 @@ public class AmortisasiBiayaService {
    */
   public int acknowledgeRemainingOnPayoff(
       Long loanContractId, LocalDate businessDate, Long createdByUserId) {
+    return acknowledgeRemainingOnPayoff(loanContractId, businessDate, createdByUserId, null);
+  }
+
+  /**
+   * Sama seperti {@link #acknowledgeRemainingOnPayoff(Long, LocalDate, Long)} dan menautkan step
+   * Pair 2 ke bukti pelunasan agar reverse bisa membedakannya dari jurnal EOD.
+   */
+  public int acknowledgeRemainingOnPayoff(
+      Long loanContractId, LocalDate businessDate, Long createdByUserId, Long earlyPayoffId) {
     List<LoanFeeAmortState> states =
         stateRepository.findByLoanContractIdAndSisaBelumDiamorGreaterThanOrderByIdAsc(
             loanContractId, BigDecimal.ZERO);
@@ -291,6 +300,7 @@ public class AmortisasiBiayaService {
       LoanFeeAmortStep step =
           applyPenutup(
               state, businessDate, null, LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN);
+      step.setEarlyPayoffId(earlyPayoffId);
       steps.add(step);
       n++;
     }

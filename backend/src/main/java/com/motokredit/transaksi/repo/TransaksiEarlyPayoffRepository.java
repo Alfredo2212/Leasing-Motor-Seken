@@ -18,6 +18,11 @@ public interface TransaksiEarlyPayoffRepository extends JpaRepository<TransaksiE
 
   Optional<TransaksiEarlyPayoff> findByOtorisasiRequestId(Long otorisasiRequestId);
 
+  List<TransaksiEarlyPayoff> findByNomorRekeningKreditAndStatusOrderByIdDesc(
+      String nomorRekeningKredit, String status);
+
+  List<TransaksiEarlyPayoff> findByLoanContractIdOrderByIdDesc(Long loanContractId);
+
   @Query(
       """
       SELECT e.status, COUNT(e)

@@ -26,6 +26,9 @@ public class TransaksiReversal {
   public static final String SRC_EXPENSE = "TRANSAKSI_EXPENSE";
   public static final String SRC_KAS_KASANAH = "TRANSAKSI_KAS_KASANAH";
   public static final String SRC_LEDGER_LOKAL = "TRANSAKSI_LEDGER_LOKAL";
+  /** Jurnal sumber memakai {@code EARLY_PAYOFF}; samakan agar mirror memuat semua jurnal payoff. */
+  public static final String SRC_EARLY_PAYOFF = "EARLY_PAYOFF";
+  public static final String JENIS_PELUNASAN_DIPERCEPAT = "PELUNASAN_DIPERCEPAT";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -47,8 +50,8 @@ public class TransaksiReversal {
   @Column(name = "source_id", nullable = false)
   private Long sourceId;
 
-  /** Kode 16 digit teller; null untuk jenis non-teller (phase berikutnya). */
-  @Column(name = "source_kode_transaksi", length = 16)
+  /** Kode 16 digit teller; identifier tampilan jenis lain (norek / id) boleh lebih panjang. */
+  @Column(name = "source_kode_transaksi", length = 64)
   private String sourceKodeTransaksi;
 
   @Column(name = "user_pengaju_id", nullable = false)

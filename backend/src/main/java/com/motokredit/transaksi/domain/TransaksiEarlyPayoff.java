@@ -19,6 +19,7 @@ public class TransaksiEarlyPayoff {
   public static final String STATUS_DITOLAK = "DITOLAK";
   public static final String STATUS_REVISI = "REVISI";
   public static final String STATUS_DIBATALKAN = "DIBATALKAN";
+  public static final String STATUS_REVERSED = "REVERSED";
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

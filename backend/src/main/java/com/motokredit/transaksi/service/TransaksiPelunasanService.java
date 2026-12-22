@@ -114,6 +114,7 @@ public class TransaksiPelunasanService {
   private final AutoDebetAllocationRepository autoDebetAllocationRepository;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
   private final TunggakDendaKolService tunggakDendaKolService;
+  private final TransaksiPelunasanReversalKomplemenService pelunasanReversalKomplemenService;
 
   public TransaksiPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -140,7 +141,8 @@ public class TransaksiPelunasanService {
       KolektibilitasRepository kolektibilitasRepository,
       AutoDebetAllocationRepository autoDebetAllocationRepository,
       OtorisasiAuthorizedByResolver authorizedByResolver,
-      TunggakDendaKolService tunggakDendaKolService) {
+      TunggakDendaKolService tunggakDendaKolService,
+      TransaksiPelunasanReversalKomplemenService pelunasanReversalKomplemenService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -166,6 +168,7 @@ public class TransaksiPelunasanService {
     this.autoDebetAllocationRepository = autoDebetAllocationRepository;
     this.authorizedByResolver = authorizedByResolver;
     this.tunggakDendaKolService = tunggakDendaKolService;
+    this.pelunasanReversalKomplemenService = pelunasanReversalKomplemenService;
   }
 
   @Transactional(readOnly = true)
@@ -501,6 +504,7 @@ public class TransaksiPelunasanService {
             .findById(pending.getLoanContractId())
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
     ContractBalance balance = requireBalance(loan.getId());
+    pelunasanReversalKomplemenService.captureBeforePosted(pending, loan, balance);
 
     List<InstallmentSchedule> rows =
         scheduleRepository.findByLoanContractIdOrderByNoAngsuranAsc(loan.getId());
@@ -564,7 +568,7 @@ public class TransaksiPelunasanService {
     loan.setSaldoPpkaTercatat(BigDecimal.ZERO);
     // 4B.3 + 6.3.1: akui sisa amortisasi sekaligus + jurnal Pair 2
     amortisasiBiayaService.acknowledgeRemainingOnPayoff(
-        loan.getId(), pending.getTanggalSistem(), createdByUserId);
+        loan.getId(), pending.getTanggalSistem(), createdByUserId, pending.getId());
     loan.touchUpdatedAt();
     loanContractRepository.save(loan);
     // KOL CIF: null-kan rekening lunas + sync sibling ACTIVE
