@@ -51,6 +51,15 @@ public class FactoryWipeService {
   public static final List<String> CLEAR_TABLES =
       List.of(
           // child / line tables first conceptually; TRUNCATE multi-table handles FKs
+          "persediaan_pengkinian_jejak",
+          "persediaan_mutasi_jejak",
+          "persediaan_convert_jejak",
+          "inventaris_penyelesaian_jejak",
+          "transaksi_early_payoff_snapshots",
+          "transaksi_kas_kasanah_denominasi",
+          // tanpa FK ke transaksi, tetapi harus nol bersama jurnal agar stok = saldo GL
+          "kas_kasanah_denominasi_stok",
+          "kas_kasanah_denominasi_eod_snapshots",
           "transaksi_inventaris_amor_lines",
           "transaksi_bdd_amor_lines",
           "transaksi_ledger_lokal_lines",
