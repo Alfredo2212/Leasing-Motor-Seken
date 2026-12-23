@@ -479,6 +479,11 @@ public class TransaksiPelunasanService {
     updatePendingStatus(req, TransaksiEarlyPayoff.STATUS_REVISI);
   }
 
+  @Transactional
+  public void applyOtorCabut(OtorisasiRequest req) {
+    updatePendingStatus(req, TransaksiEarlyPayoff.STATUS_DIBATALKAN);
+  }
+
   private void updatePendingStatus(OtorisasiRequest req, String newStatus) {
     if (req == null || !HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
       return;

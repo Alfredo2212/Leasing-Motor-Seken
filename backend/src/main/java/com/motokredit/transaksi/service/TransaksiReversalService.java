@@ -390,6 +390,11 @@ public class TransaksiReversalService {
     updatePendingStatus(req, TransaksiReversal.STATUS_REVISI);
   }
 
+  @Transactional
+  public void applyOtorCabut(OtorisasiRequest req) {
+    updatePendingStatus(req, TransaksiReversal.STATUS_DIBATALKAN);
+  }
+
   @Transactional(readOnly = true)
   public boolean needsOtorisasi(Long tellerUserId, BigDecimal nominal) {
     UserLimitsDto lim = hakLimitService.resolveLimits(tellerUserId);

@@ -327,6 +327,13 @@ public class OtorisasiInboxService {
     req.touchUpdatedAt();
     requestRepository.save(req);
 
+    // Lepas bukti MENUNGGU_OTOR agar pengaju bisa mengajukan ulang.
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(req.getJenis())) {
+      tellerReversalService.applyOtorCabut(req);
+    } else if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(req.getJenis())) {
+      tellerPelunasanService.applyOtorCabut(req);
+    }
+
     OtorisasiMutationResponse response;
     if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(req.getJenis())) {
       boolean agunan = pengkinianService.isSubjekAgunan(req);

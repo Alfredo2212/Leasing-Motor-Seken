@@ -113,6 +113,8 @@ Lookup boleh menampilkan detail, tetapi `eligible = false` jika salah satu gagal
 | Reversal | sumber bukan bukti reverse | Transaksi Reversal (kode 14) tidak dapat di-reversal lagi. |
 | Alasan | wajib, trim tidak kosong | Alasan reversal wajib diisi. |
 
+Cabut permintaan otorisasi (`OTOR_REVERSAL` / `OTOR_PELUNASAN_DIPERCEPAT`): bukti yang masih `MENUNGGU_OTOR` menjadi `DIBATALKAN` dalam transaksi DB yang sama, sehingga pengajuan baru boleh dibuat. Bukti `POSTED` tidak berubah; tidak ada jurnal atau perubahan saldo. Permintaan yang masih `MENUNGGU` tetap memblokir pengajuan kedua.
+
 SA tidak mendapat pengecualian pemilik, kecuali nanti diputuskan lain. Runtime sekarang juga tidak memberi pengecualian itu.
 
 Nominal untuk `limitReversal`:
