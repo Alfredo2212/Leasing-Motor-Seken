@@ -626,6 +626,13 @@ public class TransaksiPersediaanReversalKomplemenService {
       return MSG_SUDAH_REVERSED;
     }
     TransaksiPersediaan unit = persediaanRepository.findById(jejak.getPersediaanId()).orElse(null);
+    if (unit != null && PersediaanStatus.TERJUAL.equals(unit.getStatus())) {
+      return TransaksiReversalTurunanService.MSG_PREFIX
+          + "Jual kendaraan via Ledger (#"
+          + unit.getId()
+          + ")"
+          + TransaksiReversalTurunanService.MSG_SUFFIX;
+    }
     if (unit == null || !PersediaanStatus.AKTIF.equals(unit.getStatus())) {
       return MSG_SUDAH_REVERSED;
     }

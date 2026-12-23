@@ -271,6 +271,20 @@ class TransaksiPersediaanReversalKomplemenServiceTest {
   }
 
   @Test
+  void adjustLaluJual_alasanMenyebutPenjualan() {
+    TransaksiPersediaan unit = unitAktif();
+    unit.setStatus(PersediaanStatus.TERJUAL);
+    stubUnit(unit);
+    PersediaanPengkinianJejak jejak = pengkinian(21L, 301L, false);
+    when(pengkinianRepository.findById(21L)).thenReturn(Optional.of(jejak));
+
+    assertEquals(
+        "Tidak dapat di-reversal karena masih ada transaksi lanjutan: "
+            + "Jual kendaraan via Ledger (#12). Reverse dulu transaksi lanjutan.",
+        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_ADJUST, 21L));
+  }
+
+  @Test
   void loadJurnalMutasi_hanyaJurnalPostingItu() {
     PersediaanMutasiJejak jejak = mutasi(42L, 402L, 12, "130.00", 8, "80.00");
     when(mutasiRepository.findById(42L)).thenReturn(Optional.of(jejak));

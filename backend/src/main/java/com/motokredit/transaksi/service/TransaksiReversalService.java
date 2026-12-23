@@ -422,6 +422,8 @@ public class TransaksiReversalService {
       String alasan,
       Long otorisasiRequestId,
       TransaksiReversal existingPending) {
+    // Ambil jurnal sumber sebelum undo: undo penyelesaian inventaris melepas tautan ke jurnalnya.
+    List<JurnalService.MultiLineSpec> original = loadOriginalJournalLines(src);
     List<Long> coaTutupDemand = applySourceEffects(src, pengajuId);
 
     boolean multiJournal =
@@ -477,7 +479,6 @@ public class TransaksiReversalService {
     }
 
     String ketSistem = keteranganSistemReversal(src);
-    List<JurnalService.MultiLineSpec> original = loadOriginalJournalLines(src);
     cabangTrxJurnalService.postReversalMirror(
         systemDate(),
         JournalEventTypes.TRANSAKSI_REVERSAL,

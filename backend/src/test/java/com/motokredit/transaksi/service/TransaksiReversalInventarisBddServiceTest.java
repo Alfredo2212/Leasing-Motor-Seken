@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -267,6 +268,16 @@ class TransaksiReversalInventarisBddServiceTest {
     JournalEntry special = journal(302L);
     when(inventarisBddKomplemenService.loadJournals(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID))
         .thenReturn(List.of(pair2, special));
+    // Undo penyelesaian melepas tautan jurnal settle; setelahnya jurnal tidak bisa ditemukan lagi.
+    doAnswer(
+            inv -> {
+              when(inventarisBddKomplemenService.loadJournals(
+                      TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID))
+                  .thenReturn(List.of());
+              return null;
+            })
+        .when(inventarisBddKomplemenService)
+        .undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID);
     stubJournalLines(301L, "20000.00");
     stubJournalLines(302L, "100000.00");
 
