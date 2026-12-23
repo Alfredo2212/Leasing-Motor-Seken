@@ -682,6 +682,13 @@ public class TransaksiPersediaanReversalKomplemenService {
     if (terakhir == null || !jejak.getId().equals(terakhir.getId())) {
       return MSG_MUTASI_BUKAN_TERAKHIR;
     }
+    if (adaPengkinianHargaHidupSetelah(jejak)) {
+      return TransaksiReversalTurunanService.MSG_PREFIX
+          + "Pengkinian harga (#"
+          + jejak.getPersediaanId()
+          + ")"
+          + TransaksiReversalTurunanService.MSG_SUFFIX;
+    }
     if (!samaQtyHarga(unit, jejak.getQtySesudah(), jejak.getHargaSesudah())) {
       return MSG_MUTASI_TIDAK_PASTI;
     }
@@ -805,7 +812,7 @@ public class TransaksiPersediaanReversalKomplemenService {
 
   private boolean adaAktivitasSetelahPengkinian(PersediaanPengkinianJejak jejak) {
     Long unitId = jejak.getPersediaanId();
-    if (mutasiRepository.existsByPersediaanIdAndReversedFalse(unitId)
+    if (adaMutasiHidupSejak(unitId, jejak.getCreatedAt())
         || convertRepository.existsByPersediaanIdAndReversedFalse(unitId)) {
       return true;
     }
@@ -816,6 +823,23 @@ public class TransaksiPersediaanReversalKomplemenService {
       return true;
     }
     return adaJualLedgerHidup(unitId);
+  }
+
+  /** Waktu sama atau kosong berarti urutan tidak pasti, jadi tetap memblokir. */
+  private boolean adaMutasiHidupSejak(Long unitId, Instant waktu) {
+    return safe(mutasiRepository.findByPersediaanIdOrderByIdAsc(unitId)).stream()
+        .filter(m -> !m.isReversed())
+        .anyMatch(
+            m -> waktu == null || m.getCreatedAt() == null || !m.getCreatedAt().isBefore(waktu));
+  }
+
+  /** Pengkinian tanpa jurnal (tanpa perubahan harga) tidak dihitung. */
+  private boolean adaPengkinianHargaHidupSetelah(PersediaanMutasiJejak jejak) {
+    Instant waktu = jejak.getCreatedAt();
+    return safe(pengkinianRepository.findByPersediaanIdOrderByIdAsc(jejak.getPersediaanId())).stream()
+        .filter(p -> !p.isReversed() && p.getJournalEntryId() != null)
+        .anyMatch(
+            p -> waktu == null || p.getCreatedAt() == null || p.getCreatedAt().isAfter(waktu));
   }
 
   private boolean adaJualLedgerHidup(Long persediaanId) {

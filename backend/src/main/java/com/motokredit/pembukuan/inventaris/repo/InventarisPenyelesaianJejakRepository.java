@@ -9,4 +9,7 @@ public interface InventarisPenyelesaianJejakRepository
 
   Optional<InventarisPenyelesaianJejak>
       findFirstByTransaksiInventarisIdAndReversedFalseOrderByIdDesc(Long transaksiInventarisId);
+
+  Optional<InventarisPenyelesaianJejak> findFirstByTransaksiInventarisIdOrderByIdDesc(
+      Long transaksiInventarisId);
 }

@@ -5,6 +5,7 @@ import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.AutoDebetAllocation;
+import com.motokredit.eod.domain.LoanFeeAmortStep;
 import com.motokredit.eod.repo.AutoDebetAllocationRepository;
 import com.motokredit.eod.repo.ContractEodSnapshotRepository;
 import com.motokredit.eod.repo.LoanFeeAmortStepRepository;
@@ -23,12 +24,17 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.repo.LoanFeeAmortStateRepository;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
+import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
+import com.motokredit.transaksi.repo.TransaksiEarlyPayoffRepository;
 import com.motokredit.transaksi.web.dto.TransaksiReversalKomplemenResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,6 +73,8 @@ public class TransaksiDroppingReversalKomplemenService {
   private final AutoDebetAllocationRepository allocationRepository;
   private final ContractEodSnapshotRepository contractEodSnapshotRepository;
   private final TunggakDendaKolService tunggakDendaKolService;
+  private final PersediaanConvertJejakRepository convertJejakRepository;
+  private final TransaksiEarlyPayoffRepository earlyPayoffRepository;
 
   public TransaksiDroppingReversalKomplemenService(
       LoanContractRepository loanContractRepository,
@@ -79,7 +87,9 @@ public class TransaksiDroppingReversalKomplemenService {
       LoanFeeAmortStepRepository amortStepRepository,
       AutoDebetAllocationRepository allocationRepository,
       ContractEodSnapshotRepository contractEodSnapshotRepository,
-      TunggakDendaKolService tunggakDendaKolService) {
+      TunggakDendaKolService tunggakDendaKolService,
+      PersediaanConvertJejakRepository convertJejakRepository,
+      TransaksiEarlyPayoffRepository earlyPayoffRepository) {
     this.loanContractRepository = loanContractRepository;
     this.stubJournalRepository = stubJournalRepository;
     this.otorisasiRequestRepository = otorisasiRequestRepository;
@@ -91,6 +101,8 @@ public class TransaksiDroppingReversalKomplemenService {
     this.allocationRepository = allocationRepository;
     this.contractEodSnapshotRepository = contractEodSnapshotRepository;
     this.tunggakDendaKolService = tunggakDendaKolService;
+    this.convertJejakRepository = convertJejakRepository;
+    this.earlyPayoffRepository = earlyPayoffRepository;
   }
 
   @Transactional(readOnly = true)
@@ -214,7 +226,11 @@ public class TransaksiDroppingReversalKomplemenService {
             "0 / nilai sebelum drop"));
     out.add(
         new TransaksiReversalKomplemenResponse(
-            "Seed amortisasi biaya", "ada", "dibatalkan"));
+            "Seed amortisasi biaya",
+            "ada",
+            amortStepRepository.findByLoanContractIdOrderByIdAsc(loan.getId()).isEmpty()
+                ? "dibatalkan"
+                : "dibatalkan; sisa menjadi 0, jejak amortisasi pelunasan tetap disimpan"));
     out.add(
         new TransaksiReversalKomplemenResponse(
             "Stub aktivasi", "hidup", "ditandai reversed"));
@@ -261,7 +277,22 @@ public class TransaksiDroppingReversalKomplemenService {
     List<LoanFeeAmortState> states =
         amortStateRepository.findByLoanContractIdOrderByIdAsc(loan.getId());
     if (states != null && !states.isEmpty()) {
-      amortStateRepository.deleteAll(states);
+      // State yang dirujuk step audit tidak boleh dihapus (FK); cukup dinolkan.
+      Set<Long> dirujukStep =
+          amortStepRepository.findByLoanContractIdOrderByIdAsc(loan.getId()).stream()
+              .map(LoanFeeAmortStep::getLoanFeeAmortStateId)
+              .collect(Collectors.toSet());
+      List<LoanFeeAmortState> dihapus = new ArrayList<>();
+      for (LoanFeeAmortState state : states) {
+        if (dirujukStep.contains(state.getId())) {
+          state.setSisaBelumDiamor(BigDecimal.ZERO);
+          state.touchUpdatedAt();
+          amortStateRepository.save(state);
+        } else {
+          dihapus.add(state);
+        }
+      }
+      amortStateRepository.deleteAll(dihapus);
     }
 
     balanceRepository.delete(balance);
@@ -400,8 +431,11 @@ public class TransaksiDroppingReversalKomplemenService {
         .isPresent()) {
       return true;
     }
-    if (amortStepRepository.existsByLoanContractId(loanContractId)) {
-      return true;
+    for (LoanFeeAmortStep step :
+        amortStepRepository.findByLoanContractIdOrderByIdAsc(loanContractId)) {
+      if (!isJejakPelunasanReversed(step)) {
+        return true;
+      }
     }
     List<AutoDebetAllocation> alokasi =
         allocationRepository.findByLoanContractIdOrderByBusinessDateAscIdAsc(loanContractId);
@@ -422,6 +456,17 @@ public class TransaksiDroppingReversalKomplemenService {
       }
     }
     return false;
+  }
+
+  /** Step audit dari pelunasan yang terbukti sudah di-reverse; bukan aktivitas EOD. */
+  private boolean isJejakPelunasanReversed(LoanFeeAmortStep step) {
+    return step.getEarlyPayoffId() != null
+        && step.getEodRunId() == null
+        && LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN.equals(step.getJenis())
+        && earlyPayoffRepository
+            .findById(step.getEarlyPayoffId())
+            .filter(p -> TransaksiEarlyPayoff.STATUS_REVERSED.equals(p.getStatus()))
+            .isPresent();
   }
 
   private static boolean isEodJournal(JournalEntry journal) {
@@ -500,8 +545,9 @@ public class TransaksiDroppingReversalKomplemenService {
       if (journal == null) {
         continue;
       }
-      if (JournalEventTypes.PERSEDIAAN_CONVERT.equals(journal.getEventType())
-          || JournalEventTypes.SRC_PERSEDIAAN_CONVERT.equals(journal.getSourceType())) {
+      if ((JournalEventTypes.PERSEDIAAN_CONVERT.equals(journal.getEventType())
+              || JournalEventTypes.SRC_PERSEDIAAN_CONVERT.equals(journal.getSourceType()))
+          && !convertJejakRepository.existsByJournalEntryIdAndReversedTrue(journal.getId())) {
         return true;
       }
     }

@@ -45,6 +45,7 @@ import org.springframework.http.HttpStatus;
 class TransaksiInventarisBddReversalKomplemenServiceTest {
 
   private static final long INV_ID = 21L;
+  private static final long JEJAK_ID = 9L;
   private static final long BDD_ID = 45L;
   private static final long USER_ID = 4L;
   private static final LocalDate HARI_INI = LocalDate.of(2026, 12, 22);
@@ -136,15 +137,13 @@ class TransaksiInventarisBddReversalKomplemenServiceTest {
     stubInventaris(header, List.of(posted, cancelled));
     stubSettleJournals();
     InventarisPenyelesaianJejak jejak = jejakSettle("12");
-    when(penyelesaianJejakRepository.findFirstByTransaksiInventarisIdAndReversedFalseOrderByIdDesc(
-            INV_ID))
-        .thenReturn(Optional.of(jejak));
+    when(penyelesaianJejakRepository.findById(JEJAK_ID)).thenReturn(Optional.of(jejak));
 
-    assertNull(service.alasanTidakDapatDiundo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID));
+    assertNull(service.alasanTidakDapatDiundo(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID));
     List<JournalEntry> journals =
-        service.loadJournals(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID);
+        service.loadJournals(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID);
     assertEquals(2, journals.size());
-    service.undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID);
+    service.undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID);
 
     assertEquals(TransaksiAmorStatuses.AKTIF, header.getStatus());
     assertEquals(AmorLineStatuses.POSTED, posted.getStatus());
@@ -159,14 +158,14 @@ class TransaksiInventarisBddReversalKomplemenServiceTest {
     stubSettleJournals();
 
     String alasan =
-        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID);
+        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID);
 
     assertEquals(
         TransaksiInventarisBddReversalKomplemenService.MSG_JEJAK_SETTLE_HILANG, alasan);
     ApiException ex =
         assertThrows(
             ApiException.class,
-            () -> service.undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID));
+            () -> service.undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID));
     assertEquals(HttpStatus.CONFLICT, ex.getStatus());
     assertEquals(TransaksiAmorStatuses.SELESAI, header.getStatus());
   }
@@ -176,14 +175,12 @@ class TransaksiInventarisBddReversalKomplemenServiceTest {
     TransaksiInventaris header = inventarisSelesai();
     stubInventaris(header, List.of(invLine(12L, AmorLineStatuses.CANCELLED)));
     stubSettleJournals();
-    when(penyelesaianJejakRepository.findFirstByTransaksiInventarisIdAndReversedFalseOrderByIdDesc(
-            INV_ID))
-        .thenReturn(Optional.of(jejakSettle("12")));
+    when(penyelesaianJejakRepository.findById(JEJAK_ID)).thenReturn(Optional.of(jejakSettle("12")));
     when(eodRunRepository.existsByBusinessDateAndStatus(HARI_INI, EodRun.STATUS_SUCCESS))
         .thenReturn(true);
 
     String alasan =
-        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID);
+        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID);
 
     assertEquals(TransaksiInventarisBddReversalKomplemenService.MSG_EOD_SETELAH_SETTLE, alasan);
   }
@@ -300,7 +297,7 @@ class TransaksiInventarisBddReversalKomplemenServiceTest {
 
   private InventarisPenyelesaianJejak jejakSettle(String cancelledIds) {
     InventarisPenyelesaianJejak jejak = new InventarisPenyelesaianJejak();
-    setId(jejak, 9L);
+    setId(jejak, JEJAK_ID);
     jejak.setTransaksiInventarisId(INV_ID);
     jejak.setUserId(USER_ID);
     jejak.setTanggal(HARI_INI);

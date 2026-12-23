@@ -14,6 +14,7 @@ import com.motokredit.accounting.domain.JournalEventTypes;
 import com.motokredit.accounting.repo.JournalEntryRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.eod.domain.ContractEodSnapshot;
+import com.motokredit.eod.domain.LoanFeeAmortStep;
 import com.motokredit.eod.repo.AutoDebetAllocationRepository;
 import com.motokredit.eod.repo.ContractEodSnapshotRepository;
 import com.motokredit.eod.repo.LoanFeeAmortStepRepository;
@@ -32,10 +33,14 @@ import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.loan.repo.LoanFeeAmortStateRepository;
 import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
+import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
+import com.motokredit.transaksi.repo.TransaksiEarlyPayoffRepository;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,6 +74,8 @@ class TransaksiDroppingReversalKomplemenServiceTest {
   @Mock private AutoDebetAllocationRepository allocationRepository;
   @Mock private ContractEodSnapshotRepository contractEodSnapshotRepository;
   @Mock private TunggakDendaKolService tunggakDendaKolService;
+  @Mock private PersediaanConvertJejakRepository convertJejakRepository;
+  @Mock private TransaksiEarlyPayoffRepository earlyPayoffRepository;
 
   private TransaksiDroppingReversalKomplemenService service;
   private LoanContract loan;
@@ -96,7 +103,9 @@ class TransaksiDroppingReversalKomplemenServiceTest {
             amortStepRepository,
             allocationRepository,
             contractEodSnapshotRepository,
-            tunggakDendaKolService);
+            tunggakDendaKolService,
+            convertJejakRepository,
+            earlyPayoffRepository);
     stubAktivasiTanpaLanjutan();
   }
 
@@ -135,6 +144,137 @@ class TransaksiDroppingReversalKomplemenServiceTest {
     assertEquals(PENGAJU_ID, src.pengajuId());
     assertEquals(SYSTEM_DATE, src.tanggal());
     assertEquals(new BigDecimal("10000000.00"), src.plafon());
+  }
+
+  @Test
+  void convertSudahDireverse_droppingBolehDiundo() {
+    stubConvert(201L);
+    when(convertJejakRepository.existsByJournalEntryIdAndReversedTrue(201L)).thenReturn(true);
+
+    assertNull(service.alasanTidakDapatDiundo(CONTRACT_ID));
+    service.undo(CONTRACT_ID);
+    assertEquals(LoanContractStatus.REVERSED, loan.getStatus());
+  }
+
+  @Test
+  void convertUlangSetelahReverse_droppingTetapDitolak() {
+    stubConvert(201L, 202L);
+    when(convertJejakRepository.existsByJournalEntryIdAndReversedTrue(201L)).thenReturn(true);
+
+    assertConvertMemblokir();
+  }
+
+  /** Mock tanpa stub = tidak ada jejak reversed, sama dengan jurnal lama tanpa jejak. */
+  @Test
+  void convertTanpaJejak_droppingTetapDitolak() {
+    stubConvert(201L);
+
+    assertConvertMemblokir();
+  }
+
+  @Test
+  void pelunasanSudahDireverse_droppingBolehDanStateBerjejakDisimpan() {
+    LoanFeeAmortState tanpaStep = new LoanFeeAmortState();
+    setId(tanpaStep, 42L);
+    tanpaStep.setNominalAwal(new BigDecimal("20000.00"));
+    tanpaStep.setSisaBelumDiamor(new BigDecimal("20000.00"));
+    when(amortStateRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_ID))
+        .thenReturn(List.of(amort, tanpaStep));
+    stubSteps(stepPelunasan());
+    stubPayoff(TransaksiEarlyPayoff.STATUS_REVERSED);
+
+    assertTrue(
+        service.previewKomplemen(CONTRACT_ID).stream()
+            .anyMatch(k -> k.toString().contains("jejak amortisasi pelunasan tetap disimpan")));
+    service.undo(CONTRACT_ID);
+
+    assertEquals(LoanContractStatus.REVERSED, loan.getStatus());
+    assertEquals(0, amort.getSisaBelumDiamor().signum());
+    verify(amortStateRepository).save(amort);
+    verify(amortStateRepository).deleteAll(List.of(tanpaStep));
+    verify(amortStepRepository, never()).delete(any());
+    verify(amortStepRepository, never()).deleteAll(any());
+  }
+
+  @Test
+  void pelunasanBelumReversedAtauHilang_droppingDitolak() {
+    stubSteps(stepPelunasan());
+    assertStepMemblokir();
+
+    stubPayoff(TransaksiEarlyPayoff.STATUS_POSTED);
+    assertStepMemblokir();
+  }
+
+  @Test
+  void stepEod_droppingDitolakWalauPelunasanReversed() {
+    stubPayoff(TransaksiEarlyPayoff.STATUS_REVERSED);
+
+    LoanFeeAmortStep jto = new LoanFeeAmortStep();
+    jto.setLoanFeeAmortStateId(41L);
+    jto.setEodRunId(5L);
+    jto.setJenis(LoanFeeAmortStep.JENIS_JTO_STEP);
+    stubSteps(stepPelunasan(), jto);
+    assertStepMemblokir();
+
+    LoanFeeAmortStep berEodRun = stepPelunasan();
+    berEodRun.setEodRunId(5L);
+    stubSteps(berEodRun);
+    assertStepMemblokir();
+
+    LoanFeeAmortStep jenisLain = stepPelunasan();
+    jenisLain.setJenis(LoanFeeAmortStep.JENIS_PENUTUP_STOP_AMOR);
+    stubSteps(jenisLain);
+    assertStepMemblokir();
+
+    LoanFeeAmortStep tanpaPayoff = stepPelunasan();
+    tanpaPayoff.setEarlyPayoffId(null);
+    stubSteps(tanpaPayoff);
+    assertStepMemblokir();
+  }
+
+  private void assertStepMemblokir() {
+    ApiException ex = assertThrows(ApiException.class, () -> service.undo(CONTRACT_ID));
+    assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    assertEquals(TransaksiDroppingReversalKomplemenService.MSG_EOD_MENYENTUH, ex.getMessage());
+    verify(balanceRepository, never()).delete(any());
+    assertEquals(LoanContractStatus.ACTIVE, loan.getStatus());
+  }
+
+  private void stubSteps(LoanFeeAmortStep... steps) {
+    when(amortStepRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_ID))
+        .thenReturn(List.of(steps));
+  }
+
+  private void stubPayoff(String status) {
+    TransaksiEarlyPayoff payoff = new TransaksiEarlyPayoff();
+    payoff.setStatus(status);
+    when(earlyPayoffRepository.findById(71L)).thenReturn(Optional.of(payoff));
+  }
+
+  private static LoanFeeAmortStep stepPelunasan() {
+    LoanFeeAmortStep step = new LoanFeeAmortStep();
+    step.setLoanFeeAmortStateId(41L);
+    step.setEarlyPayoffId(71L);
+    step.setJenis(LoanFeeAmortStep.JENIS_PENUTUP_PELUNASAN);
+    return step;
+  }
+
+  private void assertConvertMemblokir() {
+    ApiException ex = assertThrows(ApiException.class, () -> service.undo(CONTRACT_ID));
+    assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    assertEquals(TransaksiDroppingReversalKomplemenService.MSG_KEHIDUPAN, ex.getMessage());
+    verify(balanceRepository, never()).delete(any());
+    assertEquals(LoanContractStatus.ACTIVE, loan.getStatus());
+  }
+
+  private void stubConvert(long... journalIds) {
+    List<JournalEntry> journals = new ArrayList<>(List.of(jurnalCair, jurnalPpka, jurnalPair1));
+    for (long id : journalIds) {
+      JournalEntry convert = journal(id, 64L, JournalEventTypes.PERSEDIAAN_CONVERT);
+      convert.setSourceType(JournalEventTypes.SRC_PERSEDIAAN_CONVERT);
+      journals.add(convert);
+    }
+    when(journalEntryRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_ID)).thenReturn(journals);
   }
 
   private void stubAktivasiTanpaLanjutan() {
@@ -194,7 +334,7 @@ class TransaksiDroppingReversalKomplemenServiceTest {
     amort.setSisaBelumDiamor(new BigDecimal("50000.00"));
     amort.setJumlahStepSudah(0);
     when(amortStateRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_ID)).thenReturn(List.of(amort));
-    when(amortStepRepository.existsByLoanContractId(CONTRACT_ID)).thenReturn(false);
+    when(amortStepRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_ID)).thenReturn(List.of());
     when(allocationRepository.findByLoanContractIdOrderByBusinessDateAscIdAsc(CONTRACT_ID))
         .thenReturn(List.of());
     when(contractEodSnapshotRepository.findByLoanContractIdAndBusinessDate(CONTRACT_ID, SYSTEM_DATE))

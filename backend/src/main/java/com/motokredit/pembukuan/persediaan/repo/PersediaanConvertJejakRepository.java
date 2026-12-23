@@ -14,4 +14,7 @@ public interface PersediaanConvertJejakRepository
       Long persediaanId);
 
   boolean existsByPersediaanIdAndReversedFalse(Long persediaanId);
+
+  /** True hanya jika convert dengan jurnal ini terbukti sudah di-reverse. Tanpa jejak = false. */
+  boolean existsByJournalEntryIdAndReversedTrue(Long journalEntryId);
 }

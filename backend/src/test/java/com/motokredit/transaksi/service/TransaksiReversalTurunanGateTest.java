@@ -2,6 +2,7 @@ package com.motokredit.transaksi.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,6 +45,7 @@ import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaJenis;
@@ -111,6 +113,7 @@ class TransaksiReversalTurunanGateTest {
   private static final long ALLOC_ID = 62L;
   private static final long CONVERT_JOURNAL_ID = 63L;
   private static final long PERSEDIAAN_ID = 64L;
+  private static final long CONVERT_ULANG_JOURNAL_ID = 65L;
   private static final String TRANSFER_KODE = "0512000012222601";
   private static final String SETORAN_KODE = "0112000012222601";
   private static final String PENARIKAN_KODE = "0312000012222601";
@@ -161,9 +164,11 @@ class TransaksiReversalTurunanGateTest {
   @Mock private AutoDebetAllocationRepository autoDebetAllocationRepository;
   @Mock private ActivationStubJournalRepository activationStubJournalRepository;
   @Mock private MasterTransaksiGlobalRepository masterTransaksiGlobalRepository;
+  @Mock private PersediaanConvertJejakRepository convertJejakRepository;
 
   private final AtomicLong reversalIds = new AtomicLong(50);
   private UserAccount teller;
+  private TransaksiReversalTurunanService turunanService;
   private TransaksiReversalService service;
   private TransaksiDeposit deposit;
   private TransaksiWithdrawal withdrawal;
@@ -171,7 +176,7 @@ class TransaksiReversalTurunanGateTest {
   @BeforeEach
   void setUp() {
     teller = user(USER_ID);
-    TransaksiReversalTurunanService turunanService =
+    turunanService =
         new TransaksiReversalTurunanService(
             depositRepository,
             withdrawalRepository,
@@ -191,7 +196,8 @@ class TransaksiReversalTurunanGateTest {
             journalEntryRepository,
             journalLineRepository,
             activationStubJournalRepository,
-            masterTransaksiGlobalRepository);
+            masterTransaksiGlobalRepository,
+            convertJejakRepository);
     service =
         new TransaksiReversalService(
             depositRepository,
@@ -580,6 +586,75 @@ class TransaksiReversalTurunanGateTest {
   }
 
   @Test
+  void setoranLaluConvertTitipanDireverse_setoranBolehDireverse() {
+    stubPostedSetoran();
+    stubSetoranSiapReverse();
+    stubConvertJournal(T2, TITIPAN_COA);
+    stubConvertDireverse(CONVERT_JOURNAL_ID);
+
+    assertTrue(service.lookup(teller, SETORAN_KODE).eligible());
+
+    TransaksiReversalMutationResponse res =
+        service.create(
+            teller, new CreateTransaksiReversalRequest(SETORAN_KODE, "koreksi", null, null, null));
+    assertEquals("POSTED", res.status());
+  }
+
+  @Test
+  void convertUlangSetelahReverse_reverseSetoranTetapDitolak() {
+    stubPostedSetoran();
+    stubJournal(TransaksiReversal.SRC_DEPOSIT, DEPOSIT_ID, 101L);
+    stubJurnalKontrak(
+        convertJournal(CONVERT_JOURNAL_ID, T2, TITIPAN_COA),
+        convertJournal(CONVERT_ULANG_JOURNAL_ID, T2.plusSeconds(60), TITIPAN_COA));
+    stubConvertDireverse(CONVERT_JOURNAL_ID);
+
+    TransaksiReversalLookupResponse lookup = service.lookup(teller, SETORAN_KODE);
+    assertFalse(lookup.eligible());
+    assertTrue(lookup.ineligibleReason().contains("Convert persediaan ke agunan (#" + PERSEDIAAN_ID + ")"));
+
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () ->
+                service.create(
+                    teller,
+                    new CreateTransaksiReversalRequest(SETORAN_KODE, "koreksi", null, null, null)));
+    assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    verify(cabangTrxJurnalService, never())
+        .postReversalMirror(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  void droppingLaluConvert_hanyaConvertHidupYangMemblokir() {
+    JournalEntry aktivasi = journalNonTeller(301L, T0, JournalEventTypes.LOAN_DISBURSED);
+    aktivasi.setSourceType(JournalEventTypes.SRC_LOAN_ACTIVATION);
+    JournalEntry pertama = convertJournal(CONVERT_JOURNAL_ID, T1, 90L);
+    stubJurnalKontrak(aktivasi, pertama);
+
+    // Tanpa jejak reversed (termasuk jurnal lama tanpa jejak): tetap memblokir.
+    assertDroppingDiblokirConvert();
+
+    stubConvertDireverse(CONVERT_JOURNAL_ID);
+    assertNull(turunanService.alasanTurunan(TransaksiReversal.SRC_LOAN_ACTIVATION, CONTRACT_SUMBER));
+
+    stubJurnalKontrak(aktivasi, pertama, convertJournal(CONVERT_ULANG_JOURNAL_ID, T2, 90L));
+    assertDroppingDiblokirConvert();
+  }
+
+  private void assertDroppingDiblokirConvert() {
+    String alasan =
+        turunanService.alasanTurunan(TransaksiReversal.SRC_LOAN_ACTIVATION, CONTRACT_SUMBER);
+    assertEquals(
+        TransaksiReversalTurunanService.MSG_PREFIX
+            + "Convert persediaan ke agunan (#"
+            + PERSEDIAAN_ID
+            + ")"
+            + TransaksiReversalTurunanService.MSG_SUFFIX,
+        alasan);
+  }
+
+  @Test
   void pelunasanAutoDebetConvertLebihLama_reverseSetoranTetapBoleh() {
     stubPostedSetoran();
     stubSetoranSiapReverse();
@@ -750,17 +825,29 @@ class TransaksiReversalTurunanGateTest {
   }
 
   private void stubConvertJournal(Instant createdAt, long debitCoaId) {
-    JournalEntry entry = journalNonTeller(CONVERT_JOURNAL_ID, createdAt, JournalEventTypes.PERSEDIAAN_CONVERT);
+    stubJurnalKontrak(convertJournal(CONVERT_JOURNAL_ID, createdAt, debitCoaId));
+  }
+
+  private JournalEntry convertJournal(long journalId, Instant createdAt, long debitCoaId) {
+    JournalEntry entry = journalNonTeller(journalId, createdAt, JournalEventTypes.PERSEDIAAN_CONVERT);
     entry.setSourceType(JournalEventTypes.SRC_PERSEDIAAN_CONVERT);
     entry.setSourceId(PERSEDIAAN_ID);
     entry.setLoanContractId(CONTRACT_SUMBER);
-    when(journalEntryRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_SUMBER))
-        .thenReturn(List.of(entry));
-    when(journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(CONVERT_JOURNAL_ID))
+    when(journalLineRepository.findByJournalEntryIdOrderByLineNoAsc(journalId))
         .thenReturn(
             List.of(
                 journalLine(1, debitCoaId, JournalLine.SIDE_DEBET),
                 journalLine(2, 90L, JournalLine.SIDE_KREDIT)));
+    return entry;
+  }
+
+  private void stubJurnalKontrak(JournalEntry... journals) {
+    when(journalEntryRepository.findByLoanContractIdOrderByIdAsc(CONTRACT_SUMBER))
+        .thenReturn(List.of(journals));
+  }
+
+  private void stubConvertDireverse(long journalId) {
+    when(convertJejakRepository.existsByJournalEntryIdAndReversedTrue(journalId)).thenReturn(true);
   }
 
   private void stubPair1Journal(Instant createdAt, long debitCoaId) {

@@ -17,6 +17,7 @@ import com.motokredit.master.transaksi.domain.MasterTransaksiGlobal;
 import com.motokredit.master.transaksi.repo.MasterTransaksiGlobalRepository;
 import com.motokredit.pembukuan.persediaan.domain.PersediaanStatus;
 import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
 import com.motokredit.pembukuan.rincianaba.service.RincianAbaService;
@@ -99,6 +100,7 @@ public class TransaksiReversalTurunanService {
   private final JournalLineRepository journalLineRepository;
   private final ActivationStubJournalRepository activationStubJournalRepository;
   private final MasterTransaksiGlobalRepository masterTransaksiGlobalRepository;
+  private final PersediaanConvertJejakRepository convertJejakRepository;
 
   public TransaksiReversalTurunanService(
       TransaksiDepositRepository depositRepository,
@@ -119,7 +121,8 @@ public class TransaksiReversalTurunanService {
       JournalEntryRepository journalEntryRepository,
       JournalLineRepository journalLineRepository,
       ActivationStubJournalRepository activationStubJournalRepository,
-      MasterTransaksiGlobalRepository masterTransaksiGlobalRepository) {
+      MasterTransaksiGlobalRepository masterTransaksiGlobalRepository,
+      PersediaanConvertJejakRepository convertJejakRepository) {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
@@ -139,6 +142,7 @@ public class TransaksiReversalTurunanService {
     this.journalLineRepository = journalLineRepository;
     this.activationStubJournalRepository = activationStubJournalRepository;
     this.masterTransaksiGlobalRepository = masterTransaksiGlobalRepository;
+    this.convertJejakRepository = convertJejakRepository;
   }
 
   /**
@@ -524,6 +528,9 @@ public class TransaksiReversalTurunanService {
       if (!convertMemotongTitipan(journal, titipanCoaId)) {
         continue;
       }
+      if (convertJejakRepository.existsByJournalEntryIdAndReversedTrue(journal.getId())) {
+        continue;
+      }
       Long persediaanId = journal.getSourceId() != null ? journal.getSourceId() : journal.getId();
       if (hidupLebihBaru(
           TBL_PERSEDIAAN_CONVERT,
@@ -721,6 +728,9 @@ public class TransaksiReversalTurunanService {
     for (JournalEntry journal :
         safe(journalEntryRepository.findByLoanContractIdOrderByIdAsc(loanContractId))) {
       if (!isConvertJournal(journal)) {
+        continue;
+      }
+      if (convertJejakRepository.existsByJournalEntryIdAndReversedTrue(journal.getId())) {
         continue;
       }
       Long persediaanId = journal.getSourceId() != null ? journal.getSourceId() : journal.getId();

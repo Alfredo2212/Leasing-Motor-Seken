@@ -37,6 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Undo komplemen pengadaan Inventaris/BDD dan penyelesaian Inventaris. Amortisasi EOD tidak
  * di-reverse di halaman ini. Data lama tanpa jejak settle hanya boleh jika baris CANCELLED masih
  * bisa dibedakan dari POSTED EOD.
+ *
+ * <p>Untuk {@code INVENTARIS_SETTLE}, {@code sourceId} adalah id jejak penyelesaian, bukan id
+ * inventaris, sehingga setiap penyelesaian di-reverse sendiri.
  */
 @Service
 public class TransaksiInventarisBddReversalKomplemenService {
@@ -115,7 +118,8 @@ public class TransaksiInventarisBddReversalKomplemenService {
       case TransaksiReversal.JENIS_INVENTARIS_PENGADAAN ->
           resolveInventarisPengadaan(requireInventarisByNomor(identifierRaw));
       case TransaksiReversal.JENIS_INVENTARIS_PENYELESAIAN ->
-          resolveInventarisPenyelesaian(requireInventarisByNomor(identifierRaw));
+          resolveInventarisPenyelesaian(
+              jejakUntukLookup(requireInventarisByNomor(identifierRaw).getId()));
       case TransaksiReversal.JENIS_BDD_PENGADAAN -> resolveBddPengadaan(parseBddId(identifierRaw));
       default ->
           throw new ApiException(
@@ -132,7 +136,7 @@ public class TransaksiInventarisBddReversalKomplemenService {
       return resolveInventarisPengadaan(requireInventaris(sourceId));
     }
     if (TransaksiReversal.SRC_INVENTARIS_SETTLE.equals(sourceTable)) {
-      return resolveInventarisPenyelesaian(requireInventaris(sourceId));
+      return resolveInventarisPenyelesaian(requireJejak(sourceId));
     }
     if (TransaksiReversal.SRC_TRANSAKSI_BDD.equals(sourceTable)) {
       return resolveBddPengadaan(sourceId);
@@ -175,7 +179,11 @@ public class TransaksiInventarisBddReversalKomplemenService {
       return out;
     }
     if (TransaksiReversal.SRC_INVENTARIS_SETTLE.equals(sourceTable)) {
-      TransaksiInventaris header = inventarisRepository.findById(sourceId).orElse(null);
+      TransaksiInventaris header =
+          penyelesaianJejakRepository
+              .findById(sourceId)
+              .flatMap(j -> inventarisRepository.findById(j.getTransaksiInventarisId()))
+              .orElse(null);
       if (header != null) {
         out.add(
             new TransaksiReversalKomplemenResponse(
@@ -278,34 +286,29 @@ public class TransaksiInventarisBddReversalKomplemenService {
         header.getCreatedAt());
   }
 
-  private AmorSource resolveInventarisPenyelesaian(TransaksiInventaris header) {
-    InventarisPenyelesaianJejak jejak = liveJejak(header.getId());
-    List<JournalEntry> journals = loadSettleJournals(header.getId());
+  private AmorSource resolveInventarisPenyelesaian(InventarisPenyelesaianJejak jejak) {
+    TransaksiInventaris header = requireInventaris(jejak.getTransaksiInventarisId());
+    List<JournalEntry> journals = loadSettleJournals(jejak.getId());
     JournalEntry last = journals.isEmpty() ? null : journals.get(journals.size() - 1);
     boolean live =
-        TransaksiAmorStatuses.SELESAI.equals(header.getStatus())
-            && (jejak == null || !jejak.isReversed());
+        TransaksiAmorStatuses.SELESAI.equals(header.getStatus()) && !jejak.isReversed();
     String status = live ? "POSTED" : "REVERSED";
-    LocalDate tanggal =
-        last != null
-            ? last.getBusinessDate()
-            : jejak != null ? jejak.getTanggal() : header.getTanggalPenyelesaian();
-    Long owner = pemilikPenyelesaian(header, jejak, last);
+    LocalDate tanggal = last != null ? last.getBusinessDate() : jejak.getTanggal();
     String identifier =
         header.getNomorInventaris() != null && !header.getNomorInventaris().isBlank()
             ? header.getNomorInventaris()
             : "#" + header.getId();
     return new AmorSource(
         TransaksiReversal.SRC_INVENTARIS_SETTLE,
-        header.getId(),
+        jejak.getId(),
         TransaksiReversal.JENIS_INVENTARIS_PENYELESAIAN,
         identifier,
-        owner,
+        jejak.getUserId(),
         status,
         tanggal,
         header.getNominal(),
         "Inventaris — penyelesaian",
-        header.getUpdatedAt());
+        jejak.getCreatedAt());
   }
 
   private AmorSource resolveBddPengadaan(Long bddId) {
@@ -350,38 +353,31 @@ public class TransaksiInventarisBddReversalKomplemenService {
     return null;
   }
 
-  private String alasanInventarisPenyelesaian(Long inventarisId) {
-    TransaksiInventaris header = inventarisRepository.findById(inventarisId).orElse(null);
-    if (header == null) {
-      return MSG_INVENTARIS_TIDAK_DITEMUKAN;
-    }
-    if (!TransaksiAmorStatuses.SELESAI.equals(header.getStatus())) {
-      return MSG_SUDAH_REVERSED;
-    }
-    InventarisPenyelesaianJejak jejak = liveJejak(header.getId());
+  private String alasanInventarisPenyelesaian(Long jejakId) {
+    InventarisPenyelesaianJejak jejak = penyelesaianJejakRepository.findById(jejakId).orElse(null);
     if (jejak == null) {
       return MSG_JEJAK_SETTLE_HILANG;
     }
-    if (jejak.isReversed()) {
+    TransaksiInventaris header =
+        inventarisRepository.findById(jejak.getTransaksiInventarisId()).orElse(null);
+    if (header == null) {
+      return MSG_INVENTARIS_TIDAK_DITEMUKAN;
+    }
+    if (jejak.isReversed() || !TransaksiAmorStatuses.SELESAI.equals(header.getStatus())) {
       return MSG_SUDAH_REVERSED;
     }
-    List<JournalEntry> journals = loadSettleJournals(header.getId());
+    List<JournalEntry> journals = loadSettleJournals(jejak.getId());
     if (journals.isEmpty()) {
       return "Jurnal transaksi sumber tidak ditemukan; tidak bisa mirror reversal.";
     }
     if (jejak.getUserId() == null) {
       return MSG_PEMILIK_SETTLE;
     }
-    LocalDate tanggalSettle =
-        header.getTanggalPenyelesaian() != null
-            ? header.getTanggalPenyelesaian()
-            : journals.get(journals.size() - 1).getBusinessDate();
-    if (tanggalSettle != null
-        && eodRunRepository.existsByBusinessDateAndStatus(
-            tanggalSettle, EodRun.STATUS_SUCCESS)) {
+    if (eodRunRepository.existsByBusinessDateAndStatus(
+        jejak.getTanggal(), EodRun.STATUS_SUCCESS)) {
       return MSG_EOD_SETELAH_SETTLE;
     }
-    if (cancelledLineIds(header, jejak) == null) {
+    if (parseIds(jejak.getCancelledLineIds()) == null) {
       return MSG_SETTLE_TIDAK_PASTI;
     }
     return null;
@@ -418,13 +414,11 @@ public class TransaksiInventarisBddReversalKomplemenService {
     inventarisRepository.save(header);
   }
 
-  private void undoInventarisPenyelesaian(Long inventarisId) {
-    TransaksiInventaris header = requireInventaris(inventarisId);
-    InventarisPenyelesaianJejak jejak = liveJejak(header.getId());
-    if (jejak == null) {
-      throw new ApiException(HttpStatus.CONFLICT, MSG_JEJAK_SETTLE_HILANG);
-    }
-    List<Long> cancelled = cancelledLineIds(header, jejak);
+  private void undoInventarisPenyelesaian(Long jejakId) {
+    InventarisPenyelesaianJejak jejak = requireJejak(jejakId);
+    TransaksiInventaris header = requireInventaris(jejak.getTransaksiInventarisId());
+    // Null = tidak pasti. List kosong sah jika settle tidak membatalkan baris PENDING.
+    List<Long> cancelled = parseIds(jejak.getCancelledLineIds());
     if (cancelled == null) {
       throw new ApiException(HttpStatus.CONFLICT, MSG_SETTLE_TIDAK_PASTI);
     }
@@ -446,10 +440,8 @@ public class TransaksiInventarisBddReversalKomplemenService {
     header.setUserPenyelesaianId(null);
     header.touchUpdatedAt();
     inventarisRepository.save(header);
-    if (jejak != null) {
-      jejak.setReversed(true);
-      penyelesaianJejakRepository.save(jejak);
-    }
+    jejak.setReversed(true);
+    penyelesaianJejakRepository.save(jejak);
   }
 
   private void undoBddPengadaan(Long bddId) {
@@ -466,20 +458,14 @@ public class TransaksiInventarisBddReversalKomplemenService {
     bddRepository.save(header);
   }
 
-  private List<JournalEntry> loadSettleJournals(Long inventarisId) {
-    TransaksiInventaris header = inventarisRepository.findById(inventarisId).orElse(null);
-    InventarisPenyelesaianJejak jejak = liveJejak(inventarisId);
-    Long pair2Id =
-        jejak != null
-            ? jejak.getSettlePair2JournalEntryId()
-            : header == null ? null : header.getSettlePair2JournalEntryId();
-    Long specialId =
-        jejak != null
-            ? jejak.getSettleSpecialJournalEntryId()
-            : header == null ? null : header.getSettleSpecialJournalEntryId();
+  private List<JournalEntry> loadSettleJournals(Long jejakId) {
+    InventarisPenyelesaianJejak jejak = penyelesaianJejakRepository.findById(jejakId).orElse(null);
+    if (jejak == null) {
+      return List.of();
+    }
     List<JournalEntry> loaded = new ArrayList<>();
-    addJournal(loaded, pair2Id);
-    addJournal(loaded, specialId);
+    addJournal(loaded, jejak.getSettlePair2JournalEntryId());
+    addJournal(loaded, jejak.getSettleSpecialJournalEntryId());
     loaded.sort((a, b) -> Long.compare(a.getId(), b.getId()));
     return loaded;
   }
@@ -491,33 +477,21 @@ public class TransaksiInventarisBddReversalKomplemenService {
     journalEntryRepository.findById(journalId).ifPresent(loaded::add);
   }
 
-  /**
-   * Null = tidak pasti. List kosong sah jika settle tidak membatalkan baris PENDING (semua sudah
-   * POSTED EOD). Jejak wajib; data lama tanpa jejak ditolak.
-   */
-  private List<Long> cancelledLineIds(
-      TransaksiInventaris header, InventarisPenyelesaianJejak jejak) {
-    if (jejak == null) {
-      return null;
-    }
-    return parseIds(jejak.getCancelledLineIds());
-  }
-
-  private Long pemilikPenyelesaian(
-      TransaksiInventaris header, InventarisPenyelesaianJejak jejak, JournalEntry journal) {
-    if (jejak != null && jejak.getUserId() != null) {
-      return jejak.getUserId();
-    }
-    if (header.getUserPenyelesaianId() != null) {
-      return header.getUserPenyelesaianId();
-    }
-    return journal == null ? null : journal.getCreatedByUserId();
-  }
-
-  private InventarisPenyelesaianJejak liveJejak(Long inventarisId) {
+  /** Jejak yang masih hidup; jika tidak ada, jejak reversed terakhir agar tampil sudah di-reversal. */
+  private InventarisPenyelesaianJejak jejakUntukLookup(Long inventarisId) {
     return penyelesaianJejakRepository
         .findFirstByTransaksiInventarisIdAndReversedFalseOrderByIdDesc(inventarisId)
-        .orElse(null);
+        .or(
+            () ->
+                penyelesaianJejakRepository.findFirstByTransaksiInventarisIdOrderByIdDesc(
+                    inventarisId))
+        .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, MSG_JEJAK_SETTLE_HILANG));
+  }
+
+  private InventarisPenyelesaianJejak requireJejak(Long jejakId) {
+    return penyelesaianJejakRepository
+        .findById(jejakId)
+        .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, MSG_JEJAK_SETTLE_HILANG));
   }
 
   private boolean adaPostedInventaris(Long inventarisId) {

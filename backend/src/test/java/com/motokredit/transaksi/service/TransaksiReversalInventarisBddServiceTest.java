@@ -71,6 +71,7 @@ class TransaksiReversalInventarisBddServiceTest {
 
   private static final long USER_ID = 4L;
   private static final long INV_ID = 21L;
+  private static final long JEJAK_ID = 9L;
   private static final long BDD_ID = 45L;
   private static final LocalDate SYSTEM_DATE = LocalDate.of(2026, 12, 22);
 
@@ -252,7 +253,7 @@ class TransaksiReversalInventarisBddServiceTest {
     var src =
         new TransaksiInventarisBddReversalKomplemenService.AmorSource(
             TransaksiReversal.SRC_INVENTARIS_SETTLE,
-            INV_ID,
+            JEJAK_ID,
             TransaksiReversal.JENIS_INVENTARIS_PENYELESAIAN,
             "INV00021",
             USER_ID,
@@ -266,18 +267,18 @@ class TransaksiReversalInventarisBddServiceTest {
         .thenReturn(src);
     JournalEntry pair2 = journal(301L);
     JournalEntry special = journal(302L);
-    when(inventarisBddKomplemenService.loadJournals(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID))
+    when(inventarisBddKomplemenService.loadJournals(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID))
         .thenReturn(List.of(pair2, special));
     // Undo penyelesaian melepas tautan jurnal settle; setelahnya jurnal tidak bisa ditemukan lagi.
     doAnswer(
             inv -> {
               when(inventarisBddKomplemenService.loadJournals(
-                      TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID))
+                      TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID))
                   .thenReturn(List.of());
               return null;
             })
         .when(inventarisBddKomplemenService)
-        .undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID);
+        .undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID);
     stubJournalLines(301L, "20000.00");
     stubJournalLines(302L, "100000.00");
 
@@ -294,7 +295,7 @@ class TransaksiReversalInventarisBddServiceTest {
                 "INV00021"));
 
     assertEquals("POSTED", res.status());
-    verify(inventarisBddKomplemenService).undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, INV_ID);
+    verify(inventarisBddKomplemenService).undo(TransaksiReversal.SRC_INVENTARIS_SETTLE, JEJAK_ID);
     @SuppressWarnings("unchecked")
     ArgumentCaptor<List<JurnalService.MultiLineSpec>> lines = ArgumentCaptor.forClass(List.class);
     verify(cabangTrxJurnalService)

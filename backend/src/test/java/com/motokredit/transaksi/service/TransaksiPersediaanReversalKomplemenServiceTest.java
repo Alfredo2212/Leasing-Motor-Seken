@@ -1,6 +1,7 @@
 package com.motokredit.transaksi.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,6 +64,7 @@ class TransaksiPersediaanReversalKomplemenServiceTest {
   private static final long UNIT_ID = 12L;
   private static final long USER_ID = 4L;
   private static final LocalDate HARI_INI = LocalDate.of(2026, 12, 22);
+  private static final Instant WAKTU_AWAL = Instant.parse("2026-12-22T03:00:00Z");
 
   @Mock private TransaksiPersediaanRepository persediaanRepository;
   @Mock private PersediaanPengkinianJejakRepository pengkinianRepository;
@@ -285,6 +287,85 @@ class TransaksiPersediaanReversalKomplemenServiceTest {
   }
 
   @Test
+  void mutasiLaluPengkinian_pengkinianBisaDireverseDanHargaKembali() {
+    TransaksiPersediaan unit = unitSetelahMutasiDanPengkinian();
+    PersediaanMutasiJejak mutasi = stubMutasi(WAKTU_AWAL);
+    PersediaanPengkinianJejak pengkinian = stubPengkinian(WAKTU_AWAL.plusSeconds(60));
+
+    assertNull(service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_ADJUST, 21L));
+    service.undo(TransaksiReversal.SRC_PERSEDIAAN_ADJUST, 21L);
+
+    assertEquals(new BigDecimal("10000.00"), unit.getHarga());
+    assertEquals(8, unit.getKuantitas());
+    assertTrue(pengkinian.isReversed());
+    assertFalse(mutasi.isReversed());
+  }
+
+  @Test
+  void mutasiLaluPengkinian_mutasiDitolakSampaiPengkinianDireverse() {
+    TransaksiPersediaan unit = unitSetelahMutasiDanPengkinian();
+    PersediaanMutasiJejak mutasi = stubMutasi(WAKTU_AWAL);
+    stubPengkinian(WAKTU_AWAL.plusSeconds(60));
+
+    ApiException ex =
+        assertThrows(
+            ApiException.class,
+            () -> service.undo(TransaksiReversal.SRC_PERSEDIAAN_MUTASI, 42L));
+    assertEquals(
+        "Tidak dapat di-reversal karena masih ada transaksi lanjutan: "
+            + "Pengkinian harga (#12). Reverse dulu transaksi lanjutan.",
+        ex.getMessage());
+    assertFalse(mutasi.isReversed());
+
+    service.undo(TransaksiReversal.SRC_PERSEDIAAN_ADJUST, 21L);
+    assertNull(service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_MUTASI, 42L));
+    service.undo(TransaksiReversal.SRC_PERSEDIAAN_MUTASI, 42L);
+
+    assertEquals(10, unit.getKuantitas());
+    assertEquals(new BigDecimal("12500.00"), unit.getHarga());
+    assertTrue(mutasi.isReversed());
+  }
+
+  @Test
+  void pengkinianLaluMutasi_pengkinianDitolakSelamaMutasiHidup() {
+    unitSetelahMutasiDanPengkinian();
+    PersediaanMutasiJejak mutasi = stubMutasi(WAKTU_AWAL.plusSeconds(60));
+    stubPengkinian(WAKTU_AWAL);
+
+    assertEquals(
+        TransaksiPersediaanReversalKomplemenService.MSG_BUKAN_TERAKHIR,
+        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_ADJUST, 21L));
+
+    // Satu-satunya pemblokir adalah mutasi itu.
+    mutasi.setReversed(true);
+    assertNull(service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_ADJUST, 21L));
+  }
+
+  @Test
+  void pengkinianDanMutasiWaktuSama_keduanyaDitolak() {
+    unitSetelahMutasiDanPengkinian();
+    stubMutasi(WAKTU_AWAL);
+    stubPengkinian(WAKTU_AWAL);
+
+    assertEquals(
+        TransaksiPersediaanReversalKomplemenService.MSG_BUKAN_TERAKHIR,
+        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_ADJUST, 21L));
+    assertEquals(
+        TransaksiPersediaanReversalKomplemenService.MSG_MUTASI_TIDAK_PASTI,
+        service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_MUTASI, 42L));
+  }
+
+  @Test
+  void pengkinianTanpaJurnalSetelahMutasi_tidakMemblokirMutasi() {
+    TransaksiPersediaan unit = unitSetelahMutasiDanPengkinian();
+    unit.setHarga(new BigDecimal("10000.00"));
+    stubMutasi(WAKTU_AWAL);
+    stubPengkinian(WAKTU_AWAL.plusSeconds(60)).setJournalEntryId(null);
+
+    assertNull(service.alasanTidakDapatDiundo(TransaksiReversal.SRC_PERSEDIAAN_MUTASI, 42L));
+  }
+
+  @Test
   void loadJurnalMutasi_hanyaJurnalPostingItu() {
     PersediaanMutasiJejak jejak = mutasi(42L, 402L, 12, "130.00", 8, "80.00");
     when(mutasiRepository.findById(42L)).thenReturn(Optional.of(jejak));
@@ -303,6 +384,37 @@ class TransaksiPersediaanReversalKomplemenServiceTest {
 
   private void stubUnit(TransaksiPersediaan unit) {
     when(persediaanRepository.findById(UNIT_ID)).thenReturn(Optional.of(unit));
+  }
+
+  /** Mutasi 10 → 8 unit (12.500 → 10.000), pengkinian harga 10.000 → 12.000. */
+  private TransaksiPersediaan unitSetelahMutasiDanPengkinian() {
+    TransaksiPersediaan unit = unitAktif();
+    unit.setKuantitas(8);
+    unit.setHarga(new BigDecimal("12000.00"));
+    stubUnit(unit);
+    return unit;
+  }
+
+  private PersediaanMutasiJejak stubMutasi(Instant createdAt) {
+    PersediaanMutasiJejak row = mutasi(42L, 402L, 10, "12500.00", 8, "10000.00");
+    setCreatedAt(row, createdAt);
+    when(mutasiRepository.findById(42L)).thenReturn(Optional.of(row));
+    when(mutasiRepository.findByPersediaanIdOrderByIdAsc(UNIT_ID)).thenReturn(List.of(row));
+    when(mutasiRepository.existsByPersediaanIdAndReversedFalse(UNIT_ID))
+        .thenAnswer(inv -> !row.isReversed());
+    when(mutasiRepository.findFirstByPersediaanIdAndReversedFalseOrderByIdDesc(UNIT_ID))
+        .thenAnswer(inv -> row.isReversed() ? Optional.empty() : Optional.of(row));
+    return row;
+  }
+
+  private PersediaanPengkinianJejak stubPengkinian(Instant createdAt) {
+    PersediaanPengkinianJejak row = pengkinian(21L, 301L, false);
+    setCreatedAt(row, createdAt);
+    when(pengkinianRepository.findById(21L)).thenReturn(Optional.of(row));
+    when(pengkinianRepository.findByPersediaanIdOrderByIdAsc(UNIT_ID)).thenReturn(List.of(row));
+    when(pengkinianRepository.findFirstByPersediaanIdAndReversedFalseOrderByIdDesc(UNIT_ID))
+        .thenAnswer(inv -> row.isReversed() ? Optional.empty() : Optional.of(row));
+    return row;
   }
 
   private void stubCreateJournal() {

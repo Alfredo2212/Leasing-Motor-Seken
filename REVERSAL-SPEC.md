@@ -307,7 +307,7 @@ Komplemen wajib kembali:
 - hapus `contract_balances` aktivasi ini jika belum ada mutasi titipan
 - `saldo_ppka_tercatat` kembali 0 / nilai sebelum drop
 - KOL CIF sibling dihitung ulang tanpa kontrak ini
-- seed amortisasi biaya aktivasi dibatalkan
+- seed amortisasi biaya aktivasi dibatalkan: state tanpa step dihapus; state yang masih dirujuk step audit pelunasan yang sudah di-reverse tetap disimpan dengan `sisa_belum_diamor` = 0. Step audit tidak pernah dihapus
 - stub `activation_stub_journals` ditandai reversed
 
 Turunan pemblokir (wajib reverse dulu):
@@ -316,6 +316,8 @@ Turunan pemblokir (wajib reverse dulu):
 - pelunasan
 - convert persediaan ke agunan kontrak itu
 - auto debet / EOD yang sudah menyentuh kontrak — karena EOD tidak di-reverse di halaman ini, drop yang sudah kena EOD hari itu **tidak bisa** di-reverse dari sini
+
+Step amortisasi biaya dihitung sebagai sentuhan EOD, kecuali step yang memenuhi semua syarat ini: `early_payoff_id` terisi, `eod_run_id` kosong, jenis `PENUTUP_PELUNASAN`, dan pelunasan itu `REVERSED`. Step lain, atau step yang pelunasannya tidak ditemukan, tetap memblokir.
 
 Dropping reverse hanya aman jika kontrak belum punya kehidupan setelah aktivasi.
 
@@ -352,6 +354,8 @@ Turunan pemblokir:
 - Reverse v1: hanya jika adjust ini yang terakhir pada unit, dan nilai harga lama tersimpan
 - Lookup wajib memilih **jurnal/posting adjust tertentu**, bukan hanya id unit
 - Persistensi wajib ke depan: tabel posting pengkinian (harga lama, harga baru, journal_entry_id, user, tanggal)
+- Mutasi stok memblokir hanya jika belum di-reverse dan `created_at`-nya sama dengan atau setelah `created_at` pengkinian. Mutasi yang lebih lama tidak memblokir. Waktu sama atau kosong = urutan tidak pasti → tetap ditolak
+- Convert, status `TERJUAL`, dan jual via Ledger yang masih hidup tetap memblokir
 
 Pengkinian non-harga (foto, keterangan) tidak membuat jurnal → di luar reverse jurnal. Jika satu Setuju mengubah harga **dan** field lain, reverse jurnal harga harus juga mengembalikan field lain dari snapshot posting itu, atau reverse ditolak.
 
@@ -373,12 +377,15 @@ Reverse:
 
 Turunan pemblokir: pemakaian agunan itu, transaksi titipan setelah convert, perubahan kontrak.
 
+Convert sebagai pemblokir transaksi lain (titipan, pelunasan, dropping): convert yang sudah di-reverse tidak lagi memblokir. Buktinya `persediaan_convert_jejak.reversed` pada jejak dengan `journal_entry_id` yang sama, bukan id persediaan, karena unit bisa di-convert ulang. Jurnal convert tanpa jejak (data lama) tetap memblokir.
+
 ### 6.7 Persediaan Lainnya — tambah / jual stok
 
 - Jurnal `PERSEDIAAN_MUTASI`, `source_id = persediaan.id` (**tidak unik**)
 - Komplemen: `kuantitas` dan `harga` live ditimpa
 - Reverse: kembalikan kuantitas + harga sebelum mutasi; mirror jurnal mutasi itu
 - Wajib LIFO: hanya mutasi terakhir yang masih hidup
+- Pengkinian harga berjurnal yang lebih baru dan belum di-reverse memblokir; pesan menyebut `Pengkinian harga (#<id persediaan>)`. Reverse pengkinian dulu, lalu mutasi
 - Persistensi wajib ke depan: tabel mutasi (arah, qty, harga total, qty/harga sebelum, journal_entry_id, user, tanggal)
 
 Tanpa tabel mutasi, reverse data lama hanya boleh jika state sebelum bisa dipastikan dari satu-satunya mutasi. Jika tidak pasti, tolak.
@@ -400,6 +407,8 @@ Karena EOD tidak di-reverse di halaman ini: inventaris yang sudah diamortisasi E
 - Reverse: mirror semua jurnal settle; header kembali AKTIF; baris jadwal yang dibatalkan karena settle ini kembali PENDING jika belum lewat aturan EOD
 - Pemilik: user yang menyelesaikan
 - Turunan: EOD setelah settle
+- Bukti reverse: khusus `INVENTARIS_SETTLE`, `transaksi_reversals.source_id` = `inventaris_penyelesaian_jejak.id`, bukan id inventaris. Setiap penyelesaian di-reverse sendiri, sehingga settle → reverse → settle → reverse boleh; penyelesaian yang sama tidak bisa di-reverse dua kali. `journal_entries.source_id` tetap id inventaris
+- Lookup tetap nomor inventaris: pakai jejak yang belum di-reverse; jika tidak ada, jejak reversed terakhir (tampil sudah di-reversal); jika tidak ada jejak sama sekali, ditolak
 
 ### 6.10 BDD — pengadaan
 
@@ -506,6 +515,10 @@ Setiap phase: tes service + pesan Indonesia + tidak mengubah posting EOD.
 14. Inventaris yang sudah kena amortisasi EOD → reverse pengadaan ditolak.
 15. Reverse bukti reverse → ditolak.
 16. Overlimit → masuk `OTOR_REVERSAL`; remote belum mengubah state; setuju baru menerapkan jurnal + komplemen.
+17. Setoran atau dropping lalu convert; reverse convert dulu → convert itu tidak lagi memblokir. Convert ulang yang masih hidup, atau jurnal convert tanpa jejak → tetap ditolak.
+18. Mutasi stok lalu pengkinian harga → reverse mutasi ditolak dengan menyebut pengkinian; reverse pengkinian dulu → mutasi boleh. Pengkinian lalu mutasi, atau waktu keduanya sama → reverse pengkinian ditolak.
+19. Penyelesaian inventaris → reverse → penyelesaian lagi → reverse: keduanya berhasil dan masing-masing hanya mirror jurnalnya sendiri. Penyelesaian yang sama di-reverse dua kali, atau EOD setelah penyelesaian → ditolak.
+20. Dropping dengan biaya amortisasi → pelunasan → reverse pelunasan → reverse dropping: berhasil; step audit tetap ada, sisa amortisasi 0, kontrak `REVERSED`. Pelunasan masih `POSTED`, atau ada step amortisasi EOD → ditolak.
 
 ---
 
