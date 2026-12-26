@@ -11,6 +11,6 @@ public record RincianAbaTabunganLeafResponse(
     String coaKode,
     String coaNama,
     BigDecimal coaSaldo,
-    /** null jika belum ada baris AKTIF; true/false jika ada (nominal AKTIF vs saldo COA). */
+    /** null jika belum ada baris AKTIF di slice; true jika ada (Nominal AKTIF = saldo COA slice). */
     Boolean balance,
     List<RincianAbaRowResponse> rows) {}

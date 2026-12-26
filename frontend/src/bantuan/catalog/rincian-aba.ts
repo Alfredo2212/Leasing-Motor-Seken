@@ -25,6 +25,8 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
             'Induk COA berasal dari Master Transaksi → Non Tunai (bukan Master Pembukuan Inventaris). Jika induk belum ada: alert Induk {Tabungan|Giro|Deposito} belum diatur.',
             'Tidak ada tombol buka rekening / tambah penempatan di halaman ini. Pembukaan lewat Transaksi Ledger Lokal.',
             'Cap cabang kartu = Cabang baris Debet saat buka/penempatan (bukan home user). Filter 001 hanya baris 001; 000 = semua di scope. Kolom Cabang selalu tampil di expand baris.',
+            'Leaf COA hanya tampil jika setelah filter Cabang/Status/Cari masih ada minimal 1 baris rekening. Leaf dengan Baris 0 disembunyikan.',
+            'Saldo COA mengikuti tag cabang: satu 00X = saldo jurnal tag itu; mode 000 = jumlah saldo tag dalam scope. Nominal AKTIF Tabungan/Giro memakai slice yang sama.',
           ],
         },
       ],
@@ -63,10 +65,13 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
           headers: ['Kolom leaf', 'Arti'],
           rows: [
             ['COA', 'Kode + nama leaf.'],
-            ['Saldo COA', 'Rp, atau —.'],
+            [
+              'Saldo COA',
+              'Rp saldo jurnal leaf pada tag cabang filter. Mode 000 = jumlah tag dalam scope.',
+            ],
             [
               'Baris',
-              'Jumlah rekening di leaf setelah filter status. 0 abu-abu. Jika ada AKTIF: {total} (ada aktif).',
+              'Jumlah rekening di leaf setelah filter. Leaf tanpa baris tidak ditampilkan. Jika ada AKTIF: {total} (ada aktif).',
             ],
           ],
         },
@@ -76,7 +81,10 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
           rows: [
             ['Nomor Rekening', 'Norek.'],
             ['Cabang', 'kodeCabang kartu (selalu tampil).'],
-            ['Nominal', 'Rp.'],
+            [
+              'Nominal',
+              'Rp. Rekening AKTIF Tabungan/Giro menampilkan saldo COA slice cabang filter (sama dengan Saldo COA). NONAKTIF tetap nominal histori.',
+            ],
             ['Bunga (% p.a.)', 'Angka id-ID, maks. 4 desimal.'],
             ['Tanggal Buka', 'DD/MM/YYYY, atau —.'],
             ['Keterangan Sistem', 'Teks, atau kosong.'],
@@ -117,7 +125,7 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
         },
         {
           type: 'p',
-          text: 'Kolom leaf dan baris sama Tabungan. Aksi Bunga hanya rekening AKTIF → modal Ubah Bunga yang sama.',
+          text: 'Kolom leaf dan baris sama Tabungan, termasuk Saldo COA / Nominal AKTIF per tag cabang dan penyembunyian leaf tanpa baris. Aksi Bunga hanya rekening AKTIF → modal Ubah Bunga yang sama.',
         },
       ],
     },
@@ -164,7 +172,7 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
             ['Status', 'Sama Tabungan: Semua / Aktif / Nonaktif.'],
             [
               'Balance',
-              'Hanya di tab Deposito. SEMUA = Balance: Semua. BALANCE = Balance. TIDAK_BALANCE = Tidak Balance. Balance = jumlah nominal AKTIF vs saldo COA.',
+              'Hanya di tab Deposito. SEMUA = Balance: Semua. BALANCE = Balance. TIDAK_BALANCE = Tidak Balance. Balance = jumlah nominal AKTIF slice cabang vs saldo COA slice yang sama.',
             ],
             ['Cari', 'Cari norek / COA.'],
             ['Muat ulang', 'Reload tree Deposito.'],
@@ -176,14 +184,17 @@ export const RINCIAN_ABA_GUIDE: HelpGuide = {
           headers: ['Kolom leaf', 'Arti'],
           rows: [
             ['COA', 'Kode + nama.'],
-            ['Saldo COA', 'Rp.'],
+            [
+              'Saldo COA',
+              'Rp saldo jurnal leaf pada tag cabang filter. Mode 000 = jumlah tag dalam scope.',
+            ],
             [
               'Balance',
-              'Tag Balance! (success) jika balance true; jika tidak, tag error berisi (selisih absolut id-ID).',
+              'Tag Balance! (success) jika jumlah nominal AKTIF slice = saldo COA slice; jika tidak, tag error berisi (selisih absolut id-ID).',
             ],
             [
               'Baris',
-              '{total} atau {total} ({n} aktif). 0 abu-abu.',
+              '{total} atau {total} ({n} aktif). Leaf tanpa baris setelah filter tidak ditampilkan.',
             ],
           ],
         },

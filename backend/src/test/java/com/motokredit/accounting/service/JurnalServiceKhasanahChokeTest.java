@@ -111,7 +111,7 @@ class JurnalServiceKhasanahChokeTest {
     RincianAbaRepository abaRepo =
         proxy(RincianAbaRepository.class, (p, method, args) -> defaultValue(method));
     RincianAbaService rincianAbaService =
-        new RincianAbaService(abaRepo, null, null, null, null, null, null, null, null);
+        new RincianAbaService(abaRepo, null, null, null, null, null, null, null, null, null);
 
     service =
         new JurnalService(

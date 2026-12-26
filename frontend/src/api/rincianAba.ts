@@ -55,7 +55,7 @@ export type RincianAbaDepositoLeaf = {
   coaKode: string
   coaNama: string
   coaSaldo: number
-  /** true jika sum(nominal AKTIF) == saldo COA */
+  /** true jika sum(nominal AKTIF slice cabang) == saldo COA slice cabang */
   balance: boolean
   rows: RincianAbaRow[]
 }
