@@ -101,10 +101,10 @@ class CabangTrxJurnalServiceTest {
         service.buildSetoranLines(
             "001", "002", 10L, 20L, new BigDecimal("50000"), "ket", "user");
     assertEquals(4, lines.size());
-    // Dr kas @001, Cr RAK passiva 001, Dr RAK aktiva 002, Cr titipan @002
+    // Dr kas @001, Cr RAK passiva 002 (lawan), Dr RAK aktiva 001 (lawan), Cr titipan @002
     assertLine(lines.get(0), 10L, JournalLine.SIDE_DEBET, "001", "50000");
-    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "001", "50000");
-    assertLine(lines.get(2), 102L, JournalLine.SIDE_DEBET, "002", "50000");
+    assertLine(lines.get(1), 202L, JournalLine.SIDE_KREDIT, "001", "50000");
+    assertLine(lines.get(2), 101L, JournalLine.SIDE_DEBET, "002", "50000");
     assertLine(lines.get(3), 20L, JournalLine.SIDE_KREDIT, "002", "50000");
   }
 
@@ -128,10 +128,10 @@ class CabangTrxJurnalServiceTest {
         service.buildPenarikanLines(
             "001", "002", 10L, 20L, new BigDecimal("50000"), "ket", "user");
     assertEquals(4, lines.size());
-    // Dr titipan @002, Cr RAK aktiva 002, Dr RAK passiva 001, Cr kas @001
+    // Dr titipan @002, Cr RAK passiva 001 (lawan), Dr RAK aktiva 002 (lawan), Cr kas @001
     assertLine(lines.get(0), 20L, JournalLine.SIDE_DEBET, "002", "50000");
-    assertLine(lines.get(1), 102L, JournalLine.SIDE_KREDIT, "002", "50000");
-    assertLine(lines.get(2), 201L, JournalLine.SIDE_DEBET, "001", "50000");
+    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "002", "50000");
+    assertLine(lines.get(2), 102L, JournalLine.SIDE_DEBET, "001", "50000");
     assertLine(lines.get(3), 10L, JournalLine.SIDE_KREDIT, "001", "50000");
   }
 
@@ -154,10 +154,10 @@ class CabangTrxJurnalServiceTest {
         service.buildPemindahbukuanLines(
             "002", "003", 20L, new BigDecimal("25000"), "ket", null);
     assertEquals(4, lines.size());
-    // Dr titipan @002, Cr RAK passiva 002, Dr RAK aktiva 003, Cr titipan @003
+    // Dr titipan @002, Cr RAK passiva 003 (lawan), Dr RAK aktiva 002 (lawan), Cr titipan @003
     assertLine(lines.get(0), 20L, JournalLine.SIDE_DEBET, "002", "25000");
-    assertLine(lines.get(1), 202L, JournalLine.SIDE_KREDIT, "002", "25000");
-    assertLine(lines.get(2), 103L, JournalLine.SIDE_DEBET, "003", "25000");
+    assertLine(lines.get(1), 203L, JournalLine.SIDE_KREDIT, "002", "25000");
+    assertLine(lines.get(2), 102L, JournalLine.SIDE_DEBET, "003", "25000");
     assertLine(lines.get(3), 20L, JournalLine.SIDE_KREDIT, "003", "25000");
   }
 
@@ -168,8 +168,8 @@ class CabangTrxJurnalServiceTest {
             "002", "001", 10L, 30L, new BigDecimal("40000"), "ket", null);
     assertEquals(4, lines.size());
     assertLine(lines.get(0), 10L, JournalLine.SIDE_DEBET, "002", "40000");
-    assertLine(lines.get(1), 202L, JournalLine.SIDE_KREDIT, "002", "40000");
-    assertLine(lines.get(2), 101L, JournalLine.SIDE_DEBET, "001", "40000");
+    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "002", "40000");
+    assertLine(lines.get(2), 102L, JournalLine.SIDE_DEBET, "001", "40000");
     assertLine(lines.get(3), 30L, JournalLine.SIDE_KREDIT, "001", "40000");
   }
 
@@ -194,10 +194,10 @@ class CabangTrxJurnalServiceTest {
             spec(20L, JournalLine.SIDE_KREDIT, new BigDecimal("100"), "ket", "user", "002"));
     List<MultiLineSpec> lines = service.augmentWithNetRakPerCabang(user);
     assertEquals(4, lines.size());
-    // Dr BNI @001, Cr RAK passiva 001, Dr RAK aktiva 002, Cr BCA @002
+    // Dr BNI @001, Cr RAK passiva 002 (lawan), Dr RAK aktiva 001 (lawan), Cr BCA @002
     assertLine(lines.get(0), 10L, JournalLine.SIDE_DEBET, "001", "100");
-    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "001", "100");
-    assertLine(lines.get(2), 102L, JournalLine.SIDE_DEBET, "002", "100");
+    assertLine(lines.get(1), 202L, JournalLine.SIDE_KREDIT, "001", "100");
+    assertLine(lines.get(2), 101L, JournalLine.SIDE_DEBET, "002", "100");
     assertLine(lines.get(3), 20L, JournalLine.SIDE_KREDIT, "002", "100");
     BigDecimal rakDr =
         lines.stream()
@@ -227,13 +227,14 @@ class CabangTrxJurnalServiceTest {
             spec(11L, JournalLine.SIDE_DEBET, new BigDecimal("60"), "ket", null, "002"),
             spec(20L, JournalLine.SIDE_KREDIT, new BigDecimal("100"), "ket", null, "003"));
     List<MultiLineSpec> lines = service.augmentWithNetRakPerCabang(user);
-    assertEquals(6, lines.size());
+    assertEquals(7, lines.size());
     assertLine(lines.get(0), 10L, JournalLine.SIDE_DEBET, "001", "40");
-    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "001", "40");
+    assertLine(lines.get(1), 203L, JournalLine.SIDE_KREDIT, "001", "40");
     assertLine(lines.get(2), 11L, JournalLine.SIDE_DEBET, "002", "60");
-    assertLine(lines.get(3), 202L, JournalLine.SIDE_KREDIT, "002", "60");
-    assertLine(lines.get(4), 103L, JournalLine.SIDE_DEBET, "003", "100");
-    assertLine(lines.get(5), 20L, JournalLine.SIDE_KREDIT, "003", "100");
+    assertLine(lines.get(3), 203L, JournalLine.SIDE_KREDIT, "002", "60");
+    assertLine(lines.get(4), 101L, JournalLine.SIDE_DEBET, "003", "40");
+    assertLine(lines.get(5), 102L, JournalLine.SIDE_DEBET, "003", "60");
+    assertLine(lines.get(6), 20L, JournalLine.SIDE_KREDIT, "003", "100");
   }
 
   private static MultiLineSpec spec(
@@ -270,8 +271,8 @@ class CabangTrxJurnalServiceTest {
             "002", "001", 10L, 40L, new BigDecimal("40000"), "ket", null);
     assertEquals(4, lines.size());
     assertLine(lines.get(0), 40L, JournalLine.SIDE_DEBET, "001", "40000");
-    assertLine(lines.get(1), 201L, JournalLine.SIDE_KREDIT, "001", "40000");
-    assertLine(lines.get(2), 102L, JournalLine.SIDE_DEBET, "002", "40000");
+    assertLine(lines.get(1), 202L, JournalLine.SIDE_KREDIT, "001", "40000");
+    assertLine(lines.get(2), 101L, JournalLine.SIDE_DEBET, "002", "40000");
     assertLine(lines.get(3), 10L, JournalLine.SIDE_KREDIT, "002", "40000");
   }
 

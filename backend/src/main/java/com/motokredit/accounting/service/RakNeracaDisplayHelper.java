@@ -14,8 +14,8 @@ import org.springframework.stereotype.Service;
  * Aturan tampilan RAK di neraca.
  *
  * <ul>
- *   <li>Slice satu cabang: saldo RAK milik cabang itu tetap tampil di akun RAK-nya. Pasangan
- *       aktiva/passiva di-no-minus supaya satu sisi terisi dan sisi lawan nol.
+ *   <li>Slice satu cabang: RAK milik cabang yang dibuka disembunyikan (harusnya selalu 0).
+ *       Pasangan aktiva/passiva RAK lawan di-no-minus supaya satu sisi terisi dan sisi lawan nol.
  *   <li>Konsolidasi / mode {@code 000}: semua leaf RAK (lintas unit) digabung jadi dua keranjang.
  *       Leaf RAK ditampilkan 0. Sisa {@code |aktiva − passiva|} dibawa satu angka di sisi yang
  *       menang ({@link RakDisplayResult#sisaAktiva()} atau {@link RakDisplayResult#sisaPassiva()}).
@@ -62,17 +62,20 @@ public class RakNeracaDisplayHelper {
     if (MODE_KONSOLIDASI.equals(view)) {
       return applyEliminasiKonsolidasi(byCoa);
     }
-    return new RakDisplayResult(applySliceCabang(byCoa), BigDecimal.ZERO, BigDecimal.ZERO);
+    return new RakDisplayResult(applySliceCabang(view, byCoa), BigDecimal.ZERO, BigDecimal.ZERO);
   }
 
-  private List<RakDisplayRow> applySliceCabang(Map<Long, RakDisplayRow> byCoa) {
-    // Semua pasangan RAK yang saldonya ada di slice ini, termasuk RAK milik cabang yang dibuka.
+  private List<RakDisplayRow> applySliceCabang(String viewKodeCabang, Map<Long, RakDisplayRow> byCoa) {
+    // Pasangan RAK lawan di slice ini. RAK milik cabang yang dibuka tidak ditampilkan.
     Map<String, PairIds> pairs = new HashMap<>();
     for (RakDisplayRow r : byCoa.values()) {
       if (!r.rak() || r.rakKodeCabang() == null || r.rakKodeCabang().isBlank()) {
         continue;
       }
       String unit = r.rakKodeCabang().trim();
+      if (unit.equals(viewKodeCabang)) {
+        continue;
+      }
       PairIds p = pairs.computeIfAbsent(unit, u -> new PairIds());
       char root = NeracaService.rootDigit(r.kode());
       if (root == '1') {
@@ -103,9 +106,17 @@ public class RakNeracaDisplayHelper {
       replaceInList(out, p.withSaldoNet(nm.passiva()));
     }
 
-    // Hilangkan baris RAK dengan saldo 0 setelah no-minus (kecuali non-RAK)
-    out.removeIf(r -> r.rak() && nz(r.saldoNet()).compareTo(BigDecimal.ZERO) == 0);
+    // Hilangkan RAK milik sendiri, dan RAK dengan saldo 0 setelah no-minus
+    out.removeIf(
+        r ->
+            r.rak()
+                && (isOwnRak(viewKodeCabang, r)
+                    || nz(r.saldoNet()).compareTo(BigDecimal.ZERO) == 0));
     return out;
+  }
+
+  private static boolean isOwnRak(String viewKodeCabang, RakDisplayRow r) {
+    return r.rakKodeCabang() != null && viewKodeCabang.equals(r.rakKodeCabang().trim());
   }
 
   /**

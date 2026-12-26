@@ -313,7 +313,7 @@ public class LaporanLabaRugiService {
 
   /**
    * Mode {@code 000} tanpa eliminasi RAK. Satu cabang memakai no-minus yang sama dengan neraca,
-   * dan saldo RAK milik cabang itu tetap di akunnya.
+   * dan RAK milik cabang yang dibuka disembunyikan.
    */
   private void applyRakDisplayLabaRugi(
       Map<Long, BigDecimal> leafNet, Map<Long, ChartOfAccount> byId, String viewCabang) {

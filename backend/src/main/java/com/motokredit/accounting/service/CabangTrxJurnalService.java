@@ -81,7 +81,7 @@ public class CabangTrxJurnalService {
 
   /**
    * Bangun baris Setoran TUNAI/TRANSFER (Cabang §13.1). Same-office = 2 baris; lintas = 4 + RAK
-   * (kantor kas Cr passiva home; kantor norek Dr aktiva norek).
+   * lawan (kantor kas Cr passiva norek; kantor norek Dr aktiva home).
    */
   @Transactional(readOnly = true)
   public List<MultiLineSpec> buildSetoranLines(
@@ -107,12 +107,12 @@ public class CabangTrxJurnalService {
       return lines;
     }
 
-    ChartOfAccount rakPassivaHome = rakGateService.requireRakPassiva(home);
-    ChartOfAccount rakAktivaNorek = rakGateService.requireRakAktiva(norek);
+    ChartOfAccount rakPassivaLawan = rakGateService.requireRakPassiva(norek);
+    ChartOfAccount rakAktivaLawan = rakGateService.requireRakAktiva(home);
     lines.add(spec(coaKasAtauBankId, JournalLine.SIDE_DEBET, amt, keteranganSistem, keteranganUser, home));
     lines.add(
         spec(
-            rakPassivaHome.getId(),
+            rakPassivaLawan.getId(),
             JournalLine.SIDE_KREDIT,
             amt,
             keteranganSistem,
@@ -120,7 +120,7 @@ public class CabangTrxJurnalService {
             home));
     lines.add(
         spec(
-            rakAktivaNorek.getId(),
+            rakAktivaLawan.getId(),
             JournalLine.SIDE_DEBET,
             amt,
             keteranganSistem,
@@ -158,12 +158,12 @@ public class CabangTrxJurnalService {
       return lines;
     }
 
-    ChartOfAccount rakAktivaNorek = rakGateService.requireRakAktiva(norek);
-    ChartOfAccount rakPassivaHome = rakGateService.requireRakPassiva(home);
+    ChartOfAccount rakPassivaLawan = rakGateService.requireRakPassiva(home);
+    ChartOfAccount rakAktivaLawan = rakGateService.requireRakAktiva(norek);
     lines.add(spec(coaTitipanId, JournalLine.SIDE_DEBET, amt, keteranganSistem, keteranganUser, norek));
     lines.add(
         spec(
-            rakAktivaNorek.getId(),
+            rakPassivaLawan.getId(),
             JournalLine.SIDE_KREDIT,
             amt,
             keteranganSistem,
@@ -171,7 +171,7 @@ public class CabangTrxJurnalService {
             norek));
     lines.add(
         spec(
-            rakPassivaHome.getId(),
+            rakAktivaLawan.getId(),
             JournalLine.SIDE_DEBET,
             amt,
             keteranganSistem,
@@ -225,7 +225,7 @@ public class CabangTrxJurnalService {
   /**
    * Bangun baris Pemindahbukuan titipan (Cabang §13.3). Patokan HANYA cabang norek sumber ×
    * tujuan — home teller tidak menambah baris/tag. Same = 2 (allow same leaf); lintas = 4 + RAK
-   * (sumber Cr passiva; tujuan Dr aktiva).
+   * lawan (sumber Cr passiva tujuan; tujuan Dr aktiva sumber).
    */
   @Transactional(readOnly = true)
   public List<MultiLineSpec> buildPemindahbukuanLines(
@@ -250,12 +250,12 @@ public class CabangTrxJurnalService {
       return lines;
     }
 
-    ChartOfAccount rakPassivaSumber = rakGateService.requireRakPassiva(sumber);
-    ChartOfAccount rakAktivaTujuan = rakGateService.requireRakAktiva(tujuan);
+    ChartOfAccount rakPassivaLawan = rakGateService.requireRakPassiva(tujuan);
+    ChartOfAccount rakAktivaLawan = rakGateService.requireRakAktiva(sumber);
     lines.add(spec(coaTitipanId, JournalLine.SIDE_DEBET, amt, keteranganSistem, keteranganUser, sumber));
     lines.add(
         spec(
-            rakPassivaSumber.getId(),
+            rakPassivaLawan.getId(),
             JournalLine.SIDE_KREDIT,
             amt,
             keteranganSistem,
@@ -263,7 +263,7 @@ public class CabangTrxJurnalService {
             sumber));
     lines.add(
         spec(
-            rakAktivaTujuan.getId(),
+            rakAktivaLawan.getId(),
             JournalLine.SIDE_DEBET,
             amt,
             keteranganSistem,
@@ -275,7 +275,7 @@ public class CabangTrxJurnalService {
 
   /**
    * Pendapatan (Cabang §13.4): Dr uang/titipan @ {@code uangCabang}, Cr pendapatan @ {@code
-   * pendCabang}. Lintas: uang Cr RAK passiva; pendapatan Dr RAK aktiva.
+   * pendCabang}. Lintas: uang Cr RAK passiva lawan; pendapatan Dr RAK aktiva lawan.
    */
   @Transactional(readOnly = true)
   public List<MultiLineSpec> buildPendapatanLines(
@@ -302,12 +302,12 @@ public class CabangTrxJurnalService {
       return lines;
     }
 
-    ChartOfAccount rakPassivaUang = rakGateService.requireRakPassiva(uang);
-    ChartOfAccount rakAktivaPend = rakGateService.requireRakAktiva(pend);
+    ChartOfAccount rakPassivaLawan = rakGateService.requireRakPassiva(pend);
+    ChartOfAccount rakAktivaLawan = rakGateService.requireRakAktiva(uang);
     lines.add(spec(coaUangId, JournalLine.SIDE_DEBET, amt, keteranganSistem, keteranganUser, uang));
     lines.add(
         spec(
-            rakPassivaUang.getId(),
+            rakPassivaLawan.getId(),
             JournalLine.SIDE_KREDIT,
             amt,
             keteranganSistem,
@@ -315,7 +315,7 @@ public class CabangTrxJurnalService {
             uang));
     lines.add(
         spec(
-            rakAktivaPend.getId(),
+            rakAktivaLawan.getId(),
             JournalLine.SIDE_DEBET,
             amt,
             keteranganSistem,
@@ -328,7 +328,7 @@ public class CabangTrxJurnalService {
 
   /**
    * Biaya (Cabang §13.5): Dr biaya @ {@code bebanCabang}, Cr uang/titipan @ {@code uangCabang}.
-   * Lintas: beban Cr RAK passiva; uang Dr RAK aktiva.
+   * Lintas: beban Cr RAK passiva lawan; uang Dr RAK aktiva lawan.
    */
   @Transactional(readOnly = true)
   public List<MultiLineSpec> buildBiayaLines(
@@ -354,12 +354,12 @@ public class CabangTrxJurnalService {
       return lines;
     }
 
-    ChartOfAccount rakPassivaBeban = rakGateService.requireRakPassiva(beban);
-    ChartOfAccount rakAktivaUang = rakGateService.requireRakAktiva(uang);
+    ChartOfAccount rakPassivaLawan = rakGateService.requireRakPassiva(uang);
+    ChartOfAccount rakAktivaLawan = rakGateService.requireRakAktiva(beban);
     lines.add(spec(coaBiayaId, JournalLine.SIDE_DEBET, amt, keteranganSistem, keteranganUser, beban));
     lines.add(
         spec(
-            rakPassivaBeban.getId(),
+            rakPassivaLawan.getId(),
             JournalLine.SIDE_KREDIT,
             amt,
             keteranganSistem,
@@ -367,7 +367,7 @@ public class CabangTrxJurnalService {
             beban));
     lines.add(
         spec(
-            rakAktivaUang.getId(),
+            rakAktivaLawan.getId(),
             JournalLine.SIDE_DEBET,
             amt,
             keteranganSistem,
@@ -494,10 +494,10 @@ public class CabangTrxJurnalService {
   }
 
   /**
-   * Ledger Lokal (Cabang §13.6): sisip RAK net-per-cabang agar tiap slice cabang seimbang.
-   * Urutan keluaran = blok per cabang (urutan kemunculan pertama di baris user) supaya
-   * konsolidasi terbaca sebagai pasangan Dr–Cr beruntun: neto>0 → baris user lalu Cr RAK
-   * passiva; neto<0 → Dr RAK aktiva lalu baris user. Satu cabang semua baris → tanpa RAK.
+   * Ledger Lokal (Cabang §13.6): sisip RAK pairwise lawan agar tiap slice cabang seimbang.
+   * Urutan keluaran = blok per cabang (urutan kemunculan pertama di baris user): neto>0 →
+   * baris user lalu Cr RAK passiva lawan; neto<0 → Dr RAK aktiva lawan lalu baris user.
+   * Satu cabang semua baris → tanpa RAK. Debet RAK selalu 1xxxxx; kredit RAK selalu 2xxxxx.
    */
   @Transactional(readOnly = true)
   public List<MultiLineSpec> augmentWithNetRakPerCabang(List<MultiLineSpec> userLines) {
@@ -527,27 +527,26 @@ public class CabangTrxJurnalService {
           net = net.subtract(amt);
         }
       }
-      netByCabang.put(tag, net);
+      netByCabang.put(tag, net.setScale(2, RoundingMode.HALF_UP));
     }
 
     String ketSys = userLines.get(0).keteranganSistem();
     String ketUser = userLines.get(0).keteranganUser();
-    List<MultiLineSpec> result = new ArrayList<>(userLines.size() + linesByCabang.size());
+    Map<String, List<MultiLineSpec>> rakByCabang =
+        buildPairwiseRakLines(netByCabang, ketSys, ketUser);
+
+    List<MultiLineSpec> result = new ArrayList<>(userLines.size() + linesByCabang.size() * 2);
     for (Map.Entry<String, List<MultiLineSpec>> e : linesByCabang.entrySet()) {
       String cabang = e.getKey();
       List<MultiLineSpec> cabangLines = e.getValue();
-      BigDecimal net = netByCabang.get(cabang).setScale(2, RoundingMode.HALF_UP);
+      BigDecimal net = netByCabang.get(cabang);
+      List<MultiLineSpec> rakLines = rakByCabang.getOrDefault(cabang, List.of());
       if (net.compareTo(BigDecimal.ZERO) < 0) {
-        BigDecimal abs = net.abs();
-        ChartOfAccount rakAktiva = rakGateService.requireRakAktiva(cabang);
-        result.add(spec(rakAktiva.getId(), JournalLine.SIDE_DEBET, abs, ketSys, ketUser, cabang));
+        result.addAll(rakLines);
         result.addAll(cabangLines);
       } else if (net.compareTo(BigDecimal.ZERO) > 0) {
         result.addAll(cabangLines);
-        BigDecimal abs = net.abs();
-        ChartOfAccount rakPassiva = rakGateService.requireRakPassiva(cabang);
-        result.add(
-            spec(rakPassiva.getId(), JournalLine.SIDE_KREDIT, abs, ketSys, ketUser, cabang));
+        result.addAll(rakLines);
       } else {
         result.addAll(cabangLines);
       }
@@ -555,7 +554,73 @@ public class CabangTrxJurnalService {
     return result;
   }
 
-  /** Post Ledger Lokal multi-line: augment RAK net-per-cabang lalu {@link JurnalService#postMulti}. */
+  /**
+   * Cocokkan cabang neto>0 (Cr RAK passiva lawan) dengan cabang neto<0 (Dr RAK aktiva lawan)
+   * secara greedy menurut urutan kemunculan.
+   */
+  private Map<String, List<MultiLineSpec>> buildPairwiseRakLines(
+      Map<String, BigDecimal> netByCabang, String ketSys, String ketUser) {
+    List<String> surplusCodes = new ArrayList<>();
+    List<BigDecimal> surplusAmt = new ArrayList<>();
+    List<String> deficitCodes = new ArrayList<>();
+    List<BigDecimal> deficitAmt = new ArrayList<>();
+    for (Map.Entry<String, BigDecimal> e : netByCabang.entrySet()) {
+      BigDecimal net = e.getValue();
+      if (net.compareTo(BigDecimal.ZERO) > 0) {
+        surplusCodes.add(e.getKey());
+        surplusAmt.add(net);
+      } else if (net.compareTo(BigDecimal.ZERO) < 0) {
+        deficitCodes.add(e.getKey());
+        deficitAmt.add(net.abs());
+      }
+    }
+
+    Map<String, List<MultiLineSpec>> rakByCabang = new LinkedHashMap<>();
+    int i = 0;
+    int j = 0;
+    while (i < surplusCodes.size() && j < deficitCodes.size()) {
+      BigDecimal take = surplusAmt.get(i).min(deficitAmt.get(j));
+      String sumber = surplusCodes.get(i);
+      String tujuan = deficitCodes.get(j);
+      ChartOfAccount rakPassivaLawan = rakGateService.requireRakPassiva(tujuan);
+      ChartOfAccount rakAktivaLawan = rakGateService.requireRakAktiva(sumber);
+      rakByCabang
+          .computeIfAbsent(sumber, k -> new ArrayList<>())
+          .add(
+              spec(
+                  rakPassivaLawan.getId(),
+                  JournalLine.SIDE_KREDIT,
+                  take,
+                  ketSys,
+                  ketUser,
+                  sumber));
+      rakByCabang
+          .computeIfAbsent(tujuan, k -> new ArrayList<>())
+          .add(
+              spec(
+                  rakAktivaLawan.getId(),
+                  JournalLine.SIDE_DEBET,
+                  take,
+                  ketSys,
+                  ketUser,
+                  tujuan));
+      surplusAmt.set(i, surplusAmt.get(i).subtract(take));
+      deficitAmt.set(j, deficitAmt.get(j).subtract(take));
+      if (surplusAmt.get(i).compareTo(BigDecimal.ZERO) == 0) {
+        i++;
+      }
+      if (deficitAmt.get(j).compareTo(BigDecimal.ZERO) == 0) {
+        j++;
+      }
+    }
+    if (i < surplusCodes.size() || j < deficitCodes.size()) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST, "Jurnal Ledger Lokal tidak seimbang antar cabang.");
+    }
+    return rakByCabang;
+  }
+
+  /** Post Ledger Lokal multi-line: augment RAK pairwise lalu {@link JurnalService#postMulti}. */
   /**
    * Reversal (Cabang §13.7): flip Dr↔Cr, nominal & {@code kode_cabang} sama — tidak hitung ulang
    * dari Master Transaksi.

@@ -32,6 +32,7 @@ export const TRANSAKSI_LEDGER_LOKAL_GUIDE: HelpGuide = {
             'Limit: limitLedger (dibandingkan dengan total Debet). Null = semua wajib otor.',
             'Kandidat otor: OTOR_TRANSAKSI + LEDGER.',
             'Tombol Posting disabled sampai form “siap” (klop + baris lengkap + tanpa saldo negatif + tanpa duplikat pencairan atau unit jual).',
+            'Jika baris memakai lebih dari satu cabang, sistem menyisipkan RAK cabang lawan otomatis. Debet RAK selalu aktiva, kredit RAK selalu passiva. Leaf RAK tidak boleh dipilih manual.',
           ],
         },
       ],

@@ -4,7 +4,6 @@ import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.cabang.domain.MasterCabang;
 import com.motokredit.cabang.repo.MasterCabangRepository;
-import com.motokredit.cabang.service.RakGateService;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.master.coa.domain.ChartOfAccount;
 import com.motokredit.master.coa.repo.ChartOfAccountRepository;
@@ -31,17 +30,14 @@ public class EodCabangGateService {
   private final JournalLineRepository journalLineRepository;
   private final ChartOfAccountRepository coaRepository;
   private final MasterCabangRepository cabangRepository;
-  private final RakGateService rakGateService;
 
   public EodCabangGateService(
       JournalLineRepository journalLineRepository,
       ChartOfAccountRepository coaRepository,
-      MasterCabangRepository cabangRepository,
-      RakGateService rakGateService) {
+      MasterCabangRepository cabangRepository) {
     this.journalLineRepository = journalLineRepository;
     this.coaRepository = coaRepository;
     this.cabangRepository = cabangRepository;
-    this.rakGateService = rakGateService;
   }
 
   /** Pra-pipeline: ada baris tanpa tag di mana pun → gagal. */
@@ -128,29 +124,31 @@ public class EodCabangGateService {
       }
     }
 
-    // Eliminasi RAK: kurangi min(aktiva, passiva) dari kedua sisi per unit
-    for (MasterCabang unit : cabangRepository.findAllByOrderByKodeCabangAsc()) {
-      try {
-        ChartOfAccount aktiva = rakGateService.requireRakAktiva(unit.getKodeCabang());
-        ChartOfAccount passiva = rakGateService.requireRakPassiva(unit.getKodeCabang());
-        DebKre da = byCoa.getOrDefault(aktiva.getId(), DebKre.zero());
-        DebKre dp = byCoa.getOrDefault(passiva.getId(), DebKre.zero());
-        BigDecimal netA = NeracaService.natureNet('1', da.debet, da.kredit);
-        BigDecimal netP = NeracaService.natureNet('2', dp.debet, dp.kredit);
-        if (netA.signum() < 0) {
-          netA = BigDecimal.ZERO;
-        }
-        if (netP.signum() < 0) {
-          netP = BigDecimal.ZERO;
-        }
-        BigDecimal elim = netA.min(netP);
-        if (elim.signum() > 0) {
-          aset = aset.subtract(elim);
-          kewajiban = kewajiban.subtract(elim);
-        }
-      } catch (ApiException ignored) {
-        // Unit tanpa pasangan RAK — sudah ditangani Gate RAK pra-pipeline
+    // Eliminasi RAK konsolidasi: keranjang semua aktiva vs semua passiva (bukan per unit),
+    // karena jurnal lintas memakai RAK lawan sehingga pasangan 1xxxxx/2xxxxx unit yang sama
+    // tidak lagi saling menutup di buku konsolidasi.
+    BigDecimal rakAktiva = BigDecimal.ZERO;
+    BigDecimal rakPassiva = BigDecimal.ZERO;
+    for (Map.Entry<Long, DebKre> e : byCoa.entrySet()) {
+      ChartOfAccount c = coaById.get(e.getKey());
+      if (c == null || c.getLevel() != 5 || !c.isRak()) {
+        continue;
       }
+      char root = NeracaService.rootDigit(c.getKode());
+      BigDecimal net = NeracaService.natureNet(root, e.getValue().debet, e.getValue().kredit);
+      if (net.signum() < 0) {
+        net = BigDecimal.ZERO;
+      }
+      if (root == '1') {
+        rakAktiva = rakAktiva.add(net);
+      } else if (root == '2') {
+        rakPassiva = rakPassiva.add(net);
+      }
+    }
+    BigDecimal elim = rakAktiva.min(rakPassiva);
+    if (elim.signum() > 0) {
+      aset = aset.subtract(elim);
+      kewajiban = kewajiban.subtract(elim);
     }
 
     BigDecimal modalEfektif = modal.add(pendapatan).subtract(beban);

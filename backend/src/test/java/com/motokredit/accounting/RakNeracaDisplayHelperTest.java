@@ -33,7 +33,7 @@ class RakNeracaDisplayHelperTest {
   }
 
   @Test
-  void sliceMenampilkanRakMilikSendiriDanNoMinus() {
+  void sliceMenyembunyikanRakMilikSendiriDanNoMinus() {
     ChartOfAccount ownA = leaf(1L, "109901", true, "001");
     ChartOfAccount ownP = leaf(2L, "209901", true, "001");
     ChartOfAccount cab2A = leaf(3L, "109902", true, "002");
@@ -51,9 +51,7 @@ class RakNeracaDisplayHelperTest {
                 RakDisplayRow.fromCoa(cab2P, new BigDecimal("250")),
                 RakDisplayRow.fromCoa(kas, new BigDecimal("1000"))));
 
-    RakDisplayRow shownOwn =
-        out.stream().filter(r -> r.coaId().equals(1L)).findFirst().orElseThrow();
-    assertEquals(0, shownOwn.saldoNet().compareTo(new BigDecimal("100")));
+    assertTrue(out.stream().noneMatch(r -> r.coaId().equals(1L)));
     assertTrue(out.stream().noneMatch(r -> r.coaId().equals(2L)));
     RakDisplayRow shownP =
         out.stream().filter(r -> r.coaId().equals(4L)).findFirst().orElseThrow();

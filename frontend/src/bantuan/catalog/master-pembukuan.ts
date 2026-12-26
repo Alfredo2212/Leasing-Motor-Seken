@@ -50,8 +50,9 @@ export const MASTER_PEMBUKUAN_GUIDE: HelpGuide = {
           type: 'ul',
           items: [
             'RAK dipakai sistem saat jurnal lintas cabang (auto sisip), bukan dipilih operator di setiap transaksi biasa.',
+            'Lintas cabang memakai RAK cabang lawan: Debet selalu RAK aktiva (1xxxxx), Kredit selalu RAK passiva (2xxxxx). Cabang tidak menjurnal RAK miliknya sendiri.',
             'Gate: RAK belum lengkap → transaksi/EOD yang butuh posting ditolak (pesan Bahasa Indonesia).',
-            'Neraca konsolidasi mengeliminasi RAK antar cabang.',
+            'Neraca satu cabang menyembunyikan RAK milik cabang itu. Neraca konsolidasi mengeliminasi RAK antar cabang.',
           ],
         },
       ],
