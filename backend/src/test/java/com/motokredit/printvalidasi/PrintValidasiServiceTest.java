@@ -2,6 +2,8 @@ package com.motokredit.printvalidasi;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.motokredit.accounting.domain.JournalEntry;
@@ -13,6 +15,7 @@ import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.loan.domain.ActivationStubJournal;
 import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ActivationStubJournalRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
@@ -20,6 +23,7 @@ import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository
 import com.motokredit.pembukuan.persediaan.repo.PersediaanMutasiJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanPengkinianJejakRepository;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
@@ -30,6 +34,7 @@ import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiEarlyPayoffRepository;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
 import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
@@ -65,6 +70,7 @@ class PrintValidasiServiceTest {
   private static final Long KAS_ID = 16L;
   private static final Long LEDGER_ID = 17L;
   private static final Long REVERSAL_ID = 18L;
+  private static final Long PAYOFF_ID = 19L;
   private static final Long LOAN_ID = 21L;
   private static final Long LOAN_TUJUAN_ID = 22L;
   private static final Long DEBITUR_ID = 31L;
@@ -99,6 +105,7 @@ class PrintValidasiServiceTest {
   @Mock private PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository;
   @Mock private PersediaanMutasiJejakRepository persediaanMutasiJejakRepository;
   @Mock private PersediaanConvertJejakRepository persediaanConvertJejakRepository;
+  @Mock private TransaksiEarlyPayoffRepository earlyPayoffRepository;
 
   private PrintValidasiService service;
 
@@ -123,7 +130,8 @@ class PrintValidasiServiceTest {
             activationStubJournalRepository,
             persediaanPengkinianJejakRepository,
             persediaanMutasiJejakRepository,
-            persediaanConvertJejakRepository);
+            persediaanConvertJejakRepository,
+            earlyPayoffRepository);
   }
 
   @Test
@@ -588,6 +596,125 @@ class PrintValidasiServiceTest {
 
     assertEquals(KODE_REVERSAL, header.noTransaksi());
     assertEquals("DROPKREDIT3014261226", header.baris2());
+  }
+
+  @Test
+  void pelunasanPostedSatuHeaderMeskiJurnalLebihDariSatu() {
+    stubPostedPayoff(OTOR_ID);
+    JournalEntry ppka = journal(201L, JournalEventTypes.PPKA_ADJUST, null);
+    JournalEntry pokok = journal(202L, JournalEventTypes.EARLY_PAYOFF_POKOK, OTOR_ID);
+    JournalEntry bunga = journal(203L, JournalEventTypes.EARLY_PAYOFF_BUNGA, OTOR_ID);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_EARLY_PAYOFF, PAYOFF_ID))
+        .thenReturn(List.of(ppka, pokok, bunga));
+    stubNasabah();
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.PELUNASAN, PAYOFF_ID);
+
+    assertEquals("PELUNASAN3014261226", header.noTransaksi());
+    assertEquals("Pelunasan Dipercepat", header.jenisLabel());
+    assertEquals(new BigDecimal("1750000.00"), header.nominal());
+    assertEquals("KR001 Budi Santoso", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void pelunasanMenungguOtorMengembalikanNull() {
+    TransaksiEarlyPayoff payoff = postedPayoff(88L);
+    payoff.setStatus(TransaksiEarlyPayoff.STATUS_MENUNGGU_OTOR);
+    when(earlyPayoffRepository.findById(PAYOFF_ID)).thenReturn(Optional.of(payoff));
+
+    assertNull(service.resolvePelunasanPosted(PAYOFF_ID));
+  }
+
+  @Test
+  void droppingActiveSatuHeaderNominalPlafon() {
+    stubNasabah();
+    stubActiveDroppingLoan();
+    ActivationStubJournal ppkaStub = stubAktivasi(41L, ActivationStubJournal.JENIS_PPKA_AWAL, 77L);
+    ActivationStubJournal cairStub =
+        stubAktivasi(42L, ActivationStubJournal.JENIS_LOAN_DISBURSED, 77L);
+    when(activationStubJournalRepository.findByLoanContractIdOrderByIdAsc(LOAN_ID))
+        .thenReturn(List.of(ppkaStub, cairStub));
+    JournalEntry ppka = journal(301L, JournalEventTypes.PPKA_FORM, OTOR_ID);
+    JournalEntry cair = journal(302L, JournalEventTypes.LOAN_DISBURSED, OTOR_ID);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdInOrderByIdAsc(
+            eq(JournalEventTypes.SRC_LOAN_ACTIVATION), any()))
+        .thenReturn(List.of(ppka, cair));
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.DROPPING, LOAN_ID);
+
+    assertEquals("DROPKREDIT3014261226", header.noTransaksi());
+    assertEquals("Dropping", header.jenisLabel());
+    assertEquals(new BigDecimal("15000000.00"), header.nominal());
+    assertEquals("KR001 Budi Santoso 0001/KRD/001/2026", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void droppingBelumAktifMengembalikanNull() {
+    LoanContract loan = new LoanContract();
+    setId(loan, LOAN_ID);
+    loan.setStatus(LoanContractStatus.MENUNGGU_OTORISASI_DROPPING);
+    when(loanContractRepository.findById(LOAN_ID)).thenReturn(Optional.of(loan));
+
+    assertNull(service.resolveDroppingPosted(LOAN_ID));
+  }
+
+  private void stubPostedPayoff(Long otorisasiRequestId) {
+    when(earlyPayoffRepository.findById(PAYOFF_ID))
+        .thenReturn(Optional.of(postedPayoff(otorisasiRequestId)));
+  }
+
+  private TransaksiEarlyPayoff postedPayoff(Long otorisasiRequestId) {
+    TransaksiEarlyPayoff p = new TransaksiEarlyPayoff();
+    setId(p, PAYOFF_ID);
+    p.setLoanContractId(LOAN_ID);
+    p.setNomorRekeningKredit("KR001");
+    p.setUserPengajuId(USER_ID);
+    p.setTotal(new BigDecimal("1750000.00"));
+    p.setTanggalSistem(LocalDate.of(2026, 12, 26));
+    p.setStatus(TransaksiEarlyPayoff.STATUS_POSTED);
+    p.setOtorisasiRequestId(otorisasiRequestId);
+    return p;
+  }
+
+  private void stubActiveDroppingLoan() {
+    LoanContract loan = new LoanContract();
+    setId(loan, LOAN_ID);
+    loan.setDebtorId(DEBITUR_ID);
+    loan.setStatus(LoanContractStatus.ACTIVE);
+    loan.setPlafon(new BigDecimal("15000000.00"));
+    loan.setNomorRekeningKredit("KR001");
+    loan.setNomorKontrak("0001/KRD/001/2026");
+    loan.setCreatedByUserId(USER_ID);
+    when(loanContractRepository.findById(LOAN_ID)).thenReturn(Optional.of(loan));
+  }
+
+  private ActivationStubJournal stubAktivasi(long id, String jenis, Long otorisasiRequestId) {
+    ActivationStubJournal stub = new ActivationStubJournal();
+    setId(stub, id);
+    stub.setLoanContractId(LOAN_ID);
+    stub.setJenis(jenis);
+    stub.setOtorisasiRequestId(otorisasiRequestId);
+    return stub;
+  }
+
+  private JournalEntry journal(long id, String eventType, Long authorizedByUserId) {
+    JournalEntry entry = new JournalEntry();
+    setId(entry, id);
+    entry.setEventType(eventType);
+    entry.setBusinessDate(LocalDate.of(2026, 12, 26));
+    entry.setCreatedByUserId(USER_ID);
+    entry.setAuthorizedByUserId(authorizedByUserId);
+    setCreatedAt(entry, Instant.parse("2026-12-26T07:30:22Z"));
+    return entry;
   }
 
   private void stubPostedDeposit(Long otorisasiRequestId) {

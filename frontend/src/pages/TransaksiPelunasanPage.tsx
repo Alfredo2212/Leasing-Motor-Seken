@@ -26,6 +26,9 @@ import {
 } from '../api/transaksi'
 import { SettingPageLayout } from './setting/SettingPageLayout'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 import { formatRp } from '../utils/formatMoney'
 
 const { Paragraph, Text } = Typography
@@ -109,6 +112,7 @@ function clampComponent(
 
 export function TransaksiPelunasanPage() {
   const { message } = App.useApp()
+  const printValidasi = usePrintValidasi()
   const [norek, setNorek] = useState('')
   const [preview, setPreview] = useState<TransaksiPelunasanPreview | null>(null)
   const [penaltyPct, setPenaltyPct] = useState<number | null>(null)
@@ -119,12 +123,29 @@ export function TransaksiPelunasanPage() {
   const [otorOpen, setOtorOpen] = useState(false)
   const [kandidat, setKandidat] = useState<OtorisasiKandidat[]>([])
 
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
+  }
+
   const doPreview = async (pct?: number | null, norekOverride?: string) => {
     const key = (norekOverride ?? norek).trim()
     if (!key) {
       message.warning('Nomor rekening kredit wajib diisi')
       return
     }
+    printValidasi.discard()
     setLooking(true)
     try {
       const res = await previewPelunasan(key, pct ?? undefined)
@@ -154,6 +175,7 @@ export function TransaksiPelunasanPage() {
   }
 
   const onRekeningCleared = () => {
+    printValidasi.discard()
     setPreview(null)
     setPenaltyPct(null)
     setBungaComponent(null)
@@ -202,6 +224,7 @@ export function TransaksiPelunasanPage() {
       message.error('Saldo titipan tidak mencukupi untuk pelunasan.')
       return
     }
+    printValidasi.discard()
     try {
       const list = await listKandidat('OTOR_PELUNASAN_DIPERCEPAT')
       setKandidat(list)
@@ -221,6 +244,7 @@ export function TransaksiPelunasanPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!preview || penaltyPct == null || bungaComponent == null || dendaComponent == null) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createPelunasan({
@@ -234,6 +258,7 @@ export function TransaksiPelunasanPage() {
       })
       message.success(res.message)
       setOtorOpen(false)
+      offerPrintIfPosted(res.status, res.printValidasi)
       if (res.status === 'POSTED') {
         setPreview(null)
         setPenaltyPct(null)
@@ -442,6 +467,12 @@ export function TransaksiPelunasanPage() {
         </>
       )}
 
+      {printValidasi.canPrint && !printValidasi.modalOpen && (
+        <Button style={{ marginTop: 8 }} onClick={printValidasi.reopen}>
+          Cetak validasi
+        </Button>
+      )}
+
       <OtorisasiRequestModal
         title="Otorisasi pelunasan dipercepat"
         open={otorOpen}
@@ -460,6 +491,13 @@ export function TransaksiPelunasanPage() {
           Selalu wajib otor (tanpa limit). Pilih tukang otor, lalu Minta Otorisasi atau otor di meja.
         </Paragraph>
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </SettingPageLayout>
   )
 }

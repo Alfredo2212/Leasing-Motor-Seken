@@ -1003,6 +1003,7 @@ export type TransaksiPelunasanMutation = {
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   earlyPayoff: TransaksiEarlyPayoff | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
+  printValidasi: PrintValidasiHeader | null
 }
 
 export async function previewPelunasan(

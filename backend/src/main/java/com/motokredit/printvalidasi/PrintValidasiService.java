@@ -9,6 +9,7 @@ import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
 import com.motokredit.loan.domain.ActivationStubJournal;
 import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ActivationStubJournalRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
@@ -16,6 +17,7 @@ import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository
 import com.motokredit.pembukuan.persediaan.repo.PersediaanMutasiJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanPengkinianJejakRepository;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
@@ -26,6 +28,7 @@ import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiEarlyPayoffRepository;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
 import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
@@ -49,6 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PrintValidasiService {
 
   static final String OTOR_KOSONG = "-";
+  static final String JENIS_LABEL_PELUNASAN = "Pelunasan Dipercepat";
+  static final String JENIS_LABEL_DROPPING = "Dropping";
 
   private final TransaksiDepositRepository depositRepository;
   private final TransaksiWithdrawalRepository withdrawalRepository;
@@ -68,6 +73,7 @@ public class PrintValidasiService {
   private final PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository;
   private final PersediaanMutasiJejakRepository persediaanMutasiJejakRepository;
   private final PersediaanConvertJejakRepository persediaanConvertJejakRepository;
+  private final TransaksiEarlyPayoffRepository earlyPayoffRepository;
 
   public PrintValidasiService(
       TransaksiDepositRepository depositRepository,
@@ -87,7 +93,8 @@ public class PrintValidasiService {
       ActivationStubJournalRepository activationStubJournalRepository,
       PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository,
       PersediaanMutasiJejakRepository persediaanMutasiJejakRepository,
-      PersediaanConvertJejakRepository persediaanConvertJejakRepository) {
+      PersediaanConvertJejakRepository persediaanConvertJejakRepository,
+      TransaksiEarlyPayoffRepository earlyPayoffRepository) {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
@@ -106,6 +113,7 @@ public class PrintValidasiService {
     this.persediaanPengkinianJejakRepository = persediaanPengkinianJejakRepository;
     this.persediaanMutasiJejakRepository = persediaanMutasiJejakRepository;
     this.persediaanConvertJejakRepository = persediaanConvertJejakRepository;
+    this.earlyPayoffRepository = earlyPayoffRepository;
   }
 
   /**
@@ -142,6 +150,12 @@ public class PrintValidasiService {
     }
     if (PrintValidasiJenis.REVERSAL.equals(jenis)) {
       return resolveReversalPosted(sourceId);
+    }
+    if (PrintValidasiJenis.PELUNASAN.equals(jenis)) {
+      return resolvePelunasanPosted(sourceId);
+    }
+    if (PrintValidasiJenis.DROPPING.equals(jenis)) {
+      return resolveDroppingPosted(sourceId);
     }
     return null;
   }
@@ -560,6 +574,101 @@ public class PrintValidasiService {
         otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
   }
 
+  /**
+   * Header pelunasan POSTED. Satu peristiwa = satu header, meski jurnal pokok/bunga/penalti/denda
+   * plus PPKA/amortisasi lebih dari satu. No. Transaksi = tampilan Laporan Jurnal jurnal komponen
+   * pelunasan. Nominal = total pelunasan.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolvePelunasanPosted(Long earlyPayoffId) {
+    if (earlyPayoffId == null) {
+      return null;
+    }
+    TransaksiEarlyPayoff payoff = earlyPayoffRepository.findById(earlyPayoffId).orElse(null);
+    if (payoff == null) {
+      return null;
+    }
+    if (!TransaksiEarlyPayoff.STATUS_POSTED.equals(payoff.getStatus())) {
+      return null;
+    }
+    JournalEntry journal = firstPelunasanKomponenJournal(payoff.getId());
+    if (journal == null) {
+      return null;
+    }
+    String noTransaksi =
+        trimToNull(
+            TransaksiNoBuktiHelper.resolveNoBukti(null, journal.getEventType(), journal.getCreatedAt()));
+    if (noTransaksi == null) {
+      return null;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : payoff.getUserPengajuId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(payoff.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        noTransaksi,
+        JENIS_LABEL_PELUNASAN,
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : payoff.getTanggalSistem(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : payoff.getCreatedAt(),
+        payoff.getTotal(),
+        baris2NorekNama(payoff.getLoanContractId(), payoff.getNomorRekeningKredit()),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
+  /**
+   * Header dropping ACTIVE. Satu header untuk seluruh aktivasi. No. Transaksi = tampilan Laporan
+   * Jurnal jurnal pencairan. Nominal = plafon. Baris 2 = norek + nama + no. kontrak.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveDroppingPosted(Long loanContractId) {
+    if (loanContractId == null) {
+      return null;
+    }
+    LoanContract loan = loanContractRepository.findById(loanContractId).orElse(null);
+    if (loan == null) {
+      return null;
+    }
+    if (!LoanContractStatus.ACTIVE.equals(loan.getStatus())) {
+      return null;
+    }
+    JournalEntry journal = firstDroppingDisbursedJournal(loan.getId());
+    if (journal == null) {
+      return null;
+    }
+    String noTransaksi =
+        trimToNull(
+            TransaksiNoBuktiHelper.resolveNoBukti(null, journal.getEventType(), journal.getCreatedAt()));
+    if (noTransaksi == null) {
+      return null;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : loan.getCreatedByUserId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(droppingOtorisasiRequestId(loan.getId()));
+    }
+
+    return new PrintValidasiHeader(
+        noTransaksi,
+        JENIS_LABEL_DROPPING,
+        journal.getBusinessDate(),
+        journal.getCreatedAt(),
+        loan.getPlafon(),
+        baris2Dropping(loan),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
   private JournalEntry firstJournal(String sourceType, Long sourceId) {
     List<JournalEntry> journals =
         journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceType, sourceId);
@@ -567,6 +676,94 @@ public class PrintValidasiService {
       return null;
     }
     return journals.get(0);
+  }
+
+  /**
+   * Pilih jurnal komponen pelunasan (bukan PPKA/amortisasi) agar No. Transaksi Laporan Jurnal =
+   * PELUNASAN…. Pokok diutamakan bila ada.
+   */
+  private JournalEntry firstPelunasanKomponenJournal(Long earlyPayoffId) {
+    List<JournalEntry> journals =
+        journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_EARLY_PAYOFF, earlyPayoffId);
+    if (journals == null || journals.isEmpty()) {
+      return null;
+    }
+    JournalEntry fallback = null;
+    for (JournalEntry journal : journals) {
+      if (journal == null) {
+        continue;
+      }
+      if (JournalEventTypes.EARLY_PAYOFF_POKOK.equals(journal.getEventType())) {
+        return journal;
+      }
+      if (fallback == null && isPelunasanKomponen(journal.getEventType())) {
+        fallback = journal;
+      }
+    }
+    return fallback;
+  }
+
+  private static boolean isPelunasanKomponen(String eventType) {
+    return JournalEventTypes.EARLY_PAYOFF_POKOK.equals(eventType)
+        || JournalEventTypes.EARLY_PAYOFF_BUNGA.equals(eventType)
+        || JournalEventTypes.EARLY_PAYOFF_PENALTY.equals(eventType)
+        || JournalEventTypes.EARLY_PAYOFF_DENDA.equals(eventType);
+  }
+
+  private JournalEntry firstDroppingDisbursedJournal(Long loanContractId) {
+    List<ActivationStubJournal> stubs =
+        activationStubJournalRepository.findByLoanContractIdOrderByIdAsc(loanContractId);
+    if (stubs == null || stubs.isEmpty()) {
+      return null;
+    }
+    List<Long> stubIds = new ArrayList<>();
+    for (ActivationStubJournal stub : stubs) {
+      if (stub != null && stub.getId() != null && !stub.isReversed()) {
+        stubIds.add(stub.getId());
+      }
+    }
+    if (stubIds.isEmpty()) {
+      return null;
+    }
+    List<JournalEntry> journals =
+        journalEntryRepository.findBySourceTypeAndSourceIdInOrderByIdAsc(
+            JournalEventTypes.SRC_LOAN_ACTIVATION, stubIds);
+    if (journals == null || journals.isEmpty()) {
+      return null;
+    }
+    for (JournalEntry journal : journals) {
+      if (journal != null && JournalEventTypes.LOAN_DISBURSED.equals(journal.getEventType())) {
+        return journal;
+      }
+    }
+    return null;
+  }
+
+  private Long droppingOtorisasiRequestId(Long loanContractId) {
+    List<ActivationStubJournal> stubs =
+        activationStubJournalRepository.findByLoanContractIdOrderByIdAsc(loanContractId);
+    if (stubs == null) {
+      return null;
+    }
+    for (ActivationStubJournal stub : stubs) {
+      if (stub != null && stub.getOtorisasiRequestId() != null) {
+        return stub.getOtorisasiRequestId();
+      }
+    }
+    return null;
+  }
+
+  private String baris2Dropping(LoanContract loan) {
+    String norekNama = baris2NorekNama(loan.getId(), loan.getNomorRekeningKredit());
+    String kontrak = trimToEmpty(loan.getNomorKontrak());
+    if (norekNama.isEmpty()) {
+      return kontrak;
+    }
+    if (kontrak.isEmpty()) {
+      return norekNama;
+    }
+    return norekNama + " " + kontrak;
   }
 
   private String baris2Setoran(TransaksiDeposit deposit) {

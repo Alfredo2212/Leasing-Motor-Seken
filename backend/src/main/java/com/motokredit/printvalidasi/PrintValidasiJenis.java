@@ -14,6 +14,8 @@ public final class PrintValidasiJenis {
   public static final String KAS_KASANAH = "KAS_KASANAH";
   public static final String LEDGER_LOKAL = "LEDGER_LOKAL";
   public static final String REVERSAL = "REVERSAL";
+  public static final String PELUNASAN = "PELUNASAN";
+  public static final String DROPPING = "DROPPING";
 
   private PrintValidasiJenis() {}
 }

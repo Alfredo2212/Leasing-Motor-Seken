@@ -1,4 +1,5 @@
 import { readJsonOrThrow } from './http'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 
 export type OtorisasiKandidat = {
   userId: number
@@ -114,6 +115,7 @@ export type OtorisasiMutation = {
   loanStatus: string
   nomorKontrak: string | null
   nomorRekeningKredit: string | null
+  printValidasi?: PrintValidasiHeader | null
 }
 
 export async function listKandidatDropping(): Promise<OtorisasiKandidat[]> {

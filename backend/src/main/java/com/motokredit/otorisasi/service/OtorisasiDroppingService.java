@@ -26,6 +26,8 @@ import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.web.dto.OtorisasiMutationResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -54,6 +56,7 @@ public class OtorisasiDroppingService {
   private final AgunanRepository agunanRepository;
   private final ObjectMapper objectMapper;
   private final OtorisasiEmailService otorisasiEmailService;
+  private final PrintValidasiService printValidasiService;
 
   public OtorisasiDroppingService(
       LoanContractRepository loanContractRepository,
@@ -68,7 +71,8 @@ public class OtorisasiDroppingService {
       DroppingAktivasiHook aktivasiHook,
       AgunanRepository agunanRepository,
       ObjectMapper objectMapper,
-      OtorisasiEmailService otorisasiEmailService) {
+      OtorisasiEmailService otorisasiEmailService,
+      PrintValidasiService printValidasiService) {
     this.loanContractRepository = loanContractRepository;
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
@@ -82,6 +86,7 @@ public class OtorisasiDroppingService {
     this.agunanRepository = agunanRepository;
     this.objectMapper = objectMapper;
     this.otorisasiEmailService = otorisasiEmailService;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -199,7 +204,8 @@ public class OtorisasiDroppingService {
         toResponse(saved),
         aktif.getStatus(),
         aktif.getNomorKontrak(),
-        aktif.getNomorRekeningKredit());
+        aktif.getNomorRekeningKredit(),
+        resolvePrintValidasi(aktif));
   }
 
   /** Pengaju cabut sebelum putusan → request DIBATALKAN; kredit kembali DRAFT_INPUT. */
@@ -378,5 +384,22 @@ public class OtorisasiDroppingService {
         + ", rekening: "
         + aktif.getNomorRekeningKredit()
         + ".";
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan aktivasi dropping.
+   * Hanya disusun jika kredit sudah ACTIVE (jurnal terposting).
+   */
+  private PrintValidasiHeader resolvePrintValidasi(LoanContract aktif) {
+    if (aktif == null
+        || aktif.getId() == null
+        || !LoanContractStatus.ACTIVE.equals(aktif.getStatus())) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveDroppingPosted(aktif.getId());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 }

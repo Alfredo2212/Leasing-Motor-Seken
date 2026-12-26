@@ -18,12 +18,16 @@ import {
 import { usePeringatanKolGrup } from '../components/peringatan/usePeringatanKolGrup'
 import { CabangFilterSelect } from '../components/CabangFilterSelect'
 import { useCabangFilter } from '../hooks/useCabangFilter'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 
 const { Title, Text } = Typography
 
 /** Dropping — list draft + panel otor kompak (non-blocking) + preview jadwal. */
 export function DroppingPage() {
   const { message, modal } = App.useApp()
+  const printValidasi = usePrintValidasi()
   const cabangFilter = useCabangFilter()
   const userHome = cabangFilter.scope?.homeBranch ?? null
   const canMutateRow = useCallback(
@@ -45,6 +49,22 @@ export function DroppingPage() {
   const { denganPeringatan, modal: peringatanKolModal, terbuka: peringatanKolTerbuka } =
     usePeringatanKolGrup()
   const setujuLock = useRef(false)
+
+  const offerPrintIfPosted = (
+    loanStatus: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (loanStatus !== 'ACTIVE') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
+  }
 
   const load = async () => {
     if (cabangFilter.empty || cabangFilter.cabang == null) {
@@ -115,6 +135,7 @@ export function DroppingPage() {
 
   const openOtor = async (row: KreditListItem) => {
     if (peringatanKolTerbuka || openingOtorId != null) return
+    printValidasi.discard()
     if (row.status !== 'DRAFT_INPUT') {
       await bukaPanelOtor(row)
       return
@@ -129,6 +150,7 @@ export function DroppingPage() {
 
   const onMinta = async (v: OtorisasiRequestSubmitValues) => {
     if (loanId == null) return
+    printValidasi.discard()
     try {
       setBusy(true)
       const res = await mintaOtorisasi(loanId, v.assigneeUserId)
@@ -149,6 +171,7 @@ export function DroppingPage() {
     setujuLock.current = true
     try {
       setBusy(true)
+      printValidasi.discard()
       const res = await setujuLangsung(loanId, v.assigneeUserId, v.password!)
       setOtorOpen(false)
       modal.success({
@@ -157,6 +180,7 @@ export function DroppingPage() {
         okText: 'Mengerti',
       })
       message.success(res.message)
+      offerPrintIfPosted(res.loanStatus, res.printValidasi)
       await load()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal otorisasi langsung')
@@ -172,6 +196,7 @@ export function DroppingPage() {
   }
 
   const onCabut = async (row: KreditListItem) => {
+    printValidasi.discard()
     try {
       const res = await cabutDropping(row.id)
       message.success(res.message)
@@ -261,6 +286,9 @@ export function DroppingPage() {
         <Button onClick={cabangFilter.resetCabang} disabled={cabangFilter.empty}>
           Reset
         </Button>
+        {printValidasi.canPrint && !printValidasi.modalOpen && (
+          <Button onClick={printValidasi.reopen}>Cetak validasi</Button>
+        )}
       </Space>
       <Table
         style={{ marginTop: 16 }}
@@ -318,6 +346,12 @@ export function DroppingPage() {
         onClose={() => setPreviewOpen(false)}
       />
       {peringatanKolModal}
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }
