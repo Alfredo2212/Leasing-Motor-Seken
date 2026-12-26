@@ -7,6 +7,8 @@ package com.motokredit.printvalidasi;
 public final class PrintValidasiJenis {
 
   public static final String SETORAN = "SETORAN";
+  public static final String PENARIKAN = "PENARIKAN";
+  public static final String PEMINDAHBUKUAN = "PEMINDAHBUKUAN";
 
   private PrintValidasiJenis() {}
 }

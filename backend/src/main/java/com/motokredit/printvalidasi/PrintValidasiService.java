@@ -11,8 +11,12 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
+import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiTransferRepository;
+import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +31,8 @@ public class PrintValidasiService {
   static final String OTOR_KOSONG = "-";
 
   private final TransaksiDepositRepository depositRepository;
+  private final TransaksiWithdrawalRepository withdrawalRepository;
+  private final TransaksiTransferRepository transferRepository;
   private final JournalEntryRepository journalEntryRepository;
   private final UserAccountRepository userAccountRepository;
   private final LoanContractRepository loanContractRepository;
@@ -35,12 +41,16 @@ public class PrintValidasiService {
 
   public PrintValidasiService(
       TransaksiDepositRepository depositRepository,
+      TransaksiWithdrawalRepository withdrawalRepository,
+      TransaksiTransferRepository transferRepository,
       JournalEntryRepository journalEntryRepository,
       UserAccountRepository userAccountRepository,
       LoanContractRepository loanContractRepository,
       DebiturRepository debiturRepository,
       OtorisasiAuthorizedByResolver authorizedByResolver) {
     this.depositRepository = depositRepository;
+    this.withdrawalRepository = withdrawalRepository;
+    this.transferRepository = transferRepository;
     this.journalEntryRepository = journalEntryRepository;
     this.userAccountRepository = userAccountRepository;
     this.loanContractRepository = loanContractRepository;
@@ -61,6 +71,12 @@ public class PrintValidasiService {
     }
     if (PrintValidasiJenis.SETORAN.equals(jenis)) {
       return resolveSetoranPosted(sourceId);
+    }
+    if (PrintValidasiJenis.PENARIKAN.equals(jenis)) {
+      return resolvePenarikanPosted(sourceId);
+    }
+    if (PrintValidasiJenis.PEMINDAHBUKUAN.equals(jenis)) {
+      return resolvePemindahbukuanPosted(sourceId);
     }
     return null;
   }
@@ -124,11 +140,128 @@ public class PrintValidasiService {
         otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
   }
 
+  /**
+   * Header penarikan POSTED. No. Transaksi = {@code kodeTransaksi} 16 digit. Return {@code null}
+   * jika withdrawal belum POSTED atau belum ada jurnal terkait.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolvePenarikanPosted(Long withdrawalId) {
+    if (withdrawalId == null) {
+      return null;
+    }
+    TransaksiWithdrawal withdrawal = withdrawalRepository.findById(withdrawalId).orElse(null);
+    if (withdrawal == null) {
+      return null;
+    }
+    if (!TransaksiWithdrawal.STATUS_POSTED.equals(withdrawal.getStatus())) {
+      return null;
+    }
+    String kode = trimToNull(withdrawal.getKodeTransaksi());
+    if (kode == null) {
+      return null;
+    }
+    JournalEntry journal =
+        firstJournal(JournalEventTypes.SRC_TRANSAKSI_WITHDRAWAL, withdrawal.getId());
+    if (journal == null) {
+      return null;
+    }
+
+    String txnCode = trimToNull(withdrawal.getTxnCode());
+    if (txnCode == null) {
+      txnCode =
+          TransaksiWithdrawal.METODE_TUNAI.equals(withdrawal.getMetode())
+              ? TransaksiTxnCodes.PENARIKAN_TUNAI
+              : TransaksiTxnCodes.PENARIKAN_NON_TUNAI;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : withdrawal.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(withdrawal.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        kode,
+        TransaksiTxnCodes.labelOf(txnCode),
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : withdrawal.getTanggalTarik(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : withdrawal.getCreatedAt(),
+        withdrawal.getNominal(),
+        baris2NorekNama(withdrawal.getLoanContractId(), withdrawal.getNomorRekeningKredit()),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
+  /**
+   * Header pemindahbukuan POSTED. Satu peristiwa bisnis = satu header, meski jurnal lebih dari satu.
+   * Return {@code null} jika transfer belum POSTED atau belum ada jurnal terkait.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolvePemindahbukuanPosted(Long transferId) {
+    if (transferId == null) {
+      return null;
+    }
+    TransaksiTransfer transfer = transferRepository.findById(transferId).orElse(null);
+    if (transfer == null) {
+      return null;
+    }
+    if (!TransaksiTransfer.STATUS_POSTED.equals(transfer.getStatus())) {
+      return null;
+    }
+    String kode = trimToNull(transfer.getKodeTransaksi());
+    if (kode == null) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_TRANSFER, transfer.getId());
+    if (journal == null) {
+      return null;
+    }
+
+    String txnCode = trimToNull(transfer.getTxnCode());
+    if (txnCode == null) {
+      txnCode = TransaksiTxnCodes.PEMINDAHBUKUAN;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : transfer.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(transfer.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        kode,
+        TransaksiTxnCodes.labelOf(txnCode),
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : transfer.getTanggalTransfer(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : transfer.getCreatedAt(),
+        transfer.getNominal(),
+        baris2Pemindahbukuan(transfer),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
+  private JournalEntry firstJournal(String sourceType, Long sourceId) {
+    List<JournalEntry> journals =
+        journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceType, sourceId);
+    if (journals == null || journals.isEmpty()) {
+      return null;
+    }
+    return journals.get(0);
+  }
+
   private String baris2Setoran(TransaksiDeposit deposit) {
-    String norek = trimToEmpty(deposit.getNomorRekeningKredit());
+    return baris2NorekNama(deposit.getLoanContractId(), deposit.getNomorRekeningKredit());
+  }
+
+  private String baris2NorekNama(Long loanContractId, String nomorRekeningKredit) {
+    String norek = trimToEmpty(nomorRekeningKredit);
     String nama = "";
-    if (deposit.getLoanContractId() != null) {
-      LoanContract loan = loanContractRepository.findById(deposit.getLoanContractId()).orElse(null);
+    if (loanContractId != null) {
+      LoanContract loan = loanContractRepository.findById(loanContractId).orElse(null);
       if (loan != null && loan.getDebtorId() != null) {
         Debitur d = debiturRepository.findById(loan.getDebtorId()).orElse(null);
         if (d != null) {
@@ -143,6 +276,18 @@ public class PrintValidasiService {
       return norek;
     }
     return norek + " " + nama;
+  }
+
+  private String baris2Pemindahbukuan(TransaksiTransfer transfer) {
+    String sumber = trimToEmpty(transfer.getNomorRekeningSumber());
+    String tujuan = trimToEmpty(transfer.getNomorRekeningTujuan());
+    if (sumber.isEmpty()) {
+      return tujuan;
+    }
+    if (tujuan.isEmpty()) {
+      return sumber;
+    }
+    return sumber + " " + tujuan;
   }
 
   private String usernameOrDash(Long userId) {

@@ -26,6 +26,9 @@ import {
   type OtorisasiRequestSubmitValues,
 } from '../components/otorisasi/OtorisasiRequestModal'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
@@ -72,6 +75,7 @@ function rekeningAlert(lookup: TransaksiRekeningLookup, label: string) {
 export function TransaksiPemindahbukuanPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const [lookupSumber, setLookupSumber] = useState<TransaksiRekeningLookup | null>(null)
   const [lookupTujuan, setLookupTujuan] = useState<TransaksiRekeningLookup | null>(null)
   const [histori, setHistori] = useState<TransaksiTransfer[]>([])
@@ -96,6 +100,7 @@ export function TransaksiPemindahbukuanPage() {
       message.warning('Nomor rekening sumber wajib diisi')
       return
     }
+    printValidasi.discard()
     setLookingSumber(true)
     try {
       const res = await lookupRekeningPemindahbukuan(norek)
@@ -118,6 +123,7 @@ export function TransaksiPemindahbukuanPage() {
       message.warning('Nomor rekening tujuan wajib diisi')
       return
     }
+    printValidasi.discard()
     setLookingTujuan(true)
     try {
       const res = await lookupRekeningPemindahbukuan(norek)
@@ -142,6 +148,7 @@ export function TransaksiPemindahbukuanPage() {
   }
 
   const onSumberCleared = () => {
+    printValidasi.discard()
     setLookupSumber(null)
     setHistori([])
   }
@@ -157,7 +164,24 @@ export function TransaksiPemindahbukuanPage() {
   }
 
   const onTujuanCleared = () => {
+    printValidasi.discard()
     setLookupTujuan(null)
+  }
+
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
   }
 
   const refreshAfterPost = async () => {
@@ -204,6 +228,7 @@ export function TransaksiPemindahbukuanPage() {
       )
       return
     }
+    printValidasi.discard()
     if (needsOtor(limitPemindahbukuan, values.nominal)) {
       await openOtorWindow(values)
       return
@@ -217,6 +242,7 @@ export function TransaksiPemindahbukuanPage() {
         keterangan: values.keterangan.trim(),
       })
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi)
       await refreshAfterPost()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal pemindahbukuan')
@@ -230,6 +256,7 @@ export function TransaksiPemindahbukuanPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!lookupSumber || !lookupTujuan || !pendingValues) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createPemindahbukuan({
@@ -244,6 +271,7 @@ export function TransaksiPemindahbukuanPage() {
       message.success(res.message)
       setOtorOpen(false)
       setPendingValues(null)
+      offerPrintIfPosted(res.status, res.printValidasi)
       if (res.status === 'POSTED') {
         await refreshAfterPost()
       } else {
@@ -334,6 +362,11 @@ export function TransaksiPemindahbukuanPage() {
         <Button type="primary" loading={saving} onClick={() => void onSubmit()}>
           Pindahkan
         </Button>
+        {printValidasi.canPrint && !printValidasi.modalOpen && (
+          <Button style={{ marginLeft: 8 }} onClick={printValidasi.reopen}>
+            Cetak validasi
+          </Button>
+        )}
       </Form>
 
       {lookupSumber && (
@@ -366,6 +399,13 @@ export function TransaksiPemindahbukuanPage() {
           Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
         </Paragraph>
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

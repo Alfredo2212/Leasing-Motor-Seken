@@ -221,6 +221,8 @@ export type TransaksiWithdrawal = {
   coaDebitId: number | null
   coaCreditId: number | null
   saldoTitipan: number
+  txnCode: string | null
+  kodeTransaksi: string | null
   createdAt: string
 }
 
@@ -228,6 +230,7 @@ export type TransaksiPenarikanMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   withdrawal: TransaksiWithdrawal | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -298,6 +301,8 @@ export type TransaksiTransfer = {
   coaTitipanId: number | null
   saldoTitipanSumber: number | null
   saldoTitipanTujuan: number | null
+  txnCode: string | null
+  kodeTransaksi: string | null
   createdAt: string
 }
 
@@ -305,6 +310,7 @@ export type TransaksiPemindahbukuanMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   transfer: TransaksiTransfer | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
