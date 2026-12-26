@@ -11,18 +11,31 @@ import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.loan.domain.ActivationStubJournal;
 import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.repo.ActivationStubJournalRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanMutasiJejakRepository;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanPengkinianJejakRepository;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
+import com.motokredit.transaksi.domain.TransaksiKasKasanah;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
+import com.motokredit.transaksi.domain.TransaksiReversal;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
 import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
+import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
+import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import java.lang.reflect.Field;
@@ -49,6 +62,9 @@ class PrintValidasiServiceTest {
   private static final Long TRANSFER_ID = 13L;
   private static final Long INCOME_ID = 14L;
   private static final Long EXPENSE_ID = 15L;
+  private static final Long KAS_ID = 16L;
+  private static final Long LEDGER_ID = 17L;
+  private static final Long REVERSAL_ID = 18L;
   private static final Long LOAN_ID = 21L;
   private static final Long LOAN_TUJUAN_ID = 22L;
   private static final Long DEBITUR_ID = 31L;
@@ -59,17 +75,30 @@ class PrintValidasiServiceTest {
   private static final String KODE_PEMINDAHBUKUAN = "0514302226122607";
   private static final String KODE_PENDAPATAN = "0614302226122607";
   private static final String KODE_BIAYA = "0914302226122607";
+  private static final String KODE_KAS_PENERIMAAN = "1214302226122607";
+  private static final String KODE_KAS_PENGEMBALIAN = "1314302226122607";
+  private static final String KODE_LEDGER = "1514302226122607";
+  private static final String KODE_REVERSAL = "1414302226122607";
+  private static final String KODE_ASAL = "0114302226122607";
 
   @Mock private TransaksiDepositRepository depositRepository;
   @Mock private TransaksiWithdrawalRepository withdrawalRepository;
   @Mock private TransaksiTransferRepository transferRepository;
   @Mock private TransaksiIncomeRepository incomeRepository;
   @Mock private TransaksiExpenseRepository expenseRepository;
+  @Mock private TransaksiKasKasanahRepository kasKasanahRepository;
+  @Mock private TransaksiLedgerLokalRepository ledgerLokalRepository;
+  @Mock private TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
+  @Mock private TransaksiReversalRepository reversalRepository;
   @Mock private JournalEntryRepository journalEntryRepository;
   @Mock private UserAccountRepository userAccountRepository;
   @Mock private LoanContractRepository loanContractRepository;
   @Mock private DebiturRepository debiturRepository;
   @Mock private OtorisasiAuthorizedByResolver authorizedByResolver;
+  @Mock private ActivationStubJournalRepository activationStubJournalRepository;
+  @Mock private PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository;
+  @Mock private PersediaanMutasiJejakRepository persediaanMutasiJejakRepository;
+  @Mock private PersediaanConvertJejakRepository persediaanConvertJejakRepository;
 
   private PrintValidasiService service;
 
@@ -82,11 +111,19 @@ class PrintValidasiServiceTest {
             transferRepository,
             incomeRepository,
             expenseRepository,
+            kasKasanahRepository,
+            ledgerLokalRepository,
+            ledgerLokalLineRepository,
+            reversalRepository,
             journalEntryRepository,
             userAccountRepository,
             loanContractRepository,
             debiturRepository,
-            authorizedByResolver);
+            authorizedByResolver,
+            activationStubJournalRepository,
+            persediaanPengkinianJejakRepository,
+            persediaanMutasiJejakRepository,
+            persediaanConvertJejakRepository);
   }
 
   @Test
@@ -147,7 +184,7 @@ class PrintValidasiServiceTest {
 
   @Test
   void jenisBelumDidukungMengembalikanNull() {
-    assertNull(service.resolvePosted("KAS_KASANAH", DEPOSIT_ID));
+    assertNull(service.resolvePosted("DROPPING", DEPOSIT_ID));
   }
 
   @Test
@@ -416,6 +453,143 @@ class PrintValidasiServiceTest {
     assertNull(service.resolveBiayaPosted(EXPENSE_ID));
   }
 
+  @Test
+  void kasKasanahPenerimaanPostedBaris2MemakaiKeterangan() {
+    stubPostedKas(null, TransaksiKasKasanah.JENIS_PENERIMAAN, TransaksiTxnCodes.KAS_KASANAH_PENERIMAAN, KODE_KAS_PENERIMAAN);
+    stubJournalFor(JournalEventTypes.SRC_TRANSAKSI_KAS_KASANAH, KAS_ID, null, List.of());
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolveKasKasanahPosted(KAS_ID);
+
+    assertEquals(KODE_KAS_PENERIMAAN, header.noTransaksi());
+    assertEquals("Penerimaan Kas Kasanah", header.jenisLabel());
+    assertEquals("Kas kasanah uji", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void kasKasanahPengembalianDenganOtorMemakaiUsernameOtor() {
+    TransaksiKasKasanah row =
+        postedKas(88L, TransaksiKasKasanah.JENIS_PENGEMBALIAN, TransaksiTxnCodes.KAS_KASANAH_PENGEMBALIAN, KODE_KAS_PENGEMBALIAN);
+    when(kasKasanahRepository.findById(KAS_ID)).thenReturn(Optional.of(row));
+    stubJournalFor(JournalEventTypes.SRC_TRANSAKSI_KAS_KASANAH, KAS_ID, OTOR_ID, List.of());
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.KAS_KASANAH, KAS_ID);
+
+    assertEquals(KODE_KAS_PENGEMBALIAN, header.noTransaksi());
+    assertEquals("Pengembalian Kas Kasanah", header.jenisLabel());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void kasKasanahTanpaJurnalMengembalikanNull() {
+    stubPostedKas(null, TransaksiKasKasanah.JENIS_PENERIMAAN, TransaksiTxnCodes.KAS_KASANAH_PENERIMAAN, KODE_KAS_PENERIMAAN);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_TRANSAKSI_KAS_KASANAH, KAS_ID))
+        .thenReturn(List.of());
+
+    assertNull(service.resolveKasKasanahPosted(KAS_ID));
+  }
+
+  @Test
+  void ledgerLokalPostedNominalTotalDanKeteranganBaris() {
+    stubPostedLedger(null);
+    stubJournalFor(JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL, LEDGER_ID, null, List.of());
+    stubLedgerLines("Kas ke bank", "Kas ke bank");
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolveLedgerLokalPosted(LEDGER_ID);
+
+    assertEquals(KODE_LEDGER, header.noTransaksi());
+    assertEquals("Ledger Lokal", header.jenisLabel());
+    assertEquals(new BigDecimal("250000.00"), header.nominal());
+    assertEquals("Kas ke bank", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void ledgerLokalMultiJurnalTetapSatuHeader() {
+    stubPostedLedger(null);
+    JournalEntry extra = new JournalEntry();
+    setId(extra, 202L);
+    stubJournalFor(JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL, LEDGER_ID, null, List.of(extra));
+    stubLedgerLines("Baris debet", "Baris kredit");
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.LEDGER_LOKAL, LEDGER_ID);
+
+    assertEquals(KODE_LEDGER, header.noTransaksi());
+    assertEquals("Baris debet Baris kredit", header.baris2());
+  }
+
+  @Test
+  void ledgerLokalTanpaJurnalMengembalikanNull() {
+    stubPostedLedger(null);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL, LEDGER_ID))
+        .thenReturn(List.of());
+
+    assertNull(service.resolveLedgerLokalPosted(LEDGER_ID));
+  }
+
+  @Test
+  void reversalPostedBaris2MemakaiKodeAsal() {
+    stubPostedReversal(null);
+    stubJournalFor(JournalEventTypes.SRC_TRANSAKSI_REVERSAL, REVERSAL_ID, null, List.of());
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolveReversalPosted(REVERSAL_ID);
+
+    assertEquals(KODE_REVERSAL, header.noTransaksi());
+    assertEquals("Reversal", header.jenisLabel());
+    assertEquals(KODE_ASAL, header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void reversalMenungguOtorMengembalikanNull() {
+    TransaksiReversal rev = postedReversal(88L);
+    rev.setStatus(TransaksiReversal.STATUS_MENUNGGU_OTOR);
+    when(reversalRepository.findById(REVERSAL_ID)).thenReturn(Optional.of(rev));
+
+    assertNull(service.resolveReversalPosted(REVERSAL_ID));
+  }
+
+  @Test
+  void reversalDroppingBaris2MemakaiNoTransaksiLaporanJurnal() {
+    TransaksiReversal rev = postedReversal(null);
+    rev.setSourceTxnCode(null);
+    rev.setSourceTable(TransaksiReversal.SRC_LOAN_ACTIVATION);
+    rev.setSourceId(LOAN_ID);
+    rev.setSourceKodeTransaksi("KR001");
+    when(reversalRepository.findById(REVERSAL_ID)).thenReturn(Optional.of(rev));
+    stubJournalFor(JournalEventTypes.SRC_TRANSAKSI_REVERSAL, REVERSAL_ID, null, List.of());
+    JournalEntry dropping = new JournalEntry();
+    setId(dropping, 301L);
+    dropping.setEventType(JournalEventTypes.LOAN_DISBURSED);
+    dropping.setBusinessDate(LocalDate.of(2026, 12, 26));
+    setCreatedAt(dropping, Instant.parse("2026-12-26T07:30:22Z"));
+    ActivationStubJournal stub = new ActivationStubJournal();
+    setId(stub, 41L);
+    stub.setLoanContractId(LOAN_ID);
+    when(activationStubJournalRepository.findByLoanContractIdOrderByIdAsc(LOAN_ID))
+        .thenReturn(List.of(stub));
+    when(journalEntryRepository.findBySourceTypeAndSourceIdInOrderByIdAsc(
+            JournalEventTypes.SRC_LOAN_ACTIVATION, List.of(41L)))
+        .thenReturn(List.of(dropping));
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.REVERSAL, REVERSAL_ID);
+
+    assertEquals(KODE_REVERSAL, header.noTransaksi());
+    assertEquals("DROPKREDIT3014261226", header.baris2());
+  }
+
   private void stubPostedDeposit(Long otorisasiRequestId) {
     when(depositRepository.findById(DEPOSIT_ID)).thenReturn(Optional.of(postedDeposit(otorisasiRequestId)));
   }
@@ -558,6 +732,80 @@ class PrintValidasiServiceTest {
   private void stubExpenseJournal(Long authorizedByUserId) {
     stubJournalFor(
         JournalEventTypes.SRC_TRANSAKSI_EXPENSE, EXPENSE_ID, authorizedByUserId, List.of());
+  }
+
+  private void stubPostedKas(Long otorisasiRequestId, String jenis, String txnCode, String kode) {
+    when(kasKasanahRepository.findById(KAS_ID))
+        .thenReturn(Optional.of(postedKas(otorisasiRequestId, jenis, txnCode, kode)));
+  }
+
+  private TransaksiKasKasanah postedKas(
+      Long otorisasiRequestId, String jenis, String txnCode, String kode) {
+    TransaksiKasKasanah k = new TransaksiKasKasanah();
+    setId(k, KAS_ID);
+    k.setUserTransaksiId(USER_ID);
+    k.setJenis(jenis);
+    k.setTxnCode(txnCode);
+    k.setKodeTransaksi(kode);
+    k.setNominal(new BigDecimal("150000.00"));
+    k.setKeterangan("Kas kasanah uji");
+    k.setTanggalTransaksi(LocalDate.of(2026, 12, 26));
+    k.setStatus(TransaksiKasKasanah.STATUS_POSTED);
+    k.setOtorisasiRequestId(otorisasiRequestId);
+    return k;
+  }
+
+  private void stubPostedLedger(Long otorisasiRequestId) {
+    when(ledgerLokalRepository.findById(LEDGER_ID))
+        .thenReturn(Optional.of(postedLedger(otorisasiRequestId)));
+  }
+
+  private TransaksiLedgerLokal postedLedger(Long otorisasiRequestId) {
+    TransaksiLedgerLokal l = new TransaksiLedgerLokal();
+    setId(l, LEDGER_ID);
+    l.setUserTransaksiId(USER_ID);
+    l.setTxnCode(TransaksiTxnCodes.LEDGER_LOKAL);
+    l.setKodeTransaksi(KODE_LEDGER);
+    l.setNominal(new BigDecimal("250000.00"));
+    l.setTanggalTransaksi(LocalDate.of(2026, 12, 26));
+    l.setStatus(TransaksiLedgerLokal.STATUS_POSTED);
+    l.setOtorisasiRequestId(otorisasiRequestId);
+    return l;
+  }
+
+  private void stubLedgerLines(String ketDebet, String ketKredit) {
+    TransaksiLedgerLokalLine d = new TransaksiLedgerLokalLine();
+    d.setLineNo(1);
+    d.setSide(TransaksiLedgerLokalLine.SIDE_DEBET);
+    d.setKeterangan(ketDebet);
+    TransaksiLedgerLokalLine c = new TransaksiLedgerLokalLine();
+    c.setLineNo(2);
+    c.setSide(TransaksiLedgerLokalLine.SIDE_KREDIT);
+    c.setKeterangan(ketKredit);
+    when(ledgerLokalLineRepository.findByLedgerIdOrderByLineNoAsc(LEDGER_ID))
+        .thenReturn(List.of(d, c));
+  }
+
+  private void stubPostedReversal(Long otorisasiRequestId) {
+    when(reversalRepository.findById(REVERSAL_ID))
+        .thenReturn(Optional.of(postedReversal(otorisasiRequestId)));
+  }
+
+  private TransaksiReversal postedReversal(Long otorisasiRequestId) {
+    TransaksiReversal r = new TransaksiReversal();
+    setId(r, REVERSAL_ID);
+    r.setTxnCode(TransaksiTxnCodes.REVERSAL);
+    r.setKodeTransaksi(KODE_REVERSAL);
+    r.setSourceTxnCode(TransaksiTxnCodes.SETORAN_TUNAI);
+    r.setSourceTable(TransaksiReversal.SRC_DEPOSIT);
+    r.setSourceId(DEPOSIT_ID);
+    r.setSourceKodeTransaksi(KODE_ASAL);
+    r.setUserPengajuId(USER_ID);
+    r.setNominal(new BigDecimal("150000.00"));
+    r.setAlasan("Salah input");
+    r.setStatus(TransaksiReversal.STATUS_POSTED);
+    r.setOtorisasiRequestId(otorisasiRequestId);
+    return r;
   }
 
   private void stubJournalFor(

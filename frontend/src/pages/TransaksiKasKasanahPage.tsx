@@ -28,6 +28,9 @@ import {
 } from '../components/otorisasi/OtorisasiRequestModal'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
@@ -56,6 +59,7 @@ function jenisLabel(jenis: string) {
 export function TransaksiKasKasanahPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const [histori, setHistori] = useState<TransaksiKasKasanah[]>([])
   const [saving, setSaving] = useState(false)
   const [otorOpen, setOtorOpen] = useState(false)
@@ -177,6 +181,22 @@ export function TransaksiKasKasanahPage() {
     await loadBothSaldos()
   }
 
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
+  }
+
   const markPenerimaanInvalid = (items: { denominasiId: number; qty: number }[]): boolean => {
     const vaultMap = new Map(vaultPecahan.map((row) => [row.denominasiId, row.qty]))
     const kurang = items
@@ -258,6 +278,7 @@ export function TransaksiKasKasanahPage() {
       items,
       nominal,
     }
+    printValidasi.discard()
     if (needsOtor(limitKasKasanah, nominal)) {
       await openOtorWindow(jenis, pending)
       return
@@ -270,6 +291,7 @@ export function TransaksiKasKasanahPage() {
         keterangan: pending.keterangan,
       })
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi)
       await refreshAfterPost()
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menyimpan Kas Kasanah'
@@ -293,6 +315,7 @@ export function TransaksiKasKasanahPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!pendingValues || !pendingJenis) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createKasKasanah({
@@ -307,6 +330,7 @@ export function TransaksiKasKasanahPage() {
       setOtorOpen(false)
       setPendingValues(null)
       setPendingJenis(null)
+      offerPrintIfPosted(res.status, res.printValidasi)
       if (res.status === 'POSTED') {
         await refreshAfterPost()
       } else {
@@ -547,6 +571,9 @@ export function TransaksiKasKasanahPage() {
           >
             Pengembalian
           </Button>
+          {printValidasi.canPrint && !printValidasi.modalOpen && (
+            <Button onClick={printValidasi.reopen}>Cetak validasi</Button>
+          )}
         </Space>
       </Form>
 
@@ -601,6 +628,13 @@ export function TransaksiKasKasanahPage() {
           Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
         </Paragraph>
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

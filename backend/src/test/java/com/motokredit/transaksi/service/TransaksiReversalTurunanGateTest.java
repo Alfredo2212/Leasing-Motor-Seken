@@ -43,6 +43,7 @@ import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
@@ -155,6 +156,7 @@ class TransaksiReversalTurunanGateTest {
   @Mock private JournalLineRepository journalLineRepository;
   @Mock private JurnalPreviewHelper jurnalPreviewHelper;
   @Mock private OtorisasiAuthorizedByResolver authorizedByResolver;
+  @Mock private PrintValidasiService printValidasiService;
   @Mock private TransaksiPersediaanRepository persediaanRepository;
   @Mock private RincianAbaService rincianAbaService;
   @Mock private TransaksiEarlyPayoffRepository earlyPayoffRepository;
@@ -226,7 +228,8 @@ class TransaksiReversalTurunanGateTest {
             journalEntryRepository,
             journalLineRepository,
             jurnalPreviewHelper,
-            authorizedByResolver);
+            authorizedByResolver,
+            printValidasiService);
 
     lenient().when(systemDateService.current()).thenReturn(SYSTEM_DATE);
     lenient()

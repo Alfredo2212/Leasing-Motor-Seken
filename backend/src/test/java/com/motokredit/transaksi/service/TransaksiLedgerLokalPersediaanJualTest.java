@@ -44,6 +44,7 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.service.OtorisasiPersediaanService;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.pembukuan.persediaan.domain.PersediaanJenis;
 import com.motokredit.pembukuan.persediaan.domain.PersediaanStatus;
 import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
@@ -111,6 +112,7 @@ class TransaksiLedgerLokalPersediaanJualTest {
   @Mock private PersediaanJualMenungguQuery persediaanJualMenungguQuery;
   @Mock private TransaksiPersediaanRepository persediaanRepository;
   @Mock private MasterPembukuanService masterPembukuanService;
+  @Mock private PrintValidasiService printValidasiService;
 
   private final ObjectMapper objectMapper = new ObjectMapper();
   private final Map<Long, TransaksiPersediaan> units = new HashMap<>();
@@ -145,7 +147,8 @@ class TransaksiLedgerLokalPersediaanJualTest {
             otorisasiPersediaanService,
             persediaanJualMenungguQuery,
             persediaanRepository,
-            masterPembukuanService);
+            masterPembukuanService,
+            printValidasiService);
 
     lenient().when(systemDateService.current()).thenReturn(LocalDate.of(2026, 12, 13));
     lenient().when(userAccountRepository.findById(TELLER_ID)).thenReturn(Optional.of(teller));

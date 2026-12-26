@@ -142,6 +142,7 @@ export type TransaksiReversalMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   reversal: TransaksiReversal | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -573,6 +574,7 @@ export type TransaksiKasKasanahMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   movement: TransaksiKasKasanah | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -693,6 +695,7 @@ export type TransaksiLedgerLokalMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   movement: TransaksiLedgerLokal | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 

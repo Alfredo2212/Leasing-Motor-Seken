@@ -7,20 +7,36 @@ import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.debitur.domain.Debitur;
 import com.motokredit.debitur.repo.DebiturRepository;
+import com.motokredit.loan.domain.ActivationStubJournal;
 import com.motokredit.loan.domain.LoanContract;
+import com.motokredit.loan.repo.ActivationStubJournalRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanMutasiJejakRepository;
+import com.motokredit.pembukuan.persediaan.repo.PersediaanPengkinianJejakRepository;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiIncome;
+import com.motokredit.transaksi.domain.TransaksiKasKasanah;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokal;
+import com.motokredit.transaksi.domain.TransaksiLedgerLokalLine;
+import com.motokredit.transaksi.domain.TransaksiReversal;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
 import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
+import com.motokredit.transaksi.repo.TransaksiKasKasanahRepository;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalLineRepository;
+import com.motokredit.transaksi.repo.TransaksiLedgerLokalRepository;
+import com.motokredit.transaksi.repo.TransaksiReversalRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
+import com.motokredit.transaksi.service.TransaksiNoBuktiHelper;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,11 +55,19 @@ public class PrintValidasiService {
   private final TransaksiTransferRepository transferRepository;
   private final TransaksiIncomeRepository incomeRepository;
   private final TransaksiExpenseRepository expenseRepository;
+  private final TransaksiKasKasanahRepository kasKasanahRepository;
+  private final TransaksiLedgerLokalRepository ledgerLokalRepository;
+  private final TransaksiLedgerLokalLineRepository ledgerLokalLineRepository;
+  private final TransaksiReversalRepository reversalRepository;
   private final JournalEntryRepository journalEntryRepository;
   private final UserAccountRepository userAccountRepository;
   private final LoanContractRepository loanContractRepository;
   private final DebiturRepository debiturRepository;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final ActivationStubJournalRepository activationStubJournalRepository;
+  private final PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository;
+  private final PersediaanMutasiJejakRepository persediaanMutasiJejakRepository;
+  private final PersediaanConvertJejakRepository persediaanConvertJejakRepository;
 
   public PrintValidasiService(
       TransaksiDepositRepository depositRepository,
@@ -51,21 +75,37 @@ public class PrintValidasiService {
       TransaksiTransferRepository transferRepository,
       TransaksiIncomeRepository incomeRepository,
       TransaksiExpenseRepository expenseRepository,
+      TransaksiKasKasanahRepository kasKasanahRepository,
+      TransaksiLedgerLokalRepository ledgerLokalRepository,
+      TransaksiLedgerLokalLineRepository ledgerLokalLineRepository,
+      TransaksiReversalRepository reversalRepository,
       JournalEntryRepository journalEntryRepository,
       UserAccountRepository userAccountRepository,
       LoanContractRepository loanContractRepository,
       DebiturRepository debiturRepository,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      ActivationStubJournalRepository activationStubJournalRepository,
+      PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository,
+      PersediaanMutasiJejakRepository persediaanMutasiJejakRepository,
+      PersediaanConvertJejakRepository persediaanConvertJejakRepository) {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
     this.incomeRepository = incomeRepository;
     this.expenseRepository = expenseRepository;
+    this.kasKasanahRepository = kasKasanahRepository;
+    this.ledgerLokalRepository = ledgerLokalRepository;
+    this.ledgerLokalLineRepository = ledgerLokalLineRepository;
+    this.reversalRepository = reversalRepository;
     this.journalEntryRepository = journalEntryRepository;
     this.userAccountRepository = userAccountRepository;
     this.loanContractRepository = loanContractRepository;
     this.debiturRepository = debiturRepository;
     this.authorizedByResolver = authorizedByResolver;
+    this.activationStubJournalRepository = activationStubJournalRepository;
+    this.persediaanPengkinianJejakRepository = persediaanPengkinianJejakRepository;
+    this.persediaanMutasiJejakRepository = persediaanMutasiJejakRepository;
+    this.persediaanConvertJejakRepository = persediaanConvertJejakRepository;
   }
 
   /**
@@ -93,6 +133,15 @@ public class PrintValidasiService {
     }
     if (PrintValidasiJenis.BIAYA.equals(jenis)) {
       return resolveBiayaPosted(sourceId);
+    }
+    if (PrintValidasiJenis.KAS_KASANAH.equals(jenis)) {
+      return resolveKasKasanahPosted(sourceId);
+    }
+    if (PrintValidasiJenis.LEDGER_LOKAL.equals(jenis)) {
+      return resolveLedgerLokalPosted(sourceId);
+    }
+    if (PrintValidasiJenis.REVERSAL.equals(jenis)) {
+      return resolveReversalPosted(sourceId);
     }
     return null;
   }
@@ -362,6 +411,155 @@ public class PrintValidasiService {
         otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
   }
 
+  /**
+   * Header Kas Kasanah POSTED. No. Transaksi = kode 16 digit. Baris 2 = keterangan user.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveKasKasanahPosted(Long kasKasanahId) {
+    if (kasKasanahId == null) {
+      return null;
+    }
+    TransaksiKasKasanah row = kasKasanahRepository.findById(kasKasanahId).orElse(null);
+    if (row == null) {
+      return null;
+    }
+    if (!TransaksiKasKasanah.STATUS_POSTED.equals(row.getStatus())) {
+      return null;
+    }
+    String kode = trimToNull(row.getKodeTransaksi());
+    if (kode == null) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_KAS_KASANAH, row.getId());
+    if (journal == null) {
+      return null;
+    }
+
+    String txnCode = trimToNull(row.getTxnCode());
+    if (txnCode == null) {
+      txnCode =
+          TransaksiKasKasanah.JENIS_PENGEMBALIAN.equals(row.getJenis())
+              ? TransaksiTxnCodes.KAS_KASANAH_PENGEMBALIAN
+              : TransaksiTxnCodes.KAS_KASANAH_PENERIMAAN;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : row.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(row.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        kode,
+        TransaksiTxnCodes.labelOf(txnCode),
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : row.getTanggalTransaksi(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : row.getCreatedAt(),
+        row.getNominal(),
+        trimToEmpty(row.getKeterangan()),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
+  /**
+   * Header Ledger Lokal POSTED. Multi-baris / multi-jurnal tetap satu header. Nominal = total
+   * jurnal yang dipakai layar (Σ Debet). Baris 2 = keterangan jurnal/user.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveLedgerLokalPosted(Long ledgerId) {
+    if (ledgerId == null) {
+      return null;
+    }
+    TransaksiLedgerLokal row = ledgerLokalRepository.findById(ledgerId).orElse(null);
+    if (row == null) {
+      return null;
+    }
+    if (!TransaksiLedgerLokal.STATUS_POSTED.equals(row.getStatus())) {
+      return null;
+    }
+    String kode = trimToNull(row.getKodeTransaksi());
+    if (kode == null) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_LEDGER_LOKAL, row.getId());
+    if (journal == null) {
+      return null;
+    }
+
+    String txnCode = trimToNull(row.getTxnCode());
+    if (txnCode == null) {
+      txnCode = TransaksiTxnCodes.LEDGER_LOKAL;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : row.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(row.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        kode,
+        TransaksiTxnCodes.labelOf(txnCode),
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : row.getTanggalTransaksi(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : row.getCreatedAt(),
+        row.getNominal(),
+        baris2LedgerLokal(row, journal),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
+  /**
+   * Header Reversal POSTED. Baris 1 = kode 16 digit reversal. Baris 2 = No. Transaksi asal.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveReversalPosted(Long reversalId) {
+    if (reversalId == null) {
+      return null;
+    }
+    TransaksiReversal row = reversalRepository.findById(reversalId).orElse(null);
+    if (row == null) {
+      return null;
+    }
+    if (!TransaksiReversal.STATUS_POSTED.equals(row.getStatus())) {
+      return null;
+    }
+    String kode = trimToNull(row.getKodeTransaksi());
+    if (kode == null) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_REVERSAL, row.getId());
+    if (journal == null) {
+      return null;
+    }
+
+    String txnCode = trimToNull(row.getTxnCode());
+    if (txnCode == null) {
+      txnCode = TransaksiTxnCodes.REVERSAL;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null ? journal.getCreatedByUserId() : row.getUserPengajuId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(row.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        kode,
+        TransaksiTxnCodes.labelOf(txnCode),
+        journal.getBusinessDate(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : row.getCreatedAt(),
+        row.getNominal(),
+        noTransaksiAsal(row),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
   private JournalEntry firstJournal(String sourceType, Long sourceId) {
     List<JournalEntry> journals =
         journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceType, sourceId);
@@ -441,6 +639,129 @@ public class PrintValidasiService {
       return sumber;
     }
     return sumber + " " + tujuan;
+  }
+
+  /**
+   * Prefer keterangan user jurnal; else keterangan baris user; else keterangan sistem jurnal.
+   */
+  private String baris2LedgerLokal(TransaksiLedgerLokal row, JournalEntry journal) {
+    String journalUser = trimToNull(journal.getKeteranganUser());
+    if (journalUser != null) {
+      return journalUser;
+    }
+    LinkedHashSet<String> unik = new LinkedHashSet<>();
+    List<TransaksiLedgerLokalLine> lines =
+        ledgerLokalLineRepository.findByLedgerIdOrderByLineNoAsc(row.getId());
+    if (lines != null) {
+      for (TransaksiLedgerLokalLine line : lines) {
+        String ket = line == null ? null : trimToNull(line.getKeterangan());
+        if (ket != null) {
+          unik.add(ket);
+        }
+      }
+    }
+    if (!unik.isEmpty()) {
+      return String.join(" ", unik);
+    }
+    return trimToEmpty(journal.getKeterangan());
+  }
+
+  private String noTransaksiAsal(TransaksiReversal rev) {
+    String stored = trimToNull(rev.getSourceKodeTransaksi());
+    if (TransaksiTxnCodes.isReversibleSource(rev.getSourceTxnCode()) && stored != null) {
+      return stored;
+    }
+    JournalEntry origin = firstOriginalJournal(rev);
+    if (origin != null) {
+      String kodeTeller = stored != null && stored.matches("\\d{16}") ? stored : null;
+      String resolved =
+          TransaksiNoBuktiHelper.resolveNoBukti(
+              kodeTeller, origin.getEventType(), origin.getCreatedAt());
+      if (trimToNull(resolved) != null) {
+        return resolved;
+      }
+    }
+    return stored == null ? "" : stored;
+  }
+
+  private JournalEntry firstOriginalJournal(TransaksiReversal rev) {
+    String sourceTable = rev.getSourceTable();
+    Long sourceId = rev.getSourceId();
+    if (sourceTable == null || sourceId == null) {
+      return null;
+    }
+    List<JournalEntry> journals = loadOriginalJournals(sourceTable, sourceId);
+    if (journals == null || journals.isEmpty()) {
+      return null;
+    }
+    if (TransaksiReversal.SRC_LOAN_ACTIVATION.equals(sourceTable)) {
+      for (JournalEntry journal : journals) {
+        if (journal != null && JournalEventTypes.LOAN_DISBURSED.equals(journal.getEventType())) {
+          return journal;
+        }
+      }
+    }
+    return journals.get(0);
+  }
+
+  private List<JournalEntry> loadOriginalJournals(String sourceTable, Long sourceId) {
+    if (TransaksiReversal.SRC_LOAN_ACTIVATION.equals(sourceTable)) {
+      List<ActivationStubJournal> stubs =
+          activationStubJournalRepository.findByLoanContractIdOrderByIdAsc(sourceId);
+      if (stubs == null || stubs.isEmpty()) {
+        return List.of();
+      }
+      List<Long> stubIds = new ArrayList<>();
+      for (ActivationStubJournal stub : stubs) {
+        if (stub != null && stub.getId() != null) {
+          stubIds.add(stub.getId());
+        }
+      }
+      if (stubIds.isEmpty()) {
+        return List.of();
+      }
+      return journalEntryRepository.findBySourceTypeAndSourceIdInOrderByIdAsc(
+          JournalEventTypes.SRC_LOAN_ACTIVATION, stubIds);
+    }
+    if (TransaksiReversal.SRC_PERSEDIAAN_ADJUST.equals(sourceTable)) {
+      return journalById(
+          persediaanPengkinianJejakRepository
+              .findById(sourceId)
+              .map(j -> j.getJournalEntryId())
+              .orElse(null));
+    }
+    if (TransaksiReversal.SRC_PERSEDIAAN_MUTASI.equals(sourceTable)) {
+      return journalById(
+          persediaanMutasiJejakRepository
+              .findById(sourceId)
+              .map(j -> j.getJournalEntryId())
+              .orElse(null));
+    }
+    if (TransaksiReversal.SRC_PERSEDIAAN_CONVERT.equals(sourceTable)) {
+      return journalById(
+          persediaanConvertJejakRepository
+              .findById(sourceId)
+              .map(j -> j.getJournalEntryId())
+              .orElse(null));
+    }
+    if (TransaksiReversal.SRC_INVENTARIS_SETTLE.equals(sourceTable)) {
+      List<JournalEntry> settle = new ArrayList<>();
+      settle.addAll(
+          journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+              JournalEventTypes.SRC_INVENTARIS_SETTLE_PAIR2, sourceId));
+      settle.addAll(
+          journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+              JournalEventTypes.SRC_INVENTARIS_SETTLE, sourceId));
+      return settle;
+    }
+    return journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceTable, sourceId);
+  }
+
+  private List<JournalEntry> journalById(Long journalEntryId) {
+    if (journalEntryId == null) {
+      return List.of();
+    }
+    return journalEntryRepository.findById(journalEntryId).map(List::of).orElse(List.of());
   }
 
   private String usernameOrDash(Long userId) {
