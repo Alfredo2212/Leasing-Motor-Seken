@@ -1,4 +1,5 @@
 import type { CoaNode } from './coa'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 
 export type TransaksiRekeningLookup = {
   loanContractId: number
@@ -25,6 +26,8 @@ export type TransaksiDeposit = {
   coaDebitId: number | null
   coaCreditId: number | null
   saldoTitipan: number
+  txnCode: string | null
+  kodeTransaksi: string | null
   createdAt: string
 }
 
@@ -32,6 +35,7 @@ export type TransaksiSetoranMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   deposit: TransaksiDeposit | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: {
     id: number
     jenis: string
