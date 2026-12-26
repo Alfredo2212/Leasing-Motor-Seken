@@ -9,6 +9,8 @@ public final class PrintValidasiJenis {
   public static final String SETORAN = "SETORAN";
   public static final String PENARIKAN = "PENARIKAN";
   public static final String PEMINDAHBUKUAN = "PEMINDAHBUKUAN";
+  public static final String PENDAPATAN = "PENDAPATAN";
+  public static final String BIAYA = "BIAYA";
 
   private PrintValidasiJenis() {}
 }

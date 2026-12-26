@@ -35,6 +35,9 @@ import {
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 import { wouldGoNegative } from '../utils/coaSaldoNature'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
@@ -84,6 +87,7 @@ function channelHistoriLabel(channel: string) {
 export function TransaksiBiayaPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const [lookup, setLookup] = useState<TransaksiRekeningLookup | null>(null)
   const [histori, setHistori] = useState<TransaksiExpense[]>([])
   const [looking, setLooking] = useState(false)
@@ -364,6 +368,7 @@ export function TransaksiBiayaPage() {
       message.warning('Nomor rekening kredit wajib diisi untuk penempatan titipan')
       return
     }
+    printValidasi.discard()
     setLooking(true)
     try {
       const res = await lookupRekeningBiaya(norek)
@@ -393,12 +398,14 @@ export function TransaksiBiayaPage() {
   }
 
   const clearTitipanPenempatan = () => {
+    printValidasi.discard()
     setLookup(null)
     form.setFieldsValue({ nomorRekeningKredit: undefined, coaSumberId: undefined })
     void reloadHistori(null)
   }
 
   const onBankChange = (v: number | null | undefined) => {
+    printValidasi.discard()
     if (v != null) {
       setLookup(null)
       form.setFieldsValue({
@@ -410,6 +417,22 @@ export function TransaksiBiayaPage() {
     } else {
       form.setFieldsValue({ coaBankLeafId: undefined, coaSumberId: undefined })
     }
+  }
+
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
   }
 
   const refreshAfterPost = async () => {
@@ -491,6 +514,7 @@ export function TransaksiBiayaPage() {
       return
     }
     if (!assertSaldoCukup(values)) return
+    printValidasi.discard()
     if (needsOtor(limitBiaya, values.nominal)) {
       await openOtorWindow(values)
       return
@@ -499,6 +523,7 @@ export function TransaksiBiayaPage() {
     try {
       const res = await createBiaya(buildPayload(values))
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi)
       await refreshAfterPost()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal biaya')
@@ -513,6 +538,7 @@ export function TransaksiBiayaPage() {
   ) => {
     if (!pendingValues) return
     if (!assertSaldoCukup(pendingValues)) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createBiaya({
@@ -524,6 +550,7 @@ export function TransaksiBiayaPage() {
       message.success(res.message)
       setOtorOpen(false)
       setPendingValues(null)
+      offerPrintIfPosted(res.status, res.printValidasi)
       if (res.status === 'POSTED') {
         await refreshAfterPost()
       } else {
@@ -783,6 +810,11 @@ export function TransaksiBiayaPage() {
         >
           Catat biaya
         </Button>
+        {printValidasi.canPrint && !printValidasi.modalOpen && (
+          <Button style={{ marginLeft: 8 }} onClick={printValidasi.reopen}>
+            Cetak validasi
+          </Button>
+        )}
       </Form>
 
       <Title level={5} style={{ marginTop: 32 }}>
@@ -819,6 +851,13 @@ export function TransaksiBiayaPage() {
             : ''}
         </Paragraph>
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

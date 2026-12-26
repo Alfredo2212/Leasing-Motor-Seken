@@ -381,6 +381,7 @@ export type TransaksiPendapatanMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   income: TransaksiIncome | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -477,6 +478,7 @@ export type TransaksiBiayaMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   expense: TransaksiExpense | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 

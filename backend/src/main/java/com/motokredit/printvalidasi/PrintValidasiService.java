@@ -11,10 +11,14 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiExpense;
+import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
+import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import java.util.List;
@@ -33,6 +37,8 @@ public class PrintValidasiService {
   private final TransaksiDepositRepository depositRepository;
   private final TransaksiWithdrawalRepository withdrawalRepository;
   private final TransaksiTransferRepository transferRepository;
+  private final TransaksiIncomeRepository incomeRepository;
+  private final TransaksiExpenseRepository expenseRepository;
   private final JournalEntryRepository journalEntryRepository;
   private final UserAccountRepository userAccountRepository;
   private final LoanContractRepository loanContractRepository;
@@ -43,6 +49,8 @@ public class PrintValidasiService {
       TransaksiDepositRepository depositRepository,
       TransaksiWithdrawalRepository withdrawalRepository,
       TransaksiTransferRepository transferRepository,
+      TransaksiIncomeRepository incomeRepository,
+      TransaksiExpenseRepository expenseRepository,
       JournalEntryRepository journalEntryRepository,
       UserAccountRepository userAccountRepository,
       LoanContractRepository loanContractRepository,
@@ -51,6 +59,8 @@ public class PrintValidasiService {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
+    this.incomeRepository = incomeRepository;
+    this.expenseRepository = expenseRepository;
     this.journalEntryRepository = journalEntryRepository;
     this.userAccountRepository = userAccountRepository;
     this.loanContractRepository = loanContractRepository;
@@ -77,6 +87,12 @@ public class PrintValidasiService {
     }
     if (PrintValidasiJenis.PEMINDAHBUKUAN.equals(jenis)) {
       return resolvePemindahbukuanPosted(sourceId);
+    }
+    if (PrintValidasiJenis.PENDAPATAN.equals(jenis)) {
+      return resolvePendapatanPosted(sourceId);
+    }
+    if (PrintValidasiJenis.BIAYA.equals(jenis)) {
+      return resolveBiayaPosted(sourceId);
     }
     return null;
   }
@@ -244,6 +260,108 @@ public class PrintValidasiService {
         otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
   }
 
+  /**
+   * Header pendapatan POSTED. No. Transaksi = {@code kodeTransaksi} 16 digit. Return {@code null}
+   * jika income belum POSTED atau belum ada jurnal terkait.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolvePendapatanPosted(Long incomeId) {
+    if (incomeId == null) {
+      return null;
+    }
+    TransaksiIncome income = incomeRepository.findById(incomeId).orElse(null);
+    if (income == null) {
+      return null;
+    }
+    if (!TransaksiIncome.STATUS_POSTED.equals(income.getStatus())) {
+      return null;
+    }
+    String kode = trimToNull(income.getKodeTransaksi());
+    if (kode == null) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_INCOME, income.getId());
+    if (journal == null) {
+      return null;
+    }
+
+    String txnCode = trimToNull(income.getTxnCode());
+    if (txnCode == null) {
+      txnCode = txnCodeOfPendapatan(income.getChannel());
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : income.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(income.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        kode,
+        TransaksiTxnCodes.labelOf(txnCode),
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : income.getTanggalTransaksi(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : income.getCreatedAt(),
+        income.getNominal(),
+        baris2NorekNamaAtauKeterangan(
+            income.getLoanContractId(), income.getNomorRekeningKredit(), income.getKeterangan()),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
+  /**
+   * Header biaya POSTED. No. Transaksi = {@code kodeTransaksi} 16 digit. Return {@code null} jika
+   * expense belum POSTED atau belum ada jurnal terkait.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveBiayaPosted(Long expenseId) {
+    if (expenseId == null) {
+      return null;
+    }
+    TransaksiExpense expense = expenseRepository.findById(expenseId).orElse(null);
+    if (expense == null) {
+      return null;
+    }
+    if (!TransaksiExpense.STATUS_POSTED.equals(expense.getStatus())) {
+      return null;
+    }
+    String kode = trimToNull(expense.getKodeTransaksi());
+    if (kode == null) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_EXPENSE, expense.getId());
+    if (journal == null) {
+      return null;
+    }
+
+    String txnCode = trimToNull(expense.getTxnCode());
+    if (txnCode == null) {
+      txnCode = txnCodeOfBiaya(expense.getChannel());
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : expense.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(expense.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        kode,
+        TransaksiTxnCodes.labelOf(txnCode),
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : expense.getTanggalTransaksi(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : expense.getCreatedAt(),
+        expense.getNominal(),
+        baris2NorekNamaAtauKeterangan(
+            expense.getLoanContractId(), expense.getNomorRekeningKredit(), expense.getKeterangan()),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
   private JournalEntry firstJournal(String sourceType, Long sourceId) {
     List<JournalEntry> journals =
         journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceType, sourceId);
@@ -276,6 +394,41 @@ public class PrintValidasiService {
       return norek;
     }
     return norek + " " + nama;
+  }
+
+  /**
+   * Titipan: norek + nama bila tersedia. Tunai/non-tunai tanpa norek: keterangan user.
+   */
+  private String baris2NorekNamaAtauKeterangan(
+      Long loanContractId, String nomorRekeningKredit, String keterangan) {
+    String norek = trimToEmpty(nomorRekeningKredit);
+    if (!norek.isEmpty() || loanContractId != null) {
+      String norekNama = baris2NorekNama(loanContractId, nomorRekeningKredit);
+      if (!norekNama.isEmpty()) {
+        return norekNama;
+      }
+    }
+    return trimToEmpty(keterangan);
+  }
+
+  private static String txnCodeOfPendapatan(String channel) {
+    if (TransaksiIncome.CHANNEL_TUNAI.equals(channel)) {
+      return TransaksiTxnCodes.PENDAPATAN_TUNAI;
+    }
+    if (TransaksiIncome.CHANNEL_NON_TUNAI.equals(channel)) {
+      return TransaksiTxnCodes.PENDAPATAN_NON_TUNAI;
+    }
+    return TransaksiTxnCodes.PENDAPATAN_TITIPAN;
+  }
+
+  private static String txnCodeOfBiaya(String channel) {
+    if (TransaksiExpense.CHANNEL_TUNAI.equals(channel)) {
+      return TransaksiTxnCodes.BIAYA_TUNAI;
+    }
+    if (TransaksiExpense.CHANNEL_NON_TUNAI.equals(channel)) {
+      return TransaksiTxnCodes.BIAYA_NON_TUNAI;
+    }
+    return TransaksiTxnCodes.BIAYA_TITIPAN;
   }
 
   private String baris2Pemindahbukuan(TransaksiTransfer transfer) {

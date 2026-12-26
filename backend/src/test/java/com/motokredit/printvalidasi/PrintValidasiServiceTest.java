@@ -15,10 +15,14 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
+import com.motokredit.transaksi.domain.TransaksiExpense;
+import com.motokredit.transaksi.domain.TransaksiIncome;
 import com.motokredit.transaksi.domain.TransaksiTransfer;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
+import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
+import com.motokredit.transaksi.repo.TransaksiIncomeRepository;
 import com.motokredit.transaksi.repo.TransaksiTransferRepository;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
 import java.lang.reflect.Field;
@@ -43,6 +47,8 @@ class PrintValidasiServiceTest {
   private static final Long DEPOSIT_ID = 11L;
   private static final Long WITHDRAWAL_ID = 12L;
   private static final Long TRANSFER_ID = 13L;
+  private static final Long INCOME_ID = 14L;
+  private static final Long EXPENSE_ID = 15L;
   private static final Long LOAN_ID = 21L;
   private static final Long LOAN_TUJUAN_ID = 22L;
   private static final Long DEBITUR_ID = 31L;
@@ -51,10 +57,14 @@ class PrintValidasiServiceTest {
   private static final String KODE = "0114302226122607";
   private static final String KODE_PENARIKAN = "0314302226122607";
   private static final String KODE_PEMINDAHBUKUAN = "0514302226122607";
+  private static final String KODE_PENDAPATAN = "0614302226122607";
+  private static final String KODE_BIAYA = "0914302226122607";
 
   @Mock private TransaksiDepositRepository depositRepository;
   @Mock private TransaksiWithdrawalRepository withdrawalRepository;
   @Mock private TransaksiTransferRepository transferRepository;
+  @Mock private TransaksiIncomeRepository incomeRepository;
+  @Mock private TransaksiExpenseRepository expenseRepository;
   @Mock private JournalEntryRepository journalEntryRepository;
   @Mock private UserAccountRepository userAccountRepository;
   @Mock private LoanContractRepository loanContractRepository;
@@ -70,6 +80,8 @@ class PrintValidasiServiceTest {
             depositRepository,
             withdrawalRepository,
             transferRepository,
+            incomeRepository,
+            expenseRepository,
             journalEntryRepository,
             userAccountRepository,
             loanContractRepository,
@@ -135,7 +147,7 @@ class PrintValidasiServiceTest {
 
   @Test
   void jenisBelumDidukungMengembalikanNull() {
-    assertNull(service.resolvePosted("PENDAPATAN", DEPOSIT_ID));
+    assertNull(service.resolvePosted("KAS_KASANAH", DEPOSIT_ID));
   }
 
   @Test
@@ -256,6 +268,154 @@ class PrintValidasiServiceTest {
     assertNull(service.resolvePemindahbukuanPosted(TRANSFER_ID));
   }
 
+  @Test
+  void pendapatanTunaiPostedBaris2MemakaiKeterangan() {
+    stubPostedIncome(null, TransaksiIncome.CHANNEL_TUNAI, TransaksiTxnCodes.PENDAPATAN_TUNAI, null);
+    stubIncomeJournal(null);
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolvePendapatanPosted(INCOME_ID);
+
+    assertEquals(KODE_PENDAPATAN, header.noTransaksi());
+    assertEquals("Pendapatan Tunai", header.jenisLabel());
+    assertEquals("Pendapatan tunai uji", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void pendapatanNonTunaiDenganOtorMemakaiUsernameOtor() {
+    TransaksiIncome income =
+        postedIncome(
+            88L,
+            TransaksiIncome.CHANNEL_NON_TUNAI,
+            TransaksiTxnCodes.PENDAPATAN_NON_TUNAI,
+            null);
+    income.setKodeTransaksi("0714302226122607");
+    income.setKeterangan("Pendapatan non tunai uji");
+    when(incomeRepository.findById(INCOME_ID)).thenReturn(Optional.of(income));
+    stubIncomeJournal(OTOR_ID);
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.PENDAPATAN, INCOME_ID);
+
+    assertEquals("0714302226122607", header.noTransaksi());
+    assertEquals("Pendapatan Non Tunai", header.jenisLabel());
+    assertEquals("Pendapatan non tunai uji", header.baris2());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void pendapatanTitipanBaris2MemakaiNorekNama() {
+    TransaksiIncome income =
+        postedIncome(
+            null, TransaksiIncome.CHANNEL_TITIPAN, TransaksiTxnCodes.PENDAPATAN_TITIPAN, "KR001");
+    income.setKodeTransaksi("0814302226122607");
+    when(incomeRepository.findById(INCOME_ID)).thenReturn(Optional.of(income));
+    stubIncomeJournal(null);
+    stubNasabah();
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolvePendapatanPosted(INCOME_ID);
+
+    assertEquals("0814302226122607", header.noTransaksi());
+    assertEquals("Pendapatan via Titipan", header.jenisLabel());
+    assertEquals("KR001 Budi Santoso", header.baris2());
+  }
+
+  @Test
+  void pendapatanTanpaJurnalMengembalikanNull() {
+    stubPostedIncome(null, TransaksiIncome.CHANNEL_TUNAI, TransaksiTxnCodes.PENDAPATAN_TUNAI, null);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_TRANSAKSI_INCOME, INCOME_ID))
+        .thenReturn(List.of());
+
+    assertNull(service.resolvePendapatanPosted(INCOME_ID));
+  }
+
+  @Test
+  void pendapatanReversedMengembalikanNull() {
+    TransaksiIncome income =
+        postedIncome(null, TransaksiIncome.CHANNEL_TUNAI, TransaksiTxnCodes.PENDAPATAN_TUNAI, null);
+    income.setStatus(TransaksiIncome.STATUS_REVERSED);
+    when(incomeRepository.findById(INCOME_ID)).thenReturn(Optional.of(income));
+
+    assertNull(service.resolvePendapatanPosted(INCOME_ID));
+  }
+
+  @Test
+  void biayaTunaiPostedBaris2MemakaiKeterangan() {
+    stubPostedExpense(null, TransaksiExpense.CHANNEL_TUNAI, TransaksiTxnCodes.BIAYA_TUNAI, null);
+    stubExpenseJournal(null);
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolveBiayaPosted(EXPENSE_ID);
+
+    assertEquals(KODE_BIAYA, header.noTransaksi());
+    assertEquals("Biaya Tunai", header.jenisLabel());
+    assertEquals("Biaya tunai uji", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void biayaNonTunaiDenganOtorMemakaiUsernameOtor() {
+    TransaksiExpense expense =
+        postedExpense(
+            88L, TransaksiExpense.CHANNEL_NON_TUNAI, TransaksiTxnCodes.BIAYA_NON_TUNAI, null);
+    expense.setKodeTransaksi("1014302226122607");
+    expense.setKeterangan("Biaya non tunai uji");
+    when(expenseRepository.findById(EXPENSE_ID)).thenReturn(Optional.of(expense));
+    stubExpenseJournal(OTOR_ID);
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.BIAYA, EXPENSE_ID);
+
+    assertEquals("1014302226122607", header.noTransaksi());
+    assertEquals("Biaya Non Tunai", header.jenisLabel());
+    assertEquals("Biaya non tunai uji", header.baris2());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void biayaTitipanBaris2MemakaiNorekNama() {
+    TransaksiExpense expense =
+        postedExpense(null, TransaksiExpense.CHANNEL_TITIPAN, TransaksiTxnCodes.BIAYA_TITIPAN, "KR001");
+    expense.setKodeTransaksi("1114302226122607");
+    when(expenseRepository.findById(EXPENSE_ID)).thenReturn(Optional.of(expense));
+    stubExpenseJournal(null);
+    stubNasabah();
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolveBiayaPosted(EXPENSE_ID);
+
+    assertEquals("1114302226122607", header.noTransaksi());
+    assertEquals("Biaya via Titipan", header.jenisLabel());
+    assertEquals("KR001 Budi Santoso", header.baris2());
+  }
+
+  @Test
+  void biayaTanpaJurnalMengembalikanNull() {
+    stubPostedExpense(null, TransaksiExpense.CHANNEL_TUNAI, TransaksiTxnCodes.BIAYA_TUNAI, null);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_TRANSAKSI_EXPENSE, EXPENSE_ID))
+        .thenReturn(List.of());
+
+    assertNull(service.resolveBiayaPosted(EXPENSE_ID));
+  }
+
+  @Test
+  void biayaReversedMengembalikanNull() {
+    TransaksiExpense expense =
+        postedExpense(null, TransaksiExpense.CHANNEL_TUNAI, TransaksiTxnCodes.BIAYA_TUNAI, null);
+    expense.setStatus(TransaksiExpense.STATUS_REVERSED);
+    when(expenseRepository.findById(EXPENSE_ID)).thenReturn(Optional.of(expense));
+
+    assertNull(service.resolveBiayaPosted(EXPENSE_ID));
+  }
+
   private void stubPostedDeposit(Long otorisasiRequestId) {
     when(depositRepository.findById(DEPOSIT_ID)).thenReturn(Optional.of(postedDeposit(otorisasiRequestId)));
   }
@@ -334,6 +494,70 @@ class PrintValidasiServiceTest {
   private void stubTransferJournal(Long authorizedByUserId, List<JournalEntry> extra) {
     stubJournalFor(
         JournalEventTypes.SRC_TRANSAKSI_TRANSFER, TRANSFER_ID, authorizedByUserId, extra);
+  }
+
+  private void stubPostedIncome(Long otorisasiRequestId, String channel, String txnCode, String norek) {
+    when(incomeRepository.findById(INCOME_ID))
+        .thenReturn(Optional.of(postedIncome(otorisasiRequestId, channel, txnCode, norek)));
+  }
+
+  private TransaksiIncome postedIncome(
+      Long otorisasiRequestId, String channel, String txnCode, String norek) {
+    TransaksiIncome i = new TransaksiIncome();
+    setId(i, INCOME_ID);
+    i.setLoanContractId(norek == null ? null : LOAN_ID);
+    i.setUserTransaksiId(USER_ID);
+    i.setNomorRekeningKredit(norek);
+    i.setNominal(new BigDecimal("150000.00"));
+    i.setChannel(channel);
+    i.setKeterangan(
+        TransaksiIncome.CHANNEL_NON_TUNAI.equals(channel)
+            ? "Pendapatan non tunai uji"
+            : TransaksiIncome.CHANNEL_TITIPAN.equals(channel)
+                ? "Pendapatan titipan uji"
+                : "Pendapatan tunai uji");
+    i.setTanggalTransaksi(LocalDate.of(2026, 12, 26));
+    i.setStatus(TransaksiIncome.STATUS_POSTED);
+    i.setOtorisasiRequestId(otorisasiRequestId);
+    i.setTxnCode(txnCode);
+    i.setKodeTransaksi(KODE_PENDAPATAN);
+    return i;
+  }
+
+  private void stubIncomeJournal(Long authorizedByUserId) {
+    stubJournalFor(JournalEventTypes.SRC_TRANSAKSI_INCOME, INCOME_ID, authorizedByUserId, List.of());
+  }
+
+  private void stubPostedExpense(
+      Long otorisasiRequestId, String channel, String txnCode, String norek) {
+    when(expenseRepository.findById(EXPENSE_ID))
+        .thenReturn(Optional.of(postedExpense(otorisasiRequestId, channel, txnCode, norek)));
+  }
+
+  private TransaksiExpense postedExpense(
+      Long otorisasiRequestId, String channel, String txnCode, String norek) {
+    TransaksiExpense e = new TransaksiExpense();
+    setId(e, EXPENSE_ID);
+    e.setLoanContractId(norek == null ? null : LOAN_ID);
+    e.setUserTransaksiId(USER_ID);
+    e.setNomorRekeningKredit(norek);
+    e.setNominal(new BigDecimal("150000.00"));
+    e.setChannel(channel);
+    e.setKeterangan(
+        TransaksiExpense.CHANNEL_NON_TUNAI.equals(channel)
+            ? "Biaya non tunai uji"
+            : TransaksiExpense.CHANNEL_TITIPAN.equals(channel) ? "Biaya titipan uji" : "Biaya tunai uji");
+    e.setTanggalTransaksi(LocalDate.of(2026, 12, 26));
+    e.setStatus(TransaksiExpense.STATUS_POSTED);
+    e.setOtorisasiRequestId(otorisasiRequestId);
+    e.setTxnCode(txnCode);
+    e.setKodeTransaksi(KODE_BIAYA);
+    return e;
+  }
+
+  private void stubExpenseJournal(Long authorizedByUserId) {
+    stubJournalFor(
+        JournalEventTypes.SRC_TRANSAKSI_EXPENSE, EXPENSE_ID, authorizedByUserId, List.of());
   }
 
   private void stubJournalFor(
