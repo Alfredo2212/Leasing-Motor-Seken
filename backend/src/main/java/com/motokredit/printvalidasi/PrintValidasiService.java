@@ -12,6 +12,7 @@ import com.motokredit.loan.domain.LoanContract;
 import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ActivationStubJournalRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
+import com.motokredit.access.HakOtorisasiCodes;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
 import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
@@ -207,6 +208,106 @@ public class PrintValidasiService {
     }
     if (PrintValidasiJenis.PERSEDIAAN_MUTASI.equals(jenis)) {
       return resolvePersediaanMutasiPosted(sourceId);
+    }
+    return null;
+  }
+
+  /**
+   * Header cetak setelah SETUJU otorisasi jarak jauh. Lookup sumber dari request yang baru
+   * diposting. Return {@code null} jika jenis tidak memposting jurnal, jurnal belum ada, atau
+   * header tidak lengkap.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolvePostedFromOtorisasi(
+      String otorJenis,
+      Long requestId,
+      Long loanContractId,
+      Long persediaanId,
+      boolean persediaanConvert,
+      boolean persediaanMutasi) {
+    if (otorJenis == null || requestId == null) {
+      return null;
+    }
+    if (HakOtorisasiCodes.PENGKINIAN_DATA.equals(otorJenis)) {
+      return null;
+    }
+    if (HakOtorisasiCodes.DROPPING_KREDIT.equals(otorJenis)) {
+      return resolveDroppingPosted(loanContractId);
+    }
+    if (HakOtorisasiCodes.OTOR_REVERSAL.equals(otorJenis)) {
+      return reversalRepository
+          .findByOtorisasiRequestId(requestId)
+          .map(row -> resolveReversalPosted(row.getId()))
+          .orElse(null);
+    }
+    if (HakOtorisasiCodes.OTOR_PELUNASAN_DIPERCEPAT.equals(otorJenis)) {
+      return earlyPayoffRepository
+          .findByOtorisasiRequestId(requestId)
+          .map(row -> resolvePelunasanPosted(row.getId()))
+          .orElse(null);
+    }
+    if (HakOtorisasiCodes.OTOR_PERSEDIAAN.equals(otorJenis)) {
+      return resolvePersediaanFromOtorisasi(persediaanId, persediaanConvert, persediaanMutasi);
+    }
+    if (HakOtorisasiCodes.OTOR_TRANSAKSI.equals(otorJenis)) {
+      return resolveOtorTransaksiFromRequest(requestId);
+    }
+    return null;
+  }
+
+  private PrintValidasiHeader resolvePersediaanFromOtorisasi(
+      Long persediaanId, boolean convert, boolean mutasi) {
+    if (persediaanId == null) {
+      return null;
+    }
+    if (convert) {
+      return resolvePersediaanConvertPosted(persediaanId);
+    }
+    if (mutasi) {
+      return resolvePersediaanMutasiPosted(persediaanId);
+    }
+    if (!pengkinianHasPostedJournal(persediaanId)) {
+      return null;
+    }
+    return resolvePersediaanPengkinianPosted(persediaanId);
+  }
+
+  private PrintValidasiHeader resolveOtorTransaksiFromRequest(Long requestId) {
+    var deposit = depositRepository.findByOtorisasiRequestId(requestId);
+    if (deposit.isPresent()) {
+      return resolveSetoranPosted(deposit.get().getId());
+    }
+    var withdrawal = withdrawalRepository.findByOtorisasiRequestId(requestId);
+    if (withdrawal.isPresent()) {
+      return resolvePenarikanPosted(withdrawal.get().getId());
+    }
+    var transfer = transferRepository.findByOtorisasiRequestId(requestId);
+    if (transfer.isPresent()) {
+      return resolvePemindahbukuanPosted(transfer.get().getId());
+    }
+    var income = incomeRepository.findByOtorisasiRequestId(requestId);
+    if (income.isPresent()) {
+      return resolvePendapatanPosted(income.get().getId());
+    }
+    var expense = expenseRepository.findByOtorisasiRequestId(requestId);
+    if (expense.isPresent()) {
+      return resolveBiayaPosted(expense.get().getId());
+    }
+    var kas = kasKasanahRepository.findByOtorisasiRequestId(requestId);
+    if (kas.isPresent()) {
+      return resolveKasKasanahPosted(kas.get().getId());
+    }
+    var ledger = ledgerLokalRepository.findByOtorisasiRequestId(requestId);
+    if (ledger.isPresent()) {
+      return resolveLedgerLokalPosted(ledger.get().getId());
+    }
+    var inventaris = inventarisRepository.findByOtorisasiRequestId(requestId);
+    if (inventaris.isPresent()) {
+      return resolveInventarisPosted(inventaris.get().getId());
+    }
+    var bdd = bddRepository.findByOtorisasiRequestId(requestId);
+    if (bdd.isPresent()) {
+      return resolveBddPosted(bdd.get().getId());
     }
     return null;
   }

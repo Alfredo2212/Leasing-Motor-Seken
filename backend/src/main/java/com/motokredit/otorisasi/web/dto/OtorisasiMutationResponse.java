@@ -23,4 +23,9 @@ public record OtorisasiMutationResponse(
       String nomorRekeningKredit) {
     this(message, request, loanStatus, nomorKontrak, nomorRekeningKredit, null);
   }
+
+  public OtorisasiMutationResponse withPrintValidasi(PrintValidasiHeader header) {
+    return new OtorisasiMutationResponse(
+        message, request, loanStatus, nomorKontrak, nomorRekeningKredit, header);
+  }
 }

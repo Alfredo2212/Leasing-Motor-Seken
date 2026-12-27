@@ -24,6 +24,9 @@ import {
   formatOtorisasiRp,
   jenisOtorisasiLabel,
 } from '../components/otorisasi/otorisasiUi'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { offerPrintSetelahSetujuOtor } from '../printValidasi/otorPrintValidasi'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
 import styles from './OtorisasiPendingDetailPage.module.css'
 
 const { Title, Text, Paragraph } = Typography
@@ -33,6 +36,7 @@ export function OtorisasiPendingDetailPage() {
   const requestId = Number(id)
   const navigate = useNavigate()
   const { message, modal } = App.useApp()
+  const printValidasi = usePrintValidasi()
   const [detail, setDetail] = useState<OtorisasiDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState(false)
@@ -57,12 +61,14 @@ export function OtorisasiPendingDetailPage() {
   }
 
   useEffect(() => {
+    printValidasi.discard()
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestId])
 
   const doCabut = async () => {
     if (!detail || acting) return
+    printValidasi.discard()
     try {
       setActing(true)
       const res = await cabutOtorisasi(detail.id)
@@ -73,6 +79,19 @@ export function OtorisasiPendingDetailPage() {
     } finally {
       setActing(false)
     }
+  }
+
+  const tandaiDiputus = (status: string) => {
+    setDetail((cur) =>
+      cur
+        ? {
+            ...cur,
+            status,
+            canPutus: false,
+            canCabut: false,
+          }
+        : cur,
+    )
   }
 
   if (loading || !detail) {
@@ -195,18 +214,37 @@ export function OtorisasiPendingDetailPage() {
                 showError={(text) => message.error(text)}
                 onSuccess={(res, aksi) => {
                   if (aksi === 'SETUJU') {
+                    const hasil = offerPrintSetelahSetujuOtor({
+                      jenis: detail.jenis,
+                      snapshotRingkas: detail.snapshotRingkas,
+                      header: res.printValidasi,
+                      offer: printValidasi.offer,
+                      discard: printValidasi.discard,
+                      showError: (text) => message.error(text),
+                    })
+                    if (hasil === 'offered') {
+                      message.success(res.message)
+                      tandaiDiputus(res.request.status || 'DISETUJUI')
+                      return
+                    }
                     modal.success({
                       title: 'Otorisasi disetujui',
                       content: res.message,
                       okText: 'Mengerti',
                       onOk: () => navigate('/otorisasi/pending', { replace: true }),
                     })
-                  } else {
-                    message.success(res.message)
-                    navigate('/otorisasi/pending', { replace: true })
+                    return
                   }
+                  message.success(res.message)
+                  navigate('/otorisasi/pending', { replace: true })
                 }}
               />
+            )}
+
+            {printValidasi.canPrint && !printValidasi.modalOpen && (
+              <Button block style={{ marginTop: 16 }} onClick={printValidasi.reopen}>
+                Cetak validasi
+              </Button>
             )}
 
             {detail.canCabut && (
@@ -223,7 +261,7 @@ export function OtorisasiPendingDetailPage() {
               </div>
             )}
 
-            {!detail.canPutus && !detail.canCabut && (
+            {!detail.canPutus && !detail.canCabut && !printValidasi.canPrint && (
               <Paragraph type="secondary" style={{ marginTop: 16 }}>
                 Tidak ada aksi tersedia untuk peran Anda pada request ini
                 {detail.status !== 'MENUNGGU' ? ' (sudah diputus).' : '.'}
@@ -245,6 +283,13 @@ export function OtorisasiPendingDetailPage() {
         open={previewOpen}
         loanId={detail.loanContractId}
         onClose={() => setPreviewOpen(false)}
+      />
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
       />
     </div>
   )

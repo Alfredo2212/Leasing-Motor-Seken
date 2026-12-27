@@ -217,6 +217,42 @@ class PrintValidasiServiceTest {
   }
 
   @Test
+  void otorisasiPengkinianDataTidakMenghasilkanHeader() {
+    assertNull(
+        service.resolvePostedFromOtorisasi("PENGKINIAN_DATA", 77L, null, null, false, false));
+  }
+
+  @Test
+  void otorisasiSetoranPostedMenghasilkanHeaderDariRequest() {
+    Long requestId = 77L;
+    TransaksiDeposit deposit = postedDeposit(requestId);
+    when(depositRepository.findByOtorisasiRequestId(requestId)).thenReturn(Optional.of(deposit));
+    stubPostedDeposit(requestId);
+    stubJournal(OTOR_ID);
+    stubNasabah();
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header =
+        service.resolvePostedFromOtorisasi("OTOR_TRANSAKSI", requestId, LOAN_ID, null, false, false);
+
+    assertEquals(KODE, header.noTransaksi());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void otorisasiPersediaanPengkinianTanpaJurnalMengembalikanNull() {
+    when(persediaanPengkinianJejakRepository.findFirstByPersediaanIdAndReversedFalseOrderByIdDesc(
+            PERSEDIAAN_ID))
+        .thenReturn(Optional.empty());
+
+    assertNull(
+        service.resolvePostedFromOtorisasi(
+            "OTOR_PERSEDIAAN", 88L, null, PERSEDIAAN_ID, false, false));
+  }
+
+  @Test
   void penarikanTunaiPostedTanpaOtorMenghasilkanHeader() {
     stubPostedWithdrawal(null);
     stubWithdrawalJournal(null);

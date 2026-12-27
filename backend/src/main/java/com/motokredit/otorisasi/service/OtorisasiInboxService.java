@@ -34,6 +34,8 @@ import com.motokredit.otorisasi.web.dto.OtorisasiSnapshotItemResponse;
 import com.motokredit.otorisasi.web.dto.OtorisasiTimelineStepResponse;
 import com.motokredit.pembukuan.bdd.service.TransaksiBddService;
 import com.motokredit.pembukuan.inventaris.service.TransaksiInventarisService;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.transaksi.service.TransaksiBiayaService;
 import com.motokredit.transaksi.service.TransaksiKasKasanahService;
 import com.motokredit.transaksi.service.TransaksiLedgerLokalService;
@@ -99,6 +101,7 @@ public class OtorisasiInboxService {
   private final OtorisasiPersediaanService persediaanOtorService;
   private final OtorisasiEmailService otorisasiEmailService;
   private final ObjectMapper objectMapper;
+  private final PrintValidasiService printValidasiService;
 
   public OtorisasiInboxService(
       OtorisasiRequestRepository requestRepository,
@@ -126,7 +129,8 @@ public class OtorisasiInboxService {
       OtorisasiPengkinianService pengkinianService,
       OtorisasiPersediaanService persediaanOtorService,
       OtorisasiEmailService otorisasiEmailService,
-      ObjectMapper objectMapper) {
+      ObjectMapper objectMapper,
+      PrintValidasiService printValidasiService) {
     this.requestRepository = requestRepository;
     this.snapshotRepository = snapshotRepository;
     this.loanContractRepository = loanContractRepository;
@@ -153,6 +157,7 @@ public class OtorisasiInboxService {
     this.persediaanOtorService = persediaanOtorService;
     this.otorisasiEmailService = otorisasiEmailService;
     this.objectMapper = objectMapper;
+    this.printValidasiService = printValidasiService;
   }
 
   /**
@@ -398,7 +403,7 @@ public class OtorisasiInboxService {
 
     OtorisasiMutationResponse response = applyPutusan(req, aksiRaw, keterangan, actor, false);
     otorisasiEmailService.sendStatusCore(req);
-    return response;
+    return attachPrintValidasiIfSetuju(req, aksiRaw, response);
   }
 
   /**
@@ -424,7 +429,7 @@ public class OtorisasiInboxService {
                 () -> new ApiException(HttpStatus.NOT_FOUND, "User assignee tidak ditemukan."));
     OtorisasiMutationResponse response = applyPutusan(req, aksiRaw, keterangan, actor, true);
     otorisasiEmailService.sendStatusEdge(req, null);
-    return response;
+    return attachPrintValidasiIfSetuju(req, aksiRaw, response);
   }
 
   private OtorisasiMutationResponse applyPutusan(
@@ -913,6 +918,39 @@ public class OtorisasiInboxService {
           null);
     }
     throw new ApiException(HttpStatus.CONFLICT, "Pengkinian selain nasabah dan agunan belum dapat diproses.");
+  }
+
+  /**
+   * Header cetak opsional: gagal menyusun tidak membatalkan SETUJU yang sudah memposting jurnal.
+   * TOLAK / REVISI / PENGKINIAN_DATA / pengkinian tanpa jurnal → {@code null}.
+   */
+  private OtorisasiMutationResponse attachPrintValidasiIfSetuju(
+      OtorisasiRequest req, String aksiRaw, OtorisasiMutationResponse response) {
+    if (response == null) {
+      return null;
+    }
+    String aksi = aksiRaw == null ? "" : aksiRaw.trim().toUpperCase();
+    if (!"SETUJU".equals(aksi) || req == null) {
+      return response;
+    }
+    return response.withPrintValidasi(resolvePrintValidasiAfterSetuju(req));
+  }
+
+  private PrintValidasiHeader resolvePrintValidasiAfterSetuju(OtorisasiRequest req) {
+    if (printValidasiService == null || req == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolvePostedFromOtorisasi(
+          req.getJenis(),
+          req.getId(),
+          req.getLoanContractId(),
+          req.getPersediaanId(),
+          persediaanOtorService.isConvert(req),
+          persediaanOtorService.isMutasi(req));
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private void writeSnapshot(
