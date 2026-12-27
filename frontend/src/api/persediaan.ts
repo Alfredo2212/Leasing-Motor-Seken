@@ -1,4 +1,5 @@
 import { readJsonOrThrow } from './http'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 
 export type PersediaanJenis = 'KENDARAAN' | 'LAINNYA'
 
@@ -140,10 +141,17 @@ export function persediaanFotoUrl(persediaanId: number, fotoId: number): string 
   return `/api/pembukuan/persediaan/${persediaanId}/foto/${fotoId}`
 }
 
+export type PersediaanMutationResponse = {
+  message: string
+  status: string
+  persediaan: PersediaanDetail
+  printValidasi: PrintValidasiHeader | null
+}
+
 export async function createPersediaan(
   payload: CreatePersediaanPayload,
   fotos?: File[],
-): Promise<{ message: string; persediaan: PersediaanDetail }> {
+): Promise<PersediaanMutationResponse> {
   if (fotos && fotos.length > 0) {
     const form = new FormData()
     form.append('data', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
@@ -177,7 +185,7 @@ export async function updatePersediaan(
   id: number,
   payload: UpdatePersediaanPayload,
   fotos?: File[],
-): Promise<{ message: string; persediaan: PersediaanDetail }> {
+): Promise<PersediaanMutationResponse> {
   if (fotos && fotos.length > 0) {
     const form = new FormData()
     form.append('data', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
@@ -241,7 +249,7 @@ export type PostPersediaanMutasiPayload = {
 export async function postPersediaanMutasi(
   id: number,
   payload: PostPersediaanMutasiPayload,
-): Promise<{ message: string; persediaan: PersediaanDetail }> {
+): Promise<PersediaanMutationResponse> {
   const response = await fetch(`/api/pembukuan/persediaan/${id}/mutasi`, {
     method: 'POST',
     credentials: 'include',
@@ -254,7 +262,7 @@ export async function postPersediaanMutasi(
 export async function convertPersediaan(
   id: number,
   payload: ConvertPersediaanPayload,
-): Promise<{ message: string; persediaan: PersediaanDetail }> {
+): Promise<PersediaanMutationResponse> {
   const response = await fetch(`/api/pembukuan/persediaan/${id}/convert`, {
     method: 'POST',
     credentials: 'include',

@@ -54,6 +54,9 @@ import {
   type PersediaanJenis,
   type PersediaanListItem,
 } from '../../api/persediaan'
+import { PrintValidasiModal } from '../../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../../printValidasi/types'
 
 const { Title, Paragraph, Text } = Typography
 
@@ -118,6 +121,7 @@ function toIsoDate(value: unknown): string | null {
 export function TransaksiPersediaanPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const limitPersediaan = user?.limits?.limitPersediaan ?? null
   const [jenis, setJenis] = useState<PersediaanJenis>('KENDARAAN')
   const [induk, setInduk] = useState<PersediaanInduk | null>(null)
@@ -224,13 +228,31 @@ export function TransaksiPersediaanPage() {
   }, [reloadCoa])
 
   useEffect(() => {
+    printValidasi.discard()
     form.resetFields()
     setFotoList([])
     setHapusFotoIds([])
     setEditing(null)
-  }, [jenis, form])
+  }, [jenis, form, printValidasi.discard])
+
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
+  }
 
   const loadEdit = async (id: number, row?: PersediaanListItem) => {
+    printValidasi.discard()
     if (row && !canMutateRow(row)) {
       message.warning('Dokumen bukan cabang home Anda — hanya dapat dilihat.')
       return
@@ -328,6 +350,7 @@ export function TransaksiPersediaanPage() {
   }
 
   const openOtorModal = async () => {
+    printValidasi.discard()
     try {
       const list = await listKandidat('OTOR_PERSEDIAAN')
       setKandidat(list)
@@ -339,6 +362,7 @@ export function TransaksiPersediaanPage() {
   }
 
   const openConvertModal = async () => {
+    printValidasi.discard()
     if (!editing || editing.jenis !== 'KENDARAAN') return
     if (editLocked) {
       message.warning('Sudah ada pengkinian / convert yang menunggu otorisasi.')
@@ -413,6 +437,7 @@ export function TransaksiPersediaanPage() {
       return
     }
     try {
+      printValidasi.discard()
       setSaving(true)
       const res = await convertPersediaan(editing.id, {
         loanContractId: convertLoanId,
@@ -423,6 +448,7 @@ export function TransaksiPersediaanPage() {
       })
       message.success(res.message)
       setConvertOpen(false)
+      offerPrintIfPosted(res.status, res.printValidasi)
       clearEdit()
       await reloadList()
     } catch (err) {
@@ -498,9 +524,11 @@ export function TransaksiPersediaanPage() {
         const f = item.originFileObj
         return f instanceof File ? [f] : []
       })
+      printValidasi.discard()
       setSaving(true)
       const res = await createPersediaan(payload, files.length ? files : undefined)
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi)
       clearEdit()
       await reloadList()
     } catch (err) {
@@ -534,6 +562,7 @@ export function TransaksiPersediaanPage() {
         const f = item.originFileObj
         return f instanceof File ? [f] : []
       })
+      printValidasi.discard()
       setSaving(true)
       const res = await updatePersediaan(
         editing.id,
@@ -548,6 +577,7 @@ export function TransaksiPersediaanPage() {
       )
       message.success(res.message)
       setOtorOpen(false)
+      offerPrintIfPosted(res.status, res.printValidasi)
       clearEdit()
       await reloadList()
     } catch (err) {
@@ -591,6 +621,7 @@ export function TransaksiPersediaanPage() {
       message.error('Stok dan harga sudah habis. Hanya penambahan yang dapat dilakukan.')
       return
     }
+    printValidasi.discard()
     setSaving(true)
     try {
       const res = await postPersediaanMutasi(editing.id, {
@@ -604,6 +635,7 @@ export function TransaksiPersediaanPage() {
       })
       message.success(res.message)
       setOtorOpen(false)
+      offerPrintIfPosted(res.status, res.printValidasi)
       clearEdit()
       await reloadList()
     } finally {
@@ -613,6 +645,7 @@ export function TransaksiPersediaanPage() {
 
   const onPosting = async () => {
     if (!editing) return
+    printValidasi.discard()
     try {
       const values = await form.validateFields(['kuantitas', 'harga', 'coaLawanId'])
       if (!values.harga || values.harga <= 0) {
@@ -1062,6 +1095,12 @@ export function TransaksiPersediaanPage() {
         </Space>
       </Form>
 
+      {printValidasi.canPrint && !printValidasi.modalOpen ? (
+        <Button style={{ marginBottom: 16 }} onClick={printValidasi.reopen}>
+          Cetak validasi
+        </Button>
+      ) : null}
+
       <OtorisasiRequestModal
         title={
           otorMode === 'MUTASI'
@@ -1213,6 +1252,13 @@ export function TransaksiPersediaanPage() {
           ? 'Double-click baris untuk pengkinian (COA tetap terkunci). Tombol Jadikan Agunan saat edit.'
           : 'Double-click baris untuk posting tambah atau jual. Nama dan keterangan terkunci. Kuantitas 0 tetap tampil.'}
       </Paragraph>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

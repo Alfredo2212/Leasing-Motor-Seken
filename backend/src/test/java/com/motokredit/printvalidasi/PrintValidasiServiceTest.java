@@ -1,6 +1,7 @@
 package com.motokredit.printvalidasi;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -24,9 +25,15 @@ import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
 import com.motokredit.pembukuan.bdd.repo.TransaksiBddRepository;
 import com.motokredit.pembukuan.inventaris.domain.TransaksiInventaris;
 import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanConvertJejak;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanMutasiJejak;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanPengkinianJejak;
+import com.motokredit.pembukuan.persediaan.domain.PersediaanStatus;
+import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanMutasiJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanPengkinianJejakRepository;
+import com.motokredit.pembukuan.persediaan.repo.TransaksiPersediaanRepository;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.domain.TransaksiExpense;
@@ -79,6 +86,7 @@ class PrintValidasiServiceTest {
   private static final Long LOAN_ID = 21L;
   private static final Long INVENTARIS_ID = 23L;
   private static final Long BDD_ID = 24L;
+  private static final Long PERSEDIAAN_ID = 25L;
   private static final Long LOAN_TUJUAN_ID = 22L;
   private static final Long DEBITUR_ID = 31L;
   private static final Long USER_ID = 41L;
@@ -112,6 +120,7 @@ class PrintValidasiServiceTest {
   @Mock private PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository;
   @Mock private PersediaanMutasiJejakRepository persediaanMutasiJejakRepository;
   @Mock private PersediaanConvertJejakRepository persediaanConvertJejakRepository;
+  @Mock private TransaksiPersediaanRepository persediaanRepository;
   @Mock private TransaksiEarlyPayoffRepository earlyPayoffRepository;
   @Mock private TransaksiInventarisRepository inventarisRepository;
   @Mock private TransaksiBddRepository bddRepository;
@@ -140,6 +149,7 @@ class PrintValidasiServiceTest {
             persediaanPengkinianJejakRepository,
             persediaanMutasiJejakRepository,
             persediaanConvertJejakRepository,
+            persediaanRepository,
             earlyPayoffRepository,
             inventarisRepository,
             bddRepository);
@@ -750,6 +760,143 @@ class PrintValidasiServiceTest {
   }
 
   @Test
+  void persediaanCreateAktifMemakaiNoBuktiJurnalDanNopol() {
+    TransaksiPersediaan row = aktifPersediaanKendaraan();
+    when(persediaanRepository.findById(PERSEDIAAN_ID)).thenReturn(Optional.of(row));
+    JournalEntry entry = journal(701L, JournalEventTypes.TRANSAKSI_PERSEDIAAN, null);
+    when(journalEntryRepository.findById(701L)).thenReturn(Optional.of(entry));
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header =
+        service.resolvePosted(PrintValidasiJenis.PERSEDIAAN, PERSEDIAAN_ID);
+
+    assertEquals("TRANSAKSIPERSEDIAAN3014261226", header.noTransaksi());
+    assertEquals("Persediaan", header.jenisLabel());
+    assertEquals(new BigDecimal("15000000.00"), header.nominal());
+    assertEquals("B 1234 XY unit bekas", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void persediaanCreateReversedTidakMenghasilkanHeader() {
+    TransaksiPersediaan row = aktifPersediaanKendaraan();
+    row.setStatus(PersediaanStatus.REVERSED);
+    when(persediaanRepository.findById(PERSEDIAAN_ID)).thenReturn(Optional.of(row));
+
+    assertNull(service.resolvePersediaanCreatePosted(PERSEDIAAN_ID));
+  }
+
+  @Test
+  void pengkinianHargaMejaMemakaiDeltaDanUsernameOtor() {
+    TransaksiPersediaan row = aktifPersediaanKendaraan();
+    when(persediaanRepository.findById(PERSEDIAAN_ID)).thenReturn(Optional.of(row));
+    PersediaanPengkinianJejak jejak = new PersediaanPengkinianJejak();
+    jejak.setPersediaanId(PERSEDIAAN_ID);
+    jejak.setHargaLama(new BigDecimal("15000000.00"));
+    jejak.setHargaBaru(new BigDecimal("16000000.00"));
+    jejak.setJournalEntryId(702L);
+    jejak.setUserId(USER_ID);
+    when(persediaanPengkinianJejakRepository.findFirstByPersediaanIdAndReversedFalseOrderByIdDesc(
+            PERSEDIAAN_ID))
+        .thenReturn(Optional.of(jejak));
+    JournalEntry entry = journal(702L, JournalEventTypes.PERSEDIAAN_ADJUST, OTOR_ID);
+    when(journalEntryRepository.findById(702L)).thenReturn(Optional.of(entry));
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header =
+        service.resolvePosted(PrintValidasiJenis.PERSEDIAAN_PENGKINIAN, PERSEDIAAN_ID);
+
+    assertEquals("PERSEDIAANADJUST3014261226", header.noTransaksi());
+    assertEquals("Pengkinian Persediaan", header.jenisLabel());
+    assertEquals(new BigDecimal("1000000.00"), header.nominal());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void pengkinianTanpaJurnalTidakMenghasilkanHeader() {
+    TransaksiPersediaan row = aktifPersediaanKendaraan();
+    when(persediaanRepository.findById(PERSEDIAAN_ID)).thenReturn(Optional.of(row));
+    PersediaanPengkinianJejak jejak = new PersediaanPengkinianJejak();
+    jejak.setPersediaanId(PERSEDIAAN_ID);
+    jejak.setHargaLama(new BigDecimal("15000000.00"));
+    jejak.setHargaBaru(new BigDecimal("15000000.00"));
+    jejak.setJournalEntryId(null);
+    jejak.setUserId(USER_ID);
+    when(persediaanPengkinianJejakRepository.findFirstByPersediaanIdAndReversedFalseOrderByIdDesc(
+            PERSEDIAAN_ID))
+        .thenReturn(Optional.of(jejak));
+
+    assertNull(service.resolvePersediaanPengkinianPosted(PERSEDIAAN_ID));
+    assertFalse(service.pengkinianHasPostedJournal(PERSEDIAAN_ID));
+  }
+
+  @Test
+  void convertPersediaanMemakaiHargaBuku() {
+    TransaksiPersediaan row = aktifPersediaanKendaraan();
+    row.setStatus(PersediaanStatus.DIPINDAHKAN_AGUNAN);
+    when(persediaanRepository.findById(PERSEDIAAN_ID)).thenReturn(Optional.of(row));
+    PersediaanConvertJejak jejak = new PersediaanConvertJejak();
+    jejak.setPersediaanId(PERSEDIAAN_ID);
+    jejak.setHarga(new BigDecimal("15000000.00"));
+    jejak.setJournalEntryId(703L);
+    jejak.setUserId(USER_ID);
+    when(persediaanConvertJejakRepository.findFirstByPersediaanIdAndReversedFalseOrderByIdDesc(
+            PERSEDIAAN_ID))
+        .thenReturn(Optional.of(jejak));
+    JournalEntry entry = journal(703L, JournalEventTypes.PERSEDIAAN_CONVERT, OTOR_ID);
+    when(journalEntryRepository.findById(703L)).thenReturn(Optional.of(entry));
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header =
+        service.resolvePosted(PrintValidasiJenis.PERSEDIAAN_CONVERT, PERSEDIAAN_ID);
+
+    assertEquals("PERSEDIAANCONVERT3014261226", header.noTransaksi());
+    assertEquals("Convert Persediaan", header.jenisLabel());
+    assertEquals(new BigDecimal("15000000.00"), header.nominal());
+    assertEquals("B 1234 XY unit bekas", header.baris2());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void mutasiLainnyaMemakaiNamaDanHargaMutasi() {
+    TransaksiPersediaan row = aktifPersediaanLainnya();
+    when(persediaanRepository.findById(PERSEDIAAN_ID)).thenReturn(Optional.of(row));
+    PersediaanMutasiJejak jejak = new PersediaanMutasiJejak();
+    jejak.setPersediaanId(PERSEDIAAN_ID);
+    jejak.setArah("TAMBAH");
+    jejak.setHargaTotal(new BigDecimal("500000.00"));
+    jejak.setJournalEntryId(704L);
+    jejak.setUserId(USER_ID);
+    when(persediaanMutasiJejakRepository.findFirstByPersediaanIdAndReversedFalseOrderByIdDesc(
+            PERSEDIAAN_ID))
+        .thenReturn(Optional.of(jejak));
+    JournalEntry entry = journal(704L, JournalEventTypes.PERSEDIAAN_MUTASI, null);
+    when(journalEntryRepository.findById(704L)).thenReturn(Optional.of(entry));
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header =
+        service.resolvePosted(PrintValidasiJenis.PERSEDIAAN_MUTASI, PERSEDIAAN_ID);
+
+    assertEquals("PERSEDIAANMUTASI3014261226", header.noTransaksi());
+    assertEquals("Tambah Persediaan", header.jenisLabel());
+    assertEquals(new BigDecimal("500000.00"), header.nominal());
+    assertEquals("Oli mesin stok cabang", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void convertMasihAktifTidakMenghasilkanHeader() {
+    TransaksiPersediaan row = aktifPersediaanKendaraan();
+    when(persediaanRepository.findById(PERSEDIAAN_ID)).thenReturn(Optional.of(row));
+
+    assertNull(service.resolvePersediaanConvertPosted(PERSEDIAAN_ID));
+  }
+
+  @Test
   void droppingBelumAktifMengembalikanNull() {
     LoanContract loan = new LoanContract();
     setId(loan, LOAN_ID);
@@ -775,6 +922,33 @@ class PrintValidasiServiceTest {
     row.setTanggalSet(LocalDate.of(2026, 12, 26));
     row.setStatus(TransaksiAmorStatuses.AKTIF);
     row.setOtorisasiRequestId(otorisasiRequestId);
+    return row;
+  }
+
+  private TransaksiPersediaan aktifPersediaanKendaraan() {
+    TransaksiPersediaan row = new TransaksiPersediaan();
+    setId(row, PERSEDIAAN_ID);
+    row.setJenis("KENDARAAN");
+    row.setStatus(PersediaanStatus.AKTIF);
+    row.setUserTransaksiId(USER_ID);
+    row.setHarga(new BigDecimal("15000000.00"));
+    row.setNomorPolisi("B 1234 XY");
+    row.setKeterangan("unit bekas");
+    row.setTanggalSet(LocalDate.of(2026, 12, 26));
+    row.setJournalEntryId(701L);
+    return row;
+  }
+
+  private TransaksiPersediaan aktifPersediaanLainnya() {
+    TransaksiPersediaan row = new TransaksiPersediaan();
+    setId(row, PERSEDIAAN_ID);
+    row.setJenis("LAINNYA");
+    row.setStatus(PersediaanStatus.AKTIF);
+    row.setUserTransaksiId(USER_ID);
+    row.setHarga(new BigDecimal("2500000.00"));
+    row.setNama("Oli mesin");
+    row.setKeterangan("stok cabang");
+    row.setTanggalSet(LocalDate.of(2026, 12, 26));
     return row;
   }
 

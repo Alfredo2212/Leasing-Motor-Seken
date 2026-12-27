@@ -19,6 +19,10 @@ public final class PrintValidasiJenis {
   public static final String INVENTARIS = "INVENTARIS";
   public static final String INVENTARIS_PENYELESAIAN = "INVENTARIS_PENYELESAIAN";
   public static final String BDD = "BDD";
+  public static final String PERSEDIAAN = "PERSEDIAAN";
+  public static final String PERSEDIAAN_PENGKINIAN = "PERSEDIAAN_PENGKINIAN";
+  public static final String PERSEDIAAN_CONVERT = "PERSEDIAAN_CONVERT";
+  public static final String PERSEDIAAN_MUTASI = "PERSEDIAAN_MUTASI";
 
   private PrintValidasiJenis() {}
 }
