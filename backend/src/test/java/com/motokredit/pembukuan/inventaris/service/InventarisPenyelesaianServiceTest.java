@@ -125,7 +125,8 @@ class InventarisPenyelesaianServiceTest {
             new StubMasterTransaksi(),
             null,
             null,
-            new StubCabangTrxJurnal());
+            new StubCabangTrxJurnal(),
+            null);
   }
 
   private static final class StubCabangTrxJurnal

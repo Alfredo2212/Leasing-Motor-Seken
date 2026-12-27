@@ -13,6 +13,11 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ActivationStubJournalRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
+import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
+import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
+import com.motokredit.pembukuan.bdd.repo.TransaksiBddRepository;
+import com.motokredit.pembukuan.inventaris.domain.TransaksiInventaris;
+import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanMutasiJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanPengkinianJejakRepository;
@@ -54,6 +59,9 @@ public class PrintValidasiService {
   static final String OTOR_KOSONG = "-";
   static final String JENIS_LABEL_PELUNASAN = "Pelunasan Dipercepat";
   static final String JENIS_LABEL_DROPPING = "Dropping";
+  static final String JENIS_LABEL_INVENTARIS = "Inventaris";
+  static final String JENIS_LABEL_INVENTARIS_PENYELESAIAN = "Penyelesaian Inventaris";
+  static final String JENIS_LABEL_BDD = "BDD";
 
   private final TransaksiDepositRepository depositRepository;
   private final TransaksiWithdrawalRepository withdrawalRepository;
@@ -74,6 +82,8 @@ public class PrintValidasiService {
   private final PersediaanMutasiJejakRepository persediaanMutasiJejakRepository;
   private final PersediaanConvertJejakRepository persediaanConvertJejakRepository;
   private final TransaksiEarlyPayoffRepository earlyPayoffRepository;
+  private final TransaksiInventarisRepository inventarisRepository;
+  private final TransaksiBddRepository bddRepository;
 
   public PrintValidasiService(
       TransaksiDepositRepository depositRepository,
@@ -94,7 +104,9 @@ public class PrintValidasiService {
       PersediaanPengkinianJejakRepository persediaanPengkinianJejakRepository,
       PersediaanMutasiJejakRepository persediaanMutasiJejakRepository,
       PersediaanConvertJejakRepository persediaanConvertJejakRepository,
-      TransaksiEarlyPayoffRepository earlyPayoffRepository) {
+      TransaksiEarlyPayoffRepository earlyPayoffRepository,
+      TransaksiInventarisRepository inventarisRepository,
+      TransaksiBddRepository bddRepository) {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
@@ -114,6 +126,8 @@ public class PrintValidasiService {
     this.persediaanMutasiJejakRepository = persediaanMutasiJejakRepository;
     this.persediaanConvertJejakRepository = persediaanConvertJejakRepository;
     this.earlyPayoffRepository = earlyPayoffRepository;
+    this.inventarisRepository = inventarisRepository;
+    this.bddRepository = bddRepository;
   }
 
   /**
@@ -156,6 +170,15 @@ public class PrintValidasiService {
     }
     if (PrintValidasiJenis.DROPPING.equals(jenis)) {
       return resolveDroppingPosted(sourceId);
+    }
+    if (PrintValidasiJenis.INVENTARIS.equals(jenis)) {
+      return resolveInventarisPosted(sourceId);
+    }
+    if (PrintValidasiJenis.INVENTARIS_PENYELESAIAN.equals(jenis)) {
+      return resolveInventarisPenyelesaianPosted(sourceId);
+    }
+    if (PrintValidasiJenis.BDD.equals(jenis)) {
+      return resolveBddPosted(sourceId);
     }
     return null;
   }
@@ -669,6 +692,143 @@ public class PrintValidasiService {
         otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
   }
 
+  /**
+   * Header inventaris AKTIF (Pair 1). No. Transaksi = tampilan Laporan Jurnal jurnal Pair 1.
+   * Nominal = nominal inventaris. Baris 2 = nomor inventaris + keterangan.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveInventarisPosted(Long inventarisId) {
+    if (inventarisId == null) {
+      return null;
+    }
+    TransaksiInventaris row = inventarisRepository.findById(inventarisId).orElse(null);
+    if (row == null) {
+      return null;
+    }
+    if (!TransaksiAmorStatuses.AKTIF.equals(row.getStatus())) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_INVENTARIS, row.getId());
+    if (journal == null) {
+      return null;
+    }
+    String noTransaksi =
+        trimToNull(
+            TransaksiNoBuktiHelper.resolveNoBukti(null, journal.getEventType(), journal.getCreatedAt()));
+    if (noTransaksi == null) {
+      return null;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : row.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(row.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        noTransaksi,
+        JENIS_LABEL_INVENTARIS,
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : row.getTanggalSet(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : row.getCreatedAt(),
+        row.getNominal(),
+        baris2NomorKeterangan(row.getNomorInventaris(), row.getKeterangan()),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
+  /**
+   * Header penyelesaian inventaris SELESAI. Peristiwa baru, meski jurnal Pair 2 catch-up + jurnal
+   * khusus. No. Transaksi = tampilan Laporan Jurnal jurnal penyelesaian (INVENTARIS_SETTLE).
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveInventarisPenyelesaianPosted(Long inventarisId) {
+    if (inventarisId == null) {
+      return null;
+    }
+    TransaksiInventaris row = inventarisRepository.findById(inventarisId).orElse(null);
+    if (row == null) {
+      return null;
+    }
+    if (!TransaksiAmorStatuses.SELESAI.equals(row.getStatus())) {
+      return null;
+    }
+    JournalEntry journal = firstInventarisSettleJournal(row);
+    if (journal == null) {
+      return null;
+    }
+    String noTransaksi =
+        trimToNull(
+            TransaksiNoBuktiHelper.resolveNoBukti(null, journal.getEventType(), journal.getCreatedAt()));
+    if (noTransaksi == null) {
+      return null;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : row.getUserPenyelesaianId();
+
+    return new PrintValidasiHeader(
+        noTransaksi,
+        JENIS_LABEL_INVENTARIS_PENYELESAIAN,
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : row.getTanggalPenyelesaian(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : row.getUpdatedAt(),
+        row.getNominal(),
+        baris2NomorKeterangan(row.getNomorInventaris(), row.getKeteranganPenyelesaian()),
+        usernameOrDash(userId),
+        OTOR_KOSONG);
+  }
+
+  /**
+   * Header BDD AKTIF (Pair 1). No. Transaksi = tampilan Laporan Jurnal jurnal Pair 1. Baris 2 =
+   * keterangan.
+   */
+  @Transactional(readOnly = true)
+  public PrintValidasiHeader resolveBddPosted(Long bddId) {
+    if (bddId == null) {
+      return null;
+    }
+    TransaksiBdd row = bddRepository.findById(bddId).orElse(null);
+    if (row == null) {
+      return null;
+    }
+    if (!TransaksiAmorStatuses.AKTIF.equals(row.getStatus())) {
+      return null;
+    }
+    JournalEntry journal = firstJournal(JournalEventTypes.SRC_TRANSAKSI_BDD, row.getId());
+    if (journal == null) {
+      return null;
+    }
+    String noTransaksi =
+        trimToNull(
+            TransaksiNoBuktiHelper.resolveNoBukti(null, journal.getEventType(), journal.getCreatedAt()));
+    if (noTransaksi == null) {
+      return null;
+    }
+
+    Long userId =
+        journal.getCreatedByUserId() != null
+            ? journal.getCreatedByUserId()
+            : row.getUserTransaksiId();
+    Long otorId = journal.getAuthorizedByUserId();
+    if (otorId == null) {
+      otorId = authorizedByResolver.resolveAuthorizedByUserId(row.getOtorisasiRequestId());
+    }
+
+    return new PrintValidasiHeader(
+        noTransaksi,
+        JENIS_LABEL_BDD,
+        journal.getBusinessDate() != null ? journal.getBusinessDate() : row.getTanggalSet(),
+        journal.getCreatedAt() != null ? journal.getCreatedAt() : row.getCreatedAt(),
+        row.getNominal(),
+        trimToEmpty(row.getKeterangan()),
+        usernameOrDash(userId),
+        otorId == null ? OTOR_KOSONG : usernameOrDash(otorId));
+  }
+
   private JournalEntry firstJournal(String sourceType, Long sourceId) {
     List<JournalEntry> journals =
         journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(sourceType, sourceId);
@@ -709,6 +869,33 @@ public class PrintValidasiService {
         || JournalEventTypes.EARLY_PAYOFF_BUNGA.equals(eventType)
         || JournalEventTypes.EARLY_PAYOFF_PENALTY.equals(eventType)
         || JournalEventTypes.EARLY_PAYOFF_DENDA.equals(eventType);
+  }
+
+  /**
+   * Jurnal penyelesaian khusus (INVENTARIS_SETTLE), bukan Pair 2 catch-up. Satu peristiwa = satu
+   * header.
+   */
+  private JournalEntry firstInventarisSettleJournal(TransaksiInventaris row) {
+    if (row.getSettleSpecialJournalEntryId() != null) {
+      JournalEntry byId =
+          journalEntryRepository.findById(row.getSettleSpecialJournalEntryId()).orElse(null);
+      if (byId != null) {
+        return byId;
+      }
+    }
+    return firstJournal(JournalEventTypes.SRC_INVENTARIS_SETTLE, row.getId());
+  }
+
+  private static String baris2NomorKeterangan(String nomor, String keterangan) {
+    String n = trimToEmpty(nomor);
+    String k = trimToEmpty(keterangan);
+    if (n.isEmpty()) {
+      return k;
+    }
+    if (k.isEmpty()) {
+      return n;
+    }
+    return n + " " + k;
   }
 
   private JournalEntry firstDroppingDisbursedJournal(Long loanContractId) {

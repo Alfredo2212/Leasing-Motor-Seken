@@ -47,6 +47,8 @@ import com.motokredit.pembukuan.bdd.web.dto.BddMutationResponse;
 import com.motokredit.pembukuan.bdd.web.dto.BddPreviewRequest;
 import com.motokredit.pembukuan.bdd.web.dto.CreateBddRequest;
 import com.motokredit.pembukuan.bdd.web.dto.TransaksiBddResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -84,6 +86,7 @@ public class TransaksiBddService {
   private final MasterTransaksiService masterTransaksiService;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
   private final CabangTrxJurnalService cabangTrxJurnalService;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiBddService(
       AmorFlatTransaksiSupport amorSupport,
@@ -101,7 +104,8 @@ public class TransaksiBddService {
       JurnalPreviewHelper jurnalPreviewHelper,
       MasterTransaksiService masterTransaksiService,
       OtorisasiAuthorizedByResolver authorizedByResolver,
-      CabangTrxJurnalService cabangTrxJurnalService) {
+      CabangTrxJurnalService cabangTrxJurnalService,
+      PrintValidasiService printValidasiService) {
     this.amorSupport = amorSupport;
     this.bddRepository = bddRepository;
     this.amorLineRepository = amorLineRepository;
@@ -118,6 +122,7 @@ public class TransaksiBddService {
     this.masterTransaksiService = masterTransaksiService;
     this.authorizedByResolver = authorizedByResolver;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -172,7 +177,8 @@ public class TransaksiBddService {
 
     if (!needsOtorisasi(teller.getId(), plan.nominal())) {
       TransaksiBddResponse saved = activatePosted(teller.getId(), plan, null);
-      return BddMutationResponse.aktif("BDD berhasil dicatat.", saved);
+      return BddMutationResponse.aktif(
+          "BDD berhasil dicatat.", saved, resolvePrintValidasi(saved.id()));
     }
 
     if (request.assigneeUserId() == null) {
@@ -209,7 +215,9 @@ public class TransaksiBddService {
 
     TransaksiBddResponse saved = activatePosted(teller.getId(), plan, otor.getId());
     return BddMutationResponse.aktif(
-        "Otorisasi langsung berhasil (Setuju). BDD AKTIF.", saved);
+        "Otorisasi langsung berhasil (Setuju). BDD AKTIF.",
+        saved,
+        resolvePrintValidasi(saved.id()));
   }
 
   @Transactional
@@ -561,5 +569,19 @@ public class TransaksiBddService {
         e.getCoaPair2KreditId(),
         e.getPair1JournalEntryId(),
         e.getCreatedAt());
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan BDD yang sudah AKTIF.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(Long bddId) {
+    if (printValidasiService == null || bddId == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveBddPosted(bddId);
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 }

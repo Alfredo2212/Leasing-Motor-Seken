@@ -19,6 +19,11 @@ import com.motokredit.loan.domain.LoanContractStatus;
 import com.motokredit.loan.repo.ActivationStubJournalRepository;
 import com.motokredit.loan.repo.LoanContractRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
+import com.motokredit.pembukuan.amor.TransaksiAmorStatuses;
+import com.motokredit.pembukuan.bdd.domain.TransaksiBdd;
+import com.motokredit.pembukuan.bdd.repo.TransaksiBddRepository;
+import com.motokredit.pembukuan.inventaris.domain.TransaksiInventaris;
+import com.motokredit.pembukuan.inventaris.repo.TransaksiInventarisRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanConvertJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanMutasiJejakRepository;
 import com.motokredit.pembukuan.persediaan.repo.PersediaanPengkinianJejakRepository;
@@ -72,6 +77,8 @@ class PrintValidasiServiceTest {
   private static final Long REVERSAL_ID = 18L;
   private static final Long PAYOFF_ID = 19L;
   private static final Long LOAN_ID = 21L;
+  private static final Long INVENTARIS_ID = 23L;
+  private static final Long BDD_ID = 24L;
   private static final Long LOAN_TUJUAN_ID = 22L;
   private static final Long DEBITUR_ID = 31L;
   private static final Long USER_ID = 41L;
@@ -106,6 +113,8 @@ class PrintValidasiServiceTest {
   @Mock private PersediaanMutasiJejakRepository persediaanMutasiJejakRepository;
   @Mock private PersediaanConvertJejakRepository persediaanConvertJejakRepository;
   @Mock private TransaksiEarlyPayoffRepository earlyPayoffRepository;
+  @Mock private TransaksiInventarisRepository inventarisRepository;
+  @Mock private TransaksiBddRepository bddRepository;
 
   private PrintValidasiService service;
 
@@ -131,7 +140,9 @@ class PrintValidasiServiceTest {
             persediaanPengkinianJejakRepository,
             persediaanMutasiJejakRepository,
             persediaanConvertJejakRepository,
-            earlyPayoffRepository);
+            earlyPayoffRepository,
+            inventarisRepository,
+            bddRepository);
   }
 
   @Test
@@ -658,6 +669,87 @@ class PrintValidasiServiceTest {
   }
 
   @Test
+  void inventarisAktifMemakaiNoBuktiPair1DanBaris2NomorKeterangan() {
+    stubAktifInventaris(OTOR_ID);
+    JournalEntry pair1 = journal(401L, JournalEventTypes.TRANSAKSI_INVENTARIS, OTOR_ID);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_TRANSAKSI_INVENTARIS, INVENTARIS_ID))
+        .thenReturn(List.of(pair1));
+    stubUser(USER_ID, "teller1");
+    stubUser(OTOR_ID, "otor1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.INVENTARIS, INVENTARIS_ID);
+
+    assertEquals("TRANSAKSIINVENTARIS3014261226", header.noTransaksi());
+    assertEquals("Inventaris", header.jenisLabel());
+    assertEquals(new BigDecimal("2500000.00"), header.nominal());
+    assertEquals("INV00001 Laptop kantor", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("otor1", header.otorUsername());
+  }
+
+  @Test
+  void inventarisMenungguAtauSelesaiTidakMenghasilkanHeaderCreate() {
+    TransaksiInventaris row = aktifInventaris(null);
+    row.setStatus(TransaksiAmorStatuses.SELESAI);
+    when(inventarisRepository.findById(INVENTARIS_ID)).thenReturn(Optional.of(row));
+
+    assertNull(service.resolveInventarisPosted(INVENTARIS_ID));
+  }
+
+  @Test
+  void penyelesaianInventarisSatuHeaderMeskiAdaPair2CatchUp() {
+    TransaksiInventaris row = aktifInventaris(null);
+    row.setStatus(TransaksiAmorStatuses.SELESAI);
+    row.setKeteranganPenyelesaian("Dijual ke pihak ketiga");
+    row.setTanggalPenyelesaian(LocalDate.of(2026, 12, 26));
+    row.setSettleSpecialJournalEntryId(502L);
+    row.setUserPenyelesaianId(USER_ID);
+    when(inventarisRepository.findById(INVENTARIS_ID)).thenReturn(Optional.of(row));
+    JournalEntry special = journal(502L, JournalEventTypes.INVENTARIS_SETTLE, null);
+    when(journalEntryRepository.findById(502L)).thenReturn(Optional.of(special));
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header =
+        service.resolvePosted(PrintValidasiJenis.INVENTARIS_PENYELESAIAN, INVENTARIS_ID);
+
+    assertEquals("INVENTARISSETTLE3014261226", header.noTransaksi());
+    assertEquals("Penyelesaian Inventaris", header.jenisLabel());
+    assertEquals(new BigDecimal("2500000.00"), header.nominal());
+    assertEquals("INV00001 Dijual ke pihak ketiga", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void bddAktifMemakaiNoBuktiPair1DanKeterangan() {
+    stubAktifBdd(null);
+    JournalEntry pair1 = journal(601L, JournalEventTypes.TRANSAKSI_BDD, null);
+    when(journalEntryRepository.findBySourceTypeAndSourceIdOrderByIdAsc(
+            JournalEventTypes.SRC_TRANSAKSI_BDD, BDD_ID))
+        .thenReturn(List.of(pair1));
+    stubUser(USER_ID, "teller1");
+
+    PrintValidasiHeader header = service.resolvePosted(PrintValidasiJenis.BDD, BDD_ID);
+
+    assertEquals("TRANSAKSIBDD3014261226", header.noTransaksi());
+    assertEquals("BDD", header.jenisLabel());
+    assertEquals(new BigDecimal("900000.00"), header.nominal());
+    assertEquals("Asuransi 12 bulan", header.baris2());
+    assertEquals("teller1", header.userUsername());
+    assertEquals("-", header.otorUsername());
+  }
+
+  @Test
+  void bddBelumAktifMengembalikanNull() {
+    TransaksiBdd row = aktifBdd(null);
+    row.setStatus(TransaksiAmorStatuses.MENUNGGU_OTOR);
+    when(bddRepository.findById(BDD_ID)).thenReturn(Optional.of(row));
+
+    assertNull(service.resolveBddPosted(BDD_ID));
+  }
+
+  @Test
   void droppingBelumAktifMengembalikanNull() {
     LoanContract loan = new LoanContract();
     setId(loan, LOAN_ID);
@@ -665,6 +757,41 @@ class PrintValidasiServiceTest {
     when(loanContractRepository.findById(LOAN_ID)).thenReturn(Optional.of(loan));
 
     assertNull(service.resolveDroppingPosted(LOAN_ID));
+  }
+
+  private void stubAktifInventaris(Long otorisasiRequestId) {
+    when(inventarisRepository.findById(INVENTARIS_ID))
+        .thenReturn(Optional.of(aktifInventaris(otorisasiRequestId)));
+  }
+
+  private TransaksiInventaris aktifInventaris(Long otorisasiRequestId) {
+    TransaksiInventaris row = new TransaksiInventaris();
+    setId(row, INVENTARIS_ID);
+    row.setNomorInventaris("INV00001");
+    row.setJenis("BERWUJUD");
+    row.setUserTransaksiId(USER_ID);
+    row.setKeterangan("Laptop kantor");
+    row.setNominal(new BigDecimal("2500000.00"));
+    row.setTanggalSet(LocalDate.of(2026, 12, 26));
+    row.setStatus(TransaksiAmorStatuses.AKTIF);
+    row.setOtorisasiRequestId(otorisasiRequestId);
+    return row;
+  }
+
+  private void stubAktifBdd(Long otorisasiRequestId) {
+    when(bddRepository.findById(BDD_ID)).thenReturn(Optional.of(aktifBdd(otorisasiRequestId)));
+  }
+
+  private TransaksiBdd aktifBdd(Long otorisasiRequestId) {
+    TransaksiBdd row = new TransaksiBdd();
+    setId(row, BDD_ID);
+    row.setUserTransaksiId(USER_ID);
+    row.setKeterangan("Asuransi 12 bulan");
+    row.setNominal(new BigDecimal("900000.00"));
+    row.setTanggalSet(LocalDate.of(2026, 12, 26));
+    row.setStatus(TransaksiAmorStatuses.AKTIF);
+    row.setOtorisasiRequestId(otorisasiRequestId);
+    return row;
   }
 
   private void stubPostedPayoff(Long otorisasiRequestId) {

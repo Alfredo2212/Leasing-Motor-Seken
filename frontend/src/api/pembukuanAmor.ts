@@ -1,5 +1,6 @@
 import type { CoaNode } from './coa'
 import { readJsonOrThrow } from './http'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 
 export type InventarisJenis = 'BERWUJUD' | 'TIDAK_BERWUJUD'
 
@@ -225,6 +226,7 @@ export type InventarisMutationResponse = {
   status: string
   inventaris: TransaksiInventaris | null
   otorisasiRequest: { id: number; status: string } | null
+  printValidasi: PrintValidasiHeader | null
 }
 
 export type BddMutationResponse = {
@@ -232,6 +234,7 @@ export type BddMutationResponse = {
   status: string
   bdd: TransaksiBdd | null
   otorisasiRequest: { id: number; status: string } | null
+  printValidasi: PrintValidasiHeader | null
 }
 
 export async function createInventaris(

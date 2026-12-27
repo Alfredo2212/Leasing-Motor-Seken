@@ -16,6 +16,9 @@ public final class PrintValidasiJenis {
   public static final String REVERSAL = "REVERSAL";
   public static final String PELUNASAN = "PELUNASAN";
   public static final String DROPPING = "DROPPING";
+  public static final String INVENTARIS = "INVENTARIS";
+  public static final String INVENTARIS_PENYELESAIAN = "INVENTARIS_PENYELESAIAN";
+  public static final String BDD = "BDD";
 
   private PrintValidasiJenis() {}
 }
