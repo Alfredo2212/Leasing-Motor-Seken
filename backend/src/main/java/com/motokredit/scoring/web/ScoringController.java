@@ -2,12 +2,16 @@ package com.motokredit.scoring.web;
 
 import com.motokredit.auth.security.AppUserDetails;
 import com.motokredit.scoring.model.ScoringInput;
+import com.motokredit.scoring.service.ScoringPdfService;
+import com.motokredit.scoring.service.ScoringPdfService.ScoringPdf;
 import com.motokredit.scoring.service.ScoringService;
 import com.motokredit.scoring.web.dto.ScoringDtos.Detail;
 import com.motokredit.scoring.web.dto.ScoringDtos.HitungResponse;
 import com.motokredit.scoring.web.dto.ScoringDtos.PageResponse;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,9 +29,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ScoringController {
 
   private final ScoringService service;
+  private final ScoringPdfService pdfService;
 
-  public ScoringController(ScoringService service) {
+  public ScoringController(ScoringService service, ScoringPdfService pdfService) {
     this.service = service;
+    this.pdfService = pdfService;
   }
 
   @GetMapping
@@ -83,5 +89,18 @@ public class ScoringController {
       @RequestParam(required = false) Long id,
       @RequestBody(required = false) ScoringInput input) {
     return ResponseEntity.ok(service.hitung(principal.getUser(), input, id));
+  }
+
+  /** {@code jenis}: nilai-agunan | konsumsi | rekap-5c. */
+  @GetMapping("/{id}/pdf/{jenis}")
+  public ResponseEntity<byte[]> pdf(
+      @AuthenticationPrincipal AppUserDetails principal,
+      @PathVariable long id,
+      @PathVariable String jenis) {
+    ScoringPdf pdf = pdfService.pdf(principal.getUser(), id, jenis);
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + pdf.filename() + "\"")
+        .contentType(MediaType.APPLICATION_PDF)
+        .body(pdf.isi());
   }
 }

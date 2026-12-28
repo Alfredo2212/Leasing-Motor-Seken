@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,9 +25,12 @@ import com.motokredit.common.web.ApiExceptionHandler;
 import com.motokredit.scoring.model.ScoringInput;
 import com.motokredit.scoring.model.ScoringPesan;
 import com.motokredit.scoring.service.ScoringParameterService;
+import com.motokredit.scoring.service.ScoringPdfService;
+import com.motokredit.scoring.service.ScoringPdfService.ScoringPdf;
 import com.motokredit.scoring.service.ScoringService;
 import com.motokredit.scoring.service.ScoringValidasiException;
 import com.motokredit.scoring.web.dto.ScoringDtos.PageResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -35,6 +40,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -52,6 +58,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class ScoringControllerMvcTest {
 
   @Mock private ScoringService scoringService;
+  @Mock private ScoringPdfService pdfService;
   @Mock private ScoringParameterService parameterService;
 
   private MockMvc mockMvc;
@@ -71,7 +78,7 @@ class ScoringControllerMvcTest {
         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
     mockMvc =
         MockMvcBuilders.standaloneSetup(
-                new ScoringController(scoringService),
+                new ScoringController(scoringService, pdfService),
                 new ScoringParameterController(parameterService))
             .setControllerAdvice(new ApiExceptionHandler())
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -195,6 +202,35 @@ class ScoringControllerMvcTest {
                     .content("{}")))
         .andExpect(status().isOk());
     verify(scoringService).hitung(eq(user), any(ScoringInput.class), eq(12L));
+  }
+
+  @Test
+  void pdfDikirimInlineDenganNamaFile() throws Exception {
+    byte[] isi = "%PDF-1.4 contoh".getBytes(StandardCharsets.US_ASCII);
+    when(pdfService.pdf(user, 8L, "rekap-5c"))
+        .thenReturn(new ScoringPdf("Scoring-0001-SCR-2026-rekap-5c.pdf", isi));
+
+    mockMvc
+        .perform(withAuth(get("/api/pengajuan/scoring/8/pdf/rekap-5c")))
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+        .andExpect(
+            header()
+                .string(
+                    HttpHeaders.CONTENT_DISPOSITION,
+                    "inline; filename=\"Scoring-0001-SCR-2026-rekap-5c.pdf\""))
+        .andExpect(content().bytes(isi));
+  }
+
+  @Test
+  void pdfScoringDraftDitolak() throws Exception {
+    when(pdfService.pdf(user, 9L, "konsumsi"))
+        .thenThrow(new ApiException(HttpStatus.CONFLICT, "Scoring harus final sebelum dicetak"));
+
+    mockMvc
+        .perform(withAuth(get("/api/pengajuan/scoring/9/pdf/konsumsi")))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.message").value("Scoring harus final sebelum dicetak"));
   }
 
   @Test
