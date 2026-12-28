@@ -17,6 +17,7 @@ export type MenuCode =
   | 'MASTER_KREDIT'
   | 'MASTER_PENGAJUAN_KR'
   | 'MASTER_LAINNYA'
+  | 'MASTER_SCORING'
   | 'MASTER_LAPORAN'
   | 'PENGAJUAN_BAP'
   | 'PENGAJUAN_DENAH'
@@ -124,6 +125,7 @@ export const MENU_CATALOG: MenuDef[] = [
     label: 'Master / Master Pengajuan Kredit',
   },
   { code: 'MASTER_LAINNYA', path: '/master/lainnya', label: 'Master / Master Lainnya' },
+  { code: 'MASTER_SCORING', path: '/master/scoring', label: 'Master / Parameter Scoring' },
   {
     code: 'MASTER_LAPORAN',
     path: '/master/laporan',
@@ -326,6 +328,7 @@ const MASTER_MENU_CODES: MenuCode[] = [
   'MASTER_KREDIT',
   'MASTER_PENGAJUAN_KR',
   'MASTER_LAINNYA',
+  'MASTER_SCORING',
 ]
 
 const PENGAJUAN_MENU_CODES: MenuCode[] = [
@@ -352,7 +355,10 @@ export const EDGE_MENU_LABELS: Record<EdgeMenuCode, string> = {
   EDGE_OTORISASI: 'Otorisasi',
 }
 
-/** Menu CORE yang butuh lisensi EDGE (hide tanpa entitlement). Checklist/Scoring tidak termasuk. */
+/**
+ * Menu CORE yang butuh lisensi EDGE (hide tanpa entitlement). Checklist, Scoring dan Parameter
+ * Scoring (MASTER_SCORING) tidak termasuk.
+ */
 export const EDGE_LICENSED_MENU_CODES: MenuCode[] = [
   'PENGAJUAN_BAP',
   'PENGAJUAN_DENAH',
@@ -617,6 +623,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   }
   if (pathname === '/master/lainnya' || pathname.startsWith('/master/lainnya/')) {
     return 'MASTER_LAINNYA'
+  }
+  if (pathname === '/master/scoring' || pathname.startsWith('/master/scoring/')) {
+    return 'MASTER_SCORING'
   }
   if (pathname === '/master/laporan' || pathname.startsWith('/master/laporan/')) {
     return 'MASTER_LAPORAN'

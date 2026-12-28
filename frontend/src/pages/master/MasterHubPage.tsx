@@ -4,6 +4,7 @@ import {
   BankOutlined,
   CalendarOutlined,
   FileSearchOutlined,
+  FundProjectionScreenOutlined,
   InfoCircleOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
@@ -78,6 +79,15 @@ export function MasterHubPage() {
           icon: <ApartmentOutlined />,
           tone: 'blue' as const,
           visible: can('MASTER_KREDIT'),
+        },
+        {
+          key: 'scoring',
+          path: '/master/scoring',
+          title: 'Parameter Scoring',
+          description: 'Bobot indikator 5C, ambang skala, jenis agunan, bobot Rekap 5C, dan nilai default Scoring Kredit.',
+          icon: <FundProjectionScreenOutlined />,
+          tone: 'indigo' as const,
+          visible: can('MASTER_SCORING'),
         },
         {
           key: 'laporan',

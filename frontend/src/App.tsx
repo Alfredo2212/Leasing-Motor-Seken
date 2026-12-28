@@ -60,6 +60,7 @@ import {
 } from './pages/master/MasterGroupPages'
 import { MasterLainnyaCollectorPage } from './pages/master/MasterLainnyaCollectorPage'
 import { MasterLainnyaOtorisasiEmailPage } from './pages/master/MasterLainnyaOtorisasiEmailPage'
+import { MasterScoringParameterPage } from './pages/master/MasterScoringParameterPage'
 import { SettingHubPage } from './pages/setting/SettingHubPage'
 import { SettingKeamananLayout } from './pages/setting/SettingKeamananLayout'
 import { PengaturanSistemPage } from './pages/setting/PengaturanSistemPage'
@@ -477,6 +478,14 @@ function App() {
                 <Route path="collector" element={<MasterLainnyaCollectorPage />} />
                 <Route path="otorisasi-email" element={<MasterLainnyaOtorisasiEmailPage />} />
               </Route>
+              <Route
+                path="/master/scoring"
+                element={
+                  <RequireMenu>
+                    <MasterScoringParameterPage />
+                  </RequireMenu>
+                }
+              />
               <Route
                 path="/pelaporan/kehadiran"
                 element={
