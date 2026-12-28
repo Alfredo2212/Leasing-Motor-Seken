@@ -1,4 +1,5 @@
 import type { CoaNode } from './coa'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 
 export type TransaksiRekeningLookup = {
   loanContractId: number
@@ -25,6 +26,8 @@ export type TransaksiDeposit = {
   coaDebitId: number | null
   coaCreditId: number | null
   saldoTitipan: number
+  txnCode: string | null
+  kodeTransaksi: string | null
   createdAt: string
 }
 
@@ -32,6 +35,7 @@ export type TransaksiSetoranMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   deposit: TransaksiDeposit | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: {
     id: number
     jenis: string
@@ -138,6 +142,7 @@ export type TransaksiReversalMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   reversal: TransaksiReversal | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -217,6 +222,8 @@ export type TransaksiWithdrawal = {
   coaDebitId: number | null
   coaCreditId: number | null
   saldoTitipan: number
+  txnCode: string | null
+  kodeTransaksi: string | null
   createdAt: string
 }
 
@@ -224,6 +231,7 @@ export type TransaksiPenarikanMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   withdrawal: TransaksiWithdrawal | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -294,6 +302,8 @@ export type TransaksiTransfer = {
   coaTitipanId: number | null
   saldoTitipanSumber: number | null
   saldoTitipanTujuan: number | null
+  txnCode: string | null
+  kodeTransaksi: string | null
   createdAt: string
 }
 
@@ -301,6 +311,7 @@ export type TransaksiPemindahbukuanMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   transfer: TransaksiTransfer | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -371,6 +382,7 @@ export type TransaksiPendapatanMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   income: TransaksiIncome | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -467,6 +479,7 @@ export type TransaksiBiayaMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   expense: TransaksiExpense | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -561,6 +574,7 @@ export type TransaksiKasKasanahMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   movement: TransaksiKasKasanah | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -681,6 +695,7 @@ export type TransaksiLedgerLokalMutation = {
   message: string
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   movement: TransaksiLedgerLokal | null
+  printValidasi: PrintValidasiHeader | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
 }
 
@@ -988,6 +1003,7 @@ export type TransaksiPelunasanMutation = {
   status: 'POSTED' | 'MENUNGGU_OTOR' | string
   earlyPayoff: TransaksiEarlyPayoff | null
   otorisasiRequest: TransaksiSetoranMutation['otorisasiRequest']
+  printValidasi: PrintValidasiHeader | null
 }
 
 export async function previewPelunasan(

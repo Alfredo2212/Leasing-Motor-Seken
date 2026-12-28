@@ -1,7 +1,9 @@
 package com.motokredit.pembukuan.rincianaba.service;
 
 import com.motokredit.access.service.LaporanScopeService;
+import com.motokredit.accounting.repo.JournalLineRepository;
 import com.motokredit.accounting.service.CabangTrxJurnalService;
+import com.motokredit.accounting.service.NeracaService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
 import com.motokredit.common.web.ApiException;
@@ -13,7 +15,6 @@ import com.motokredit.master.coa.web.dto.CoaNodeResponse;
 import com.motokredit.master.transaksi.domain.MasterTransaksiGlobal;
 import com.motokredit.master.transaksi.repo.MasterTransaksiGlobalRepository;
 import com.motokredit.master.transaksi.service.MasterTransaksiService;
-import com.motokredit.master.transaksi.web.dto.KasTellerSaldoResponse;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAba;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaDepositoPerpanjangan;
 import com.motokredit.pembukuan.rincianaba.domain.RincianAbaJenis;
@@ -35,6 +36,7 @@ import com.motokredit.pembukuan.rincianaba.web.dto.UpdateRincianAbaDepositoReque
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -104,6 +106,7 @@ public class RincianAbaService {
   private final SystemDateService systemDateService;
   private final CabangTrxJurnalService cabangTrxJurnalService;
   private final UserAccountRepository userAccountRepository;
+  private final JournalLineRepository journalLineRepository;
 
   public RincianAbaService(
       RincianAbaRepository repository,
@@ -114,7 +117,8 @@ public class RincianAbaService {
       ChartOfAccountRepository coaRepository,
       SystemDateService systemDateService,
       @Lazy CabangTrxJurnalService cabangTrxJurnalService,
-      UserAccountRepository userAccountRepository) {
+      UserAccountRepository userAccountRepository,
+      JournalLineRepository journalLineRepository) {
     this.repository = repository;
     this.perpanjanganRepository = perpanjanganRepository;
     this.globalRepository = globalRepository;
@@ -124,6 +128,7 @@ public class RincianAbaService {
     this.systemDateService = systemDateService;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
     this.userAccountRepository = userAccountRepository;
+    this.journalLineRepository = journalLineRepository;
   }
 
   /** Thin wrapper — tree Tabungan. */
@@ -139,8 +144,8 @@ public class RincianAbaService {
   }
 
   /**
-   * Tree demand-deposit (shared by Tabungan & Giro): semua leaf di bawah induk global + baris
-   * rincian (boleh kosong) + saldo COA + flag balance.
+   * Tree demand-deposit (shared by Tabungan & Giro): leaf yang punya ≥1 baris di slice cabang +
+   * saldo COA tag filter + flag balance. Nominal AKTIF tampil = saldo slice yang sama.
    */
   @Transactional(readOnly = true)
   public RincianAbaTabunganTreeResponse listDemandTree(
@@ -164,33 +169,29 @@ public class RincianAbaService {
       rowsByCoa.computeIfAbsent(row.getCoaId(), k -> new ArrayList<>()).add(row);
     }
 
-    List<RincianAbaTabunganLeafResponse> out = new ArrayList<>(leaves.size());
+    Map<Long, BigDecimal> saldoByCoa = saldoSliceByLeaves(leaves, filterCabang, scope);
+    List<RincianAbaTabunganLeafResponse> out = new ArrayList<>();
     for (CoaNodeResponse leaf : leaves) {
-      KasTellerSaldoResponse saldo = masterTransaksiService.getCoaLeafSaldo(leaf.id());
-      List<RincianAbaRowResponse> rows =
-          sliceCabang(rowsByCoa.getOrDefault(leaf.id(), List.of()), filterCabang, scope).stream()
-              .map(this::toRow)
-              .toList();
-      RincianAba aktif =
-          rowsByCoa.getOrDefault(leaf.id(), List.of()).stream()
-              .filter(RincianAba::isAktif)
-              .findFirst()
-              .orElse(null);
-      Boolean balance = null;
-      if (aktif != null) {
-        BigDecimal nominal = aktif.getNominal() == null ? BigDecimal.ZERO : aktif.getNominal();
-        balance = nominal.compareTo(saldo.saldo()) == 0;
+      List<RincianAba> sliced =
+          sliceCabang(rowsByCoa.getOrDefault(leaf.id(), List.of()), filterCabang, scope);
+      if (sliced.isEmpty()) {
+        continue;
       }
+      BigDecimal coaSaldo = saldoByCoa.getOrDefault(leaf.id(), BigDecimal.ZERO);
+      List<RincianAbaRowResponse> rows =
+          sliced.stream().map(r -> toDemandDisplayRow(r, coaSaldo)).toList();
+      RincianAba aktif = sliced.stream().filter(RincianAba::isAktif).findFirst().orElse(null);
+      Boolean balance = aktif != null ? Boolean.TRUE : null;
       out.add(
           new RincianAbaTabunganLeafResponse(
-              leaf.id(), leaf.kode(), leaf.nama(), saldo.saldo(), balance, rows));
+              leaf.id(), leaf.kode(), leaf.nama(), coaSaldo, balance, rows));
     }
     return new RincianAbaTabunganTreeResponse(parentId, parentLabel, true, out);
   }
 
   /**
-   * Tree Deposito: semua leaf di bawah induk global Deposito + baris penempatan (boleh kosong) +
-   * saldo COA + flag balance (sum nominal AKTIF vs saldo).
+   * Tree Deposito: leaf yang punya ≥1 penempatan di slice cabang + saldo COA tag filter + flag
+   * balance (sum nominal AKTIF slice vs saldo slice).
    */
   @Transactional(readOnly = true)
   public RincianAbaDepositoTreeResponse listDepositoTree(String filterCabang, List<String> scope) {
@@ -213,21 +214,25 @@ public class RincianAbaService {
       rowsByCoa.computeIfAbsent(row.getCoaId(), k -> new ArrayList<>()).add(row);
     }
 
-    List<RincianAbaDepositoLeafResponse> out = new ArrayList<>(leaves.size());
+    Map<Long, BigDecimal> saldoByCoa = saldoSliceByLeaves(leaves, filterCabang, scope);
+    List<RincianAbaDepositoLeafResponse> out = new ArrayList<>();
     for (CoaNodeResponse leaf : leaves) {
-      KasTellerSaldoResponse saldo = masterTransaksiService.getCoaLeafSaldo(leaf.id());
-      List<RincianAba> leafRows = rowsByCoa.getOrDefault(leaf.id(), List.of());
-      List<RincianAbaRowResponse> rows =
-          sliceCabang(leafRows, filterCabang, scope).stream().map(this::toRow).toList();
+      List<RincianAba> sliced =
+          sliceCabang(rowsByCoa.getOrDefault(leaf.id(), List.of()), filterCabang, scope);
+      if (sliced.isEmpty()) {
+        continue;
+      }
+      BigDecimal coaSaldo = saldoByCoa.getOrDefault(leaf.id(), BigDecimal.ZERO);
+      List<RincianAbaRowResponse> rows = sliced.stream().map(this::toRow).toList();
       BigDecimal sumAktif =
-          leafRows.stream()
+          sliced.stream()
               .filter(RincianAba::isAktif)
               .map(r -> r.getNominal() == null ? BigDecimal.ZERO : r.getNominal())
               .reduce(BigDecimal.ZERO, BigDecimal::add);
-      boolean balance = sumAktif.compareTo(saldo.saldo()) == 0;
+      boolean balance = sumAktif.compareTo(coaSaldo) == 0;
       out.add(
           new RincianAbaDepositoLeafResponse(
-              leaf.id(), leaf.kode(), leaf.nama(), saldo.saldo(), balance, rows));
+              leaf.id(), leaf.kode(), leaf.nama(), coaSaldo, balance, rows));
     }
     return new RincianAbaDepositoTreeResponse(parentId, parentLabel, true, out);
   }
@@ -945,12 +950,22 @@ public class RincianAbaService {
   }
 
   private RincianAbaRowResponse toRow(RincianAba row) {
+    return toRow(row, row.getNominal());
+  }
+
+  /** Tabungan/Giro AKTIF: Nominal tampil = saldo COA slice filter (selaras kolom Saldo COA). */
+  private RincianAbaRowResponse toDemandDisplayRow(RincianAba row, BigDecimal sliceSaldo) {
+    BigDecimal nominal = row.isAktif() ? sliceSaldo : row.getNominal();
+    return toRow(row, nominal);
+  }
+
+  private RincianAbaRowResponse toRow(RincianAba row, BigDecimal nominal) {
     return new RincianAbaRowResponse(
         row.getId(),
         row.getCoaId(),
         row.getJenis(),
         row.getNomorRekening(),
-        row.getNominal(),
+        nominal,
         row.getBungaPa(),
         row.getTanggalBuka(),
         row.getJangkaWaktuBulan(),
@@ -963,6 +978,72 @@ public class RincianAbaService {
         row.getSourceTxnId(),
         row.getCreatedAt(),
         row.getUpdatedAt());
+  }
+
+  /**
+   * Saldo nature leaf per tag jurnal: satu {@code 00X}, atau jumlah tag dalam scope saat mode {@code
+   * 000}.
+   */
+  private Map<Long, BigDecimal> saldoSliceByLeaves(
+      List<CoaNodeResponse> leaves, String filterCabang, List<String> scope) {
+    Set<String> tags = saldoCabangTags(filterCabang, scope);
+    Map<Long, BigDecimal[]> dkByCoa = new HashMap<>();
+    if (!tags.isEmpty() && journalLineRepository != null) {
+      for (Object[] row : journalLineRepository.sumDebetKreditByCoaAndCabang()) {
+        if (row == null || row.length < 4 || row[0] == null) {
+          continue;
+        }
+        Long coaId = ((Number) row[0]).longValue();
+        String tag = row[1] == null ? "" : row[1].toString().trim();
+        if (!tags.contains(tag)) {
+          continue;
+        }
+        BigDecimal[] dk =
+            dkByCoa.computeIfAbsent(
+                coaId, k -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+        dk[0] = dk[0].add(toBigDecimal(row[2]));
+        dk[1] = dk[1].add(toBigDecimal(row[3]));
+      }
+    }
+    Map<Long, BigDecimal> out = new HashMap<>();
+    for (CoaNodeResponse leaf : leaves) {
+      BigDecimal[] dk =
+          dkByCoa.getOrDefault(leaf.id(), new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+      out.put(
+          leaf.id(),
+          NeracaService.natureNet(NeracaService.rootDigit(leaf.kode()), dk[0], dk[1]));
+    }
+    return out;
+  }
+
+  private static Set<String> saldoCabangTags(String filterCabang, List<String> scope) {
+    Set<String> tags = new LinkedHashSet<>();
+    if (filterCabang == null || filterCabang.isBlank() || scope == null || scope.isEmpty()) {
+      return tags;
+    }
+    if (LaporanScopeService.KODE_KONSOL.equals(filterCabang.trim())) {
+      for (String kode : scope) {
+        if (kode != null && !kode.isBlank()) {
+          tags.add(kode.trim());
+        }
+      }
+      return tags;
+    }
+    tags.add(filterCabang.trim());
+    return tags;
+  }
+
+  private static BigDecimal toBigDecimal(Object value) {
+    if (value == null) {
+      return BigDecimal.ZERO;
+    }
+    if (value instanceof BigDecimal bd) {
+      return bd;
+    }
+    if (value instanceof Number n) {
+      return new BigDecimal(n.toString());
+    }
+    return new BigDecimal(String.valueOf(value));
   }
 
   private List<RincianAba> sliceCabang(

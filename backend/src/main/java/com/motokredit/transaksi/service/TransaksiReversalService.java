@@ -34,6 +34,8 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.domain.TransaksiExpense;
@@ -121,6 +123,7 @@ public class TransaksiReversalService {
   private final JournalLineRepository journalLineRepository;
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiReversalService(
       TransaksiDepositRepository depositRepository,
@@ -155,7 +158,8 @@ public class TransaksiReversalService {
       JournalEntryRepository journalEntryRepository,
       JournalLineRepository journalLineRepository,
       JurnalPreviewHelper jurnalPreviewHelper,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      PrintValidasiService printValidasiService) {
     this.depositRepository = depositRepository;
     this.withdrawalRepository = withdrawalRepository;
     this.transferRepository = transferRepository;
@@ -189,6 +193,7 @@ public class TransaksiReversalService {
     this.journalLineRepository = journalLineRepository;
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.authorizedByResolver = authorizedByResolver;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -265,7 +270,7 @@ public class TransaksiReversalService {
     if (!needsOtorisasi(pengaju.getId(), src.nominal())) {
       TransaksiReversalResponse body = applyPosted(src, pengaju.getId(), alasan, null, null);
       return TransaksiReversalMutationResponse.posted(
-          "Reversal berhasil. Efek transaksi sumber dibatalkan.", body);
+          "Reversal berhasil. Efek transaksi sumber dibatalkan.", body, resolvePrintValidasi(body));
     }
 
     if (request.assigneeUserId() == null) {
@@ -318,7 +323,7 @@ public class TransaksiReversalService {
     TransaksiReversalResponse body =
         applyPosted(src, pengaju.getId(), alasan, saved.getId(), pending);
     return TransaksiReversalMutationResponse.posted(
-        "Otorisasi langsung berhasil (Setuju). Reversal POSTED.", body);
+        "Otorisasi langsung berhasil (Setuju). Reversal POSTED.", body, resolvePrintValidasi(body));
   }
 
   @Transactional
@@ -1692,6 +1697,21 @@ public class TransaksiReversalService {
 
   private LocalDate systemDate() {
     return systemDateService.current();
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan reversal yang sudah
+   * POSTED.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(TransaksiReversalResponse reversal) {
+    if (reversal == null || reversal.id() == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveReversalPosted(reversal.id());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private TransaksiReversalResponse toResponse(TransaksiReversal rev) {

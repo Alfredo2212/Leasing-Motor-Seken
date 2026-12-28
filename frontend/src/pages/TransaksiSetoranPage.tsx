@@ -30,6 +30,9 @@ import {
 } from '../components/otorisasi/OtorisasiRequestModal'
 import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
@@ -58,6 +61,7 @@ function metodeLabel(metode: string) {
 export function TransaksiSetoranPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const [lookup, setLookup] = useState<TransaksiRekeningLookup | null>(null)
   const [histori, setHistori] = useState<TransaksiDeposit[]>([])
   const [looking, setLooking] = useState(false)
@@ -114,6 +118,7 @@ export function TransaksiSetoranPage() {
       message.warning('Nomor rekening kredit wajib diisi')
       return
     }
+    printValidasi.discard()
     setLooking(true)
     try {
       const res = await lookupRekeningTransaksi(norek)
@@ -140,8 +145,25 @@ export function TransaksiSetoranPage() {
   }
 
   const onRekeningCleared = () => {
+    printValidasi.discard()
     setLookup(null)
     setHistori([])
+  }
+
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
   }
 
   const refreshAfterPost = async (norek: string) => {
@@ -174,6 +196,7 @@ export function TransaksiSetoranPage() {
       message.warning('Lookup rekening dulu sebelum setor')
       return
     }
+    printValidasi.discard()
     if (needsOtor(limitSetoran, values.nominal)) {
       await openOtorWindow(values)
       return
@@ -189,6 +212,7 @@ export function TransaksiSetoranPage() {
         coaBankLeafId: m === 'NON_TUNAI' ? values.coaBankLeafId : null,
       })
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi)
       await refreshAfterPost(lookup.nomorRekeningKredit)
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal setoran')
@@ -202,6 +226,7 @@ export function TransaksiSetoranPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!lookup || !pendingValues) return
+    printValidasi.discard()
     try {
       const m = resolveMetode(pendingValues.coaBankLeafId)
       setSaving(true)
@@ -218,6 +243,7 @@ export function TransaksiSetoranPage() {
       message.success(res.message)
       setOtorOpen(false)
       setPendingValues(null)
+      offerPrintIfPosted(res.status, res.printValidasi)
       if (res.status === 'POSTED') {
         await refreshAfterPost(lookup.nomorRekeningKredit)
       } else {
@@ -373,6 +399,11 @@ export function TransaksiSetoranPage() {
         <Button type="primary" loading={saving} onClick={() => void onSubmit()}>
           Setor
         </Button>
+        {printValidasi.canPrint && !printValidasi.modalOpen && (
+          <Button style={{ marginLeft: 8 }} onClick={printValidasi.reopen}>
+            Cetak validasi
+          </Button>
+        )}
       </Form>
 
       {lookup && (
@@ -406,6 +437,13 @@ export function TransaksiSetoranPage() {
           {pendingValues ? resolveMetode(pendingValues.coaBankLeafId) : ''}
         </Paragraph>
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

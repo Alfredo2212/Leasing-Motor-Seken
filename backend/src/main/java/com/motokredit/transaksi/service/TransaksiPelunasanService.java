@@ -47,6 +47,8 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
 import com.motokredit.transaksi.repo.TransaksiEarlyPayoffRepository;
 import com.motokredit.transaksi.web.dto.CreateTransaksiPelunasanRequest;
@@ -115,6 +117,7 @@ public class TransaksiPelunasanService {
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
   private final TunggakDendaKolService tunggakDendaKolService;
   private final TransaksiPelunasanReversalKomplemenService pelunasanReversalKomplemenService;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiPelunasanService(
       LoanContractRepository loanContractRepository,
@@ -142,7 +145,8 @@ public class TransaksiPelunasanService {
       AutoDebetAllocationRepository autoDebetAllocationRepository,
       OtorisasiAuthorizedByResolver authorizedByResolver,
       TunggakDendaKolService tunggakDendaKolService,
-      TransaksiPelunasanReversalKomplemenService pelunasanReversalKomplemenService) {
+      TransaksiPelunasanReversalKomplemenService pelunasanReversalKomplemenService,
+      PrintValidasiService printValidasiService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.scheduleRepository = scheduleRepository;
@@ -169,6 +173,7 @@ public class TransaksiPelunasanService {
     this.authorizedByResolver = authorizedByResolver;
     this.tunggakDendaKolService = tunggakDendaKolService;
     this.pelunasanReversalKomplemenService = pelunasanReversalKomplemenService;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -279,7 +284,9 @@ public class TransaksiPelunasanService {
 
     TransaksiEarlyPayoffResponse body = applyPosted(pending, coaBundle, saved.getId());
     return TransaksiPelunasanMutationResponse.posted(
-        "Otorisasi langsung berhasil (Setuju). Kredit lunas (PAID_OFF).", body);
+        "Otorisasi langsung berhasil (Setuju). Kredit lunas (PAID_OFF).",
+        body,
+        resolvePrintValidasi(body));
   }
 
   /** Inbox Setuju — potong titipan + PAID + PAID_OFF + PPKA=0. */
@@ -1159,5 +1166,20 @@ public class TransaksiPelunasanService {
         r.getCreatedAt(),
         r.getDecidedAt(),
         r.isViaEdge());
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan pelunasan yang sudah
+   * POSTED.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(TransaksiEarlyPayoffResponse earlyPayoff) {
+    if (earlyPayoff == null || earlyPayoff.id() == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolvePelunasanPosted(earlyPayoff.id());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 }

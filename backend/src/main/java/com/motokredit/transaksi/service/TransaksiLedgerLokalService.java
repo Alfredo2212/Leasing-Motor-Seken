@@ -33,6 +33,8 @@ import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.service.OtorisasiPersediaanService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.pembukuan.persediaan.domain.PersediaanJenis;
 import com.motokredit.pembukuan.persediaan.domain.PersediaanStatus;
 import com.motokredit.pembukuan.persediaan.domain.TransaksiPersediaan;
@@ -98,6 +100,7 @@ public class TransaksiLedgerLokalService {
   private final PersediaanJualMenungguQuery persediaanJualMenungguQuery;
   private final TransaksiPersediaanRepository persediaanRepository;
   private final MasterPembukuanService masterPembukuanService;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiLedgerLokalService(
       TransaksiLedgerLokalRepository repository,
@@ -120,7 +123,8 @@ public class TransaksiLedgerLokalService {
       OtorisasiPersediaanService otorisasiPersediaanService,
       PersediaanJualMenungguQuery persediaanJualMenungguQuery,
       TransaksiPersediaanRepository persediaanRepository,
-      MasterPembukuanService masterPembukuanService) {
+      MasterPembukuanService masterPembukuanService,
+      PrintValidasiService printValidasiService) {
     this.repository = repository;
     this.lineRepository = lineRepository;
     this.coaService = coaService;
@@ -142,6 +146,7 @@ public class TransaksiLedgerLokalService {
     this.persediaanJualMenungguQuery = persediaanJualMenungguQuery;
     this.persediaanRepository = persediaanRepository;
     this.masterPembukuanService = masterPembukuanService;
+    this.printValidasiService = printValidasiService;
   }
 
   /**
@@ -271,7 +276,7 @@ public class TransaksiLedgerLokalService {
     if (!needsOtorisasi(teller.getId(), total)) {
       TransaksiLedgerLokalResponse movement = postPosted(teller.getId(), txnCode, lines, null);
       return TransaksiLedgerLokalMutationResponse.posted(
-          "Transaksi Ledger Lokal berhasil dicatat.", movement);
+          "Transaksi Ledger Lokal berhasil dicatat.", movement, resolvePrintValidasi(movement));
     }
 
     if (request.assigneeUserId() == null) {
@@ -312,7 +317,9 @@ public class TransaksiLedgerLokalService {
     TransaksiLedgerLokalResponse movement =
         postPosted(teller.getId(), txnCode, lines, saved.getId());
     return TransaksiLedgerLokalMutationResponse.posted(
-        "Otorisasi langsung berhasil (Setuju). Ledger Lokal POSTED.", movement);
+        "Otorisasi langsung berhasil (Setuju). Ledger Lokal POSTED.",
+        movement,
+        resolvePrintValidasi(movement));
   }
 
   @Transactional
@@ -1486,6 +1493,21 @@ public class TransaksiLedgerLokalService {
         r.getCreatedAt(),
         r.getDecidedAt(),
         r.isViaEdge());
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan Ledger Lokal yang sudah
+   * POSTED.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(TransaksiLedgerLokalResponse movement) {
+    if (movement == null || movement.id() == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveLedgerLokalPosted(movement.id());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private TransaksiLedgerLokalResponse toResponse(

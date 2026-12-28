@@ -26,6 +26,9 @@ import {
   type OtorisasiRequestSubmitValues,
 } from '../components/otorisasi/OtorisasiRequestModal'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 import { formatRp } from '../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
@@ -114,6 +117,7 @@ function createPayload(
 export function TransaksiReversalPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const [jenis, setJenis] = useState(JENIS_TELLER)
   const [kode, setKode] = useState('')
   const [identifier, setIdentifier] = useState('')
@@ -134,6 +138,22 @@ export function TransaksiReversalPage() {
     setDetail(null)
     setKandidatLookup([])
     setAlasan('')
+  }
+
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
   }
 
   const resetForm = () => {
@@ -161,6 +181,7 @@ export function TransaksiReversalPage() {
       message.warning('Masukkan kode transaksi penuh (16 digit).')
       return
     }
+    printValidasi.discard()
     setLoading(true)
     resetHasil()
     try {
@@ -183,6 +204,7 @@ export function TransaksiReversalPage() {
       message.warning('Masukkan identifier.')
       return
     }
+    printValidasi.discard()
     setLoading(true)
     resetHasil()
     try {
@@ -205,6 +227,7 @@ export function TransaksiReversalPage() {
   }
 
   const onPilihKandidat = async (row: TransaksiReversalKandidat) => {
+    printValidasi.discard()
     setLoading(true)
     setDetail(null)
     setAlasan('')
@@ -244,6 +267,7 @@ export function TransaksiReversalPage() {
       message.warning(detail.ineligibleReason ?? 'Transaksi tidak eligible.')
       return
     }
+    printValidasi.discard()
     if (needsOtor(limitReversal, detail.nominal)) {
       await openOtorWindow(detail, alasanText)
       return
@@ -256,6 +280,7 @@ export function TransaksiReversalPage() {
           ? `${res.message} Kode bukti: ${res.reversal.kodeTransaksi}`
           : res.message,
       )
+      offerPrintIfPosted(res.status, res.printValidasi)
       resetForm()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal reversal')
@@ -269,6 +294,7 @@ export function TransaksiReversalPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!detail) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createReversal(
@@ -284,6 +310,7 @@ export function TransaksiReversalPage() {
           : res.message,
       )
       setOtorOpen(false)
+      offerPrintIfPosted(res.status, res.printValidasi)
       resetForm()
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
@@ -311,6 +338,7 @@ export function TransaksiReversalPage() {
           options={JENIS_OPTIONS}
           style={{ minWidth: 280 }}
           onChange={(v) => {
+            printValidasi.discard()
             setJenis(v)
             resetHasil()
           }}
@@ -518,6 +546,11 @@ export function TransaksiReversalPage() {
             >
               Konfirmasi reversal
             </Button>
+            {printValidasi.canPrint && !printValidasi.modalOpen && (
+              <Button style={{ marginLeft: 8 }} onClick={printValidasi.reopen}>
+                Cetak validasi
+              </Button>
+            )}
           </Form>
         </>
       ) : null}
@@ -539,6 +572,19 @@ export function TransaksiReversalPage() {
         </Paragraph>
         <Text type="secondary">Alasan: {alasan || '-'}</Text>
       </OtorisasiRequestModal>
+
+      {printValidasi.canPrint && !printValidasi.modalOpen && !detail && (
+        <Button style={{ marginTop: 8 }} onClick={printValidasi.reopen}>
+          Cetak validasi
+        </Button>
+      )}
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

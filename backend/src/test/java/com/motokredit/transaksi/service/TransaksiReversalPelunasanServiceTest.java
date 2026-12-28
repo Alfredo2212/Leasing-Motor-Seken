@@ -38,6 +38,7 @@ import com.motokredit.otorisasi.domain.OtorisasiRequest;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiEarlyPayoff;
@@ -117,6 +118,7 @@ class TransaksiReversalPelunasanServiceTest {
   @Mock private JournalLineRepository journalLineRepository;
   @Mock private JurnalPreviewHelper jurnalPreviewHelper;
   @Mock private OtorisasiAuthorizedByResolver authorizedByResolver;
+  @Mock private PrintValidasiService printValidasiService;
 
   private final AtomicLong reversalIds = new AtomicLong(70);
   private UserAccount teller;
@@ -159,7 +161,8 @@ class TransaksiReversalPelunasanServiceTest {
             journalEntryRepository,
             journalLineRepository,
             jurnalPreviewHelper,
-            authorizedByResolver);
+            authorizedByResolver,
+            printValidasiService);
 
     lenient().when(systemDateService.current()).thenReturn(SYSTEM_DATE);
     lenient()

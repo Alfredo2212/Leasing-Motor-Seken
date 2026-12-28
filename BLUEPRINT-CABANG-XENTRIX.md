@@ -101,8 +101,8 @@ PB saldo titipan dari rekening **cabang 1** (`002`) ke rekening **cabang 2** (`0
 | Akun (leaf) | Dr | Cr | Tag `kode_cabang` |
 | --- | ---: | ---: | --- |
 | Titipan nasabah | ✓ | | `002` |
-| RAK Cab 1 (leaf RAK unit `002`) | | ✓ | `002` |
-| RAK Cab 2 (leaf RAK unit `003`) | ✓ | | `003` |
+| RAK Cab 2 (leaf RAK unit `003`, 2xxxxx) | | ✓ | `002` |
+| RAK Cab 1 (leaf RAK unit `002`, 1xxxxx) | ✓ | | `003` |
 | Titipan nasabah | | ✓ | `003` |
 
 (Posisi RAK aktiva vs passiva pada tampilan neraca mengikuti §4 — saldo RAK tidak ditampilkan negatif.)
@@ -136,18 +136,16 @@ Inti: **satu sisi terisi, sisi lain nol** — tidak ada angka negatif di RAK.
 
 ### 4.2 Eliminasi konsolidasi
 
-Pada **konsolidasi**, semua pasangan RAK (Pusat, Cab1, Cab2, …) di aktiva & kewajiban **saling eliminasi**:
+Pada **konsolidasi**, semua leaf RAK aktiva dan semua leaf RAK passiva **saling eliminasi** sebagai dua keranjang (bukan per nama unit), karena jurnal lintas memakai RAK **lawan**:
 
 ```text
-Contoh RAK Pusat:
-  1xxxxx RAK Pusat = 500.001
-  2xxxxx RAK Pusat = 500.000
+Contoh:
+  Σ 1xxxxx RAK = 500.001
+  Σ 2xxxxx RAK = 500.000
 → ambil yang lebih kecil (500.000), kurangi ke **kedua** sisi
 → sisa tampil: 1  |  0
-→ ideal operasional setelah semua pasangan: 0 | 0
+→ ideal operasional: 0 | 0
 ```
-
-Aturan yang sama diterapkan **per cabang** untuk pasangan `RAK Cab n` di 1xxxxx vs 2xxxxx.
 
 > **Target sehat konsolidasi:** setelah eliminasi semua pasangan RAK, kontribusi RAK ke neraca konsolidasi = **0 / 0**. Selisih 1 (seperti contoh) = anomali/pembulatan yang harus terlihat & ditelusuri.
 
@@ -448,14 +446,15 @@ Runtime hari ini = **single-office** (`organization_units` sudah di-drop di V31)
 - Patokan PB: **cabang norek sumber** × **cabang norek tujuan** saja (home teller **tidak** menambah baris/tag).
 - **Dua rezim uang** (Pendapatan/Biaya): (1) **TUNAI/TRANSFER** — sisi kas/bank = **home** poster; (2) **TITIPAN** — tag titipan = **cabang norek** (bebas seperti PB); home hanya di `created_by`.
 - Sisi P/L: **satu leaf + dropdown `kode_cabang`** (Cr pendapatan / Dr biaya) — bukan leaf berbeda per cabang.
-- Same-office → **2 baris**, tanpa RAK. Lintas → **4 baris** + pasangan RAK fisik unit terkait.
-- Konvensi RAK Setoran lintas: kantor **kas/bank** = **Cr RAK passiva (2xxxxx)** unit home; kantor **norek** = **Dr RAK aktiva (1xxxxx)** unit norek. Penarikan = **kebalikan** Dr↔Cr RAK + tukar peran kas↔titipan.
-- Konvensi RAK PB lintas: unit **sumber** = **Cr RAK passiva (2xxxxx)**; unit **tujuan** = **Dr RAK aktiva (1xxxxx)** (pola §3.2).
+- Same-office → **2 baris**, tanpa RAK. Lintas → **4 baris** + pasangan RAK **lawan** (bukan RAK sendiri).
+- Konvensi RAK lintas: **Debet RAK selalu 1xxxxx**; **Kredit RAK selalu 2xxxxx**. Tiap kantor memakai leaf RAK **cabang lawan**.
+- Konvensi RAK Setoran lintas: kantor **kas/bank** = **Cr RAK passiva (2xxxxx) unit norek**; kantor **norek** = **Dr RAK aktiva (1xxxxx) unit home**. Penarikan = kebalikan peran kas↔titipan, tetap Dr 1xxxxx / Cr 2xxxxx, tetap RAK lawan.
+- Konvensi RAK PB lintas: unit **sumber** = **Cr RAK passiva (2xxxxx) unit tujuan**; unit **tujuan** = **Dr RAK aktiva (1xxxxx) unit sumber** (pola §3.2).
 - Pendapatan/Biaya channel **TITIPAN** = kerangka sama PB (titipan ↔ lawan); beda hanya leaf lawan = Pendapatan/Biaya + dropdown cabang, bukan Titipan kedua.
 - Tampilan neraca RAK no-minus / hide-own / eliminasi = §4 (bukan cara simpan jurnal).
 - Gate RAK lengkap (§3.1) sebelum trx/EOD yang butuh posting.
 - Copy Bantuan (bukan label form panjang) menyusul untuk menjelaskan rezim cabang.
-- **Ledger Lokal:** M:M bebas — tiap baris leaf + dropdown cabang; RAK **auto net-per-cabang** (bukan pairwise); urutan keluaran = **blok Dr–Cr per cabang** (bukan append RAK di ekor); tidak mengubah saldo titipan norek.
+- **Ledger Lokal:** M:M bebas — tiap baris leaf + dropdown cabang; RAK **auto pairwise lawan** (neto>0 Cr passiva lawan; neto<0 Dr aktiva lawan); urutan keluaran = **blok Dr–Cr per cabang** (bukan append RAK di ekor); tidak mengubah saldo titipan norek.
 - **Reversal:** mirror penuh jurnal asal (termasuk tag + RAK); UI tetap input kode; cabang **tidak** dipilih ulang. **Pengecualian:** Pelunasan dipercepat **tidak** dapat di-reversal (§13.9).
 - **Dropping Setuju:** cabang kontrak = **home pengaju**; semua jurnal aktivasi tag cabang itu; **tanpa RAK**; nomor §5 saat Setuju.
 - **Pelunasan dipercepat:** channel TITIPAN; semua jurnal tag **cabang kontrak**; tanpa RAK; perilaku bisnis = runtime; otor §14 home pengaju; **tidak** bisa reverse.
@@ -514,8 +513,8 @@ Cr  Titipan Nasabah                    nominal   tag 001
 
 ```text
 Dr  Kas Teller / Bank                  nominal   tag 001
-Cr  RAK Pusat (2xxxxx unit 001)        nominal   tag 001
-Dr  RAK Cab1  (1xxxxx unit 002)        nominal   tag 002
+Cr  RAK Cab1  (2xxxxx unit 002)        nominal   tag 001
+Dr  RAK Pusat (1xxxxx unit 001)        nominal   tag 002
 Cr  Titipan Nasabah                    nominal   tag 002
 ```
 
@@ -544,8 +543,8 @@ Cr  Kas Teller / Bank                  nominal   tag home
 
 ```text
 Dr  Titipan Nasabah                    nominal   tag 002
-Cr  RAK Cab1  (1xxxxx unit 002)        nominal   tag 002
-Dr  RAK Pusat (2xxxxx unit 001)        nominal   tag 001
+Cr  RAK Pusat (2xxxxx unit 001)        nominal   tag 002
+Dr  RAK Cab1  (1xxxxx unit 002)        nominal   tag 001
 Cr  Kas Teller / Bank                  nominal   tag 001
 ```
 
@@ -559,7 +558,7 @@ Cr  Kas Teller / Bank                  nominal   tag 001
 | Same-office (sumber.cab = tujuan.cab) | **2 baris**, tanpa RAK |
 | Lintas (sumber.cab ≠ tujuan.cab) | **4 baris** + RAK (pola §3.2) |
 | Arah lintas | Semua kombinasi cabang **aktif** boleh (`001↔002`, `002→003`, …) |
-| Konvensi RAK | Unit **sumber**: **Cr RAK passiva (2xxxxx)**; unit **tujuan**: **Dr RAK aktiva (1xxxxx)** |
+| Konvensi RAK | Unit **sumber**: **Cr RAK passiva (2xxxxx) unit tujuan**; unit **tujuan**: **Dr RAK aktiva (1xxxxx) unit sumber** |
 | Gate | Titipan belum diatur → gate COA Titipan; gate RAK §3.1 |
 | Nonaktif | Cabang sumber atau tujuan nonaktif → PB ditolak (§1 no.19) |
 | UI ID (arah) | Exact string menyusul |
@@ -576,8 +575,8 @@ Cr  Titipan Nasabah                    nominal   tag 001
 
 ```text
 Dr  Titipan Nasabah                    nominal   tag 002
-Cr  RAK Cab1  (2xxxxx unit 002)        nominal   tag 002
-Dr  RAK Cab2  (1xxxxx unit 003)        nominal   tag 003
+Cr  RAK Cab2  (2xxxxx unit 003)        nominal   tag 002
+Dr  RAK Cab1  (1xxxxx unit 002)        nominal   tag 003
 Cr  Titipan Nasabah                    nominal   tag 003
 ```
 
@@ -592,7 +591,7 @@ Cr  Titipan Nasabah                    nominal   tag 003
 | Analogi PB | Dr Titipan @ norek + Cr Pendapatan @ dropdown ≈ PB Dr Titipan sumber + Cr Titipan tujuan; beda leaf lawan saja |
 | Same | `uang_cab` = `pend_cab` → 2 baris tanpa RAK (`uang_cab` = home utk tunai/transfer; = norek.cab utk titipan) |
 | Lintas | 4 baris + RAK |
-| Konvensi RAK lintas | Sisi **uang/titipan**: **Cr RAK passiva**; sisi **pendapatan**: **Dr RAK aktiva** (selaras PB: “sumber”→“tujuan”) |
+| Konvensi RAK lintas | Sisi **uang/titipan**: **Cr RAK passiva unit pendapatan**; sisi **pendapatan**: **Dr RAK aktiva unit uang** (RAK lawan; Dr 1xxxxx / Cr 2xxxxx) |
 | Otor | Dari user posting |
 | Gate / nonaktif | COA channel + leaf pendapatan; unit bertag nonaktif → tolak; gate RAK §3.1 |
 | UI / Bantuan | Dropdown cabang hanya di sisi kredit pendapatan; penjelasan panjang → Bantuan nanti |
@@ -608,8 +607,8 @@ Cr  Pendapatan (leaf)                  nominal   tag 001
 
 ```text
 Dr  Bank (leaf)                        nominal   tag 002
-Cr  RAK (2xxxxx unit 002)              nominal   tag 002
-Dr  RAK (1xxxxx unit 001)              nominal   tag 001
+Cr  RAK (2xxxxx unit 001)              nominal   tag 002
+Dr  RAK (1xxxxx unit 002)              nominal   tag 001
 Cr  Pendapatan (leaf)                  nominal   tag 001
 ```
 
@@ -624,8 +623,8 @@ Cr  Pendapatan (leaf)                  nominal   tag 001
 
 ```text
 Dr  Titipan Nasabah                    nominal   tag 001
-Cr  RAK (2xxxxx unit 001)              nominal   tag 001
-Dr  RAK (1xxxxx unit 002)              nominal   tag 002
+Cr  RAK (2xxxxx unit 002)              nominal   tag 001
+Dr  RAK (1xxxxx unit 001)              nominal   tag 002
 Cr  Pendapatan (leaf)                  nominal   tag 002
 ```
 
@@ -639,7 +638,7 @@ Cr  Pendapatan (leaf)                  nominal   tag 002
 | Rezim TITIPAN | Cr Titipan tag = **cabang norek** (bebas); home hanya `created_by` (kerangka **sama PB**) |
 | Analogi PB | Dr Biaya @ dropdown + Cr Titipan @ norek ≈ kebalikan kerangka PB/Pendapatan-titipan |
 | Same / lintas | Sama logika §13.4 (`beban_cab` vs `uang_cab`) |
-| Konvensi RAK lintas | Sisi **uang/titipan**: **Dr RAK aktiva**; sisi **beban**: **Cr RAK passiva** (mirror Pendapatan / selaras contoh diskusi) |
+| Konvensi RAK lintas | Sisi **beban**: **Cr RAK passiva unit uang**; sisi **uang/titipan**: **Dr RAK aktiva unit beban** (RAK lawan; Dr 1xxxxx / Cr 2xxxxx) |
 | Otor / gate / nonaktif / UI | Mirror §13.4 (dropdown cabang di sisi **debet biaya**) |
 
 **Same — TUNAI, home=`001`, beban=`001`:**
@@ -653,8 +652,8 @@ Cr  Kas Teller                         nominal   tag 001
 
 ```text
 Dr  Biaya (leaf)                       nominal   tag 001
-Cr  RAK (2xxxxx unit 001)              nominal   tag 001
-Dr  RAK (1xxxxx unit 002)              nominal   tag 002
+Cr  RAK (2xxxxx unit 002)              nominal   tag 001
+Dr  RAK (1xxxxx unit 001)              nominal   tag 002
 Cr  Kas Teller                         nominal   tag 002
 ```
 
@@ -662,8 +661,8 @@ Cr  Kas Teller                         nominal   tag 002
 
 ```text
 Dr  Biaya (leaf)                       nominal   tag 003
-Cr  RAK (2xxxxx unit 003)              nominal   tag 003
-Dr  RAK (1xxxxx unit 001)              nominal   tag 001
+Cr  RAK (2xxxxx unit 001)              nominal   tag 003
+Dr  RAK (1xxxxx unit 003)              nominal   tag 001
 Cr  Titipan Nasabah                    nominal   tag 001
 ```
 
@@ -678,7 +677,7 @@ Cr  Titipan Nasabah                    nominal   tag 001
 | Siapa posting | `created_by` = user login; **home tidak memaksa** tag baris |
 | Titipan Nasabah | **Tetap dilarang** di picker (seperti runtime). Efek saldo norek **tidak** ada di LL |
 | Leaf RAK (flag RAK di COA) | **Tidak boleh** dipilih sebagai baris manual — hanya hasil **auto** |
-| RAK lintas | Jika setelah baris user ada **>1** `kode_cabang` atau imbalance per cabang: sistem **auto sisip** RAK **net-per-cabang** (bukan pairwise antar pasangan unit). Per cabang: `neto = ΣDr − ΣCr` (non-RAK) → neto>0 → **Cr RAK passiva**; neto<0 → **Dr RAK aktiva**; |neto|. Σ RAK Dr = Σ RAK Cr secara dokumen. **Urutan keluaran:** blok per cabang (urutan kemunculan pertama di baris user) — neto>0 → baris user lalu Cr RAK; neto<0 → Dr RAK lalu baris user — supaya konsolidasi terbaca Dr–Cr beruntun (sama enak dengan slice per cabang) |
+| RAK lintas | Jika setelah baris user ada **>1** `kode_cabang` atau imbalance per cabang: sistem **auto sisip** RAK **pairwise lawan**. Per cabang: `neto = ΣDr − ΣCr` (non-RAK). Cabang neto>0 dicocokkan greedy ke cabang neto<0 menurut urutan kemunculan. Untuk tiap pasangan: sumber **Cr RAK passiva (2xxxxx) unit tujuan**; tujuan **Dr RAK aktiva (1xxxxx) unit sumber**. **Urutan keluaran:** blok per cabang — neto>0 → baris user lalu Cr RAK; neto<0 → Dr RAK lalu baris user |
 | Satu cabang semua baris | Tidak ada baris RAK auto |
 | Edit RAK | User **tidak** menambah/ubah/hapus baris RAK |
 | Preview | **Wajib** sebelum simpan / kirim otor: tampil baris user + baris RAK auto |
@@ -690,7 +689,7 @@ Cr  Titipan Nasabah                    nominal   tag 001
 
 1. Validasi Σ Dr_user = Σ Cr_user.  
 2. Kelompokkan baris user per `kode_cabang` (urutan blok = kemunculan pertama).  
-3. Hitung neto per cabang; sisip RAK di **dalam** blok unit itu: neto>0 → user lalu Cr RAK passiva; neto<0 → Dr RAK aktiva lalu user; neto=0 → user saja.  
+3. Hitung neto per cabang; cocokkan pairwise; sisip RAK lawan di **dalam** blok unit itu: neto>0 → user lalu Cr RAK passiva lawan; neto<0 → Dr RAK aktiva lawan lalu user; neto=0 → user saja.  
 4. Pastikan Σ semua RAK Dr = Σ semua RAK Cr (identitas: total imbalance lintas cabang = 0).
 
 **Contoh same (semua tag `001`) — tanpa RAK:**
@@ -704,8 +703,8 @@ Cr  Kas Teller         100.000   tag 001
 
 ```text
 Dr  Bank BNI           100.000   tag 001
-Cr  RAK 001 (2xxxxx)   100.000   tag 001
-Dr  RAK 002 (1xxxxx)   100.000   tag 002
+Cr  RAK 002 (2xxxxx)   100.000   tag 001
+Dr  RAK 001 (1xxxxx)   100.000   tag 002
 Cr  Bank BCA           100.000   tag 002
 ```
 
@@ -713,14 +712,17 @@ Cr  Bank BCA           100.000   tag 002
 
 ```text
 Dr  Perlengkapan       100   tag 001
-Cr  RAK 001 (2xxxxx)   100   tag 001
-Dr  Biaya AT          200   tag 002
-Cr  RAK 002 (2xxxxx)   200   tag 002
+Cr  RAK 004 (2xxxxx)   100   tag 001
+Dr  Biaya AT           200   tag 002
+Cr  RAK 004 (2xxxxx)    80   tag 002
+Cr  RAK 005 (2xxxxx)   120   tag 002
 Dr  Bank BCA           150   tag 003
-Cr  RAK 003 (2xxxxx)   150   tag 003
-Dr  RAK 004 (1xxxxx)   180   tag 004
+Cr  RAK 005 (2xxxxx)   150   tag 003
+Dr  RAK 001 (1xxxxx)   100   tag 004
+Dr  RAK 002 (1xxxxx)    80   tag 004
 Cr  Kas Teller         180   tag 004
-Dr  RAK 005 (1xxxxx)   270   tag 005
+Dr  RAK 002 (1xxxxx)   120   tag 005
+Dr  RAK 003 (1xxxxx)   150   tag 005
 Cr  Hutang Usaha       270   tag 005
 ```
 
@@ -738,12 +740,12 @@ Cr  Hutang Usaha       270   tag 005
 | Cabang nonaktif | Reverse tetap mengacu tag jurnal asal; blok tambahan mengikuti aturan operasional existing + §1 bila relevan (tidak mengubah tag) |
 | Otor | Mengikuti limit/hak reverse jenis terkait (seperti runtime) |
 
-**Contoh — reverse Setoran lintas** (asal: Dr Kas `001` / Cr RAK `001` / Dr RAK `002` / Cr Titipan `002`):
+**Contoh — reverse Setoran lintas** (asal: Dr Kas `001` / Cr RAK `002` / Dr RAK `001` / Cr Titipan `002`):
 
 ```text
 Dr  Titipan Nasabah                    nominal   tag 002
-Cr  RAK (unit 002)                     nominal   tag 002
-Dr  RAK (unit 001)                     nominal   tag 001
+Cr  RAK (1xxxxx unit 001)              nominal   tag 002
+Dr  RAK (2xxxxx unit 002)              nominal   tag 001
 Cr  Kas Teller / Bank                  nominal   tag 001
 ```
 
@@ -1524,3 +1526,4 @@ Isi kolom list/detail/export = **EDGE §4.6** (1 row/CIF ≥1 feedback; double-c
 | 0.22.1 | 2026-11-20 | Sync spek Persediaan: §17.3 TERBATAS + dimensi laporan **`PERSEDIAAN`** (home pembuat); companion `BLUEPRINT-PERSEDIAAN-XENTRIX.md`. Domain pixel tetap v0.22 |
 | 0.23 | 2026-11-20 | **§19.12** Laporan Collector TERBATAS (`LAPORAN_COLLECTOR`; dimensi cabang kontrak; multi-kontrak = row di tiap `00X`; kolom `000` gabung kode; Edge pool tetap company-wide). Pointer sync Kehadiran/Absensi → EDGE **§2.14**. Antrian MD = HQ |
 | 0.24 | 2026-12-10 | **§13.6** urutan RAK Ledger Lokal: sisip per blok cabang (neto>0 → user+Cr RAK; neto<0 → Dr RAK+user) agar konsolidasi terbaca Dr–Cr beruntun; sisi/akun RAK tidak berubah |
+| 0.25 | 2026-12-26 | **RAK lawan:** lintas cabang memakai leaf RAK unit lawan (bukan RAK sendiri); Debet RAK selalu 1xxxxx, Kredit RAK selalu 2xxxxx; Ledger Lokal pairwise; neraca hide-own; eliminasi konsolidasi = keranjang semua RAK aktiva vs passiva |

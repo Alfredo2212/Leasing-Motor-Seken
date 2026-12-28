@@ -54,6 +54,8 @@ import com.motokredit.pembukuan.inventaris.web.dto.InventarisPengaturanResponse;
 import com.motokredit.pembukuan.inventaris.web.dto.InventarisPreviewRequest;
 import com.motokredit.pembukuan.inventaris.web.dto.SettleInventarisRequest;
 import com.motokredit.pembukuan.inventaris.web.dto.TransaksiInventarisResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.math.BigDecimal;
@@ -102,6 +104,7 @@ public class TransaksiInventarisService {
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
   private final ChartOfAccountRepository coaRepository;
   private final CabangTrxJurnalService cabangTrxJurnalService;
+  private final PrintValidasiService printValidasiService;
 
   @PersistenceContext private EntityManager entityManager;
 
@@ -123,7 +126,8 @@ public class TransaksiInventarisService {
       MasterTransaksiService masterTransaksiService,
       OtorisasiAuthorizedByResolver authorizedByResolver,
       ChartOfAccountRepository coaRepository,
-      CabangTrxJurnalService cabangTrxJurnalService) {
+      CabangTrxJurnalService cabangTrxJurnalService,
+      PrintValidasiService printValidasiService) {
     this.amorSupport = amorSupport;
     this.inventarisRepository = inventarisRepository;
     this.amorLineRepository = amorLineRepository;
@@ -142,6 +146,7 @@ public class TransaksiInventarisService {
     this.authorizedByResolver = authorizedByResolver;
     this.coaRepository = coaRepository;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -545,7 +550,8 @@ public class TransaksiInventarisService {
             + " berhasil diselesaikan. Status SELESAI. Baris jadwal dibatalkan: "
             + cancelled
             + ".",
-        toResponse(saved));
+        toResponse(saved),
+        resolvePrintValidasiPenyelesaian(saved.getId()));
   }
 
   /**
@@ -660,7 +666,9 @@ public class TransaksiInventarisService {
       TransaksiInventarisResponse saved =
           activatePosted(teller.getId(), jenis, plan, null);
       return InventarisMutationResponse.aktif(
-          "Inventaris berhasil dicatat. Nomor: " + saved.nomorInventaris() + ".", saved);
+          "Inventaris berhasil dicatat. Nomor: " + saved.nomorInventaris() + ".",
+          saved,
+          resolvePrintValidasiCreate(saved.id()));
     }
 
     if (request.assigneeUserId() == null) {
@@ -703,7 +711,8 @@ public class TransaksiInventarisService {
         "Otorisasi langsung berhasil (Setuju). Inventaris AKTIF. Nomor: "
             + saved.nomorInventaris()
             + ".",
-        saved);
+        saved,
+        resolvePrintValidasiCreate(saved.id()));
   }
 
   @Transactional
@@ -1064,5 +1073,35 @@ public class TransaksiInventarisService {
         e.getCoaPair2KreditId(),
         e.getPair1JournalEntryId(),
         e.getCreatedAt());
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan inventaris yang sudah
+   * AKTIF.
+   */
+  private PrintValidasiHeader resolvePrintValidasiCreate(Long inventarisId) {
+    if (printValidasiService == null || inventarisId == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveInventarisPosted(inventarisId);
+    } catch (RuntimeException ex) {
+      return null;
+    }
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan penyelesaian yang sudah
+   * SELESAI.
+   */
+  private PrintValidasiHeader resolvePrintValidasiPenyelesaian(Long inventarisId) {
+    if (printValidasiService == null || inventarisId == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveInventarisPenyelesaianPosted(inventarisId);
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 }

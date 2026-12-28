@@ -41,6 +41,9 @@ import com.motokredit.pembukuan.persediaan.web.dto.PersediaanListItemResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.PersediaanMutationResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.TransaksiPersediaanResponse;
 import com.motokredit.pembukuan.persediaan.web.dto.UpdatePersediaanRequest;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiJenis;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,6 +79,7 @@ public class TransaksiPersediaanService {
   private final LoanContractRepository loanContractRepository;
   private final ContractBalanceRepository balanceRepository;
   private final DebiturRepository debiturRepository;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiPersediaanService(
       TransaksiPersediaanRepository persediaanRepository,
@@ -93,7 +97,8 @@ public class TransaksiPersediaanService {
       PersediaanMutasiPoster persediaanMutasiPoster,
       LoanContractRepository loanContractRepository,
       ContractBalanceRepository balanceRepository,
-      DebiturRepository debiturRepository) {
+      DebiturRepository debiturRepository,
+      PrintValidasiService printValidasiService) {
     this.persediaanRepository = persediaanRepository;
     this.fotoRepository = fotoRepository;
     this.amorSupport = amorSupport;
@@ -110,6 +115,7 @@ public class TransaksiPersediaanService {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -299,7 +305,9 @@ public class TransaksiPersediaanService {
     saved.touchUpdatedAt();
     persediaanRepository.save(saved);
 
-    return new PersediaanMutationResponse("Persediaan berhasil dicatat.", toResponse(saved));
+    TransaksiPersediaanResponse body = toResponse(saved);
+    return PersediaanMutationResponse.posted(
+        "Persediaan berhasil dicatat.", body, resolvePrintValidasi(PrintValidasiJenis.PERSEDIAAN, saved.getId()));
   }
 
   @Transactional
@@ -326,7 +334,11 @@ public class TransaksiPersediaanService {
         otorisasiPersediaanService.ajukan(live, request, fotosBaru, pengaju);
     TransaksiPersediaan refreshed =
         persediaanRepository.findById(id).orElse(live);
-    return new PersediaanMutationResponse(result.message(), toResponse(refreshed));
+    return mutationSetelahOtor(
+        result,
+        refreshed,
+        PrintValidasiJenis.PERSEDIAAN_PENGKINIAN,
+        true);
   }
 
   @Transactional
@@ -341,7 +353,8 @@ public class TransaksiPersediaanService {
     OtorisasiPersediaanService.AjukanResult result =
         otorisasiPersediaanService.ajukanConvert(live, request, pengaju);
     TransaksiPersediaan refreshed = persediaanRepository.findById(id).orElse(live);
-    return new PersediaanMutationResponse(result.message(), toResponse(refreshed));
+    return mutationSetelahOtor(
+        result, refreshed, PrintValidasiJenis.PERSEDIAAN_CONVERT, false);
   }
 
   @Transactional
@@ -389,7 +402,8 @@ public class TransaksiPersediaanService {
               request.jalur(),
               request.password());
       TransaksiPersediaan refreshed = persediaanRepository.findById(id).orElse(live);
-      return new PersediaanMutationResponse(result.message(), toResponse(refreshed));
+      return mutationSetelahOtor(
+          result, refreshed, PrintValidasiJenis.PERSEDIAAN_MUTASI, false);
     }
 
     persediaanMutasiPoster.apply(
@@ -405,7 +419,9 @@ public class TransaksiPersediaanService {
         arah == PersediaanLainnyaMutasi.Arah.TAMBAH
             ? "Penambahan stok berhasil diposting."
             : "Penjualan stok berhasil diposting.";
-    return new PersediaanMutationResponse(message, toResponse(refreshed));
+    TransaksiPersediaanResponse body = toResponse(refreshed);
+    return PersediaanMutationResponse.posted(
+        message, body, resolvePrintValidasi(PrintValidasiJenis.PERSEDIAAN_MUTASI, refreshed.getId()));
   }
 
   @Transactional(readOnly = true)
@@ -560,6 +576,42 @@ public class TransaksiPersediaanService {
       return "Persediaan Kendaraan: " + ringkas + " — " + row.getKeterangan().trim();
     }
     return "Persediaan Kendaraan: " + ringkas;
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan jurnal yang sudah
+   * terposting.
+   */
+  private PersediaanMutationResponse mutationSetelahOtor(
+      OtorisasiPersediaanService.AjukanResult result,
+      TransaksiPersediaan refreshed,
+      String printJenis,
+      boolean pengkinianBolehTanpaJurnal) {
+    TransaksiPersediaanResponse body = toResponse(refreshed);
+    if (otorisasiPersediaanService.isMenunggu(refreshed.getId())) {
+      return PersediaanMutationResponse.menunggu(result.message(), body);
+    }
+    PrintValidasiHeader header = resolvePrintValidasi(printJenis, refreshed.getId());
+    if (header != null) {
+      return PersediaanMutationResponse.posted(result.message(), body, header);
+    }
+    if (pengkinianBolehTanpaJurnal
+        && printValidasiService != null
+        && !printValidasiService.pengkinianHasPostedJournal(refreshed.getId())) {
+      return PersediaanMutationResponse.tanpaJurnal(result.message(), body);
+    }
+    return PersediaanMutationResponse.posted(result.message(), body, null);
+  }
+
+  private PrintValidasiHeader resolvePrintValidasi(String jenis, Long persediaanId) {
+    if (printValidasiService == null || persediaanId == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolvePosted(jenis, persediaanId);
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private static String trimToNull(String value) {

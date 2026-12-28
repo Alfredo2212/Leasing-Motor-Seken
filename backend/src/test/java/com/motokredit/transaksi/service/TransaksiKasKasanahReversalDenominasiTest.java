@@ -24,6 +24,7 @@ import com.motokredit.master.transaksi.service.MasterTransaksiService;
 import com.motokredit.otorisasi.repo.OtorisasiRequestRepository;
 import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.transaksi.domain.KasKasanahDenominasi;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
@@ -62,6 +63,7 @@ class TransaksiKasKasanahReversalDenominasiTest {
   @Mock private JurnalPreviewHelper jurnalPreviewHelper;
   @Mock private OtorisasiAuthorizedByResolver authorizedByResolver;
   @Mock private CabangTrxJurnalService cabangTrxJurnalService;
+  @Mock private PrintValidasiService printValidasiService;
 
   private TransaksiKasKasanahService service;
 
@@ -86,7 +88,8 @@ class TransaksiKasKasanahReversalDenominasiTest {
             jurnalService,
             jurnalPreviewHelper,
             authorizedByResolver,
-            cabangTrxJurnalService);
+            cabangTrxJurnalService,
+            printValidasiService);
   }
 
   @Test

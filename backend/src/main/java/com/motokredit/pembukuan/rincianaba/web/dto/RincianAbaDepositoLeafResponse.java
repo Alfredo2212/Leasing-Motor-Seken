@@ -9,6 +9,6 @@ public record RincianAbaDepositoLeafResponse(
     String coaKode,
     String coaNama,
     BigDecimal coaSaldo,
-    /** true jika sum(nominal AKTIF) == saldo COA. */
+    /** true jika sum(nominal AKTIF slice cabang) == saldo COA slice cabang. */
     Boolean balance,
     List<RincianAbaRowResponse> rows) {}

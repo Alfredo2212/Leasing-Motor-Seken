@@ -28,6 +28,9 @@ import {
   OtorisasiRequestModal,
   type OtorisasiRequestSubmitValues,
 } from '../../components/otorisasi/OtorisasiRequestModal'
+import { PrintValidasiModal } from '../../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../../printValidasi/types'
 import { formatRp } from '../../utils/formatMoney'
 
 const { Title, Paragraph, Text } = Typography
@@ -108,6 +111,7 @@ function toLiveScheduleData(res: InventarisPengaturanResponse): AmorScheduleData
 export function TransaksiInventarisPage() {
   const { message, modal } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const limitInventaris = user?.limits?.limitInventaris ?? null
 
   const [jenis, setJenis] = useState<InventarisJenis>('BERWUJUD')
@@ -200,10 +204,30 @@ export function TransaksiInventarisPage() {
   )
 
   useEffect(() => {
+    printValidasi.discard()
     setNomorInput('')
     clearPengaturanMode()
     void loadForJenis(jenis)
+    // Ganti tab = aksi baru; kesempatan cetak hangus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jenis, clearPengaturanMode, loadForJenis])
+
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+    postedStatus: 'AKTIF' | 'SELESAI',
+  ) => {
+    if (status !== postedStatus) {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
+  }
 
   const applyPengaturan = (res: InventarisPengaturanResponse) => {
     setPengaturan(res)
@@ -242,6 +266,7 @@ export function TransaksiInventarisPage() {
   }
 
   const lookupByNomor = async () => {
+    printValidasi.discard()
     const nomor = nomorInput.trim()
     if (!nomor) {
       clearPengaturanMode()
@@ -263,6 +288,7 @@ export function TransaksiInventarisPage() {
   const onNomorChange = (value: string) => {
     setNomorInput(value)
     if (!value.trim() && pengaturan) {
+      printValidasi.discard()
       clearPengaturanMode()
     }
   }
@@ -323,6 +349,7 @@ export function TransaksiInventarisPage() {
   }
 
   const openOtorWindow = async (values: AmorFlatFormValues) => {
+    printValidasi.discard()
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'INVENTARIS')
       setKandidat(list)
@@ -354,6 +381,7 @@ export function TransaksiInventarisPage() {
         'coaPair2DebetId',
         'coaPair2KreditId',
       ])
+      printValidasi.discard()
       if (needsOtor(limitInventaris, values.nominal)) {
         await openOtorWindow(values)
         return
@@ -361,6 +389,7 @@ export function TransaksiInventarisPage() {
       setSaving(true)
       const res = await createInventaris(buildPayload(values))
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi, 'AKTIF')
       resetFormAfterSuccess()
     } catch (err) {
       if (err instanceof Error && 'errorFields' in err) return
@@ -375,6 +404,7 @@ export function TransaksiInventarisPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!pendingValues || isPengaturan) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createInventaris({
@@ -386,6 +416,7 @@ export function TransaksiInventarisPage() {
       message.success(res.message)
       setOtorOpen(false)
       setPendingValues(null)
+      offerPrintIfPosted(res.status, res.printValidasi, 'AKTIF')
       resetFormAfterSuccess()
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
@@ -396,6 +427,7 @@ export function TransaksiInventarisPage() {
 
   const onPenyelesaian = async () => {
     if (!pengaturan) return
+    printValidasi.discard()
     try {
       await form.validateFields(['keteranganPenyelesaian'])
     } catch {
@@ -431,6 +463,7 @@ export function TransaksiInventarisPage() {
             keteranganPenyelesaian: ket,
           })
           message.success(res.message)
+          offerPrintIfPosted(res.status, res.printValidasi, 'SELESAI')
           form.resetFields()
           resetFormAfterSuccess()
         } catch (err) {
@@ -514,6 +547,12 @@ export function TransaksiInventarisPage() {
         onPenyelesaian={() => void onPenyelesaian()}
       />
 
+      {printValidasi.canPrint && !printValidasi.modalOpen && (
+        <Button style={{ marginTop: 8 }} onClick={printValidasi.reopen}>
+          Cetak validasi
+        </Button>
+      )}
+
       <AmorFlatPreviewModal
         open={previewOpen}
         title={
@@ -544,6 +583,13 @@ export function TransaksiInventarisPage() {
           Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
         </Paragraph>
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

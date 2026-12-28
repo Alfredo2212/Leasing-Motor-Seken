@@ -28,6 +28,8 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.transaksi.domain.KasKasanahDenominasi;
 import com.motokredit.transaksi.domain.TransaksiKasKasanah;
 import com.motokredit.transaksi.domain.TransaksiKasKasanahDenominasi;
@@ -101,6 +103,7 @@ public class TransaksiKasKasanahService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
   private final CabangTrxJurnalService cabangTrxJurnalService;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiKasKasanahService(
       TransaksiKasKasanahRepository repository,
@@ -120,7 +123,8 @@ public class TransaksiKasKasanahService {
       JurnalService jurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       OtorisasiAuthorizedByResolver authorizedByResolver,
-      CabangTrxJurnalService cabangTrxJurnalService) {
+      CabangTrxJurnalService cabangTrxJurnalService,
+      PrintValidasiService printValidasiService) {
     this.repository = repository;
     this.transaksiDenominasiRepository = transaksiDenominasiRepository;
     this.denominasiRepository = denominasiRepository;
@@ -139,6 +143,7 @@ public class TransaksiKasKasanahService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.authorizedByResolver = authorizedByResolver;
     this.cabangTrxJurnalService = cabangTrxJurnalService;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -205,7 +210,7 @@ public class TransaksiKasKasanahService {
               lines,
               null);
       return TransaksiKasKasanahMutationResponse.posted(
-          "Transaksi Kas Kasanah berhasil dicatat.", movement);
+          "Transaksi Kas Kasanah berhasil dicatat.", movement, resolvePrintValidasi(movement));
     }
 
     if (request.assigneeUserId() == null) {
@@ -262,7 +267,9 @@ public class TransaksiKasKasanahService {
             lines,
             saved.getId());
     return TransaksiKasKasanahMutationResponse.posted(
-        "Otorisasi langsung berhasil (Setuju). Kas Kasanah POSTED.", movement);
+        "Otorisasi langsung berhasil (Setuju). Kas Kasanah POSTED.",
+        movement,
+        resolvePrintValidasi(movement));
   }
 
   @Transactional
@@ -844,6 +851,21 @@ public class TransaksiKasKasanahService {
         r.getCreatedAt(),
         r.getDecidedAt(),
         r.isViaEdge());
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan Kas Kasanah yang sudah
+   * POSTED.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(TransaksiKasKasanahResponse movement) {
+    if (movement == null || movement.id() == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveKasKasanahPosted(movement.id());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private TransaksiKasKasanahResponse toResponse(TransaksiKasKasanah r) {

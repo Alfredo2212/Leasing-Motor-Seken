@@ -35,6 +35,8 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.transaksi.domain.TransaksiDeposit;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.repo.TransaksiDepositRepository;
@@ -81,6 +83,7 @@ public class TransaksiSetoranService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiSetoranService(
       LoanContractRepository loanContractRepository,
@@ -99,7 +102,8 @@ public class TransaksiSetoranService {
       CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      PrintValidasiService printValidasiService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -117,6 +121,7 @@ public class TransaksiSetoranService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.authorizedByResolver = authorizedByResolver;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -201,7 +206,7 @@ public class TransaksiSetoranService {
               coaCreditId,
               null);
       return TransaksiSetoranMutationResponse.posted(
-          "Setoran berhasil. Saldo titipan diperbarui.", deposit);
+          "Setoran berhasil. Saldo titipan diperbarui.", deposit, resolvePrintValidasi(deposit));
     }
 
     // Overlimit / limit kosong
@@ -260,7 +265,9 @@ public class TransaksiSetoranService {
             coaCreditId,
             saved.getId());
     return TransaksiSetoranMutationResponse.posted(
-        "Otorisasi langsung berhasil (Setuju). Setoran POSTED; saldo titipan diperbarui.", deposit);
+        "Otorisasi langsung berhasil (Setuju). Setoran POSTED; saldo titipan diperbarui.",
+        deposit,
+        resolvePrintValidasi(deposit));
   }
 
   /**
@@ -646,6 +653,21 @@ public class TransaksiSetoranService {
         r.getCreatedAt(),
         r.getDecidedAt(),
         r.isViaEdge());
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan setoran yang sudah
+   * POSTED.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(TransaksiDepositResponse deposit) {
+    if (deposit == null || deposit.id() == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveSetoranPosted(deposit.id());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private TransaksiDepositResponse toResponse(TransaksiDeposit d, BigDecimal saldoTitipan) {

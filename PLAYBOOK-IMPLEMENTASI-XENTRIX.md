@@ -1013,7 +1013,7 @@ In scope:
   - Patokan home poster × cabang norek
   - Leaf: Titipan global; Kas Teller user; Non Tunai dipilih saat trx
   - Same-office: 2 baris tanpa RAK
-  - Lintas: 4 baris; kantor kas/bank Cr RAK passiva home; kantor norek Dr RAK aktiva norek
+  - Lintas: 4 baris; kantor kas/bank Cr RAK passiva norek; kantor norek Dr RAK aktiva home
   - Gate cabang nonaktif / RAK belum lengkap
   - Overlimit tetap OTOR_TRANSAKSI; kandidat §14 (bila 14 belum siap, catat TODO + smoke setelah 14)
 Out of scope: Penarikan/PB
@@ -1082,11 +1082,11 @@ Prasyarat: 12.2; 12.1
 In scope:
   - Multi Debet/Kredit; tiap baris pilih leaf + dropdown cabang (default home)
   - **Larang** pilih leaf Titipan Nasabah & leaf RAK secara manual
-  - RAK **auto** net-per-cabang (bukan pairwise); urutan keluaran = blok Dr–Cr per cabang (konsolidasi) + **preview wajib** sebelum post
+  - RAK **auto** pairwise lawan; urutan keluaran = blok Dr–Cr per cabang (konsolidasi) + **preview wajib** sebelum post
   - Tidak mengubah saldo titipan norek
   - Overlimit → OTOR_TRANSAKSI + limit LEDGER
   - Cap kartu ABA saat penempatan LL = home (selaras §19.7 / 15.10)
-DoD smoke: 3 cabang dalam satu LL; net RAK per cabang; ΣDr=ΣCr; titipan norek tidak berubah; pilih Titipan/RAK manual ditolak
+DoD smoke: 3 cabang dalam satu LL; RAK pairwise lawan; ΣDr=ΣCr; titipan norek tidak berubah; pilih Titipan/RAK manual ditolak
 Cek balik MD: Cabang §13.6
 ```
 

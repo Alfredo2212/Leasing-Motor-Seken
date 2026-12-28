@@ -35,6 +35,8 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.domain.TransaksiWithdrawal;
 import com.motokredit.transaksi.repo.TransaksiWithdrawalRepository;
@@ -80,6 +82,7 @@ public class TransaksiPenarikanService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiPenarikanService(
       LoanContractRepository loanContractRepository,
@@ -98,7 +101,8 @@ public class TransaksiPenarikanService {
       CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      PrintValidasiService printValidasiService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -116,6 +120,7 @@ public class TransaksiPenarikanService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.authorizedByResolver = authorizedByResolver;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -206,7 +211,9 @@ public class TransaksiPenarikanService {
               coaCreditId,
               null);
       return TransaksiPenarikanMutationResponse.posted(
-          "Penarikan berhasil. Saldo titipan diperbarui.", withdrawal);
+          "Penarikan berhasil. Saldo titipan diperbarui.",
+          withdrawal,
+          resolvePrintValidasi(withdrawal));
     }
 
     if (request.assigneeUserId() == null) {
@@ -264,7 +271,8 @@ public class TransaksiPenarikanService {
             saved.getId());
     return TransaksiPenarikanMutationResponse.posted(
         "Otorisasi langsung berhasil (Setuju). Penarikan POSTED; saldo titipan diperbarui.",
-        withdrawal);
+        withdrawal,
+        resolvePrintValidasi(withdrawal));
   }
 
   /**
@@ -669,6 +677,21 @@ public class TransaksiPenarikanService {
         r.getCreatedAt(),
         r.getDecidedAt(),
         r.isViaEdge());
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan penarikan yang sudah
+   * POSTED.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(TransaksiWithdrawalResponse withdrawal) {
+    if (withdrawal == null || withdrawal.id() == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolvePenarikanPosted(withdrawal.id());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private TransaksiWithdrawalResponse toResponse(TransaksiWithdrawal w, BigDecimal saldoTitipan) {

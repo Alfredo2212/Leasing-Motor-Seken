@@ -42,6 +42,8 @@ export function OtorisasiAssigneePopup() {
   const selectedIdRef = useRef(selectedId)
   selectedIdRef.current = selectedId
 
+  const printHoldIdRef = useRef<number | null>(null)
+
   // Reset session dismissal when user changes (login/logout).
   useEffect(() => {
     setDismissedIds(new Set())
@@ -49,6 +51,7 @@ export function OtorisasiAssigneePopup() {
     setSelectedId(null)
     setDetail(null)
     setAssigneeItems([])
+    printHoldIdRef.current = null
   }, [userId])
 
   const applyPollResult = useCallback(
@@ -68,6 +71,13 @@ export function OtorisasiAssigneePopup() {
         }
         return changed || next.size !== prev.size ? next : prev
       })
+
+      const holdId = printHoldIdRef.current
+      if (holdId != null) {
+        setUiOpen(true)
+        setSelectedId(holdId)
+        return
+      }
 
       const afterId = opts?.afterPutusanId
       const viewingId = selectedIdRef.current
@@ -182,6 +192,10 @@ export function OtorisasiAssigneePopup() {
       return
     }
 
+    if (printHoldIdRef.current === selectedId) {
+      return
+    }
+
     let cancelled = false
     setDetailLoading(true)
     setDetail(null)
@@ -217,8 +231,14 @@ export function OtorisasiAssigneePopup() {
   }, [selectedId, refreshPending, message, userId])
 
   const visibleItems = assigneeItems.filter((r) => !dismissedIds.has(r.id))
+  const holdingPrint = printHoldIdRef.current != null
+
+  const releasePrintHold = () => {
+    printHoldIdRef.current = null
+  }
 
   const onDismiss = () => {
+    releasePrintHold()
     // Hide current visible stack for this session; requests stay MENUNGGU.
     setDismissedIds((prev) => {
       const next = new Set(prev)
@@ -232,10 +252,27 @@ export function OtorisasiAssigneePopup() {
 
   const onPutusanSuccess = (
     res: OtorisasiMutation,
-    _aksi: PutusanAksi,
+    aksi: PutusanAksi,
     requestId: number,
   ) => {
     message.success(res.message || 'Putusan otorisasi berhasil')
+    if (aksi === 'SETUJU' && res.printValidasi) {
+      printHoldIdRef.current = requestId
+      setDetail((cur) =>
+        cur && cur.id === requestId
+          ? {
+              ...cur,
+              status: res.request.status || 'DISETUJUI',
+              canPutus: false,
+              canCabut: false,
+            }
+          : cur,
+      )
+      setUiOpen(true)
+      setSelectedId(requestId)
+      return
+    }
+    releasePrintHold()
     void refreshPending({ afterPutusanId: requestId })
   }
 
@@ -248,15 +285,20 @@ export function OtorisasiAssigneePopup() {
 
   return (
     <OtorisasiAssigneeModal
-      open={uiOpen && visibleItems.length > 0}
+      open={uiOpen && (visibleItems.length > 0 || holdingPrint)}
       items={visibleItems}
       selectedId={selectedId}
       detail={detail}
       detailLoading={detailLoading}
       onSelect={setSelectedId}
       onBackToList={() => {
+        const held = printHoldIdRef.current != null
+        releasePrintHold()
         setSelectedId(null)
         setDetail(null)
+        if (held) {
+          void refreshPending()
+        }
       }}
       onDismiss={onDismiss}
       onPutusanSuccess={onPutusanSuccess}

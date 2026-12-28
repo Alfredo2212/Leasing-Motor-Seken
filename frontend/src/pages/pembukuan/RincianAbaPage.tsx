@@ -106,6 +106,7 @@ function balanceBadgeDeposito(leaf: RincianAbaDepositoLeaf) {
  * Filter status + search (AND). Balance opsional — hanya Deposito (Tabungan & Giro selalu balance).
  * Search norek mengacu ke baris setelah filter status.
  * Guard cabang: filter 00X hanya tampilkan row.kodeCabang === filter (defense in depth vs API).
+ * Leaf tanpa baris setelah filter tidak ditampilkan.
  */
 function filterLeaves<T extends { coaKode: string; coaNama: string; balance: boolean | null; rows: RincianAbaRow[] }>(
   leaves: T[],
@@ -130,9 +131,7 @@ function filterLeaves<T extends { coaKode: string; coaNama: string; balance: boo
       return { ...leaf, rows }
     })
     .filter((leaf) => {
-      if (statusFilter === 'AKTIF' || statusFilter === 'NONAKTIF') {
-        if (leaf.rows.length === 0) return false
-      }
+      if (leaf.rows.length === 0) return false
 
       if (balanceFilter === 'BALANCE') {
         if (leaf.balance !== true) return false
@@ -1198,7 +1197,7 @@ export function RincianAbaPage() {
           searchDeposito.trim()
             ? ' (export mengikuti filter aktif)'
             : ''}
-          . Balance = jumlah nominal AKTIF vs saldo COA.
+          . Balance = jumlah nominal AKTIF slice cabang vs saldo COA slice yang sama.
         </Paragraph>
       ) : null}
 

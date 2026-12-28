@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { App, Form, Typography } from 'antd'
+import { App, Button, Form, Typography } from 'antd'
 import { useAuth } from '../../auth/AuthContext'
 import { listKandidat, type OtorisasiKandidat } from '../../api/otorisasi'
 import {
@@ -21,6 +21,9 @@ import {
   OtorisasiRequestModal,
   type OtorisasiRequestSubmitValues,
 } from '../../components/otorisasi/OtorisasiRequestModal'
+import { PrintValidasiModal } from '../../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../../printValidasi/types'
 import { formatRp } from '../../utils/formatMoney'
 
 const { Title, Paragraph } = Typography
@@ -37,6 +40,7 @@ function needsOtor(limit: number | null | undefined, nominal: number): boolean {
 export function TransaksiBddPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
+  const printValidasi = usePrintValidasi()
   const limitBdd = user?.limits?.limitBdd ?? null
 
   const [induk, setInduk] = useState<BddInduk | null>(null)
@@ -121,6 +125,22 @@ export function TransaksiBddPage() {
     form.setFieldsValue({ amorMulai: 'AKHIR_BULAN_INI' })
   }
 
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'AKTIF') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
+  }
+
   const onPreview = async () => {
     try {
       const values = await form.validateFields()
@@ -142,6 +162,7 @@ export function TransaksiBddPage() {
   }
 
   const openOtorWindow = async (values: AmorFlatFormValues) => {
+    printValidasi.discard()
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', values.nominal, 'BDD')
       setKandidat(list)
@@ -160,6 +181,7 @@ export function TransaksiBddPage() {
   const onSubmit = async () => {
     try {
       const values = await form.validateFields()
+      printValidasi.discard()
       if (needsOtor(limitBdd, values.nominal)) {
         await openOtorWindow(values)
         return
@@ -167,6 +189,7 @@ export function TransaksiBddPage() {
       setSaving(true)
       const res = await createBdd(buildPayload(values))
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi)
       resetFormAfterSuccess()
     } catch (err) {
       if (err instanceof Error && 'errorFields' in err) return
@@ -181,6 +204,7 @@ export function TransaksiBddPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!pendingValues) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createBdd({
@@ -192,6 +216,7 @@ export function TransaksiBddPage() {
       message.success(res.message)
       setOtorOpen(false)
       setPendingValues(null)
+      offerPrintIfPosted(res.status, res.printValidasi)
       resetFormAfterSuccess()
     } catch (err) {
       if (err instanceof Error) message.error(err.message)
@@ -223,6 +248,12 @@ export function TransaksiBddPage() {
         onSubmit={() => void onSubmit()}
       />
 
+      {printValidasi.canPrint && !printValidasi.modalOpen && (
+        <Button style={{ marginTop: 8 }} onClick={printValidasi.reopen}>
+          Cetak validasi
+        </Button>
+      )}
+
       <AmorFlatPreviewModal
         open={previewOpen}
         title="Preview Jadwal BDD"
@@ -247,6 +278,13 @@ export function TransaksiBddPage() {
           Nominal: {pendingValues ? formatRp(pendingValues.nominal) : '-'}
         </Paragraph>
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

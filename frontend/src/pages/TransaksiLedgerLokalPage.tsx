@@ -47,6 +47,9 @@ import { TransaksiSaldoStrip } from '../components/transaksi/TransaksiSaldoStrip
 import { wouldGoNegative } from '../utils/coaSaldoNature'
 import journalDenseStyles from '../components/table/journalDenseTable.module.css'
 import { formatRp } from '../utils/formatMoney'
+import { PrintValidasiModal } from '../printValidasi/PrintValidasiModal'
+import { usePrintValidasi } from '../printValidasi/usePrintValidasi'
+import type { PrintValidasiHeader } from '../printValidasi/types'
 import {
   PESAN_DUPLIKAT_JUAL,
   applyJualKreditLine,
@@ -350,6 +353,7 @@ export function TransaksiLedgerLokalPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
   const { tanggalSistem } = useBusinessDay()
+  const printValidasi = usePrintValidasi()
   const [histori, setHistori] = useState<TransaksiLedgerLokal[]>([])
   const [leaves, setLeaves] = useState<CoaNode[]>([])
   const [saving, setSaving] = useState(false)
@@ -645,6 +649,22 @@ export function TransaksiLedgerLokalPage() {
     await loadKasTellerMeta()
   }
 
+  const offerPrintIfPosted = (
+    status: string,
+    header: PrintValidasiHeader | null | undefined,
+  ) => {
+    if (status !== 'POSTED') {
+      printValidasi.discard()
+      return
+    }
+    if (!header) {
+      printValidasi.discard()
+      message.error('Header cetak validasi gagal disusun. Transaksi tetap berhasil.')
+      return
+    }
+    printValidasi.offer(header)
+  }
+
   const openOtorWindow = async (payload: PendingPayload) => {
     try {
       const list = await listKandidat('OTOR_TRANSAKSI', payload.total, 'LEDGER')
@@ -683,6 +703,7 @@ export function TransaksiLedgerLokalPage() {
       return
     }
     const payload: PendingPayload = { lines, total }
+    printValidasi.discard()
     if (needsOtor(limitLedger, total)) {
       await openOtorWindow(payload)
       return
@@ -691,6 +712,7 @@ export function TransaksiLedgerLokalPage() {
     try {
       const res = await createLedgerLokal({ lines })
       message.success(res.message)
+      offerPrintIfPosted(res.status, res.printValidasi)
       await refreshAfterPost()
     } catch (err) {
       message.error(err instanceof Error ? err.message : 'Gagal menyimpan Ledger Lokal')
@@ -704,6 +726,7 @@ export function TransaksiLedgerLokalPage() {
     v: OtorisasiRequestSubmitValues,
   ) => {
     if (!pending) return
+    printValidasi.discard()
     try {
       setSaving(true)
       const res = await createLedgerLokal({
@@ -715,6 +738,7 @@ export function TransaksiLedgerLokalPage() {
       message.success(res.message)
       setOtorOpen(false)
       setPending(null)
+      offerPrintIfPosted(res.status, res.printValidasi)
       if (res.status === 'POSTED') {
         await refreshAfterPost()
       } else {
@@ -1439,6 +1463,11 @@ export function TransaksiLedgerLokalPage() {
         >
           Posting
         </Button>
+        {printValidasi.canPrint && !printValidasi.modalOpen && (
+          <Button style={{ marginLeft: 8 }} onClick={printValidasi.reopen}>
+            Cetak validasi
+          </Button>
+        )}
       </Form>
 
       <Title level={5} style={{ marginTop: 32 }}>
@@ -1568,6 +1597,13 @@ export function TransaksiLedgerLokalPage() {
           />
         )}
       </OtorisasiRequestModal>
+
+      <PrintValidasiModal
+        open={printValidasi.modalOpen}
+        header={printValidasi.header}
+        onNanti={printValidasi.onNanti}
+        onPrinted={printValidasi.onPrinted}
+      />
     </div>
   )
 }

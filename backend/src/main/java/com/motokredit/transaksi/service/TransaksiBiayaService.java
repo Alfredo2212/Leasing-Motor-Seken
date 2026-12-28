@@ -34,6 +34,8 @@ import com.motokredit.otorisasi.repo.OtorisasiSnapshotRepository;
 import com.motokredit.otorisasi.service.OtorisasiAuthorizedByResolver;
 import com.motokredit.otorisasi.service.OtorisasiKandidatService;
 import com.motokredit.otorisasi.web.dto.OtorisasiRequestResponse;
+import com.motokredit.printvalidasi.PrintValidasiHeader;
+import com.motokredit.printvalidasi.PrintValidasiService;
 import com.motokredit.transaksi.domain.TransaksiExpense;
 import com.motokredit.transaksi.domain.TransaksiTxnCodes;
 import com.motokredit.transaksi.repo.TransaksiExpenseRepository;
@@ -79,6 +81,7 @@ public class TransaksiBiayaService {
   private final JurnalPreviewHelper jurnalPreviewHelper;
   private final JurnalKeteranganHelper jurnalKeteranganHelper;
   private final OtorisasiAuthorizedByResolver authorizedByResolver;
+  private final PrintValidasiService printValidasiService;
 
   public TransaksiBiayaService(
       LoanContractRepository loanContractRepository,
@@ -97,7 +100,8 @@ public class TransaksiBiayaService {
       CabangTrxJurnalService cabangTrxJurnalService,
       JurnalPreviewHelper jurnalPreviewHelper,
       JurnalKeteranganHelper jurnalKeteranganHelper,
-      OtorisasiAuthorizedByResolver authorizedByResolver) {
+      OtorisasiAuthorizedByResolver authorizedByResolver,
+      PrintValidasiService printValidasiService) {
     this.loanContractRepository = loanContractRepository;
     this.balanceRepository = balanceRepository;
     this.debiturRepository = debiturRepository;
@@ -115,6 +119,7 @@ public class TransaksiBiayaService {
     this.jurnalPreviewHelper = jurnalPreviewHelper;
     this.jurnalKeteranganHelper = jurnalKeteranganHelper;
     this.authorizedByResolver = authorizedByResolver;
+    this.printValidasiService = printValidasiService;
   }
 
   @Transactional(readOnly = true)
@@ -232,7 +237,8 @@ public class TransaksiBiayaService {
               coaCreditId,
               bebanCabang,
               null);
-      return TransaksiBiayaMutationResponse.posted("Biaya berhasil dicatat.", expense);
+      return TransaksiBiayaMutationResponse.posted(
+          "Biaya berhasil dicatat.", expense, resolvePrintValidasi(expense));
     }
 
     if (request.assigneeUserId() == null) {
@@ -292,7 +298,9 @@ public class TransaksiBiayaService {
             bebanCabang,
             saved.getId());
     return TransaksiBiayaMutationResponse.posted(
-        "Otorisasi langsung berhasil (Setuju). Biaya POSTED.", expense);
+        "Otorisasi langsung berhasil (Setuju). Biaya POSTED.",
+        expense,
+        resolvePrintValidasi(expense));
   }
 
   @Transactional
@@ -784,6 +792,21 @@ public class TransaksiBiayaService {
               .orElse(null);
     }
     return toResponse(e, saldo);
+  }
+
+  /**
+   * Header cetak bersifat opsional: gagal menyusun header tidak membatalkan biaya yang sudah
+   * POSTED.
+   */
+  private PrintValidasiHeader resolvePrintValidasi(TransaksiExpenseResponse expense) {
+    if (expense == null || expense.id() == null) {
+      return null;
+    }
+    try {
+      return printValidasiService.resolveBiayaPosted(expense.id());
+    } catch (RuntimeException ex) {
+      return null;
+    }
   }
 
   private TransaksiExpenseResponse toResponse(TransaksiExpense e, BigDecimal saldoTitipan) {
