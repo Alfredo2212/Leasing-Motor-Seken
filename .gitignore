@@ -84,3 +84,6 @@ Xentrix/installers/*.msixbundle
 Xentrix/installers/*.nupkg
 Xentrix.zip
 motokredit_prod.zip
+
+# Vendor workbook (license forbids redistribution)
+Zpro-Kredit Scoring.xlsm
