@@ -18,7 +18,7 @@ import java.util.Set;
  *   SETTING_MODEL_AI_FOTO_AGUNAN, SETTING_SMTP
  *
  * CORE menus (TIDAK di-gate EDGE — tetap CORE):
- *   PENGAJUAN_CHECKLIST, PENGAJUAN_SCORING
+ *   PENGAJUAN_CHECKLIST, PENGAJUAN_SCORING, MASTER_SCORING
  *
  * Menu Edge grants (assignable user di tab Menu Edge — PHASE 2.4; bukan checklist CORE):
  *   EDGE_ABSENSI, EDGE_BAP, EDGE_COLLECTOR, EDGE_OTORISASI
@@ -58,6 +58,8 @@ public final class MenuCodes {
   public static final String MASTER_PENGAJUAN_KR = "MASTER_PENGAJUAN_KR";
   /** Master Lainnya (Collector + Otorisasi Email Edge) — gate EDGE. */
   public static final String MASTER_LAINNYA = "MASTER_LAINNYA";
+  /** Master Parameter Scoring — tetap CORE (Scoring jalan tanpa lisensi EDGE). */
+  public static final String MASTER_SCORING = "MASTER_SCORING";
   /**
    * Master Laporan — scope cabang TERBATAS (Cabang §17 / PHASE 15.2). <b>SA only</b>; tidak di
    * checklist Aktifkan Menu non-SA.
@@ -240,6 +242,7 @@ public final class MenuCodes {
       MASTER_KREDIT,
       MASTER_PENGAJUAN_KR,
       MASTER_LAINNYA,
+      MASTER_SCORING,
       PENGAJUAN_BAP,
       PENGAJUAN_DENAH,
       PENGAJUAN_CHECKLIST,
