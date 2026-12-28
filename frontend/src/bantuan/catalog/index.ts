@@ -46,8 +46,10 @@ import { PELUNASAN_GUIDE } from './pelunasan'
 import { PERSEDIAAN_GUIDE } from './persediaan'
 import { PENGATURAN_SISTEM_GUIDE } from './pengaturan-sistem'
 import { PENGGUNA_AKSES_GUIDE } from './pengguna-akses'
+import { PARAMETER_SCORING_GUIDE } from './parameter-scoring'
 import { PENOMORAN_GUIDE } from './penomoran'
 import { RINCIAN_ABA_GUIDE } from './rincian-aba'
+import { SCORING_GUIDE } from './scoring'
 import { TRANSAKSI_BIAYA_GUIDE } from './transaksi-biaya'
 import { TRANSAKSI_KAS_KASANAH_GUIDE } from './transaksi-kas-kasanah'
 import { TRANSAKSI_LEDGER_LOKAL_GUIDE } from './transaksi-ledger-lokal'
@@ -73,6 +75,7 @@ export const HELP_CATALOG: HelpGuide[] = [
   MASTER_PEMBUKUAN_GUIDE,
   MASTER_TRANSAKSI_GUIDE,
   MASTER_KREDIT_GUIDE,
+  PARAMETER_SCORING_GUIDE,
   TRANSAKSI_SETORAN_GUIDE,
   TRANSAKSI_PENARIKAN_GUIDE,
   TRANSAKSI_PEMINDAHBUKUAN_GUIDE,
@@ -87,6 +90,7 @@ export const HELP_CATALOG: HelpGuide[] = [
   AGUNAN_GUIDE,
   JADWAL_GUIDE,
   PELUNASAN_GUIDE,
+  SCORING_GUIDE,
   OTORISASI_PENDING_GUIDE,
   OTORISASI_INBOX_GUIDE,
   OTORISASI_OUTBOX_GUIDE,

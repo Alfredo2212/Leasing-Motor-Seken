@@ -79,6 +79,7 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 11 | `draft` | Master Pembukuan | `/master/pembukuan` | `MASTER_PEMBUKUAN` | PHASE 18.3: RAK + Persediaan mapping |
 | 12 | `draft` | Master Transaksi | `/master/transaksi` | `MASTER_TRANSAKSI` | Titipan, kas, non-tunai, mapping, dll. |
 | 13 | `draft` | Master Kredit | `/master/kredit` | `MASTER_KREDIT` | Produk, parameter kredit, dll. |
+| 13b | `draft` | Parameter Scoring | `/master/scoring` | `MASTER_SCORING` | Bobot 5C, ambang, jenis agunan, Rekap 5C, default; tanpa lisensi EDGE |
 
 ### Transaksi
 
@@ -104,6 +105,12 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 26 | `draft` | Jadwal Angsuran | `/proses/jadwal` | `JADWAL` | |
 | 27 | `draft` | Pelunasan Dipercepat | `/proses/pelunasan` | `TRANSAKSI_PELUNASAN_DIPERCEPAT` | |
 | 28 | `wiped` | Manual Debet Angsuran | `/proses/manual-debet` | `MANUAL_DEBET_ANGSURAN` | PHASE 18.1 wipe — histori `MANUAL_DEBET` tetap dilabel di laporan |
+
+### Pengajuan Kredit
+
+| # | Status | Guide | Route | Menu code | Catatan |
+|---|--------|-------|-------|-----------|---------|
+| 28b | `draft` | Scoring | `/pengajuan/scoring` | `PENGAJUAN_SCORING` | Wizard 5C 9 langkah, Draft/Final, cetak 3 PDF; tanpa lisensi EDGE |
 
 ### Otorisasi
 
@@ -204,3 +211,4 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 2026-11-09 | 46–49 | Phase 12 draft: log-interface, log-database, log-backend, eod; #50 ditunda |
 | 2026-11-09 | 50 | Phase 13 draft: cara-pakai-pusat-bantuan (meta-guide terakhir); Todo 0 |
 | 2026-11-10 | 50–53 | Draft guide Backup Database / Restore Database / Backup Uploads / Restore Uploads; meta-guide digeser ke #54 |
+| 2026-12-28 | 13b, 28b | Draft guide Parameter Scoring dan Scoring (order katalog 60 dan 59) |
