@@ -584,6 +584,9 @@ function AppShellInner() {
     if (path.startsWith('/master/scoring')) {
       return '/master/scoring'
     }
+    if (path.startsWith('/pengajuan/scoring')) {
+      return '/pengajuan/scoring'
+    }
     if (path.startsWith('/master/laporan')) {
       return '/master/laporan'
     }

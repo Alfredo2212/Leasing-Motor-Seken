@@ -47,7 +47,7 @@ export function PengajuanHubPage() {
           key: 'scoring',
           path: '/pengajuan/scoring',
           title: 'Scoring',
-          description: 'Penilaian skor pengajuan kredit — masih dalam pengembangan.',
+          description: 'Penilaian kelayakan kredit konsumsi metode 5C dan cetak laporan PDF.',
           icon: <FundProjectionScreenOutlined />,
           tone: 'indigo' as const,
           visible: can('PENGAJUAN_SCORING'),

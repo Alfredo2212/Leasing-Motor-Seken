@@ -46,6 +46,8 @@ import { LaporanBapDetailPage } from './pages/pengajuan/LaporanBapDetailPage'
 import { DenahDetailPage } from './pages/pengajuan/DenahDetailPage'
 import { DenahListPage } from './pages/pengajuan/DenahListPage'
 import { LaporanBapListPage } from './pages/pengajuan/LaporanBapListPage'
+import { ScoringListPage } from './pages/pengajuan/scoring/ScoringListPage'
+import { ScoringWizardPage } from './pages/pengajuan/scoring/ScoringWizardPage'
 import { MasterPengajuanBapPage } from './pages/master/MasterPengajuanBapPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
 import { PelunasanPage } from './pages/master/PelunasanPage'
@@ -419,7 +421,23 @@ function App() {
                 path="/pengajuan/scoring"
                 element={
                   <RequireMenu>
-                    <MenuPlaceholderPage title="Scoring" message="Dalam Pengembangan" />
+                    <ScoringListPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/scoring/baru"
+                element={
+                  <RequireMenu>
+                    <ScoringWizardPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/scoring/:id"
+                element={
+                  <RequireMenu>
+                    <ScoringWizardPage />
                   </RequireMenu>
                 }
               />
