@@ -1,5 +1,6 @@
 package com.motokredit.common.web;
 
+import com.motokredit.scoring.service.ScoringValidasiException;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -33,6 +34,12 @@ public class ApiExceptionHandler {
   @ExceptionHandler(ApiException.class)
   public ResponseEntity<Map<String, String>> handleApi(ApiException ex) {
     return ResponseEntity.status(ex.getStatus()).body(Map.of("message", ex.getMessage()));
+  }
+
+  @ExceptionHandler(ScoringValidasiException.class)
+  public ResponseEntity<Map<String, Object>> handleScoringValidasi(ScoringValidasiException ex) {
+    return ResponseEntity.status(ex.getStatus())
+        .body(Map.of("message", ex.getMessage(), "pesan", ex.getPesan()));
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
