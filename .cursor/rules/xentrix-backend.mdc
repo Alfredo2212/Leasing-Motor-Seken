@@ -1,0 +1,28 @@
+---
+description: Pola backend Spring: API, akses, transaksi, jurnal, sesi
+globs: backend/**/*.java,edge/backend/**/*.java,hq/backend/**/*.java
+alwaysApply: false
+---
+
+# Backend Xentrix
+
+Ikuti pola modul yang sedang diubah: controller tipis, logika di service, DTO di `web/dto`.
+
+## API dan error
+
+- Pakai `@AuthenticationPrincipal` dan teruskan actor ke service.
+- Validasi input sebelum proses. Error bisnis: `ApiException` + pesan Indonesia. Response error: `{ "message": "..." }`.
+- Tulis data dengan `@Transactional`; baca dengan `@Transactional(readOnly = true)`.
+- Jangan bocorkan stack trace, SQL, hash password, atau secret di response.
+
+## Akses
+
+- Gate operasi terproteksi dengan pola modul itu: `MenuAccessService.requireMenu` / `requireAnyMenu` di controller **atau** service, sesuai file sekitarnya. Jangan pindahkan hanya demi menyeragamkan.
+- Hak otorisasi dan limit: `HakLimitService`. Laporan/list cabang TERBATAS: `LaporanScopeService`.
+- Auth tetap session cookie zona itu (`MOTOSESSION` / `XENTRIX_EDGE_SESSION` / `XENTRIX_HQ_SESSION`). Jangan ganti ke JWT.
+
+## Uang dan jurnal (CORE)
+
+- Ikuti pembulatan dan posting yang sudah dipakai modul itu; jangan samakan semua ke satu scale.
+- Jurnal dari mapping Master/COA yang sudah ada. Mapping kurang → blok dengan pesan yang sudah dipakai, biasanya `COA Belum diatur`.
+- Transaksi operasional memakai tanggal sistem / gate SOD-EOD yang sudah ada di service terkait.

@@ -1,0 +1,21 @@
+---
+description: Pola UI CORE: cookie session, helper API file itu, katalog menu, copy Indonesia
+globs: frontend/src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Frontend CORE
+
+Ant Design + `App.useApp()` sudah diatur di `antd-app-hooks.mdc`. Rule ini untuk sisa pola UI CORE.
+
+## API
+
+- Panggil backend dengan `credentials: 'include'`.
+- Pakai helper error yang sudah dipakai file itu (`readJsonOrThrow` atau parser lokal). Jangan ganti massal hanya demi satu pola.
+- Vite sudah proxy `/api` dan `/actuator` ke backend. Jaga cookie same-origin.
+
+## Menu dan copy
+
+- Menu baru/ubah harus selaras: `MenuCodes` / `MenuLabels`, `frontend/src/access/menuCatalog.ts`, route + guard yang ada, dan seed Flyway jika menu assignable.
+- Semua teks user-facing Bahasa Indonesia.
+- Jangan tambah library UI lain di CORE `frontend/`.

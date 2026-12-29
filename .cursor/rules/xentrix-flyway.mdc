@@ -1,0 +1,21 @@
+---
+description: Schema hanya lewat migrasi Flyway baru; jangan ubah migrasi yang sudah jalan
+globs: backend/src/main/resources/db/migration/**,backend/src/main/java/db/migration/**,edge/backend/src/main/resources/db/migration/**,hq/backend/src/main/resources/db/migration/**
+alwaysApply: false
+---
+
+# Flyway Xentrix
+
+Hibernate `ddl-auto=validate`. Schema hanya berubah lewat Flyway.
+
+## Wajib
+
+- Cek versi terakhir di folder zona itu (CORE juga punya migrasi Java `db.migration`, contoh `V70__WilayahNationalMaster`). File baru = nomor berikutnya di zona itu.
+- CORE, EDGE, dan HQ punya histori terpisah. Jangan campur nomor atau file antar zona.
+- Query native harus parameterized. Backfill data = migrasi baru atau skrip sekali jalan yang jelas, bukan edit diam-diam.
+
+## Jangan
+
+- Edit, rename, atau timpa migrasi yang sudah pernah jalan di lab/buyer.
+- Andalkan nomor di playbook/README lama; selalu lihat file di repo.
+- Drop tabel/kolom atau wipe data tanpa persetujuan eksplisit.

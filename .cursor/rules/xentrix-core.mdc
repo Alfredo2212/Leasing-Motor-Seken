@@ -1,0 +1,23 @@
+---
+description: Konteks Xentrix dan prinsip aman untuk setiap sesi coding
+alwaysApply: true
+---
+
+# Xentrix — aturan inti
+
+Monorepo **Xentrix**: CORE (`backend/`, `frontend/`), EDGE (`edge/`), HQ (`hq/`). Tiap zona punya DB, cookie sesi, dan Flyway sendiri. Jangan campur.
+
+## Wajib
+
+- Baca implementasi yang ada sebelum mengubah file. Pakai ulang service, DTO, `menu_code`, dan pola yang sudah dipakai modul itu.
+- Jika blueprint/playbook bentrok dengan kode atau migrasi yang hidup, ikuti **runtime**, lalu tanya jika aturan domain perlu diubah. Jangan pakai nomor Flyway atau urutan phase lama tanpa cek folder migrasi.
+- Pesan API, UI, toast, modal, dan validasi: **Bahasa Indonesia**.
+- Jangan commit `.env`, `tools/license/private.pem`, `tools/license/issued-requests.txt`, atau workbook vendor.
+- Tetap di scope permintaan. Jangan rewrite modul kecuali diminta.
+
+## Jangan
+
+- Tambah JWT, CDN, atau ketergantungan internet untuk fitur CORE yang harus jalan offline.
+- Bump `VERSION` / `app.version` kecuali diminta rilis (lihat rule patch).
+- Anggap EDGE/HQ memakai Ant Design; UI itu React biasa. Ant Design hanya CORE `frontend/`.
+- Klaim sudah dites jika tes atau cek UI tidak dijalankan.
