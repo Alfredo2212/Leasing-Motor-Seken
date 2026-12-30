@@ -1,12 +1,293 @@
 # Surat PK
 
-Dokumen kerja. Belum implementasi menu.
+Spesifikasi dan rencana implementasi Surat PK. Untuk mulai mengerjakan, buka bagian 0.
 
 Yang sudah diputus ditandai **PUTUS**. Yang masih terbuka ditandai **TANYA**. Yang baru usulan, belum dikunci, ditandai **USULAN**.
 
 Sumber file yang dicek: `Surat-surat FINAL MSN COBA.xlsx` (dicek 29 Desember 2026; sheet lain dicek 30 Desember 2026).
 
 Nama kerja sebelumnya: Surat Perjanjian Kredit. Nama menu yang dipakai sekarang: **Surat PK**.
+
+---
+
+## 0. Rencana implementasi
+
+Bagian 0 adalah urutan pengerjaan. Bagian 1–10 adalah spesifikasi. Bagian 11 berisi semua pertanyaan terbuka. Bagian 12 adalah log diskusi.
+
+### 0.1 Cara memakai dokumen ini
+
+1. Kerjakan satu phase per sesi, misalnya "kerjakan PHASE 1.1".
+2. Sebelum mulai, cek baris **Putuskan dulu**. Jika masih ada pertanyaan terbuka di bagian 11, tanyakan dulu.
+3. Baca rujukan di **Spesifikasi**. Hanya yang bertanda **PUTUS** yang mengikat. **USULAN** perlu dikonfirmasi.
+4. Jangan mengerjakan isi phase lain.
+5. Jika spesifikasi bentrok dengan kode, berhenti dan tanya.
+6. Setelah selesai, jalankan **Selesai jika**, perbarui status di 0.2, dan catat hasilnya di phase itu.
+
+Aturan umum:
+
+- Teks UI, pesan API, dan validasi dalam Bahasa Indonesia.
+- Migrasi selalu file Flyway baru. Cek nomor terakhir di zona terkait saat phase dikerjakan. CORE dan HQ punya urutan sendiri.
+- Setiap tabel baru yang berisi data Surat PK langsung didaftarkan ke `FactoryWipeService.CLEAR_TABLES` di phase yang sama (lihat 10.6).
+- Ikuti aturan pemisahan modul di 10.7.
+- Jangan menaikkan `VERSION` sampai rilis diminta.
+- Jangan merilis ke klien sebelum Section 5 selesai.
+
+### 0.2 Daftar phase
+
+| Phase | Judul | Prasyarat | Status |
+|---|---|---|---|
+| 1.1 | Prototipe pengisian Excel | – | Selesai |
+| 1.2 | Template kerja | 1.1 | Selesai |
+| 1.3 | Katalog field dan penulis Excel | 1.2 | Selesai |
+| 2.1 | Saklar modul, menu, dan akses | 1.3 | Belum |
+| 2.2 | Pencarian kredit dan pemuatan data | 2.1 | Belum |
+| 2.3 | Preview dan unduh Excel | 2.2 | Belum |
+| 3.1 | Simpan, overwrite, revert | 2.3 | Belum |
+| 3.2 | Pilihan multi-agunan | 3.1 | Belum |
+| 3.3 | Kasus tepi data tersimpan | 3.2 | Belum |
+| 4.1 | Pengaturan mapping di Master Kredit | 3.3 | Belum |
+| 4.2 | Status, ringkasan, dan peringatan | 4.1 | Belum |
+| 4.3 | Salin data dan riwayat unduhan | 4.1 | Belum |
+| 5.1 | Lisensi modul di CORE | 2.1 | Belum |
+| 5.2 | Penerbitan lisensi modul di HQ | 5.1 | Belum |
+| 5.3 | Format dan pemasangan paket EVANA | 4.1, 5.2 | Belum |
+| 5.4 | Paket add-on di HQ | 5.3 | Belum |
+| 6.1 | Template final dan jawaban klien | 1.2 | Belum |
+| 6.2 | Uji regresi | 4.2, 4.3, 5.4, 6.1 | Belum |
+| 6.3 | Uji terima klien | 6.2 | Belum |
+
+Hasil yang bisa dicoba: unduhan pertama setelah 2.3, fitur lengkap di lingkungan dev setelah Section 4, siap dipasang di klien setelah 6.3.
+
+Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bisa lama.
+
+### Section 1 — Fondasi Excel
+
+#### PHASE 1.1 — Prototipe pengisian Excel
+
+- **Putuskan dulu:** tidak ada.
+- **Spesifikasi:** 3.1, 6.5.
+- **Cakupan:** program atau tes kecil dengan Apache POI (sudah ada di `backend/pom.xml`) yang membuka salinan workbook dan mengisi beberapa sel Inputan: teks, NIK, angka, tanggal, dan sel kosong.
+- **Di luar cakupan:** menu, database, endpoint.
+- **Langkah:**
+  1. Tulis ke salinan. File COBA asli tidak diubah.
+  2. Pertahankan style sel dan pastikan `fullCalcOnLoad` tetap aktif.
+  3. Ganti `J8` dengan tanggal tetap hanya untuk uji.
+  4. Buka hasilnya di Microsoft Excel desktop.
+- **Selesai jika:** 10 sheet ada, sheet hidden tetap hidden, logo, kotak teks, merged cell, dan area cetak utuh, rumus terhitung ulang, dan tidak ada peringatan perbaikan file. Catat hasil dan nama bulan yang muncul di `R8`/`R10`.
+- **Stop & tanya jika:** POI merusak atau menghilangkan isi workbook.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan Apache POI 5.4.0 dan Microsoft Excel desktop 16.0 berbahasa Inggris dengan format regional AS. Program uji tidak disimpan; pemeriksaannya diteruskan di tes 1.3.
+  - 10 sheet ada, `Ringkasan_SPSB` dan `Logo` tetap hidden. Logo, kotak teks, merged cell, area cetak, page break, dan data validation utuh. Tidak ada peringatan perbaikan file.
+  - Teks, NIK 16 digit, nol di depan, angka, tanggal, dan sel kosong tertulis benar. `K50`, terbilang, dan sheet lain terhitung ulang.
+  - Dengan `J8` = 17 Agustus 2026, `R8` = `Senin, tanggal 17 Bulan August Tahun 2026` dan `R10` = `17 August 2026`. Nama hari Indonesia, nama bulan mengikuti bahasa Excel.
+  - `fullCalcOnLoad` ternyata belum aktif di file COBA, jadi penulis Excel selalu mengaktifkannya.
+  - POI memberi style kolom ke 14 sel kosong tanpa isi di `Kwitansi`, `Persetujuan_SB`, dan `Kw_kosong`. Yang berubah hanya font dan perataan sel kosong itu.
+  - Format lain yang bergantung locale: `R45:R52` memakai `TEXT(...,"0.00")` dan tampil `20000000.00` di mesin uji (cache file: `10.500.000`). `J35`/`J37` dan `BAST_BPKB!J20`/`J22` memakai format tanggal bawaan Excel.
+
+#### PHASE 1.2 — Template kerja
+
+- **Putuskan dulu:** W-1, W-8 (sudah dijawab).
+- **Spesifikasi:** 3.1, 3.2.
+- **Cakupan:** salinan template untuk pengembangan.
+- **Di luar cakupan:** perbaikan isi surat dari klien (6.1).
+- **Langkah:**
+  1. Kosongkan sel isian Inputan di salinan kerja, sesuai W-8.
+  2. Arahkan `[1]Inputan!` ke `Inputan!` dan hapus external link, sesuai W-1.
+  3. Simpan di lokasi lokal di luar `backend/src/main/resources`, supaya tidak ikut `app.jar`.
+- **Selesai jika:** Excel tidak meminta pembaruan tautan dan sheet Penjamin mengikuti Inputan.
+- **Hasil (30 Desember 2026):** lulus.
+  - Template kerja ada di `data/suratpk/template-surat-pk.xlsx`, di luar git. Buat ulang dengan `python scripts/suratpk/siapkan_template.py`.
+  - 51 sel isian Inputan dikosongkan. `J8` dan `J18` tetap rumus di template.
+  - Lima rumus Penjamin membaca `Inputan!` dan external link dihapus. Sisa teks contoh di shared string dan cache hasil rumus ikut dibuang.
+  - Excel tidak lagi menemukan tautan luar, dan `Penjamin!C22`, `A40`, `R70` mengikuti Inputan.
+  - Sisa data contoh di sheet lain (3.2) masih ada, menunggu 6.1.
+
+#### PHASE 1.3 — Katalog field dan penulis Excel
+
+- **Putuskan dulu:** H-1, P-2, P-7, K-1, T-1 (sudah dijawab).
+- **Spesifikasi:** 6.
+- **Cakupan:** paket `com.motokredit.suratpk`.
+- **Di luar cakupan:** pembacaan database, UI.
+- **Langkah:**
+  1. Definisikan tiap field: kode tetap, bagian, label, sel, tipe, dan jenis (jelas / ambigu / manual).
+  2. Buat penulis Excel yang mengisi semua sel katalog dan menolak menimpa rumus di luar pengecualian yang disetujui.
+  3. Buat formatter: tanggal terbilang `J9`, TTL, alamat, merk/tipe, pemecahan jatuh tempo.
+- **Selesai jika:** tes unit lulus untuk tiap tipe, NIK 16 digit dan nol di depan utuh, serta rumus tidak berubah.
+- **Hasil (30 Desember 2026):** 19 tes unit lulus. Hasil penulis juga dibuka di Excel.
+  - Katalog 53 field di `suratpk.model.SuratPkField`. Nama konstanta adalah kode tetap.
+  - `SuratPkIsian` memvalidasi nilai. Bentuk teks bakunya angka bertitik desimal dan tanggal ISO.
+  - `SuratPkExcelWriter` menulis semua sel katalog. Field yang tidak diisi dianggap kosong. `J8` wajib diisi. `J18` tetap rumus kecuali diberi nilai atau sengaja dikosongkan.
+  - `SuratPkFormatter` menyusun tanggal terbilang, TTL, alamat, merk/tipe, dan pecahan jatuh tempo. Bagian yang kosong dilewati.
+  - Satu tes memakai template kerja lokal dan dilewati jika file itu tidak ada.
+
+### Section 2 — Unduhan dasar
+
+#### PHASE 2.1 — Saklar modul, menu, dan akses
+
+- **Putuskan dulu:** M-2, M-4, M-6.
+- **Spesifikasi:** 9, 10.3, 10.7.
+- **Cakupan:** pemeriksaan modul dan kerangka menu.
+- **Di luar cakupan:** lisensi sungguhan (5.1), tab Master (4.1).
+- **Langkah:**
+  1. Buat antarmuka pemeriksaan modul dengan implementasi sementara khusus dev. Default mati, dan tidak bisa dinyalakan di build produksi.
+  2. Tambah kode menu di `MenuCodes`, `MenuLabels`, dan `frontend/src/access/menuCatalog.ts`.
+  3. Saring di `MenuAccessService` (`hasMenu`, `requireMenu`, `resolveMenus`) dan katalog `UserAdminController`.
+  4. Kirim status modul ke frontend mengikuti pola `edgeLicensed`, karena `hasMenu` meloloskan superadmin.
+  5. Tambah route di `App.tsx`, kartu di `PengajuanHubPage.tsx`, dan cek `AppShell.tsx`.
+- **Selesai jika:** saat mati, menu tidak terlihat dan endpoint ditolak, termasuk untuk superadmin. Saat hidup, menu mengikuti hak akses. Menu lain tidak berubah.
+
+#### PHASE 2.2 — Pencarian kredit dan pemuatan data
+
+- **Putuskan dulu:** U-1, U-3, U-5, K-5.
+- **Spesifikasi:** 4.3, 5, 6, 8, 9.
+- **Cakupan:** endpoint baca milik Surat PK.
+- **Di luar cakupan:** simpan, pilihan multi-agunan.
+- **Langkah:**
+  1. Endpoint cari kredit dengan `LaporanScopeService` dan `OperasionalListCabangSupport`, seperti `LoanContractController`.
+  2. Endpoint detail yang memuat nasabah, kredit, agunan COMPLETE, dan tanggal sistem dari `SystemDateService`.
+  3. Hitung nilai asli memakai mapping default. Simpan logika sumber di satu tempat agar 4.1 tinggal menyambungkan pilihan.
+  4. Ambil default khusus klien dari konfigurasi dev sementara.
+- **Selesai jika:** user dengan menu Surat PK saja bisa mencari kredit, kredit di luar cakupan cabang ditolak, dan tes mapping lulus.
+- **Stop & tanya jika:** perlu mengubah perilaku service Kredit, Nasabah, atau Agunan.
+
+#### PHASE 2.3 — Preview dan unduh Excel
+
+- **Putuskan dulu:** U-6, U-20, U-26.
+- **Spesifikasi:** 4.2, 7.
+- **Cakupan:** halaman baca-saja dan tombol Unduh Excel di `frontend/src/pages/pengajuan/suratpk`.
+- **Di luar cakupan:** edit dan indikator status lengkap.
+- **Langkah:**
+  1. Halaman pilih kredit dan preview per bagian.
+  2. Endpoint unduh. Ganti karakter `/` pada no. referensi dan karakter terlarang lain di nama file.
+- **Selesai jika:** alur pilih kredit sampai unduh berjalan di browser, termasuk untuk kredit dengan data kosong.
+
+### Section 3 — Pengeditan
+
+#### PHASE 3.1 — Simpan, overwrite, revert
+
+- **Putuskan dulu:** S-1, S-2, G-7, H-2.
+- **Spesifikasi:** 4.2, 4.4, 7, 8.3.
+- **Cakupan:** penyimpanan per kredit dan pengeditan di layar.
+- **Migrasi:** tabel data Surat PK dan nilai per field. Rancang skema agar muat untuk G-7 dan 3.3.
+- **Langkah:**
+  1. Simpan kode field, nilai, nilai asli saat disimpan, ID nasabah, agunan, penyimpan terakhir, dan versi baris.
+  2. Daftarkan tabel ke factory wipe dan pastikan hapus draft kredit tetap jalan.
+  3. Validasi tipe input. Simpan hanya untuk cabang home.
+  4. UI edit, penanda diubah, revert, Simpan, dan info penyimpan terakhir.
+  5. Unduhan memakai nilai tersimpan.
+- **Selesai jika:** nilai bertahan setelah muat ulang, revert mengembalikan nilai terkini, data master tidak berubah, dan user cabang lain hanya bisa melihat dan mengunduh.
+
+#### PHASE 3.2 — Pilihan multi-agunan
+
+- **Putuskan dulu:** G-1 s/d G-6, G-8.
+- **Spesifikasi:** 8.
+- **Cakupan:** pemilihan satu agunan dan penyimpanannya.
+- **Selesai jika:** kasus 0, 1, dan 2+ agunan, penambahan agunan, pergantian pilihan, dan agunan yang dipindah berjalan sesuai keputusan.
+
+#### PHASE 3.3 — Kasus tepi data tersimpan
+
+- **Putuskan dulu:** S-3, S-4.
+- **Spesifikasi:** 4.4, 10.6.
+- **Cakupan:** pergantian nasabah, penanda nilai asli berubah, simpan bersamaan, hapus draft, factory wipe.
+- **Selesai jika:** tiap kasus punya tes. Nilai nasabah lama tidak pernah ikut terunduh. `FactoryWipeClearTablesTest` dan tes wipe terkait lulus.
+
+### Section 4 — Pengaturan dan kelengkapan layar
+
+#### PHASE 4.1 — Pengaturan mapping di Master Kredit
+
+- **Putuskan dulu:** K-2, T-2.
+- **Spesifikasi:** 4.1, 5, 10.6.
+- **Migrasi:** tabel pengaturan mapping, ikut factory wipe.
+- **Langkah:**
+  1. Implementasikan semua pilihan sumber yang disetujui.
+  2. Endpoint mapping dijaga `MASTER_KREDIT` dan pemeriksaan modul.
+  3. Tambah tab di `MasterKreditLayout` (`frontend/src/pages/master/MasterGroupPages.tsx`).
+  4. Jika belum ada pengaturan tersimpan, pakai default paket.
+- **Selesai jika:** perubahan mapping langsung terlihat di Surat PK, overwrite tetap dipertahankan, dan tab tersembunyi saat modul mati.
+
+#### PHASE 4.2 — Status, ringkasan, dan peringatan
+
+- **Putuskan dulu:** P-6, D-2, U-7 s/d U-9, U-11 s/d U-18, U-21, U-22, U-24, U-25.
+- **Spesifikasi:** 5.1, 7.
+- **Cakupan:** indikator kelengkapan dan peringatan sebelum unduh.
+- **Selesai jika:** hitungan status benar dan unduh tetap bisa dilakukan saat ada data kosong.
+
+#### PHASE 4.3 — Salin data dan riwayat unduhan
+
+- **Putuskan dulu:** U-4.
+- **Spesifikasi:** 4.4.
+- **Migrasi:** tabel riwayat unduhan jika U-4 disetujui, ikut factory wipe.
+- **Langkah:** tombol salin hanya mengisi form, dan tersimpan setelah Simpan. Sumber salinan harus dalam cakupan cabang user.
+- **Selesai jika:** salin hanya muncul bila ada data sebelumnya, dan riwayat tercatat jika dipakai.
+
+### Section 5 — Paket EVANA
+
+#### PHASE 5.1 — Lisensi modul di CORE
+
+- **Putuskan dulu:** L-2, L-4.
+- **Spesifikasi:** 10.
+- **Migrasi:** tabel aktivasi modul, tidak ikut factory wipe.
+- **Langkah:**
+  1. Tambah jenis lisensi di `LicenseKind`, `LicenseTokenClaims`, `LicenseTokenVerifier`, `LicenseService`.
+  2. Ganti implementasi dev dari 2.1 dengan pemeriksaan lisensi yang terikat mesin.
+  3. Tampilkan status modul di `frontend/src/pages/setting/LisensiPage.tsx`.
+- **Selesai jika:** kunci untuk mesin lain ditolak, dan kunci CORE, EDGE, BRANCH lama tetap berfungsi.
+
+#### PHASE 5.2 — Penerbitan lisensi modul di HQ
+
+- **Putuskan dulu:** tidak ada, mengikuti L-4.
+- **Spesifikasi:** 10.4.
+- **Migrasi:** migrasi HQ untuk memperluas `ck_hq_license_kind`.
+- **Langkah:** perbarui `HqLicenseSigner`, `HqLicenseIssueService`, dan form penerbitan di frontend HQ. Cek juga `tools/license/issue-license.py`.
+- **Selesai jika:** kunci terbitan HQ diterima CORE dan tercatat di riwayat perusahaan.
+
+#### PHASE 5.3 — Format dan pemasangan paket EVANA
+
+- **Putuskan dulu:** L-3, L-5.
+- **Spesifikasi:** 10.2–10.7.
+- **Migrasi:** tabel paket, template, dan default. Tidak ikut factory wipe.
+- **Langkah:**
+  1. Tetapkan isi zip dan manifest.
+  2. Validasi tanda tangan, kecocokan dengan lisensi, versi minimum, ukuran, dan daftar file.
+  3. Pastikan template punya sheet dan sel yang diharapkan katalog.
+  4. Ganti template dan default dev dengan isi paket.
+- **Selesai jika:** pemasangan mengaktifkan Surat PK, paket rusak atau diubah ditolak, dan pembaruan paket tidak menghapus data klien.
+
+#### PHASE 5.4 — Paket add-on di HQ
+
+- **Putuskan dulu:** L-6.
+- **Spesifikasi:** 10.4.
+- **Migrasi:** migrasi HQ untuk memperluas `ck_hq_package_kind`.
+- **Langkah:** dukung paket add-on di `HqPackageArchiveCatalog`, `HqPackageService`, dan UI HQ.
+- **Selesai jika:** paket add-on bisa diberikan ke satu perusahaan dan tercatat, tanpa mengganggu rantai patch biasa.
+
+### Section 6 — Rilis
+
+#### PHASE 6.1 — Template final dan jawaban klien
+
+- **Putuskan dulu:** W-3, W-5, W-6, W-7, W-9, C-1.
+- **Spesifikasi:** 3, 5.1.
+- **Cakupan:** terapkan jawaban klien ke template final.
+- **Selesai jika:** template final disetujui klien dan bebas data contoh.
+- **Stop & tanya jika:** jawaban klien butuh fitur baru, misalnya penomoran ID_COS khusus. Tambahkan sebagai phase tersendiri.
+
+#### PHASE 6.2 — Uji regresi
+
+- **Spesifikasi:** 10.7.
+- **Selesai jika:** tes backend dan build frontend lulus, aktivasi CORE dan hapus draft berjalan, instalasi tanpa EVANA tidak menampilkan apa pun, dan `app.jar` tidak berisi template klien.
+
+#### PHASE 6.3 — Uji terima klien
+
+- **Putuskan dulu:** M-5.
+- **Spesifikasi:** keputusan no. 34.
+- **Langkah:** masukkan kasus contoh, unduh, bandingkan dan cetak semua sheet. Tambah panduan Pusat Bantuan jika disetujui, dan sembunyikan saat modul mati.
+- **Selesai jika:** staff klien menyetujui hasil cetak.
+
+### Di luar versi pertama
+
+- Sistem plugin yang membawa kode di dalam paket.
+- Upload template oleh staff.
+- Output PDF.
+- Lebih dari satu kendaraan per unduhan, menunggu G-8.
 
 ---
 
@@ -25,7 +306,7 @@ Fokus tahap ini: sheet **Inputan**. Sheet surat lain membaca Inputan.
 
 Yang penting di layar sebelum unduh: kelihatan bagian mana yang sudah terisi, bagian mana yang belum, dan cara mengisi bagian itu.
 
-Modul ini khusus untuk satu klien dan dipasang terpisah. Lihat bagian 10.
+Modul ini dikirim sebagai bagian dari paket add-on **EVANA**, khusus untuk klien ini. Lihat bagian 10.
 
 ---
 
@@ -39,7 +320,7 @@ Modul ini khusus untuk satu klien dan dipasang terpisah. Lihat bagian 10.
 | 4 | Field yang tidak ada di aplikasi | **PUTUS.** Jangan diisi otomatis dari database. Staff isi dan Simpan di layar Surat PK. |
 | 5 | Hasil unduhan | **PUTUS.** Excel saja. |
 | 6 | Template | **PUTUS.** Workbook ini dipakai terus sebagai template. |
-| 7 | Rumus | **PUTUS.** Sel yang sudah rumus dibiarkan. Aplikasi hanya mengisi sel tanpa rumus. |
+| 7 | Rumus | **PUTUS.** Sel yang sudah rumus dibiarkan. Aplikasi hanya mengisi sel tanpa rumus. Pengecualian: `J8` selalu diganti tanggal sistem, dan `J18` ditimpa jika mapping-nya bukan salin KTP. |
 | 8 | Nama menu cetak | **PUTUS.** **Surat PK**, di Pengajuan Kredit, sekitar Scoring. |
 | 9 | Nama tab master | **PUTUS.** **Master Kredit → Surat PK**. |
 | 10 | Mapping ambigu | **PUTUS.** Dropdown katalog sumber, bukan cari bebas tabel/kolom database. |
@@ -50,23 +331,24 @@ Modul ini khusus untuk satu klien dan dipasang terpisah. Lihat bagian 10.
 | 15 | Simpan | **PUTUS.** Tombol **Simpan**. Tidak auto-save tiap sel. |
 | 16 | Layar cetak | **PUTUS.** Preview, overwrite, ubah overwrite, revert, Simpan, Unduh Excel. |
 | 17 | Sheet hidden | **PUTUS.** `Ringkasan_SPSB` dan `Logo` ikut diunduh. |
-| 18 | Sample data COBA | **PUTUS untuk sekarang.** Biarkan. Pembersihan nanti saat siap produksi. Database klien masih bersih. |
+| 18 | Sample data COBA | **PUTUS.** File COBA asli dibiarkan. Sel isian Inputan di template kerja dikosongkan (W-8). Sisa di sheet lain dibersihkan menjelang produksi. |
 | 19 | Nama file unduhan | **PUTUS.** `Surat-PK-{nama}-{noRef}.xlsx`. |
-| 20 | Lisensi menu | **PUTUS.** Modul khusus satu klien, tidak di-gate EDGE. Cara aktivasi masih **TANYA L-1**. |
+| 20 | Lisensi menu | **PUTUS.** Aktif lewat lisensi paket add-on EVANA, tidak di-gate EDGE. |
 | 21 | Agunan yang boleh jadi sumber | **PUTUS.** Hanya agunan **COMPLETE**. |
 | 22 | Jika tepat 1 agunan COMPLETE | **PUTUS.** Isi otomatis, tanpa picker. |
-| 23 | Pemilik modul | **PUTUS.** Khusus satu klien, dikelola sebagai upgrade terpisah. |
+| 23 | Pemilik modul | **PUTUS.** Paket add-on **EVANA** khusus klien ini, dikirim terpisah di atas Xentrix biasa. |
 | 24 | Perubahan template | **PUTUS.** Template dianggap tetap. Tidak perlu fitur upload template untuk staff. |
 | 25 | Cakupan produk | **PUTUS.** Semua produk kredit dan semua jenis kendaraan. |
 | 26 | Nasabah di draft diganti | **PUTUS.** Nilai nasabah dan pasangan yang tersimpan dihapus, user diberi tahu. |
 | 27 | Cetak ulang | **PUTUS.** Tetap data live. Beri penanda jika nilai asli di balik overwrite berubah. |
 | 28 | Edit setelah ACTIVE | **PUTUS.** Tetap boleh. Catat siapa dan kapan terakhir menyimpan. |
 | 29 | Kredit berikutnya nasabah sama | **PUTUS.** Tombol **Salin dari Surat PK sebelumnya** untuk data pasangan dan tanggungan. |
-| 30 | Isian di sheet lain | **PUTUS.** Staff mungkin mengetik manual di sheet lain. Penanganannya **USULAN**, lihat 3.3. |
-| 31 | ID_COS | **PUTUS.** Tanyakan arti format `05260032` ke klien. |
+| 30 | Isian di sheet lain | **PUTUS.** Staff mungkin mengetik manual di sheet lain. Penanganannya lihat W-9. |
+| 31 | ID_COS | **PUTUS.** Tanyakan arti format `05260032` ke klien (C-1). |
 | 32 | Akses cabang | **PUTUS.** Lihat dan unduh sesuai cakupan cabang menu Kredit. Simpan hanya cabang home. |
 | 33 | Aplikasi pembuka | **PUTUS.** Microsoft Excel desktop. |
 | 34 | Uji terima | **PUTUS.** Kasus contoh COBA dimasukkan ke aplikasi, lalu semua sheet dibandingkan oleh staff yang biasa mencetak. |
+| 35 | Wipe saat aktivasi CORE | **PUTUS.** Semua data Surat PK dihapus, termasuk pengaturan mapping yang kembali ke default EVANA. Template dan catatan aktivasi EVANA dipertahankan. |
 
 ---
 
@@ -93,17 +375,11 @@ Catatan teknis workbook:
 
 - Lima rumus di sheet **Penjamin** (`C22`, `A40`, `A44`, `A50`, `R70`) masih menulis `[1]Inputan!...`. Tautannya ke file lain `05260031.xlsx` di folder WhatsApp komputer lama, dan workbook menyimpan salinan nama, KTP, TTL, pekerjaan, dan alamat dari file itu.
 - Tautan luar itu juga mencatat sheet yang tidak ada di file ini, misalnya `Persetujuan_ID`, `Surat_Kuasa`, `BAST_Unit`, `TTD TANPA ISTRI ATAU SUAMI`.
-- File COBA masih berisi data contoh. **PUTUS untuk sekarang:** biarkan, supaya mudah dicek. Pembersihan nanti saat siap produksi.
-- `fullCalcOnLoad` aktif, jadi Excel akan hitung ulang saat file dibuka.
+- File COBA masih berisi data contoh dan dibiarkan utuh. **PUTUS (W-1, W-8):** template kerja sudah tanpa isian contoh di Inputan dan tanpa tautan luar.
+- `fullCalcOnLoad` tidak aktif di file COBA. Template kerja dan hasil unduhan mengaktifkannya supaya Excel menghitung ulang saat file dibuka.
 - Sheet Inputan hanya punya **satu** blok DATA KENDARAAN.
 
-**TANYA W-1.** Tautan luar / rumus `[1]Inputan` di sheet Penjamin dibereskan sekarang, atau ditunda sampai siap produksi? **USULAN:** bereskan sekarang dan hapus tautan luarnya.
-
-**TANYA W-3.** Template produksi nanti memakai file COBA ini, atau ada file FINAL lain? Sheet surat masih berisi placeholder `XXX` (lihat 3.2).
-
-W-2 dan W-4 sudah **PUTUS** di tabel keputusan.
-
-**USULAN** data contoh: file COBA asli tetap disimpan untuk pembanding. Salinan yang diisi aplikasi dikosongkan sejak awal, supaya data contoh tidak ikut tercetak saat field kosong.
+Pertanyaan terkait: W-1, W-3, W-8 di bagian 11.
 
 ### 3.2 Temuan di sheet selain Inputan
 
@@ -142,25 +418,22 @@ Dicek 30 Desember 2026. Belum ada yang diubah.
 
 - `K48` (bunga) dan `X59` (HP penjamin) tidak dibaca langsung oleh sheet lain. `K48` hanya berpengaruh lewat `K50`.
 - `SPSB_Baru!C78` menyebut sisa harga (`K50`) terdiri dari pokok (`K47`) dan administrasi (`K49`). Di file contoh, `K47` sudah termasuk administrasi.
-- File contoh: `K50` = 8.916.000, sedangkan `K52` × `J51` = 743.000 × 12 = 8.916.000.
+- File contoh: `K50` = 8.916.000, sama dengan `K52` × `J51` (743.000 × 12).
 - Sel teks kosong yang dibaca langsung, misalnya `=Inputan!J32`, tampil sebagai `0` di Excel.
-- `R8` dan `R10` memakai `TEXT(...,"mmmm")` tanpa kode bahasa Indonesia, jadi nama bulan bisa mengikuti bahasa Excel.
+- `R8` dan `R10` memakai `TEXT(...,"mmmm")` tanpa kode bahasa Indonesia, jadi nama bulan mengikuti bahasa Excel. Di Excel berbahasa Inggris hasilnya `August`. `R45:R52` (`TEXT(...,"0.00")`) dan tanggal BPKB/faktur juga mengikuti locale.
+- Rumus terbilang `L51` berisi salah ketik `sembilan AE6belas`, jadi tenor 19 bulan tertulis keliru.
 - `Kw_kosong!S15` memakai `=TODAY()` sendiri.
 - Tabel angsuran `Kwitansi` hanya sampai baris 42 (36 angsuran), dan tanggalnya hanya terisi 30 baris.
 - `Penjamin!C22` dan `R70` membaca data pasangan **penyewa** (`AD11` dst.), padahal konteksnya pasangan penjamin. `Penjamin!C25` juga menyebut pihak itu `PT MAJU SEJAHTERA NUSANTARA`.
 - `SPSB_Baru` selalu memuat kalimat persetujuan pasangan. Workbook lama punya sheet `TTD TANPA ISTRI ATAU SUAMI`.
 
-**TANYA W-5.** Siapa yang mengisi placeholder `XXX` dan membetulkan tahun `2026` di nomor surat sebelum template dipakai?
-
-**TANYA W-6.** Sisa data contoh di sheet lain dibersihkan, atau dibiarkan sebagai isian manual staff?
-
-**TANYA W-7.** Apakah `Penjamin!C22`, `C25`, dan `R70` memang salah dan perlu dibetulkan?
+Pertanyaan terkait: W-5, W-6, W-7 di bagian 11.
 
 ### 3.3 Isian manual di sheet lain
 
 **PUTUS:** staff mungkin mengetik manual di sheet selain Inputan.
 
-**USULAN:** untuk versi pertama, isian itu tetap diketik di Excel setelah unduh. Isian tersebut tidak tersimpan di aplikasi dan perlu diketik ulang saat cetak ulang.
+Penanganannya menunggu W-9. Jika tetap diketik di Excel, isian itu tidak tersimpan di aplikasi.
 
 ---
 
@@ -203,7 +476,15 @@ Urutan nilai yang masuk Excel:
 
 Revert mengembalikan sel ke nilai asli **saat ini**, bukan ke nilai lama saat overwrite dibuat.
 
-### 4.2.1 Aturan data tersimpan
+### 4.3 Data yang bisa diambil aplikasi
+
+- Nasabah
+- Kredit + biaya kredit
+- Agunan COMPLETE yang terikat kredit itu
+- Tanggal sistem
+- User yang sedang login, jika nanti dipakai
+
+### 4.4 Aturan data tersimpan
 
 **PUTUS:**
 
@@ -213,21 +494,9 @@ Revert mengembalikan sel ke nilai asli **saat ini**, bukan ke nilai lama saat ov
 - Jika nasabah pada draft kredit diganti, hapus nilai tersimpan untuk data nasabah dan pasangan, lalu beri tahu user.
 - Jika nasabah yang sama punya Surat PK sebelumnya, sediakan tombol **Salin dari Surat PK sebelumnya** untuk data pasangan dan jumlah tanggungan. Penyalinan hanya terjadi jika staff menekannya.
 
-**USULAN:**
+Simpan data memakai kode field tetap dari katalog (PHASE 1.3).
 
-- Staff boleh sengaja mengosongkan field yang terisi otomatis. Kosong yang disengaja disimpan sebagai overwrite.
-- Unduh saat ada perubahan belum disimpan: tawarkan **Simpan & Unduh** atau batal.
-- Jika user lain sudah menyimpan lebih dulu, tolak simpanan dan minta muat ulang.
-- Jika draft kredit dihapus, data Surat PK-nya ikut terhapus.
-- Data tersimpan memakai kode field tetap, bukan alamat sel Excel.
-
-### 4.3 Data yang bisa diambil aplikasi
-
-- Nasabah
-- Kredit + biaya kredit
-- Agunan COMPLETE yang terikat kredit itu
-- Tanggal sistem
-- User yang sedang login, jika nanti dipakai
+Pertanyaan terkait: S-1 s/d S-4, H-2 di bagian 11.
 
 ---
 
@@ -254,16 +523,16 @@ Mapping hanya untuk field ambigu. Default di bawah adalah **USULAN** yang boleh 
 
 ### 5.1 Catatan hasil cek kode
 
-- **ID_COS.** Contoh `05260032` dan file lama `05260031.xlsx` terlihat seperti bulan + tahun + nomor urut. Di `SPSB_Baru` nomor ini disambung `/SPSB/MSN/2026`. Format aplikasi: `REF/YYYY/XXXXX` dan `XXXX/{KODE}/{KODE_CABANG}/YYYY`. **PUTUS:** tanyakan ke klien. Jika pola itu wajib, perlu penomoran khusus.
+- **ID_COS.** Contoh `05260032` dan file lama `05260031.xlsx` terlihat seperti bulan + tahun + nomor urut. Di `SPSB_Baru` nomor ini disambung `/SPSB/MSN/2026`. Format aplikasi: `REF/YYYY/XXXXX` dan `XXXX/{KODE}/{KODE_CABANG}/YYYY`. **PUTUS:** tanyakan ke klien (C-1). Jika pola itu wajib, perlu penomoran khusus.
 - **Sebelum dropping.** No. kontrak, no. rekening kredit, dan cabang kontrak baru terisi saat dropping disetujui.
-- **Bertempat.** Profil perusahaan hanya punya satu teks `alamat`, tanpa field kota. **USULAN:** hapus pilihan "Kota dari alamat perusahaan".
+- **Bertempat.** Profil perusahaan hanya punya satu teks `alamat`, tanpa field kota. Lihat T-2.
 - **Konstanta teks** dan **Jenis biaya tertentu** butuh input tambahan di samping dropdown.
 - **Pekerjaan.** Status pekerjaan di aplikasi hanya Karyawan Swasta, PNS, BUMN, Profesional, Wirausaha, TNI/Polri. Contoh `Petani/Pekebun` perlu dioverwrite.
 - **Bunga.** Suku bunga aplikasi dalam % per tahun. `FlatScheduleGenerator` membulatkan bunga per bulan, dan angsuran terakhir bisa berbeda karena pembulatan pokok.
 - **Pokok.** Contoh file = Harga − DP + Administrasi. Pilihan itu belum ada di dropdown.
-- **Pengecualian rumus.** `J8` dan `J18` bisa menimpa rumus. Pengecualian ini perlu ditulis di keputusan no. 7.
+- **Pengecualian rumus.** `J8` dan `J18` bisa menimpa rumus, sesuai keputusan no. 7.
 
-**USULAN** versi pertama: `K47`, `K48`, `K49`, `K52` hanya isi manual, tanpa pilihan otomatis di dropdown. Tampilkan peringatan khusus jika `K48` atau `K49` kosong, karena `K50` tetap menghasilkan angka.
+- **Total.** Jika `K48` atau `K49` kosong, `K50` tetap menghasilkan angka yang tampak wajar. Lihat K-2.
 
 ### 5.2 Field tanpa dropdown
 
@@ -286,29 +555,13 @@ Field tanpa sumber aplikasi, diisi dan disimpan di Surat PK:
 - Penjamin: nama, pasangan, alamat, KTP, TTL, HP
 - Adm, sesuai default usulan
 
-**TANYA H-1.** Template sekarang `J8 Tanggal` memakai `=TODAY()`, jadi ikut tanggal komputer saat Excel dibuka. Tanggal sistem aplikasi bisa beda dari tanggal komputer. Untuk unduhan:
+### 5.3 Catatan format
 
-- A. Tetap rumus `=TODAY()`
-- B. Aplikasi menulis tanggal sistem sebagai nilai, rumus J8 diganti nilai
-- C. Lainnya: ...
+- `J8` saat ini `=TODAY()`, mengikuti tanggal komputer dan berubah saat file dibuka lagi. Tanggal sistem aplikasi adalah tanggal bisnis.
+- Contoh alamat: `JL. ... RT/RW : 001/006 Kelurahan/Desa Ranai Kota Kecamatan Bunguran Timur Kabupaten Natuna`. Nama kab/kota di master wilayah sudah memuat awalan Kabupaten/Kota.
+- Contoh Merek / Type: `Yamaha Lexi LX 155 Connected / BPN A/T`.
 
-Usulan sementara: **B**, supaya surat memakai tanggal sistem dan tidak berubah jika file dibuka besok.
-
-**USULAN:** `J8` dan `J9` ikut aturan data live. Staff meng-overwrite tanggal jika tanggal lama perlu dipertahankan. Jika `J8` dioverwrite, `J9` sebaiknya ikut tanggal itu.
-
-**TANYA P-2.** Alamat KTP di Excel satu baris panjang. Format gabungan yang diinginkan seperti apa?
-
-Contoh file: `JL. ... RT/RW : 001/006 Kelurahan/Desa Ranai Kota Kecamatan Bunguran Timur Kabupaten Natuna`
-
-**TANYA P-6.** Jika nasabah belum kawin, bagian istri/suami di layar Surat PK dianggap tidak wajib, tetap tampil kosong, atau disembunyikan?
-
-**TANYA P-7.** Jika field aplikasi kosong, Excel ditulis kosong, atau ditulis `-` seperti file contoh?
-
-**TANYA K-1.** Merek / Type digabung seperti contoh `Yamaha Lexi LX 155 Connected / BPN A/T`, atau format lain?
-
-**TANYA K-2.** Mapping uang sewa beli: pokok, bunga, administrasi, uang sewa/bulan. Untuk sekarang default usulan = isi manual. Kapan dibahas ulang?
-
-**TANYA D-2.** Jika tidak ada penjamin, bagian ini tetap tampil dan boleh kosong?
+Pertanyaan terkait: H-1, H-2, P-2, P-6, P-7, K-1, K-2, D-2 di bagian 11.
 
 ---
 
@@ -316,18 +569,18 @@ Contoh file: `JL. ... RT/RW : 001/006 Kelurahan/Desa Ranai Kota Kecamatan Bungur
 
 Aturan isi:
 
-- **Rumus** = jangan ditimpa, kecuali `J8` jika diputus diganti nilai tanggal sistem, dan `J18` jika mapping-nya bukan salin KTP.
-- **Sumber jelas** = isi otomatis. **USULAN:** jika datanya tidak ada, kosongkan sel supaya sisa nilai template tidak terbawa.
+- **Rumus** = jangan ditimpa, kecuali `J8` yang diganti nilai tanggal sistem, dan `J18` jika mapping-nya bukan salin KTP.
+- **Sumber jelas** = isi otomatis. Jika datanya tidak ada, ikuti aturan kosong di 6.5.
 - **Ambigu** = ikut mapping Master Surat PK.
 - **Tidak ada di aplikasi** = kosong dulu; staff isi dan Simpan di Surat PK.
-- Nilai `-` di file contoh: masih **TANYA P-7**.
+- Field kosong: lihat 6.5.
 
 ### 6.1 Header
 
 | Sel | Label | Jenis di Excel | Contoh di file | Rencana |
 |---|---|---|---|---|
 | J7 | Bertempat | Isian | Tanjungpinang | Mapping ambigu. Default usulan: konstanta `Tanjungpinang`. |
-| J8 | Tanggal | Rumus `=TODAY()` | Tanggal komputer | **PUTUS:** tanggal sistem. Cara tulis masih **TANYA H-1**. |
+| J8 | Tanggal | Rumus `=TODAY()` | Tanggal komputer | **PUTUS:** tanggal sistem, ditulis sebagai nilai tanggal (H-1). |
 | R8 | Tanggal panjang | Rumus dari J8 | | Jangan disentuh |
 | AN8 | Salinan R8 | Rumus `=R8` | | Jangan disentuh |
 | J9 | Hari dan tanggal | Isian manual | Senin tanggal dua puluh lima bulan Mei ... | Mapping ambigu. Default usulan: dari tanggal sistem. Dipakai `SPSB_Baru` dan `Penjamin`. |
@@ -345,20 +598,20 @@ Catatan file contoh: `J9` saat ini tidak sama dengan `J8`. `J8` mengikuti `TODAY
 
 | Sel | Label | Jenis | Sumber | Rencana |
 |---|---|---|---|---|
-| J11 | Nama | Isian | Nasabah.namaLengkap | Isi otomatis jika ada |
-| J12 | No. KTP/SIM/PASPOR | Isian | Nasabah.nik | Isi otomatis jika ada |
-| J13 | Tempat, Tgl Lahir | Isian | Gabungan tempat + tanggal lahir | Isi otomatis jika ada |
+| J11 | Nama | Isian | Nasabah.namaLengkap | Isi otomatis |
+| J12 | No. KTP/SIM/PASPOR | Isian | Nasabah.nik | Isi otomatis |
+| J13 | Tempat, Tgl Lahir | Isian | Gabungan tempat + tanggal lahir | Isi otomatis |
 | J14 | No. Telp & HP | Isian | Mapping ambigu | Default usulan: HP, lalu telepon rumah |
-| J16 | Alamat KTP | Isian | Alamat KTP nasabah, digabung | Format masih **TANYA P-2** |
+| J16 | Alamat KTP | Isian | Alamat KTP nasabah, digabung | Format `{alamat} RT/RW : {rt}/{rw} Kelurahan/Desa {kel} Kecamatan {kec} {kab/kota}` |
 | J18 | Alamat Sekarang | Rumus `=J16` | Mapping ambigu | Default usulan: tetap rumus salin KTP |
 | J20 | Pekerjaan / Usaha | Isian | Mapping ambigu | Default usulan: status pekerjaan |
-| J21 | Jabatan | Isian | Nasabah.jabatan | Isi otomatis jika ada |
-| J22 | Nama Perusahaan | Isian | Nasabah.namaPerusahaan | Isi otomatis jika ada |
-| J23 | Alamat Perusahaan | Isian | Nasabah.alamatKantor | Isi otomatis jika ada |
-| J25 | No. Telp Perusahaan | Isian | Nasabah.teleponKantor | Isi otomatis jika ada |
+| J21 | Jabatan | Isian | Nasabah.jabatan | Isi otomatis |
+| J22 | Nama Perusahaan | Isian | Nasabah.namaPerusahaan | Isi otomatis |
+| J23 | Alamat Perusahaan | Isian | Nasabah.alamatKantor | Isi otomatis |
+| J25 | No. Telp Perusahaan | Isian | Nasabah.teleponKantor | Isi otomatis |
 | K26 | Jumlah Penghasilan | Isian angka | Mapping ambigu | Default usulan: total penghasilan |
 | J27 | Jumlah Tanggungan | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
-| J28 | Nama Ibu Kandung | Isian | Nasabah.namaGadisIbuKandung | Isi otomatis jika ada |
+| J28 | Nama Ibu Kandung | Isian | Nasabah.namaGadisIbuKandung | Isi otomatis |
 | AD11 | Nama istri/suami | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
 | AD12 | KTP istri/suami | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
 | AD13 | TTL istri/suami | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
@@ -373,24 +626,24 @@ Sumber kendaraan = agunan COMPLETE yang terikat kredit. Jika tepat 1, pakai itu.
 |---|---|---|---|---|
 | J32 | Nama BPKB | Isian | Mapping ambigu | Default usulan: atas nama BPKB |
 | J33 | Alamat BPKB | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
-| J34 | No. BPKB | Isian | Agunan.bpkbNomor | Isi otomatis jika ada |
-| J35 | Tanggal BPKB | Isian | Agunan.bpkbTanggalDikeluarkan | Isi otomatis jika ada |
+| J34 | No. BPKB | Isian | Agunan.bpkbNomor | Isi otomatis |
+| J35 | Tanggal BPKB | Isian | Agunan.bpkbTanggalDikeluarkan | Isi otomatis |
 | J36 | No. Faktur | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
 | J37 | Tanggal Faktur | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
-| J38 | Merek / Type | Isian | Gabungan merk + tipe | Format masih **TANYA K-1** |
-| J39 | Warna | Isian | Agunan.warna | Isi otomatis jika ada |
-| J40 | Nomor polisi | Isian | Agunan.nomorPolisi | Isi otomatis jika ada |
-| J41 | Tahun | Isian | Agunan.tahunPembuatan | Isi otomatis jika ada |
-| J42 | Nomor mesin | Isian | Agunan.nomorMesin | Isi otomatis jika ada |
-| J43 | Nomor rangka | Isian | Agunan.nomorRangka | Isi otomatis jika ada |
+| J38 | Merek / Type | Isian | Gabungan merk + tipe | Format `{merk} {tipe}` |
+| J39 | Warna | Isian | Agunan.warna | Isi otomatis |
+| J40 | Nomor polisi | Isian | Agunan.nomorPolisi | Isi otomatis |
+| J41 | Tahun | Isian | Agunan.tahunPembuatan | Isi otomatis |
+| J42 | Nomor mesin | Isian | Agunan.nomorMesin | Isi otomatis |
+| J43 | Nomor rangka | Isian | Agunan.nomorRangka | Isi otomatis |
 | J44 | Isi Silinder | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
-| K45 | OTR/HARGA MOTOR | Isian angka | Kredit.hargaKendaraan | Isi otomatis jika ada |
-| K46 | Uang muka | Isian angka | Kredit.uangMuka | Isi otomatis jika ada |
+| K45 | OTR/HARGA MOTOR | Isian angka | Kredit.hargaKendaraan | Isi otomatis |
+| K46 | Uang muka | Isian angka | Kredit.uangMuka | Isi otomatis |
 | K47 | Pokok Piutang Sewa Beli | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
 | K48 | Bunga Piutang Sewa Beli | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
 | K49 | Administrasi | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
 | K50 | Total Harga Sewa Beli | Rumus `=K45-K46+K49+K48` | | Jangan disentuh |
-| J51 | Jangka waktu | Isian | Kredit.tenorBulan | Isi otomatis jika ada |
+| J51 | Jangka waktu | Isian | Kredit.tenorBulan | Isi otomatis |
 | L51 | Tenor terbilang | Rumus | | Jangan disentuh |
 | K52 | Uang sewa / bulan | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
 | R45:S52 | Angka 0.00 dan terbilang | Rumus | | Jangan disentuh |
@@ -420,7 +673,7 @@ Harga OTR dan uang muka tetap dari kredit, bukan dari agunan.
 
 ### 6.5 Tipe dan format sel
 
-**USULAN**, mengikuti isi file contoh:
+**PUTUS** (T-1), mengikuti isi file contoh:
 
 | Sel | Tipe | Format contoh |
 |---|---|---|
@@ -434,6 +687,15 @@ Harga OTR dan uang muka tetap dari kredit, bukan dari agunan.
 | J41, J51 | Angka | `2026`, `12` |
 | J44 | Teks | `155 CC` |
 | K26, K45:K49, K52 | Angka | Tidak boleh `-`, karena merusak `K50` dan terbilang |
+| Sel isian lain | Teks | Bebas |
+
+Field kosong (**PUTUS**, P-7): teks ditulis `-`, angka dibiarkan kosong.
+
+Tambahan saat implementasi 1.3, belum dibahas terpisah:
+
+- `J35` dan `J37` yang kosong ditulis `-`. Keduanya hanya dibaca langsung oleh `BAST_BPKB`, dan sel kosong tampil sebagai `0-Jan-00`.
+- `J8` wajib terisi karena dibaca banyak rumus tanggal.
+- Angka kosong yang dibaca langsung tetap tampil `0`, misalnya `J41` di `Permohonan_SB!N8`.
 
 ---
 
@@ -469,64 +731,17 @@ Tiap baris field menampilkan:
 
 Jika ada perubahan belum disimpan, beri peringatan sebelum pindah atau unduh.
 
-**TANYA U-1.** Daftar kredit yang bisa dipilih: semua status, hanya yang masih proses, hanya Aktif, atau lainnya? **USULAN:** Draft, Menunggu dropping, dan Aktif.
+Catatan untuk U-13 s/d U-18: kredit hanya bisa diubah saat draft, dan perubahan nasabah atau agunan COMPLETE melewati persetujuan pengkinian.
 
-**U-2 PUTUS.** Filter cabang mengikuti pola menu Kredit. Lihat bagian 9.
-
-**TANYA U-3.** Pencarian cukup no. referensi / CIF / nama / no. kontrak?
-
-**TANYA U-4.** Perlu riwayat siapa mengunduh kapan, atau cukup overlay Simpan? **USULAN:** catat siapa dan kapan mengunduh, karena file berisi NIK dan nama ibu kandung.
-
-**TANYA U-5.** Nasabah Draft / belum COMPLETE tetap boleh dipilih lewat kreditnya? Nasabah draft tanpa nama tersimpan sebagai `Draft — {NIK}`.
-
-**TANYA U-6.** Setelah pilih kredit, tampilan: satu halaman panjang seperti Excel, tab per bagian, wizard, atau lainnya? **USULAN:** satu halaman panjang per bagian.
-
-**TANYA U-7.** Status cukup per bagian, atau harus per field?
-
-**TANYA U-8.** Perlu ringkasan di atas, misalnya `12 terisi / 8 kosong / 3 diubah`?
-
-**TANYA U-9.** Field rumus Excel ikut ditampilkan sebagai hasil hitungan, atau disembunyikan? **USULAN:** sembunyikan sebagian besar, tampilkan `K50` saja.
-
-**TANYA U-11.** Unduh langsung, atau muncul peringatan dulu jika ada yang kosong? Unduh tetap diizinkan.
-
-**TANYA U-12.** Teks peringatan: `Masih ada data kosong. File tetap bisa diunduh.` Cocok?
-
-**USULAN U-13 s/d U-18:** isi langsung lewat overwrite di layar Surat PK, ditambah petunjuk singkat. Kredit hanya bisa diubah saat draft, dan perubahan nasabah atau agunan COMPLETE melewati persetujuan pengkinian.
-
-**TANYA U-13.** Jika data Nasabah kosong, tombol buka form nasabah itu, hanya petunjuk, atau lainnya?
-
-**TANYA U-14.** Jika data Kredit kosong, arahkan ke menu Kredit?
-
-**TANYA U-15.** Jika data Agunan kosong, arahkan ke menu Agunan?
-
-**TANYA U-16.** Jika user Surat PK tidak punya menu Nasabah/Kredit/Agunan, tampilkan apa?
-
-**TANYA U-18.** Setelah data sumber diperbaiki, layar Surat PK refresh manual, refresh otomatis, atau pilih ulang kredit?
-
-**TANYA U-20.** Layar perlu mirip form Excel, atau cukup tabel checklist yang rapi?
-
-**TANYA U-21.** Nilai `-` dianggap kosong?
-
-**TANYA U-22.** Angka `0` untuk uang muka / biaya dianggap terisi, atau kosong?
-
-**TANYA U-24.** Perlu warna status? Usulan: hijau terisi, kuning kosong, biru diubah, abu-abu rumus.
-
-**TANYA U-25.** Bagian dianggap lengkap jika field aplikasi terisi, meski field manual masih kosong?
-
-**TANYA U-26.** Unduhan selalu berisi semua sheet? **USULAN:** ya.
-
-**USULAN** lain: pasangan dan penjamin tetap tampil sebagai opsional (P-6, D-2), `0` dianggap terisi (U-22), format alamat dan Merek/Type mengikuti contoh (P-2, K-1).
-
-U-10 sudah **PUTUS**: boleh overwrite di layar Surat PK, tidak mengubah data master.  
-U-17 dan U-19 sudah usang sebagian: field manual diisi di Surat PK, bukan hanya di Excel. Excel tetap bisa diubah setelah unduh.
+Pertanyaan terkait: U-1 s/d U-26 di bagian 11.
 
 ---
 
-## 8. Agunan: fakta sistem dan yang belum final
+## 8. Agunan
 
 ### 8.1 Fakta di sistem saat ini
 
-**PUTUS sebagai fakta, bukan sebagai aturan Surat PK.**
+Fakta sistem, bukan aturan Surat PK.
 
 - Kardinalitas: **1 kredit : banyak agunan**. Satu agunan milik tepat satu kredit. Bukan N:N.
 - `agunan.loan_contract_id` bukan unique. Satu kredit boleh punya banyak baris agunan.
@@ -536,7 +751,7 @@ U-17 dan U-19 sudah usang sebagian: field manual diisi di Surat PK, bukan hanya 
 - LTV memakai **jumlah** nilai taksasi agunan COMPLETE.
 - Peringatan “agunan ganda” mengecek rangka + mesin + BPKB yang sama pada kredit **ACTIVE lain**. Itu tidak menahan agunan kedua pada kredit yang sama. Peringatan itu soft, simpan tetap bisa lanjut.
 - COMPLETE wajib terikat kredit. DRAFT boleh tanpa kredit.
-- **PUTUS untuk Surat PK:** hanya agunan COMPLETE yang boleh jadi sumber.
+- Agunan COMPLETE tidak bisa kembali ke DRAFT, tetapi bisa dipindah ke kredit lain lewat pengkinian yang disetujui.
 
 ### 8.2 Kecocokan dengan Excel
 
@@ -544,51 +759,19 @@ Sheet Inputan hanya punya satu blok DATA KENDARAAN.
 
 | Jumlah agunan COMPLETE | Perilaku |
 |---|---|
-| 0 | Field kendaraan kosong. Unduh tetap boleh. |
+| 0 | Lihat K-5. |
 | 1 | **PUTUS.** Isi otomatis, tanpa picker. |
 | 2 atau lebih | Excel tidak punya blok kendaraan kedua. Cara pilih **belum final**. |
 
 Harga OTR / DP / tenor tetap dari kredit, meskipun kendaraan diambil dari satu agunan.
 
-### 8.3 Yang sudah dijawab, tetapi multi-agunan belum dikunci
+### 8.3 Aturan Surat PK
 
-- Hanya COMPLETE: **PUTUS**
-- Jika tepat 1 COMPLETE, isi otomatis: **PUTUS**
-- Jika nanti ditambah agunan lain, pertahankan pilihan tersimpan: dijawab “correct”, tetapi pembahasan multi-agunan **belum final**
-- Jika lebih dari 1, apakah staff harus memilih satu agunan: **masih terbuka**
+- **PUTUS.** Hanya agunan COMPLETE.
+- **PUTUS.** Jika tepat 1 COMPLETE, isi otomatis.
+- Jawaban sementara: pertahankan pilihan tersimpan jika agunan lain ditambahkan.
 
-### 8.4 Pertanyaan terbuka multi-agunan
-
-**TANYA G-1.** Jika agunan COMPLETE lebih dari satu, apakah Surat PK wajib minta staff memilih satu agunan untuk surat ini?
-
-**TANYA G-2.** Jika staff belum memilih, field kendaraan dibiarkan kosong dan unduh tetap boleh?
-
-**TANYA G-3.** Pilihan agunan disimpan bersama overlay Simpan kredit itu?
-
-**TANYA G-4.** Jika kemudian ditambah agunan COMPLETE lain, pilihan lama tetap dipakai sampai staff mengganti? Jawaban sementara: ya, tetapi belum final.
-
-**TANYA G-5.** Jika agunan yang sudah dipilih kemudian tidak lagi COMPLETE / dilepas dari kredit, apa yang terjadi?
-
-**TANYA G-6.** Daftar pilihan menampilkan apa: merk/tipe, nopol, no. BPKB, status?
-
-**TANYA G-7.** Overwrite field kendaraan menempel ke kredit, atau ke pasangan kredit + agunan terpilih? Jika staff ganti agunan, overwrite kendaraan ikut hilang atau tetap?
-
-**TANYA G-8.** Apakah suatu saat Excel perlu lebih dari satu kendaraan, atau Surat PK selamanya satu kendaraan per unduhan?
-
-**TANYA K-5.** Jika kredit belum punya agunan COMPLETE, bagian kendaraan tetap tampil kosong dan unduh tetap boleh? Arah diskusi: ya, selaras dengan “unduh selalu boleh”.
-
-Catatan G-5: agunan COMPLETE tidak bisa kembali ke DRAFT, tetapi bisa dipindah ke kredit lain lewat pengkinian yang disetujui.
-
-### 8.5 Usulan multi-agunan
-
-**USULAN**, belum dikunci:
-
-- Lebih dari satu: staff memilih satu agunan. Sebelum dipilih, field kendaraan kosong dan unduh tetap boleh.
-- Pilihan disimpan, termasuk saat terisi otomatis dari satu agunan, dan dipertahankan jika agunan lain ditambahkan.
-- Overwrite dan isian manual kendaraan (`J32`–`J44`) disimpan per kredit + agunan. Harga, DP, tenor, dan angka sewa beli tetap per kredit.
-- Jika agunan terpilih tidak lagi terikat kredit itu, kosongkan pilihan dan beri tahu user.
-- Daftar pilihan: merk/tipe, nopol, no. BPKB.
-- Satu kendaraan per unduhan.
+Aturan multi-agunan menunggu G-1 s/d G-8 di bagian 11. Pada usulan G-7, harga, DP, tenor, dan angka sewa beli tetap per kredit.
 
 ---
 
@@ -600,85 +783,248 @@ Catatan G-5: agunan COMPLETE tidak bisa kembali ke DRAFT, tetapi bisa dipindah k
 | Tab master | **PUTUS.** Master Kredit → Surat PK |
 | Mapping access | **PUTUS.** Menu `MASTER_KREDIT` |
 | Cetak access | **PUTUS.** Menu Surat PK |
-| Lisensi | **PUTUS.** Modul khusus klien, tidak di-gate EDGE. Lihat bagian 10. |
+| Lisensi | **PUTUS.** Aktif lewat paket add-on EVANA, tidak di-gate EDGE. Lihat bagian 10. |
 | Lihat dan unduh | **PUTUS.** Sesuai cakupan cabang menu Kredit, dicek di semua endpoint. |
 | Simpan | **PUTUS.** Hanya cabang home, sama seperti menu Kredit. Superadmin dikecualikan. |
 
 Surat PK perlu endpoint sendiri, supaya user yang hanya punya menu ini tetap bisa memilih kredit.
 
-**TANYA M-2.** Kode menu cetak usulan: `PENGAJUAN_SURAT_PK`. Setuju?
-
-**TANYA M-4.** Default aktif untuk admin saja dulu, atau langsung assignable seperti menu Pengajuan lain?
-
-**TANYA M-5.** Perlu masuk Pusat Bantuan setelah menu jadi?
-
-**TANYA M-6.** Kartu di hub Pengajuan Kredit ditaruh setelah Scoring?
+Pertanyaan terkait: M-2, M-4, M-5, M-6 di bagian 11.
 
 Master Kredit saat ini sudah punya tab: Produk, Auto Debet, Jadwal Kredit, Kolektibilitas, Pelunasan Dipercepat, Biaya Kredit, Peringatan Kredit. Tab Surat PK akan menambah di grup itu.
 
 ---
 
-## 10. Modul khusus klien
+## 10. Paket add-on EVANA
 
 ### 10.1 Keputusan
 
-- **PUTUS.** Surat PK hanya untuk klien ini dan dikelola sebagai upgrade terpisah.
+- **PUTUS.** Surat PK dikirim lewat paket add-on bernama **EVANA**, khusus untuk klien ini.
+- **PUTUS.** Semua klien memakai satu versi Xentrix. Paket EVANA dikirim terpisah dan dipasang di atas Xentrix biasa.
+- **PUTUS.** Paket diaktifkan dengan kunci lisensi bertanda tangan yang terikat mesin klien.
+- **PUTUS.** Dibuat modular, supaya fitur khusus lain untuk klien ini bisa masuk ke paket yang sama.
 - **PUTUS.** Template dianggap tidak akan berubah, jadi tidak perlu fitur upload template untuk staff.
 
-### 10.2 Usulan cara kelola
+### 10.2 Isi tiap bagian
 
-**USULAN:** satu versi Xentrix untuk semua klien, dengan Surat PK sebagai add-on yang hanya aktif di instalasi klien ini.
+**Update Xentrix biasa**, diterima semua klien:
 
-- Kode dan tabel ikut rilis Xentrix biasa, dalam keadaan mati. Klien lain tidak melihat menunya.
-- Aktivasi memakai kunci lisensi bertanda tangan yang terikat mesin, mengikuti pola EDGE. `MenuAccessService` sudah menyembunyikan menu EDGE tanpa lisensi, termasuk untuk superadmin.
-- Perlu jenis lisensi baru, misalnya `MODULE`, di CORE dan HQ. Saat ini hanya ada `CORE`, `EDGE`, `BRANCH`.
-- Template Excel dikirim hanya ke klien ini dalam paket add-on, misalnya `surat-pk-v1`, dan disimpan di database supaya ikut backup.
-- Tab Surat PK di Master Kredit dan endpoint-nya ikut dijaga, karena memakai menu `MASTER_KREDIT` yang umum.
-- Pencatatan memakai riwayat lisensi dan paket per perusahaan di HQ.
+- Layar, kode backend, dan tabel Surat PK dalam keadaan mati.
+- Saklar modul umum untuk mengaktifkan add-on per instalasi.
 
-Alur pemasangan:
+**Paket EVANA**, hanya untuk klien ini:
+
+- Kunci lisensi yang membuka paket `EVANA` di mesin klien.
+- Template Excel klien.
+- Nilai default klien, misalnya `Tanjungpinang` dan mapping awal.
+- Manifest berisi nama paket, versi paket, daftar fitur, dan versi minimum Xentrix.
+
+Contoh nama file: `Xentrix-addon-evana-1.0.zip`.
+
+Contoh manifest (**USULAN**):
+
+```json
+{
+  "paket": "EVANA",
+  "versi": "1.0",
+  "minXentrix": "<versi Xentrix pertama yang memuat Surat PK>",
+  "fitur": ["SURAT_PK"]
+}
+```
+
+### 10.3 Aturan modular
+
+- Satu paket bisa berisi beberapa fitur. EVANA dimulai dengan Surat PK. Fitur khusus berikutnya untuk klien ini masuk ke versi EVANA berikutnya, misalnya 1.1.
+- Nama fitur di kode tetap umum (`suratpk`). `EVANA` adalah nama paket yang membuka fitur itu. Klien lain yang nanti butuh Surat PK bisa mendapat paket sendiri dengan template mereka.
+- Kode modul punya folder sendiri, misalnya `com.motokredit.suratpk` di backend dan `pages/pengajuan/suratpk` di frontend.
+- Modul membaca data kredit, nasabah, dan agunan lewat service yang sudah ada.
+- Satu pemeriksaan, misalnya `requireModule("SURAT_PK")`, menjaga menu, tab Master Kredit, dan semua endpoint. Tab Master perlu pemeriksaan ini karena memakai menu `MASTER_KREDIT` yang umum.
+- Nilai khusus klien, seperti `Tanjungpinang`, berasal dari paket dan tidak ditanam di kode.
+
+### 10.4 Pemasangan
 
 1. Klien memasang update Xentrix biasa yang sudah memuat modul.
-2. Tim menerbitkan kunci Surat PK dari HQ untuk mesin klien.
-3. Tim memasang paket add-on. Menu dan tab Master muncul.
-4. Update Xentrix berikutnya tetap memakai jalur biasa dan Surat PK tetap aktif.
+2. Tim menerbitkan kunci EVANA dari HQ untuk mesin klien.
+3. Paket EVANA dipasang. Menu dan tab Master muncul.
+4. Update Xentrix berikutnya tetap memakai jalur biasa dan EVANA tetap aktif.
 
-Versi Xentrix terpisah tidak disarankan. Setiap patch mengganti seluruh `app.jar` dan frontend serta hanya berlaku dari satu versi asal. Jalur terpisah berarti dua build untuk tiap perbaikan, risiko modul hilang jika patch biasa terpasang, dan risiko bentrok nomor Flyway.
+Yang perlu disiapkan:
 
-Konsekuensi add-on: kode modul ada di build semua klien dalam keadaan tidak aktif. Template klien tidak ikut.
+- Jenis lisensi baru di CORE dan HQ, misalnya `MODULE`. Saat ini hanya ada `CORE`, `EDGE`, `BRANCH`.
+- Penyaringan menu mengikuti pola EDGE di `MenuAccessService`, yang menyembunyikan menu tanpa lisensi termasuk untuk superadmin.
+- Dukungan paket add-on di HQ. Saat ini HQ hanya mengenali `Xentrix-update-*.zip` dan `Xentrix-full-*.zip`.
+- Pencatatan di riwayat lisensi dan paket per perusahaan di HQ.
+- Tabel modul baru didaftarkan di `FactoryWipeService`. Lihat 10.6.
 
-Catatan teknis: aktivasi CORE menjalankan factory wipe. Tabel modul baru perlu diperhitungkan di `FactoryWipeService`.
+**USULAN** teknis (L-4, L-5):
 
-### 10.3 Pertanyaan
+- Template disimpan di database supaya ikut backup.
+- Daftar fitur yang dibuka ikut ditandatangani di dalam kunci lisensi.
+- Paket ditolak dengan pesan jelas jika versi Xentrix terlalu lama.
+- Pembaruan paket EVANA tidak menimpa mapping dan data Surat PK yang sudah disimpan klien.
 
-**TANYA L-1.** Setuju dengan cara add-on? Aktivasi memakai lisensi bertanda tangan, atau saklar di `.env` server yang lebih murah tetapi bisa diubah siapa pun yang punya akses ke file itu? **USULAN:** lisensi bertanda tangan.
+### 10.5 Batasan dan alasan
 
-**TANYA L-2.** Surat PK boleh dipakai saat trial? **USULAN:** tidak, sama seperti EDGE yang butuh CORE aktif.
+- Paket EVANA membawa kunci, template, dan pengaturan. Kodenya datang lewat update Xentrix biasa, jadi fitur baru butuh satu rilis Xentrix sebelum bisa diaktifkan.
+- Kode modul ada di build semua klien dalam keadaan tidak aktif. Template klien tidak ikut.
+- Versi Xentrix terpisah tidak dipakai. Setiap patch mengganti seluruh `app.jar` dan frontend serta hanya berlaku dari satu versi asal. Jalur terpisah berarti dua build untuk tiap perbaikan, risiko modul hilang jika patch biasa terpasang, dan risiko bentrok nomor Flyway.
+- Sistem plugin yang membawa kode di dalam paket belum dibuat. Pertimbangkan lagi jika banyak klien punya fitur khusus masing-masing, atau jika kodenya harus dirahasiakan.
 
-**TANYA L-3.** Pemasangan template hanya oleh tim kita? **USULAN:** ya, lewat superadmin.
+### 10.6 Wipe saat aktivasi CORE
+
+**PUTUS:** saat factory wipe berjalan, Surat PK dimulai dari awal.
+
+| Data | Perlakuan |
+|---|---|
+| Overwrite, isian manual, agunan terpilih, riwayat unduhan | Dihapus |
+| Pengaturan mapping Master Kredit | Dihapus, kembali ke default dari paket EVANA |
+| Template terpasang | Dipertahankan |
+| Catatan aktivasi EVANA | Dipertahankan |
+
+- Tabel yang dihapus dimasukkan ke `CLEAR_TABLES` di `FactoryWipeService`. Jika tabel dengan foreign key ke `loan_contracts`, `agunan`, atau `debitur` tertinggal, aktivasi CORE gagal untuk **semua** klien.
+- Wipe mengulang ID dari 1, jadi data per kredit wajib ikut terhapus agar tidak menempel ke kredit baru.
+- Default dari paket EVANA disimpan terpisah dari pengaturan mapping, supaya bisa dipakai lagi setelah wipe.
+- Tabel yang dipertahankan tidak boleh punya foreign key ke tabel yang dihapus.
+- Wipe berjalan pada aktivasi CORE pertama, dan juga saat backup dipulihkan di mesin lain lalu kunci CORE baru dimasukkan. Di mesin baru, EVANA butuh kunci baru.
+
+### 10.7 Dampak ke modul lain
+
+Risiko rendah. Surat PK hanya membaca data kredit, nasabah, dan agunan, lalu menulis ke tabelnya sendiri. Dropping, angsuran, jurnal, dan EOD tidak diubah.
+
+Aturan pemisahan untuk implementasi:
+
+- Surat PK boleh memanggil Kredit, Nasabah, dan Agunan. Modul-modul itu tidak memanggil Surat PK.
+- Migrasi hanya menambah tabel baru.
+- Hapus draft kredit harus tetap jalan. Jika S-4 disetujui, pakai `ON DELETE CASCADE` supaya kode Kredit tidak berubah.
+- Pergantian nasabah dideteksi di Surat PK dengan menyimpan ID nasabah saat data disimpan.
+- Surat PK memakai endpoint sendiri. Endpoint Kredit yang ada tidak dibuka untuk menu ini, karena sebagian tidak mengecek cakupan cabang.
+- Pemeriksaan baru di `MenuAccessService` hanya berlaku untuk menu add-on.
+- Daftar menu di pengaturan user (`UserAdminController`) ikut disaring. Saat ini daftar itu menampilkan semua menu.
+- Template hilang atau rusak hanya menonaktifkan add-on. Backend tetap bisa start.
+
+**USULAN** operasional (L-5):
+
+- Isi paket ditandatangani, dengan batas ukuran dan daftar file yang diizinkan. Batas upload saat ini 5 MB, dan workbook sekitar 240 KB.
+- Restore backup mengganti seluruh database, termasuk lisensi. Backup sebelum EVANA dipasang akan menghilangkan EVANA, jadi file paket disimpan.
+- Template di paket EVANA sudah bersih. File COBA berisi data yang tampak seperti data nasabah asli dan sudah ada di git. Template klien sebaiknya disimpan di luar source bersama.
+- Versi EVANA yang terpasang ditampilkan di layar lisensi.
+- Siapkan tes otomatis untuk mapping dan satu contoh hasil Excel untuk dicek sebelum rilis.
+
+Uji sebelum rilis:
+
+- Aktivasi CORE dan factory wipe
+- Hapus draft kredit yang punya data Surat PK
+- Kunci lisensi CORE, EDGE, dan BRANCH yang lama
+- Instalasi dengan dan tanpa EVANA
+
+### 10.8 Pertanyaan
+
+Lihat L-2 s/d L-6 di bagian 11.
 
 ---
 
-## 11. Yang belum dikerjakan
+## 11. Pertanyaan terbuka per phase
 
-- Menu Surat PK belum dibuat
-- Tab Master Surat PK belum dibuat
-- Overlay simpan/overwrite/revert belum dibuat
-- Mapping final tiap sel Inputan belum semua dikunci
-- Aturan multi-agunan belum final
-- Mapping uang sewa beli ditunda
-- Temuan sheet selain Inputan belum diputuskan (W-5 s/d W-7)
-- Cara aktivasi modul khusus klien belum diputuskan
-- Arti format ID_COS belum ditanyakan ke klien
-- Sample data COBA sengaja belum dibersihkan
+Isi kolom **Jawaban**, lalu perbarui bagian spesifikasi terkait. Kolom **Usulan** belum mengikat. Kode S, T, C, H-2, W-8, W-9, dan L-4 s/d L-6 ditambahkan saat dokumen ini dirapikan.
 
-Urutan yang disepakati sementara:
+### Untuk PHASE 1.2–1.3
 
-1. Lengkapi dokumen ini
-2. Kunci pertanyaan yang masih terbuka
-3. **USULAN:** prototipe backend yang mengisi salinan workbook, lalu cek logo, tata letak, pengaturan cetak, dan hitung ulang di Excel
-4. Baru buat menu
-5. Uji terima sesuai keputusan no. 34
+| Kode | Pertanyaan | Usulan | Jawaban |
+|---|---|---|---|
+| W-1 | Tautan `[1]Inputan` di Penjamin dibereskan sekarang atau menjelang produksi? | Sekarang, dan hapus tautan luarnya | Sekarang, tautan luar dihapus |
+| W-8 | Sel isian di salinan template kerja dikosongkan sejak awal? File COBA asli tetap utuh. | Ya | Ya |
+| H-1 | `J8`: A tetap `=TODAY()`, B tulis tanggal sistem sebagai nilai, atau C lainnya? | B | B |
+| P-2 | Format gabungan alamat KTP? | Ikuti contoh: `{alamat} RT/RW : {rt}/{rw} Kelurahan/Desa {kel} Kecamatan {kec} {kab/kota}` | Ikuti usulan |
+| P-7 | Field kosong ditulis kosong atau `-`? Sel kosong yang dibaca langsung tampil `0`. | `-` untuk teks, kosong untuk angka | `-` untuk teks, kosong untuk angka |
+| K-1 | Format Merek / Type? | `{merk} {tipe}` | `{merk} {tipe}` |
+| T-1 | Tipe dan format sel di 6.5 disetujui? | Ya | Ya |
+
+### Untuk PHASE 2.1–2.3
+
+| Kode | Pertanyaan | Usulan | Jawaban |
+|---|---|---|---|
+| M-2 | Kode menu? | `PENGAJUAN_SURAT_PK` | |
+| M-4 | Siapa yang langsung mendapat menu? | Assignable seperti menu Pengajuan lain | |
+| M-6 | Posisi kartu di hub? | Setelah Scoring | |
+| U-1 | Status kredit yang bisa dipilih? | Draft, Menunggu dropping, Aktif | |
+| U-3 | Kolom pencarian? | No. referensi, CIF, nama, no. kontrak | |
+| U-5 | Nasabah Draft boleh dipilih lewat kreditnya? Nama bisa berisi `Draft — {NIK}`. | Tidak | |
+| K-5 | Tanpa agunan COMPLETE, bagian kendaraan kosong dan unduh tetap boleh? | Ya | |
+| U-6 | Bentuk halaman? | Satu halaman panjang per bagian | |
+| U-20 | Mirip form Excel atau tabel checklist? | Form rapi per bagian dengan urutan seperti Excel | |
+| U-26 | Unduhan selalu berisi semua sheet? | Ya | |
+
+### Untuk PHASE 3.1–3.3
+
+| Kode | Pertanyaan | Usulan | Jawaban |
+|---|---|---|---|
+| S-1 | Staff boleh sengaja mengosongkan field otomatis? | Ya, disimpan sebagai overwrite kosong | |
+| S-2 | Unduh saat ada perubahan belum disimpan? | Tawarkan Simpan & Unduh atau batal | |
+| H-2 | Tanggal ikut data live, dan `J9` mengikuti `J8` yang dioverwrite? | Ya | |
+| G-7 | Overwrite kendaraan menempel ke mana? | Per kredit + agunan untuk `J32`–`J44`. Tanpa agunan, menempel ke kredit | |
+| G-1 | Lebih dari satu agunan, staff memilih satu? | Ya | |
+| G-2 | Belum memilih: kendaraan kosong dan unduh boleh? | Ya | |
+| G-3 | Pilihan disimpan bersama data Surat PK? | Ya, termasuk pilihan otomatis | |
+| G-4 | Pilihan lama dipertahankan saat agunan bertambah? | Ya (jawaban sementara) | |
+| G-5 | Agunan terpilih dipindah ke kredit lain? | Kosongkan pilihan dan beri tahu user | |
+| G-6 | Isi daftar pilihan? | Merk/tipe, nopol, no. BPKB | |
+| G-8 | Satu kendaraan per unduhan? | Ya | |
+| S-3 | Dua user menyimpan bersamaan? | Tolak simpanan kedua dan minta muat ulang | |
+| S-4 | Draft kredit dihapus? | Data Surat PK ikut terhapus | |
+
+### Untuk PHASE 4.1–4.3
+
+| Kode | Pertanyaan | Usulan | Jawaban |
+|---|---|---|---|
+| K-2 | Mapping pokok, bunga, administrasi, uang sewa? | Versi pertama hanya isi manual, dengan peringatan jika `K48`/`K49` kosong | |
+| T-2 | Daftar pilihan dropdown di bagian 5 final? | Ya, tanpa "Kota dari alamat perusahaan" | |
+| P-6 | Bagian pasangan untuk nasabah belum kawin? | Tetap tampil, opsional | |
+| D-2 | Bagian penjamin jika tidak ada penjamin? | Tetap tampil, opsional | |
+| U-7 | Status per bagian atau per field? | Keduanya | |
+| U-8 | Ringkasan di atas? | Ya | |
+| U-9 | Tampilkan hasil rumus? | Hanya `K50` | |
+| U-11 | Peringatan sebelum unduh jika ada yang kosong? | Ya | |
+| U-12 | Teks peringatan? | `Masih ada data kosong. File tetap bisa diunduh.` | |
+| U-13 | Data Nasabah kosong? | Isi lewat overwrite, plus petunjuk singkat | |
+| U-14 | Data Kredit kosong? | Sama dengan U-13 | |
+| U-15 | Data Agunan kosong? | Sama dengan U-13 | |
+| U-16 | User tanpa menu sumber? | Sama dengan U-13 | |
+| U-18 | Cara memuat ulang data sumber? | Tombol muat ulang | |
+| U-21 | `-` dianggap kosong? | Ya jika dari data sumber, tidak jika sengaja diisi staff | |
+| U-22 | Angka `0` dianggap terisi? | Ya | |
+| U-24 | Warna status? | Hijau terisi, kuning kosong, biru diubah, abu-abu rumus | |
+| U-25 | Kapan bagian dianggap lengkap? | Semua field non-opsional terisi, termasuk field manual | |
+| U-4 | Perlu riwayat unduhan? | Ya, catat siapa dan kapan | |
+
+### Untuk PHASE 5.1–5.4
+
+| Kode | Pertanyaan | Usulan | Jawaban |
+|---|---|---|---|
+| L-2 | Surat PK boleh dipakai saat trial? | Tidak | |
+| L-4 | Masa berlaku lisensi modul dan isi klaimnya? | Ikuti pola EDGE, daftar fitur ikut ditandatangani | |
+| L-3 | Siapa yang memasang paket? | Tim kita lewat superadmin | |
+| L-5 | Usulan teknis di 10.4 dan 10.7 disetujui? | Ya | |
+| L-6 | Paket add-on dirakit HQ atau manual? | Dirakit manual, HQ mencatat dan membagikannya | |
+
+### Untuk PHASE 6.1–6.3
+
+| Kode | Pertanyaan | Usulan | Jawaban |
+|---|---|---|---|
+| W-3 | Template produksi dari file COBA atau file FINAL lain? | Tanya klien | |
+| W-5 | Siapa mengisi `XXX` dan membetulkan tahun `2026`? | Klien memberi isinya | |
+| W-6 | Sisa data contoh di sheet lain? | Dibersihkan | |
+| W-7 | `Penjamin!C22`, `C25`, `R70` perlu dibetulkan? | Tanya klien | |
+| W-9 | Isian manual di sheet lain tetap diketik di Excel? | Ya untuk versi pertama | |
+| C-1 | Apa arti dan format ID_COS `05260032`? | Tanya klien. Sementara pakai no. referensi | |
+| M-5 | Perlu panduan Pusat Bantuan? | Ya | |
+
+### Sudah ditutup
+
+- W-2, W-4: keputusan no. 17 dan 19.
+- U-2: keputusan no. 32.
+- U-10: keputusan no. 13.
+- U-17, U-19: usang, field manual diisi di Surat PK.
+- L-1: add-on EVANA dengan lisensi bertanda tangan.
 
 ---
 
@@ -741,77 +1087,22 @@ Jawaban agunan:
 
 Sheet selain Inputan sudah diperiksa. Temuannya di bagian 3.2.
 
----
+### 30 Desember 2026, paket EVANA
 
-## 13. Pertanyaan yang masih terbuka
+1. Surat PK dikirim lewat paket add-on terpisah bernama **EVANA**.
+2. Satu versi Xentrix untuk semua klien. Kode modul ikut update biasa dalam keadaan mati.
+3. Paket EVANA membawa kunci lisensi, template, default klien, dan manifest.
+4. Paket dibuat modular supaya bisa menampung fitur khusus lain.
+5. Saat factory wipe aktivasi CORE, semua data Surat PK dihapus dan mapping kembali ke default EVANA. Template dan aktivasi EVANA dipertahankan.
 
-Tulis jawaban di sini saat diskusi lanjut.
+### 30 Desember 2026, rencana implementasi
 
-### Workbook
+1. Pengerjaan dibagi menjadi 6 section dan 19 phase (bagian 0).
+2. Lisensi sungguhan dikerjakan setelah fitur Surat PK. Sebelum itu dipakai saklar khusus dev.
+3. Semua pertanyaan terbuka dikumpulkan di bagian 11 dan dikelompokkan per phase.
 
-- W-1:
-- W-3:
-- W-5:
-- W-6:
-- W-7:
-- H-1:
-- ID_COS (jawaban klien):
+### 30 Desember 2026, Section 1
 
-### Format / tampilan data
-
-- P-2:
-- P-6:
-- P-7:
-- K-1:
-- K-2:
-- D-2:
-
-### Layar Surat PK
-
-- U-1:
-- U-2: Ikut pola menu Kredit.
-- U-3:
-- U-4:
-- U-5:
-- U-6:
-- U-7:
-- U-8:
-- U-9:
-- U-11:
-- U-12:
-- U-13:
-- U-14:
-- U-15:
-- U-16:
-- U-18:
-- U-20:
-- U-21:
-- U-22:
-- U-24:
-- U-25:
-- U-26:
-
-### Multi-agunan, belum final
-
-- G-1:
-- G-2:
-- G-3:
-- G-4:
-- G-5:
-- G-6:
-- G-7:
-- G-8:
-- K-5:
-
-### Menu
-
-- M-2:
-- M-4:
-- M-5:
-- M-6:
-
-### Modul khusus klien
-
-- L-1:
-- L-2:
-- L-3:
+1. PHASE 1.1–1.3 selesai. Semua usulan untuk W-1, W-8, H-1, P-2, P-7, K-1, dan T-1 diterima.
+2. Apache POI dipakai untuk mengisi workbook.
+3. Nama bulan di `R8`/`R10` dan format angka `R45:R52` bergantung locale Excel. Perlu dicek di komputer klien sebelum 6.1.
