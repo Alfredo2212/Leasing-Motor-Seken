@@ -48,6 +48,8 @@ import { DenahListPage } from './pages/pengajuan/DenahListPage'
 import { LaporanBapListPage } from './pages/pengajuan/LaporanBapListPage'
 import { ScoringListPage } from './pages/pengajuan/scoring/ScoringListPage'
 import { ScoringWizardPage } from './pages/pengajuan/scoring/ScoringWizardPage'
+import { SuratPkDetailPage } from './pages/pengajuan/suratpk/SuratPkDetailPage'
+import { SuratPkListPage } from './pages/pengajuan/suratpk/SuratPkListPage'
 import { MasterPengajuanBapPage } from './pages/master/MasterPengajuanBapPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
 import { PelunasanPage } from './pages/master/PelunasanPage'
@@ -438,6 +440,22 @@ function App() {
                 element={
                   <RequireMenu>
                     <ScoringWizardPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/surat-pk"
+                element={
+                  <RequireMenu>
+                    <SuratPkListPage />
+                  </RequireMenu>
+                }
+              />
+              <Route
+                path="/pengajuan/surat-pk/:id"
+                element={
+                  <RequireMenu>
+                    <SuratPkDetailPage />
                   </RequireMenu>
                 }
               />

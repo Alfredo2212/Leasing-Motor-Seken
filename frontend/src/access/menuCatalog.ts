@@ -23,6 +23,7 @@ export type MenuCode =
   | 'PENGAJUAN_DENAH'
   | 'PENGAJUAN_CHECKLIST'
   | 'PENGAJUAN_SCORING'
+  | 'PENGAJUAN_SURAT_PK'
   | 'TRANSAKSI_SETORAN'
   | 'TRANSAKSI_PENARIKAN'
   | 'TRANSAKSI_PEMINDAHBUKUAN'
@@ -143,6 +144,11 @@ export const MENU_CATALOG: MenuDef[] = [
     label: 'Pengajuan Kredit / Checklist Kredit',
   },
   { code: 'PENGAJUAN_SCORING', path: '/pengajuan/scoring', label: 'Pengajuan Kredit / Scoring' },
+  {
+    code: 'PENGAJUAN_SURAT_PK',
+    path: '/pengajuan/surat-pk',
+    label: 'Pengajuan Kredit / Surat PK',
+  },
   { code: 'TRANSAKSI_SETORAN', path: '/transaksi/setoran', label: 'Transaksi / Transaksi Setoran' },
   { code: 'TRANSAKSI_PENARIKAN', path: '/transaksi/penarikan', label: 'Transaksi / Transaksi Penarikan' },
   {
@@ -336,6 +342,7 @@ const PENGAJUAN_MENU_CODES: MenuCode[] = [
   'PENGAJUAN_DENAH',
   'PENGAJUAN_CHECKLIST',
   'PENGAJUAN_SCORING',
+  'PENGAJUAN_SURAT_PK',
 ]
 
 /** Menu Edge grants (tab Menu Edge — PHASE 2.4; bukan checklist CORE). */
@@ -371,6 +378,19 @@ export const EDGE_LICENSED_MENU_CODES: MenuCode[] = [
   'SETTING_MODEL_AI_FOTO_AGUNAN',
   'SETTING_SMTP',
 ]
+
+export type AddonModule = 'SURAT_PK'
+
+/** Menu add-on → kode modul yang membukanya. Disembunyikan bila modul mati. */
+export const ADDON_MENU_MODULES: Partial<Record<MenuCode, AddonModule>> = {
+  PENGAJUAN_SURAT_PK: 'SURAT_PK',
+}
+
+/** False hanya untuk menu add-on yang modulnya mati. */
+export function isAddonMenuAvailable(code: string, activeModules: readonly string[]): boolean {
+  const module = ADDON_MENU_MODULES[code as MenuCode]
+  return !module || activeModules.includes(module)
+}
 
 const TRANSAKSI_MENU_CODES: MenuCode[] = [
   'TRANSAKSI_SETORAN',
@@ -651,6 +671,9 @@ export function menuCodeForPath(pathname: string): MenuCode | 'DASHBOARD' | HubM
   if (pathname === '/pengajuan/scoring' || pathname.startsWith('/pengajuan/scoring/')) {
     return 'PENGAJUAN_SCORING'
   }
+  if (pathname === '/pengajuan/surat-pk' || pathname.startsWith('/pengajuan/surat-pk/')) {
+    return 'PENGAJUAN_SURAT_PK'
+  }
   if (pathname === '/backup/database' || pathname.startsWith('/backup/database/')) {
     return 'BACKUP_DATABASE'
   }
@@ -853,6 +876,10 @@ export function hasMenu(menus: string[] | undefined, code: string, sa?: boolean)
   }
   // Menu EDGE: hormati strip BE (resolveMenus) meskipun SA — tanpa lisensi tidak di daftar.
   if ((EDGE_LICENSED_MENU_CODES as string[]).includes(code)) {
+    return (menus ?? []).includes(code)
+  }
+  // Menu add-on: sama, hormati strip BE meskipun SA.
+  if (code in ADDON_MENU_MODULES) {
     return (menus ?? []).includes(code)
   }
   if (sa) {

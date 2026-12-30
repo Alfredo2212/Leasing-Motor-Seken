@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import {
   EDGE_MENU_CODES,
   EDGE_MENU_LABELS,
+  isAddonMenuAvailable,
   MENU_ASSIGNMENT_GROUPS,
   MENU_ASSIGNMENT_STANDALONE,
   MENU_CATALOG,
@@ -40,7 +41,7 @@ export function UserMenuPage() {
   const userId = Number(id)
   const navigate = useNavigate()
   const { user: me, refresh } = useAuth()
-  const { edgeLicensed } = useBranding()
+  const { edgeLicensed, activeModules } = useBranding()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [savingEdge, setSavingEdge] = useState(false)
@@ -98,7 +99,13 @@ export function UserMenuPage() {
     return map
   }, [catalog])
 
-  const catalogCodes = useMemo(() => new Set(catalog.map((c) => c.code)), [catalog])
+  const catalogCodes = useMemo(
+    () =>
+      new Set(
+        catalog.map((c) => c.code).filter((code) => isAddonMenuAvailable(code, activeModules)),
+      ),
+    [catalog, activeModules],
+  )
 
   const groups = useMemo(
     () =>

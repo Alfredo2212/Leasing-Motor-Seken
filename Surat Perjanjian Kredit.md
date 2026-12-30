@@ -39,9 +39,9 @@ Aturan umum:
 | 1.1 | Prototipe pengisian Excel | – | Selesai |
 | 1.2 | Template kerja | 1.1 | Selesai |
 | 1.3 | Katalog field dan penulis Excel | 1.2 | Selesai |
-| 2.1 | Saklar modul, menu, dan akses | 1.3 | Belum |
-| 2.2 | Pencarian kredit dan pemuatan data | 2.1 | Belum |
-| 2.3 | Preview dan unduh Excel | 2.2 | Belum |
+| 2.1 | Saklar modul, menu, dan akses | 1.3 | Selesai |
+| 2.2 | Pencarian kredit dan pemuatan data | 2.1 | Selesai |
+| 2.3 | Preview dan unduh Excel | 2.2 | Selesai |
 | 3.1 | Simpan, overwrite, revert | 2.3 | Belum |
 | 3.2 | Pilihan multi-agunan | 3.1 | Belum |
 | 3.3 | Kasus tepi data tersimpan | 3.2 | Belum |
@@ -123,7 +123,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 
 #### PHASE 2.1 — Saklar modul, menu, dan akses
 
-- **Putuskan dulu:** M-2, M-4, M-6.
+- **Putuskan dulu:** M-2, M-4, M-6 (sudah dijawab).
 - **Spesifikasi:** 9, 10.3, 10.7.
 - **Cakupan:** pemeriksaan modul dan kerangka menu.
 - **Di luar cakupan:** lisensi sungguhan (5.1), tab Master (4.1).
@@ -134,10 +134,17 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   4. Kirim status modul ke frontend mengikuti pola `edgeLicensed`, karena `hasMenu` meloloskan superadmin.
   5. Tambah route di `App.tsx`, kartu di `PengajuanHubPage.tsx`, dan cek `AppShell.tsx`.
 - **Selesai jika:** saat mati, menu tidak terlihat dan endpoint ditolak, termasuk untuk superadmin. Saat hidup, menu mengikuti hak akses. Menu lain tidak berubah.
+- **Hasil (30 Desember 2026):** lulus. 6 tes unit dan uji di backend serta browser.
+  - Pemeriksaan umum ada di `com.motokredit.addon.AddonModuleCheck` (`requireModule("SURAT_PK")`).
+  - Saklar dev `ADDON_DEV_MODULES=SURAT_PK`, default mati. Cara mudah: `python scripts/suratpk/jalankan_dev.py`. `mvn spring-boot:run` tidak jalan dengan konfigurasi jar tipis saat ini, jadi skrip itu menjalankan `target/classes`.
+  - Saklar hanya dihormati bila backend berjalan dari folder kelas. Saat berjalan dari jar, saklar diabaikan.
+  - Menu `PENGAJUAN_SURAT_PK` di `/pengajuan/surat-pk`, setelah Scoring. Tanpa migrasi seed, sama seperti Scoring: superadmin otomatis, user lain diberi lewat Aktifkan Menu.
+  - Saat modul mati, pemberian menu baru ditolak dan pemberian lama yang tersembunyi dipertahankan.
+  - Status modul dikirim sebagai `activeModules` di status lisensi dan tersedia lewat `useBranding()`.
 
 #### PHASE 2.2 — Pencarian kredit dan pemuatan data
 
-- **Putuskan dulu:** U-1, U-3, U-5, K-5.
+- **Putuskan dulu:** U-1, U-3, U-5, K-5 (sudah dijawab).
 - **Spesifikasi:** 4.3, 5, 6, 8, 9.
 - **Cakupan:** endpoint baca milik Surat PK.
 - **Di luar cakupan:** simpan, pilihan multi-agunan.
@@ -148,10 +155,18 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   4. Ambil default khusus klien dari konfigurasi dev sementara.
 - **Selesai jika:** user dengan menu Surat PK saja bisa mencari kredit, kredit di luar cakupan cabang ditolak, dan tes mapping lulus.
 - **Stop & tanya jika:** perlu mengubah perilaku service Kredit, Nasabah, atau Agunan.
+- **Hasil (30 Desember 2026):** lulus. 13 tes unit dan uji API di backend.
+  - `GET /api/pengajuan/surat-pk/kredit?q=&cabang=` dan `GET /api/pengajuan/surat-pk/kredit/{id}`.
+  - Filter cabang daftar sama dengan menu Kredit. Detail dan unduhan menerima kredit dari cabang mana pun dalam cakupan user.
+  - `SuratPkMapper` menghitung semua nilai asli. `SuratPkMappingKey` dan `SuratPkSumber` baru memuat sumber default dan Isi manual. Tiga sel jatuh tempo berbagi satu pilihan.
+  - Default klien dibaca lewat `SuratPkPaket` dari `data/suratpk/default-surat-pk.json`, dibuat oleh `siapkan_template.py`. Tanpa file itu, Bertempat kosong.
+  - Kode Kredit, Nasabah, dan Agunan tidak diubah. Cabang kredit dan nama wilayah dibaca langsung dari repository karena service yang ada tidak menyediakannya.
+  - Dua atau lebih agunan COMPLETE: data kendaraan kosong sampai 3.2.
+  - Bila semua komponen penghasilan kosong, `K26` dibiarkan kosong. Nilai sumber yang tidak didukung Excel dilewati.
 
 #### PHASE 2.3 — Preview dan unduh Excel
 
-- **Putuskan dulu:** U-6, U-20, U-26.
+- **Putuskan dulu:** U-6, U-20, U-26 (sudah dijawab).
 - **Spesifikasi:** 4.2, 7.
 - **Cakupan:** halaman baca-saja dan tombol Unduh Excel di `frontend/src/pages/pengajuan/suratpk`.
 - **Di luar cakupan:** edit dan indikator status lengkap.
@@ -159,6 +174,11 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   1. Halaman pilih kredit dan preview per bagian.
   2. Endpoint unduh. Ganti karakter `/` pada no. referensi dan karakter terlarang lain di nama file.
 - **Selesai jika:** alur pilih kredit sampai unduh berjalan di browser, termasuk untuk kredit dengan data kosong.
+- **Hasil (30 Desember 2026):** lulus. Diuji di browser dengan user yang hanya punya menu Surat PK dan dengan superadmin, memakai salinan database sementara.
+  - `GET /api/pengajuan/surat-pk/kredit/{id}/excel`. Contoh nama file: `Surat-PK-Budi Santoso-REF-2026-09101.xlsx`.
+  - Preview satu halaman per bagian, menampilkan nilai dan sumber tiap field. `J18` menampilkan hasil rumus salin Alamat KTP.
+  - Hasil unduhan dibuka di Excel dan rumusnya terhitung ulang. Template yang hilang hanya menggagalkan unduhan dengan pesan jelas.
+  - 724 tes backend dan build frontend lulus.
 
 ### Section 3 — Pengeditan
 
@@ -710,6 +730,9 @@ Arah yang sudah **PUTUS**:
 - Revert ke data asli
 - Simpan dengan tombol
 - Unduh selalu boleh
+- Satu halaman panjang per bagian (U-6)
+- Form rapi per bagian dengan urutan seperti Excel (U-20)
+- Unduhan selalu berisi semua sheet (U-26)
 
 **USULAN** tampilan, belum dikunci detailnya:
 
@@ -759,9 +782,9 @@ Sheet Inputan hanya punya satu blok DATA KENDARAAN.
 
 | Jumlah agunan COMPLETE | Perilaku |
 |---|---|
-| 0 | Lihat K-5. |
+| 0 | **PUTUS (K-5).** Data kendaraan kosong, unduh tetap boleh. |
 | 1 | **PUTUS.** Isi otomatis, tanpa picker. |
-| 2 atau lebih | Excel tidak punya blok kendaraan kedua. Cara pilih **belum final**. |
+| 2 atau lebih | Excel tidak punya blok kendaraan kedua. Cara pilih **belum final**. Sementara data kendaraan kosong. |
 
 Harga OTR / DP / tenor tetap dari kredit, meskipun kendaraan diambil dari satu agunan.
 
@@ -789,7 +812,13 @@ Aturan multi-agunan menunggu G-1 s/d G-8 di bagian 11. Pada usulan G-7, harga, D
 
 Surat PK perlu endpoint sendiri, supaya user yang hanya punya menu ini tetap bisa memilih kredit.
 
-Pertanyaan terkait: M-2, M-4, M-5, M-6 di bagian 11.
+| Kode menu | **PUTUS (M-2).** `PENGAJUAN_SURAT_PK` |
+| Pemberian menu | **PUTUS (M-4).** Assignable seperti menu Pengajuan lain. |
+| Posisi kartu | **PUTUS (M-6).** Setelah Scoring. |
+| Kredit yang bisa dipilih | **PUTUS (U-1, U-5).** Draft, Menunggu dropping, dan Aktif, dengan nasabah COMPLETE. |
+| Pencarian | **PUTUS (U-3).** No. referensi, CIF, nama, no. kontrak. |
+
+Pertanyaan terkait: M-5 di bagian 11.
 
 Master Kredit saat ini sudah punya tab: Produk, Auto Debet, Jadwal Kredit, Kolektibilitas, Pelunasan Dipercepat, Biaya Kredit, Peringatan Kredit. Tab Surat PK akan menambah di grup itu.
 
@@ -943,16 +972,16 @@ Isi kolom **Jawaban**, lalu perbarui bagian spesifikasi terkait. Kolom **Usulan*
 
 | Kode | Pertanyaan | Usulan | Jawaban |
 |---|---|---|---|
-| M-2 | Kode menu? | `PENGAJUAN_SURAT_PK` | |
-| M-4 | Siapa yang langsung mendapat menu? | Assignable seperti menu Pengajuan lain | |
-| M-6 | Posisi kartu di hub? | Setelah Scoring | |
-| U-1 | Status kredit yang bisa dipilih? | Draft, Menunggu dropping, Aktif | |
-| U-3 | Kolom pencarian? | No. referensi, CIF, nama, no. kontrak | |
-| U-5 | Nasabah Draft boleh dipilih lewat kreditnya? Nama bisa berisi `Draft — {NIK}`. | Tidak | |
-| K-5 | Tanpa agunan COMPLETE, bagian kendaraan kosong dan unduh tetap boleh? | Ya | |
-| U-6 | Bentuk halaman? | Satu halaman panjang per bagian | |
-| U-20 | Mirip form Excel atau tabel checklist? | Form rapi per bagian dengan urutan seperti Excel | |
-| U-26 | Unduhan selalu berisi semua sheet? | Ya | |
+| M-2 | Kode menu? | `PENGAJUAN_SURAT_PK` || Ikuti usulan |
+| M-4 | Siapa yang langsung mendapat menu? | Assignable seperti menu Pengajuan lain || Ikuti usulan |
+| M-6 | Posisi kartu di hub? | Setelah Scoring || Ikuti usulan |
+| U-1 | Status kredit yang bisa dipilih? | Draft, Menunggu dropping, Aktif || Ikuti usulan |
+| U-3 | Kolom pencarian? | No. referensi, CIF, nama, no. kontrak || Ikuti usulan |
+| U-5 | Nasabah Draft boleh dipilih lewat kreditnya? Nama bisa berisi `Draft — {NIK}`. | Tidak || Ikuti usulan |
+| K-5 | Tanpa agunan COMPLETE, bagian kendaraan kosong dan unduh tetap boleh? | Ya || Ikuti usulan |
+| U-6 | Bentuk halaman? | Satu halaman panjang per bagian || Ikuti usulan |
+| U-20 | Mirip form Excel atau tabel checklist? | Form rapi per bagian dengan urutan seperti Excel || Ikuti usulan |
+| U-26 | Unduhan selalu berisi semua sheet? | Ya || Ikuti usulan |
 
 ### Untuk PHASE 3.1–3.3
 
@@ -1106,3 +1135,8 @@ Sheet selain Inputan sudah diperiksa. Temuannya di bagian 3.2.
 1. PHASE 1.1–1.3 selesai. Semua usulan untuk W-1, W-8, H-1, P-2, P-7, K-1, dan T-1 diterima.
 2. Apache POI dipakai untuk mengisi workbook.
 3. Nama bulan di `R8`/`R10` dan format angka `R45:R52` bergantung locale Excel. Perlu dicek di komputer klien sebelum 6.1.
+
+### 30 Desember 2026, Section 2
+
+1. PHASE 2.1–2.3 selesai. Semua usulan untuk M-2, M-4, M-6, U-1, U-3, U-5, K-5, U-6, U-20, dan U-26 diterima.
+2. Sampai 3.2, kredit dengan lebih dari satu agunan COMPLETE membiarkan data kendaraan kosong.

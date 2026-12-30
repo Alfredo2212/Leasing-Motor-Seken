@@ -29,6 +29,7 @@ import { fetchMeAvatarBlob, uploadOwnAvatar } from '../api/auth'
 import { InterfaceAuditTracker } from '../audit/InterfaceAuditTracker'
 import {
   hasMenu,
+  isAddonMenuAvailable,
   canAccessSettingHub,
   canAccessMasterHub,
   canAccessPengajuanHub,
@@ -94,8 +95,10 @@ function buildPrimaryMenu(
   menus: string[] | undefined,
   sa: boolean,
   hubs: HubOpenHandlers,
+  activeModules: string[],
 ): MenuItem[] {
-  const can = (code: string) => hasMenu(menus, code, sa)
+  const can = (code: string) =>
+    isAddonMenuAvailable(code, activeModules) && hasMenu(menus, code, sa)
 
   const settingChildren: MenuItem[] = []
   if (can('SETTING_SISTEM')) {
@@ -169,6 +172,9 @@ function buildPrimaryMenu(
   }
   if (can('PENGAJUAN_SCORING')) {
     pengajuanChildren.push({ key: '/pengajuan/scoring', label: 'Scoring' })
+  }
+  if (can('PENGAJUAN_SURAT_PK')) {
+    pengajuanChildren.push({ key: '/pengajuan/surat-pk', label: 'Surat PK' })
   }
 
   const prosesChildren: MenuItem[] = []
@@ -446,7 +452,8 @@ export function AppShell() {
 function AppShellInner() {
   const { message } = App.useApp()
   const { user, logout, avatarRevision, applyUser } = useAuth()
-  const { namaSistem, displayName: systemDisplayName, tagline, appVersionLabel } = useBranding()
+  const { namaSistem, displayName: systemDisplayName, tagline, appVersionLabel, activeModules } =
+    useBranding()
   const { dayStatus } = useBusinessDay()
   const navigate = useNavigate()
   const location = useLocation()
@@ -498,8 +505,8 @@ function AppShellInner() {
         onOpenPelaporanHub: () => navigate('/pelaporan'),
         onOpenBackupHub: () => navigate('/backup'),
         onOpenAuditHub: () => navigate('/audit'),
-      }),
-    [user?.menus, user?.sa, navigate],
+      }, activeModules),
+    [user?.menus, user?.sa, navigate, activeModules],
   )
   const secondaryItems = useMemo(
     () => buildSecondaryMenu(user?.menus, Boolean(user?.sa)),
@@ -586,6 +593,9 @@ function AppShellInner() {
     }
     if (path.startsWith('/pengajuan/scoring')) {
       return '/pengajuan/scoring'
+    }
+    if (path.startsWith('/pengajuan/surat-pk')) {
+      return '/pengajuan/surat-pk'
     }
     if (path.startsWith('/master/laporan')) {
       return '/master/laporan'

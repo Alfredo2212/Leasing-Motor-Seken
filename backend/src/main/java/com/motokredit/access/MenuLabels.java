@@ -31,6 +31,7 @@ public final class MenuLabels {
           Map.entry(MenuCodes.PENGAJUAN_DENAH, "Pengajuan Kredit / Denah Lokasi"),
           Map.entry(MenuCodes.PENGAJUAN_CHECKLIST, "Pengajuan Kredit / Checklist Kredit"),
           Map.entry(MenuCodes.PENGAJUAN_SCORING, "Pengajuan Kredit / Scoring"),
+          Map.entry(MenuCodes.PENGAJUAN_SURAT_PK, "Pengajuan Kredit / Surat PK"),
           Map.entry(MenuCodes.TRANSAKSI_SETORAN, "Transaksi / Transaksi Setoran"),
           Map.entry(MenuCodes.TRANSAKSI_PENARIKAN, "Transaksi / Transaksi Penarikan"),
           Map.entry(MenuCodes.TRANSAKSI_PEMINDAHBUKUAN, "Transaksi / Transaksi Pemindahbukuan"),

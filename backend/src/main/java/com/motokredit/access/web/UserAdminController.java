@@ -66,6 +66,7 @@ public class UserAdminController {
     List<MenuCatalogItem> items =
         MenuCodes.ASSIGNABLE.stream()
             .filter(code -> !MenuCodes.OTORISASI_PENDING.equals(code))
+            .filter(menuAccessService::isAddonMenuAvailable)
             .map(code -> new MenuCatalogItem(code, MenuLabels.labelOf(code)))
             .toList();
     return ResponseEntity.ok(items);

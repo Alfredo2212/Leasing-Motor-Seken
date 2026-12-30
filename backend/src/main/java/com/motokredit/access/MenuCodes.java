@@ -1,6 +1,8 @@
 package com.motokredit.access;
 
+import com.motokredit.addon.AddonModules;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -79,6 +81,8 @@ public final class MenuCodes {
   public static final String PENGAJUAN_DENAH = "PENGAJUAN_DENAH";
   public static final String PENGAJUAN_CHECKLIST = "PENGAJUAN_CHECKLIST";
   public static final String PENGAJUAN_SCORING = "PENGAJUAN_SCORING";
+  /** Surat PK — hanya aktif bila modul add-on SURAT_PK aktif. */
+  public static final String PENGAJUAN_SURAT_PK = "PENGAJUAN_SURAT_PK";
 
   public static final String TRANSAKSI_SETORAN = "TRANSAKSI_SETORAN";
   public static final String TRANSAKSI_PENARIKAN = "TRANSAKSI_PENARIKAN";
@@ -166,6 +170,10 @@ public final class MenuCodes {
 
   public static final Set<String> EDGE_LICENSED_MENUS_SET = Set.copyOf(EDGE_LICENSED_MENUS);
 
+  /** Menu add-on → kode modul yang membukanya. Disembunyikan bila modul mati. */
+  public static final Map<String, String> ADDON_MENUS =
+      Map.of(PENGAJUAN_SURAT_PK, AddonModules.SURAT_PK);
+
   /** Pembukuan / Rincian ABA (Tabungan v1). */
   public static final String PEMBUKUAN_RINCIAN_ABA = "PEMBUKUAN_RINCIAN_ABA";
 
@@ -247,6 +255,7 @@ public final class MenuCodes {
       PENGAJUAN_DENAH,
       PENGAJUAN_CHECKLIST,
       PENGAJUAN_SCORING,
+      PENGAJUAN_SURAT_PK,
       TRANSAKSI_SETORAN,
       TRANSAKSI_PENARIKAN,
       TRANSAKSI_PEMINDAHBUKUAN,
@@ -309,6 +318,11 @@ public final class MenuCodes {
 
   public static boolean isEdgeAssignable(String menuCode) {
     return menuCode != null && EDGE_ASSIGNABLE_SET.contains(menuCode);
+  }
+
+  /** Kode modul add-on untuk menu ini, atau null bila menu biasa. */
+  public static String addonModuleOf(String menuCode) {
+    return menuCode == null ? null : ADDON_MENUS.get(menuCode);
   }
 
   public static boolean requiresEdgeLicense(String menuCode) {

@@ -1,6 +1,7 @@
 package com.motokredit.license.web.dto;
 
 import com.motokredit.license.LicensePhase;
+import java.util.List;
 
 public record LicenseStatusResponse(
     LicensePhase state,
@@ -14,8 +15,22 @@ public record LicenseStatusResponse(
     /** Jumlah baris Master Cabang (termasuk 001). */
     int branchSlotCount,
     /** Seat BRANCH berikutnya yang boleh di-redeem (≥ 2). */
-    int nextBranchSeat) {
+    int nextBranchSeat,
+    /** Kode modul add-on yang aktif di instalasi ini. */
+    List<String> activeModules) {
 
+  public LicenseStatusResponse withActiveModules(List<String> modules) {
+    return new LicenseStatusResponse(
+        state,
+        trialDisplay,
+        loginBlocked,
+        requestCode,
+        edgeLicensed,
+        branchLicensed,
+        branchSlotCount,
+        nextBranchSeat,
+        List.copyOf(modules));
+  }
   /** Factory singkat untuk tes / stub (slot pusat saja, next seat = 2). */
   public static LicenseStatusResponse of(
       LicensePhase state, String requestCode, boolean edgeLicensed) {
@@ -37,6 +52,7 @@ public record LicenseStatusResponse(
         edgeLicensed,
         branchLicensed,
         branchSlotCount,
-        nextBranchSeat);
+        nextBranchSeat,
+        List.of());
   }
 }

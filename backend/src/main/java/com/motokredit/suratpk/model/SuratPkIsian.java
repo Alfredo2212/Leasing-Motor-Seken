@@ -114,6 +114,18 @@ public final class SuratPkIsian {
     return (LocalDate) nilai.get(field);
   }
 
+  /** Nilai dalam bentuk teks baku, atau null bila kosong. */
+  public String bentukBaku(SuratPkField field) {
+    Object v = nilai.get(field);
+    if (v == null) {
+      return null;
+    }
+    if (v instanceof BigDecimal angka) {
+      return angka.stripTrailingZeros().toPlainString();
+    }
+    return v.toString();
+  }
+
   private static void wajibTipe(SuratPkField field, SuratPkTipe tipe) {
     if (field.tipe() != tipe) {
       throw new IllegalArgumentException(

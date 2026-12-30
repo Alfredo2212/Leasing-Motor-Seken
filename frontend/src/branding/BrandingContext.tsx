@@ -36,6 +36,8 @@ type BrandingContextValue = {
   loginBlocked: boolean
   /** True jika entitlement EDGE aktif. */
   edgeLicensed: boolean
+  /** Kode modul add-on yang aktif; kosong bila status belum termuat. */
+  activeModules: string[]
   /** True jika sudah ada ≥1 slot cabang tambahan (hasil redeem BRANCH). */
   branchLicensed: boolean
   /** Jumlah slot Master Cabang (termasuk 001); 0 bila status belum termuat. */
@@ -66,6 +68,8 @@ type BrandingContextValue = {
 }
 
 const BrandingContext = createContext<BrandingContextValue | undefined>(undefined)
+
+const NO_MODULES: string[] = []
 
 function cacheBust(branding: CompanyBranding | null): string | undefined {
   return branding?.updatedAt ?? undefined
@@ -151,6 +155,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   const licenseState = license?.state ?? null
   const loginBlocked = license?.loginBlocked === true
   const edgeLicensed = license?.edgeLicensed === true
+  const activeModules = license?.activeModules ?? NO_MODULES
   const branchLicensed = license?.branchLicensed === true
   const branchSlotCount = license?.branchSlotCount ?? 0
   const nextBranchSeat = license?.nextBranchSeat ?? 2
@@ -180,6 +185,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       licenseState,
       loginBlocked,
       edgeLicensed,
+      activeModules,
       branchLicensed,
       branchSlotCount,
       nextBranchSeat,
@@ -204,6 +210,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       licenseState,
       loginBlocked,
       edgeLicensed,
+      activeModules,
       branchLicensed,
       branchSlotCount,
       nextBranchSeat,

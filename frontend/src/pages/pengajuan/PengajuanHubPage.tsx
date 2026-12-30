@@ -1,17 +1,21 @@
 import {
   CheckSquareOutlined,
+  FileExcelOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
   FundProjectionScreenOutlined,
 } from '@ant-design/icons'
 import { useMemo } from 'react'
-import { hasMenu } from '../../access/menuCatalog'
+import { hasMenu, isAddonMenuAvailable } from '../../access/menuCatalog'
 import { useAuth } from '../../auth/AuthContext'
+import { useBranding } from '../../branding/BrandingContext'
 import { MenuHubPage, type HubCard } from '../hub/MenuHubPage'
 
 export function PengajuanHubPage() {
   const { user } = useAuth()
-  const can = (code: string) => hasMenu(user?.menus, code, user?.sa)
+  const { activeModules } = useBranding()
+  const can = (code: string) =>
+    isAddonMenuAvailable(code, activeModules) && hasMenu(user?.menus, code, user?.sa)
 
   const cards = useMemo<HubCard[]>(
     () =>
@@ -52,10 +56,19 @@ export function PengajuanHubPage() {
           tone: 'indigo' as const,
           visible: can('PENGAJUAN_SCORING'),
         },
+        {
+          key: 'surat-pk',
+          path: '/pengajuan/surat-pk',
+          title: 'Surat PK',
+          description: 'Pilih kredit dan unduh surat perjanjian kredit dalam format Excel.',
+          icon: <FileExcelOutlined />,
+          tone: 'teal' as const,
+          visible: can('PENGAJUAN_SURAT_PK'),
+        },
       ]
         .filter((c) => c.visible)
         .map(({ visible: _v, ...card }) => card),
-    [user?.menus, user?.sa],
+    [user?.menus, user?.sa, activeModules],
   )
 
   return (

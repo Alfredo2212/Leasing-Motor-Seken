@@ -4,6 +4,7 @@
 - Mengarahkan rumus [1]Inputan! ke Inputan! dan menghapus external link.
 - Membuang shared string yang tidak terpakai dan cache hasil rumus.
 - Mengaktifkan fullCalcOnLoad.
+- Membuat default-surat-pk.json di samping template bila belum ada.
 
 File sumber tidak diubah. Hanya memakai pustaka standar Python.
 
@@ -11,6 +12,7 @@ Pemakaian (dari root repo):
     python scripts/suratpk/siapkan_template.py [sumber.xlsx] [tujuan.xlsx]
 """
 
+import json
 import re
 import sys
 import zipfile
@@ -19,6 +21,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SUMBER = ROOT / "Surat-surat FINAL MSN COBA.xlsx"
 TUJUAN = ROOT / "data" / "suratpk" / "template-surat-pk.xlsx"
+
+# Default khusus klien untuk dev. Nanti diganti isi paket add-on.
+DEFAULT_KLIEN = {
+    "mapping": {
+        "BERTEMPAT": {"sumber": "KONSTANTA", "konstanta": "Tanjungpinang"},
+    }
+}
 
 # Sel isian Inputan. Harus sama dengan katalog SuratPkField, tanpa J8 dan J18 (rumus).
 SEL_ISIAN = {
@@ -150,6 +159,11 @@ def main():
             if not n.startswith("xl/externalLinks/"):
                 z.writestr(n, b)
     print(f"Template kerja dibuat: {tujuan}")
+
+    default = tujuan.parent / "default-surat-pk.json"
+    if not default.exists():
+        default.write_text(json.dumps(DEFAULT_KLIEN, indent=2) + "\n", encoding="utf-8")
+        print(f"Default dev dibuat: {default}")
 
 
 if __name__ == "__main__":

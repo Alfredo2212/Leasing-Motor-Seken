@@ -4,6 +4,7 @@ import com.motokredit.access.MenuCodes;
 import com.motokredit.access.MenuLabels;
 import com.motokredit.access.domain.UserMenu;
 import com.motokredit.access.repo.UserMenuRepository;
+import com.motokredit.addon.AddonModuleCheck;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.edge.EdgeFeatureGate;
@@ -13,6 +14,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,11 +24,27 @@ public class MenuAccessService {
 
   private final UserMenuRepository userMenuRepository;
   private final EdgeLicenseCheck edgeLicenseCheck;
+  private final AddonModuleCheck addonModuleCheck;
 
   public MenuAccessService(
       UserMenuRepository userMenuRepository, EdgeLicenseCheck edgeLicenseCheck) {
+    this(userMenuRepository, edgeLicenseCheck, AddonModuleCheck.NONE);
+  }
+
+  @Autowired
+  public MenuAccessService(
+      UserMenuRepository userMenuRepository,
+      EdgeLicenseCheck edgeLicenseCheck,
+      AddonModuleCheck addonModuleCheck) {
     this.userMenuRepository = userMenuRepository;
     this.edgeLicenseCheck = edgeLicenseCheck;
+    this.addonModuleCheck = addonModuleCheck;
+  }
+
+  /** False hanya untuk menu add-on yang modulnya mati. */
+  public boolean isAddonMenuAvailable(String menuCode) {
+    String module = MenuCodes.addonModuleOf(menuCode);
+    return module == null || addonModuleCheck.isActive(module);
   }
 
   public boolean hasMenu(UserAccount user, String menuCode) {
@@ -37,6 +55,9 @@ public class MenuAccessService {
       return true;
     }
     if (MenuCodes.requiresEdgeLicense(menuCode) && !edgeLicenseCheck.isEdgeLicensed()) {
+      return false;
+    }
+    if (!isAddonMenuAvailable(menuCode)) {
       return false;
     }
     if (user.isSa()) {
@@ -62,6 +83,10 @@ public class MenuAccessService {
   public void requireMenu(UserAccount user, String menuCode) {
     if (MenuCodes.requiresEdgeLicense(menuCode) && !edgeLicenseCheck.isEdgeLicensed()) {
       throw new ApiException(HttpStatus.FORBIDDEN, EdgeFeatureGate.MESSAGE_NOT_LICENSED);
+    }
+    String addonModule = MenuCodes.addonModuleOf(menuCode);
+    if (addonModule != null) {
+      addonModuleCheck.requireModule(addonModule);
     }
     if (!hasMenu(user, menuCode)) {
       throw new ApiException(HttpStatus.FORBIDDEN,
@@ -131,6 +156,7 @@ public class MenuAccessService {
     if (!edgeLicenseCheck.isEdgeLicensed()) {
       codes.removeAll(MenuCodes.EDGE_LICENSED_MENUS_SET);
     }
+    codes.removeIf(code -> !isAddonMenuAvailable(code));
     return codes.stream().sorted().toList();
   }
 
@@ -186,6 +212,18 @@ public class MenuAccessService {
     } else {
       // Pending tanpa Inbox/Outbox tidak berguna — buang
       unique.remove(MenuCodes.OTORISASI_PENDING);
+    }
+
+    // Menu add-on yang modulnya mati: tolak pemberian baru, pertahankan pemberian lama.
+    for (String code : MenuCodes.ADDON_MENUS.keySet()) {
+      if (isAddonMenuAvailable(code)) {
+        continue;
+      }
+      if (userMenuRepository.existsByUserIdAndMenuCode(userId, code)) {
+        unique.add(code);
+      } else if (unique.contains(code)) {
+        throw new ApiException(HttpStatus.BAD_REQUEST, "Kode menu tidak dikenal: " + code);
+      }
     }
 
     List<String> preservedEdge = resolveEdgeMenuCodesRaw(userId);

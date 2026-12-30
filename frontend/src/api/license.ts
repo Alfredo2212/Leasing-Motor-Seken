@@ -16,6 +16,8 @@ export type LicenseStatus = {
   branchSlotCount: number
   /** Seat BRANCH berikutnya yang boleh di-redeem (≥ 2). */
   nextBranchSeat: number
+  /** Kode modul add-on yang aktif di instalasi ini. */
+  activeModules?: string[]
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
