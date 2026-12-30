@@ -80,6 +80,7 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 12 | `draft` | Master Transaksi | `/master/transaksi` | `MASTER_TRANSAKSI` | Titipan, kas, non-tunai, mapping, dll. |
 | 13 | `draft` | Master Kredit | `/master/kredit` | `MASTER_KREDIT` | Produk, parameter kredit, dll. |
 | 13b | `draft` | Parameter Scoring | `/master/scoring` | `MASTER_SCORING` | Bobot 5C, ambang, jenis agunan, Rekap 5C, default; tanpa lisensi EDGE |
+| 13c | `draft` | Pengaturan Surat PK | `/master/kredit/surat-pk` | `MASTER_KREDIT` | Mapping sumber data; hanya tampil saat modul add-on `SURAT_PK` aktif |
 
 ### Transaksi
 
@@ -111,6 +112,7 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | # | Status | Guide | Route | Menu code | Catatan |
 |---|--------|-------|-------|-----------|---------|
 | 28b | `draft` | Scoring | `/pengajuan/scoring` | `PENGAJUAN_SCORING` | Wizard 5C 9 langkah, Draft/Final, cetak 3 PDF; tanpa lisensi EDGE |
+| 28c | `draft` | Surat PK | `/pengajuan/surat-pk` | `PENGAJUAN_SURAT_PK` | Isi, simpan, unduh Excel; hanya tampil saat modul add-on `SURAT_PK` aktif |
 
 ### Otorisasi
 
@@ -212,3 +214,4 @@ Checklist ini tetap sumber kebenaran progress **54 steps**.
 | 2026-11-09 | 50 | Phase 13 draft: cara-pakai-pusat-bantuan (meta-guide terakhir); Todo 0 |
 | 2026-11-10 | 50–53 | Draft guide Backup Database / Restore Database / Backup Uploads / Restore Uploads; meta-guide digeser ke #54 |
 | 2026-12-28 | 13b, 28b | Draft guide Parameter Scoring dan Scoring (order katalog 60 dan 59) |
+| 2026-12-30 | 13c, 28c | Draft guide Pengaturan Surat PK dan Surat PK (order katalog 62 dan 61), disembunyikan saat modul add-on mati |

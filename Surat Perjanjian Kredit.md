@@ -52,13 +52,13 @@ Aturan umum:
 | 5.2 | Penerbitan lisensi modul di HQ | 5.1 | Selesai |
 | 5.3 | Format dan pemasangan paket EVANA | 4.1, 5.2 | Selesai |
 | 5.4 | Paket add-on di HQ | 5.3 | Selesai |
-| 6.1 | Template final dan jawaban klien | 1.2 | Belum |
-| 6.2 | Uji regresi | 4.2, 4.3, 5.4, 6.1 | Belum |
-| 6.3 | Uji terima klien | 6.2 | Belum |
+| 6.1 | Template final dan jawaban klien | 1.2 | Menunggu persetujuan klien |
+| 6.2 | Uji regresi | 4.2, 4.3, 5.4, 6.1 | Selesai |
+| 6.3 | Uji terima klien | 6.2 | Menunggu persetujuan klien |
 
 Hasil yang bisa dicoba: unduhan pertama setelah 2.3, fitur lengkap di lingkungan dev setelah Section 4, siap dipasang di klien setelah 6.3.
 
-Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bisa lama.
+Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bisa lama. Daftarnya ada di 3.4.
 
 ### Section 1 — Fondasi Excel
 
@@ -339,23 +339,42 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 
 #### PHASE 6.1 — Template final dan jawaban klien
 
-- **Putuskan dulu:** W-3, W-5, W-6, W-7, W-9, C-1.
+- **Putuskan dulu:** W-3, W-5, W-6, W-7, W-9, C-1 (dijawab internal, menunggu konfirmasi klien).
 - **Spesifikasi:** 3, 5.1.
 - **Cakupan:** terapkan jawaban klien ke template final. Bila rumus `J18` atau `K50` berubah, sesuaikan pemeriksaan di `SuratPkExcelWriter` dan perhitungan di layar.
 - **Selesai jika:** template final disetujui klien dan bebas data contoh.
 - **Stop & tanya jika:** jawaban klien butuh fitur baru, misalnya penomoran ID_COS khusus. Tambahkan sebagai phase tersendiri.
+- **Hasil (30 Desember 2026):** template bersih siap, menunggu jawaban dan persetujuan klien (lihat 3.4). Diuji di Microsoft Excel desktop dan dengan `SuratPkTemplateTest`.
+  - `python scripts/suratpk/siapkan_template.py` kini juga membersihkan sisa data contoh di sheet lain dan menerapkan perbaikan di bawah. Hasilnya tetap di `data/suratpk/template-surat-pk.xlsx`. Skrip ini khusus untuk tata letak file COBA. Template baru sampai ke instalasi setelah paket EVANA dirakit ulang dengan `tools/addon/buat_paket.py`.
+  - Tahun di `SPSB_Baru!O4` mengikuti tahun `J8`.
+  - Tabel angsuran `Kwitansi!Y7:Y42` dan `AB7:AB42` dihitung dari tanggal jatuh tempo pertama, jangka waktu, dan uang sewa, maksimal 36 angsuran. Tanggal 29–31 dibatasi akhir bulan. Bulan dikenali dari nama Indonesia (termasuk singkatan, `Agt`, `Nopember`) atau angka 1–12. Bila isian tidak valid, tanggal jatuh tempo kosong.
+  - Hari terlambat di `Kwitansi!AA7:AA42` bernilai 0 selama tanggal jatuh tempo atau tanggal pembayaran kosong. `H13` bernilai 0 sebelum angsuran dipilih supaya terbilang `G9` tidak `#VALUE!`.
+  - Salah ketik `sembilan AE6belas` dibetulkan di `L51` dan empat kwitansi. Rentang lookup `H14` dan `H15` disamakan ke `X7:AF42`.
+  - Nama bulan di `R8`, `R10`, dan `BAST_BPKB!J20`/`J22` selalu Indonesia. `R45:R50` dan `R52` selalu berformat `10.500.000`.
+  - Rumus `J18` dan `K50` tidak berubah, jadi kode aplikasi tidak diubah.
 
 #### PHASE 6.2 — Uji regresi
 
 - **Spesifikasi:** 10.7.
 - **Selesai jika:** tes backend dan build frontend lulus, aktivasi CORE dan hapus draft berjalan, instalasi tanpa EVANA tidak menampilkan apa pun selain tab Add-on untuk superadmin, dan `app.jar` tidak berisi template klien.
+- **Hasil (30 Desember 2026):** lulus, dijalankan sebelum 6.1 disetujui klien. Ulangi bila jawaban klien mengubah kode.
+  - 770 tes CORE, 33 tes HQ, 44 tes frontend, dan build frontend lulus.
+  - Di database sementara: aktivasi CORE, kunci EDGE dan BRANCH, alur lisensi dan paket dari HQ ke CORE, backup/restore, dan factory wipe berjalan. Hapus draft lewat API ikut menghapus data Surat PK dan riwayatnya.
+  - Tanpa EVANA, endpoint Surat PK ditolak dan menu, tab Master, serta panduan bantuan tidak tampil. Yang tersisa hanya tab Add-on untuk superadmin. Membuka langsung alamat `/pengajuan/surat-pk` menampilkan pesan akses ditolak yang menyebut nama menu.
+  - `app.jar` tidak berisi workbook, template, atau teks khusus klien.
 
 #### PHASE 6.3 — Uji terima klien
 
-- **Putuskan dulu:** M-5.
+- **Putuskan dulu:** M-5 (sudah dijawab).
 - **Spesifikasi:** keputusan no. 34.
 - **Langkah:** masukkan kasus contoh, unduh, bandingkan dan cetak semua sheet. Tambah panduan Pusat Bantuan jika disetujui, dan sembunyikan saat modul mati.
 - **Selesai jika:** staff klien menyetujui hasil cetak.
+- **Hasil (30 Desember 2026):** uji internal lulus, menunggu persetujuan staff klien.
+  - Kasus contoh COBA dimasukkan ke database sementara. 24 field terisi otomatis dan sama persis. Tanggal, ID_COS, dan pekerjaan dioverwrite, sisanya diisi manual. Ke-53 field lalu sama dengan contoh. Unduhan dicoba di browser.
+  - Semua sel di 10 sheet dibandingkan di Excel. Ke-169 sel yang berbeda hanya berasal dari pembersihan, perbaikan rumus, dan tautan luar yang sudah dihapus. Tidak ada sel error.
+  - Jumlah halaman cetak, area cetak, dan jumlah gambar tiap sheet sama dengan file asli. Di komputer uji, tata letak kedua file sama-sama meluber, misalnya `SPSB_Baru` menjadi 16 halaman, jadi perlu dicek di komputer klien. Hasilnya ada di `data/suratpk/uji-terima/` (di luar git).
+  - Temuan: ID_COS bawaan `REF/2026/09103` terpotong di `SPSB_Baru!L4` dan tercetak `F/2026/09103`.
+  - Panduan Pusat Bantuan `surat-pk` dan `mapping-surat-pk` ditambahkan. Panduan dengan `addonModule` disembunyikan saat modul mati, termasuk untuk superadmin.
 
 ### Di luar versi pertama
 
@@ -406,7 +425,7 @@ Modul ini dikirim sebagai bagian dari paket add-on **EVANA**, khusus untuk klien
 | 15 | Simpan | **PUTUS.** Tombol **Simpan**. Tidak auto-save tiap sel. |
 | 16 | Layar cetak | **PUTUS.** Preview, overwrite, ubah overwrite, revert, Simpan, Unduh Excel. |
 | 17 | Sheet hidden | **PUTUS.** `Ringkasan_SPSB` dan `Logo` ikut diunduh. |
-| 18 | Sample data COBA | **PUTUS.** File COBA asli dibiarkan. Sel isian Inputan di template kerja dikosongkan (W-8). Sisa di sheet lain dibersihkan menjelang produksi. |
+| 18 | Sample data COBA | **PUTUS.** File COBA asli dibiarkan. Sel isian Inputan di template kerja dikosongkan (W-8). Sisa di sheet lain dibersihkan di 6.1 (W-6). |
 | 19 | Nama file unduhan | **PUTUS.** `Surat-PK-{nama}-{noRef}.xlsx`. |
 | 20 | Lisensi menu | **PUTUS.** Aktif lewat lisensi paket add-on EVANA, tidak di-gate EDGE. |
 | 21 | Agunan yang boleh jadi sumber | **PUTUS.** Hanya agunan **COMPLETE**. |
@@ -418,7 +437,7 @@ Modul ini dikirim sebagai bagian dari paket add-on **EVANA**, khusus untuk klien
 | 27 | Cetak ulang | **PUTUS.** Tetap data live. Beri penanda jika nilai asli di balik overwrite berubah. |
 | 28 | Edit setelah ACTIVE | **PUTUS.** Tetap boleh. Catat siapa dan kapan terakhir menyimpan. |
 | 29 | Kredit berikutnya nasabah sama | **PUTUS.** Tombol **Salin dari Surat PK sebelumnya** untuk data pasangan dan tanggungan. |
-| 30 | Isian di sheet lain | **PUTUS.** Staff mungkin mengetik manual di sheet lain. Penanganannya lihat W-9. |
+| 30 | Isian di sheet lain | **PUTUS.** Staff mungkin mengetik manual di sheet lain. Di versi pertama tetap diketik di Excel (W-9). |
 | 31 | ID_COS | **PUTUS.** Tanyakan arti format `05260032` ke klien (C-1). |
 | 32 | Akses cabang | **PUTUS.** Lihat dan unduh sesuai cakupan cabang menu Kredit. Simpan hanya cabang home. |
 | 33 | Aplikasi pembuka | **PUTUS.** Microsoft Excel desktop. |
@@ -458,7 +477,7 @@ Pertanyaan terkait: W-1, W-3, W-8 di bagian 11.
 
 ### 3.2 Temuan di sheet selain Inputan
 
-Dicek 30 Desember 2026. Belum ada yang diubah.
+Dicek 30 Desember 2026, sebelum perubahan 6.1. Yang sudah diubah tercatat di hasil PHASE 6.1.
 
 **Placeholder dan teks tetap**
 
@@ -474,9 +493,9 @@ Dicek 30 Desember 2026. Belum ada yang diubah.
 | SPSB_Baru | C198 | Denda tetap 0,5% per hari. |
 | Ringkasan_SPSB (hidden) | A6 dan lainnya | Menyebut perusahaan lain `ASTA MOTOR SEJAHTERA (AMS)` dan merek `YAMAHA`. |
 
-`Inputan!J7` (Bertempat) hanya dipakai di `Permohonan_SB!V84`.
+`Inputan!J7` (Bertempat) hanya dipakai di `Permohonan_SB!V84` dan `SPSB_Baru!A341`.
 
-**Sisa data contoh**
+**Sisa data contoh** (sudah dibersihkan di 6.1)
 
 | Sheet | Sel | Isi |
 |---|---|---|
@@ -499,7 +518,7 @@ Dicek 30 Desember 2026. Belum ada yang diubah.
 - Rumus terbilang `L51` berisi salah ketik `sembilan AE6belas`, jadi tenor 19 bulan tertulis keliru.
 - `Kw_kosong!S15` memakai `=TODAY()` sendiri.
 - Tabel angsuran `Kwitansi` hanya sampai baris 42 (36 angsuran), dan tanggalnya hanya terisi 30 baris.
-- `Penjamin!C22` dan `R70` membaca data pasangan **penyewa** (`AD11` dst.), padahal konteksnya pasangan penjamin. `Penjamin!C25` juga menyebut pihak itu `PT MAJU SEJAHTERA NUSANTARA`.
+- `Penjamin!C22` dan `R70` membaca data pasangan **penyewa** (`AD11` dst.), padahal konteksnya pasangan penjamin. `Penjamin!C25` juga menyebut pihak itu `PT MAJU SEJAHTERA NUSANTARA`. Pemeriksaan ulang: baris 19–24 tersembunyi sehingga `C25` merujuk ke direktur di `C16`, dan `R70` berhuruf putih. Tanda tangan yang terlihat (`L76`) sudah memakai pasangan penjamin.
 - `SPSB_Baru` selalu memuat kalimat persetujuan pasangan. Workbook lama punya sheet `TTD TANPA ISTRI ATAU SUAMI`.
 
 Pertanyaan terkait: W-5, W-6, W-7 di bagian 11.
@@ -508,7 +527,21 @@ Pertanyaan terkait: W-5, W-6, W-7 di bagian 11.
 
 **PUTUS:** staff mungkin mengetik manual di sheet selain Inputan.
 
-Penanganannya menunggu W-9. Jika tetap diketik di Excel, isian itu tidak tersimpan di aplikasi.
+**PUTUS (W-9):** di versi pertama isian itu tetap diketik di Excel dan tidak tersimpan di aplikasi.
+
+### 3.4 Yang perlu dikonfirmasi klien
+
+1. Apakah file COBA ini template produksi, atau ada file FINAL lain (W-3)?
+2. Isi untuk `XXX`: nama direktur, jalan, kecamatan, kelurahan, jabatan penanda tangan di `Penjamin!V77`, dan penerima BPKB di `BAST_BPKB!T32` (W-5). `SPSB_Baru!I284` sudah berisi `Jalan Soekarno Hatta Tanjungpinang Bunguran Timur Kabupaten Natuna` dan `Penjamin!C16` menyebut jalan Soekarno Hatta. Alamat mana yang benar?
+3. Arti dan format ID_COS `05260032` (C-1). Nomor referensi aplikasi terpotong di `SPSB_Baru!L4`.
+4. Apakah tahun pada nomor surat boleh mengikuti tanggal perjanjian?
+5. Apakah tabel angsuran otomatis di Kwitansi sudah sesuai, dan apakah ada tenor lebih dari 36 bulan? Pembayaran sebelum jatuh tempo masih menghasilkan denda negatif, dan kolom Diskon (`AF`) berisi seluruh sisa yang belum dibayar.
+6. Apakah `Penjamin!C22` dan `R70` yang tersembunyi boleh dibiarkan (W-7)?
+7. Kota tetap `Tanjungpinang` dan `Ranai`, denda 0,5% per hari, tujuan `Untuk penggunaan pribadi`, dan tanggal `Kw_kosong!S15` yang memakai `TODAY()`.
+8. Sheet hidden `Ringkasan_SPSB` masih menyebut ASTA MOTOR SEJAHTERA (AMS) dan YAMAHA.
+9. `SPSB_Baru!C78` menyebut sisa harga terdiri dari pokok dan administrasi, padahal total juga memuat bunga dan pokok di file contoh sudah termasuk administrasi. `Permohonan_SB!O12` memakai pokok sebagai Harga Sewa Beli.
+10. `SPSB_Baru!A47` berbunyi `Sepeda motor merek .` tanpa merek. Ada beberapa salah ketik, misalnya `pupiah` di `C205`.
+11. Apakah perlu versi perjanjian tanpa persetujuan pasangan untuk nasabah yang belum kawin?
 
 ---
 
@@ -590,7 +623,7 @@ Simpan data memakai kode field tetap dari katalog (PHASE 1.3).
 
 | Field Inputan | Kenapa ambigu | Pilihan dropdown | Default |
 |---|---|---|---|
-| ID_COS | Bisa beberapa nomor | No. referensi kredit, No. kontrak, No. rekening kredit, CIF, Isi manual | No. referensi kredit, sementara menunggu jawaban klien |
+| ID_COS | Bisa beberapa nomor | No. referensi kredit, No. kontrak, No. rekening kredit, CIF, Isi manual | No. referensi kredit, sementara menunggu jawaban klien (terpotong di `SPSB_Baru!L4`) |
 | Bertempat | Contoh file `Tanjungpinang` | Konstanta teks, Nama cabang, Isi manual | Konstanta `Tanjungpinang` |
 | Hari dan tanggal | Di Excel sekarang diketik manual; perjanjian memakai sel ini | Dari tanggal sistem, Isi manual | Dari tanggal sistem |
 | Tanggal jatuh tempo | Hari/bulan/tahun diketik terpisah | Dari Tanggal Mulai / JT Pertama, Isi manual | Tanggal Mulai / JT Pertama |
@@ -884,7 +917,7 @@ Surat PK perlu endpoint sendiri, supaya user yang hanya punya menu ini tetap bis
 | Kredit yang bisa dipilih | **PUTUS (U-1, U-5).** Draft, Menunggu dropping, dan Aktif, dengan nasabah COMPLETE. |
 | Pencarian | **PUTUS (U-3).** No. referensi, CIF, nama, no. kontrak. |
 
-Pertanyaan terkait: M-5 di bagian 11.
+Panduan Pusat Bantuan untuk kedua layar hanya tampil saat modul aktif (M-5).
 
 Master Kredit saat ini sudah punya tab: Produk, Auto Debet, Jadwal Kredit, Kolektibilitas, Pelunasan Dipercepat, Biaya Kredit, Peringatan Kredit. Tab Surat PK akan menambah di grup itu.
 
@@ -1122,13 +1155,13 @@ Isi kolom **Jawaban**, lalu perbarui bagian spesifikasi terkait. Kolom **Usulan*
 
 | Kode | Pertanyaan | Usulan | Jawaban |
 |---|---|---|---|
-| W-3 | Template produksi dari file COBA atau file FINAL lain? | Tanya klien | |
-| W-5 | Siapa mengisi `XXX` dan membetulkan tahun `2026`? | Klien memberi isinya | |
-| W-6 | Sisa data contoh di sheet lain? | Dibersihkan | |
-| W-7 | `Penjamin!C22`, `C25`, `R70` perlu dibetulkan? | Tanya klien | |
-| W-9 | Isian manual di sheet lain tetap diketik di Excel? | Ya untuk versi pertama | |
-| C-1 | Apa arti dan format ID_COS `05260032`? | Tanya klien. Sementara pakai no. referensi | |
-| M-5 | Perlu panduan Pusat Bantuan? | Ya | |
+| W-3 | Template produksi dari file COBA atau file FINAL lain? | Tanya klien | Sementara dari file COBA, menunggu konfirmasi klien |
+| W-5 | Siapa mengisi `XXX` dan membetulkan tahun `2026`? | Klien memberi isinya | Tahun mengikuti `J8`. `XXX` menunggu isi dari klien |
+| W-6 | Sisa data contoh di sheet lain? | Dibersihkan | Dibersihkan. Tabel angsuran Kwitansi dihitung otomatis |
+| W-7 | `Penjamin!C22`, `C25`, `R70` perlu dibetulkan? | Tanya klien | Dibiarkan, karena tidak terlihat saat dicetak |
+| W-9 | Isian manual di sheet lain tetap diketik di Excel? | Ya untuk versi pertama | Ikuti usulan |
+| C-1 | Apa arti dan format ID_COS `05260032`? | Tanya klien. Sementara pakai no. referensi | Sementara tetap no. referensi |
+| M-5 | Perlu panduan Pusat Bantuan? | Ya | Ya, untuk Surat PK dan pengaturannya |
 
 ### Sudah ditutup
 
@@ -1245,3 +1278,11 @@ Sheet selain Inputan sudah diperiksa. Temuannya di bagian 3.2.
 3. Kunci lisensi dikirim terpisah dari zip.
 4. Saklar dev dihapus. Di lingkungan dev pun Surat PK dinyalakan lewat lisensi dan paket.
 5. Downgrade paket ditolak, pemasangan ulang versi yang sama diizinkan, dan satu fitur hanya dari satu paket.
+
+### 30 Desember 2026, Section 6
+
+1. Bagian yang bisa dikerjakan tanpa klien diselesaikan. PHASE 6.1 dan 6.3 menunggu persetujuan klien, PHASE 6.2 selesai.
+2. Template produksi dibuat dari file COBA dan dibersihkan dari data contoh. Tahun nomor surat dan tabel angsuran Kwitansi dihitung otomatis.
+3. Salah ketik terbilang, rentang lookup Kwitansi, serta format bulan dan nominal dibetulkan. Isi perjanjian lain tidak diubah.
+4. ID_COS sementara tetap memakai no. referensi.
+5. Panduan Pusat Bantuan ditambahkan untuk Surat PK dan pengaturannya.

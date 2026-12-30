@@ -1,5 +1,7 @@
 /** Structured help-guide content (pola A: satu guide = satu halaman menu). */
 
+import type { AddonModule } from '../access/menuCatalog'
+
 export type GuideBlock =
   | { type: 'p'; text: string }
   | { type: 'ul'; items: string[] }
@@ -26,6 +28,8 @@ export type HelpGuide = {
    * `null` = always visible for any logged-in user (Dashboard, meta-guide).
    */
   menuCode: string | null
+  /** Add-on module that must be active, also for SA. */
+  addonModule?: AddonModule
   summary: string
   sections: GuideSection[]
 }

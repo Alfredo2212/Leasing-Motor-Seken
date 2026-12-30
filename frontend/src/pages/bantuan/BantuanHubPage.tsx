@@ -3,15 +3,17 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { listVisibleGuides } from '../../bantuan/catalog'
 import { useAuth } from '../../auth/AuthContext'
+import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from '../setting/SettingPageLayout'
 import styles from './BantuanPage.module.css'
 
 export function BantuanHubPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { activeModules } = useBranding()
   const guides = useMemo(
-    () => listVisibleGuides(user?.menus, user?.sa),
-    [user?.menus, user?.sa],
+    () => listVisibleGuides(user?.menus, user?.sa, activeModules),
+    [user?.menus, user?.sa, activeModules],
   )
 
   return (

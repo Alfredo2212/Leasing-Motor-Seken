@@ -1,11 +1,12 @@
 import { FilePdfOutlined, QuestionCircleOutlined } from '@ant-design/icons'
-import { App, Button } from 'antd'
+import { App, Button, Spin } from 'antd'
 import { useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { getHelpGuide, listVisibleGuides } from '../../bantuan/catalog'
 import { exportGuidePdf } from '../../bantuan/exportGuidePdf'
 import { GuideBody } from '../../bantuan/GuideBody'
 import { useAuth } from '../../auth/AuthContext'
+import { useBranding } from '../../branding/BrandingContext'
 import { SettingPageLayout } from '../setting/SettingPageLayout'
 import styles from './BantuanPage.module.css'
 
@@ -14,17 +15,26 @@ export function BantuanGuidePage() {
   const { guideId } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { activeModules, loading } = useBranding()
   const [exporting, setExporting] = useState(false)
 
   const visible = useMemo(
-    () => listVisibleGuides(user?.menus, user?.sa),
-    [user?.menus, user?.sa],
+    () => listVisibleGuides(user?.menus, user?.sa, activeModules),
+    [user?.menus, user?.sa, activeModules],
   )
   const guide = guideId ? getHelpGuide(guideId) : undefined
   const allowed = Boolean(guide && visible.some((g) => g.id === guide.id))
 
   if (!guideId) {
     return <Navigate to="/bantuan" replace />
+  }
+  // Wait for the license status before redirecting away from an add-on guide.
+  if (guide?.addonModule && loading) {
+    return (
+      <div style={{ padding: 48, textAlign: 'center' }}>
+        <Spin />
+      </div>
+    )
   }
   if (!guide || !allowed) {
     return <Navigate to="/bantuan" replace />

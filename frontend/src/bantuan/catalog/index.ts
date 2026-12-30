@@ -1,4 +1,5 @@
 import type { HelpGuide } from '../types'
+import { filterVisibleGuides } from '../visibility'
 import { AGUNAN_GUIDE } from './agunan'
 import { AKTIFKAN_MENU_GUIDE } from './aktifkan-menu'
 import { BACKUP_DATABASE_GUIDE } from './backup-database'
@@ -50,6 +51,8 @@ import { PARAMETER_SCORING_GUIDE } from './parameter-scoring'
 import { PENOMORAN_GUIDE } from './penomoran'
 import { RINCIAN_ABA_GUIDE } from './rincian-aba'
 import { SCORING_GUIDE } from './scoring'
+import { SURAT_PK_GUIDE } from './surat-pk'
+import { MAPPING_SURAT_PK_GUIDE } from './mapping-surat-pk'
 import { TRANSAKSI_BIAYA_GUIDE } from './transaksi-biaya'
 import { TRANSAKSI_KAS_KASANAH_GUIDE } from './transaksi-kas-kasanah'
 import { TRANSAKSI_LEDGER_LOKAL_GUIDE } from './transaksi-ledger-lokal'
@@ -91,6 +94,8 @@ export const HELP_CATALOG: HelpGuide[] = [
   JADWAL_GUIDE,
   PELUNASAN_GUIDE,
   SCORING_GUIDE,
+  SURAT_PK_GUIDE,
+  MAPPING_SURAT_PK_GUIDE,
   OTORISASI_PENDING_GUIDE,
   OTORISASI_INBOX_GUIDE,
   OTORISASI_OUTBOX_GUIDE,
@@ -126,16 +131,11 @@ export function getHelpGuide(id: string): HelpGuide | undefined {
   return HELP_CATALOG.find((g) => g.id === id)
 }
 
-/**
- * Guides visible to the current user:
- * - menuCode null → always (Dashboard, meta-guide)
- * - otherwise → only if user has that menu (SA sees all)
- */
+/** Guides visible to the current user. See `filterVisibleGuides`. */
 export function listVisibleGuides(
   menus: string[] | undefined,
-  sa?: boolean,
+  sa: boolean | undefined,
+  activeModules: readonly string[],
 ): HelpGuide[] {
-  if (sa) return HELP_CATALOG
-  const set = new Set(menus ?? [])
-  return HELP_CATALOG.filter((g) => g.menuCode == null || set.has(g.menuCode))
+  return filterVisibleGuides(HELP_CATALOG, menus, sa, activeModules)
 }
