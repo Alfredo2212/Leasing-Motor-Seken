@@ -155,6 +155,24 @@ public enum SuratPkField {
     return ordinal() >= BPKB_NAMA.ordinal() && ordinal() <= ISI_SILINDER.ordinal();
   }
 
+  public boolean pasangan() {
+    return ordinal() >= PASANGAN_NAMA.ordinal() && ordinal() <= PASANGAN_PEKERJAAN.ordinal();
+  }
+
+  public boolean penjamin() {
+    return ordinal() >= PENJAMIN_NAMA.ordinal() && ordinal() <= PENJAMIN_TELEPON.ordinal();
+  }
+
+  /** Field yang boleh disalin dari Surat PK lain milik nasabah yang sama. */
+  public boolean bisaDisalin() {
+    return pasangan() || this == JUMLAH_TANGGUNGAN;
+  }
+
+  /** Field opsional tidak dihitung dalam kelengkapan. */
+  public boolean opsional(boolean nasabahKawin) {
+    return penjamin() || (pasangan() && !nasabahKawin);
+  }
+
   /** J8 dibaca banyak rumus tanggal, jadi tidak boleh dikosongkan. */
   public boolean wajib() {
     return this == TANGGAL;

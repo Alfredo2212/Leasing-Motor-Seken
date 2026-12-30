@@ -21,7 +21,10 @@ import com.motokredit.agunan.service.AgunanService;
 import com.motokredit.agunan.web.dto.AgunanResponse;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.cabang.domain.MasterCabang;
+import com.motokredit.cabang.repo.MasterCabangRepository;
 import com.motokredit.common.web.ApiException;
+import com.motokredit.debitur.domain.Wilayah;
 import com.motokredit.debitur.repo.WilayahRepository;
 import com.motokredit.debitur.service.DebiturService;
 import com.motokredit.debitur.web.dto.DebiturResponse;
@@ -32,17 +35,21 @@ import com.motokredit.loan.service.LoanContractService;
 import com.motokredit.loan.web.dto.LoanAgunanRingkasDto;
 import com.motokredit.loan.web.dto.LoanContractResponse;
 import com.motokredit.suratpk.model.SuratPkMapping;
+import com.motokredit.suratpk.model.SuratPkMappingTersimpan;
 import com.motokredit.suratpk.model.SuratPkTersimpan;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.Detail;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.Field;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.Perubahan;
+import com.motokredit.suratpk.web.dto.SuratPkDtos.SalinanNilai;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.SimpanRequest;
+import java.time.Instant;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -72,6 +79,9 @@ class SuratPkSimpanTest {
   private final SystemDateService tanggal = mock(SystemDateService.class);
   private final SuratPkPaket paket = mock(SuratPkPaket.class);
   private final MemoriSuratPkRepository repo = new MemoriSuratPkRepository();
+  private final MemoriSuratPkMappingRepository mappingRepo = new MemoriSuratPkMappingRepository();
+  private final MasterCabangRepository cabangs = mock(MasterCabangRepository.class);
+  private final WilayahRepository wilayah = mock(WilayahRepository.class);
 
   private UserAccount user;
   private SuratPkService service;
@@ -107,13 +117,16 @@ class SuratPkSimpanTest {
         loanRepo,
         users,
         debiturs,
-        mock(WilayahRepository.class),
+        wilayah,
         agunans,
         tanggal,
         new SuratPkMapper(),
         paket,
         new SuratPkExcelWriter(),
-        repo);
+        repo,
+        new SuratPkMappingService(
+            check, new MenuAccessService(menus, () -> false, check), users, paket, mappingRepo),
+        cabangs);
   }
 
   // ------------------------------------------------------------ 3.1
@@ -430,6 +443,192 @@ class SuratPkSimpanTest {
             .replaceAll("\\s+", " ");
     assertTrue(sql.contains("REFERENCES loan_contracts (id) ON DELETE CASCADE"));
     assertTrue(sql.contains("REFERENCES surat_pk (loan_contract_id) ON DELETE CASCADE"));
+    assertTrue(
+        Files.readString(Path.of("src/main/resources/db/migration/V161__surat_pk_unduhan.sql"))
+            .contains("REFERENCES loan_contracts (id) ON DELETE CASCADE"));
+  }
+
+  // ------------------------------------------------------------ 4.1
+
+  @Test
+  void perubahanMappingLangsungBerlakuDanOverwriteBertahan() throws IOException {
+    Detail d = simpan(service.detail(user, 10L), ubah("TELEPON", "0800"));
+    when(cabangs.findById("002"))
+        .thenReturn(Optional.of(new MasterCabang("002", "Cabang Ranai", true)));
+    atur("BERTEMPAT", "NAMA_CABANG", "TELEPON", "ISI_MANUAL", "ALAMAT_SEKARANG", "ISI_MANUAL");
+
+    d = service.detail(user, 10L);
+    assertEquals("Cabang Ranai", field(d, "BERTEMPAT").nilai());
+    assertEquals("0800", field(d, "TELEPON").nilai());
+    assertTrue(field(d, "TELEPON").manual());
+    assertFalse(field(d, "ALAMAT_SEKARANG").rumus());
+    assertNull(field(d, "ALAMAT_SEKARANG").nilai());
+    assertEquals("-", excel(s -> sel(s, "J18").getStringCellValue()));
+    assertEquals("Cabang Ranai", excel(s -> sel(s, "J7").getStringCellValue()));
+
+    d = simpan(d, ubah("ALAMAT_SEKARANG", "JL. Manual"));
+    assertEquals("JL. Manual", excel(s -> sel(s, "J18").getStringCellValue()));
+    assertNull(field(simpan(d, ubah("ALAMAT_SEKARANG", "")), "ALAMAT_SEKARANG").nilai());
+  }
+
+  @Test
+  void domisiliBerbedaMemakaiWilayahDomisili() throws IOException {
+    atur("ALAMAT_SEKARANG", "DOMISILI_JIKA_BEDA");
+    assertTrue(field(service.detail(user, 10L), "ALAMAT_SEKARANG").rumus());
+
+    Wilayah kel = mock(Wilayah.class);
+    when(kel.getNama()).thenReturn("Sedanau");
+    when(wilayah.findById(7L)).thenReturn(Optional.of(kel));
+    when(debiturs.get(20L))
+        .thenReturn(
+            rec(
+                DebiturResponse.class,
+                "id", 20L,
+                "ktpAlamatLengkap", "JL. Mawar",
+                "domisiliBerbedaKtp", true,
+                "domAlamatLengkap", "JL. Kenanga",
+                "domKelurahanId", 7L,
+                "status", "COMPLETE"));
+    Field f = field(service.detail(user, 10L), "ALAMAT_SEKARANG");
+    assertFalse(f.rumus());
+    assertEquals("JL. Kenanga Kelurahan/Desa Sedanau", f.nilai());
+    assertEquals(f.nilai(), excel(s -> sel(s, "J18").getStringCellValue()));
+  }
+
+  @Test
+  void admMengikutiPengunduhAtauPenyimpan() throws IOException {
+    UserAccount lain = new UserAccount();
+    ReflectionTestUtils.setField(lain, "id", 6L);
+    lain.setHomeBranch("002");
+    lain.setFullName("Dodi");
+    when(menus.existsByUserIdAndMenuCode(6L, MenuCodes.PENGAJUAN_SURAT_PK)).thenReturn(true);
+    when(scope.resolveScope(lain)).thenReturn(List.of("002"));
+    when(users.findById(6L)).thenReturn(Optional.of(lain));
+
+    atur("ADM", "USER_PENYIMPAN");
+    Detail awal = service.detail(user, 10L);
+    assertNull(field(awal, "ADM").nilai());
+    assertEquals("Rina Admin", field(simpan(awal), "ADM").nilai());
+    assertEquals("Rina Admin", field(service.detail(lain, 10L), "ADM").nilai());
+
+    atur("ADM", "USER_PENGUNDUH");
+    assertEquals("Dodi", field(service.detail(lain, 10L), "ADM").nilai());
+    assertEquals("Rina Admin", excel(s -> sel(s, "J60").getStringCellValue()));
+
+    simpan(service.detail(user, 10L), ubah("ADM", "Staf Lain"));
+    Field f = field(service.detail(lain, 10L), "ADM");
+    assertEquals("Staf Lain", f.nilai());
+    assertFalse(f.asliBerubah());
+  }
+
+  // ------------------------------------------------------------ 4.2
+
+  @Test
+  void fieldOpsionalDanAsalData() {
+    Detail d = service.detail(user, 10L);
+    assertTrue(field(d, "PASANGAN_NAMA").opsional());
+    assertTrue(field(d, "PENJAMIN_TELEPON").opsional());
+    assertFalse(field(d, "JUMLAH_TANGGUNGAN").opsional());
+    assertFalse(field(d, "ADM").opsional());
+    assertEquals("Nasabah", field(d, "NAMA").asal());
+    assertEquals("Nasabah", field(d, "TELEPON").asal());
+    assertEquals("Agunan", field(d, "WARNA").asal());
+    assertEquals("Kredit", field(d, "HARGA_OTR").asal());
+    assertNull(field(d, "TANGGAL").asal());
+    assertNull(field(d, "POKOK").asal());
+
+    when(debiturs.get(20L))
+        .thenReturn(
+            rec(DebiturResponse.class, "id", 20L, "statusPerkawinan", "KAWIN", "status", "COMPLETE"));
+    atur("ADM", "USER_PENYIMPAN");
+    d = service.detail(user, 10L);
+    assertFalse(field(d, "PASANGAN_NAMA").opsional());
+    assertTrue(field(d, "PENJAMIN_NAMA").opsional());
+    assertEquals("Rina Admin", field(d, "ADM").setelahSimpan());
+    assertNull(field(simpan(d), "ADM").setelahSimpan());
+  }
+
+  // ------------------------------------------------------------ 4.3
+
+  @Test
+  void salinanDariSuratPkTerbaruNasabahYangSama() {
+    assertNull(service.detail(user, 10L).salinan());
+    simpan(service.detail(user, 10L), ubah("PASANGAN_NAMA", "Milik Sendiri"));
+    sumberSalinan(11L, "PAID_OFF", "003", 20L, 20L, 100, "PASANGAN_NAMA", "Lama");
+    sumberSalinan(12L, "ACTIVE", "002", 20L, 20L, 50, "PENJAMIN_NAMA", "Joko");
+    sumberSalinan(13L, "ACTIVE", "004", 20L, 20L, 200, "PASANGAN_NAMA", "Luar Cakupan");
+    sumberSalinan(14L, "ACTIVE", "002", 21L, 21L, 300, "PASANGAN_NAMA", "Nasabah Lain");
+    sumberSalinan(15L, "DRAFT_INPUT", null, 21L, 20L, 400, "PASANGAN_NAMA", "Sudah Diganti");
+
+    var s = service.detail(user, 10L).salinan();
+    assertEquals(11L, s.kreditId());
+    assertEquals("REF-11", s.noReferensi());
+    assertEquals(List.of(new SalinanNilai("PASANGAN_NAMA", "Lama")), s.nilai());
+
+    sumberSalinan(
+        16L, "PAID_OFF", "002", 20L, 20L, 500,
+        "PASANGAN_NAMA", "Baru", "JUMLAH_TANGGUNGAN", "3", "ADM", "X");
+    s = service.detail(user, 10L).salinan();
+    assertEquals(16L, s.kreditId());
+    assertEquals(
+        List.of(new SalinanNilai("JUMLAH_TANGGUNGAN", "3"), new SalinanNilai("PASANGAN_NAMA", "Baru")),
+        s.nilai());
+    assertEquals("Milik Sendiri", field(service.detail(user, 10L), "PASANGAN_NAMA").nilai());
+
+    kredit("003", 20L, 30L);
+    assertNull(service.detail(user, 10L).salinan());
+  }
+
+  @Test
+  void riwayatMencatatUnduhanYangBerhasil() {
+    assertTrue(service.riwayat(user, 10L).isEmpty());
+    byte[] template = paket.template();
+    when(paket.template()).thenReturn(new byte[0]);
+    assertThrows(ApiException.class, () -> service.unduh(user, 10L));
+    assertTrue(repo.unduhan.isEmpty());
+
+    when(paket.template()).thenReturn(template);
+    service.unduh(user, 10L);
+    var r = service.riwayat(user, 10L);
+    assertEquals(1, r.size());
+    assertEquals("Rina Admin", r.get(0).diunduhOleh());
+    assertNotNull(r.get(0).diunduhPada());
+
+    for (int i = 0; i < 25; i++) {
+      repo.catatUnduhan(new SuratPkTersimpan.Unduhan(10L, 5L, Instant.ofEpochSecond(i)));
+    }
+    assertEquals(20, service.riwayat(user, 10L).size());
+
+    tolak(HttpStatus.FORBIDDEN, () -> service(AddonModuleCheck.NONE).riwayat(user, 10L));
+    kredit("004", 20L, 30L);
+    tolak(HttpStatus.FORBIDDEN, () -> service.riwayat(user, 10L));
+  }
+
+  private void sumberSalinan(
+      long id, String status, String cabang, long nasabahKredit, long nasabahSimpan, long detik,
+      String... pasangan) {
+    LoanContract loan = new LoanContract();
+    loan.setStatus(status);
+    loan.setKodeCabang(cabang);
+    loan.setCreatedByUserId(5L);
+    loan.setDebtorId(nasabahKredit);
+    loan.setNoReferensiInternal("REF-" + id);
+    when(loanRepo.findById(id)).thenReturn(Optional.of(loan));
+    List<SuratPkTersimpan.Nilai> nilai = new ArrayList<>();
+    for (int i = 0; i < pasangan.length; i += 2) {
+      nilai.add(new SuratPkTersimpan.Nilai(null, pasangan[i], pasangan[i + 1], null));
+    }
+    repo.isi.put(
+        id,
+        new SuratPkTersimpan(id, nasabahSimpan, null, false, 1, 5L, Instant.ofEpochSecond(detik), nilai));
+  }
+
+  private void atur(String... pasangan) {
+    List<SuratPkMappingTersimpan.Baris> baris = new ArrayList<>();
+    for (int i = 0; i < pasangan.length; i += 2) {
+      baris.add(new SuratPkMappingTersimpan.Baris(pasangan[i], pasangan[i + 1], null));
+    }
+    mappingRepo.isi = new SuratPkMappingTersimpan(1, 5L, null, baris);
   }
 
   private void nasabah(long id, String nama, String hp) {

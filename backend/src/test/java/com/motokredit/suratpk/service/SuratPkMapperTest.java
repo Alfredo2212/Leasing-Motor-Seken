@@ -168,6 +168,100 @@ class SuratPkMapperTest {
   }
 
   @Test
+  void semuaPilihanSumberMengisiNilainya() {
+    SuratPkData data =
+        new SuratPkData(
+            rec(
+                LoanContractResponse.class,
+                "noReferensiInternal", "REF1",
+                "nomorKontrak", "KTR1",
+                "nomorRekeningKredit", "REK1",
+                "tanggalMulai", LocalDate.of(2026, 6, 25)),
+            rec(
+                DebiturResponse.class,
+                "cif", "CIF1",
+                "nomorHandphone", "0812",
+                "teleponRumah", "0771",
+                "domisiliBerbedaKtp", true,
+                "domAlamatLengkap", "JL. Kenanga",
+                "domRt", "002",
+                "domRw", "003",
+                "statusPekerjaan", "Wirausaha",
+                "bidangUsaha", "Perdagangan",
+                "penghasilanPokok", new BigDecimal("500"),
+                "totalPenghasilan", new BigDecimal("700")),
+            null,
+            SuratPkTestData.agunan(30L, "COMPLETE"),
+            HARI_INI,
+            new SuratPkData.Tambahan(
+                new WilayahKtp("Sedanau", "Bunguran Barat", "Kabupaten Natuna"),
+                "Cabang Ranai",
+                "Pengunduh",
+                "Penyimpan"));
+    Map<SuratPkSumber, String> harap =
+        Map.ofEntries(
+            Map.entry(SuratPkSumber.KONSTANTA, "Tetap"),
+            Map.entry(SuratPkSumber.NAMA_CABANG, "Cabang Ranai"),
+            Map.entry(SuratPkSumber.NO_REFERENSI, "REF1"),
+            Map.entry(SuratPkSumber.NO_KONTRAK, "KTR1"),
+            Map.entry(SuratPkSumber.NO_REKENING, "REK1"),
+            Map.entry(SuratPkSumber.CIF, "CIF1"),
+            Map.entry(SuratPkSumber.TANGGAL_SISTEM, SuratPkFormatter.hariTanggal(HARI_INI)),
+            Map.entry(SuratPkSumber.TANGGAL_MULAI, "25"),
+            Map.entry(SuratPkSumber.HP, "0812"),
+            Map.entry(SuratPkSumber.TELEPON_RUMAH, "0771"),
+            Map.entry(SuratPkSumber.HP_LALU_TELEPON_RUMAH, "0812"),
+            Map.entry(
+                SuratPkSumber.DOMISILI_JIKA_BEDA,
+                "JL. Kenanga RT/RW : 002/003 Kelurahan/Desa Sedanau Kecamatan Bunguran Barat"
+                    + " Kabupaten Natuna"),
+            Map.entry(SuratPkSumber.STATUS_PEKERJAAN, "Wirausaha"),
+            Map.entry(SuratPkSumber.BIDANG_USAHA, "Perdagangan"),
+            Map.entry(SuratPkSumber.STATUS_DAN_BIDANG, "Wirausaha - Perdagangan"),
+            Map.entry(SuratPkSumber.TOTAL_PENGHASILAN, "700"),
+            Map.entry(SuratPkSumber.PENGHASILAN_POKOK, "500"),
+            Map.entry(SuratPkSumber.ATAS_NAMA_BPKB, "Andi"),
+            Map.entry(SuratPkSumber.PEMILIK_BPKB, "Orang Lain"),
+            Map.entry(SuratPkSumber.USER_PENGUNDUH, "Pengunduh"),
+            Map.entry(SuratPkSumber.USER_PENYIMPAN, "Penyimpan"));
+    Set<SuratPkSumber> teruji = EnumSet.of(SuratPkSumber.ISI_MANUAL, SuratPkSumber.RUMUS_SALIN_KTP);
+    for (SuratPkMappingKey key : SuratPkMappingKey.values()) {
+      for (SuratPkSumber s : key.pilihan()) {
+        SuratPkIsian i = mapper.hitung(data, mapping(key, s, "Tetap")).isian();
+        assertEquals(harap.get(s), i.bentukBaku(key.fields().get(0)), s.name());
+        teruji.add(s);
+      }
+    }
+    assertEquals(EnumSet.allOf(SuratPkSumber.class), teruji);
+  }
+
+  @Test
+  void alamatSekarangHanyaMempertahankanRumusBilaMenyalinKtp() {
+    SuratPkMappingKey key = SuratPkMappingKey.ALAMAT_SEKARANG;
+    assertFalse(
+        mapper
+            .hitung(lengkap(), mapping(key, SuratPkSumber.DOMISILI_JIKA_BEDA, null))
+            .isian()
+            .ada(ALAMAT_SEKARANG));
+    SuratPkIsian manual =
+        mapper.hitung(lengkap(), mapping(key, SuratPkSumber.ISI_MANUAL, null)).isian();
+    assertTrue(manual.ada(ALAMAT_SEKARANG));
+    assertFalse(manual.terisi(ALAMAT_SEKARANG));
+
+    SuratPkData bedaKosong =
+        new SuratPkData(
+            SuratPkTestData.kredit(),
+            rec(DebiturResponse.class, "domisiliBerbedaKtp", true),
+            null,
+            null,
+            HARI_INI);
+    SuratPkIsian kosong =
+        mapper.hitung(bedaKosong, mapping(key, SuratPkSumber.DOMISILI_JIKA_BEDA, null)).isian();
+    assertTrue(kosong.ada(ALAMAT_SEKARANG));
+    assertFalse(kosong.terisi(ALAMAT_SEKARANG));
+  }
+
+  @Test
   void defaultDevDibacaDariFile(@TempDir Path dir) throws IOException {
     DevSuratPkPaket paket = new DevSuratPkPaket(dir.toString(), new ObjectMapper());
     assertEquals(

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Alert, App, Button, DatePicker, Input, Select, Space, Spin, Tag, Typography } from 'antd'
+import { Alert, App, Button, DatePicker, Input, Progress, Select, Space, Spin, Typography } from 'antd'
 import {
   ArrowLeftOutlined,
+  CopyOutlined,
   DownloadOutlined,
   FileExcelOutlined,
+  ReloadOutlined,
   SaveOutlined,
   UndoOutlined,
   WarningOutlined,
@@ -17,27 +19,41 @@ import {
   SuratPkBentrokError,
   unduhSuratPk,
   type SuratPkAgunan,
+  type SuratPkBagian,
   type SuratPkDetail,
   type SuratPkField,
 } from '../../../api/suratPk'
+import { formatRp } from '../../../utils/formatMoney'
 import { SettingPageLayout } from '../../setting/SettingPageLayout'
 import layout from '../../setting/SettingPage.module.css'
 import styles from './SuratPk.module.css'
 import {
   ANGKA_BIASA,
+  PESAN_KOSONG,
   bacaAngka,
   daftarPerubahan,
   editKetik,
   editRevert,
+  keadaanUnduhan,
+  kelengkapan,
+  komponenTotalKosong,
   nilaiAsli,
   nilaiEfektif,
+  pertahankanEdits,
+  petunjukIsi,
+  rencanaSalin,
   salahIsian,
   sedangDiubah,
+  statusField,
   tampilAngka,
+  totalSewaBeli,
   type Edit,
   type Edits,
+  type Keadaan,
+  type Kelengkapan,
 } from './suratPkForm'
-import { fmtNilai, fmtTanggal, fmtWaktu, StatusKreditTag } from './suratPkUi'
+import { SuratPkRiwayatUnduhan } from './SuratPkRiwayatUnduhan'
+import { fmtNilai, fmtTanggal, fmtWaktu, KelengkapanTag, StatusFieldTag, StatusKreditTag } from './suratPkUi'
 
 const LEBAR = new Set(['HARI_TANGGAL', 'ALAMAT_KTP', 'ALAMAT_SEKARANG', 'ALAMAT_PERUSAHAAN', 'BPKB_ALAMAT', 'PENJAMIN_ALAMAT'])
 
@@ -58,6 +74,96 @@ function kelompokkan(fields: SuratPkField[]) {
     kelompok[kelompok.length - 1].fields.push(f)
   }
   return kelompok
+}
+
+function lompatKe(kode: string) {
+  document.getElementById(`suratpk-bagian-${kode}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function Ringkasan({
+  total,
+  bagian,
+}: {
+  total: Kelengkapan
+  bagian: { bagian: SuratPkBagian; k: Kelengkapan }[]
+}) {
+  return (
+    <section className={layout.panel} aria-label="Ringkasan kelengkapan">
+      <div className={styles.sectionHead}>
+        <h2 className={styles.sectionTitle}>Kelengkapan data</h2>
+        <Typography.Text>
+          {total.terisi} dari {total.total} isian terisi
+        </Typography.Text>
+      </div>
+      <Progress
+        percent={total.total ? Math.floor((total.terisi / total.total) * 100) : 100}
+        status={total.lengkap ? 'success' : 'normal'}
+        strokeColor={total.lengkap ? '#52c41a' : '#faad14'}
+        size="small"
+      />
+      <div className={styles.summary}>
+        {bagian.map(({ bagian: b, k }) => (
+          <button key={b.kode} type="button" className={styles.summaryItem} onClick={() => lompatKe(b.kode)}>
+            <span>{b.label}</span>
+            <KelengkapanTag k={k} />
+          </button>
+        ))}
+      </div>
+      <div className={styles.source}>Isian opsional tidak dihitung.</div>
+    </section>
+  )
+}
+
+function TotalSewaBeli({ total, kurang }: { total: number; kurang: SuratPkField[] }) {
+  return (
+    <div className={styles.field} data-field="TOTAL_SEWA_BELI">
+      <div className={styles.labelRow}>
+        <span className={styles.label}>Total Harga Sewa Beli</span>
+        <StatusFieldTag status="RUMUS" />
+      </div>
+      <div className={`${styles.value} ${styles.formula}`}>{formatRp(total)}</div>
+      <div className={styles.source}>Rumus: OTR − Uang muka + Administrasi + Bunga</div>
+      {kurang.length > 0 ? (
+        <div className={styles.stale}>
+          <WarningOutlined /> {kurang.map((f) => f.label).join(' dan ')} masih kosong, jadi total ini belum
+          lengkap.
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function PeringatanKosong({
+  bagian,
+  kurang,
+}: {
+  bagian: { bagian: SuratPkBagian; k: Kelengkapan }[]
+  kurang: SuratPkField[]
+}) {
+  return (
+    <div className={styles.stack}>
+      <div>{PESAN_KOSONG}</div>
+      {kurang.length > 0 ? (
+        <Alert
+          type="warning"
+          showIcon
+          message={`${kurang.map((f) => f.label).join(' dan ')} masih kosong. Total Harga Sewa Beli tetap dihitung Excel, tetapi hasilnya belum lengkap.`}
+        />
+      ) : null}
+      <div className={styles.emptyList}>
+        {bagian
+          .filter(({ k }) => !k.lengkap)
+          .map(({ bagian: b, k }) => (
+            <div key={b.kode}>
+              <strong>
+                {b.label} ({k.kosong.length})
+              </strong>
+              <div>{k.kosong.map((f) => f.label).join(', ')}</div>
+            </div>
+          ))}
+      </div>
+    </div>
+  )
 }
 
 function pesanError(err: unknown, cadangan: string) {
@@ -123,46 +229,41 @@ function IsianField({
 }
 
 function FieldView({
-  field,
+  keadaan,
   edit,
   asli,
-  nilai,
-  diubah,
   salah,
   bolehEdit,
   sibuk,
   onChange,
   onRevert,
 }: {
-  field: SuratPkField
+  keadaan: Keadaan
   edit: Edit | undefined
   asli: string | null
-  nilai: string | null
-  diubah: boolean
   salah: string | null
   bolehEdit: boolean
   sibuk: boolean
   onChange: (v: string) => void
   onRevert: () => void
 }) {
+  const { field, nilai, diubah } = keadaan
+  const status = statusField(keadaan)
+  const petunjuk = petunjukIsi(keadaan, bolehEdit)
   const overwrite = diubah && !field.manual
   const asliBerubah = field.asliBerubah && !edit
   const bisaDiisi = bolehEdit && !field.terkunci
   const tampil = fmtNilai(field, nilai)
   return (
     <div
-      className={`${styles.field} ${LEBAR.has(field.kode) ? styles.wide : ''} ${overwrite ? styles.changed : ''}`}
+      className={`${styles.field} ${LEBAR.has(field.kode) ? styles.wide : ''} ${overwrite ? styles.changed : ''} ${status === 'KOSONG' ? styles.missing : ''}`}
       data-field={field.kode}
     >
       <div className={styles.labelRow}>
         <label className={styles.label} htmlFor={bisaDiisi ? `suratpk-${field.kode}` : undefined}>
           {field.label}
         </label>
-        {overwrite ? (
-          <Tag color="blue" bordered={false}>
-            Diubah
-          </Tag>
-        ) : null}
+        <StatusFieldTag status={status} />
         {bisaDiisi && diubah ? (
           <Button
             type="link"
@@ -190,6 +291,7 @@ function FieldView({
       )}
       {salah ? <div className={styles.error}>{salah}</div> : null}
       <div className={styles.source}>Sumber: {field.sumber}</div>
+      {petunjuk ? <div className={styles.hint}>{petunjuk}</div> : null}
       {overwrite ? (
         <div className={styles.source}>
           Nilai asli: {fmtNilai(field, asli) ?? '(kosong)'}
@@ -279,7 +381,10 @@ export function SuratPkDetailPage() {
   const [menyimpan, setMenyimpan] = useState(false)
   const [mengunduh, setMengunduh] = useState(false)
   const [memuatAgunan, setMemuatAgunan] = useState(false)
-  const sibuk = menyimpan || mengunduh || memuatAgunan
+  const [memuatUlang, setMemuatUlang] = useState(false)
+  const [revisiRiwayat, setRevisiRiwayat] = useState(0)
+  const memuat = memuatAgunan || memuatUlang
+  const sibuk = menyimpan || mengunduh || memuat
 
   const terapkan = useCallback((d: SuratPkDetail) => {
     setDetail(d)
@@ -331,6 +436,32 @@ export function SuratPkDetailPage() {
       batal = true
     }
   }, [tglBaru, hariTanggal])
+
+  const keadaan = useMemo(() => {
+    const hasil = new Map<string, Keadaan & { asli: string | null }>()
+    const ktp = semua.get('ALAMAT_KTP')
+    const ktpDiisi = ktp != null && sedangDiubah(ktp, edits)
+    for (const f of fields) {
+      const asli = nilaiAsli(f, edits, semua, hariTanggal)
+      hasil.set(f.kode, {
+        field: f,
+        asli,
+        nilai: nilaiEfektif(f, edits, asli),
+        diubah: sedangDiubah(f, edits),
+        salinanStaf: f.asliRumus && ktpDiisi,
+      })
+    }
+    return hasil
+  }, [fields, semua, edits, hariTanggal])
+
+  const rekap = (akanDisimpan: boolean) =>
+    (detail?.bagian ?? []).map((bagian) => ({
+      bagian,
+      k: kelengkapan(bagian.fields.map((f) => keadaanUnduhan(keadaan.get(f.kode)!, akanDisimpan))),
+    }))
+  const rekapLayar = rekap(false)
+  const totalLayar = kelengkapan([...keadaan.values()])
+  const total = totalSewaBeli((kode) => keadaan.get(kode)?.nilai ?? null)
 
   const konfirmasiTinggal = useCallback(
     (lanjut: () => void) =>
@@ -393,14 +524,16 @@ export function SuratPkDetailPage() {
     }
   }
 
-  const simpan = async (): Promise<boolean> => {
-    if (!detail) return false
+  const isianValid = () => {
     const salah = fields.find((f) => salahIsian(f, edits))
-    if (salah) {
-      message.error(`${salah.label}: ${salahIsian(salah, edits)}`)
-      document.getElementById(`suratpk-${salah.kode}`)?.focus()
-      return false
-    }
+    if (!salah) return true
+    message.error(`${salah.label}: ${salahIsian(salah, edits)}`)
+    document.getElementById(`suratpk-${salah.kode}`)?.focus()
+    return false
+  }
+
+  const simpan = async (): Promise<boolean> => {
+    if (!detail || !isianValid()) return false
     setMenyimpan(true)
     try {
       terapkan(
@@ -426,6 +559,7 @@ export function SuratPkDetailPage() {
     try {
       const namaFile = await unduhSuratPk(kreditId)
       message.success(`${namaFile} berhasil diunduh`)
+      setRevisiRiwayat((n) => n + 1)
     } catch (err) {
       message.error(pesanError(err, 'Gagal mengunduh Excel Surat PK'))
     } finally {
@@ -434,19 +568,87 @@ export function SuratPkDetailPage() {
   }
 
   const klikUnduh = () => {
+    if (berubah && !isianValid()) return
+    const bagian = rekap(berubah)
+    const kosong = bagian.flatMap(({ k }) => k.kosong)
+    const peringatan =
+      kosong.length > 0 ? <PeringatanKosong bagian={bagian} kurang={komponenTotalKosong(kosong)} /> : null
     if (!berubah) {
-      void unduh()
+      if (!peringatan) {
+        void unduh()
+        return
+      }
+      modal.confirm({
+        title: 'Unduh dengan data kosong?',
+        content: peringatan,
+        width: 560,
+        okText: 'Tetap Unduh',
+        cancelText: 'Batal',
+        onOk: () => void unduh(),
+      })
       return
     }
     modal.confirm({
       title: 'Ada perubahan yang belum disimpan',
-      content: 'File Excel memakai data yang sudah disimpan. Simpan perubahan sebelum mengunduh?',
+      content: (
+        <div className={styles.stack}>
+          <div>File Excel memakai data yang sudah disimpan. Simpan perubahan sebelum mengunduh?</div>
+          {peringatan}
+        </div>
+      ),
+      width: peringatan ? 560 : undefined,
       okText: 'Simpan & Unduh',
       cancelText: 'Batal',
       onOk: async () => {
         if (await simpan()) void unduh()
       },
     })
+  }
+
+  /** Memuat ulang data sumber sambil mempertahankan perubahan di layar. */
+  const muatUlang = async () => {
+    if (!detail) return
+    setMemuatUlang(true)
+    try {
+      let d = await getSuratPk(kreditId)
+      if (d.versi !== detail.versi || d.nasabahId !== detail.nasabahId) {
+        if (berubah) {
+          throw new SuratPkBentrokError('Surat PK ini sudah berubah. Muat ulang untuk melihat data terbaru.')
+        }
+        terapkan(d)
+        message.success('Data Surat PK dimuat ulang')
+        return
+      }
+      const awal = d.agunanId
+      const pilihan = detail.agunanId
+      if (pilihan != null && pilihan !== agunanAwal && d.agunan.some((a) => a.id === pilihan)) {
+        d = await getSuratPk(kreditId, pilihan)
+        if (d.versi !== detail.versi || d.nasabahId !== detail.nasabahId) {
+          throw new SuratPkBentrokError('Surat PK ini sudah berubah. Muat ulang untuk melihat data terbaru.')
+        }
+      }
+      const sisa = d.bolehSimpan
+        ? pertahankanEdits(edits, d.bagian.flatMap((b) => b.fields), d.agunanId === detail.agunanId)
+        : {}
+      setDetail(d)
+      setAgunanAwal(awal)
+      setEdits(sisa)
+      setBentrok(null)
+      setRevisiRiwayat((n) => n + 1)
+      if (perubahan.some((p) => !sisa[p.kode])) {
+        message.warning('Data dimuat ulang. Perubahan yang tidak berlaku lagi dibuang karena agunan atau akses berubah.')
+      } else {
+        message.success(
+          Object.keys(sisa).length > 0
+            ? 'Data dimuat ulang. Perubahan yang belum disimpan tetap ada.'
+            : 'Data Surat PK dimuat ulang',
+        )
+      }
+    } catch (err) {
+      tanganiError(err, 'Gagal memuat ulang Surat PK')
+    } finally {
+      setMemuatUlang(false)
+    }
   }
 
   const muatAgunan = async (agunanId: number) => {
@@ -479,6 +681,40 @@ export function SuratPkDetailPage() {
       okText: 'Ganti',
       cancelText: 'Batal',
       onOk: () => muatAgunan(agunanId),
+    })
+  }
+
+  /** Hanya mengisi form; tersimpan setelah Simpan. */
+  const salin = () => {
+    const sumber = detail?.salinan
+    if (!sumber) return
+    const { isi, tertimpa } = rencanaSalin(sumber.nilai, keadaan)
+    if (isi.length === 0) {
+      message.info('Data pasangan dan tanggungan sudah sama dengan Surat PK sebelumnya.')
+      return
+    }
+    const terapkanSalinan = () => {
+      setEdits((prev) => {
+        const next = { ...prev }
+        for (const { field, nilai } of isi) {
+          const e = editKetik(field, prev, keadaan.get(field.kode)?.asli ?? null, nilai)
+          if (e) next[field.kode] = e
+          else delete next[field.kode]
+        }
+        return next
+      })
+      message.success(`${isi.length} isian disalin. Tekan Simpan untuk menyimpannya.`)
+    }
+    if (tertimpa.length === 0) {
+      terapkanSalinan()
+      return
+    }
+    modal.confirm({
+      title: 'Ganti isian yang sudah ada?',
+      content: `Isian berikut akan diganti dengan data dari ${sumber.noReferensi ?? 'Surat PK sebelumnya'}: ${tertimpa.map((f) => f.label).join(', ')}.`,
+      okText: 'Ganti',
+      cancelText: 'Batal',
+      onOk: terapkanSalinan,
     })
   }
 
@@ -527,6 +763,16 @@ export function SuratPkDetailPage() {
           <Button icon={<ArrowLeftOutlined />} onClick={kembali}>
             Kembali
           </Button>
+          {detail ? (
+            <Button
+              icon={<ReloadOutlined />}
+              loading={memuatUlang}
+              disabled={sibuk && !memuatUlang}
+              onClick={() => void muatUlang()}
+            >
+              Muat ulang
+            </Button>
+          ) : null}
           {detail ? tombol : null}
         </Space>
       }
@@ -609,32 +855,62 @@ export function SuratPkDetailPage() {
               message={`Nilai asli pada ${jumlahStale} isian yang diubah telah berganti. Nilai yang Anda simpan tetap dipakai sampai dikembalikan.`}
             />
           ) : null}
-          {detail.bagian.map((b) => (
-            <section key={b.kode} className={layout.panel} aria-label={b.label}>
-              <h2 className={styles.sectionTitle}>{b.label}</h2>
+          <Ringkasan total={totalLayar} bagian={rekapLayar} />
+          {rekapLayar.map(({ bagian: b, k: isi }) => (
+            <section
+              key={b.kode}
+              id={`suratpk-bagian-${b.kode}`}
+              className={`${layout.panel} ${styles.section}`}
+              aria-label={b.label}
+            >
+              <div className={styles.sectionHead}>
+                <h2 className={styles.sectionTitle}>{b.label}</h2>
+                <KelengkapanTag k={isi} />
+              </div>
+              {b.kode === 'DATA_PENYEWA' && detail.bolehSimpan && detail.salinan ? (
+                <div className={styles.copy}>
+                  <Button icon={<CopyOutlined />} disabled={sibuk} onClick={salin}>
+                    Salin dari Surat PK sebelumnya
+                  </Button>
+                  <span className={styles.source}>
+                    Data pasangan dan jumlah tanggungan dari {detail.salinan.noReferensi ?? 'kredit lain'},
+                    disimpan {fmtWaktu(detail.salinan.disimpanPada)}.
+                  </span>
+                </div>
+              ) : null}
               {b.kode === 'DATA_KENDARAAN' ? (
                 <InfoAgunan detail={detail} sibuk={sibuk} onPilih={pilihAgunan} />
               ) : null}
               {kelompokkan(b.fields).map((k) => (
                 <div key={k.judul ?? b.kode}>
-                  {k.judul ? <h3 className={styles.groupTitle}>{k.judul}</h3> : null}
+                  {k.judul ? (
+                    <h3 className={styles.groupTitle}>
+                      {k.judul}
+                      {k.fields.every((f) => f.opsional) ? ' (opsional)' : ''}
+                    </h3>
+                  ) : null}
+                  {k.fields[0]?.kode === 'PENJAMIN_NAMA' ? (
+                    <div className={styles.note}>Data penjamin opsional. Isi hanya bila ada penjamin.</div>
+                  ) : null}
                   <div className={styles.grid}>
                     {k.fields.map((f) => {
-                      const asli = nilaiAsli(f, edits, semua, hariTanggal)
+                      const kd = keadaan.get(f.kode)!
                       return (
-                        <FieldView
-                          key={f.kode}
-                          field={f}
-                          edit={edits[f.kode]}
-                          asli={asli}
-                          nilai={nilaiEfektif(f, edits, asli)}
-                          diubah={sedangDiubah(f, edits)}
-                          salah={salahIsian(f, edits)}
-                          bolehEdit={detail.bolehSimpan}
-                          sibuk={menyimpan || memuatAgunan}
-                          onChange={(v) => setEdit(f.kode, editKetik(f, edits, asli, v))}
-                          onRevert={() => setEdit(f.kode, editRevert(f))}
-                        />
+                        <Fragment key={f.kode}>
+                          {f.kode === 'JANGKA_WAKTU' ? (
+                            <TotalSewaBeli total={total} kurang={komponenTotalKosong(isi.kosong)} />
+                          ) : null}
+                          <FieldView
+                            keadaan={kd}
+                            edit={edits[f.kode]}
+                            asli={kd.asli}
+                            salah={salahIsian(f, edits)}
+                            bolehEdit={detail.bolehSimpan}
+                            sibuk={menyimpan || memuat}
+                            onChange={(v) => setEdit(f.kode, editKetik(f, edits, kd.asli, v))}
+                            onRevert={() => setEdit(f.kode, editRevert(f))}
+                          />
+                        </Fragment>
                       )
                     })}
                   </div>
@@ -642,6 +918,7 @@ export function SuratPkDetailPage() {
               ))}
             </section>
           ))}
+          <SuratPkRiwayatUnduhan kreditId={kreditId} revisi={revisiRiwayat} />
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{tombol}</div>
         </div>
       )}

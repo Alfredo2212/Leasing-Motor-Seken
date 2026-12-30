@@ -45,9 +45,9 @@ Aturan umum:
 | 3.1 | Simpan, overwrite, revert | 2.3 | Selesai |
 | 3.2 | Pilihan multi-agunan | 3.1 | Selesai |
 | 3.3 | Kasus tepi data tersimpan | 3.2 | Selesai |
-| 4.1 | Pengaturan mapping di Master Kredit | 3.3 | Belum |
-| 4.2 | Status, ringkasan, dan peringatan | 4.1 | Belum |
-| 4.3 | Salin data dan riwayat unduhan | 4.1 | Belum |
+| 4.1 | Pengaturan mapping di Master Kredit | 3.3 | Selesai |
+| 4.2 | Status, ringkasan, dan peringatan | 4.1 | Selesai |
+| 4.3 | Salin data dan riwayat unduhan | 4.1 | Selesai |
 | 5.1 | Lisensi modul di CORE | 2.1 | Belum |
 | 5.2 | Penerbitan lisensi modul di HQ | 5.1 | Belum |
 | 5.3 | Format dan pemasangan paket EVANA | 4.1, 5.2 | Belum |
@@ -230,7 +230,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 
 #### PHASE 4.1 — Pengaturan mapping di Master Kredit
 
-- **Putuskan dulu:** K-2, T-2.
+- **Putuskan dulu:** K-2, T-2 (sudah dijawab).
 - **Spesifikasi:** 4.1, 5, 10.6.
 - **Migrasi:** tabel pengaturan mapping, ikut factory wipe.
 - **Langkah:**
@@ -239,21 +239,36 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   3. Tambah tab di `MasterKreditLayout` (`frontend/src/pages/master/MasterGroupPages.tsx`).
   4. Jika belum ada pengaturan tersimpan, pakai default paket.
 - **Selesai jika:** perubahan mapping langsung terlihat di Surat PK, overwrite tetap dipertahankan, dan tab tersembunyi saat modul mati.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit, API, dan browser pada salinan database sementara, termasuk saat modul mati.
+  - Migrasi `V160__surat_pk_mapping.sql`: tabel `surat_pk_mapping` dan `surat_pk_mapping_versi`, keduanya masuk `FactoryWipeService.CLEAR_TABLES`.
+  - `GET` dan `PUT /api/master/kredit/surat-pk`, dijaga `MASTER_KREDIT` dan pemeriksaan modul. Tab ada di `/master/kredit/surat-pk`, halamannya di `frontend/src/pages/pengajuan/suratpk`.
+  - Hanya baris yang berbeda dari default paket yang disimpan. Tiap baris bisa dikembalikan ke bawaan. Halaman menampilkan pengubah terakhir, dan simpanan bersamaan ditolak.
+  - Pokok, Bunga, Administrasi, dan Uang sewa tampil tanpa dropdown karena hanya punya Isi manual.
+  - `J18` yang dipetakan ke Isi manual kini benar-benar kosong dan tidak lagi menyalin Alamat KTP.
 
 #### PHASE 4.2 — Status, ringkasan, dan peringatan
 
-- **Putuskan dulu:** P-6, D-2, U-7 s/d U-9, U-11 s/d U-18, U-21, U-22, U-24, U-25.
+- **Putuskan dulu:** P-6, D-2, U-7 s/d U-9, U-11 s/d U-18, U-21, U-22, U-24, U-25 (sudah dijawab).
 - **Spesifikasi:** 5.1, 7.
 - **Cakupan:** indikator kelengkapan dan peringatan sebelum unduh.
 - **Selesai jika:** hitungan status benar dan unduh tetap bisa dilakukan saat ada data kosong.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit backend dan frontend, serta di browser.
+  - Backend menandai field opsional dan asal datanya. Hitungan status ada di `suratPkForm.ts` supaya ikut berubah saat diketik.
+  - Rumus `K50` dihitung ulang di layar. Bila template nanti mengubah rumus itu, `totalSewaBeli` harus ikut diubah.
+  - Muat ulang mempertahankan perubahan yang belum disimpan. Bila orang lain sudah menyimpan, user diminta memilih untuk membuangnya.
+  - Pada Simpan & Unduh, Adm dari nama penyimpan dihitung terisi.
 
 #### PHASE 4.3 — Salin data dan riwayat unduhan
 
-- **Putuskan dulu:** U-4.
+- **Putuskan dulu:** U-4 (sudah dijawab).
 - **Spesifikasi:** 4.4.
 - **Migrasi:** tabel riwayat unduhan jika U-4 disetujui, ikut factory wipe.
 - **Langkah:** tombol salin hanya mengisi form, dan tersimpan setelah Simpan. Sumber salinan harus dalam cakupan cabang user.
 - **Selesai jika:** salin hanya muncul bila ada data sebelumnya, dan riwayat tercatat jika dipakai.
+- **Hasil (30 Desember 2026):** lulus. 754 tes backend, tes frontend, dan build frontend lulus. Hapus draft lewat API dan perintah TRUNCATE wipe diuji di database sementara.
+  - Sumber salinan ikut dikirim di respons detail sebagai `salinan`, hanya untuk user yang boleh menyimpan.
+  - Migrasi `V161__surat_pk_unduhan.sql`: tabel `surat_pk_unduhan`, menempel ke kredit dan ikut factory wipe. Unduhan yang gagal tidak dicatat.
+  - `GET /api/pengajuan/surat-pk/kredit/{id}/riwayat` mengembalikan 20 unduhan terakhir.
 
 ### Section 5 — Paket EVANA
 
@@ -482,6 +497,7 @@ Penanganannya menunggu W-9. Jika tetap diketik di Excel, isian itu tidak tersimp
 - Field yang sumbernya sudah jelas tidak perlu dropdown.
 - Mapping disimpan untuk seluruh perusahaan, bukan diubah tiap kali cetak.
 - Staff cetak tidak mengubah mapping dari layar Surat PK.
+- Tiap baris bisa dikembalikan ke default paket. Halaman menampilkan siapa dan kapan terakhir mengubah.
 
 Bukan cari bebas tabel/kolom database, karena:
 
@@ -539,17 +555,19 @@ Simpan data memakai kode field tetap dari katalog (PHASE 1.3).
 - Saat nasabah diganti, semua isian DATA PENYEWA dihapus, termasuk pasangan dan tanggungan. Isian lain tetap.
 - Simpanan kedua yang bersamaan ditolak dan user diminta muat ulang (S-3).
 - Menghapus draft kredit ikut menghapus data Surat PK (S-4).
+- Sumber salinan adalah Surat PK yang terakhir disimpan milik nasabah yang sama pada kredit lain dalam cakupan cabang user, termasuk kredit lunas. Hanya field yang terisi yang disalin. Mengganti isian yang sudah ada meminta konfirmasi.
+- Setiap unduhan mencatat siapa dan kapan (U-4). 20 unduhan terakhir tampil di daftar yang bisa dibuka pada layar Surat PK.
 
 ---
 
 ## 5. Katalog sumber dan mapping ambigu
 
-Mapping hanya untuk field ambigu. Default di bawah adalah **USULAN** yang boleh dipakai dulu, lalu diubah di Master Surat PK.
+**PUTUS (K-2, T-2).** Mapping hanya untuk field ambigu. Default di bawah bisa diubah di Master Surat PK.
 
-| Field Inputan | Kenapa ambigu | Pilihan dropdown | Default usulan |
+| Field Inputan | Kenapa ambigu | Pilihan dropdown | Default |
 |---|---|---|---|
 | ID_COS | Bisa beberapa nomor | No. referensi kredit, No. kontrak, No. rekening kredit, CIF, Isi manual | No. referensi kredit, sementara menunggu jawaban klien |
-| Bertempat | Contoh file `Tanjungpinang` | Konstanta teks, Nama cabang, Kota dari alamat perusahaan, Isi manual | Konstanta `Tanjungpinang` |
+| Bertempat | Contoh file `Tanjungpinang` | Konstanta teks, Nama cabang, Isi manual | Konstanta `Tanjungpinang` |
 | Hari dan tanggal | Di Excel sekarang diketik manual; perjanjian memakai sel ini | Dari tanggal sistem, Isi manual | Dari tanggal sistem |
 | Tanggal jatuh tempo | Hari/bulan/tahun diketik terpisah | Dari Tanggal Mulai / JT Pertama, Isi manual | Tanggal Mulai / JT Pertama |
 | No. Telp & HP penyewa | Aplikasi punya HP dan telepon rumah | HP, Telepon rumah, HP lalu telepon rumah, Isi manual | HP, jika kosong telepon rumah |
@@ -557,24 +575,32 @@ Mapping hanya untuk field ambigu. Default di bawah adalah **USULAN** yang boleh 
 | Pekerjaan / Usaha | Ada status pekerjaan dan bidang usaha | Status pekerjaan, Bidang usaha, Status + bidang, Isi manual | Status pekerjaan |
 | Jumlah Penghasilan | Ada pokok dan total | Total penghasilan, Penghasilan pokok, Isi manual | Total penghasilan |
 | Nama BPKB | Ada atas nama dan pemilik | Atas nama BPKB, Pemilik BPKB, Isi manual | Atas nama BPKB |
-| Administrasi | Kredit bisa punya beberapa biaya | Jumlah semua biaya, Jenis biaya tertentu, Isi manual | Isi manual dulu |
-| Pokok Piutang Sewa Beli | Tidak 1:1 dengan plafon | Plafon kredit, Harga − DP, Isi manual | Isi manual dulu |
-| Bunga Piutang Sewa Beli | Aplikasi simpan tarif, Excel simpan nominal | Hitung dari plafon × bunga × tenor, Isi manual | Isi manual dulu |
-| Uang sewa / bulan | Aplikasi punya preview angsuran | Angsuran flat aplikasi, Isi manual | Isi manual dulu |
+| Administrasi | Kredit bisa punya beberapa biaya | Isi manual | Isi manual |
+| Pokok Piutang Sewa Beli | Tidak 1:1 dengan plafon | Isi manual | Isi manual |
+| Bunga Piutang Sewa Beli | Aplikasi simpan tarif, Excel simpan nominal | Isi manual | Isi manual |
+| Uang sewa / bulan | Aplikasi punya preview angsuran | Isi manual | Isi manual |
 | Adm | Bisa nama pencetak atau diketik | Nama user pengunduh, Nama user penyimpan, Isi manual | Isi manual, diisi di Surat PK |
+
+Aturan sumber:
+
+- **Nama cabang:** cabang kredit, atau cabang pembuat kredit sebelum dropping.
+- **Alamat domisili jika beda:** bila domisili sama dengan KTP, rumus salin KTP dipertahankan.
+- **Status + bidang:** ditulis `Wirausaha - Perdagangan`.
+- **Adm:** nama user pengunduh adalah user yang sedang membuka atau mengunduh. Nama user penyimpan kosong sampai Surat PK disimpan. Overwrite Adm dari nama user tidak diberi penanda nilai asli berubah.
+- **Pokok, Bunga, Administrasi, Uang sewa:** hanya isi manual di versi pertama. Pilihan otomatis yang semula diusulkan (plafon, Harga − DP, hitungan bunga, jumlah biaya, angsuran flat) ditunda.
 
 ### 5.1 Catatan hasil cek kode
 
 - **ID_COS.** Contoh `05260032` dan file lama `05260031.xlsx` terlihat seperti bulan + tahun + nomor urut. Di `SPSB_Baru` nomor ini disambung `/SPSB/MSN/2026`. Format aplikasi: `REF/YYYY/XXXXX` dan `XXXX/{KODE}/{KODE_CABANG}/YYYY`. **PUTUS:** tanyakan ke klien (C-1). Jika pola itu wajib, perlu penomoran khusus.
 - **Sebelum dropping.** No. kontrak, no. rekening kredit, dan cabang kontrak baru terisi saat dropping disetujui.
-- **Bertempat.** Profil perusahaan hanya punya satu teks `alamat`, tanpa field kota. Lihat T-2.
-- **Konstanta teks** dan **Jenis biaya tertentu** butuh input tambahan di samping dropdown.
+- **Bertempat.** Profil perusahaan hanya punya satu teks `alamat`, tanpa field kota, jadi pilihan itu dihapus (T-2).
+- **Konstanta teks** butuh input tambahan di samping dropdown.
 - **Pekerjaan.** Status pekerjaan di aplikasi hanya Karyawan Swasta, PNS, BUMN, Profesional, Wirausaha, TNI/Polri. Contoh `Petani/Pekebun` perlu dioverwrite.
 - **Bunga.** Suku bunga aplikasi dalam % per tahun. `FlatScheduleGenerator` membulatkan bunga per bulan, dan angsuran terakhir bisa berbeda karena pembulatan pokok.
 - **Pokok.** Contoh file = Harga − DP + Administrasi. Pilihan itu belum ada di dropdown.
 - **Pengecualian rumus.** `J8` dan `J18` bisa menimpa rumus, sesuai keputusan no. 7.
 
-- **Total.** Jika `K48` atau `K49` kosong, `K50` tetap menghasilkan angka yang tampak wajar. Lihat K-2.
+- **Total.** Jika `K48` atau `K49` kosong, `K50` tetap menghasilkan angka yang tampak wajar. Layar memberi peringatan khusus (K-2).
 
 ### 5.2 Field tanpa dropdown
 
@@ -595,7 +621,7 @@ Field tanpa sumber aplikasi, diisi dan disimpan di Surat PK:
 - No. faktur, Tanggal faktur
 - Isi silinder
 - Penjamin: nama, pasangan, alamat, KTP, TTL, HP
-- Adm, sesuai default usulan
+- Adm, sesuai default
 
 ### 5.3 Catatan format
 
@@ -603,7 +629,7 @@ Field tanpa sumber aplikasi, diisi dan disimpan di Surat PK:
 - Contoh alamat: `JL. ... RT/RW : 001/006 Kelurahan/Desa Ranai Kota Kecamatan Bunguran Timur Kabupaten Natuna`. Nama kab/kota di master wilayah sudah memuat awalan Kabupaten/Kota.
 - Contoh Merek / Type: `Yamaha Lexi LX 155 Connected / BPN A/T`.
 
-Pertanyaan terkait: H-1, H-2, P-2, P-6, P-7, K-1, K-2, D-2 di bagian 11.
+Jawaban terkait: H-1, H-2, P-2, P-6, P-7, K-1, K-2, D-2 di bagian 11.
 
 ---
 
@@ -621,18 +647,18 @@ Aturan isi:
 
 | Sel | Label | Jenis di Excel | Contoh di file | Rencana |
 |---|---|---|---|---|
-| J7 | Bertempat | Isian | Tanjungpinang | Mapping ambigu. Default usulan: konstanta `Tanjungpinang`. |
+| J7 | Bertempat | Isian | Tanjungpinang | Mapping ambigu. Default: konstanta `Tanjungpinang`. |
 | J8 | Tanggal | Rumus `=TODAY()` | Tanggal komputer | **PUTUS:** tanggal sistem, ditulis sebagai nilai tanggal (H-1). |
 | R8 | Tanggal panjang | Rumus dari J8 | | Jangan disentuh |
 | AN8 | Salinan R8 | Rumus `=R8` | | Jangan disentuh |
-| J9 | Hari dan tanggal | Isian manual | Senin tanggal dua puluh lima bulan Mei ... | Mapping ambigu. Default usulan: dari tanggal sistem. Dipakai `SPSB_Baru` dan `Penjamin`. |
+| J9 | Hari dan tanggal | Isian manual | Senin tanggal dua puluh lima bulan Mei ... | Mapping ambigu. Default: dari tanggal sistem. Dipakai `SPSB_Baru` dan `Penjamin`. |
 | R10 | Tanggal `dd mmmm yyyy` | Rumus dari J8 | | Jangan disentuh |
-| AD8 | Hari jatuh tempo | Isian | 25 | Mapping ambigu. Default usulan: dari Tanggal Mulai. |
+| AD8 | Hari jatuh tempo | Isian | 25 | Mapping ambigu. Default: dari Tanggal Mulai. |
 | AF8 | Bulan jatuh tempo | Isian | Juni | Sama |
 | AJ8 | Tahun jatuh tempo | Isian | 2026 | Sama |
 | AF7 | `+ 1 bulan` | Label | + 1 bulan | Jangan disentuh, kecuali diputus lain |
 | AD10 / AE10 | Hari jatuh tempo terbilang | Rumus | | Jangan disentuh |
-| J10 | ID_COS | Isian | 05260032 | Mapping ambigu. Default usulan: no. referensi kredit. |
+| J10 | ID_COS | Isian | 05260032 | Mapping ambigu. Default: no. referensi kredit. |
 
 Catatan file contoh: `J9` saat ini tidak sama dengan `J8`. `J8` mengikuti `TODAY()`, `J9` masih teks 25 Mei 2026.
 
@@ -643,15 +669,15 @@ Catatan file contoh: `J9` saat ini tidak sama dengan `J8`. `J8` mengikuti `TODAY
 | J11 | Nama | Isian | Nasabah.namaLengkap | Isi otomatis |
 | J12 | No. KTP/SIM/PASPOR | Isian | Nasabah.nik | Isi otomatis |
 | J13 | Tempat, Tgl Lahir | Isian | Gabungan tempat + tanggal lahir | Isi otomatis |
-| J14 | No. Telp & HP | Isian | Mapping ambigu | Default usulan: HP, lalu telepon rumah |
+| J14 | No. Telp & HP | Isian | Mapping ambigu | Default: HP, lalu telepon rumah |
 | J16 | Alamat KTP | Isian | Alamat KTP nasabah, digabung | Format `{alamat} RT/RW : {rt}/{rw} Kelurahan/Desa {kel} Kecamatan {kec} {kab/kota}` |
-| J18 | Alamat Sekarang | Rumus `=J16` | Mapping ambigu | Default usulan: tetap rumus salin KTP |
-| J20 | Pekerjaan / Usaha | Isian | Mapping ambigu | Default usulan: status pekerjaan |
+| J18 | Alamat Sekarang | Rumus `=J16` | Mapping ambigu | Default: tetap rumus salin KTP |
+| J20 | Pekerjaan / Usaha | Isian | Mapping ambigu | Default: status pekerjaan |
 | J21 | Jabatan | Isian | Nasabah.jabatan | Isi otomatis |
 | J22 | Nama Perusahaan | Isian | Nasabah.namaPerusahaan | Isi otomatis |
 | J23 | Alamat Perusahaan | Isian | Nasabah.alamatKantor | Isi otomatis |
 | J25 | No. Telp Perusahaan | Isian | Nasabah.teleponKantor | Isi otomatis |
-| K26 | Jumlah Penghasilan | Isian angka | Mapping ambigu | Default usulan: total penghasilan |
+| K26 | Jumlah Penghasilan | Isian angka | Mapping ambigu | Default: total penghasilan |
 | J27 | Jumlah Tanggungan | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
 | J28 | Nama Ibu Kandung | Isian | Nasabah.namaGadisIbuKandung | Isi otomatis |
 | AD11 | Nama istri/suami | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
@@ -666,7 +692,7 @@ Sumber kendaraan = agunan COMPLETE yang terikat kredit. Jika tepat 1, pakai itu.
 
 | Sel | Label | Jenis | Sumber | Rencana |
 |---|---|---|---|---|
-| J32 | Nama BPKB | Isian | Mapping ambigu | Default usulan: atas nama BPKB |
+| J32 | Nama BPKB | Isian | Mapping ambigu | Default: atas nama BPKB |
 | J33 | Alamat BPKB | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
 | J34 | No. BPKB | Isian | Agunan.bpkbNomor | Isi otomatis |
 | J35 | Tanggal BPKB | Isian | Agunan.bpkbTanggalDikeluarkan | Isi otomatis |
@@ -681,13 +707,13 @@ Sumber kendaraan = agunan COMPLETE yang terikat kredit. Jika tepat 1, pakai itu.
 | J44 | Isi Silinder | Isian | Tidak ada di aplikasi | Isi dan Simpan di Surat PK |
 | K45 | OTR/HARGA MOTOR | Isian angka | Kredit.hargaKendaraan | Isi otomatis |
 | K46 | Uang muka | Isian angka | Kredit.uangMuka | Isi otomatis |
-| K47 | Pokok Piutang Sewa Beli | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
-| K48 | Bunga Piutang Sewa Beli | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
-| K49 | Administrasi | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
+| K47 | Pokok Piutang Sewa Beli | Isian angka, bukan rumus | Hanya isi manual di versi pertama (K-2) |
+| K48 | Bunga Piutang Sewa Beli | Isian angka, bukan rumus | Hanya isi manual di versi pertama (K-2) |
+| K49 | Administrasi | Isian angka, bukan rumus | Hanya isi manual di versi pertama (K-2) |
 | K50 | Total Harga Sewa Beli | Rumus `=K45-K46+K49+K48` | | Jangan disentuh |
 | J51 | Jangka waktu | Isian | Kredit.tenorBulan | Isi otomatis |
 | L51 | Tenor terbilang | Rumus | | Jangan disentuh |
-| K52 | Uang sewa / bulan | Isian angka, bukan rumus | Mapping ambigu | Default usulan: isi manual dulu |
+| K52 | Uang sewa / bulan | Isian angka, bukan rumus | Hanya isi manual di versi pertama (K-2) |
 | R45:S52 | Angka 0.00 dan terbilang | Rumus | | Jangan disentuh |
 
 Catatan rumus total: `K50 = OTR − DP + Administrasi + Bunga`. Pokok `K47` tidak masuk rumus total.
@@ -711,7 +737,7 @@ Harga OTR dan uang muka tetap dari kredit, bukan dari agunan.
 | J57 | KTP penjamin | Isian | Isi dan Simpan di Surat PK |
 | J58 | TTL penjamin | Isian | Isi dan Simpan di Surat PK |
 | X59 | HP penjamin | Isian | Isi dan Simpan di Surat PK |
-| J60 | Adm | Isian | Mapping ambigu. Default usulan: isi manual di Surat PK. |
+| J60 | Adm | Isian | Mapping ambigu. Default: isi manual di Surat PK. |
 
 ### 6.5 Tipe dan format sel
 
@@ -756,29 +782,21 @@ Arah yang sudah **PUTUS**:
 - Form rapi per bagian dengan urutan seperti Excel (U-20)
 - Unduhan selalu berisi semua sheet (U-26)
 
-**USULAN** tampilan, belum dikunci detailnya:
+**PUTUS** untuk status dan peringatan (PHASE 4.2):
 
-Setelah kredit dipilih, layar menampilkan kelompok:
+- Kelompok: Header, DATA PENYEWA, DATA KENDARAAN, DATA PENDUKUNG LAINNYA.
+- Tiap field menampilkan nama, nilai, sumber, status, dan petunjuk isi bila kosong. Field yang dioverwrite juga menampilkan nilai asli.
+- Status per field dan per bagian, dengan ringkasan di atas (U-7, U-8). Klik bagian di ringkasan untuk melompat ke sana.
+- Bagian lengkap bila semua field non-opsional terisi, termasuk field manual (U-25).
+- Field pasangan selalu tampil dan hanya dihitung bila nasabah tercatat Kawin (P-6). Field penjamin selalu tampil dan opsional (D-2).
+- Warna: hijau terisi, kuning kosong, biru diubah, abu-abu rumus (U-24).
+- `-` dari data sumber dianggap kosong, `-` yang diisi staff dianggap terisi (U-21). `0` dianggap terisi (U-22). Field yang sengaja dikosongkan dianggap kosong.
+- Hasil rumus hanya ditampilkan untuk `K50` dan ikut berubah saat diketik (U-9).
+- Unduh saat ada data kosong meminta konfirmasi `Masih ada data kosong. File tetap bisa diunduh.` (U-11, U-12), menampilkan daftar field kosong, dan menyoroti `K48`/`K49`. Bila ada perubahan belum disimpan, keduanya digabung dalam satu dialog.
+- Data sumber yang kosong diisi lewat overwrite dengan petunjuk singkat, untuk semua user (U-13 s/d U-16).
+- Tombol **Muat ulang** membaca ulang data sumber dan mempertahankan perubahan yang belum disimpan (U-18).
 
-1. Header
-2. DATA PENYEWA
-3. DATA KENDARAAN
-4. DATA PENDUKUNG LAINNYA
-
-Tiap baris field menampilkan:
-
-- Nama field seperti di Excel
-- Nilai asli
-- Nilai yang akan ditulis, jika dioverwrite
-- Sumber
-- Status: terisi / kosong / diubah / rumus
-- Cara isi, jika kosong
-
-Jika ada perubahan belum disimpan, beri peringatan sebelum pindah atau unduh.
-
-Catatan untuk U-13 s/d U-18: kredit hanya bisa diubah saat draft, dan perubahan nasabah atau agunan COMPLETE melewati persetujuan pengkinian.
-
-Pertanyaan terkait: U-1 s/d U-26 di bagian 11.
+Catatan untuk U-13 s/d U-16: kredit hanya bisa diubah saat draft, dan perubahan nasabah atau agunan COMPLETE melewati persetujuan pengkinian.
 
 ---
 
@@ -1029,25 +1047,25 @@ Isi kolom **Jawaban**, lalu perbarui bagian spesifikasi terkait. Kolom **Usulan*
 
 | Kode | Pertanyaan | Usulan | Jawaban |
 |---|---|---|---|
-| K-2 | Mapping pokok, bunga, administrasi, uang sewa? | Versi pertama hanya isi manual, dengan peringatan jika `K48`/`K49` kosong | |
-| T-2 | Daftar pilihan dropdown di bagian 5 final? | Ya, tanpa "Kota dari alamat perusahaan" | |
-| P-6 | Bagian pasangan untuk nasabah belum kawin? | Tetap tampil, opsional | |
-| D-2 | Bagian penjamin jika tidak ada penjamin? | Tetap tampil, opsional | |
-| U-7 | Status per bagian atau per field? | Keduanya | |
-| U-8 | Ringkasan di atas? | Ya | |
-| U-9 | Tampilkan hasil rumus? | Hanya `K50` | |
-| U-11 | Peringatan sebelum unduh jika ada yang kosong? | Ya | |
-| U-12 | Teks peringatan? | `Masih ada data kosong. File tetap bisa diunduh.` | |
-| U-13 | Data Nasabah kosong? | Isi lewat overwrite, plus petunjuk singkat | |
-| U-14 | Data Kredit kosong? | Sama dengan U-13 | |
-| U-15 | Data Agunan kosong? | Sama dengan U-13 | |
-| U-16 | User tanpa menu sumber? | Sama dengan U-13 | |
-| U-18 | Cara memuat ulang data sumber? | Tombol muat ulang | |
-| U-21 | `-` dianggap kosong? | Ya jika dari data sumber, tidak jika sengaja diisi staff | |
-| U-22 | Angka `0` dianggap terisi? | Ya | |
-| U-24 | Warna status? | Hijau terisi, kuning kosong, biru diubah, abu-abu rumus | |
-| U-25 | Kapan bagian dianggap lengkap? | Semua field non-opsional terisi, termasuk field manual | |
-| U-4 | Perlu riwayat unduhan? | Ya, catat siapa dan kapan | |
+| K-2 | Mapping pokok, bunga, administrasi, uang sewa? | Versi pertama hanya isi manual, dengan peringatan jika `K48`/`K49` kosong | Ikuti usulan |
+| T-2 | Daftar pilihan dropdown di bagian 5 final? | Ya, tanpa "Kota dari alamat perusahaan" | Ikuti usulan, dengan K-2 untuk angka sewa beli |
+| P-6 | Bagian pasangan untuk nasabah belum kawin? | Tetap tampil, opsional | Tetap tampil; dihitung hanya bila nasabah Kawin |
+| D-2 | Bagian penjamin jika tidak ada penjamin? | Tetap tampil, opsional | Ikuti usulan |
+| U-7 | Status per bagian atau per field? | Keduanya | Ikuti usulan |
+| U-8 | Ringkasan di atas? | Ya | Ikuti usulan |
+| U-9 | Tampilkan hasil rumus? | Hanya `K50` | Ikuti usulan |
+| U-11 | Peringatan sebelum unduh jika ada yang kosong? | Ya | Ikuti usulan |
+| U-12 | Teks peringatan? | `Masih ada data kosong. File tetap bisa diunduh.` | Ikuti usulan |
+| U-13 | Data Nasabah kosong? | Isi lewat overwrite, plus petunjuk singkat | Ikuti usulan |
+| U-14 | Data Kredit kosong? | Sama dengan U-13 | Ikuti usulan |
+| U-15 | Data Agunan kosong? | Sama dengan U-13 | Ikuti usulan |
+| U-16 | User tanpa menu sumber? | Sama dengan U-13 | Ikuti usulan |
+| U-18 | Cara memuat ulang data sumber? | Tombol muat ulang | Ikuti usulan |
+| U-21 | `-` dianggap kosong? | Ya jika dari data sumber, tidak jika sengaja diisi staff | Ikuti usulan |
+| U-22 | Angka `0` dianggap terisi? | Ya | Ikuti usulan |
+| U-24 | Warna status? | Hijau terisi, kuning kosong, biru diubah, abu-abu rumus | Ikuti usulan |
+| U-25 | Kapan bagian dianggap lengkap? | Semua field non-opsional terisi, termasuk field manual | Ikuti usulan |
+| U-4 | Perlu riwayat unduhan? | Ya, catat siapa dan kapan | Ikuti usulan |
 
 ### Untuk PHASE 5.1–5.4
 
@@ -1171,3 +1189,10 @@ Sheet selain Inputan sudah diperiksa. Temuannya di bagian 3.2.
 2. `J18` boleh dioverwrite. `J8` tidak boleh dikosongkan.
 3. Data kendaraan terkunci selama agunan belum dipilih. Isian kendaraan yang dibuat sebelum ada agunan disimpan terpisah.
 4. Pergantian nasabah menghapus seluruh isian DATA PENYEWA. `J8` dan `J9` dikecualikan dari penanda nilai asli berubah.
+
+### 30 Desember 2026, Section 4
+
+1. PHASE 4.1–4.3 selesai. Usulan untuk K-2, T-2, D-2, U-4, U-7 s/d U-9, U-11 s/d U-18, U-21, U-22, U-24, dan U-25 diterima.
+2. Pokok, Bunga, Administrasi, dan Uang sewa hanya isi manual di versi pertama.
+3. Field pasangan dihitung dalam kelengkapan hanya bila nasabah tercatat Kawin.
+4. Salinan diambil dari Surat PK terbaru milik nasabah yang sama, termasuk kredit lunas. Riwayat unduhan menampilkan 20 unduhan terakhir.

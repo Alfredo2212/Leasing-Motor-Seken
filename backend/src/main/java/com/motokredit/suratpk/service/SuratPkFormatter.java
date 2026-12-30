@@ -81,6 +81,11 @@ public final class SuratPkFormatter {
     return gabung(" ", bersih(merk), bersih(tipe));
   }
 
+  /** Contoh: {@code Wirausaha - Perdagangan}. */
+  public static String pekerjaan(String status, String bidang) {
+    return gabung(" - ", bersih(status), bersih(bidang));
+  }
+
   public static JatuhTempo jatuhTempo(LocalDate tanggal) {
     if (tanggal == null) {
       return null;

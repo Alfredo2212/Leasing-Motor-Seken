@@ -23,6 +23,7 @@ import com.motokredit.addon.AddonModules;
 import com.motokredit.agunan.service.AgunanService;
 import com.motokredit.auth.domain.UserAccount;
 import com.motokredit.auth.repo.UserAccountRepository;
+import com.motokredit.cabang.repo.MasterCabangRepository;
 import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.domain.Wilayah;
 import com.motokredit.debitur.repo.WilayahRepository;
@@ -106,7 +107,14 @@ class SuratPkServiceTest {
         new SuratPkMapper(),
         paket,
         new SuratPkExcelWriter(),
-        new MemoriSuratPkRepository());
+        new MemoriSuratPkRepository(),
+        new SuratPkMappingService(
+            check,
+            new MenuAccessService(menus, () -> false, check),
+            users,
+            paket,
+            new MemoriSuratPkMappingRepository()),
+        mock(MasterCabangRepository.class));
   }
 
   @Test

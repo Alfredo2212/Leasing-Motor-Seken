@@ -28,6 +28,13 @@ public final class SuratPkMapping {
     return new SuratPkMapping(Map.of());
   }
 
+  /** Mapping baru: baris di {@code atas} menimpa baris mapping ini. */
+  public SuratPkMapping dengan(Map<SuratPkMappingKey, Pilihan> atas) {
+    Map<SuratPkMappingKey, Pilihan> gabung = new EnumMap<>(pilihan);
+    gabung.putAll(atas);
+    return new SuratPkMapping(gabung);
+  }
+
   public Pilihan untuk(SuratPkMappingKey key) {
     return pilihan.get(key);
   }

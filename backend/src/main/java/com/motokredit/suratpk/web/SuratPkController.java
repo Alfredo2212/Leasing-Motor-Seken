@@ -6,6 +6,7 @@ import com.motokredit.suratpk.service.SuratPkService.Unduhan;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.Detail;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.HariTanggal;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.KreditItem;
+import com.motokredit.suratpk.web.dto.SuratPkDtos.RiwayatUnduhan;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.SimpanRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -65,6 +66,12 @@ public class SuratPkController {
       @AuthenticationPrincipal AppUserDetails principal,
       @RequestParam(required = false) String tanggal) {
     return ResponseEntity.ok(service.hariTanggal(principal.getUser(), tanggal));
+  }
+
+  @GetMapping("/kredit/{id}/riwayat")
+  public ResponseEntity<List<RiwayatUnduhan>> riwayat(
+      @AuthenticationPrincipal AppUserDetails principal, @PathVariable Long id) {
+    return ResponseEntity.ok(service.riwayat(principal.getUser(), id));
   }
 
   @GetMapping("/kredit/{id}/excel")

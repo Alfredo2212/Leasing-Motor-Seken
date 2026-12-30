@@ -107,3 +107,122 @@
 .picker .label {
   display: block;
 }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.toolbar > div:first-child {
+  flex: 1 1 360px;
+}
+
+.mappingInput {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.fullRow {
+  flex-basis: 100%;
+}
+
+.labelRow {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.labelRow :global(.ant-tag),
+.sectionHead :global(.ant-tag),
+.summaryItem :global(.ant-tag) {
+  margin-inline-end: 0;
+}
+
+.section {
+  scroll-margin-top: 80px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.sectionHead .sectionTitle {
+  margin: 0;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+
+.summaryItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--mk-border, #e5e7eb);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.summaryItem:hover,
+.summaryItem:focus-visible {
+  border-color: #4096ff;
+}
+
+.missing :global(.ant-input),
+.missing :global(.ant-input-affix-wrapper),
+.missing :global(.ant-picker),
+.missing .value {
+  border-color: #ffd666;
+  background: #fffbe6;
+}
+
+.formula {
+  background: #f1f3f5;
+  font-weight: 600;
+}
+
+.hint {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #874d00;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.emptyList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+  font-size: 13px;
+}

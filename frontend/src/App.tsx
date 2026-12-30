@@ -50,6 +50,7 @@ import { ScoringListPage } from './pages/pengajuan/scoring/ScoringListPage'
 import { ScoringWizardPage } from './pages/pengajuan/scoring/ScoringWizardPage'
 import { SuratPkDetailPage } from './pages/pengajuan/suratpk/SuratPkDetailPage'
 import { SuratPkListPage } from './pages/pengajuan/suratpk/SuratPkListPage'
+import { SuratPkMappingPage } from './pages/pengajuan/suratpk/SuratPkMappingPage'
 import { MasterPengajuanBapPage } from './pages/master/MasterPengajuanBapPage'
 import { KolektibilitasPage } from './pages/master/KolektibilitasPage'
 import { PelunasanPage } from './pages/master/PelunasanPage'
@@ -360,6 +361,7 @@ function App() {
                 <Route path="pelunasan" element={<PelunasanPage />} />
                 <Route path="biaya" element={<MasterKreditPage />} />
                 <Route path="peringatan-kredit" element={<PeringatanKreditPage />} />
+                <Route path="surat-pk" element={<SuratPkMappingPage />} />
               </Route>
               <Route path="/master/hari-libur" element={<Navigate to="/master/operasional/hari-libur" replace />} />
               <Route path="/master/coa" element={<Navigate to="/master/pembukuan/coa" replace />} />

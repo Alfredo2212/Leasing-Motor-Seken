@@ -20,4 +20,6 @@ public record SuratPkTersimpan(
    * @param nilaiAsli nilai asli saat nilai ini disimpan
    */
   public record Nilai(Long agunanId, String kode, String nilai, String nilaiAsli) {}
+
+  public record Unduhan(long kreditId, Long userId, Instant pada) {}
 }

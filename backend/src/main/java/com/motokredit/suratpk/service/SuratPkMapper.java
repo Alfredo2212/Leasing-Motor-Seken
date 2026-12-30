@@ -35,23 +35,44 @@ public class SuratPkMapper {
    *
    * @param manual field yang diisi staff, termasuk field ambigu yang dipetakan ke Isi manual
    * @param ikutTanggal true bila J9 diturunkan dari tanggal surat
+   * @param ikutUser field yang nilainya bergantung pada user pengunduh atau penyimpan
+   * @param asal data master asal nilai otomatis
+   * @param ikutSimpan field yang nilainya adalah nama user penyimpan
+   * @param kawin true bila nasabah tercatat kawin
    */
   public record Hasil(
       SuratPkIsian isian,
       Map<SuratPkField, String> sumber,
       Set<SuratPkField> manual,
-      boolean ikutTanggal) {}
+      boolean ikutTanggal,
+      Set<SuratPkField> ikutUser,
+      Map<SuratPkField, String> asal,
+      Set<SuratPkField> ikutSimpan,
+      boolean kawin) {}
 
   public Hasil hitung(SuratPkData data, SuratPkMapping mapping) {
     Pengisi isi = new Pengisi();
     isiFieldJelas(isi, data);
+    Map<SuratPkField, String> asal = new EnumMap<>(isi.sumber);
+    asal.remove(TANGGAL);
     Set<SuratPkField> manual = EnumSet.noneOf(SuratPkField.class);
+    Set<SuratPkField> ikutUser = EnumSet.noneOf(SuratPkField.class);
+    Set<SuratPkField> ikutSimpan = EnumSet.noneOf(SuratPkField.class);
     for (SuratPkMappingKey key : SuratPkMappingKey.values()) {
       Pilihan pilihan = mapping.untuk(key);
       for (SuratPkField field : key.fields()) {
         isi.sumber.put(field, pilihan.sumber().label());
         if (pilihan.sumber() == SuratPkSumber.ISI_MANUAL) {
           manual.add(field);
+        }
+        if (pilihan.sumber().ikutUser()) {
+          ikutUser.add(field);
+        }
+        if (pilihan.sumber() == SuratPkSumber.USER_PENYIMPAN) {
+          ikutSimpan.add(field);
+        }
+        if (pilihan.sumber().asal() != null) {
+          asal.put(field, pilihan.sumber().asal());
         }
         isiFieldAmbigu(isi, field, pilihan, data);
       }
@@ -63,7 +84,16 @@ public class SuratPkMapper {
     }
     boolean ikutTanggal =
         mapping.untuk(SuratPkMappingKey.HARI_TANGGAL).sumber() == SuratPkSumber.TANGGAL_SISTEM;
-    return new Hasil(isi.isian, isi.sumber, manual, ikutTanggal);
+    String kawin = data.nasabah().statusPerkawinan();
+    return new Hasil(
+        isi.isian,
+        isi.sumber,
+        manual,
+        ikutTanggal,
+        ikutUser,
+        asal,
+        ikutSimpan,
+        kawin != null && "KAWIN".equalsIgnoreCase(kawin.strip()));
   }
 
   private void isiFieldJelas(Pengisi isi, SuratPkData data) {
@@ -106,11 +136,30 @@ public class SuratPkMapper {
 
   private void isiFieldAmbigu(Pengisi isi, SuratPkField field, Pilihan p, SuratPkData data) {
     DebiturResponse n = data.nasabah();
+    SuratPkData.Tambahan t = data.tambahan();
     switch (p.sumber()) {
-      // J18 yang tidak diisi mempertahankan rumus template.
-      case ISI_MANUAL, RUMUS_SALIN_KTP -> {}
+      // J18 yang tidak diisi mempertahankan rumus template, jadi isian manual harus mengosongkannya.
+      case ISI_MANUAL -> isi.teks(field, null);
+      case RUMUS_SALIN_KTP -> {}
+      case DOMISILI_JIKA_BEDA -> {
+        if (n.domisiliBerbedaKtp()) {
+          WilayahKtp w = t.wilayahDomisili() == null ? WilayahKtp.KOSONG : t.wilayahDomisili();
+          isi.teks(
+              field,
+              SuratPkFormatter.alamat(
+                  n.domAlamatLengkap(), n.domRt(), n.domRw(), w.kelurahan(), w.kecamatan(),
+                  w.kabKota()));
+          if (!isi.isian.ada(field)) {
+            isi.isian.kosongkan(field);
+          }
+        }
+      }
       case KONSTANTA -> isi.teks(field, p.konstanta());
+      case NAMA_CABANG -> isi.teks(field, t.namaCabang());
       case NO_REFERENSI -> isi.teks(field, data.kredit().noReferensiInternal());
+      case NO_KONTRAK -> isi.teks(field, data.kredit().nomorKontrak());
+      case NO_REKENING -> isi.teks(field, data.kredit().nomorRekeningKredit());
+      case CIF -> isi.teks(field, n.cif());
       case TANGGAL_SISTEM -> isi.teks(field, SuratPkFormatter.hariTanggal(data.tanggalSistem()));
       case TANGGAL_MULAI -> {
         SuratPkFormatter.JatuhTempo jt =
@@ -125,14 +174,24 @@ public class SuratPkMapper {
           default -> throw new IllegalStateException("Field jatuh tempo tidak dikenal: " + field);
         }
       }
+      case HP -> isi.teks(field, n.nomorHandphone());
+      case TELEPON_RUMAH -> isi.teks(field, n.teleponRumah());
       case HP_LALU_TELEPON_RUMAH -> {
         String hp = n.nomorHandphone();
         isi.teks(field, hp == null || hp.isBlank() ? n.teleponRumah() : hp);
       }
       case STATUS_PEKERJAAN -> isi.teks(field, n.statusPekerjaan());
+      case BIDANG_USAHA -> isi.teks(field, n.bidangUsaha());
+      case STATUS_DAN_BIDANG ->
+          isi.teks(field, SuratPkFormatter.pekerjaan(n.statusPekerjaan(), n.bidangUsaha()));
       case TOTAL_PENGHASILAN -> isi.angka(field, totalPenghasilan(n));
+      case PENGHASILAN_POKOK -> isi.angka(field, n.penghasilanPokok());
       case ATAS_NAMA_BPKB ->
           isi.teks(field, data.agunan() == null ? null : data.agunan().bpkbAtasNama());
+      case PEMILIK_BPKB ->
+          isi.teks(field, data.agunan() == null ? null : data.agunan().bpkbPemilik());
+      case USER_PENGUNDUH -> isi.teks(field, t.pengunduh());
+      case USER_PENYIMPAN -> isi.teks(field, t.penyimpan());
     }
   }
 

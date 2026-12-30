@@ -6,7 +6,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -151,6 +153,48 @@ public class JdbcSuratPkRepository implements SuratPkRepository {
     jdbc.batchUpdate(
         "DELETE FROM surat_pk_nilai WHERE loan_contract_id = ? AND kode_field = ?",
         kode.stream().map(k -> new Object[] {kreditId, k}).toList());
+  }
+
+  @Override
+  public List<Long> cariLainMilikNasabah(
+      long nasabahId, long kecualiKreditId, Collection<String> kode) {
+    String tanda = String.join(", ", Collections.nCopies(kode.size(), "?"));
+    List<Object> args = new ArrayList<>(List.of(nasabahId, kecualiKreditId));
+    args.addAll(kode);
+    return jdbc.queryForList(
+        """
+        SELECT s.loan_contract_id FROM surat_pk s
+         WHERE s.debtor_id = ? AND s.loan_contract_id <> ?
+           AND EXISTS (SELECT 1 FROM surat_pk_nilai n
+                        WHERE n.loan_contract_id = s.loan_contract_id
+                          AND n.nilai IS NOT NULL AND n.kode_field IN (%s))
+         ORDER BY s.updated_at DESC, s.loan_contract_id DESC
+        """
+            .formatted(tanda),
+        Long.class,
+        args.toArray());
+  }
+
+  @Override
+  public void catatUnduhan(SuratPkTersimpan.Unduhan u) {
+    jdbc.update(
+        "INSERT INTO surat_pk_unduhan (loan_contract_id, user_id, diunduh_pada) VALUES (?, ?, ?)",
+        new Object[] {u.kreditId(), u.userId(), Timestamp.from(u.pada())},
+        new int[] {Types.BIGINT, Types.BIGINT, Types.TIMESTAMP});
+  }
+
+  @Override
+  public List<SuratPkTersimpan.Unduhan> riwayatUnduhan(long kreditId, int batas) {
+    return jdbc.query(
+        """
+        SELECT user_id, diunduh_pada FROM surat_pk_unduhan
+         WHERE loan_contract_id = ? ORDER BY diunduh_pada DESC, id DESC LIMIT ?
+        """,
+        (rs, i) ->
+            new SuratPkTersimpan.Unduhan(
+                kreditId, longAtauNull(rs, 1), rs.getTimestamp(2).toInstant()),
+        kreditId,
+        batas);
   }
 
   private static Long longAtauNull(ResultSet rs, int kolom) throws SQLException {

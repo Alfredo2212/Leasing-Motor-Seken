@@ -116,28 +116,33 @@ export function MasterTransaksiLayout() {
 }
 
 export function MasterKreditLayout() {
+  const { activeModules } = useBranding()
+  const tabs: MasterGroupTab[] = [
+    { key: 'produk', path: '/master/kredit/produk', label: 'Produk' },
+    { key: 'auto-debet', path: '/master/kredit/auto-debet', label: 'Auto Debet' },
+    { key: 'jadwal-kredit', path: '/master/kredit/jadwal-kredit', label: 'Jadwal Kredit' },
+    { key: 'kolektibilitas', path: '/master/kredit/kolektibilitas', label: 'Kolektibilitas' },
+    {
+      key: 'pelunasan',
+      path: '/master/kredit/pelunasan',
+      label: 'Pelunasan Dipercepat',
+    },
+    { key: 'biaya', path: '/master/kredit/biaya', label: 'Biaya Kredit' },
+    {
+      key: 'peringatan-kredit',
+      path: '/master/kredit/peringatan-kredit',
+      label: 'Peringatan Kredit',
+    },
+  ]
+  if (activeModules.includes('SURAT_PK')) {
+    tabs.push({ key: 'surat-pk', path: '/master/kredit/surat-pk', label: 'Surat PK' })
+  }
   return (
     <GroupShell
       title="Master Kredit"
       description="Produk, parameter kredit, dan mapping biaya"
       icon={<ApartmentOutlined />}
-      tabs={[
-        { key: 'produk', path: '/master/kredit/produk', label: 'Produk' },
-        { key: 'auto-debet', path: '/master/kredit/auto-debet', label: 'Auto Debet' },
-        { key: 'jadwal-kredit', path: '/master/kredit/jadwal-kredit', label: 'Jadwal Kredit' },
-        { key: 'kolektibilitas', path: '/master/kredit/kolektibilitas', label: 'Kolektibilitas' },
-        {
-          key: 'pelunasan',
-          path: '/master/kredit/pelunasan',
-          label: 'Pelunasan Dipercepat',
-        },
-        { key: 'biaya', path: '/master/kredit/biaya', label: 'Biaya Kredit' },
-        {
-          key: 'peringatan-kredit',
-          path: '/master/kredit/peringatan-kredit',
-          label: 'Peringatan Kredit',
-        },
-      ]}
+      tabs={tabs}
     />
   )
 }

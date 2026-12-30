@@ -33,6 +33,12 @@ export type SuratPkField = {
   terkunci: boolean
   asliBerubah: boolean
   nilaiAsliLama: string | null
+  /** Tidak dihitung dalam kelengkapan. */
+  opsional: boolean
+  /** Data master asal nilai otomatis. */
+  asal: string | null
+  /** Nilai asli yang berlaku setelah form ini disimpan, bila berbeda. */
+  setelahSimpan: string | null
 }
 
 export type SuratPkAgunan = {
@@ -73,7 +79,18 @@ export type SuratPkDetail = {
   disimpanPada: string | null
   pemberitahuan: string[]
   bagian: SuratPkBagian[]
+  /** Sumber salinan dari Surat PK lain milik nasabah yang sama. */
+  salinan: SuratPkSalinan | null
 }
+
+export type SuratPkSalinan = {
+  kreditId: number
+  noReferensi: string | null
+  disimpanPada: string
+  nilai: { kode: string; nilai: string }[]
+}
+
+export type SuratPkRiwayat = { diunduhOleh: string | null; diunduhPada: string }
 
 const BASE = '/api/pengajuan/surat-pk/kredit'
 
@@ -108,6 +125,11 @@ export async function simpanSuratPk(id: number, body: SuratPkSimpan): Promise<Su
     body: JSON.stringify(body),
   })
   return bacaDetail(response, 'Gagal menyimpan Surat PK')
+}
+
+export async function getRiwayatSuratPk(id: number): Promise<SuratPkRiwayat[]> {
+  const response = await fetch(`${BASE}/${id}/riwayat`, { credentials: 'include' })
+  return readJsonOrThrow<SuratPkRiwayat[]>(response, 'Gagal memuat riwayat unduhan')
 }
 
 export async function getHariTanggal(tanggal: string): Promise<string | null> {
@@ -146,4 +168,57 @@ export async function unduhSuratPk(id: number): Promise<string> {
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   return namaFile
+}
+
+export type SuratPkMappingPilihan = { kode: string; label: string; perluKonstanta: boolean }
+
+export type SuratPkMappingBaris = {
+  kode: string
+  label: string
+  sel: string
+  sumber: string
+  konstanta: string | null
+  bawaan: boolean
+  sumberBawaan: string
+  konstantaBawaan: string | null
+  pilihan: SuratPkMappingPilihan[]
+}
+
+export type SuratPkMapping = {
+  versi: number
+  diubahOleh: string | null
+  diubahPada: string | null
+  baris: SuratPkMappingBaris[]
+}
+
+export type SuratPkMappingPerubahan = {
+  kode: string
+  sumber: string
+  konstanta: string | null
+  bawaan: boolean
+}
+
+const MAPPING = '/api/master/kredit/surat-pk'
+
+export async function getSuratPkMapping(): Promise<SuratPkMapping> {
+  const response = await fetch(MAPPING, { credentials: 'include' })
+  return readJsonOrThrow<SuratPkMapping>(response, 'Gagal memuat pengaturan Surat PK')
+}
+
+export async function simpanSuratPkMapping(
+  versi: number,
+  perubahan: SuratPkMappingPerubahan[],
+): Promise<SuratPkMapping> {
+  const response = await fetch(MAPPING, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ versi, perubahan }),
+  })
+  try {
+    return await readJsonOrThrow<SuratPkMapping>(response, 'Gagal menyimpan pengaturan Surat PK')
+  } catch (err) {
+    if (response.status === 409 && err instanceof Error) throw new SuratPkBentrokError(err.message)
+    throw err
+  }
 }

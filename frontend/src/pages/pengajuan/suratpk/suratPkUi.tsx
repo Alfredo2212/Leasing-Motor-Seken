@@ -3,6 +3,32 @@ import dayjs from 'dayjs'
 import 'dayjs/locale/id'
 import type { SuratPkField } from '../../../api/suratPk'
 import { formatRp } from '../../../utils/formatMoney'
+import type { Kelengkapan, StatusField } from './suratPkForm'
+
+const STATUS: Record<StatusField, { warna?: string; label: string }> = {
+  TERISI: { warna: 'green', label: 'Terisi' },
+  KOSONG: { warna: 'gold', label: 'Kosong' },
+  DIUBAH: { warna: 'blue', label: 'Diubah' },
+  RUMUS: { label: 'Rumus' },
+  OPSIONAL: { label: 'Opsional' },
+}
+
+export function StatusFieldTag({ status }: { status: StatusField }) {
+  const s = STATUS[status]
+  return (
+    <Tag color={s.warna} bordered={false} data-status={status}>
+      {s.label}
+    </Tag>
+  )
+}
+
+export function KelengkapanTag({ k }: { k: Kelengkapan }) {
+  return (
+    <Tag color={k.lengkap ? 'green' : 'gold'} bordered={false}>
+      {k.lengkap ? 'Lengkap' : `${k.kosong.length} kosong`} · {k.terisi}/{k.total}
+    </Tag>
+  )
+}
 
 export function StatusKreditTag({ status }: { status: string }) {
   switch (status) {

@@ -90,8 +90,12 @@ class FactoryWipeClearTablesTest {
   void dataSuratPkIkutDihapus() throws IOException {
     assertTrue(FactoryWipeService.CLEAR_TABLES.contains("surat_pk"));
     assertTrue(FactoryWipeService.CLEAR_TABLES.contains("surat_pk_nilai"));
+    assertTrue(FactoryWipeService.CLEAR_TABLES.contains("surat_pk_mapping"));
+    assertTrue(FactoryWipeService.CLEAR_TABLES.contains("surat_pk_mapping_versi"));
     Map<String, Set<String>> references = referencesFromMigrations();
     assertTrue(references.get("surat_pk").contains("loan_contracts"));
+    assertTrue(FactoryWipeService.CLEAR_TABLES.contains("surat_pk_unduhan"));
+    assertTrue(references.get("surat_pk_unduhan").contains("loan_contracts"));
     assertTrue(references.get("surat_pk_nilai").contains("surat_pk"));
   }
 

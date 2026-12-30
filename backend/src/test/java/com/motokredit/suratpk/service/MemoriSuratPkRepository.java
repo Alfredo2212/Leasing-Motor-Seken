@@ -2,7 +2,9 @@ package com.motokredit.suratpk.service;
 
 import com.motokredit.suratpk.model.SuratPkTersimpan;
 import com.motokredit.suratpk.repo.SuratPkRepository;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,5 +48,31 @@ class MemoriSuratPkRepository implements SuratPkRepository {
         new SuratPkTersimpan(
             kreditId, nasabahBaru, d.agunanId(), true, versiLama + 1, d.penyimpanId(),
             d.disimpanPada(), d.nilai().stream().filter(n -> !kode.contains(n.kode())).toList()));
+  }
+
+  @Override
+  public List<Long> cariLainMilikNasabah(
+      long nasabahId, long kecualiKreditId, Collection<String> kode) {
+    return isi.values().stream()
+        .filter(d -> d.nasabahId() == nasabahId && d.kreditId() != kecualiKreditId)
+        .filter(d -> d.nilai().stream().anyMatch(n -> n.nilai() != null && kode.contains(n.kode())))
+        .sorted(
+            Comparator.comparing(SuratPkTersimpan::disimpanPada)
+                .thenComparing(SuratPkTersimpan::kreditId)
+                .reversed())
+        .map(SuratPkTersimpan::kreditId)
+        .toList();
+  }
+
+  final List<SuratPkTersimpan.Unduhan> unduhan = new ArrayList<>();
+
+  @Override
+  public void catatUnduhan(SuratPkTersimpan.Unduhan u) {
+    unduhan.add(0, u);
+  }
+
+  @Override
+  public List<SuratPkTersimpan.Unduhan> riwayatUnduhan(long kreditId, int batas) {
+    return unduhan.stream().filter(u -> u.kreditId() == kreditId).limit(batas).toList();
   }
 }

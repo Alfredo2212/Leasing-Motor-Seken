@@ -112,3 +112,110 @@ export function bacaAngka(kode: string, teks: string): string {
   const b = bulat.replace(/^0+(?=\d)/, '').slice(0, 15)
   return sisa.length ? `${b || '0'}.${sisa.join('').slice(0, 2)}` : b
 }
+
+/** Keadaan satu field di layar. */
+export type Keadaan = {
+  field: SuratPkField
+  nilai: string | null
+  diubah: boolean
+  /** Nilai disalin rumus dari field yang diisi staf. */
+  salinanStaf?: boolean
+}
+
+export type StatusField = 'TERISI' | 'KOSONG' | 'DIUBAH' | 'RUMUS' | 'OPSIONAL'
+
+export const PESAN_KOSONG = 'Masih ada data kosong. File tetap bisa diunduh.'
+
+/** "-" dari data sumber dianggap kosong; "-" yang diisi staf dianggap terisi. */
+export function terisi({ field, nilai, diubah, salinanStaf }: Keadaan): boolean {
+  const v = (nilai ?? '').trim()
+  if (!v) return false
+  return diubah || !!salinanStaf || field.tipe !== 'TEKS' || v !== '-'
+}
+
+export function statusField(k: Keadaan): StatusField {
+  if (!terisi(k)) return k.field.opsional ? 'OPSIONAL' : 'KOSONG'
+  if (k.diubah && !k.field.manual) return 'DIUBAH'
+  if (k.field.asliRumus && !k.diubah) return 'RUMUS'
+  return 'TERISI'
+}
+
+export type Kelengkapan = { total: number; terisi: number; kosong: SuratPkField[]; lengkap: boolean }
+
+export function kelengkapan(daftar: Keadaan[]): Kelengkapan {
+  const dihitung = daftar.filter((k) => !k.field.opsional)
+  const kosong = dihitung.filter((k) => !terisi(k)).map((k) => k.field)
+  return {
+    total: dihitung.length,
+    terisi: dihitung.length - kosong.length,
+    kosong,
+    lengkap: kosong.length === 0,
+  }
+}
+
+/** Keadaan yang akan masuk Excel. Saat Simpan & Unduh, nama penyimpan ikut berganti. */
+export function keadaanUnduhan(k: Keadaan, akanDisimpan: boolean): Keadaan {
+  return akanDisimpan && !k.diubah && k.field.setelahSimpan
+    ? { ...k, nilai: k.field.setelahSimpan }
+    : k
+}
+
+/** Komponen total K50 yang kosong tetapi membuat total tetap tampak wajar. */
+export function komponenTotalKosong(kosong: SuratPkField[]): SuratPkField[] {
+  return kosong.filter((f) => f.kode === 'BUNGA' || f.kode === 'ADMINISTRASI')
+}
+
+/** Rumus K50 template: K45 − K46 + K49 + K48. Sel kosong dihitung 0 seperti di Excel. */
+export function totalSewaBeli(nilai: (kode: string) => string | null): number {
+  const n = (kode: string) => {
+    const v = Number(nilai(kode) ?? 0)
+    return Number.isFinite(v) ? v : 0
+  }
+  const total = n('HARGA_OTR') - n('UANG_MUKA') + n('ADMINISTRASI') + n('BUNGA')
+  return Math.round(total * 1000) / 1000
+}
+
+/** Petunjuk singkat untuk mengisi field yang kosong. */
+export function petunjukIsi(k: Keadaan, bolehEdit: boolean): string | null {
+  const { field } = k
+  if (terisi(k)) return null
+  if (field.terkunci) return bolehEdit ? 'Pilih agunan terlebih dahulu.' : null
+  if (field.setelahSimpan) return `Terisi otomatis dengan ${field.setelahSimpan} setelah disimpan.`
+  if (field.manual) {
+    if (!bolehEdit) return null
+    return field.opsional ? 'Isi bila ada.' : 'Isi langsung di sini.'
+  }
+  if (k.diubah) {
+    return bolehEdit ? 'Sengaja dikosongkan. Isi di sini atau tekan Kembalikan.' : 'Sengaja dikosongkan.'
+  }
+  const asal = field.asal ? `Belum ada di data ${field.asal}.` : 'Data sumber kosong.'
+  return bolehEdit ? `${asal} Isi di sini untuk surat ini.` : asal
+}
+
+export type RencanaSalin = { isi: { field: SuratPkField; nilai: string }[]; tertimpa: SuratPkField[] }
+
+/** Isian yang akan disalin ke form. Nilai yang sudah sama dilewati. */
+export function rencanaSalin(
+  salinan: { kode: string; nilai: string }[],
+  keadaan: Map<string, Keadaan>,
+): RencanaSalin {
+  const rencana: RencanaSalin = { isi: [], tertimpa: [] }
+  for (const s of salinan) {
+    const k = keadaan.get(s.kode)
+    if (!k || k.nilai === s.nilai) continue
+    rencana.isi.push({ field: k.field, nilai: s.nilai })
+    if (k.nilai != null) rencana.tertimpa.push(k.field)
+  }
+  return rencana
+}
+
+/** Mempertahankan perubahan di layar setelah data dimuat ulang. */
+export function pertahankanEdits(edits: Edits, fields: SuratPkField[], agunanSama: boolean): Edits {
+  const hasil: Edits = {}
+  for (const f of fields) {
+    const e = edits[f.kode]
+    if (!e || f.terkunci || (f.kendaraan && !agunanSama)) continue
+    hasil[f.kode] = e
+  }
+  return hasil
+}

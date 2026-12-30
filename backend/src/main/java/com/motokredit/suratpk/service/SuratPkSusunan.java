@@ -77,11 +77,16 @@ final class SuratPkSusunan {
     return hasil.isian().bentukBaku(asliRumus(f) ? SuratPkField.ALAMAT_KTP : f);
   }
 
-  Field field(SuratPkField f) {
+  /** @param penyimpanBerikut nama user yang akan tersimpan bila form disimpan, atau null */
+  Field field(SuratPkField f, String penyimpanBerikut) {
     Nilai n = tersimpan.get(f);
     boolean rumus = asliRumus(f) && !isian.ada(f);
     String asli = nilaiAsli(f);
-    boolean berubah = n != null && !f.ikutHari() && !Objects.equals(n.nilaiAsli(), nilaiSumber(f));
+    boolean berubah =
+        n != null
+            && !f.ikutHari()
+            && !hasil.ikutUser().contains(f)
+            && !Objects.equals(n.nilaiAsli(), nilaiSumber(f));
     return new Field(
         f.kode(),
         f.label(),
@@ -100,6 +105,11 @@ final class SuratPkSusunan {
         f.kendaraan(),
         terkunci(f),
         berubah,
-        berubah ? n.nilaiAsli() : null);
+        berubah ? n.nilaiAsli() : null,
+        f.opsional(hasil.kawin()),
+        hasil.asal().get(f),
+        hasil.ikutSimpan().contains(f) && !Objects.equals(penyimpanBerikut, asli)
+            ? penyimpanBerikut
+            : null);
   }
 }
