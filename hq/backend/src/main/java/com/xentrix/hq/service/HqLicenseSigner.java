@@ -4,15 +4,21 @@ import com.xentrix.hq.config.HqProperties;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
+import java.security.PublicKey;
+import java.security.SecureRandom;
 import java.security.Signature;
+import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.RSAPublicKeySpec;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -56,6 +62,31 @@ public class HqLicenseSigner {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Seat hanya untuk jenis BRANCH.");
     }
+    return signPayload(
+        mid, kindNorm, seat == null ? "" : ",\"seat\":" + seat, nbfJakarta, nonce);
+  }
+
+  /** Token MODULE: nama paket dan daftar fitur ikut ditandatangani. */
+  public SignedToken signModule(
+      String mid,
+      String paket,
+      List<String> fitur,
+      OffsetDateTime nbfJakarta,
+      String nonce) {
+    String paketNorm = HqAddonCatalog.normalizePaket(paket);
+    String fiturJson =
+        String.join(
+            ",", HqAddonCatalog.normalizeFitur(fitur).stream().map(f -> "\"" + f + "\"").toList());
+    return signPayload(
+        mid,
+        "MODULE",
+        ",\"paket\":\"" + paketNorm + "\",\"fitur\":[" + fiturJson + "]",
+        nbfJakarta,
+        nonce);
+  }
+
+  private SignedToken signPayload(
+      String mid, String kindNorm, String extraClaims, OffsetDateTime nbfJakarta, String nonce) {
     if (nonce == null || !NONCE_PATTERN.matcher(nonce).matches()) {
       throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Nonce token tidak valid.");
     }
@@ -77,10 +108,7 @@ public class HqLicenseSigner {
         .append("\",\"kind\":\"")
         .append(kindNorm)
         .append('"');
-    if (seat != null) {
-      json.append(",\"seat\":").append(seat);
-    }
-    json.append('}');
+    json.append(extraClaims).append('}');
 
     byte[] payload = json.toString().getBytes(StandardCharsets.UTF_8);
     byte[] signature = rsaSign(payload);
@@ -90,7 +118,7 @@ public class HqLicenseSigner {
 
   public String newNonce() {
     byte[] bytes = new byte[32];
-    new java.security.SecureRandom().nextBytes(bytes);
+    new SecureRandom().nextBytes(bytes);
     String nonce = B64URL.encodeToString(bytes);
     if (!NONCE_PATTERN.matcher(nonce).matches()) {
       // fallback hex
@@ -98,6 +126,36 @@ public class HqLicenseSigner {
       nonce = B64URL.encodeToString(nonce.getBytes(StandardCharsets.UTF_8));
     }
     return nonce;
+  }
+
+  /** Memeriksa tanda tangan dengan kunci publik yang diturunkan dari kunci privat HQ. */
+  boolean verifySignature(byte[] data, byte[] signature) {
+    Path keyPath = resolveKeyPath();
+    if (!Files.isRegularFile(keyPath)) {
+      throw new ResponseStatusException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "Kunci privat lisensi tidak ditemukan di mesin HQ. Set HQ_LICENSE_PRIVATE_KEY.");
+    }
+    PublicKey publicKey;
+    try {
+      var key = (RSAPrivateCrtKey) loadPrivateKey(keyPath);
+      publicKey =
+          KeyFactory.getInstance("RSA")
+              .generatePublic(
+                  new RSAPublicKeySpec(
+                      key.getModulus(), key.getPublicExponent()));
+    } catch (Exception ex) {
+      throw new ResponseStatusException(
+          HttpStatus.INTERNAL_SERVER_ERROR, "Kunci lisensi di mesin HQ tidak dapat dibaca.");
+    }
+    try {
+      Signature verifier = Signature.getInstance("SHA256withRSA");
+      verifier.initVerify(publicKey);
+      verifier.update(data);
+      return verifier.verify(signature);
+    } catch (GeneralSecurityException ex) {
+      return false;
+    }
   }
 
   private byte[] rsaSign(byte[] payload) {

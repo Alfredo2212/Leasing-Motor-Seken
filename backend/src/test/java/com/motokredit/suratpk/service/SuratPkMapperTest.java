@@ -6,12 +6,9 @@ import static com.motokredit.suratpk.service.SuratPkTestData.rec;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.motokredit.agunan.web.dto.AgunanResponse;
-import com.motokredit.common.web.ApiException;
 import com.motokredit.debitur.web.dto.DebiturResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
 import com.motokredit.suratpk.model.SuratPkData;
@@ -23,10 +20,7 @@ import com.motokredit.suratpk.model.SuratPkMapping;
 import com.motokredit.suratpk.model.SuratPkMapping.Pilihan;
 import com.motokredit.suratpk.model.SuratPkMappingKey;
 import com.motokredit.suratpk.model.SuratPkSumber;
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -34,7 +28,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class SuratPkMapperTest {
 
@@ -259,24 +252,5 @@ class SuratPkMapperTest {
         mapper.hitung(bedaKosong, mapping(key, SuratPkSumber.DOMISILI_JIKA_BEDA, null)).isian();
     assertTrue(kosong.ada(ALAMAT_SEKARANG));
     assertFalse(kosong.terisi(ALAMAT_SEKARANG));
-  }
-
-  @Test
-  void defaultDevDibacaDariFile(@TempDir Path dir) throws IOException {
-    DevSuratPkPaket paket = new DevSuratPkPaket(dir.toString(), new ObjectMapper());
-    assertEquals(
-        SuratPkSumber.ISI_MANUAL, paket.mappingDefault().untuk(SuratPkMappingKey.BERTEMPAT).sumber());
-
-    Path file = dir.resolve(DevSuratPkPaket.FILE_DEFAULT);
-    Files.writeString(
-        file, "{\"mapping\":{\"BERTEMPAT\":{\"sumber\":\"KONSTANTA\",\"konstanta\":\"Kota Uji\"}}}");
-    assertEquals(
-        new Pilihan(SuratPkSumber.KONSTANTA, "Kota Uji"),
-        paket.mappingDefault().untuk(SuratPkMappingKey.BERTEMPAT));
-
-    Files.writeString(file, "{\"mapping\":{\"POKOK\":{\"sumber\":\"KONSTANTA\"}}}");
-    assertThrows(ApiException.class, paket::mappingDefault);
-    Files.writeString(file, "bukan json");
-    assertThrows(ApiException.class, paket::mappingDefault);
   }
 }

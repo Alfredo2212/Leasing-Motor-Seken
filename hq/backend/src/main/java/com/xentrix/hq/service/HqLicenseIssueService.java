@@ -57,9 +57,20 @@ public class HqLicenseIssueService {
     }
 
     String kind = body.kind() == null ? "" : body.kind().trim().toUpperCase();
-    if (!kind.equals("CORE") && !kind.equals("EDGE") && !kind.equals("BRANCH")) {
+    boolean module = kind.equals("MODULE");
+    if (!kind.equals("CORE") && !kind.equals("EDGE") && !kind.equals("BRANCH") && !module) {
       throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "Jenis lisensi harus CORE, EDGE, atau BRANCH.");
+          HttpStatus.BAD_REQUEST, "Jenis lisensi harus CORE, EDGE, BRANCH, atau MODULE.");
+    }
+    String paket = null;
+    List<String> fitur = null;
+    if (module) {
+      paket = HqAddonCatalog.normalizePaket(body.paket());
+      fitur = HqAddonCatalog.normalizeFitur(body.fitur());
+    } else if ((body.paket() != null && !body.paket().isBlank())
+        || (body.fitur() != null && !body.fitur().isEmpty())) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Paket dan fitur hanya untuk jenis MODULE.");
     }
     String mid = HqMidCodes.canonicalize(body.mid());
     Integer seat = null;
@@ -77,7 +88,10 @@ public class HqLicenseIssueService {
     String notes = HqCompanyService.normalizeNotes(body.notes());
     OffsetDateTime nbf = OffsetDateTime.now(HqLicenseSigner.JAKARTA).withNano(0);
     String nonce = signer.newNonce();
-    SignedToken signed = signer.sign(mid, kind, seat, nbf, nonce);
+    SignedToken signed =
+        module
+            ? signer.signModule(mid, paket, fitur, nbf, nonce)
+            : signer.sign(mid, kind, seat, nbf, nonce);
 
     HqLicenseIssue row = new HqLicenseIssue();
     row.setCompany(company);
@@ -91,6 +105,10 @@ public class HqLicenseIssueService {
     row.setIssuedBy(issuer);
     row.setNotes(notes);
     row.setTokenPrefix(kind);
+    if (module) {
+      row.setAddonPaket(paket);
+      row.setAddonFitur(String.join(",", fitur));
+    }
     HqLicenseIssue saved = issueRepository.save(row);
     return HqLicenseIssueResponse.from(saved, signed.token());
   }
@@ -116,6 +134,11 @@ public class HqLicenseIssueService {
         .toList();
   }
 
+  public List<HqAddonCatalog.Fitur> addonFitur(HttpServletRequest request) {
+    authService.requireUser(request);
+    return HqAddonCatalog.FITUR;
+  }
+
   @Transactional(readOnly = true)
   public HqBranchSeatResponse branchSeats(
       HttpServletRequest request, Long companyId, String midRaw) {
@@ -139,7 +162,7 @@ public class HqLicenseIssueService {
       OffsetDateTime toAt) {
     List<HqLicenseIssueResponse> rows = list(request, companyId, kind, mid, seat, fromAt, toAt);
     StringBuilder sb = new StringBuilder();
-    sb.append("id,perusahaan,jenis,mid,seat,kode_cabang,nonce,nbf,exp,issued_at,issuer,notes\n");
+    sb.append("id,perusahaan,jenis,mid,seat,kode_cabang,nonce,nbf,exp,issued_at,issuer,notes,paket,fitur\n");
     for (HqLicenseIssueResponse r : rows) {
       sb.append(r.id())
           .append(',')
@@ -164,6 +187,10 @@ public class HqLicenseIssueService {
           .append(csv(r.issuedByUsername()))
           .append(',')
           .append(csv(r.notes()))
+          .append(',')
+          .append(csv(r.paket()))
+          .append(',')
+          .append(csv(String.join(" ", r.fitur())))
           .append('\n');
     }
     return sb.toString().getBytes(StandardCharsets.UTF_8);

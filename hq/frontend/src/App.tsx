@@ -29,7 +29,13 @@ type LicenseRow = {
   issuedByUsername: string
   notes?: string | null
   token?: string | null
+  paket?: string | null
+  fitur?: string[]
 }
+
+type LicKind = 'CORE' | 'EDGE' | 'BRANCH' | 'MODULE'
+
+type AddonFitur = { kode: string; label: string }
 
 type Tab = 'companies' | 'licenses' | 'packages'
 
@@ -52,7 +58,18 @@ type PackageHistory = {
   issuedByUsername: string
 }
 
-type PkgMode = 'UPDATE' | 'FULL'
+type PkgMode = 'UPDATE' | 'FULL' | 'ADDON'
+
+type AddonItem = {
+  paket: string
+  versi: string
+  minXentrix?: string | null
+  fitur: string[]
+  artifactName: string
+  masalah?: string | null
+}
+
+type AddonCatalog = { berlisensi: string[]; items: AddonItem[] }
 
 async function readJson<T>(res: Response): Promise<T> {
   const body = (await res.json()) as T & { message?: string }
@@ -79,7 +96,10 @@ export function App() {
   const [saving, setSaving] = useState(false)
 
   const [licCompanyId, setLicCompanyId] = useState<number | ''>('')
-  const [licKind, setLicKind] = useState<'CORE' | 'EDGE' | 'BRANCH'>('CORE')
+  const [licKind, setLicKind] = useState<LicKind>('CORE')
+  const [licPaket, setLicPaket] = useState('')
+  const [licFitur, setLicFitur] = useState<string[]>([])
+  const [addonFitur, setAddonFitur] = useState<AddonFitur[]>([])
   const [licMid, setLicMid] = useState('')
   const [licSeat, setLicSeat] = useState<number>(2)
   const [licNotes, setLicNotes] = useState('')
@@ -99,6 +119,9 @@ export function App() {
   const [pkgHistory, setPkgHistory] = useState<PackageHistory[]>([])
   const [pkgInstruction, setPkgInstruction] = useState('')
   const [pkgDownloading, setPkgDownloading] = useState(false)
+  const [addons, setAddons] = useState<AddonCatalog | null>(null)
+  const [addonChoice, setAddonChoice] = useState('')
+  const addon = addons?.items.find((i) => i.artifactName === addonChoice) ?? null
 
   const knownVersions = (() => {
     const set = new Set<string>()
@@ -126,6 +149,15 @@ export function App() {
       : catalogFull.map((i) => i.versionLabel)
 
   const previewPackage = (() => {
+    if (pkgMode === 'ADDON') {
+      if (!addon) return null
+      if (addon.masalah) return { kind: 'ERR' as const, label: '', detail: addon.masalah }
+      return {
+        kind: 'ADDON' as const,
+        label: `${addon.paket} ${addon.versi}`,
+        detail: `${addon.artifactName}. Fitur: ${addon.fitur.join(', ')}. Minimal Xentrix ${addon.minXentrix}.`,
+      }
+    }
     if (pkgMode === 'FULL') {
       if (!pkgTo) return null
       return {
@@ -302,6 +334,32 @@ export function App() {
     }
   }, [session?.authenticated, tab, pkgCompanyId])
 
+  useEffect(() => {
+    setAddons(null)
+    setAddonChoice('')
+    if (!session?.authenticated || tab !== 'packages' || pkgMode !== 'ADDON' || pkgCompanyId === '') {
+      return
+    }
+    let cancelled = false
+    ;(async () => {
+      try {
+        const body = await readJson<AddonCatalog>(
+          await fetch(`/api/packages/addons?companyId=${pkgCompanyId}`, { credentials: 'include' }),
+        )
+        if (cancelled) return
+        setAddons(body)
+        setAddonChoice((body.items.find((i) => !i.masalah) ?? body.items[0])?.artifactName ?? '')
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Gagal memuat katalog add-on.')
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [session?.authenticated, tab, pkgMode, pkgCompanyId])
+
   const switchTab = (next: Tab) => {
     if (next === tab) return
     setError(null)
@@ -332,6 +390,21 @@ export function App() {
       }
     })()
   }, [session?.authenticated, licKind, licCompanyId, licMid])
+
+  useEffect(() => {
+    if (!session?.authenticated || licKind !== 'MODULE') return
+    ;(async () => {
+      try {
+        setAddonFitur(
+          await readJson<AddonFitur[]>(
+            await fetch('/api/licenses/addon-fitur', { credentials: 'include' }),
+          ),
+        )
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Gagal memuat daftar fitur add-on.')
+      }
+    })()
+  }, [session?.authenticated, licKind])
 
   const onLogin = async (e: FormEvent) => {
     e.preventDefault()
@@ -439,6 +512,10 @@ export function App() {
       setError('Perusahaan wajib dipilih.')
       return
     }
+    if (licKind === 'MODULE' && licFitur.length === 0) {
+      setError('Pilih minimal satu fitur add-on.')
+      return
+    }
     setIssuing(true)
     setError(null)
     setLastToken(null)
@@ -449,6 +526,8 @@ export function App() {
         mid: licMid,
         seat: licKind === 'BRANCH' ? licSeat : null,
         notes: licNotes,
+        paket: licKind === 'MODULE' ? licPaket : null,
+        fitur: licKind === 'MODULE' ? licFitur : null,
       }
       const res = await readJson<LicenseRow>(
         await fetch('/api/licenses/issue', {
@@ -492,7 +571,11 @@ export function App() {
       setError('Perusahaan wajib dipilih.')
       return
     }
-    if (!pkgTo) {
+    if (pkgMode === 'ADDON' && !addon) {
+      setError('Paket add-on wajib dipilih.')
+      return
+    }
+    if (pkgMode !== 'ADDON' && !pkgTo) {
       setError('Versi tujuan (To) wajib dipilih. Pastikan arsip ada di releases/patches.')
       return
     }
@@ -514,7 +597,8 @@ export function App() {
         body: JSON.stringify({
           companyId: pkgCompanyId,
           kind: pkgMode,
-          versionLabel: pkgTo,
+          versionLabel: pkgMode === 'ADDON' ? addon?.versi : pkgTo,
+          paket: pkgMode === 'ADDON' ? addon?.paket : null,
           fromVersion: pkgMode === 'UPDATE' ? pkgFrom : null,
           notes: pkgNotes,
         }),
@@ -529,7 +613,9 @@ export function App() {
       const resolvedKind = res.headers.get('X-HQ-Package-Kind') ?? ''
       const filename =
         match?.[1] ??
-        (resolvedKind === 'FULL' || pkgMode === 'FULL'
+        (pkgMode === 'ADDON' && addon
+          ? addon.artifactName
+          : resolvedKind === 'FULL' || pkgMode === 'FULL'
           ? 'Xentrix.zip'
           : `Xentrix-update-${pkgTo}.zip`)
       const url = URL.createObjectURL(blob)
@@ -786,12 +872,50 @@ export function App() {
                   <select
                     id="licKind"
                     value={licKind}
-                    onChange={(e) => setLicKind(e.target.value as 'CORE' | 'EDGE' | 'BRANCH')}
+                    onChange={(e) => setLicKind(e.target.value as LicKind)}
                   >
                     <option value="CORE">CORE</option>
                     <option value="EDGE">EDGE</option>
                     <option value="BRANCH">BRANCH</option>
+                    <option value="MODULE">MODULE (add-on)</option>
                   </select>
+
+                  {licKind === 'MODULE' ? (
+                    <>
+                      <label htmlFor="licPaket">Nama paket add-on</label>
+                      <input
+                        id="licPaket"
+                        value={licPaket}
+                        onChange={(e) => setLicPaket(e.target.value.toUpperCase())}
+                        placeholder="Contoh: EVANA"
+                        maxLength={32}
+                        pattern="[A-Z][A-Z0-9_]{1,31}"
+                        title="2–32 karakter, diawali huruf, hanya huruf, angka, atau garis bawah."
+                        required
+                      />
+                      <label>Fitur</label>
+                      {addonFitur.map((f) => (
+                        <label key={f.kode} className="check-label">
+                          <input
+                            type="checkbox"
+                            checked={licFitur.includes(f.kode)}
+                            onChange={(e) =>
+                              setLicFitur((prev) =>
+                                e.target.checked
+                                  ? [...prev, f.kode]
+                                  : prev.filter((k) => k !== f.kode),
+                              )
+                            }
+                          />
+                          {f.label}
+                        </label>
+                      ))}
+                      <p className="hint-inline">
+                        CORE harus sudah aktif. Token baru untuk paket yang sama menggantikan daftar
+                        fitur sebelumnya. Diaktifkan superadmin di Setting → Lisensi, tab Add-on.
+                      </p>
+                    </>
+                  ) : null}
 
                   {licKind === 'BRANCH' ? (
                     <>
@@ -869,6 +993,7 @@ export function App() {
                     <option value="CORE">CORE</option>
                     <option value="EDGE">EDGE</option>
                     <option value="BRANCH">BRANCH</option>
+                    <option value="MODULE">MODULE</option>
                   </select>
                 </div>
                 {history.length === 0 ? (
@@ -893,6 +1018,7 @@ export function App() {
                           <td>
                             <code className="mono">{h.mid.slice(0, 5)}…</code>
                             {h.kodeCabang ? ` · ${h.kodeCabang}` : ''}
+                            {h.paket ? ` · ${h.paket} (${(h.fitur ?? []).join(', ')})` : ''}
                           </td>
                           <td>{h.issuedByUsername}</td>
                         </tr>
@@ -946,9 +1072,43 @@ export function App() {
                   >
                     <option value="UPDATE">Update (From → To)</option>
                     <option value="FULL">Full (init / repair)</option>
+                    <option value="ADDON">Add-on</option>
                   </select>
 
-                  {pkgMode === 'UPDATE' ? (
+                  {pkgMode === 'ADDON' ? (
+                    <>
+                      <label htmlFor="pkgAddon">Paket add-on</label>
+                      <select
+                        id="pkgAddon"
+                        value={addonChoice}
+                        onChange={(e) => setAddonChoice(e.target.value)}
+                        required
+                      >
+                        <option value="">— pilih paket —</option>
+                        {(addons?.items ?? []).map((i) => (
+                          <option key={i.artifactName} value={i.artifactName}>
+                            {i.paket} {i.versi}
+                            {i.masalah ? ' (tidak valid)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      {addons && addons.berlisensi.length === 0 ? (
+                        <p className="hint-inline">
+                          Perusahaan ini belum punya lisensi MODULE. Terbitkan dulu di tab Lisensi.
+                        </p>
+                      ) : null}
+                      {addons && addons.berlisensi.length > 0 && addons.items.length === 0 ? (
+                        <p className="hint-inline">
+                          Belum ada arsip untuk {addons.berlisensi.join(', ')}. Rakit dengan{' '}
+                          <code>tools/addon/buat_paket.py</code> ke{' '}
+                          <code>releases/patches/archive/</code>.
+                        </p>
+                      ) : null}
+                      <p className="hint-inline">
+                        Jangan diekstrak. Superadmin memasangnya di Setting → Lisensi, tab Add-on.
+                      </p>
+                    </>
+                  ) : pkgMode === 'UPDATE' ? (
                     <>
                       <label htmlFor="pkgFrom">From (versi buyer sekarang)</label>
                       <select
@@ -1041,7 +1201,11 @@ export function App() {
                   <button
                     className="btn-primary"
                     type="submit"
-                    disabled={pkgDownloading || previewPackage?.kind === 'ERR'}
+                    disabled={
+                      pkgDownloading ||
+                      previewPackage?.kind === 'ERR' ||
+                      (pkgMode === 'ADDON' && !addon)
+                    }
                   >
                     {pkgDownloading ? 'Menyiapkan zip…' : 'Generate / unduh zip'}
                   </button>

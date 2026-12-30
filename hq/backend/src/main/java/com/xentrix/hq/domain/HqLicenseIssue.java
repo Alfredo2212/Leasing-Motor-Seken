@@ -53,6 +53,29 @@ public class HqLicenseIssue {
   @Column(name = "token_prefix", nullable = false, length = 16)
   private String tokenPrefix;
 
+  @Column(name = "addon_paket", length = 32)
+  private String addonPaket;
+
+  /** Kode fitur dipisah koma. */
+  @Column(name = "addon_fitur", length = 700)
+  private String addonFitur;
+
+  public String getAddonPaket() {
+    return addonPaket;
+  }
+
+  public void setAddonPaket(String addonPaket) {
+    this.addonPaket = addonPaket;
+  }
+
+  public String getAddonFitur() {
+    return addonFitur;
+  }
+
+  public void setAddonFitur(String addonFitur) {
+    this.addonFitur = addonFitur;
+  }
+
   public Long getId() {
     return id;
   }

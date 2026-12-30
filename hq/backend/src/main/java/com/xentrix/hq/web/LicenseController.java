@@ -1,10 +1,12 @@
 package com.xentrix.hq.web;
 
+import com.xentrix.hq.service.HqAddonCatalog;
 import com.xentrix.hq.service.HqLicenseIssueService;
 import com.xentrix.hq.web.dto.HqBranchSeatResponse;
 import com.xentrix.hq.web.dto.HqLicenseIssueRequest;
 import com.xentrix.hq.web.dto.HqLicenseIssueResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -49,6 +51,12 @@ public class LicenseController {
         licenseService.list(request, companyId, kind, mid, seat, fromAt, toAt));
   }
 
+  @GetMapping("/addon-fitur")
+  public ResponseEntity<List<HqAddonCatalog.Fitur>> addonFitur(
+      HttpServletRequest request) {
+    return ResponseEntity.ok(licenseService.addonFitur(request));
+  }
+
   @GetMapping("/branch-seats")
   public ResponseEntity<HqBranchSeatResponse> branchSeats(
       HttpServletRequest request,
@@ -71,7 +79,7 @@ public class LicenseController {
     byte[] csv = licenseService.exportCsv(request, companyId, kind, mid, seat, fromAt, toAt);
     return ResponseEntity.ok()
         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"hq-license-issues.csv\"")
-        .contentType(new MediaType("text", "csv", java.nio.charset.StandardCharsets.UTF_8))
+        .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
         .body(csv);
   }
 }

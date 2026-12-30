@@ -4,8 +4,11 @@ import com.xentrix.hq.domain.HqCompany;
 import com.xentrix.hq.domain.HqPackageRequest;
 import com.xentrix.hq.domain.HqUser;
 import com.xentrix.hq.repo.HqCompanyRepository;
+import com.xentrix.hq.repo.HqLicenseIssueRepository;
 import com.xentrix.hq.repo.HqPackageRequestRepository;
+import com.xentrix.hq.service.HqPackageArchiveCatalog.AddonEntry;
 import com.xentrix.hq.service.HqPackageArchiveCatalog.ArchiveEntry;
+import com.xentrix.hq.web.dto.HqAddonCatalogResponse;
 import com.xentrix.hq.web.dto.HqPackageCatalogResponse;
 import com.xentrix.hq.web.dto.HqPackageHistoryResponse;
 import com.xentrix.hq.web.dto.HqPackageRequestDto;
@@ -14,6 +17,7 @@ import java.nio.file.Files;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,12 +37,27 @@ public class HqPackageService {
   private final HqPackageRequestRepository requestRepository;
   private final HqCompanyRepository companyRepository;
   private final HqAuthService authService;
+  private final HqLicenseIssueRepository licenseRepository;
+  private final HqAddonArchive addonArchive;
 
   public HqPackageService(
       HqPackageArchiveCatalog catalog,
       HqPackageRequestRepository requestRepository,
       HqCompanyRepository companyRepository,
       HqAuthService authService) {
+    this(catalog, requestRepository, companyRepository, authService, null, null);
+  }
+
+  @Autowired
+  public HqPackageService(
+      HqPackageArchiveCatalog catalog,
+      HqPackageRequestRepository requestRepository,
+      HqCompanyRepository companyRepository,
+      HqAuthService authService,
+      HqLicenseIssueRepository licenseRepository,
+      HqAddonArchive addonArchive) {
+    this.licenseRepository = licenseRepository;
+    this.addonArchive = addonArchive;
     this.catalog = catalog;
     this.requestRepository = requestRepository;
     this.companyRepository = companyRepository;
@@ -71,6 +90,77 @@ public class HqPackageService {
     return new HqPackageCatalogResponse(delta, full);
   }
 
+  /** Hanya paket yang sudah punya lisensi MODULE untuk perusahaan ini. */
+  @Transactional(readOnly = true)
+  public HqAddonCatalogResponse addonCatalog(HttpServletRequest request, Long companyId) {
+    authService.requireUser(request);
+    if (companyId == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Perusahaan wajib dipilih.");
+    }
+    List<String> licensed = licenseRepository.findLicensedAddons(companyId);
+    if (licensed.isEmpty()) {
+      return new HqAddonCatalogResponse(List.of(), List.of());
+    }
+    List<HqAddonCatalogResponse.Item> items =
+        catalog.listAddon().stream()
+            .filter(e -> licensed.contains(e.paket()))
+            .map(
+                e -> {
+                  try {
+                    HqAddonArchive.Verified v = addonArchive.verify(e);
+                    return new HqAddonCatalogResponse.Item(
+                        e.paket(), e.versi(), v.minXentrix(), v.fitur(), e.filename(), null);
+                  } catch (ResponseStatusException ex) {
+                    return new HqAddonCatalogResponse.Item(
+                        e.paket(), e.versi(), null, List.of(), e.filename(), ex.getReason());
+                  }
+                })
+            .toList();
+    return new HqAddonCatalogResponse(licensed, items);
+  }
+
+  private PackageDownload downloadAddon(HqUser issuer, HqCompany company, HqPackageRequestDto body) {
+    String paket = HqAddonCatalog.normalizePaket(body.paket());
+    String versi = body.versionLabel() == null ? "" : body.versionLabel().trim();
+    if (versi.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Versi paket add-on wajib dipilih.");
+    }
+    if (!licenseRepository.findLicensedAddons(company.getId()).contains(paket)) {
+      throw new ResponseStatusException(
+          HttpStatus.FORBIDDEN,
+          "Perusahaan ini belum punya lisensi MODULE untuk paket " + paket + ".");
+    }
+    AddonEntry entry = catalog.findAddon(paket, versi);
+    if (entry == null) {
+      throw new ResponseStatusException(
+          HttpStatus.NOT_FOUND,
+          "Arsip paket add-on " + paket + " " + versi + " belum tersedia di mesin HQ.");
+    }
+    HqAddonArchive.Verified verified = addonArchive.verify(entry);
+
+    HqPackageRequest row = new HqPackageRequest();
+    row.setCompany(company);
+    row.setKind("ADDON");
+    row.setAddonPaket(paket);
+    row.setVersionLabel(versi);
+    row.setArtifactName(entry.filename());
+    row.setIssuedAt(OffsetDateTime.now(ZoneOffset.UTC));
+    row.setIssuedBy(issuer);
+    row.setNotes(HqCompanyService.normalizeNotes(body.notes()));
+    HqPackageRequest saved = requestRepository.save(row);
+    return new PackageDownload(
+        entry.filename(),
+        verified.bytes(),
+        "Pasang tanpa diekstrak di Setting → Lisensi, tab Add-on. Minimal Xentrix "
+            + verified.minXentrix()
+            + ".",
+        saved.getId(),
+        "ADDON",
+        null,
+        versi,
+        paket + " " + versi);
+  }
+
   public record PackageDownload(
       String filename,
       byte[] bytes,
@@ -97,6 +187,10 @@ public class HqPackageService {
     if (!company.isAktif()) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Perusahaan nonaktif tidak bisa request package.");
+    }
+
+    if (body.kind() != null && body.kind().trim().equalsIgnoreCase("ADDON")) {
+      return downloadAddon(issuer, company, body);
     }
 
     ResolvedPackage resolved = resolveRequest(body);

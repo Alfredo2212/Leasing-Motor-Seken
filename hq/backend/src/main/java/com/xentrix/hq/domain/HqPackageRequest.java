@@ -46,6 +46,17 @@ public class HqPackageRequest {
   @Column(length = 1000)
   private String notes;
 
+  @Column(name = "addon_paket", length = 32)
+  private String addonPaket;
+
+  public String getAddonPaket() {
+    return addonPaket;
+  }
+
+  public void setAddonPaket(String addonPaket) {
+    this.addonPaket = addonPaket;
+  }
+
   public Long getId() {
     return id;
   }

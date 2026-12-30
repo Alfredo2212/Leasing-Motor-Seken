@@ -1,15 +1,17 @@
 import { KeyOutlined } from '@ant-design/icons'
 import { App, Alert, Button, Input, Space, Tabs, Typography } from 'antd'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { getAddon, type AddonRingkasan } from '../../api/addon'
 import { unlockLicense } from '../../api/license'
 import { useAuth } from '../../auth/AuthContext'
 import { useBranding } from '../../branding/BrandingContext'
 import { LicenseRequestCode } from '../../license/LicenseRequestCode'
+import { AddonPanel } from './AddonPanel'
 import { SettingPageLayout } from './SettingPageLayout'
 
 const { Text, Paragraph } = Typography
 
-type TabKey = 'CORE' | 'EDGE' | 'BRANCH'
+type TabKey = 'CORE' | 'EDGE' | 'BRANCH' | 'ADDON'
 
 function formatSeat(seat: number): string {
   return String(seat).padStart(3, '0')
@@ -17,7 +19,7 @@ function formatSeat(seat: number): string {
 
 export function LisensiPage() {
   const { message } = App.useApp()
-  const { refresh } = useAuth()
+  const { user, refresh } = useAuth()
   const {
     licenseState,
     edgeLicensed,
@@ -36,8 +38,41 @@ export function LisensiPage() {
   const coreUnlocked = licenseState === 'UNLOCKED'
   const edgeDisabled = !coreUnlocked
   const branchDisabled = !coreUnlocked
+  const isSa = user?.sa === true
+  const [addon, setAddon] = useState<AddonRingkasan | null>(null)
+  const [addonError, setAddonError] = useState<string | null>(null)
+  const [addonReload, setAddonReload] = useState(0)
+
+  useEffect(() => {
+    if (!coreUnlocked) return
+    let batal = false
+    setAddonError(null)
+    getAddon()
+      .then((r) => {
+        if (!batal) setAddon(r)
+      })
+      .catch((err) => {
+        if (!batal) setAddonError(err instanceof Error ? err.message : 'Gagal memuat status add-on.')
+      })
+    return () => {
+      batal = true
+    }
+  }, [coreUnlocked, addonReload])
+
+  // Selain superadmin, tab hanya tampil bila sudah ada add-on.
+  const addonCount = addon?.paket.filter((p) => p.diaktifkanPada).length ?? 0
+  const showAddon = isSa || addonCount > 0
+
+  const onAddonChange = async (next: AddonRingkasan) => {
+    setAddon(next)
+    await refresh()
+    await refreshLicense()
+  }
 
   const statusLine = useMemo(() => {
+    if (activeTab === 'ADDON') {
+      return addonCount > 0 ? `Add-on: ${addonCount} lisensi aktif` : 'Belum ada lisensi add-on'
+    }
     if (activeTab === 'CORE') {
       return coreUnlocked ? 'CORE aktif (UNLOCKED)' : `Status CORE: ${licenseState ?? '—'}`
     }
@@ -51,6 +86,7 @@ export function LisensiPage() {
     return `Cabang: hanya pusat (001) · seat berikutnya ${seatLabel}`
   }, [
     activeTab,
+    addonCount,
     coreUnlocked,
     licenseState,
     edgeLicensed,
@@ -181,6 +217,31 @@ export function LisensiPage() {
               />
             ),
           },
+          ...(showAddon
+            ? [
+                {
+                  key: 'ADDON',
+                  label: 'Add-on',
+                  disabled: !coreUnlocked,
+                  children: addonError ? (
+                    <Alert
+                      type="error"
+                      showIcon
+                      message={addonError}
+                      action={
+                        <Button size="small" onClick={() => setAddonReload((n) => n + 1)}>
+                          Coba lagi
+                        </Button>
+                      }
+                    />
+                  ) : addon ? (
+                    <AddonPanel data={addon} onChange={onAddonChange} />
+                  ) : (
+                    <Text type="secondary">Memuat status add-on…</Text>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
     </SettingPageLayout>

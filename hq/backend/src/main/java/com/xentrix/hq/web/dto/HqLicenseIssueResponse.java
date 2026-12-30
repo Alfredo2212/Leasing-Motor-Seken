@@ -2,6 +2,7 @@ package com.xentrix.hq.web.dto;
 
 import com.xentrix.hq.domain.HqLicenseIssue;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record HqLicenseIssueResponse(
     Long id,
@@ -18,7 +19,9 @@ public record HqLicenseIssueResponse(
     String issuedByUsername,
     String notes,
     String tokenPrefix,
-    String token) {
+    String token,
+    String paket,
+    List<String> fitur) {
 
   public static HqLicenseIssueResponse from(HqLicenseIssue row, String tokenOrNull) {
     Integer seat = row.getSeat();
@@ -37,7 +40,11 @@ public record HqLicenseIssueResponse(
         row.getIssuedBy().getUsername(),
         row.getNotes(),
         row.getTokenPrefix(),
-        tokenOrNull);
+        tokenOrNull,
+        row.getAddonPaket(),
+        row.getAddonFitur() == null
+            ? List.of()
+            : List.of(row.getAddonFitur().split(",")));
   }
 
   public static HqLicenseIssueResponse history(HqLicenseIssue row) {

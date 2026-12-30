@@ -3,6 +3,7 @@
 
 Pemakaian:
   python3 tools/license/issue-license.py "XXXXX XXXXX XXXXX XXXXX XXXXX"
+  python3 tools/license/issue-license.py --kind MODULE --paket NAMA --fitur SURAT_PK "<MID>"
 
 Token dicetak satu baris. Kode yang sama tidak diterbitkan dua kali.
 Berkas tools/license/issued-requests.txt hanya ditambah setelah token ada di memori.
@@ -13,18 +14,31 @@ tidak masuk daftar penerbitan yang asli.
 from __future__ import annotations
 
 import base64
-import fcntl
+import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+try:
+    import fcntl
+except ImportError:  # Windows
+    fcntl = None
+    import msvcrt
+
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 JAKARTA = timezone(timedelta(hours=7))
 NONCE_PATTERN = re.compile(r"^[A-Za-z0-9_-]{32,256}$")
+ADDON_PATTERN = re.compile(r"^[A-Z][A-Z0-9_]{1,31}$")
+MAX_FITUR = 20
+USAGE = (
+    'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH|MODULE] [--seat N] '
+    '[--paket NAMA --fitur A,B] "<MID>"'
+)
 LEDGER_ENV = "MOTOKREDIT_LICENSE_LEDGER"
 SCRIPT_DIR = Path(__file__).resolve().parent
 
@@ -101,16 +115,28 @@ def new_nonce() -> str:
     return nonce
 
 
+def addon_error(paket: str | None, fitur: list[str] | None) -> str | None:
+    if not paket or ADDON_PATTERN.fullmatch(paket) is None:
+        return "Lisensi MODULE wajib --paket NAMA (2-32 huruf, angka, atau garis bawah, diawali huruf)."
+    if not fitur or len(fitur) > MAX_FITUR or len(set(fitur)) != len(fitur):
+        return "Lisensi MODULE wajib --fitur berisi 1-20 kode fitur tanpa duplikat."
+    if any(ADDON_PATTERN.fullmatch(f) is None for f in fitur):
+        return "Kode fitur pada --fitur tidak valid."
+    return None
+
+
 def build_payload(
     canonical: str,
     kind: str = "CORE",
     seat: int | None = None,
     now: datetime | None = None,
+    paket: str | None = None,
+    fitur: list[str] | None = None,
 ) -> bytes:
     not_before, expires = jakarta_bounds(now)
     nonce = new_nonce()
     kind_norm = kind.strip().upper()
-    if kind_norm not in ("CORE", "EDGE", "BRANCH"):
+    if kind_norm not in ("CORE", "EDGE", "BRANCH", "MODULE"):
         raise SignError
     if kind_norm == "BRANCH":
         if seat is None or seat < 2:
@@ -120,6 +146,12 @@ def build_payload(
         if seat is not None:
             raise SignError
         seat_json = ""
+    if kind_norm == "MODULE":
+        if addon_error(paket, fitur):
+            raise SignError
+        seat_json = ',"paket":' + json.dumps(paket) + ',"fitur":' + json.dumps(fitur, separators=(",", ":"))
+    elif paket is not None or fitur is not None:
+        raise SignError
     # kind selalu diikutsertakan agar redeem EDGE/BRANCH jelas; CORE eksplisit.
     payload = (
         '{"v":2,"nbf":"'
@@ -139,12 +171,20 @@ def build_payload(
     return payload.encode("utf-8")
 
 
+def openssl_command() -> str:
+    found = shutil.which("openssl")
+    if found:
+        return found
+    bundled = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "usr" / "bin" / "openssl.exe"
+    return os.fspath(bundled) if bundled.is_file() else "openssl"
+
+
 def openssl_sign(key_path: Path, payload: bytes) -> bytes:
     if not key_path.is_file():
         raise PrivateKeyMissing(key_path)
     try:
         completed = subprocess.run(
-            ["openssl", "dgst", "-sha256", "-sign", os.fspath(key_path)],
+            [openssl_command(), "dgst", "-sha256", "-sign", os.fspath(key_path)],
             input=payload,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -163,8 +203,10 @@ def create_token(
     kind: str = "CORE",
     seat: int | None = None,
     now: datetime | None = None,
+    paket: str | None = None,
+    fitur: list[str] | None = None,
 ) -> str:
-    payload = build_payload(canonical, kind, seat, now)
+    payload = build_payload(canonical, kind, seat, now, paket, fitur)
     signature = openssl_sign(key_path, payload)
     return b64url(payload) + "." + b64url(signature)
 
@@ -201,14 +243,22 @@ def read_ledger_text(path: Path) -> str:
         raise LedgerReadError from exc
 
 
+def lock_ledger(fd: int, lock: bool) -> None:
+    if fcntl is not None:
+        fcntl.flock(fd, fcntl.LOCK_EX if lock else fcntl.LOCK_UN)
+        return
+    os.lseek(fd, 0, os.SEEK_SET)
+    msvcrt.locking(fd, msvcrt.LK_LOCK if lock else msvcrt.LK_UNLCK, 1)
+
+
 def reserve_code(path: Path, canonical: str) -> None:
     """Catat kode bila belum ada. Token pemanggil sudah ada di memori."""
     try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o644)
     except OSError as exc:
         raise LedgerWriteError from exc
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        lock_ledger(fd, True)
         try:
             os.lseek(fd, 0, os.SEEK_SET)
             chunks: list[bytes] = []
@@ -234,7 +284,7 @@ def reserve_code(path: Path, canonical: str) -> None:
                 view = view[written:]
             os.fsync(fd)
         finally:
-            fcntl.flock(fd, fcntl.LOCK_UN)
+            lock_ledger(fd, False)
     except (AlreadyIssued, LedgerWriteError):
         raise
     except OSError as exc:
@@ -250,18 +300,20 @@ def fail(message: str) -> int:
 
 def run(argv: list[str]) -> int:
     # Pemakaian:
-    #   issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"
+    #   issue-license.py [--kind CORE|EDGE|BRANCH|MODULE] [--seat N] [--paket NAMA --fitur A,B] "<MID>"
     # BRANCH wajib --seat ≥ 2 (contoh: --kind BRANCH --seat 2 "<MID>").
     args = list(argv[1:])
     kind = "CORE"
     seat: int | None = None
+    paket: str | None = None
+    fitur: list[str] | None = None
     mid_raw: str | None = None
     i = 0
     while i < len(args):
         if args[i] == "--kind":
             if i + 1 >= len(args):
                 return fail(
-                    'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
+                    USAGE
                 )
             kind = args[i + 1]
             i += 2
@@ -269,7 +321,7 @@ def run(argv: list[str]) -> int:
         if args[i] == "--seat":
             if i + 1 >= len(args):
                 return fail(
-                    'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
+                    USAGE
                 )
             try:
                 seat = int(args[i + 1])
@@ -277,16 +329,26 @@ def run(argv: list[str]) -> int:
                 return fail("Nilai --seat harus bilangan bulat ≥ 2.")
             i += 2
             continue
+        if args[i] in ("--paket", "--fitur"):
+            if i + 1 >= len(args):
+                return fail(USAGE)
+            value = args[i + 1].strip().upper()
+            if args[i] == "--paket":
+                paket = value
+            else:
+                fitur = [f.strip() for f in value.split(",") if f.strip()]
+            i += 2
+            continue
         if mid_raw is None:
             mid_raw = args[i]
             i += 1
             continue
         return fail(
-            'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
+            USAGE
         )
     if mid_raw is None:
         return fail(
-            'Pemakaian: issue-license.py [--kind CORE|EDGE|BRANCH] [--seat N] "<MID>"'
+            USAGE
         )
     kind_norm = kind.strip().upper()
     if kind_norm == "BRANCH":
@@ -294,6 +356,12 @@ def run(argv: list[str]) -> int:
             return fail("Lisensi BRANCH wajib --seat ≥ 2 (contoh: --seat 2).")
     elif seat is not None:
         return fail("--seat hanya untuk --kind BRANCH.")
+    if kind_norm == "MODULE":
+        error = addon_error(paket, fitur)
+        if error:
+            return fail(error)
+    elif paket is not None or fitur is not None:
+        return fail("--paket dan --fitur hanya untuk --kind MODULE.")
     canonical = canonical_request_code(mid_raw)
     if canonical is None:
         return fail(
@@ -306,7 +374,7 @@ def run(argv: list[str]) -> int:
     try:
         if contains_code(read_ledger_text(ledger), canonical) and kind_norm == "CORE":
             raise AlreadyIssued
-        token = create_token(key_path, canonical, kind_norm, seat)
+        token = create_token(key_path, canonical, kind_norm, seat, None, paket, fitur)
         if kind_norm == "CORE":
             reserve_code(ledger, canonical)
     except AlreadyIssued:

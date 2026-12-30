@@ -113,7 +113,7 @@ public class SuratPkMappingService {
     return susun(bawaan, data);
   }
 
-  private static Pilihan validasi(SuratPkMappingKey key, MappingPerubahan p) {
+  static Pilihan validasi(SuratPkMappingKey key, MappingPerubahan p) {
     SuratPkSumber sumber =
         SuratPkSumber.dariKode(p.sumber())
             .filter(key.pilihan()::contains)

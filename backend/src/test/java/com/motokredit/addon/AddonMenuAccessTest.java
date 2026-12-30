@@ -54,17 +54,6 @@ class AddonMenuAccessTest {
   }
 
   @Test
-  void saklarDevDefaultMatiDanDiabaikanDiJar() {
-    assertTrue(new DevAddonModuleCheck("").activeModules().isEmpty());
-    assertTrue(new DevAddonModuleCheck(null).activeModules().isEmpty());
-    assertEquals(
-        List.of(AddonModules.SURAT_PK),
-        new DevAddonModuleCheck(" surat_pk , TIDAK_ADA").activeModules());
-    assertFalse(new DevAddonModuleCheck("TIDAK_ADA").isActive("TIDAK_ADA"));
-    assertFalse(new DevAddonModuleCheck("SURAT_PK", false).isActive(AddonModules.SURAT_PK));
-  }
-
-  @Test
   void saatMatiMenuDitolakTermasukSuperadmin() {
     MenuAccessService akses = akses(MATI);
     for (UserAccount akun : List.of(sa, user)) {

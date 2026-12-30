@@ -39,4 +39,12 @@ public interface HqLicenseIssueRepository extends JpaRepository<HqLicenseIssue, 
       """)
   List<Integer> findIssuedBranchSeats(
       @Param("companyId") Long companyId, @Param("mid") String mid);
+
+  @Query(
+      """
+      SELECT DISTINCT i.addonPaket FROM HqLicenseIssue i
+      WHERE i.company.id = :companyId AND i.kind = 'MODULE'
+      ORDER BY i.addonPaket ASC
+      """)
+  List<String> findLicensedAddons(@Param("companyId") Long companyId);
 }

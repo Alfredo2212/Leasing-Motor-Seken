@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SUMBER = ROOT / "Surat-surat FINAL MSN COBA.xlsx"
 TUJUAN = ROOT / "data" / "suratpk" / "template-surat-pk.xlsx"
 
-# Default khusus klien untuk dev. Nanti diganti isi paket add-on.
+# Default khusus klien untuk dev. Masuk ke aplikasi lewat tools/addon/buat_paket.py.
 DEFAULT_KLIEN = {
     "mapping": {
         "BERTEMPAT": {"sumber": "KONSTANTA", "konstanta": "Tanjungpinang"},

@@ -99,6 +99,20 @@ class FactoryWipeClearTablesTest {
     assertTrue(references.get("surat_pk_nilai").contains("surat_pk"));
   }
 
+  @Test
+  void aktivasiDanPaketAddonDipertahankan() throws IOException {
+    Map<String, Set<String>> references = referencesFromMigrations();
+    for (String table : List.of("license_module_redeems")) {
+      assertFalse(FactoryWipeService.CLEAR_TABLES.contains(table), table);
+      assertTrue(references.getOrDefault(table, Set.of()).isEmpty(), table);
+    }
+    for (String table : List.of("addon_paket", "addon_fitur", "addon_berkas")) {
+      assertFalse(FactoryWipeService.CLEAR_TABLES.contains(table), table);
+      assertTrue(Set.of("addon_paket").containsAll(references.getOrDefault(table, Set.of())), table);
+    }
+    assertTrue(references.get("addon_berkas").contains("addon_paket"));
+  }
+
   private static Map<String, Set<String>> referencesFromMigrations() throws IOException {
     List<Path> files;
     try (Stream<Path> stream = Files.list(MIGRATIONS)) {

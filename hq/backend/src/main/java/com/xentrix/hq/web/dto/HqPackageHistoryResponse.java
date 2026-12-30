@@ -14,13 +14,16 @@ public record HqPackageHistoryResponse(
     String artifactName,
     OffsetDateTime issuedAt,
     String issuedByUsername,
-    String notes) {
+    String notes,
+    String paket) {
 
   public static HqPackageHistoryResponse from(HqPackageRequest row) {
     String from = row.getFromVersion();
     String to = row.getVersionLabel();
     String range =
-        from == null || from.isBlank() ? to : from.trim() + " → " + to;
+        row.getAddonPaket() != null
+            ? row.getAddonPaket() + " " + to
+            : from == null || from.isBlank() ? to : from.trim() + " → " + to;
     return new HqPackageHistoryResponse(
         row.getId(),
         row.getCompany().getId(),
@@ -32,6 +35,7 @@ public record HqPackageHistoryResponse(
         row.getArtifactName(),
         row.getIssuedAt(),
         row.getIssuedBy().getUsername(),
-        row.getNotes());
+        row.getNotes(),
+        row.getAddonPaket());
   }
 }

@@ -48,10 +48,10 @@ Aturan umum:
 | 4.1 | Pengaturan mapping di Master Kredit | 3.3 | Selesai |
 | 4.2 | Status, ringkasan, dan peringatan | 4.1 | Selesai |
 | 4.3 | Salin data dan riwayat unduhan | 4.1 | Selesai |
-| 5.1 | Lisensi modul di CORE | 2.1 | Belum |
-| 5.2 | Penerbitan lisensi modul di HQ | 5.1 | Belum |
-| 5.3 | Format dan pemasangan paket EVANA | 4.1, 5.2 | Belum |
-| 5.4 | Paket add-on di HQ | 5.3 | Belum |
+| 5.1 | Lisensi modul di CORE | 2.1 | Selesai |
+| 5.2 | Penerbitan lisensi modul di HQ | 5.1 | Selesai |
+| 5.3 | Format dan pemasangan paket EVANA | 4.1, 5.2 | Selesai |
+| 5.4 | Paket add-on di HQ | 5.3 | Selesai |
 | 6.1 | Template final dan jawaban klien | 1.2 | Belum |
 | 6.2 | Uji regresi | 4.2, 4.3, 5.4, 6.1 | Belum |
 | 6.3 | Uji terima klien | 6.2 | Belum |
@@ -136,7 +136,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 - **Selesai jika:** saat mati, menu tidak terlihat dan endpoint ditolak, termasuk untuk superadmin. Saat hidup, menu mengikuti hak akses. Menu lain tidak berubah.
 - **Hasil (30 Desember 2026):** lulus. 6 tes unit dan uji di backend serta browser.
   - Pemeriksaan umum ada di `com.motokredit.addon.AddonModuleCheck` (`requireModule("SURAT_PK")`).
-  - Saklar dev `ADDON_DEV_MODULES=SURAT_PK`, default mati. Cara mudah: `python scripts/suratpk/jalankan_dev.py`. `mvn spring-boot:run` tidak jalan dengan konfigurasi jar tipis saat ini, jadi skrip itu menjalankan `target/classes`.
+  - Saklar dev `ADDON_DEV_MODULES=SURAT_PK`, default mati. Cara mudah: `python scripts/suratpk/jalankan_dev.py`. `mvn spring-boot:run` tidak jalan dengan konfigurasi jar tipis saat ini, jadi skrip itu menjalankan `target/classes`. Saklar dan skrip ini sudah dihapus di 5.1.
   - Saklar hanya dihormati bila backend berjalan dari folder kelas. Saat berjalan dari jar, saklar diabaikan.
   - Menu `PENGAJUAN_SURAT_PK` di `/pengajuan/surat-pk`, setelah Scoring. Tanpa migrasi seed, sama seperti Scoring: superadmin otomatis, user lain diberi lewat Aktifkan Menu.
   - Saat modul mati, pemberian menu baru ditolak dan pemberian lama yang tersembunyi dipertahankan.
@@ -159,7 +159,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   - `GET /api/pengajuan/surat-pk/kredit?q=&cabang=` dan `GET /api/pengajuan/surat-pk/kredit/{id}`.
   - Filter cabang daftar sama dengan menu Kredit. Detail dan unduhan menerima kredit dari cabang mana pun dalam cakupan user.
   - `SuratPkMapper` menghitung semua nilai asli. `SuratPkMappingKey` dan `SuratPkSumber` baru memuat sumber default dan Isi manual. Tiga sel jatuh tempo berbagi satu pilihan.
-  - Default klien dibaca lewat `SuratPkPaket` dari `data/suratpk/default-surat-pk.json`, dibuat oleh `siapkan_template.py`. Tanpa file itu, Bertempat kosong.
+  - Default klien dibaca lewat `SuratPkPaket` dari `data/suratpk/default-surat-pk.json`, dibuat oleh `siapkan_template.py`. Tanpa file itu, Bertempat kosong. Sejak 5.3 default dibaca dari paket yang terpasang.
   - Kode Kredit, Nasabah, dan Agunan tidak diubah. Cabang kredit dan nama wilayah dibaca langsung dari repository karena service yang ada tidak menyediakannya.
   - Dua atau lebih agunan COMPLETE: data kendaraan kosong sampai 3.2.
   - Bila semua komponen penghasilan kosong, `K26` dibiarkan kosong. Nilai sumber yang tidak didukung Excel dilewati.
@@ -254,7 +254,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 - **Selesai jika:** hitungan status benar dan unduh tetap bisa dilakukan saat ada data kosong.
 - **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit backend dan frontend, serta di browser.
   - Backend menandai field opsional dan asal datanya. Hitungan status ada di `suratPkForm.ts` supaya ikut berubah saat diketik.
-  - Rumus `K50` dihitung ulang di layar. Bila template nanti mengubah rumus itu, `totalSewaBeli` harus ikut diubah.
+  - Rumus `K50` dihitung ulang di layar. Bila template nanti mengubah rumus itu, `totalSewaBeli` dan pemeriksaan di `SuratPkExcelWriter` harus ikut diubah.
   - Muat ulang mempertahankan perubahan yang belum disimpan. Bila orang lain sudah menyimpan, user diminta memilih untuk membuangnya.
   - Pada Simpan & Unduh, Adm dari nama penyimpan dihitung terisi.
 
@@ -274,7 +274,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 
 #### PHASE 5.1 — Lisensi modul di CORE
 
-- **Putuskan dulu:** L-2, L-4.
+- **Putuskan dulu:** L-2, L-4 (sudah dijawab).
 - **Spesifikasi:** 10.
 - **Migrasi:** tabel aktivasi modul, tidak ikut factory wipe.
 - **Langkah:**
@@ -282,6 +282,13 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   2. Ganti implementasi dev dari 2.1 dengan pemeriksaan lisensi yang terikat mesin.
   3. Tampilkan status modul di `frontend/src/pages/setting/LisensiPage.tsx`.
 - **Selesai jika:** kunci untuk mesin lain ditolak, dan kunci CORE, EDGE, BRANCH lama tetap berfungsi.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit, API, dan browser pada salinan database sementara.
+  - Jenis lisensi `MODULE` dengan klaim `paket` dan `fitur`. Aturannya mengikuti EDGE: CORE harus aktif, token ditukar dalam 1 jam, sekali pakai, terikat mesin, dan berlaku tanpa batas setelah aktif.
+  - Token yang lebih baru untuk paket yang sama menggantikan daftar fiturnya. Token yang lebih lama dari yang aktif ditolak.
+  - Migrasi `V162__license_module_redeems.sql`: tabel `license_module_redeems`, tidak ikut factory wipe. Token disimpan utuh dan tanda tangannya diperiksa ulang saat dibaca.
+  - `LicensedAddonModuleCheck` menggantikan saklar dev. `ADDON_DEV_MODULES` dan `scripts/suratpk/jalankan_dev.py` dihapus.
+  - Tab Add-on di Setting → Lisensi (`AddonPanel.tsx`). Hanya superadmin yang bisa mengaktifkan dan memasang. User lain dengan menu Lisensi hanya melihat status, dan tab itu muncul bila ada lisensi add-on.
+  - `GET /api/setting/addon` dan `POST /api/setting/addon/lisensi`. Endpoint publik `/api/public/license/unlock` menolak token `MODULE`.
 
 #### PHASE 5.2 — Penerbitan lisensi modul di HQ
 
@@ -290,10 +297,15 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 - **Migrasi:** migrasi HQ untuk memperluas `ck_hq_license_kind`.
 - **Langkah:** perbarui `HqLicenseSigner`, `HqLicenseIssueService`, dan form penerbitan di frontend HQ. Cek juga `tools/license/issue-license.py`.
 - **Selesai jika:** kunci terbitan HQ diterima CORE dan tercatat di riwayat perusahaan.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit, API, dan browser.
+  - Migrasi HQ `V7__hq_license_module.sql` menambah jenis `MODULE` serta kolom `addon_paket` dan `addon_fitur`.
+  - Form penerbitan HQ punya jenis MODULE (add-on) dengan nama paket dan pilihan fitur. Daftar fitur ada di `HqAddonCatalog` dan dibaca lewat `GET /api/licenses/addon-fitur`.
+  - Riwayat, filter, dan ekspor CSV memuat paket dan fitur.
+  - `tools/license/issue-license.py` menerima `--kind MODULE --paket NAMA --fitur SURAT_PK` dan kini bisa jalan di Windows.
 
 #### PHASE 5.3 — Format dan pemasangan paket EVANA
 
-- **Putuskan dulu:** L-3, L-5.
+- **Putuskan dulu:** L-3, L-5 (sudah dijawab).
 - **Spesifikasi:** 10.2–10.7.
 - **Migrasi:** tabel paket, template, dan default. Tidak ikut factory wipe.
 - **Langkah:**
@@ -302,14 +314,26 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   3. Pastikan template punya sheet dan sel yang diharapkan katalog.
   4. Ganti template dan default dev dengan isi paket.
 - **Selesai jika:** pemasangan mengaktifkan Surat PK, paket rusak atau diubah ditolak, dan pembaruan paket tidak menghapus data klien.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit, API, dan browser, termasuk backup/restore dan factory wipe.
+  - Migrasi `V163__addon_paket.sql`: tabel `addon_paket`, `addon_fitur`, dan `addon_berkas`. Isi paket disimpan di database dan tidak ikut factory wipe.
+  - Format dan aturan pemasangan ada di 10.2–10.4. Endpoint `POST /api/setting/addon/paket`.
+  - Fitur baru cukup menambah kode di `AddonModules` dan satu `AddonFiturHandler`. Untuk Surat PK handler-nya `SuratPkAddonFitur`, dan `AddonSuratPkPaket` menggantikan pembaca file dev.
+  - Template diperiksa saat dipasang: sheet `Inputan` ada, tanpa makro dan tautan luar, sel katalog tidak berisi rumus terlarang atau tertutup sel gabungan, `J18` berisi `=J16`, dan `K50` berisi `=K45-K46+K49+K48`. Default mapping memakai validasi yang sama dengan Master Kredit.
+  - Isi yang rusak di database hanya mematikan fitur itu. Memasang ulang versi yang sama memperbaikinya.
 
 #### PHASE 5.4 — Paket add-on di HQ
 
-- **Putuskan dulu:** L-6.
+- **Putuskan dulu:** L-6 (sudah dijawab).
 - **Spesifikasi:** 10.4.
 - **Migrasi:** migrasi HQ untuk memperluas `ck_hq_package_kind`.
 - **Langkah:** dukung paket add-on di `HqPackageArchiveCatalog`, `HqPackageService`, dan UI HQ.
 - **Selesai jika:** paket add-on bisa diberikan ke satu perusahaan dan tercatat, tanpa mengganggu rantai patch biasa.
+- **Hasil (30 Desember 2026):** lulus. 767 tes CORE, 33 tes HQ, 42 tes frontend, serta build frontend CORE dan HQ lulus.
+  - Paket dirakit dengan `tools/addon/buat_paket.py` ke `releases/patches/archive/`.
+  - Migrasi HQ `V8__hq_package_addon.sql` menambah jenis `ADDON` dan kolom `addon_paket`.
+  - Jenis Add-on di tab Package HQ. `GET /api/packages/addons?companyId=` hanya menampilkan paket yang pernah diterbitkan lisensi `MODULE`-nya untuk perusahaan itu. Unduhan untuk perusahaan lain ditolak.
+  - `HqAddonArchive` memeriksa tanda tangan, nama file, dan isi arsip. Arsip yang bermasalah ditandai tidak valid dan tidak bisa diunduh.
+  - Katalog dan unduhan patch Delta/Full tidak terpengaruh.
 
 ### Section 6 — Rilis
 
@@ -317,14 +341,14 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 
 - **Putuskan dulu:** W-3, W-5, W-6, W-7, W-9, C-1.
 - **Spesifikasi:** 3, 5.1.
-- **Cakupan:** terapkan jawaban klien ke template final.
+- **Cakupan:** terapkan jawaban klien ke template final. Bila rumus `J18` atau `K50` berubah, sesuaikan pemeriksaan di `SuratPkExcelWriter` dan perhitungan di layar.
 - **Selesai jika:** template final disetujui klien dan bebas data contoh.
 - **Stop & tanya jika:** jawaban klien butuh fitur baru, misalnya penomoran ID_COS khusus. Tambahkan sebagai phase tersendiri.
 
 #### PHASE 6.2 — Uji regresi
 
 - **Spesifikasi:** 10.7.
-- **Selesai jika:** tes backend dan build frontend lulus, aktivasi CORE dan hapus draft berjalan, instalasi tanpa EVANA tidak menampilkan apa pun, dan `app.jar` tidak berisi template klien.
+- **Selesai jika:** tes backend dan build frontend lulus, aktivasi CORE dan hapus draft berjalan, instalasi tanpa EVANA tidak menampilkan apa pun selain tab Add-on untuk superadmin, dan `app.jar` tidak berisi template klien.
 
 #### PHASE 6.3 — Uji terima klien
 
@@ -885,21 +909,33 @@ Master Kredit saat ini sudah punya tab: Produk, Auto Debet, Jadwal Kredit, Kolek
 
 **Paket EVANA**, hanya untuk klien ini:
 
-- Kunci lisensi yang membuka paket `EVANA` di mesin klien.
+- Kunci lisensi yang membuka paket `EVANA` di mesin klien. **PUTUS:** kunci dikirim terpisah dari file zip, karena masa tukarnya 1 jam.
 - Template Excel klien.
 - Nilai default klien, misalnya `Tanjungpinang` dan mapping awal.
-- Manifest berisi nama paket, versi paket, daftar fitur, dan versi minimum Xentrix.
+- Manifest berisi nama paket, versi paket, daftar fitur, versi minimum Xentrix, dan SHA-256 tiap berkas.
 
-Contoh nama file: `Xentrix-addon-evana-1.0.zip`.
+Nama file: `Xentrix-addon-evana-1.0.zip`. Isinya:
 
-Contoh manifest (**USULAN**):
+| Berkas | Isi |
+|---|---|
+| `manifest.json` | Manifest paket |
+| `manifest.sig` | Tanda tangan RSA-SHA256 (base64) atas awalan `XENTRIX-ADDON-V1` + baris baru + isi manifest, memakai kunci lisensi |
+| `surat_pk/template.xlsx` | Template Excel |
+| `surat_pk/default.json` | Mapping default, bentuk `{"mapping": {"KODE": {"sumber": "...", "konstanta": "..."}}}` |
+
+Contoh manifest (**PUTUS**):
 
 ```json
 {
+  "format": 1,
   "paket": "EVANA",
   "versi": "1.0",
   "minXentrix": "<versi Xentrix pertama yang memuat Surat PK>",
-  "fitur": ["SURAT_PK"]
+  "fitur": ["SURAT_PK"],
+  "berkas": {
+    "surat_pk/template.xlsx": "<sha256>",
+    "surat_pk/default.json": "<sha256>"
+  }
 }
 ```
 
@@ -911,32 +947,37 @@ Contoh manifest (**USULAN**):
 - Modul membaca data kredit, nasabah, dan agunan lewat service yang sudah ada.
 - Satu pemeriksaan, misalnya `requireModule("SURAT_PK")`, menjaga menu, tab Master Kredit, dan semua endpoint. Tab Master perlu pemeriksaan ini karena memakai menu `MASTER_KREDIT` yang umum.
 - Nilai khusus klien, seperti `Tanjungpinang`, berasal dari paket dan tidak ditanam di kode.
+- **PUTUS.** Satu fitur hanya boleh disediakan oleh satu paket di satu instalasi. Fitur aktif bila ada di lisensi dan di paket yang terpasang.
 
 ### 10.4 Pemasangan
 
 1. Klien memasang update Xentrix biasa yang sudah memuat modul.
-2. Tim menerbitkan kunci EVANA dari HQ untuk mesin klien.
-3. Paket EVANA dipasang. Menu dan tab Master muncul.
+2. Tim menerbitkan kunci `MODULE` untuk EVANA dari HQ, memakai kode mesin klien.
+3. Superadmin menempel kunci di Setting → Lisensi, tab Add-on, lalu mengunggah file zip tanpa diekstrak. Menu dan tab Master langsung muncul.
 4. Update Xentrix berikutnya tetap memakai jalur biasa dan EVANA tetap aktif.
 
-Yang perlu disiapkan:
+Merakit paket dari root repo:
 
-- Jenis lisensi baru di CORE dan HQ, misalnya `MODULE`. Saat ini hanya ada `CORE`, `EDGE`, `BRANCH`.
-- Penyaringan menu mengikuti pola EDGE di `MenuAccessService`, yang menyembunyikan menu tanpa lisensi termasuk untuk superadmin.
-- Dukungan paket add-on di HQ. Saat ini HQ hanya mengenali `Xentrix-update-*.zip` dan `Xentrix-full-*.zip`.
-- Pencatatan di riwayat lisensi dan paket per perusahaan di HQ.
-- Tabel modul baru didaftarkan di `FactoryWipeService`. Lihat 10.6.
+```
+python tools/addon/buat_paket.py --paket EVANA --versi 1.0 --min-xentrix <versi rilis pertama dengan Surat PK> --template data/suratpk/template-surat-pk.xlsx --default data/suratpk/default-surat-pk.json
+```
 
-**USULAN** teknis (L-4, L-5):
+Hasilnya ada di `releases/patches/archive/` dan dibagikan lewat tab Package HQ. Skrip ini hanya memeriksa bentuk dasar. Rumus template dan isi mapping diperiksa penuh saat dipasang di CORE, jadi coba pasang paket baru sebelum dikirim.
 
-- Template disimpan di database supaya ikut backup.
+**PUTUS** teknis (L-2 s/d L-6):
+
+- Surat PK tidak tersedia saat trial. CORE harus aktif lebih dulu.
+- Hanya superadmin yang mengaktifkan lisensi dan memasang paket.
+- Template dan default disimpan di database supaya ikut backup.
 - Daftar fitur yang dibuka ikut ditandatangani di dalam kunci lisensi.
 - Paket ditolak dengan pesan jelas jika versi Xentrix terlalu lama.
-- Pembaruan paket EVANA tidak menimpa mapping dan data Surat PK yang sudah disimpan klien.
+- Versi paket yang lebih lama ditolak. Versi yang sama boleh dipasang ulang.
+- Pembaruan paket EVANA tidak menimpa mapping dan data Surat PK yang sudah disimpan klien. Baris mapping yang tidak diubah klien mengikuti default baru.
+- Paket dirakit manual. HQ hanya membagikannya ke perusahaan yang punya lisensi `MODULE` untuk paket itu, dan mencatat tiap unduhan.
 
 ### 10.5 Batasan dan alasan
 
-- Paket EVANA membawa kunci, template, dan pengaturan. Kodenya datang lewat update Xentrix biasa, jadi fitur baru butuh satu rilis Xentrix sebelum bisa diaktifkan.
+- Paket EVANA membawa template dan pengaturan, dengan kunci lisensi terpisah. Kodenya datang lewat update Xentrix biasa, jadi fitur baru butuh satu rilis Xentrix sebelum bisa diaktifkan.
 - Kode modul ada di build semua klien dalam keadaan tidak aktif. Template klien tidak ikut.
 - Versi Xentrix terpisah tidak dipakai. Setiap patch mengganti seluruh `app.jar` dan frontend serta hanya berlaku dari satu versi asal. Jalur terpisah berarti dua build untuk tiap perbaikan, risiko modul hilang jika patch biasa terpasang, dan risiko bentrok nomor Flyway.
 - Sistem plugin yang membawa kode di dalam paket belum dibuat. Pertimbangkan lagi jika banyak klien punya fitur khusus masing-masing, atau jika kodenya harus dirahasiakan.
@@ -970,14 +1011,14 @@ Aturan pemisahan untuk implementasi:
 - Pergantian nasabah dideteksi di Surat PK dengan menyimpan ID nasabah saat data disimpan.
 - Surat PK memakai endpoint sendiri. Endpoint Kredit yang ada tidak dibuka untuk menu ini, karena sebagian tidak mengecek cakupan cabang.
 - Pemeriksaan baru di `MenuAccessService` hanya berlaku untuk menu add-on.
-- Daftar menu di pengaturan user (`UserAdminController`) ikut disaring. Saat ini daftar itu menampilkan semua menu.
+- Daftar menu di pengaturan user (`UserAdminController`) ikut disaring.
 - Template hilang atau rusak hanya menonaktifkan add-on. Backend tetap bisa start.
 
-**USULAN** operasional (L-5):
+**PUTUS** operasional (L-5):
 
-- Isi paket ditandatangani, dengan batas ukuran dan daftar file yang diizinkan. Batas upload saat ini 5 MB, dan workbook sekitar 240 KB.
-- Restore backup mengganti seluruh database, termasuk lisensi. Backup sebelum EVANA dipasang akan menghilangkan EVANA, jadi file paket disimpan.
-- Template di paket EVANA sudah bersih. File COBA berisi data yang tampak seperti data nasabah asli dan sudah ada di git. Template klien sebaiknya disimpan di luar source bersama.
+- Isi paket ditandatangani. Zip maksimal 5 MB, isinya maksimal 20 MB, dan hanya file yang dikenal fitur yang diterima.
+- Restore backup mengganti seluruh database, termasuk lisensi. Backup sebelum EVANA dipasang akan menghilangkan EVANA, jadi file paket disimpan. Untuk mengaktifkan lagi dibutuhkan kunci baru.
+- Template di paket EVANA sudah bersih. File COBA berisi data yang tampak seperti data nasabah asli dan sudah ada di git. Template kerja di `data/suratpk/` dan paket di `releases/patches/archive/` diabaikan git.
 - Versi EVANA yang terpasang ditampilkan di layar lisensi.
 - Siapkan tes otomatis untuk mapping dan satu contoh hasil Excel untuk dicek sebelum rilis.
 
@@ -990,7 +1031,7 @@ Uji sebelum rilis:
 
 ### 10.8 Pertanyaan
 
-Lihat L-2 s/d L-6 di bagian 11.
+L-2 s/d L-6 sudah dijawab di bagian 11.
 
 ---
 
@@ -1071,11 +1112,11 @@ Isi kolom **Jawaban**, lalu perbarui bagian spesifikasi terkait. Kolom **Usulan*
 
 | Kode | Pertanyaan | Usulan | Jawaban |
 |---|---|---|---|
-| L-2 | Surat PK boleh dipakai saat trial? | Tidak | |
-| L-4 | Masa berlaku lisensi modul dan isi klaimnya? | Ikuti pola EDGE, daftar fitur ikut ditandatangani | |
-| L-3 | Siapa yang memasang paket? | Tim kita lewat superadmin | |
-| L-5 | Usulan teknis di 10.4 dan 10.7 disetujui? | Ya | |
-| L-6 | Paket add-on dirakit HQ atau manual? | Dirakit manual, HQ mencatat dan membagikannya | |
+| L-2 | Surat PK boleh dipakai saat trial? | Tidak | Tidak |
+| L-4 | Masa berlaku lisensi modul dan isi klaimnya? | Ikuti pola EDGE, daftar fitur ikut ditandatangani | Ikuti EDGE. Klaim `paket` dan `fitur`. Kunci baru menggantikan daftar fitur |
+| L-3 | Siapa yang memasang paket? | Tim kita lewat superadmin | Hanya superadmin. User lain hanya melihat status bila ada lisensi |
+| L-5 | Usulan teknis di 10.4 dan 10.7 disetujui? | Ya | Ya. Kunci terpisah dari zip, downgrade ditolak, saklar dev dihapus |
+| L-6 | Paket add-on dirakit HQ atau manual? | Dirakit manual, HQ mencatat dan membagikannya | Dirakit manual. HQ membagikan hanya ke perusahaan berlisensi paket itu |
 
 ### Untuk PHASE 6.1–6.3
 
@@ -1196,3 +1237,11 @@ Sheet selain Inputan sudah diperiksa. Temuannya di bagian 3.2.
 2. Pokok, Bunga, Administrasi, dan Uang sewa hanya isi manual di versi pertama.
 3. Field pasangan dihitung dalam kelengkapan hanya bila nasabah tercatat Kawin.
 4. Salinan diambil dari Surat PK terbaru milik nasabah yang sama, termasuk kredit lunas. Riwayat unduhan menampilkan 20 unduhan terakhir.
+
+### 30 Desember 2026, Section 5
+
+1. PHASE 5.1–5.4 selesai. Usulan untuk L-2 s/d L-6 diterima.
+2. Lisensi `MODULE` mengikuti pola EDGE. Kunci yang lebih baru menggantikan daftar fitur paket yang sama.
+3. Kunci lisensi dikirim terpisah dari zip.
+4. Saklar dev dihapus. Di lingkungan dev pun Surat PK dinyalakan lewat lisensi dan paket.
+5. Downgrade paket ditolak, pemasangan ulang versi yang sama diizinkan, dan satu fitur hanya dari satu paket.

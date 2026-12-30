@@ -4,7 +4,9 @@ package com.motokredit.license;
 public enum LicenseKind {
   CORE,
   EDGE,
-  BRANCH;
+  BRANCH,
+  /** Lisensi paket add-on. */
+  MODULE;
 
   public static LicenseKind parseOrDefault(String raw) {
     if (raw == null || raw.isBlank()) {
@@ -14,6 +16,7 @@ public enum LicenseKind {
       case "CORE" -> CORE;
       case "EDGE" -> EDGE;
       case "BRANCH" -> BRANCH;
+      case "MODULE" -> MODULE;
       default -> throw new LicenseTokenException("Jenis lisensi token tidak valid.");
     };
   }

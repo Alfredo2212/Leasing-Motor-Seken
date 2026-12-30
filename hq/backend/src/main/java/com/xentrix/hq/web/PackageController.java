@@ -2,6 +2,7 @@ package com.xentrix.hq.web;
 
 import com.xentrix.hq.service.HqPackageService;
 import com.xentrix.hq.service.HqPackageService.PackageDownload;
+import com.xentrix.hq.web.dto.HqAddonCatalogResponse;
 import com.xentrix.hq.web.dto.HqPackageCatalogResponse;
 import com.xentrix.hq.web.dto.HqPackageHistoryResponse;
 import com.xentrix.hq.web.dto.HqPackageRequestDto;
@@ -33,6 +34,12 @@ public class PackageController {
   @GetMapping("/catalog")
   public ResponseEntity<HqPackageCatalogResponse> catalog(HttpServletRequest request) {
     return ResponseEntity.ok(packageService.catalog(request));
+  }
+
+  @GetMapping("/addons")
+  public ResponseEntity<HqAddonCatalogResponse> addons(
+      HttpServletRequest request, @RequestParam Long companyId) {
+    return ResponseEntity.ok(packageService.addonCatalog(request, companyId));
   }
 
   @GetMapping("/instruction-full")

@@ -2,6 +2,7 @@ package com.motokredit.license.service;
 
 import com.motokredit.access.service.HakLimitService;
 import com.motokredit.access.service.LaporanScopeService;
+import com.motokredit.addon.AddonModules;
 import com.motokredit.cabang.domain.MasterCabang;
 import com.motokredit.cabang.service.MasterCabangService;
 import com.motokredit.common.web.ApiException;
@@ -12,15 +13,20 @@ import com.motokredit.license.LicenseRequestCode;
 import com.motokredit.license.LicenseTokenClaims;
 import com.motokredit.license.LicenseTokenException;
 import com.motokredit.license.LicenseTokenVerifier;
+import com.motokredit.license.ModuleLicense;
 import com.motokredit.license.domain.LicenseBranchRedeem;
 import com.motokredit.license.domain.LicenseState;
 import com.motokredit.license.repo.LicenseBranchRedeemRepository;
+import com.motokredit.license.repo.LicenseModuleRedeemRepository;
+import com.motokredit.license.repo.LicenseModuleRedeemRepository.Redeem;
 import com.motokredit.license.repo.LicenseStateRepository;
 import com.motokredit.license.web.dto.LicenseStatusResponse;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -54,6 +60,7 @@ public class LicenseService {
   private final LicenseRequestCode requestCode;
   private final FactoryWipeService factoryWipeService;
   private final Clock clock;
+  private final LicenseModuleRedeemRepository moduleRedeemRepository;
 
   @Autowired
   public LicenseService(
@@ -65,7 +72,8 @@ public class LicenseService {
       SystemDateService systemDateService,
       LicenseTokenVerifier verifier,
       LicenseRequestCode requestCode,
-      FactoryWipeService factoryWipeService) {
+      FactoryWipeService factoryWipeService,
+      LicenseModuleRedeemRepository moduleRedeemRepository) {
     this(
         repository,
         branchRedeemRepository,
@@ -76,7 +84,8 @@ public class LicenseService {
         verifier,
         requestCode,
         factoryWipeService,
-        Clock.system(ZONE));
+        Clock.system(ZONE),
+        moduleRedeemRepository);
   }
 
   /** Constructor uji: jam dinding kalender bisa diganti. */
@@ -91,6 +100,33 @@ public class LicenseService {
       LicenseRequestCode requestCode,
       FactoryWipeService factoryWipeService,
       Clock clock) {
+    this(
+        repository,
+        branchRedeemRepository,
+        masterCabangService,
+        hakLimitService,
+        laporanScopeService,
+        systemDateService,
+        verifier,
+        requestCode,
+        factoryWipeService,
+        clock,
+        LicenseModuleRedeemRepository.NONE);
+  }
+
+  public LicenseService(
+      LicenseStateRepository repository,
+      LicenseBranchRedeemRepository branchRedeemRepository,
+      MasterCabangService masterCabangService,
+      HakLimitService hakLimitService,
+      LaporanScopeService laporanScopeService,
+      SystemDateService systemDateService,
+      LicenseTokenVerifier verifier,
+      LicenseRequestCode requestCode,
+      FactoryWipeService factoryWipeService,
+      Clock clock,
+      LicenseModuleRedeemRepository moduleRedeemRepository) {
+    this.moduleRedeemRepository = moduleRedeemRepository;
     this.repository = repository;
     this.branchRedeemRepository = branchRedeemRepository;
     this.masterCabangService = masterCabangService;
@@ -169,7 +205,98 @@ public class LicenseService {
       case CORE -> unlockCore(claims, localCode);
       case EDGE -> unlockEdge(claims, localCode);
       case BRANCH -> unlockBranch(claims, localCode);
+      // Jalur ini publik; token MODULE hanya lewat redeemModule yang dijaga superadmin.
+      case MODULE ->
+          throw new ApiException(
+              HttpStatus.BAD_REQUEST,
+              "Token lisensi modul hanya bisa diaktifkan superadmin di Setting → Lisensi, tab Add-on.");
     };
+  }
+
+  /**
+   * Menukar token MODULE. Token yang lebih baru untuk paket yang sama menggantikan daftar
+   * fiturnya. Pemanggil sudah memastikan pelakunya superadmin.
+   */
+  @Transactional
+  public ModuleLicense redeemModule(String token) {
+    String raw = token == null ? "" : token.trim();
+    if (raw.isEmpty()) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi wajib diisi");
+    }
+    LicenseTokenClaims claims = verify(raw);
+    String localCode = requestCode.canonical();
+    if (!localCode.equals(claims.mid())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi tidak untuk komputer ini.");
+    }
+    if (claims.kind() != LicenseKind.MODULE) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Token ini untuk lisensi " + claims.kind() + ". Gunakan tab " + claims.kind() + ".");
+    }
+    LicenseState state = requireRow();
+    if (phase(state) != LicensePhase.UNLOCKED) {
+      throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          "Aktifkan lisensi CORE terlebih dahulu sebelum mengaktifkan lisensi modul.");
+    }
+    if (!localCode.equals(state.getBoundMachineCode())) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi tidak untuk komputer ini.");
+    }
+    for (String fitur : claims.fitur()) {
+      if (!AddonModules.dikenal(fitur)) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Fitur " + fitur + " belum dikenal versi Xentrix ini. Perbarui Xentrix terlebih dahulu.");
+      }
+    }
+    if (nonceAlreadyUsed(claims.nonce(), state)) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Token lisensi sudah pernah digunakan.");
+    }
+    for (ModuleLicense aktif : moduleLicenses()) {
+      if (aktif.paket().equals(claims.paket()) && claims.notBefore().isBefore(aktif.issuedAt())) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST,
+            "Token lisensi ini lebih lama dari lisensi " + claims.paket() + " yang sedang aktif.");
+      }
+    }
+    Instant now = Instant.now(clock);
+    moduleRedeemRepository.save(new Redeem(claims.paket(), localCode, claims.nonce(), raw, now));
+    return new ModuleLicense(claims.paket(), claims.fitur(), claims.notBefore(), now);
+  }
+
+  /**
+   * Lisensi modul yang berlaku di mesin ini. Kosong bila CORE belum aktif di mesin ini. Isi
+   * diambil dari token bertanda tangan, jadi catatan yang diubah di database diabaikan.
+   */
+  @Transactional(readOnly = true)
+  public List<ModuleLicense> moduleLicenses() {
+    String localCode = requestCode.canonical();
+    List<Redeem> rows = moduleRedeemRepository.latestPerPaket(localCode);
+    if (rows.isEmpty()) {
+      return List.of();
+    }
+    LicenseState state = repository.findById(LicenseState.SINGLETON_ID).orElse(null);
+    if (state == null
+        || state.getUnlockedAt() == null
+        || !localCode.equals(state.getBoundMachineCode())) {
+      return List.of();
+    }
+    List<ModuleLicense> hasil = new ArrayList<>();
+    for (Redeem row : rows) {
+      try {
+        LicenseTokenClaims claims = verifier.verifyRedeemed(row.token());
+        if (claims.kind() == LicenseKind.MODULE
+            && localCode.equals(claims.mid())
+            && claims.paket().equals(row.paket())) {
+          hasil.add(
+              new ModuleLicense(
+                  claims.paket(), claims.fitur(), claims.notBefore(), row.redeemedAt()));
+        }
+      } catch (LicenseTokenException ignored) {
+        // Catatan rusak hanya mematikan paket itu.
+      }
+    }
+    return hasil;
   }
 
   private LicenseStatusResponse unlockCore(LicenseTokenClaims claims, String localCode) {
@@ -263,7 +390,8 @@ public class LicenseService {
     if (nonce.equals(state.getRedeemedNonce()) || nonce.equals(state.getEdgeRedeemedNonce())) {
       return true;
     }
-    return branchRedeemRepository.existsByNonce(nonce);
+    return branchRedeemRepository.existsByNonce(nonce)
+        || moduleRedeemRepository.existsByNonce(nonce);
   }
 
   private LicenseTokenClaims verify(String token) {
