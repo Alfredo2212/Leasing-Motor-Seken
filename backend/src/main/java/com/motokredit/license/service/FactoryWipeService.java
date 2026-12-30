@@ -81,6 +81,8 @@ public class FactoryWipeService {
           "installment_schedules",
           "contract_balances",
           "loan_contract_biaya",
+          "surat_pk_nilai",
+          "surat_pk",
           "agunan",
           "loan_contracts",
           "debitur",

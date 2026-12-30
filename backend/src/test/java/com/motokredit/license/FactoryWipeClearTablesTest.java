@@ -85,6 +85,16 @@ class FactoryWipeClearTablesTest {
     assertFalse(FactoryWipeService.CLEAR_TABLES.contains("kas_kasanah_denominasi"));
   }
 
+  /** ID diulang dari 1 setelah wipe, jadi data Surat PK tidak boleh tertinggal. */
+  @Test
+  void dataSuratPkIkutDihapus() throws IOException {
+    assertTrue(FactoryWipeService.CLEAR_TABLES.contains("surat_pk"));
+    assertTrue(FactoryWipeService.CLEAR_TABLES.contains("surat_pk_nilai"));
+    Map<String, Set<String>> references = referencesFromMigrations();
+    assertTrue(references.get("surat_pk").contains("loan_contracts"));
+    assertTrue(references.get("surat_pk_nilai").contains("surat_pk"));
+  }
+
   private static Map<String, Set<String>> referencesFromMigrations() throws IOException {
     List<Path> files;
     try (Stream<Path> stream = Files.list(MIGRATIONS)) {

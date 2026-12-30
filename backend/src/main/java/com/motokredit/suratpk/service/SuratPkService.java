@@ -25,28 +25,43 @@ import com.motokredit.loan.service.LoanContractService;
 import com.motokredit.loan.web.dto.LoanAgunanRingkasDto;
 import com.motokredit.loan.web.dto.LoanContractListItemResponse;
 import com.motokredit.loan.web.dto.LoanContractResponse;
-import com.motokredit.suratpk.model.SuratPkAturanRumus;
 import com.motokredit.suratpk.model.SuratPkBagian;
 import com.motokredit.suratpk.model.SuratPkData;
 import com.motokredit.suratpk.model.SuratPkData.WilayahKtp;
 import com.motokredit.suratpk.model.SuratPkField;
 import com.motokredit.suratpk.model.SuratPkIsian;
+import com.motokredit.suratpk.model.SuratPkTersimpan;
+import com.motokredit.suratpk.model.SuratPkTersimpan.Nilai;
+import com.motokredit.suratpk.repo.SuratPkRepository;
+import com.motokredit.suratpk.web.dto.SuratPkDtos.AgunanPilihan;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.Bagian;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.Detail;
-import com.motokredit.suratpk.web.dto.SuratPkDtos.Field;
+import com.motokredit.suratpk.web.dto.SuratPkDtos.HariTanggal;
 import com.motokredit.suratpk.web.dto.SuratPkDtos.KreditItem;
+import com.motokredit.suratpk.web.dto.SuratPkDtos.Perubahan;
+import com.motokredit.suratpk.web.dto.SuratPkDtos.SimpanRequest;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.regex.Pattern;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Surat PK: mencari kredit dalam cakupan cabang user dan menyusun isiannya. Hanya membaca. */
+/**
+ * Surat PK: mencari kredit dalam cakupan cabang user, menyusun isiannya, dan menyimpan overwrite.
+ * Data nasabah, kredit, dan agunan hanya dibaca.
+ */
 @Service
 public class SuratPkService {
 
@@ -58,6 +73,15 @@ public class SuratPkService {
   private static final String NASABAH_COMPLETE = "COMPLETE";
   private static final Pattern KARAKTER_TERLARANG = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
   private static final int MAKS_BAGIAN_NAMA_FILE = 80;
+  static final String MSG_BENTROK =
+      "Surat PK ini sudah disimpan oleh pengguna lain. Muat ulang untuk melihat data terbaru.";
+  static final String MSG_NASABAH_DIGANTI =
+      "Nasabah pada kredit ini telah diganti. Isian DATA PENYEWA milik nasabah sebelumnya sudah dihapus.";
+  static final String MSG_AGUNAN_PINDAH =
+      "Agunan yang dipilih sebelumnya sudah tidak terikat pada kredit ini.";
+  static final String MSG_TANPA_AGUNAN =
+      "Data kendaraan yang diisi sebelum ada agunan tidak dipakai lagi. Isian itu tetap tersimpan"
+          + " dan dipakai kembali bila kredit ini tidak memiliki agunan.";
 
   private final AddonModuleCheck addonModuleCheck;
   private final MenuAccessService menuAccessService;
@@ -72,6 +96,7 @@ public class SuratPkService {
   private final SuratPkMapper mapper;
   private final SuratPkPaket paket;
   private final SuratPkExcelWriter excelWriter;
+  private final SuratPkRepository repository;
 
   public SuratPkService(
       AddonModuleCheck addonModuleCheck,
@@ -86,7 +111,8 @@ public class SuratPkService {
       SystemDateService systemDateService,
       SuratPkMapper mapper,
       SuratPkPaket paket,
-      SuratPkExcelWriter excelWriter) {
+      SuratPkExcelWriter excelWriter,
+      SuratPkRepository repository) {
     this.addonModuleCheck = addonModuleCheck;
     this.menuAccessService = menuAccessService;
     this.laporanScopeService = laporanScopeService;
@@ -100,6 +126,7 @@ public class SuratPkService {
     this.mapper = mapper;
     this.paket = paket;
     this.excelWriter = excelWriter;
+    this.repository = repository;
   }
 
   /** Aturan filter cabang sama dengan daftar di menu Kredit. */
@@ -143,23 +170,98 @@ public class SuratPkService {
 
   @Transactional(readOnly = true)
   public Detail detail(UserAccount actor, Long kreditId) {
-    Muatan m = muat(actor, kreditId);
-    List<Bagian> bagian =
-        Arrays.stream(SuratPkBagian.values())
-            .map(
-                b ->
-                    new Bagian(
-                        b.name(),
-                        b.label(),
-                        SuratPkField.perBagian(b).stream().map(f -> field(f, m.hasil())).toList()))
-            .toList();
-    AgunanResponse agunan = m.data().agunan();
-    return new Detail(
-        m.kredit(),
-        m.data().tanggalSistem(),
-        m.jumlahAgunan(),
-        agunan == null ? null : agunan.id(),
-        bagian);
+    return detail(actor, kreditId, null);
+  }
+
+  /** @param agunanId agunan yang sedang dipilih di layar tetapi belum disimpan, atau null */
+  @Transactional(readOnly = true)
+  public Detail detail(UserAccount actor, Long kreditId, Long agunanId) {
+    Sumber s = muat(actor, kreditId);
+    return susunDetail(actor, s, bacaTersimpan(s), agunanId);
+  }
+
+  @Transactional
+  public Detail simpan(UserAccount actor, Long kreditId, SimpanRequest req) {
+    Sumber s = muat(actor, kreditId);
+    OperasionalListCabangSupport.assertMutasiHome(s.loan(), s.pembuat(), actor);
+    if (req == null || req.versi() == null || req.nasabahId() == null) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "Data Surat PK tidak lengkap.");
+    }
+    SuratPkTersimpan lama = bacaTersimpan(s);
+    long versi = lama == null ? 0 : lama.versi();
+    if (req.nasabahId() != s.nasabahId()) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Nasabah pada kredit ini telah diganti. Muat ulang untuk melihat data terbaru.");
+    }
+    if (req.versi() != versi) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_BENTROK);
+    }
+    AgunanResponse agunan = req.agunanId() == null ? null : cariAgunan(s, req.agunanId());
+    if (agunan == null && s.agunan().size() == 1) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Agunan kredit ini telah berubah. Muat ulang untuk melihat data terbaru.");
+    }
+    Long agunanId = agunan == null ? null : agunan.id();
+    SuratPkMapper.Hasil hasil = mapper.hitung(s.data(agunan), paket.mappingDefault());
+    boolean terkunci = agunan == null && s.agunan().size() > 1;
+    Map<SuratPkField, Nilai> aktif = nilaiAktif(lama, agunanId, terkunci);
+    SuratPkSusunan susunan = new SuratPkSusunan(hasil, aktif, terkunci);
+
+    Map<SuratPkField, Nilai> baru = new EnumMap<>(SuratPkField.class);
+    baru.putAll(aktif);
+    List<Perubahan> perubahan = req.perubahan() == null ? List.of() : req.perubahan();
+    for (Perubahan p : perubahan) {
+      SuratPkField f =
+          SuratPkField.dariKode(p == null ? null : p.kode())
+              .orElseThrow(
+                  () -> new ApiException(HttpStatus.BAD_REQUEST, "Field Surat PK tidak dikenal."));
+      if (susunan.terkunci(f)) {
+        throw new ApiException(
+            HttpStatus.BAD_REQUEST, "Pilih agunan terlebih dahulu sebelum mengisi data kendaraan.");
+      }
+      String nilai = p.revert() ? null : SuratPkIsian.validasi(f, p.nilai());
+      if (p.revert() || (nilai == null && susunan.manual(f))) {
+        baru.remove(f);
+      } else {
+        baru.put(
+            f, new Nilai(f.kendaraan() ? agunanId : null, f.kode(), nilai, susunan.nilaiSumber(f)));
+      }
+    }
+
+    // Nilai milik agunan lain dan kode yang tidak dikenal katalog tetap disimpan.
+    List<Nilai> semua = new ArrayList<>();
+    if (lama != null) {
+      for (Nilai n : lama.nilai()) {
+        SuratPkField f = SuratPkField.dariKode(n.kode()).orElse(null);
+        if (f == null || !berlaku(f, n, agunanId, terkunci)) {
+          semua.add(n);
+        }
+      }
+    }
+    semua.addAll(baru.values());
+    SuratPkTersimpan data =
+        new SuratPkTersimpan(
+            kreditId,
+            s.nasabahId(),
+            agunanId,
+            false,
+            versi + 1,
+            actor.getId(),
+            Instant.now().truncatedTo(ChronoUnit.MILLIS),
+            semua);
+    if (!repository.simpan(data, versi)) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_BENTROK);
+    }
+    return susunDetail(actor, s, data, null);
+  }
+
+  /** Pratinjau J9 saat tanggal diubah di layar. */
+  public HariTanggal hariTanggal(UserAccount actor, String tanggal) {
+    wajibAkses(actor);
+    String baku = SuratPkIsian.validasi(SuratPkField.TANGGAL, tanggal);
+    return new HariTanggal(SuratPkFormatter.hariTanggal(LocalDate.parse(baku)));
   }
 
   public record Unduhan(String namaFile, byte[] isi) {}
@@ -167,10 +269,11 @@ public class SuratPkService {
   /** Unduhan selalu berisi semua sheet template dan tetap boleh meski ada data kosong. */
   @Transactional(readOnly = true)
   public Unduhan unduh(UserAccount actor, Long kreditId) {
-    Muatan m = muat(actor, kreditId);
+    Sumber s = muat(actor, kreditId);
+    SuratPkSusunan susunan = susun(s, bacaTersimpan(s), null).susunan();
     return new Unduhan(
-        namaFile(m.kredit().namaNasabah(), m.kredit().noReferensi()),
-        excelWriter.tulis(paket.template(), m.hasil().isian()));
+        namaFile(s.kredit().namaNasabah(), s.kredit().noReferensi()),
+        excelWriter.tulis(paket.template(), susunan.isian()));
   }
 
   static String namaFile(String nama, String noReferensi) {
@@ -195,16 +298,41 @@ public class SuratPkService {
     return aman.replaceAll("^[\\s.]+|[\\s.]+$", "");
   }
 
-  private record Muatan(
-      KreditItem kredit, SuratPkData data, int jumlahAgunan, SuratPkMapper.Hasil hasil) {}
+  /** Data aplikasi untuk satu kredit. */
+  private record Sumber(
+      LoanContract loan,
+      UserAccount pembuat,
+      KreditItem kredit,
+      LoanContractResponse isiKredit,
+      DebiturResponse nasabah,
+      WilayahKtp wilayah,
+      List<AgunanResponse> agunan,
+      LocalDate tanggalSistem) {
 
-  private Muatan muat(UserAccount actor, Long kreditId) {
+    long nasabahId() {
+      return isiKredit.debtorId();
+    }
+
+    SuratPkData data(AgunanResponse dipakai) {
+      return new SuratPkData(isiKredit, nasabah, wilayah, dipakai, tanggalSistem);
+    }
+  }
+
+  private record Rakitan(AgunanResponse agunan, SuratPkSusunan susunan) {}
+
+  private Sumber muat(UserAccount actor, Long kreditId) {
     wajibAkses(actor);
     LoanContract loan =
         loanContractRepository
             .findById(kreditId)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Kredit tidak ditemukan."));
-    String cabang = cabangKredit(loan);
+    UserAccount pembuat =
+        loan.getCreatedByUserId() == null
+            ? null
+            : userAccountRepository.findById(loan.getCreatedByUserId()).orElse(null);
+    String cabang =
+        OperasionalListCabangSupport.resolveDimensiCabang(
+            loan, OperasionalListCabangSupport.resolveCreatorHome(pembuat));
     if (!OperasionalListCabangSupport.matchesCabangFilter(
         cabang, null, laporanScopeService.resolveScope(actor))) {
       throw new ApiException(HttpStatus.FORBIDDEN, "Kredit berada di luar cakupan cabang Anda.");
@@ -227,19 +355,11 @@ public class SuratPkService {
             .map(r -> agunanService.get(r.id()))
             .filter(a -> AgunanStatus.COMPLETE.equals(a.status()))
             .toList();
-    // Pemilihan untuk lebih dari satu agunan menyusul; sementara bagian kendaraan dibiarkan kosong.
-    AgunanResponse dipakai = agunan.size() == 1 ? agunan.get(0) : null;
-
-    SuratPkData data =
-        new SuratPkData(
-            kredit,
-            nasabah,
-            new WilayahKtp(
-                namaWilayah(nasabah.ktpKelurahanId()),
-                namaWilayah(nasabah.ktpKecamatanId()),
-                namaWilayah(nasabah.ktpKabkotaId())),
-            dipakai,
-            systemDateService.current());
+    WilayahKtp wilayah =
+        new WilayahKtp(
+            namaWilayah(nasabah.ktpKelurahanId()),
+            namaWilayah(nasabah.ktpKecamatanId()),
+            namaWilayah(nasabah.ktpKabkotaId()));
     KreditItem item =
         new KreditItem(
             kredit.id(),
@@ -250,23 +370,159 @@ public class SuratPkService {
             kredit.productKode(),
             kredit.status(),
             cabang);
-    return new Muatan(item, data, agunan.size(), mapper.hitung(data, paket.mappingDefault()));
+    return new Sumber(
+        loan, pembuat, item, kredit, nasabah, wilayah, agunan, systemDateService.current());
   }
 
-  private static Field field(SuratPkField f, SuratPkMapper.Hasil hasil) {
-    SuratPkIsian isian = hasil.isian();
-    boolean rumus = f.aturanRumus() == SuratPkAturanRumus.TIMPA_JIKA_DIISI && !isian.ada(f);
-    // Satu-satunya rumus jenis ini adalah J18 = J16.
-    String nilai = isian.bentukBaku(rumus ? SuratPkField.ALAMAT_KTP : f);
-    return new Field(
-        f.kode(),
-        f.label(),
-        f.sel(),
-        f.tipe().name(),
-        f.jenis().name(),
-        nilai,
-        hasil.sumber().get(f),
-        rumus);
+  /** Membaca data tersimpan. Nilai DATA PENYEWA milik nasabah sebelumnya langsung dihapus. */
+  private SuratPkTersimpan bacaTersimpan(Sumber s) {
+    long kreditId = s.kredit().id();
+    SuratPkTersimpan t = repository.cari(kreditId).orElse(null);
+    if (t == null || t.nasabahId() == s.nasabahId()) {
+      return t;
+    }
+    repository.buangNilaiNasabah(
+        kreditId,
+        t.versi(),
+        s.nasabahId(),
+        SuratPkField.perBagian(SuratPkBagian.DATA_PENYEWA).stream()
+            .map(SuratPkField::kode)
+            .toList());
+    t = repository.cari(kreditId).orElse(null);
+    if (t != null && t.nasabahId() != s.nasabahId()) {
+      throw new ApiException(HttpStatus.CONFLICT, MSG_BENTROK);
+    }
+    return t;
+  }
+
+  private Rakitan susun(Sumber s, SuratPkTersimpan t, Long diminta) {
+    AgunanResponse agunan;
+    if (diminta != null) {
+      agunan = cariAgunan(s, diminta);
+    } else {
+      agunan = t == null ? null : agunanTersedia(s, t.agunanId());
+      if (agunan == null && s.agunan().size() == 1) {
+        agunan = s.agunan().get(0);
+      }
+    }
+    boolean terkunci = agunan == null && s.agunan().size() > 1;
+    Map<SuratPkField, Nilai> aktif =
+        nilaiAktif(t, agunan == null ? null : agunan.id(), terkunci);
+    return new Rakitan(
+        agunan,
+        new SuratPkSusunan(mapper.hitung(s.data(agunan), paket.mappingDefault()), aktif, terkunci));
+  }
+
+  private Detail susunDetail(UserAccount actor, Sumber s, SuratPkTersimpan t, Long diminta) {
+    Rakitan r = susun(s, t, diminta);
+    List<Bagian> bagian =
+        Arrays.stream(SuratPkBagian.values())
+            .map(
+                b ->
+                    new Bagian(
+                        b.name(),
+                        b.label(),
+                        SuratPkField.perBagian(b).stream().map(r.susunan()::field).toList()))
+            .toList();
+    List<AgunanPilihan> pilihan =
+        s.agunan().stream()
+            .map(
+                a ->
+                    new AgunanPilihan(
+                        a.id(),
+                        SuratPkFormatter.merkTipe(a.merk(), a.tipe()),
+                        a.nomorPolisi(),
+                        a.bpkbNomor()))
+            .toList();
+    return new Detail(
+        s.kredit(),
+        s.tanggalSistem(),
+        s.agunan().size(),
+        r.agunan() == null ? null : r.agunan().id(),
+        pilihan,
+        s.nasabahId(),
+        t == null ? 0 : t.versi(),
+        bolehSimpan(s, actor),
+        t == null ? null : namaUser(t.penyimpanId()),
+        t == null ? null : t.disimpanPada(),
+        pemberitahuan(s, t),
+        bagian);
+  }
+
+  /** Pemberitahuan tampil sampai Surat PK disimpan lagi. */
+  private static List<String> pemberitahuan(Sumber s, SuratPkTersimpan t) {
+    List<String> pesan = new ArrayList<>();
+    if (t == null) {
+      return pesan;
+    }
+    if (t.nasabahDiganti()) {
+      pesan.add(MSG_NASABAH_DIGANTI);
+    }
+    if (t.agunanId() != null && agunanTersedia(s, t.agunanId()) == null) {
+      pesan.add(MSG_AGUNAN_PINDAH);
+    }
+    if (t.agunanId() == null
+        && !s.agunan().isEmpty()
+        && t.nilai().stream()
+            .anyMatch(
+                n ->
+                    n.agunanId() == null
+                        && SuratPkField.dariKode(n.kode()).filter(SuratPkField::kendaraan).isPresent())) {
+      pesan.add(MSG_TANPA_AGUNAN);
+    }
+    return pesan;
+  }
+
+  private static Map<SuratPkField, Nilai> nilaiAktif(
+      SuratPkTersimpan t, Long agunanId, boolean terkunci) {
+    Map<SuratPkField, Nilai> aktif = new EnumMap<>(SuratPkField.class);
+    if (t != null) {
+      for (Nilai n : t.nilai()) {
+        SuratPkField.dariKode(n.kode())
+            .filter(f -> berlaku(f, n, agunanId, terkunci))
+            .ifPresent(f -> aktif.put(f, n));
+      }
+    }
+    return aktif;
+  }
+
+  private static boolean berlaku(SuratPkField f, Nilai n, Long agunanId, boolean terkunci) {
+    return !f.kendaraan() || (!terkunci && Objects.equals(n.agunanId(), agunanId));
+  }
+
+  private static AgunanResponse agunanTersedia(Sumber s, Long id) {
+    return id == null
+        ? null
+        : s.agunan().stream().filter(a -> id.equals(a.id())).findFirst().orElse(null);
+  }
+
+  private static AgunanResponse cariAgunan(Sumber s, Long id) {
+    AgunanResponse a = agunanTersedia(s, id);
+    if (a == null) {
+      throw new ApiException(
+          HttpStatus.CONFLICT,
+          "Agunan yang dipilih tidak tersedia untuk kredit ini. Muat ulang untuk melihat data terbaru.");
+    }
+    return a;
+  }
+
+  private static boolean bolehSimpan(Sumber s, UserAccount actor) {
+    try {
+      OperasionalListCabangSupport.assertMutasiHome(s.loan(), s.pembuat(), actor);
+      return true;
+    } catch (ApiException ex) {
+      return false;
+    }
+  }
+
+  private String namaUser(Long id) {
+    if (id == null) {
+      return null;
+    }
+    return userAccountRepository
+        .findById(id)
+        .map(u -> u.getFullName() == null || u.getFullName().isBlank() ? u.getUsername() : u.getFullName())
+        .orElse(null);
   }
 
   private void wajibAkses(UserAccount actor) {
@@ -291,15 +547,6 @@ public class SuratPkService {
       throw new ApiException(HttpStatus.FORBIDDEN, "Cabang di luar scope Master Laporan.");
     }
     return kode;
-  }
-
-  private String cabangKredit(LoanContract loan) {
-    UserAccount pembuat =
-        loan.getCreatedByUserId() == null
-            ? null
-            : userAccountRepository.findById(loan.getCreatedByUserId()).orElse(null);
-    return OperasionalListCabangSupport.resolveDimensiCabang(
-        loan, OperasionalListCabangSupport.resolveCreatorHome(pembuat));
   }
 
   private String namaWilayah(Long id) {

@@ -58,4 +58,52 @@
   margin: 3px 0 0;
   font-size: 12px;
   color: #6b7280;
+  overflow-wrap: anywhere;
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin-bottom: 4px;
+}
+
+.labelRow .label {
+  margin-bottom: 0;
+}
+
+.revert {
+  margin-left: auto;
+  padding: 0;
+  font-size: 12px;
+}
+
+.changed :global(.ant-input),
+.changed :global(.ant-input-affix-wrapper),
+.changed :global(.ant-picker),
+.changed .value {
+  border-color: #4096ff;
+  background: #f0f7ff;
+}
+
+.error {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #cf1322;
+}
+
+.stale {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #ad6800;
+  overflow-wrap: anywhere;
+}
+
+.picker {
+  margin-bottom: 16px;
+}
+
+.picker .label {
+  display: block;
 }

@@ -42,9 +42,9 @@ Aturan umum:
 | 2.1 | Saklar modul, menu, dan akses | 1.3 | Selesai |
 | 2.2 | Pencarian kredit dan pemuatan data | 2.1 | Selesai |
 | 2.3 | Preview dan unduh Excel | 2.2 | Selesai |
-| 3.1 | Simpan, overwrite, revert | 2.3 | Belum |
-| 3.2 | Pilihan multi-agunan | 3.1 | Belum |
-| 3.3 | Kasus tepi data tersimpan | 3.2 | Belum |
+| 3.1 | Simpan, overwrite, revert | 2.3 | Selesai |
+| 3.2 | Pilihan multi-agunan | 3.1 | Selesai |
+| 3.3 | Kasus tepi data tersimpan | 3.2 | Selesai |
 | 4.1 | Pengaturan mapping di Master Kredit | 3.3 | Belum |
 | 4.2 | Status, ringkasan, dan peringatan | 4.1 | Belum |
 | 4.3 | Salin data dan riwayat unduhan | 4.1 | Belum |
@@ -184,7 +184,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 
 #### PHASE 3.1 — Simpan, overwrite, revert
 
-- **Putuskan dulu:** S-1, S-2, G-7, H-2.
+- **Putuskan dulu:** S-1, S-2, G-7, H-2 (sudah dijawab).
 - **Spesifikasi:** 4.2, 4.4, 7, 8.3.
 - **Cakupan:** penyimpanan per kredit dan pengeditan di layar.
 - **Migrasi:** tabel data Surat PK dan nilai per field. Rancang skema agar muat untuk G-7 dan 3.3.
@@ -195,20 +195,36 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
   4. UI edit, penanda diubah, revert, Simpan, dan info penyimpan terakhir.
   5. Unduhan memakai nilai tersimpan.
 - **Selesai jika:** nilai bertahan setelah muat ulang, revert mengembalikan nilai terkini, data master tidak berubah, dan user cabang lain hanya bisa melihat dan mengunduh.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit, API, dan browser pada salinan database sementara.
+  - Migrasi `V159__surat_pk.sql`: tabel `surat_pk` dan `surat_pk_nilai`, keduanya masuk `FactoryWipeService.CLEAR_TABLES`. `debtor_id` dan `agunan_id` tanpa FK.
+  - `PUT /api/pengajuan/surat-pk/kredit/{id}` hanya menerima field yang diubah. Penyimpanan lewat `SuratPkRepository` (JDBC).
+  - Simpan memakai aturan cabang home yang sama dengan menu Kredit. User cabang lain melihat tampilan baca-saja.
+  - Angka tidak boleh negatif. Hari jatuh tempo 1–31, Tahun dan Jangka waktu bilangan bulat. Mengosongkan field manual menghapus isiannya.
+  - `GET /api/pengajuan/surat-pk/hari-tanggal` menghitung pratinjau `J9` saat `J8` diubah.
+  - Nama file unduhan tetap memakai nama nasabah dari data master.
+  - Peringatan perubahan belum disimpan berlaku untuk tombol Kembali, breadcrumb, dan muat ulang atau tutup tab. Navigasi lewat sidebar belum dicegat.
 
 #### PHASE 3.2 — Pilihan multi-agunan
 
-- **Putuskan dulu:** G-1 s/d G-6, G-8.
+- **Putuskan dulu:** G-1 s/d G-6, G-8 (sudah dijawab).
 - **Spesifikasi:** 8.
 - **Cakupan:** pemilihan satu agunan dan penyimpanannya.
 - **Selesai jika:** kasus 0, 1, dan 2+ agunan, penambahan agunan, pergantian pilihan, dan agunan yang dipindah berjalan sesuai keputusan.
+- **Hasil (30 Desember 2026):** lulus. Diuji dengan tes unit, API, dan browser.
+  - `GET /api/pengajuan/surat-pk/kredit/{id}?agunanId=` menampilkan pratinjau agunan lain. Pilihan tersimpan setelah Simpan.
+  - Mengganti agunan saat ada perubahan kendaraan yang belum disimpan meminta konfirmasi. Perubahan di luar kendaraan dipertahankan.
+  - Nilai kendaraan milik agunan yang dipindah tetap tersimpan di kredit asal dan tidak dipakai.
 
 #### PHASE 3.3 — Kasus tepi data tersimpan
 
-- **Putuskan dulu:** S-3, S-4.
+- **Putuskan dulu:** S-3, S-4 (sudah dijawab).
 - **Spesifikasi:** 4.4, 10.6.
 - **Cakupan:** pergantian nasabah, penanda nilai asli berubah, simpan bersamaan, hapus draft, factory wipe.
 - **Selesai jika:** tiap kasus punya tes. Nilai nasabah lama tidak pernah ikut terunduh. `FactoryWipeClearTablesTest` dan tes wipe terkait lulus.
+- **Hasil (30 Desember 2026):** lulus. 740 tes backend dan build frontend lulus. Hapus draft lewat API dan perintah TRUNCATE wipe diuji di database sementara.
+  - Nilai DATA PENYEWA milik nasabah lama dihapus saat Surat PK dibuka, diunduh, atau disimpan. Simpanan dari form nasabah lama ditolak.
+  - Pemberitahuan pergantian nasabah dan perubahan agunan tampil sampai Surat PK disimpan lagi.
+  - Penanda nilai asli berubah membandingkan data sumber. Penanda hilang bila field dikembalikan atau diubah lalu disimpan.
 
 ### Section 4 — Pengaturan dan kelengkapan layar
 
@@ -307,7 +323,7 @@ Pertanyaan untuk klien (6.1) sebaiknya dikirim sejak awal, karena jawabannya bis
 - Sistem plugin yang membawa kode di dalam paket.
 - Upload template oleh staff.
 - Output PDF.
-- Lebih dari satu kendaraan per unduhan, menunggu G-8.
+- Lebih dari satu kendaraan per unduhan (G-8).
 
 ---
 
@@ -340,7 +356,7 @@ Modul ini dikirim sebagai bagian dari paket add-on **EVANA**, khusus untuk klien
 | 4 | Field yang tidak ada di aplikasi | **PUTUS.** Jangan diisi otomatis dari database. Staff isi dan Simpan di layar Surat PK. |
 | 5 | Hasil unduhan | **PUTUS.** Excel saja. |
 | 6 | Template | **PUTUS.** Workbook ini dipakai terus sebagai template. |
-| 7 | Rumus | **PUTUS.** Sel yang sudah rumus dibiarkan. Aplikasi hanya mengisi sel tanpa rumus. Pengecualian: `J8` selalu diganti tanggal sistem, dan `J18` ditimpa jika mapping-nya bukan salin KTP. |
+| 7 | Rumus | **PUTUS.** Sel yang sudah rumus dibiarkan. Aplikasi hanya mengisi sel tanpa rumus. Pengecualian: `J8` selalu diganti tanggal sistem, dan `J18` ditimpa jika mapping-nya bukan salin KTP atau dioverwrite staff. |
 | 8 | Nama menu cetak | **PUTUS.** **Surat PK**, di Pengajuan Kredit, sekitar Scoring. |
 | 9 | Nama tab master | **PUTUS.** **Master Kredit → Surat PK**. |
 | 10 | Mapping ambigu | **PUTUS.** Dropdown katalog sumber, bukan cari bebas tabel/kolom database. |
@@ -477,7 +493,7 @@ Bukan cari bebas tabel/kolom database, karena:
 ### 4.2 Pengajuan Kredit → Surat PK
 
 1. Cari dan pilih satu kredit.
-2. Jika perlu, pilih agunan. Aturan multi-agunan **belum final**, lihat bagian 8.
+2. Jika ada lebih dari satu agunan COMPLETE, pilih satu agunan. Lihat bagian 8.
 3. Layar menampilkan Inputan seperti Excel.
 4. Nilai asli dari mapping + database tampil.
 5. Overlay tersimpan untuk kredit itu ikut dimuat, jika ada.
@@ -516,7 +532,13 @@ Revert mengembalikan sel ke nilai asli **saat ini**, bukan ke nilai lama saat ov
 
 Simpan data memakai kode field tetap dari katalog (PHASE 1.3).
 
-Pertanyaan terkait: S-1 s/d S-4, H-2 di bagian 11.
+- Staff boleh sengaja mengosongkan field otomatis, disimpan sebagai overwrite kosong (S-1). `J8` wajib terisi.
+- Unduh saat ada perubahan belum disimpan menawarkan **Simpan & Unduh** atau batal (S-2).
+- Tanggal mengikuti data live. `J9` mengikuti `J8` yang dioverwrite (H-2). `J8` dan `J9` tidak diberi penanda nilai asli berubah.
+- `J18` boleh dioverwrite. Revert mengembalikan rumus salin KTP.
+- Saat nasabah diganti, semua isian DATA PENYEWA dihapus, termasuk pasangan dan tanggungan. Isian lain tetap.
+- Simpanan kedua yang bersamaan ditolak dan user diminta muat ulang (S-3).
+- Menghapus draft kredit ikut menghapus data Surat PK (S-4).
 
 ---
 
@@ -589,7 +611,7 @@ Pertanyaan terkait: H-1, H-2, P-2, P-6, P-7, K-1, K-2, D-2 di bagian 11.
 
 Aturan isi:
 
-- **Rumus** = jangan ditimpa, kecuali `J8` yang diganti nilai tanggal sistem, dan `J18` jika mapping-nya bukan salin KTP.
+- **Rumus** = jangan ditimpa, kecuali `J8` yang diganti nilai tanggal sistem, dan `J18` jika mapping-nya bukan salin KTP atau dioverwrite staff.
 - **Sumber jelas** = isi otomatis. Jika datanya tidak ada, ikuti aturan kosong di 6.5.
 - **Ambigu** = ikut mapping Master Surat PK.
 - **Tidak ada di aplikasi** = kosong dulu; staff isi dan Simpan di Surat PK.
@@ -784,7 +806,7 @@ Sheet Inputan hanya punya satu blok DATA KENDARAAN.
 |---|---|
 | 0 | **PUTUS (K-5).** Data kendaraan kosong, unduh tetap boleh. |
 | 1 | **PUTUS.** Isi otomatis, tanpa picker. |
-| 2 atau lebih | Excel tidak punya blok kendaraan kedua. Cara pilih **belum final**. Sementara data kendaraan kosong. |
+| 2 atau lebih | **PUTUS (G-1, G-2, G-8).** Staff memilih satu agunan, satu kendaraan per unduhan. Sebelum dipilih, data kendaraan kosong dan terkunci, unduh tetap boleh. |
 
 Harga OTR / DP / tenor tetap dari kredit, meskipun kendaraan diambil dari satu agunan.
 
@@ -792,9 +814,11 @@ Harga OTR / DP / tenor tetap dari kredit, meskipun kendaraan diambil dari satu a
 
 - **PUTUS.** Hanya agunan COMPLETE.
 - **PUTUS.** Jika tepat 1 COMPLETE, isi otomatis.
-- Jawaban sementara: pertahankan pilihan tersimpan jika agunan lain ditambahkan.
-
-Aturan multi-agunan menunggu G-1 s/d G-8 di bagian 11. Pada usulan G-7, harga, DP, tenor, dan angka sewa beli tetap per kredit.
+- **PUTUS (G-3, G-4).** Pilihan, termasuk yang otomatis, tersimpan saat Simpan dan dipertahankan bila agunan bertambah.
+- **PUTUS (G-5).** Bila agunan terpilih dipindah, pilihan dikosongkan dan user diberi tahu. Bila tersisa tepat satu, agunan itu dipakai otomatis.
+- **PUTUS (G-6).** Daftar pilihan menampilkan merk/tipe, nopol, dan no. BPKB.
+- **PUTUS (G-7).** Isian `J32`–`J44` menempel ke kredit + agunan. Harga, DP, tenor, dan angka sewa beli tetap per kredit.
+- **PUTUS.** Isian kendaraan tanpa agunan menempel ke kredit. Setelah agunan ditambahkan, isian itu tidak dipakai dan user diberi tahu.
 
 ---
 
@@ -924,7 +948,7 @@ Aturan pemisahan untuk implementasi:
 
 - Surat PK boleh memanggil Kredit, Nasabah, dan Agunan. Modul-modul itu tidak memanggil Surat PK.
 - Migrasi hanya menambah tabel baru.
-- Hapus draft kredit harus tetap jalan. Jika S-4 disetujui, pakai `ON DELETE CASCADE` supaya kode Kredit tidak berubah.
+- Hapus draft kredit harus tetap jalan. Pakai `ON DELETE CASCADE` (S-4) supaya kode Kredit tidak berubah.
 - Pergantian nasabah dideteksi di Surat PK dengan menyimpan ID nasabah saat data disimpan.
 - Surat PK memakai endpoint sendiri. Endpoint Kredit yang ada tidak dibuka untuk menu ini, karena sebagian tidak mengecek cakupan cabang.
 - Pemeriksaan baru di `MenuAccessService` hanya berlaku untuk menu add-on.
@@ -987,19 +1011,19 @@ Isi kolom **Jawaban**, lalu perbarui bagian spesifikasi terkait. Kolom **Usulan*
 
 | Kode | Pertanyaan | Usulan | Jawaban |
 |---|---|---|---|
-| S-1 | Staff boleh sengaja mengosongkan field otomatis? | Ya, disimpan sebagai overwrite kosong | |
-| S-2 | Unduh saat ada perubahan belum disimpan? | Tawarkan Simpan & Unduh atau batal | |
-| H-2 | Tanggal ikut data live, dan `J9` mengikuti `J8` yang dioverwrite? | Ya | |
-| G-7 | Overwrite kendaraan menempel ke mana? | Per kredit + agunan untuk `J32`–`J44`. Tanpa agunan, menempel ke kredit | |
-| G-1 | Lebih dari satu agunan, staff memilih satu? | Ya | |
-| G-2 | Belum memilih: kendaraan kosong dan unduh boleh? | Ya | |
-| G-3 | Pilihan disimpan bersama data Surat PK? | Ya, termasuk pilihan otomatis | |
-| G-4 | Pilihan lama dipertahankan saat agunan bertambah? | Ya (jawaban sementara) | |
-| G-5 | Agunan terpilih dipindah ke kredit lain? | Kosongkan pilihan dan beri tahu user | |
-| G-6 | Isi daftar pilihan? | Merk/tipe, nopol, no. BPKB | |
-| G-8 | Satu kendaraan per unduhan? | Ya | |
-| S-3 | Dua user menyimpan bersamaan? | Tolak simpanan kedua dan minta muat ulang | |
-| S-4 | Draft kredit dihapus? | Data Surat PK ikut terhapus | |
+| S-1 | Staff boleh sengaja mengosongkan field otomatis? | Ya, disimpan sebagai overwrite kosong | Ikuti usulan |
+| S-2 | Unduh saat ada perubahan belum disimpan? | Tawarkan Simpan & Unduh atau batal | Ikuti usulan |
+| H-2 | Tanggal ikut data live, dan `J9` mengikuti `J8` yang dioverwrite? | Ya | Ikuti usulan |
+| G-7 | Overwrite kendaraan menempel ke mana? | Per kredit + agunan untuk `J32`–`J44`. Tanpa agunan, menempel ke kredit | Ikuti usulan |
+| G-1 | Lebih dari satu agunan, staff memilih satu? | Ya | Ikuti usulan |
+| G-2 | Belum memilih: kendaraan kosong dan unduh boleh? | Ya | Ikuti usulan |
+| G-3 | Pilihan disimpan bersama data Surat PK? | Ya, termasuk pilihan otomatis | Ikuti usulan |
+| G-4 | Pilihan lama dipertahankan saat agunan bertambah? | Ya (jawaban sementara) | Ikuti usulan |
+| G-5 | Agunan terpilih dipindah ke kredit lain? | Kosongkan pilihan dan beri tahu user | Ikuti usulan |
+| G-6 | Isi daftar pilihan? | Merk/tipe, nopol, no. BPKB | Ikuti usulan |
+| G-8 | Satu kendaraan per unduhan? | Ya | Ikuti usulan |
+| S-3 | Dua user menyimpan bersamaan? | Tolak simpanan kedua dan minta muat ulang | Ikuti usulan |
+| S-4 | Draft kredit dihapus? | Data Surat PK ikut terhapus | Ikuti usulan |
 
 ### Untuk PHASE 4.1–4.3
 
@@ -1140,3 +1164,10 @@ Sheet selain Inputan sudah diperiksa. Temuannya di bagian 3.2.
 
 1. PHASE 2.1–2.3 selesai. Semua usulan untuk M-2, M-4, M-6, U-1, U-3, U-5, K-5, U-6, U-20, dan U-26 diterima.
 2. Sampai 3.2, kredit dengan lebih dari satu agunan COMPLETE membiarkan data kendaraan kosong.
+
+### 30 Desember 2026, Section 3
+
+1. PHASE 3.1–3.3 selesai. Semua usulan untuk S-1 s/d S-4, H-2, dan G-1 s/d G-8 diterima.
+2. `J18` boleh dioverwrite. `J8` tidak boleh dikosongkan.
+3. Data kendaraan terkunci selama agunan belum dipilih. Isian kendaraan yang dibuat sebelum ada agunan disimpan terpisah.
+4. Pergantian nasabah menghapus seluruh isian DATA PENYEWA. `J8` dan `J9` dikecualikan dari penanda nilai asli berubah.

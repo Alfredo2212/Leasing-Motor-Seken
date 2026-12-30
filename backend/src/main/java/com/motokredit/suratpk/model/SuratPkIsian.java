@@ -26,6 +26,47 @@ public final class SuratPkIsian {
   /** Nilai: String, BigDecimal, LocalDate, atau null untuk isian kosong. */
   private final Map<SuratPkField, Object> nilai = new EnumMap<>(SuratPkField.class);
 
+  public SuratPkIsian salinan() {
+    SuratPkIsian s = new SuratPkIsian();
+    s.nilai.putAll(nilai);
+    return s;
+  }
+
+  /** Memvalidasi isian staff dan mengembalikan bentuk bakunya, null bila kosong. */
+  public static String validasi(SuratPkField field, String teks) {
+    SuratPkIsian isian = new SuratPkIsian().isi(field, teks);
+    if (!isian.terisi(field)) {
+      if (field.wajib()) {
+        throw salah(field, "wajib diisi.");
+      }
+      return null;
+    }
+    if (field.tipe() == SuratPkTipe.TEKS && isian.teks(field).indexOf('\0') >= 0) {
+      throw salah(field, "berisi karakter yang tidak didukung.");
+    }
+    if (field.tipe() == SuratPkTipe.ANGKA) {
+      BigDecimal angka = isian.angka(field);
+      if (angka.signum() < 0) {
+        throw salah(field, "tidak boleh negatif.");
+      }
+      boolean bulat = angka.stripTrailingZeros().scale() <= 0;
+      switch (field) {
+        case JATUH_TEMPO_HARI -> {
+          if (!bulat || angka.intValue() < 1 || angka.compareTo(BigDecimal.valueOf(31)) > 0) {
+            throw salah(field, "harus berupa angka 1 sampai 31.");
+          }
+        }
+        case TAHUN, JANGKA_WAKTU -> {
+          if (!bulat) {
+            throw salah(field, "harus berupa bilangan bulat.");
+          }
+        }
+        default -> {}
+      }
+    }
+    return isian.bentukBaku(field);
+  }
+
   /** Mengisi dari bentuk teks baku. {@code null} atau kosong berarti field dikosongkan. */
   public SuratPkIsian isi(SuratPkField field, String teks) {
     String bersih = teks == null ? "" : teks.strip();

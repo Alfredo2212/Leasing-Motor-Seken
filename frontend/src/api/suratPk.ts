@@ -22,7 +22,37 @@ export type SuratPkField = {
   sumber: string
   /** Sel mempertahankan rumus template; nilai adalah hasilnya. */
   rumus: boolean
+  /** Nilai yang dipakai bila perubahan dikembalikan. */
+  nilaiAsli: string | null
+  asliRumus: boolean
+  ikutTanggal: boolean
+  diubah: boolean
+  manual: boolean
+  wajib: boolean
+  kendaraan: boolean
+  terkunci: boolean
+  asliBerubah: boolean
+  nilaiAsliLama: string | null
 }
+
+export type SuratPkAgunan = {
+  id: number
+  merkTipe: string | null
+  nomorPolisi: string | null
+  nomorBpkb: string | null
+}
+
+export type SuratPkPerubahan = { kode: string; nilai: string | null; revert: boolean }
+
+export type SuratPkSimpan = {
+  versi: number
+  nasabahId: number
+  agunanId: number | null
+  perubahan: SuratPkPerubahan[]
+}
+
+/** Data di server sudah berbeda dari yang tampil; form perlu dimuat ulang. */
+export class SuratPkBentrokError extends Error {}
 
 export type SuratPkBagian = {
   kode: string
@@ -35,6 +65,13 @@ export type SuratPkDetail = {
   tanggalSistem: string
   jumlahAgunan: number
   agunanId: number | null
+  agunan: SuratPkAgunan[]
+  nasabahId: number
+  versi: number
+  bolehSimpan: boolean
+  disimpanOleh: string | null
+  disimpanPada: string | null
+  pemberitahuan: string[]
   bagian: SuratPkBagian[]
 }
 
@@ -49,9 +86,36 @@ export async function cariKreditSuratPk(q?: string, cabang?: string | null): Pro
   return readJsonOrThrow<SuratPkKredit[]>(response, 'Gagal memuat daftar kredit')
 }
 
-export async function getSuratPk(id: number): Promise<SuratPkDetail> {
-  const response = await fetch(`${BASE}/${id}`, { credentials: 'include' })
-  return readJsonOrThrow<SuratPkDetail>(response, 'Gagal memuat Surat PK')
+async function bacaDetail(response: Response, pesan: string): Promise<SuratPkDetail> {
+  try {
+    return await readJsonOrThrow<SuratPkDetail>(response, pesan)
+  } catch (err) {
+    if (response.status === 409 && err instanceof Error) throw new SuratPkBentrokError(err.message)
+    throw err
+  }
+}
+
+export async function getSuratPk(id: number, agunanId?: number): Promise<SuratPkDetail> {
+  const query = agunanId == null ? '' : `?agunanId=${agunanId}`
+  return bacaDetail(await fetch(`${BASE}/${id}${query}`, { credentials: 'include' }), 'Gagal memuat Surat PK')
+}
+
+export async function simpanSuratPk(id: number, body: SuratPkSimpan): Promise<SuratPkDetail> {
+  const response = await fetch(`${BASE}/${id}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return bacaDetail(response, 'Gagal menyimpan Surat PK')
+}
+
+export async function getHariTanggal(tanggal: string): Promise<string | null> {
+  const response = await fetch(
+    `/api/pengajuan/surat-pk/hari-tanggal?tanggal=${encodeURIComponent(tanggal)}`,
+    { credentials: 'include' },
+  )
+  return (await readJsonOrThrow<{ teks: string | null }>(response, 'Gagal menghitung hari dan tanggal')).teks
 }
 
 function namaFileDari(header: string | null): string {

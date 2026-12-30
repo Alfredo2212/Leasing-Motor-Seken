@@ -149,4 +149,19 @@ public enum SuratPkField {
   public SuratPkAturanRumus aturanRumus() {
     return aturanRumus;
   }
+
+  /** Field kendaraan (J32–J44) yang nilainya menempel ke agunan terpilih. */
+  public boolean kendaraan() {
+    return ordinal() >= BPKB_NAMA.ordinal() && ordinal() <= ISI_SILINDER.ordinal();
+  }
+
+  /** J8 dibaca banyak rumus tanggal, jadi tidak boleh dikosongkan. */
+  public boolean wajib() {
+    return this == TANGGAL;
+  }
+
+  /** Nilai asli mengikuti tanggal sistem, yang bergeser setiap hari. */
+  public boolean ikutHari() {
+    return this == TANGGAL || this == HARI_TANGGAL;
+  }
 }

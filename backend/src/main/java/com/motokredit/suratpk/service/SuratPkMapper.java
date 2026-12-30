@@ -17,7 +17,9 @@ import com.motokredit.suratpk.model.SuratPkSumber;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -28,23 +30,40 @@ public class SuratPkMapper {
 
   private static final Logger log = LoggerFactory.getLogger(SuratPkMapper.class);
 
-  /** Nilai asli beserta label sumber tiap field. */
-  public record Hasil(SuratPkIsian isian, Map<SuratPkField, String> sumber) {}
+  /**
+   * Nilai asli beserta label sumber tiap field.
+   *
+   * @param manual field yang diisi staff, termasuk field ambigu yang dipetakan ke Isi manual
+   * @param ikutTanggal true bila J9 diturunkan dari tanggal surat
+   */
+  public record Hasil(
+      SuratPkIsian isian,
+      Map<SuratPkField, String> sumber,
+      Set<SuratPkField> manual,
+      boolean ikutTanggal) {}
 
   public Hasil hitung(SuratPkData data, SuratPkMapping mapping) {
     Pengisi isi = new Pengisi();
     isiFieldJelas(isi, data);
+    Set<SuratPkField> manual = EnumSet.noneOf(SuratPkField.class);
     for (SuratPkMappingKey key : SuratPkMappingKey.values()) {
       Pilihan pilihan = mapping.untuk(key);
       for (SuratPkField field : key.fields()) {
         isi.sumber.put(field, pilihan.sumber().label());
+        if (pilihan.sumber() == SuratPkSumber.ISI_MANUAL) {
+          manual.add(field);
+        }
         isiFieldAmbigu(isi, field, pilihan, data);
       }
     }
     for (SuratPkField field : SuratPkField.values()) {
-      isi.sumber.putIfAbsent(field, SuratPkSumber.ISI_MANUAL.label());
+      if (isi.sumber.putIfAbsent(field, SuratPkSumber.ISI_MANUAL.label()) == null) {
+        manual.add(field);
+      }
     }
-    return new Hasil(isi.isian, isi.sumber);
+    boolean ikutTanggal =
+        mapping.untuk(SuratPkMappingKey.HARI_TANGGAL).sumber() == SuratPkSumber.TANGGAL_SISTEM;
+    return new Hasil(isi.isian, isi.sumber, manual, ikutTanggal);
   }
 
   private void isiFieldJelas(Pengisi isi, SuratPkData data) {

@@ -21,18 +21,26 @@ export function fmtTanggal(iso: string): string {
   return dayjs(iso).locale('id').format('DD MMMM YYYY')
 }
 
+export function fmtWaktu(iso: string): string {
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(iso))
+}
+
 /** Teks tampilan nilai field; null bila kosong. */
-export function fmtNilai(field: SuratPkField): string | null {
-  if (field.nilai == null || field.nilai === '') return null
-  if (field.tipe === 'TANGGAL') return fmtTanggal(field.nilai)
-  if (field.tipe !== 'ANGKA') return field.nilai
+export function fmtNilai(field: SuratPkField, nilai: string | null = field.nilai): string | null {
+  if (nilai == null || nilai === '') return null
+  if (field.tipe === 'TANGGAL') return fmtTanggal(nilai)
+  if (field.tipe !== 'ANGKA') return nilai
   switch (field.kode) {
     case 'JATUH_TEMPO_HARI':
     case 'TAHUN':
-      return field.nilai
+      return nilai
     case 'JANGKA_WAKTU':
-      return `${field.nilai} bulan`
+      return `${nilai} bulan`
     default:
-      return formatRp(Number(field.nilai))
+      return formatRp(Number(nilai))
   }
 }

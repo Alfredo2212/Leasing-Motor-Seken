@@ -105,7 +105,8 @@ class SuratPkServiceTest {
         tanggal,
         new SuratPkMapper(),
         paket,
-        new SuratPkExcelWriter());
+        new SuratPkExcelWriter(),
+        new MemoriSuratPkRepository());
   }
 
   @Test
