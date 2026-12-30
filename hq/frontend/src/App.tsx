@@ -269,26 +269,44 @@ export function App() {
 
   useEffect(() => {
     if (!session?.authenticated || tab !== 'licenses') return
+    let cancelled = false
     ;(async () => {
       try {
         await loadHistory(licCompanyId)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal memuat riwayat lisensi.')
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Gagal memuat riwayat lisensi.')
+        }
       }
     })()
+    return () => {
+      cancelled = true
+    }
   }, [session?.authenticated, tab, licCompanyId, filterKind])
 
   useEffect(() => {
     if (!session?.authenticated || tab !== 'packages') return
+    let cancelled = false
     ;(async () => {
       try {
         await loadPackageCatalog()
         await loadPackageHistory()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal memuat katalog package.')
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Gagal memuat katalog package.')
+        }
       }
     })()
+    return () => {
+      cancelled = true
+    }
   }, [session?.authenticated, tab, pkgCompanyId])
+
+  const switchTab = (next: Tab) => {
+    if (next === tab) return
+    setError(null)
+    setTab(next)
+  }
 
   useEffect(() => {
     if (knownVersions.length === 0) {
@@ -581,21 +599,21 @@ export function App() {
             <button
               type="button"
               className={tab === 'companies' ? 'tab active' : 'tab'}
-              onClick={() => setTab('companies')}
+              onClick={() => switchTab('companies')}
             >
               Perusahaan
             </button>
             <button
               type="button"
               className={tab === 'licenses' ? 'tab active' : 'tab'}
-              onClick={() => setTab('licenses')}
+              onClick={() => switchTab('licenses')}
             >
               Lisensi
             </button>
             <button
               type="button"
               className={tab === 'packages' ? 'tab active' : 'tab'}
-              onClick={() => setTab('packages')}
+              onClick={() => switchTab('packages')}
             >
               Package
             </button>

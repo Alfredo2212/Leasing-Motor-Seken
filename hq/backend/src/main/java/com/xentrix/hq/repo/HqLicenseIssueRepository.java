@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface HqLicenseIssueRepository extends JpaRepository<HqLicenseIssue, Long> {
 
+  // CAST pada cek IS NULL tanggal wajib: PostgreSQL tidak bisa menebak tipe parameternya.
   @Query(
       """
       SELECT i FROM HqLicenseIssue i
@@ -18,8 +19,8 @@ public interface HqLicenseIssueRepository extends JpaRepository<HqLicenseIssue, 
         AND (:kind IS NULL OR i.kind = :kind)
         AND (:mid IS NULL OR i.mid = :mid)
         AND (:seat IS NULL OR i.seat = :seat)
-        AND (:fromAt IS NULL OR i.issuedAt >= :fromAt)
-        AND (:toAt IS NULL OR i.issuedAt <= :toAt)
+        AND (CAST(:fromAt AS timestamp) IS NULL OR i.issuedAt >= :fromAt)
+        AND (CAST(:toAt AS timestamp) IS NULL OR i.issuedAt <= :toAt)
       ORDER BY i.issuedAt DESC
       """)
   List<HqLicenseIssue> search(

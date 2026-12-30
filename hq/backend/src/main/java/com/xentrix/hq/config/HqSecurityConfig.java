@@ -1,6 +1,7 @@
 package com.xentrix.hq.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -27,7 +28,10 @@ public class HqSecurityConfig {
             session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
         .authorizeHttpRequests(
             auth ->
-                auth.requestMatchers("/api/health", "/actuator/health")
+                // Forward internal ke /error harus lolos agar error asli tidak tertutup 401
+                auth.dispatcherTypeMatchers(DispatcherType.ERROR)
+                    .permitAll()
+                    .requestMatchers("/api/health", "/actuator/health")
                     .permitAll()
                     .requestMatchers("/api/auth/**")
                     .permitAll()
